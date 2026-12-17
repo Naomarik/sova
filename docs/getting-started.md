@@ -4,15 +4,12 @@
 
 ## Install and launch
 
-Sova runs on macOS and Linux (x64 or arm64, glibc or musl). The installer is tested on Debian,
-Fedora and Alpine; Alpine has no bash until you `apk add bash`. You need:
-
-- bash, Git, `curl`, and `unzip` or `python3`
-- Node.js ≥22.19
-- pnpm; without one that runs, the installer runs the version Sova pins through npx
-
-The server runs on Bun: the installer downloads the version Sova pins into the install directory
-and checks its checksum. Then:
+Sova runs on macOS and Linux (x64 or arm64, glibc or musl). The installer is checked on Arch,
+Debian, Ubuntu and Fedora. You need bash and `curl`; no Node.js, npm or pnpm. Sova runs and builds on
+its own Bun and pnpm, which the installer downloads into the install directory and checks against
+their checksums. Chats find your own `node` first, and on a computer without one a stand-in that
+runs Node scripts on Sova's Bun; a version manager's `node` shim with no version set is still found
+first and fails in chats, so set a version or remove the shim. Then:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash
@@ -24,7 +21,16 @@ creates `~/.local/bin/sova`, and adds **Sova** to your app launcher: on Linux
 `~/.local/share/icons/hicolor/512x512/apps/sova.png`, on macOS `~/Applications/Sova.app`
 (`--no-app-entry`, or `SOVA_NO_APP_ENTRY=1`, leaves it out). For another tag, branch or commit,
 end the command with `| SOVA_REF=<ref> bash`; a ref that doesn't exist stops the installer before
-it changes anything. The installer does **not** start the server.
+it changes anything.
+
+Run at a terminal, it lists what this run adds and asks once (`Install Sova? [Y/n]`). Missing
+programs Sova needs (Git, `unzip`) and the everyday helpers chats use (the safety sandbox, a PDF
+reader, YouTube transcripts, GitHub's `gh`) are added with your package manager on Arch, Debian,
+Ubuntu and Fedora, after your administrator password, asked once. On a Mac or another system it
+names what is missing instead and asks no password. It offers Claude Code too when it isn't
+installed. It ends by starting Sova, waiting until it answers, and opening it: the last line is
+`Sova is running: http://127.0.0.1:4800`. Every question has a switch (`--yes` answers them all);
+see [the install page](https://sova.naomarik.com/docs/install/).
 
 Click **Sova** in your app launcher, or run `sova open` (the same thing): if the server isn't
 running, it starts it in the background (through the login service, if you installed one) and
@@ -86,11 +92,11 @@ If your shell says `sova` is not found, run `~/.local/bin/sova`
 directly, or add `~/.local/bin` to your shell's `PATH`. Keep the process running while you use
 the app; `Ctrl+C` stops it.
 
-The installer uses no `sudo`, installs no toolchain apart from that Bun, and changes no shell
-profiles. In `~/.pi/agent` it only links Sova's pi extensions into `extensions/`, one symlink per
+Apart from those system programs, after your yes, the installer uses no `sudo`, installs no
+toolchain beyond its own Bun and pnpm, and changes no shell profiles. In `~/.pi/agent` it only links Sova's pi extensions into `extensions/`, one symlink per
 extension (`--no-extensions` skips them); it writes no settings, models, auth or keybindings, and
-doesn't install the optional pi configuration. It installs a login service only if you ask
-(`--service`, or yes at its prompt; see [running as a service](running-as-a-service.md)).
+doesn't install the optional pi configuration. The login service is on its list, on by default at
+a terminal (`--no-service` leaves it out; see [running as a service](running-as-a-service.md)).
 The whole script is one function called on its last line, so a download cut short runs nothing.
 You can [inspect the script](https://github.com/Naomarik/sova/blob/stable/scripts/install.sh)
 before running it. Its `--dir` and `--bin` flags select different install and launcher
@@ -98,10 +104,10 @@ directories, and `--port <n>` the port `sova` (and the service) serves on.
 
 ## First-time provider login
 
-Existing pi sessions are readable as soon as Sova starts. To chat, configure a provider in pi.
-If you already use pi, Sova shares its credentials in `~/.pi/agent/auth.json`.
-
-No global pi installation is required. Open the bundled CLI:
+Existing pi sessions are readable as soon as Sova starts. Until an AI account works, Home shows a
+card that leads you to sign in to Claude or OpenAI, or add an API key, in Settings → Accounts; a
+chat's message box waits for it too. If you already use pi, Sova shares its credentials in
+`~/.pi/agent/auth.json`. With Node.js installed you can also sign in from pi itself; no global pi installation is required:
 
 ```sh
 ~/.local/share/sova/node_modules/.bin/pi
@@ -222,11 +228,7 @@ rm -rf ~/Applications/Sova.app ~/Applications/Chrome\ Apps.localized/sova.app ~/
 (With another browser, its launcher for the app is in the `… Apps.localized` folder named after it.)
 
 This leaves your pi sessions and credentials, and Sova's state under `~/.pi/agent/sova/`, intact.
-pnpm's package store and cache stay too, since other projects may share them. If nothing else
-on the machine uses pnpm, you can remove them as well (on Linux):
-
-```sh
-rm -rf ~/.local/share/pnpm ~/.cache/pnpm ~/.local/state/pnpm
-```
+Sova's own pnpm store stays too, for a later install; remove it with `rm -rf ~/.cache/sova/pnpm`
+(on macOS `~/Library/Caches/sova/pnpm`).
 
 For running a source checkout instead, see [Development](../CONTRIBUTING.md).

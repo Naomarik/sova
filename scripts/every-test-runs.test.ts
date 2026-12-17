@@ -143,13 +143,13 @@ describe("every test runs somewhere", () => {
     assert.ok(suites.size >= 200, `${suites.size} files reached by extension suites`);
     for (const o of OTHER_RUNNERS) assert.ok(existsSync(join(ROOT, o.runner)), `${o.runner} exists`);
     // Known members of each way, so a reader that finds nothing can't pass.
-    for (const f of ["server/chat-host.test.ts", "pi-config/extensions/claude-code/provider/bridge.test.ts", "pi-config/extensions/subagents/fork/background.test.ts", "pi-config/extensions/sandbox/tests/naive.mjs", "pi-config/extensions/llm-inflight/tests/pi-e2e.mjs", "scripts/install.test.sh"]) assert.ok(tests.includes(f) || files.includes(f), `${f} exists`);
+    for (const f of ["server/chat-host.test.ts", "pi-config/extensions/claude-code/provider/bridge.test.ts", "pi-config/extensions/subagents/fork/background.test.ts", "pi-config/extensions/sandbox/tests/naive.mjs", "pi-config/extensions/llm-inflight/tests/pi-e2e.mjs", "pi-config/install.test.mjs"]) assert.ok(tests.includes(f) || files.includes(f), `${f} exists`);
     assert.equal(runner("server/chat-host.test.ts"), "Sova's runner");
     assert.equal(runner("pi-config/extensions/claude-code/provider/bridge.test.ts"), "an extension suite", "claude-code's runner loads provider/*.test.ts");
     assert.equal(runner("pi-config/extensions/subagents/fork/background.test.ts"), "an extension suite", "subagents' runner loads fork/*.test.ts");
     assert.equal(runner("pi-config/extensions/sandbox/tests/naive.mjs"), "an extension suite", "sandbox's run.mjs names its suites");
     assert.equal(runner("pi-config/extensions/llm-inflight/tests/pi-e2e.mjs"), "an extension suite", "llm-inflight's runner imports it");
-    assert.equal(runner("scripts/install.test.sh"), "a wrapper");
+    assert.equal(runner("pi-config/install.test.mjs"), "a wrapper");
   });
 
   test("a wrapper names its file in code: a comment, a test's name or a longer string never counts", () => {

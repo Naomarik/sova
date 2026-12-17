@@ -191,18 +191,18 @@ function claudeSignedIn(creds: string, claudeJson: string, platform: NodeJS.Plat
 }
 
 /** Read the accounts now. Only reads, and keeps no secret. */
-export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = process.platform): ConnectedAccounts {
+export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = process.platform, claudeLogin: (id: string) => boolean = () => true): ConnectedAccounts {
 	const auth = readJson(p.piAuth);
 	const entry = (key: string) => (isRecord(auth) && isRecord(auth[key]) ? auth[key] : undefined);
 	const openai = hasText(entry("openai-codex")?.access);
 	const ollamaCloud = hasText(entry("ollama-cloud")?.key);
-	let claude = claudeSignedIn(p.claudeCreds, p.claudeJson, platform);
+	let claude = claudeLogin("default") && claudeSignedIn(p.claudeCreds, p.claudeJson, platform);
 	if (!claude) {
 		const accounts = readJson(p.claudeAccounts);
 		const logins = isRecord(accounts) && Array.isArray(accounts.logins) ? accounts.logins : [];
 		claude = logins.some((l) => {
 			const id = isRecord(l) && typeof l.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(l.id) ? l.id : undefined;
-			if (!id) return false;
+			if (!id || !claudeLogin(id)) return false;
 			const dir = path.join(p.claudeLoginsDir, id);
 			return claudeSignedIn(path.join(dir, ".credentials.json"), path.join(dir, ".claude.json"), platform);
 		});

@@ -2,7 +2,7 @@
 // dir; the `claude` it would run is scripts/fake-claude.mjs, which never contacts Anthropic.
 // The login flows, which drive the fake `claude` as a child process, are in claude-accounts.integration.test.ts.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ import { setNoteLogins } from "./claude-login-names";
 import { ClaudeLogins, writeAccounts } from "../pi-config/extensions/claude-code/accounts.ts";
 import { rowFor } from "./wire-rows";
 import type { ClaudeAccountsInfo } from "../shared/protocol";
+import { CLAUDE_INSTALL_COMMAND, CLAUDE_MISSING } from "../shared/account-setup";
 
 const FAKE = fileURLToPath(new URL("../scripts/fake-claude.mjs", import.meta.url));
 const root = mkdtempSync(join(tmpdir(), "sova-claude-accounts-test-"));
@@ -51,6 +52,23 @@ describe("Settings → Accounts service", () => {
     assert.equal((await svc.startFlow()).status, 409);
     assert.equal(svc.patch("default", { enabled: false }).status, 409);
     assert.equal(readFileSync(join(agentDir, "claude-accounts.json"), "utf8"), "{nope");
+  });
+
+  test("Add Login with no Claude program here: a 409 saying so and how to install it, and nothing is made", async (t) => {
+    const base = join(root, `case-${++n}`);
+    const agentDir = join(base, "agent");
+    mkdirSync(agentDir, { recursive: true });
+    const emptyPath = join(base, "empty-path");
+    mkdirSync(emptyPath);
+    // The program is looked up on the server's own PATH (claudeExecutable), where the runner's stand-in is.
+    const path = process.env.PATH;
+    process.env.PATH = emptyPath;
+    t.after(() => (process.env.PATH = path));
+    const svc = new ClaudeAccountsService({ agentDir, env: { PATH: emptyPath, HOME: base, PI_CODING_AGENT_DIR: agentDir } as NodeJS.ProcessEnv });
+    const r = await svc.startFlow();
+    assert.deepEqual(r, { status: 409, body: { error: `${CLAUDE_MISSING} Run this in a terminal, then try again: ${CLAUDE_INSTALL_COMMAND}` } });
+    assert.deepEqual(readdirSync(agentDir), [], "no login directory, no registry");
+    assert.equal(svc.info().flow, null);
   });
 });
 

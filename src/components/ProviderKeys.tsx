@@ -2,6 +2,7 @@ import { createEffect, createResource, createSignal, For, type JSX, on, onCleanu
 import { getAntigravity, getProviderKeys, removeProviderKey, revealProviderKey, saveProviderKey, testProviderKey } from "../lib/api";
 import { antigravityChip } from "../lib/antigravity-account";
 import type { AntigravityInfo } from "../../shared/antigravity";
+import { readAccountSetup } from "../lib/account-setup";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { createFireworksStatus } from "../lib/fireworks-status";
 import { loadModels } from "../lib/models";
@@ -263,6 +264,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       setReplacing(false);
       models?.keyChanged();
       void loadModels().catch(() => {});
+      void readAccountSetup();
     });
   const remove = () =>
     act("remove", async () => {
@@ -272,6 +274,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       props.onRow(res.row);
       models?.keyChanged();
       void loadModels().catch(() => {});
+      void readAccountSetup();
     });
   const test = () => act("test", async () => props.onRow(await testProviderKey(r().provider)));
   const show = () => act("show", async () => reveal.show((await revealProviderKey(r().provider)).key));

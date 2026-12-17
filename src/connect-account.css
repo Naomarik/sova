@@ -1,0 +1,48 @@
+/* The card that asks for a first account (components/ConnectAccountCard): the overview's first section, and over a
+   chat's message box. Token values only. */
+
+.connect-account {
+  flex: none;
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+}
+.connect-account-head { padding: var(--space-4); border-bottom: var(--stroke-thin) solid var(--color-border); }
+.connect-account-title {
+  margin: 0;
+  font-size: var(--fs-heading-m);
+  line-height: var(--lh-heading-m);
+  font-weight: var(--fw-semibold);
+  color: var(--color-ink);
+}
+.connect-account-line { margin: var(--space-1) 0 0; color: var(--color-ink-2); }
+/* The text wraps: here it is the instruction, not a title to scan. */
+.connect-account-meta { margin: 2px 0 0; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+/* One width, so the buttons line up down the card. */
+.connect-account-row > .button { flex: none; min-width: 96px; }
+
+/* The command is read and copied whole: it wraps, never scrolls away. */
+.connect-account-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.connect-account-command > code {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-sm);
+  background: var(--color-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  line-height: var(--lh-mono);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.connect-account-command > .button { min-height: var(--tap-min); }
+
+/* Over the message box: as wide as the box, scrolling inside itself when the window is short, so the box stays. */
+.chat-connect-account { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: var(--space-2) var(--space-4); }
+.chat-connect-account > .connect-account { max-width: calc(var(--measure) + var(--space-9)); }

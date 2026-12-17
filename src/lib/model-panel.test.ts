@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANTIGRAVITY_SWITCH_REASON } from "../../shared/antigravity";
 import type { ModelControl } from "../components/ModelMenu";
-import { modelPanelRows } from "./model-panel";
+import { modelPanelRows, modelPickBlock } from "./model-panel";
 
 const control = (o: { ref: string; locked?: boolean }): ModelControl => ({
   model: () => o.ref,
@@ -28,4 +28,13 @@ test("a locked model row claims no popup and no list, and carries the reason for
   assert.equal(row.popup, false, "no aria-haspopup");
   assert.equal(row.reason, ANTIGRAVITY_SWITCH_REASON);
   assert.equal(row.disabled, false, "it still opens, to show the reason");
+});
+
+test("while Send is held, the model picker says why, unless a switch is pending or another model is a way past it", () => {
+  const held = { icon: "attention" as const, text: "This page can't send to that host." };
+  assert.deepEqual(modelPickBlock(held, false), { title: held.text });
+  assert.equal(modelPickBlock(held, true), null, "a pending switch");
+  assert.equal(modelPickBlock(null, false), null, "nothing held");
+  // Antigravity switched off here, or no account for this model: picking another model is a way on, so it stays open.
+  for (const kind of ["antigravity-off", "no-account", "claude-missing", "claude-signed-out"] as const) assert.equal(modelPickBlock({ ...held, kind }, false), null, kind);
 });

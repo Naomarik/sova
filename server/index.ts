@@ -48,6 +48,7 @@ import { acquireChatHandle, chatHandle, chatHandles, chatsReady, disposeAllChats
 import { receiverSpecial, startTopicDelivery } from "./topic-delivery";
 import { projectOverseerOfPath } from "./project-overseer-store";
 import { agentRoot, stateRoot } from "./state-root";
+import { seedSandboxPolicy } from "./sandbox-seed";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
 import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
@@ -124,6 +125,11 @@ if (scrubbed.length) console.log(`[chat-host] ignoring a chat process's own vari
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4800; // PORT=0: an ephemeral port (tests)
 // Loopback by default; set HOST=0.0.0.0 to deliberately expose on the LAN.
 const HOST = process.env.HOST || "127.0.0.1";
+
+// Before any chat asks for it: the standard sandbox policy, where this person has none.
+const seeded = seedSandboxPolicy(join(import.meta.dirname, "..", "pi-config", "sandbox-policy"), agentRoot());
+if (seeded.put.length) console.log(`[sandbox] there was no policy yet: put the standard one in ${join(agentRoot(), "sandbox-policy")}`);
+if (seeded.error) console.warn(`[sandbox] the standard policy couldn't be put in place (${seeded.error}): chats with the sandbox on refuse to run commands until there is one`);
 
 // Embedded pi runtimes / extensions must never take the server down.
 process.on("uncaughtException", (err) => console.error("[uncaughtException]", err));

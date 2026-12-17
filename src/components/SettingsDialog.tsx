@@ -23,6 +23,7 @@ import {
   TEAM_BRIEFING_HINT,
   teamBriefingDraft,
 } from "../lib/experimental-draft";
+import { accountSetup } from "../lib/account-setup";
 import { clockTime, tildePath } from "../lib/format";
 import {
   CLAUDE_CODE_PROVIDER,
@@ -456,7 +457,8 @@ export function SettingsDialog(props: {
  * `claude --version` on the server.
  */
 function ClaudeCliStatusLine() {
-  const [cliStatus] = createResource(() => getClaudeCliStatus());
+  // Asked again when the program comes or goes, so the line never says missing beside an Add Login that works.
+  const [cliStatus] = createResource(() => `program ${accountSetup()?.claude.program}`, () => getClaudeCliStatus());
   const statusLine = () => {
     if (cliStatus.loading) return "Checking for the Claude Code CLI…";
     const status = cliStatus.error ? undefined : cliStatus();

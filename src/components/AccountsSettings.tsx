@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginIdentity, ClaudeLoginRow, ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin, HandedOverLogin } from "../../shared/protocol";
 import {
   cancelClaudeLogin,
@@ -16,14 +16,17 @@ import {
   takeBackClaudeLogin,
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
+import { accountSetup, addLoginWords, followAccountSetup, readAccountSetup } from "../lib/account-setup";
 import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
 import { closeSettings } from "../lib/settings-nav";
 import { movedLoginRow, takeBackError, takeBackLogin, takeBacksEnded, takingBack } from "../lib/take-back";
 import { announce } from "../lib/ui-state";
+import { CLAUDE_MISSING } from "../../shared/account-setup";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { problemOf } from "../../shared/form-rules";
 import { Select, TextField, Toggle } from "./form";
+import { ClaudeInstallCommand } from "./ConnectAccountCard";
 import { Banner, Chip, Icon } from "./ui";
 import { RetryButton, sentence } from "./WorkerSlotRow";
 
@@ -41,12 +44,12 @@ function factsOf(l: ClaudeLoginRow): string {
 
 const WINDOWS: Record<string, string> = { five_hour: "5h limit", seven_day: "Weekly limit", seven_day_opus: "Weekly Opus limit", seven_day_sonnet: "Weekly Sonnet limit" };
 
-function Standing(props: { login: { id: string; standing: ClaudeLoginStanding; enabled: boolean; signedIn?: boolean } }) {
+function Standing(props: { login: { id: string; standing: ClaudeLoginStanding; enabled: boolean; signedIn?: boolean }; /** This device's own login, known not to be signed in. */ ownOut?: boolean }) {
   const s = () => props.login.standing;
   return (
     <Show
-      when={props.login.signedIn !== false || props.login.id === "default"}
-      fallback={<Chip tone="error">Not signed in</Chip>}
+      when={props.login.id === "default" ? !props.ownOut : props.login.signedIn !== false}
+      fallback={<Chip tone={props.login.id === "default" ? undefined : "error"}>Not signed in</Chip>}
     >
       <Show when={s().state === "limited"}>
         <Chip tone="warn" title={WINDOWS[(s() as { window?: string }).window ?? ""] ?? "Usage limit"}>
@@ -618,6 +621,10 @@ export function AccountsSettingsSection() {
 
   /** Claude Code's own login here. */
   const own = () => loaded()?.logins.find((l) => l.id === "default");
+  /** Its files hold no sign-in, and nothing says it has one anyway: Claude runs on another login, or on none. With no
+      other login, a Claude that works is this one (an environment token). A login reserved for a group says nothing
+      about it: it is not what an ordinary chat runs on. */
+  const ownOut = () => own()?.signedIn === false && (accountSetup()?.claude.signedIn === false || !!loaded()?.pool?.logins.length || added().some((l) => l.signedIn && !l.reservedFor));
   /** The mesh-off list: every added login here, in its order (with the pool, the pool's blocks list them). */
   // With the mesh on the pool lists the logins, but reserved logins never join it (§app.claude-logins/reserved): listed here.
   const added = () => {
@@ -639,6 +646,11 @@ export function AccountsSettingsSection() {
     onRename: (id, label) => void run(`label-${id}`, () => patchClaudeLogin(id, { label })),
   };
 
+
+  /** The Claude program isn't here; unknown reads as here, and the server says so itself then. */
+  const claudeMissing = () => accountSetup()?.claude.program === false;
+  onMount(() => void readAccountSetup());
+  followAccountSetup(claudeMissing);
 
   // -- the add-login flow --
   const [flow, setFlow] = createSignal<ClaudeLoginFlowState | null>(null);
@@ -669,7 +681,10 @@ export function AccountsSettingsSection() {
     try {
       const next = await sendClaudeLoginCode(c);
       setFlow(next);
-      if (next.state === "done") setCode("");
+      if (next.state === "done") {
+        setCode("");
+        void readAccountSetup();
+      }
     } catch (err) {
       setFlow({ state: "failed", error: sentence(err instanceof Error ? err.message : String(err)) });
     }
@@ -775,7 +790,7 @@ export function AccountsSettingsSection() {
                           <span class="accounts-login-fact">Used by: {loaded()!.usedBy!.default!.join(", ")}</span>
                         </Show>
                       </div>
-                      <Standing login={l()} />
+                      <Standing login={l()} ownOut={ownOut()} />
                       <div class="accounts-login-actions">
                         <UseSwitch name={nameOf(l())} checked={l().enabled} disabled={!!busy()} onChange={(on) => actions.onToggle("default", on)} />
                         <Show when={l().standing.state !== "ready"}>
@@ -812,14 +827,19 @@ export function AccountsSettingsSection() {
                 when={flow()}
                 fallback={
                   <>
-                    <p class="field-hint">
-                      <Show when={i().pool} fallback="Sign in to another Claude subscription. Claude Code keeps its sign-in in its own directory on this device.">
-                        Sign in to another Claude subscription. It starts on this device and joins the pool.
-                      </Show>
-                    </p>
-                    <button type="button" class="button button-sm button-primary" disabled={!!busy() || !!i().error} onClick={() => void startFlow()}>
-                      Add Login
-                    </button>
+                    <p class="field-hint">{addLoginWords(!!i().pool)}</p>
+                    {/* No Claude Code, no sign-in: what is missing and the line that adds it; the button comes back with the program. */}
+                    <Show
+                      when={claudeMissing()}
+                      fallback={
+                        <button type="button" class="button button-sm button-primary" disabled={!!busy() || !!i().error} onClick={() => void startFlow()}>
+                          Add Login
+                        </button>
+                      }
+                    >
+                      <p class="field-hint">{CLAUDE_MISSING} Run this in a terminal:</p>
+                      <ClaudeInstallCommand />
+                    </Show>
                   </>
                 }
               >

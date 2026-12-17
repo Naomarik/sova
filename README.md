@@ -27,17 +27,19 @@ person's tool for one person's agent.
 
 ## Try it
 
-On macOS or Linux, with Git and Node.js 22.19 or later:
+On macOS or Linux, with bash and curl (no Node.js needed):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash
 ```
 
-That builds the latest release (the `stable` tag) in `~/.local/share/sova` and adds **Sova** to
-your app launcher. Open it from there, or run `sova open`: it starts the server and opens
+It lists what it will add (Git and the other programs Sova needs, everyday helpers, Claude Code),
+asks once, and asks for your administrator password once only if it adds system programs. Then it
+builds the latest release (the `stable` tag) in `~/.local/share/sova`, starts Sova and opens it, and
+adds **Sova** to your app launcher. Open it from there, or run `sova open`: it starts the server and opens
 `http://127.0.0.1:4800` already unlocked, in a window of its own when Chrome, Chromium, Brave,
 Edge or Vivaldi is installed (on macOS, an app of its own: its own Dock icon, no title bar). It
-uses your existing pi provider login.
+uses your existing pi provider login; with none, Home leads you to Settings → Accounts.
 [Requirements and first login](docs/getting-started.md).
 
 ## Why you'd run it

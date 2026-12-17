@@ -7,6 +7,7 @@ import { readFavorites } from "./model-favorites";
 import { agentRoot } from "./state-root";
 import type { BranchContext } from "./harness/pi/usage";
 import { canonicalClaudeId, claudeModel, claudeOffer } from "../pi-config/extensions/claude-code/catalog.ts";
+import { CLAUDE_CODE_PROVIDER, listedIsConnected } from "../shared/account-setup";
 import { ANTIGRAVITY_PROVIDER, isRetiredGoogleProvider } from "../shared/antigravity";
 import { FIREWORKS_PROVIDER, fireworksModelName } from "../shared/fireworks";
 import { fireworksEntry, readFireworksFile } from "./fireworks/list-file";
@@ -156,8 +157,18 @@ export async function listRegistryModels(): Promise<ModelInfo[]> {
   return (await runtime.getAvailable()).filter((m) => isOffered(m)).map((m) => toModelInfo(m, favorites, contextWindow(`${m.provider}/${m.id}`, runtime)));
 }
 
+/**
+ * The providers listModels offers models of, or null when pi couldn't say: it keeps its last (perhaps empty) list when a
+ * read fails, so an empty list beside an error is no answer.
+ */
+export async function offeredProviders(): Promise<string[] | null> {
+  const runtime = await getModelRuntime();
+  const providers = [...new Set((await runtime.getAvailable()).filter((m) => isOffered(m)).map((m) => m.provider))];
+  return providers.some(listedIsConnected) || !runtime.getError() ? providers : null;
+}
+
 /** Provider id the claude-code extension registers under (provider/index.ts CLAUDE_PROVIDER_ID). */
-export const CLAUDE_CODE_PROVIDER = "claude-code-cli";
+export { CLAUDE_CODE_PROVIDER };
 
 /** How many Claude Code CLI models the shared runtime currently has (Settings → Accounts' CLI
     status line, §app.claude-logins/cli-status). */

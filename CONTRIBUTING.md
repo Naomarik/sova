@@ -56,8 +56,8 @@ pnpm run build
 `scripts/run-tests.mjs`; verify with it (and `pnpm run dev:hermetic` for a running server), not
 with Node. `pnpm run test:node` runs the same files on Node (`tsx --test`) when Node is what you
 were asked to check; plain `node --test` does not resolve their extensionless TypeScript imports.
-Bun missing makes `pnpm test` exit 2 rather than fall back to Node. Installer tests run with `bash scripts/install.test.sh` in temporary homes with stubbed
-toolchains. Extensions have their own test instructions in [pi-config](pi-config/README.md).
+Bun missing makes `pnpm test` exit 2 rather than fall back to Node. The installer is checked by hand,
+outside the suite, in bare Linux containers: `bun scripts/install-check/run.mjs` (see its README). Extensions have their own test instructions in [pi-config](pi-config/README.md).
 
 For documentation-only changes, check commands against their implementations, verify relative
 links and anchors, review the staged diff for private data, and distinguish shipped features from

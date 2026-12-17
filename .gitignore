@@ -52,3 +52,7 @@ scripts/mesh-dialout/local.env
 *.avi
 site/public/video/
 .tmp/
+
+# what an install puts in its folder: Sova's own Bun and pnpm
+/.bun/
+/.pnpm/

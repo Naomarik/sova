@@ -5,21 +5,19 @@ group: Setup
 order: 30
 ---
 
-The install script is safe to pipe from `curl`, needs no `sudo`, and installs no system packages.
+The install script is safe to pipe from `curl` and needs no Node.js. At a terminal it shows one list of what it adds, asks once, and asks for your administrator password at most once, only to add system programs.
 
 ## What you need
 
-- macOS on Apple silicon (Intel Macs aren't supported), or Linux on x64 or arm64 (glibc or musl). Tested on Debian, Fedora and Alpine.
-- bash (Alpine has none until you `apk add bash`)
-- Git
-- Node.js 22.19 or later
-- pnpm, or npx to run the pnpm Sova pins when yours doesn't run
-- curl
-- unzip or python3
+- macOS on Apple silicon (Intel Macs aren't supported), or Linux on x64 or arm64 (glibc or musl). Checked on Arch, Debian, Ubuntu and Fedora.
+- bash and curl
+- Git, tar, and unzip or python3: on Arch, Debian, Ubuntu and Fedora (and systems built on them) the installer adds what's missing with your package manager, after your yes and your password. On a Mac or another system it names what's missing and how to add it, and asks no password.
 
-The server runs on Bun, and so does every chat and worker, each in a process of its own. The installer downloads the Bun version Sova pins into Sova's own folder and checks it against a recorded checksum; if it can't, it stops and changes nothing. It doesn't install a version manager or edit your shell profile.
+The server runs on Bun, and so does every chat and worker, each in a process of its own. The installer downloads the Bun and the pnpm Sova pins into Sova's own folder and checks each against a recorded checksum; if it can't, it stops and changes nothing. Sova builds with them, so no Node.js, npm or pnpm of yours is used. It doesn't install a version manager or edit your shell profile.
 
-If your Node or pnpm comes through mise, the versions your own mise configuration names are the ones used. The installer and the launcher tell mise to ignore the `mise.toml` in Sova's folders, so nothing it pins is downloaded and your list of trusted folders doesn't change. A pnpm that doesn't run there, such as one with no version set, is passed over for npx.
+It also offers the everyday helpers chats use: the safety sandbox (`bubblewrap`, `socat`), a PDF reader (`poppler`), YouTube transcripts (`yt-dlp`) and GitHub's `gh`. One the system doesn't offer is named at the end; the install still succeeds.
+
+Chats run Node scripts on your own `node` when you have one, else on a stand-in that runs them on Sova's Bun. A version manager's `node` shim with no version set is still found first and fails in chats: set a version or remove the shim. The installer and the launcher tell mise to ignore the `mise.toml` in Sova's folders, so nothing it pins is downloaded and your list of trusted folders doesn't change.
 
 ## Install
 
@@ -27,18 +25,20 @@ If your Node or pnpm comes through mise, the versions your own mise configuratio
 curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash
 ```
 
-This installs Sova's newest stable release (the `stable` tag, which each release moves to itself); running it again updates to the newest stable release then.
+This installs Sova's newest stable release (the `stable` tag, which each release moves to itself); running it again updates to the newest stable release then. It lists what this run adds, asks `Install Sova? [Y/n]`, and ends by starting Sova, waiting until it answers, and opening it: `Sova is running: http://127.0.0.1:4800`. Until an AI account works, Sova's Home leads you to Settings → Accounts.
 
 The whole script is one function that runs only after bash has read its last line, so a download cut short runs nothing. To install another tag, branch or commit, end the command with `| SOVA_REF=<ref> bash` instead (`SOVA_REF=v0.22.1` stays on that release, `SOVA_REF=master` follows the latest commit); one that doesn't exist stops it before it changes anything. It builds Sova in a staging folder and only replaces your install once the build has succeeded; if anything fails, the previous install stays.
 
 What it puts on your machine:
 
-- **Sova itself** in `~/.local/share/sova`, with its Bun inside it.
+- **Sova itself** in `~/.local/share/sova`, with its Bun and pnpm inside it. pnpm's package store is Sova's own, `~/.cache/sova/pnpm` (macOS `~/Library/Caches/sova/pnpm`).
+- **The system programs and helpers** from the list, if you said yes.
+- **Claude Code**, from Anthropic's own installer, if it wasn't there and you said yes.
 - **A launcher**, `~/.local/bin/sova`.
 - **Sova in your app launcher**, with its icon: `~/.local/share/applications/sova.desktop` on Linux, `~/Applications/Sova.app` on macOS. It's written on every run, and a file of the same name the installer didn't write stops it before it changes anything (`--no-app-entry` leaves the entry out).
 - **On macOS, Sova as an app of its own**, installed in the browser profile kept for Sova: its own icon and name in the Dock and the app switcher, and no title bar. The browser keeps its own launcher for it, `~/Applications/Chrome Apps.localized/sova.app` with Chrome. `--no-app-entry` leaves this out too.
 - **Sova's pi extensions**, linked one by one into `~/.pi/agent/extensions/` (or your `$PI_CODING_AGENT_DIR`). Modes aren't among them: Sova runs them itself, so there's no `mode` link, and the installer removes one an older install left. They're links, not copies, so an update brings them along. A link left over from another copy of Sova (an older install, a developer checkout) is pointed at this install, and the installer tells you which, with where it used to lead. Anything else already there is left alone, and the installer tells you which extension it skipped. Sova's own chats always run the extensions of the Sova that runs them, whatever these links say; the links are for the pi terminal.
-- **A login service**, only if you say yes.
+- **A login service**, yes by default at a terminal.
 
 It writes none of pi's configuration: no `settings.json`, `models.json`, `auth.json`, or sandbox policy.
 
@@ -77,16 +77,23 @@ There's no account, password, or expiry: anyone with the token has the same acce
 
 ## Options
 
-Pass options to the script after `bash -s --`:
+Every question has an option that answers it. Pass them to the script after `bash -s --`; a script or a server with nobody to answer uses `--yes`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash -s -- --service
+curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash -s -- --yes
 ```
 
 | Option | Does |
 |---|---|
-| `--service` | Installs the login service without asking. |
-| `--no-service` | Doesn't install it, and doesn't ask. |
+| `--yes` | Yes to everything recommended: the programs Sova needs, the everyday helpers, Claude Code, the login service (where there is one), starting and opening Sova. |
+| `--no-input` | Asks nothing, even at a terminal. |
+| `--system-packages` / `--no-system-packages` | Adds the programs Sova needs with your administrator password / never (the helpers: `--extras`). |
+| `--extras everyday` / `--extras none` | Adds the everyday helpers / never. |
+| `--claude` / `--no-claude` | Installs Claude Code with Anthropic's installer / never. |
+| `--service` / `--no-service` | Installs the login service / doesn't, without asking. |
+| `--start` / `--no-start` | Starts Sova and waits until it answers / doesn't. |
+| `--open` / `--no-open` | Opens it in a window (needs a display) / doesn't. |
+| `--plain` | Prints plain lines instead of the drawn receipt. |
 | `--port <n>` | The port `sova` and the login service run Sova on. 4800 by default. |
 | `--no-extensions` | Links no pi extensions (links already there stay). |
 | `--no-app-entry` | Adds no Sova to your app launcher (an entry already there stays). `SOVA_NO_APP_ENTRY=1` does the same. |
@@ -94,11 +101,15 @@ curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/instal
 | `--bin <path>` | Puts the launcher there instead of `~/.local/bin`. |
 | `--reinstall` | Rebuilds even when the install is already up to date. |
 
+With nobody to answer (no terminal, or `--no-input`) it never waits: what it would ask stays at its default (nothing added, no Claude Code, no service, nothing started), and when something Sova needs is missing it stops before changing anything, naming the option to add. It exits 0 when done (or when you answer no), 1 when a step failed (your previous install untouched), 2 on an unknown option, 3 when an answer or administrator rights are missing, and 130 when stopped.
+
+At a terminal that can show it, the installer draws its list as a receipt and ticks each item off as it goes; each step's output then goes to `~/.local/state/sova/install.log`, which a failure names. Anywhere else (a script, output to a file, a small window, `--plain`) it prints plain lines.
+
 ## A login service
 
-With your yes, or `--service`, the installer adds a per-user service that starts Sova when you log in and restarts it if it exits: a launchd agent on macOS, a systemd user unit on Linux. Neither needs `sudo`. On macOS its output goes to `~/Library/Logs/sova.log`; on Linux, to the journal.
+With your yes (the default at a terminal), or `--service`, the installer adds a per-user service that starts Sova when you log in and restarts it if it exits: a launchd agent on macOS, a systemd user unit on Linux. Neither needs `sudo`. On macOS its output goes to `~/Library/Logs/sova.log`; on Linux, to the journal.
 
-With neither option it asks, defaulting to no. With no terminal to ask on, it installs none and says how to add one. A service it installed before is kept and updated without asking, unless you pass `--no-service`, which leaves it as it is. If something already listens on the port, such as a `sova` you started by hand, it installs the service without starting it, and says so.
+With neither option it asks, in its one list. With no terminal to ask on, it installs none and says how to add one. A service it installed before is kept and updated without asking, unless you pass `--no-service`, which leaves it as it is. It then starts Sova and waits up to 30 seconds for it to answer; if something already listens on the port, such as a `sova` you started by hand, it installs the service without starting it, and says so.
 
 The service restarts Sova whenever it exits, but a stop you ask for stays stopped, and a stop gives Sova up to 90 seconds (60 on macOS) to finish its own work. Running chats aren't stopped. On Linux it stops at logout unless lingering is on (`loginctl enable-linger`).
 
@@ -150,12 +161,8 @@ rm -rf ~/Applications/Sova.app ~/Applications/Chrome\ Apps.localized/sova.app ~/
 
 With another browser, its launcher for the app is in the `… Apps.localized` folder named after it.
 
-Your pi sessions and credentials, and Sova's own state in `~/.pi/agent/sova/`, stay. So do pnpm's package store and cache, which other projects may share. If nothing else on the machine uses pnpm, you can remove them too (on Linux):
-
-```sh
-rm -rf ~/.local/share/pnpm ~/.cache/pnpm ~/.local/state/pnpm
-```
+Your pi sessions and credentials, and Sova's own state in `~/.pi/agent/sova/`, stay. So does Sova's own pnpm store, kept for a later install; remove it with `rm -rf ~/.cache/sova/pnpm` (on macOS `~/Library/Caches/sova/pnpm`).
 
 ## Claude Code models
 
-Sova always offers the models of the Claude Code CLI. They work once the `claude` CLI is installed and logged in. If it isn't on your `PATH`, the installer says so.
+Sova always offers the models of the Claude Code CLI. They work once the `claude` CLI is installed and logged in. If it isn't there, the installer's list offers to install it with Anthropic's own installer (`--claude`); if that fails, the install still succeeds and its last lines give the command to run by hand. Sign in from Settings → Accounts.

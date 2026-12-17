@@ -1,3 +1,4 @@
+import type { AccountSetup } from "../../shared/account-setup";
 import type { AntigravityInfo } from "../../shared/antigravity";
 import type { ChatsFolderInfo, ChatsFolderMove, ChatsFolderPreview } from "../../shared/chats-folder";
 import type { AssistantInfo, AssistantOlder, AssistantView, PricedPick, VersionSummaryRow } from "../../shared/project-assistant";
@@ -702,6 +703,9 @@ export const putAlignSettings = (settings: AlignSettingsInfo["settings"]) =>
 
 /** Whether the Claude Code CLI is usable, for Settings → Accounts' status line. */
 export const getClaudeCliStatus = () => request<ClaudeCliStatus>("/api/settings/claude-status");
+
+/** Whether an account on this computer can answer a chat (lib/account-setup reads it). */
+export const getAccountSetup = () => request<AccountSetup>("/api/settings/accounts/setup");
 
 /** The session cwd's file index for @-mentions: every non-ignored file under it, relative to
     it, capped (truncated flags the cap). Cached both sides; the menu refetches when stale. */

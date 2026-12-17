@@ -281,6 +281,7 @@
     "GET /api/settings/accounts/keys": {"need":"sessions","is":"opted-out"},
     "GET /api/settings/accounts/openai": {"need":"sessions","is":"opted-out"},
     "GET /api/settings/accounts/openai/login": {"need":"sessions","is":"opted-out"},
+    "GET /api/settings/accounts/setup": {"need":"sessions","is":"opted-out"},
     "GET /api/settings/agent-cpu": {"need":"sessions","is":"opted-out"},
     "GET /api/settings/align": {"need":"sessions","is":"command","ids":["settings.align.get"]},
     "GET /api/settings/cards": {"need":"sessions","is":"command","ids":["settings.cards.get"]},

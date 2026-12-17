@@ -4,12 +4,12 @@
 
 This page is for running a **checkout** of Sova: choosing its runtime, and keeping it up with a
 systemd user unit or a launchd agent you write yourself. If you installed with
-`scripts/install.sh`, you don't need it: the installer's `--service` flag (or yes at its prompt)
-installs its own login service, `~/.config/systemd/user/sova.service` on Linux or
+`scripts/install.sh`, you don't need it: the installer's login service (on its list, yes by default
+at a terminal; `--service` or `--no-service` decide without asking) is its own, `~/.config/systemd/user/sova.service` on Linux or
 `~/Library/LaunchAgents/io.github.naomarik.sova.plist` on macOS. It restarts and stops like the
 definitions below (`Restart=always`, `TimeoutStopSec=90`; on macOS `KeepAlive` and
 `ExitTimeOut` 60), runs the installed `sova` launcher, and has no `--links` step: the installer
-links the extensions itself on every update. It needs launchd or a systemd user manager: with no
+links the extensions itself on every update. The installer starts it and waits until Sova answers. It needs launchd or a systemd user manager: with no
 `systemctl` (a container, WSL1, a minimal distro), `--service` stops with an error; with no user
 manager running (a container, an SSH login without lingering), it writes the unit and prints the
 command to start it. On Linux the unit below has the same name, so use one or the other, not both.
@@ -72,7 +72,7 @@ ExecStartPre=-%h/path/to/sova/pi-config/install.sh --links
 # (or Environment=SOVA_RUNTIME=node).
 ExecStart=%h/path/to/sova/scripts/start-server.sh
 # The server spawns `sh`, `git` and `ssh` by name and resolves the Claude CLI, and the launcher
-# runs `node` (and `bun`) by name, so PATH is set explicitly: at login the user manager has no
+# looks for `bun` on it (a start on Bun runs no `node`), so PATH is set explicitly: at login the user manager has no
 # graphical-session environment to inherit it from. Put your node and bun directories first if
 # they aren't mise's.
 Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
@@ -120,7 +120,7 @@ the label and the file `sova-runtime`.
     <string>/path/to/sova</string>
   </array>
   <key>WorkingDirectory</key><string>/path/to/sova</string>
-  <!-- The launcher runs `node` (and `bun`) by name; launchd's default PATH has neither. -->
+  <!-- The launcher looks for `bun` (and, on Node, `node`) by name; launchd's default PATH has neither. -->
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key><string>/path/to/your-home/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>

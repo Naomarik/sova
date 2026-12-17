@@ -12,7 +12,8 @@ const USER = "tester";
 const HOME = `/home/${USER}`;
 const SRC = "file:///src/sova.git";
 // What the installer and the card answer with. Kept here, in one place, so a change in either is one edit.
-const YES = /\[[Yy]\/[Nn]\] ?$/; // the one question of the by-hand run, after the list (Enter = yes)
+// The one question of the by-hand run (Enter = yes): anywhere in what came, as the sheet puts its cursor back up after it.
+const YES = /\[[Yy]\/[Nn]\]/;
 const PASSWORD = /password[^\n]*: ?$/i; // sudo's own prompt, asked once
 const UNATTENDED = ["--yes", "--no-open"]; // case 2's switches
 const SWITCHES = ["--yes", "--system-packages"]; // case 3: one of these named in its last line
@@ -145,7 +146,8 @@ async function type(name, cmd, { tty = false, env = [], limit = 1_800_000 } = {}
     if (Date.now() - started > limit) { hung = true; proc.kill("SIGKILL"); break; }
     if (!tty || raw.length <= seen || Date.now() - last < 300) continue;
     const tail = strip(raw.slice(seen)).split(/\r?\n/).at(-1) ?? "";
-    const send = PASSWORD.test(tail) ? [`${password}\r`, "password"] : YES.test(tail) ? ["y\r", `y at: ${tail.trim().slice(-80)}`] : null;
+    const yes = !answers.some((a) => a.startsWith("y at:")) && YES.test(strip(raw.slice(seen))); // answered once; a redraw repeats it
+    const send = PASSWORD.test(tail) ? [`${password}\r`, "password"] : yes ? ["y\r", "y at: [Y/n]"] : null;
     if (send) { seen = raw.length; answers.push(send[1]); proc.terminal.write(send[0]); }
     else if (Date.now() - last > 3000 && /[?:>] *$/.test(tail)) { seen = raw.length; answers.push(`Enter at: ${tail.trim().slice(-80)}`); proc.terminal.write("\r"); }
   }
@@ -213,7 +215,7 @@ async function afterInstall(name, log) {
 }
 
 /** The installer's own start (a by-hand or --yes run): its last line says Sova runs. */
-const started = (r) => (/Sova is running: http/.test(r.text) ? [] : ["the installer did not say Sova is running"]);
+const started = (r) => (/Sova is running(: |[\s\S]{0,200}?)http:\/\/127\.0\.0\.1/.test(r.text) ? [] : ["the installer did not say Sova is running"]);
 const oneLiner = (file, args = "") => `curl -fsSL file:///src/${file} | bash -s --${args ? ` ${args}` : ""}`;
 
 async function runCase(s, c, log) {

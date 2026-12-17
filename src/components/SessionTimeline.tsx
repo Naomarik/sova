@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, useContext } from "solid-js";
 import { ListPlaceContext } from "../lib/list-place";
-import { memberName } from "../lib/member-sender";
+import { markerFrame, memberName, type MarkerFrame } from "../lib/member-sender";
+import { hostOf, meshState } from "../lib/mesh";
 import type { OutlineSnapshot, RewindInfo, SessionOutline, SessionSummary, TranscriptItem, WorkerHistory } from "../../shared/protocol";
 import { clockTime, relativeTime } from "../lib/format";
 import {
@@ -109,6 +110,9 @@ export function SessionTimeline(props: {
     ),
   );
 
+  /** Where the chat lives: a linked computer's chat reads its senders' markers from that computer's side. */
+  const frame = createMemo(() => markerFrame(hostOf(props.path), meshState()));
+
   /** A shared session's names, for its teammates' sender lines: read once, when a row needs one. */
   const [names, setNames] = createSignal<Record<string, string>>({});
   let namesAsked = "";
@@ -215,7 +219,7 @@ export function SessionTimeline(props: {
           <For each={display().map((r) => r.key)}>
             {(key) => (
               <Show when={byKey().get(key)}>
-                {(row) => <Row row={row()} now={props.now} phase={phase()} blocked={blocked()} names={names()} onStep={step} onConfirm={confirm} onJump={jump} />}
+                {(row) => <Row row={row()} now={props.now} phase={phase()} blocked={blocked()} names={names()} frame={frame()} onStep={step} onConfirm={confirm} onJump={jump} />}
               </Show>
             )}
           </For>
@@ -240,6 +244,8 @@ function Row(props: {
   phase: RewindPhase;
   blocked: RewindBlock | null;
   names: Record<string, string>;
+  /** Where the chat lives, so a sender's marker reads from its holder's side (lib/member-sender). */
+  frame: MarkerFrame;
   onStep(s: RewindStep): void;
   onConfirm(): void;
   onJump(entryId: string | undefined): void;
@@ -291,7 +297,7 @@ function Row(props: {
             jump button (the link to the sending session is its own control, never nested in
             another), and first in reading order. The stylesheet gives it its own grid row, so
             the clock and the dot stay level with the message. */}
-        <Show when={row().kind === "input" && row().sender}>{(s) => <SenderLine sender={s()} names={props.names} />}</Show>
+        <Show when={row().kind === "input" && row().sender}>{(s) => <SenderLine sender={s()} names={props.names} frame={props.frame} />}</Show>
         <Show when={row().at}>
           {(at) => (
             <span class="timeline-time" classList={{ "timeline-time-flagged": flagged() }} title={clockTitle()}>
@@ -367,11 +373,11 @@ function PlainBody(props: { row: TimelineRow }) {
  * The line above a message someone other than the user sent, as the transcript names them: another
  * session (a link to it, and its hop), the Overseer, or a teammate by the roster's name.
  */
-function SenderLine(props: { sender: Sender; names: Record<string, string> }) {
+function SenderLine(props: { sender: Sender; names: Record<string, string>; frame: MarkerFrame }) {
   const s = () => props.sender;
   const people = useContext(ListPlaceContext);
   // Your own message from another computer names no one, as the transcript doesn't.
-  const shown = () => s().kind !== "member" || !!memberName(s() as Extract<Sender, { kind: "member" }>, people);
+  const shown = () => s().kind !== "member" || !!memberName(s() as Extract<Sender, { kind: "member" }>, people, props.frame);
   return (
     <Show when={shown()}>
       <p class="session-sender timeline-sender">
@@ -402,7 +408,7 @@ function SenderLine(props: { sender: Sender; names: Record<string, string> }) {
           <Icon name="branch" small />
           <span>From the merge queue</span>
         </Show>
-        <Show when={s().kind === "member" && memberName(s() as Extract<Sender, { kind: "member" }>, people)}>
+        <Show when={s().kind === "member" && memberName(s() as Extract<Sender, { kind: "member" }>, people, props.frame)}>
           {(name) => (
             <>
               <Icon name="network" small />

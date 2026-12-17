@@ -166,6 +166,9 @@ test("the checked-in seed covers every model Sova runs; the explicit unpriced on
     ["deepseek", "deepseek-v4-pro"],
     ["ollama-cloud", "deepseek-v4-pro:0813"],
     ["ollama-cloud", "gemma4:31b"],
+    ["fireworks", "accounts/fireworks/models/glm-5p3-flash"],
+    ["fireworks", "accounts/fireworks/routers/glm-5p3-flash-us"],
+    ["fireworks", "accounts/fireworks/routers/kimi-k3-fast"],
   ]) {
     assert.ok("key" in priced(p!, m!), `${p}/${m} is priced`);
   }
@@ -173,6 +176,39 @@ test("the checked-in seed covers every model Sova runs; the explicit unpriced on
   for (const m of models.providers["ollama-cloud"].models) assert.ok("key" in priced("ollama-cloud", m.id), `ollama-cloud/${m.id}`);
   assert.ok("unpriced" in priced("openai-codex", "gpt-5.3-codex-spark"));
   assert.ok("unpriced" in priced("zai", "glm-5.3-highspeed"));
+});
+
+test("Fireworks: the version asked for sets the price, never the base model the reply names; a version with no price is unpriced", () => {
+  const id = (slug: string) => `accounts/fireworks/${slug}`;
+  const base = id("models/glm-5p3-flash");
+  const us = id("routers/glm-5p3-flash-us");
+  const row = (input: number, output: number, cache_read: number) => ({ cost: { input, output, cache_read } });
+  const body = { ...api(), "fireworks-ai": { models: { [base]: row(0.15, 0.5, 0.03), [us]: row(0.225, 0.75, 0.045) } } };
+  const t = mergeFetched(EMPTY_TABLE, normalizeModelsDev(body, aliases), T0).table;
+  const ask = (model: string, answered?: string) => price(t, "fireworks", model, { input: M, output: M, cacheRead: M }, "2026-12-17T00:00:00Z", answered);
+  for (const answered of [undefined, base, us, id("models/unheard-of")]) {
+    const r = ask(us, answered);
+    assert.ok(r.status === "priced" && r.key === `fireworks-ai/${us}`, `asked for the US version, ${answered ?? "nothing"} answered`);
+    assert.ok(Math.abs(r.usd.total - 1.02) < 1e-9);
+  }
+  const fast = ask(id("routers/glm-5p3-fast"), base);
+  assert.deepEqual([fast.status, fast.status === "unpriced" && fast.ref], ["unpriced", `fireworks/${id("routers/glm-5p3-fast")}`]);
+  // Every other provider still follows the model that answered.
+  const other = price(t, "openai", "gpt-5.5", { input: M }, "2026-12-17T00:00:00Z", "gpt-6-astra");
+  assert.ok(other.status === "priced" && other.key === "openai/gpt-6-astra");
+});
+
+test("a download without Fireworks keeps its prices and still brings everyone else's; without another provider it fails", () => {
+  const key = "fireworks-ai/accounts/fireworks/models/glm-5p3";
+  const before = mergeFetched(EMPTY_TABLE, normalizeModelsDev({ ...api(), "fireworks-ai": { models: { "accounts/fireworks/models/glm-5p3": { cost: { input: 1.4, output: 4.4 } } } } }, aliases), T0).table;
+  const { table, report } = mergeFetched(before, normalizeModelsDev(api(3), aliases), "2026-12-17T00:00:00.000Z");
+  assert.deepEqual(table.models[key], before.models[key]);
+  assert.deepEqual(report.changed, ["anthropic/claude-opus-5-5"]);
+  for (const provider of Object.keys(api())) {
+    const body: Record<string, unknown> = api();
+    delete body[provider];
+    assert.throws(() => normalizeModelsDev(body, aliases), new RegExp(`provider ${provider} missing`));
+  }
 });
 
 test("a forced tier: a sum of calls is priced in the band its calls were in, never by the sum's size", () => {

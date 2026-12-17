@@ -36,6 +36,11 @@ test("agent_models lists the catalog and never runs the CLI (a `claude` on PATH 
 	const path = process.env.PATH;
 	process.env.PATH = `${dir}:${path}`;
 	t.after(() => { process.env.PATH = path; });
+	// A Claude sign-in: with none on the computer, agent_models lists no Claude model.
+	writeFileSync(join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "t" } }));
+	const claudeDir = process.env.CLAUDE_CONFIG_DIR;
+	process.env.CLAUDE_CONFIG_DIR = dir;
+	t.after(() => { if (claudeDir === undefined) delete process.env.CLAUDE_CONFIG_DIR; else process.env.CLAUDE_CONFIG_DIR = claudeDir; });
 	// claude-code is the subagents manager's built-in backend (a pi worker on this provider): its
 	// agent_models rows are the catalog.
 	const tools = new Map<string, any>();

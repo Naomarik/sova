@@ -179,7 +179,9 @@
       "server/harness/pi/golden/expected/synthetic/workers/tail.json",
       "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json",
       "server/harness/pi/golden/expected/synthetic/workers/watch.json",
-      "server/harness/pi/golden/fixtures/synthetic/workers.jsonl"
+      "server/harness/pi/golden/fixtures/synthetic/workers.jsonl",
+      "server/worker-history.ts",
+      "server/worker-history.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

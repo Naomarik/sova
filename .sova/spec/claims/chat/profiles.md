@@ -48,7 +48,7 @@ list or by the Overseer). The UI says "profile"; "abilities" is the baton's word
   default model and effort), and takes its helpers from this computer's default (its default
   subagent profile, §chat.profiles/default). `minorModes` is the whole set of minor modes the session starts with (`align`,
   `spec`, `vis`), in any order; `[]` starts with none; absent, the session starts with
-  mode.json's default. A file whose `thinking` is no level, whose `subagents` isn't `off` or a
+  this computer's starting ones (§chat.mode-menu/starting-modes). A file whose `thinking` is no level, whose `subagents` isn't `off` or a
   subagent profile id (lowercase letters, digits and dashes, at most 48), whose `minorModes`
   isn't a list of those names, or whose `mode` isn't `normal` or `delegate`, doesn't parse. Naming
   `create` says why: it is chosen in a chat (§chat.create-mode/per-chat-only).
@@ -70,7 +70,9 @@ list or by the Overseer). The UI says "profile"; "abilities" is the baton's word
   `sova`, `user` or `project`, and a project profile keeps its project's root and name. An entry an
   older build wrote may carry `mine: {mode, minorModes, model?, thinking?, subagents?}`, what the
   session had before its first profile pick; it is still read, and never written or replayed
-  (§chat.profiles/applying). An older
+  (§chat.profiles/applying). A Custom edit's entry also keeps `base`, the profile it was made from,
+  whole (null: none), and an entry keeps `workers` (`on` or `off`) once Workers & teams was switched by
+  hand (§chat.profiles/applying, §chat.profiles/enforcement). An older
   entry's `builtin: true` reads as `sova`. It is never LLM context, the TUI ignores it, and it draws
   no transcript row of its own. Changing, hiding or deleting a profile's file never changes a session
   that already has one. No entry means Default, exactly as before profiles existed.
@@ -158,8 +160,14 @@ Overseer, project overseers, baton, organization and TUI-live sessions show no p
   Custom… shows.
 - **The checked card** is the profile in effect: the session's own pick, else the one its profile
   record names (§chat.profiles/switch), by key, else by the helpers it runs, so a library profile
-  picked by its helpers alone, or the default the chat follows, is checked. Picking the checked card
-  sends nothing and reopens nothing. While a pick applies, a line reads "Applying {name}…" until it is
+  picked by its helpers alone, or the default the chat follows, is checked. A chat that picked a
+  built-in profile you have changed since has your version's card checked, in its place. The cards are
+  read again at once after a save or a reset from this chat's mode menu
+  (§chat.mode-menu/reset-to-defaults): a saved change to a built-in one shows its **Yours** chip, and
+  a reset takes the chip away. After a reset, a chat that had picked your version shows no card
+  checked; picking that profile's card moves it onto the shipped one. Picking the checked card sends
+  nothing and reopens nothing, unless Workers & teams was switched by hand, which the pick forgets
+  (§chat.profiles/enforcement). While a pick applies, a line reads "Applying {name}…" until it is
   done, also when it only moved the helpers and the picker stays.
 - **A card** shows the profile's icon, its label and one caption line. When the profile sets any
   settings, the caption is icons, and only for what that profile sets, in this order: the model
@@ -214,7 +222,14 @@ Overseer, project overseers, baton, organization and TUI-live sessions show no p
   out in full words, so nothing the card's icons say is only an icon: "Model: {model} · Effort:
   {level} · Helpers: {name} ({its footprint's models, joined with commas}) · Main mode: {mode}
   · Add-on modes: {ids, joined with commas}" ("Helpers: off" for an older `off`; "Add-on modes: none" for `[]`),
-  what it leaves unset left out, and no line when it sets none of them.
+  what the profile leaves unset left out, and no line when it sets none of them. Which parts show
+  follows the profile; what each names is what the chat is really on, the modes included, also when
+  changed by hand; a mode no profile can hold (memory, a project's or a personal mode, Create) is
+  named there as the mode menu names it. The line is the same before a Custom edit, during one, where
+  the profile is the one the edit was made from, and after switching back; with no profile picked an
+  edit shows none, as before it. The helpers of a chat that only follows the default's are those of
+  when the page last heard: a default changed since in another window shows after a reload, a
+  reconnect or the next edit.
 - **A picked profile** shows its one-line description, then **What changes**: a row per
   grant, `+` and tinted, with its limits under Message other sessions ("Up to {hops} hops · {n} sends
   per message you send · {n} a day on its own · {n} to one session per 10 min"), then a row per
@@ -229,7 +244,10 @@ Overseer, project overseers, baton, organization and TUI-live sessions show no p
   with its reason in its title (§chat.profiles/enforcement's workers rule). Its head names the profile
   it started from (the card picked, else the profile in effect) and reads "{profile}, edited"
   ("Claude, edited") once it differs from there, with **Reset**, which picks that card again. Every
-  flip applies at once, like a pick. The board changes this session only and never makes a profile:
+  flip applies at once and changes tools and powers only: the chat keeps its model, effort, helpers
+  and modes, and flipping the board back to how that profile has it returns the chat to it, or, with
+  no profile picked, to how it was before (§chat.profiles/applying). The board changes this session
+  only and never makes a profile:
   profiles are files (§chat.profiles/projects).
 - **The way back** after picking a card is picking the default's card. A model or mode set by hand
   before a card was picked is not put back.
@@ -271,12 +289,14 @@ renamed.
   by that profile; picking it again changes nothing. After a profile, the entry is
   `{v: 1, profile: null}` and its id is written as the subagent pick.
 - **No profile, from a person.** A pick of no profile from the page (`null`, `default`, or an older
-  page's Off, `off` or `sova:default`; a custom board that changes nothing) is a pick of this
-  computer's default: its card as it stands, or, for a default nobody chose
-  (§chat.profiles/derived-default), its helpers alone. With no default at all it sets nothing. A
+  page's Off, `off` or `sova:default`) is a pick of this computer's default: its card as it stands,
+  or, for a default nobody chose (§chat.profiles/derived-default), the whole profile as a new chat
+  gets it, and its helpers alone where its model can't be used here. With no default at all it sets
+  nothing. A
   start Sova makes naming none (a run's new chat) keeps no profile of its own, as always.
 - **A pick that changes nothing does nothing.** Picking the profile the session is on, as it
-  stands (the same profile, helpers, mode, model and effort), writes nothing and reopens nothing.
+  stands (the same profile, helpers, mode, model and effort), writes nothing and reopens nothing,
+  unless it has a Workers & teams switch to forget.
 - **Checked before anything is written.** A pick whose model is turned off in Settings → Models,
   has no credentials on this host or isn't a model here, whose effort isn't one of the levels, or
   whose helper profile is neither in this device's library nor a built-in one is refused (400)
@@ -293,8 +313,19 @@ renamed.
   session would open on: the new-session default's (`defaults.json`) when it names a usable one,
   else pi's own default, the same fallback a new session takes. That file is never written. And a
   pick of a profile without `mode` or `minorModes`, made while the current profile sets it, puts
-  that field back to mode.json's default and pins it with the other, so the session doesn't keep the
-  previous profile's mode or minor modes; mode.json is never written either.
+  that field back to this computer's starting one (§chat.mode-menu/starting-modes) and pins it with
+  the other, so the session doesn't keep the previous profile's mode or minor modes, nor those a
+  default it couldn't start on still gave it (§chat.profiles/default); mode.json is never written
+  either.
+- **A Custom edit changes tools and session powers only.** A flip keeps the chat's
+  model, effort, helpers and modes (pinned), and every other tool but one: Workers & teams goes
+  off with most tools (Web and Shell, not MCP Servers) and comes back by
+  §chat.profiles/enforcement's rule. A card picked next applies as after the profile the chat was on.
+- **Undoing a Custom edit** returns the chat to the profile the person had picked, not the default. It
+  is undone once the board is as that profile has it, tools it has off still off, Workers &
+  teams by that same rule. With none picked, the chat is as it was before the edit. What was changed
+  by hand since stays. An older Sova's edit kept no profile: it goes to the page's card, else the
+  default.
 - **Refused** (409, nothing written) once a user message is on the branch ("The profile is fixed
   once a message is sent."), mid-turn, TUI-live, for a foreign writer, for the special sessions
   above, and for a project profile that needs approval (§chat.profiles/trust). A rewind to before the first message leaves a branch with no user message, so the picker
@@ -318,6 +349,15 @@ renamed.
   teams, since a worker would start with every default tool. MCP Servers is no such removal: a
   worker's servers are capped to its chat's, so a chat with none gives a worker none, and removing
   MCP Servers alone leaves Workers & teams as they were, neither taking them nor bringing them back.
+  The tools that take them are Shell, Edit files, Web, Worktrees and Timers: on the board, Workers &
+  teams is off while any of them is, and that is never a choice. With the last of them back on, it
+  returns to what was last chosen for it: the person's own switch, if they made one, else what the
+  profile itself says. So switched off by hand in this chat it stays off, and switched on it comes
+  back on. The chat keeps that switch through a reload or a reopen, also on the profile's own board,
+  and forgets it when a card is picked, the one it is on included, or Reset is pressed. A profile
+  keeps it off only where it has those five tools on and Workers & teams off: one with any of the five
+  off doesn't record whether Workers & teams was meant to be off too, so it comes back with the last
+  of them.
 - **Removing the shell adds the search tools.** A general rule, for every profile, not one setting
   of the merge reviewer's: removing the shell adds pi's read-only read, grep, find and ls to the
   session and changes nothing else. Bash stays off, and edit and write follow the profile's own
@@ -666,18 +706,33 @@ modes, the new-session model and effort, and the default subagent profile.
   (§chat.profiles/picker), under a muted line "New chat in {project}. The default is already
   picked." ("New chat. The default is already picked." outside a project; neither with no default at
   all, §chat.subagent-profiles/no-helper-profile); picking another card never changes the default.
+  "The default is already picked." is said only while the default is what is picked, whole and
+  unedited: with another card, a Custom edit, or only the helpers of a default that sets more, the
+  line says just "New chat in {project}." ("New chat."), and picking the default again, or undoing the
+  edit, brings the rest back.
 - **When the default couldn't be applied.** A new chat the server couldn't start on the default
   (its create answers `defaultNotApplied` with the reason) says so on its empty screen: under the
   screen's title, above the cards, one line in the warn tone with the attention icon (`role="note"`),
   "This chat didn't start on {profile}: {reason}." ({profile}: the default's name; with no reason,
   "This chat didn't start on {profile}."), the reason in the user's words, without the "{profile}
   can't be picked here: " a refusal leads with. While it shows, the cards' muted line "The default is already picked." is hidden, so
-  nothing on the screen says the default was picked when it wasn't; it comes back once the warning
-  clears. The server keeps the reason for that chat and adds
+  nothing on the screen says the default was picked when it wasn't; once the warning clears the line
+  is back, by the rule above. Its modes still hold: a mode needs no model, so when what can't be used
+  is the default's model (turned off in Settings → Models, with no credentials here, or not a model
+  here), the chat still starts in the mode and add-on modes the default sets, pinned as ever, and the
+  line still says why the rest wasn't applied. That goes for a person's new chat, an Overseer's start
+  (§app.overseer/tools), a project's coding session (§app.project-overseer/coding-mode) and a playbook
+  run's new chat that has no permissions of its own (§chat.playbooks/start). A session that never
+  takes the default's modes gets none of these either, nor any whenever else the default isn't applied
+  whole (it is One at a time and live in another session, or a project's and not approved): an
+  automation's (§chat.schedules/automation-file), a schedule's, which starts on its own profile
+  (§chat.schedules/fire), and a playbook run's chat with its own permissions. The server keeps the
+  reason for that chat and adds
   it to the chat's `profile` message (`ChatProfileInfo.defaultNotApplied`, `{profile, reason}`)
   while the chat has no message, so every page that shows its empty screen shows the line: landing
   on the new chat, any other tab, a reload, and the page of the host that holds the chat. It clears
-  once the first message is sent or a card pick takes (a refused pick keeps it), and every open
+  once the first message is sent, or a card pick or a Custom edit takes (a refused one keeps it), and
+  every open
   page hears that. The server keeps it only in memory: after a server restart the chat shows no
   such line (the server's log keeps the reason).
   A default with a session half (a chosen one, or a built-in one nobody chose,
@@ -693,9 +748,21 @@ modes, the new-session model and effort, and the default subagent profile.
   model and effort into `defaults.json`, and its helpers' id into `subagent-profiles-default.json`
   (a built-in one's id too, which an older reader takes for a default naming no profile; `off` is
   never written). So pi-config's extensions and an older Sova keep reading the default they always
-  did. Saving into the chosen default from a chat's mode menu (Update {name},
-  §chat.subagent-profiles/menu) writes them again the same way, so `mode.json` never says something
-  other than the default profile it was written for.
+  did. Saving the chosen default, in Settings → Profiles or from a chat's mode menu (Update {name},
+  §chat.subagent-profiles/menu), writes them again the same way, so `mode.json` never says something
+  other than the default profile it was written for. Only what the profile sets is written, and what
+  it leaves unset keeps coming from this computer's starting modes (§chat.mode-menu/starting-modes): a
+  mode nobody chose is never saved as if it had been. A main mode, add-on modes, a model or an effort
+  that such a save takes off the profile leaves its file too, unless the file says something else by
+  then: that was changed since, so it stays. Making another profile the default does the same to what
+  the old default had saved: the main mode, the add-on modes, the model and the effort, each on its
+  own, stop applying, and one changed elsewhere since stays. So new sessions follow the new default
+  only: the modes it doesn't set come from this computer's starting modes, and with no model or effort
+  left saved, new chats open on Sova's normal model and effort. Two kinds of leftovers stay: those of
+  a switch made before this version, since nothing recorded who wrote them, and those of an old
+  default that is a project's own profile, when the default is changed from outside that project.
+  Resetting a chosen default that is a built-in one you changed takes out what it had written
+  (§chat.subagent-profiles/edited-builtin).
 - **The session list reads it too.** A row names a chat's profile only when it isn't the default
   (§chat.profiles/after-first-message); the list reads the default when it first shows a row with a
   profile and takes in each change, at once in the window where Make Default was pressed and in
@@ -715,7 +782,8 @@ modes, the new-session model and effort, and the default subagent profile.
 - **Until you choose one**, the default is the profile the saved default subagent profile names (the
   pair that links it, yours first, where one does, else that helper profile's own row), else the
   built-in profile the connected accounts give (§chat.profiles/derived-default), else none; what
-  that profile doesn't set comes from the saved default modes and new-session model, as now.
+  that profile doesn't set comes from this computer's starting modes (§chat.mode-menu/starting-modes)
+  and new-session model, as now.
   Nothing is rewritten for it.
 - **Deleting the default** is refused: "Make another profile the default first." Only a chosen
   default is refused so: a profile of yours that is the default only because the accounts give it
@@ -750,7 +818,9 @@ place (§chat.subagent-profiles/shadowing). With none of them connected there is
   profile is named for it.
 - **Resetting it.** An edited built-in one (§chat.subagent-profiles/edited-builtin) that is this
   default can be reset to the built-in one, which is the default again, as shipped
-  (§chat.profiles/default).
+  (§chat.profiles/default). New sessions then start in this computer's starting modes
+  (§chat.mode-menu/starting-modes), not in the ones it had saved; nothing had been written for it, so
+  `mode.json` stays as it is.
 - **Never for Sova's own chats.** The merge thread, release chats, the Overseer's own chat and a
   playbook card's routing never fall back to it (§chat.subagent-profiles/no-helper-profile).
 

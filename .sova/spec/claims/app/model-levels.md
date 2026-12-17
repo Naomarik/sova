@@ -139,7 +139,8 @@ check went (§app.model-levels/settings-line).
   reports retired) are written to the metadata file (§app.model-levels/cache).
 - If Ollama can't be reached or answers with an error, the last known list stays as it is, the
   failure and its reason are recorded, and the server tries again an hour later on its own.
-- Only `ollama-cloud` is checked this way. The local `ollama` provider is unchanged: its models stay
+- Only `ollama-cloud` is checked this way; Fireworks, whose models depend on the key, has a check of
+  its own (§app.fireworks-provider/refresh). The local `ollama` provider is unchanged: its models stay
   `models.json`'s, with levels as §app.model-levels/cache says. Nothing is checked with `PI_OFFLINE`
   set or `SOVA_MODELS_FETCH=off`, as there.
 

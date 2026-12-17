@@ -86,10 +86,10 @@
   },
   "§app.provider-limits/waiting-shown": {
     "by": "the user (Land)",
-    "at": "2026-12-15T16:49:42.072Z",
-    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
-    "recordSha": "65a7f2f1593d8cb6153f4a44f13d77633022389f6f3a0537260708f99da1ad32",
-    "wordsSha256": "b9dd21bfc0aaa22468a34b0b6ff0884b01752ffee81111e51d3c774e9077b069",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "e8c258ffd21d51ca9b086e7c6b6079192859b047cae2b30caaa65b2bdae6b0e5",
+    "wordsSha256": "b14f5a1d59b364b836b492b61411b527ed8425f6f72d2ee00766f2e00ee8f72b",
     "files": [
       {
         "path": "pi-config/extensions/provider-limits/index.ts",
@@ -97,49 +97,59 @@
         "sha256": "7276abfbfe6da3301204dfd85989015aa2cdf59afbc912c8304c39f20e64bf5a"
       },
       {
+        "path": "server/provider-limits.test.ts",
+        "state": "present",
+        "sha256": "da5b2f53d0df20d2060d3d49409d3f5277bf91728e7141a40f506c8b980040a5"
+      },
+      {
         "path": "server/provider-limits.ts",
         "state": "present",
-        "sha256": "ea4f358e3e23a0a5155dbe1bc60e6957bdaaa8bc29796f1ecf377c8227443db6"
+        "sha256": "a3b8f4b85e430cd592122428f4f3fe5bedafab07d203841916920c785d9ab190"
+      },
+      {
+        "path": "shared/fireworks.ts",
+        "state": "present",
+        "sha256": "9d22b3ee9bdf22e3af2d3c9a2afcdd5d8be6ef1c8653f6df7036db51c266a34a"
       },
       {
         "path": "shared/provider-limits.ts",
         "state": "present",
-        "sha256": "0736910dae9c22386288fb7db6f9dc2c2ef81b211503f76621c889eaf2b2d442"
+        "sha256": "afae36d51d817aa62607b81bee2b6d72ddb00f9bbdafdca6ceda6d850d8dcf1a"
       },
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
       },
       {
         "path": "src/components/DesignCard.tsx",
         "state": "present",
-        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
       },
       {
         "path": "src/components/DesignOpen.tsx",
         "state": "present",
-        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+        "sha256": "e271d3e222357ceb118906ad11b6eba165f240b9783a78dfc2d134bfcbb4067b"
       },
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+        "sha256": "2583297519079bb5d3c8fd2d2e594651dab3daec1ae82624ceca9c62a5d00d95"
       },
       {
         "path": "src/components/SubagentPane.tsx",
         "state": "present",
-        "sha256": "5c188670e199c3fef4649887abae46d797f55d92b8a14b11482c2080e2380131"
+        "sha256": "efd2c1d9f8e9c5d0d1a9fe17ff4acbb0437bac5283992473ffd0926ebbffe4a1"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+        "sha256": "0274d6a6b054cc1b4a1f799f9d5d37f5d6bf9f8800da2626d848623bda76853d"
       },
       {
         "path": "src/lib/cost-history.ts",
         "state": "present",
-        "sha256": "63456a42cc288fb4adf0bd8bfbe831822898d62cdf7d9959f42e2d4a2a502f9a"
+        "sha256": "9376350d6d56adc496f79fd4d2684b73b6d482df7e42c9c092343e965460bf83"
       },
       {
         "path": "src/lib/design-ui.test.ts",
@@ -149,7 +159,7 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
       },
       {
         "path": "src/lib/design-waits.browser.test.ts",
@@ -172,6 +182,6 @@
         "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
       }
     ],
-    "note": "The Lookbook sentences only; the rest is unchanged and not checked again. Read against design-ui.ts designWaitLine, design-waits.ts, DesignCard.tsx and DesignOpen.tsx (the tile, and the head when opened). design-ui.test.ts passes: the provider's display name, the lowered limit, and chats and worker rows keeping the id. design-waits.browser.test.ts passes: the feed is read only while a design is at work. Checker, live with a browser: 9 zai designs waited mid-turn 100 times. Not verified live: Claude Code and Codex designs, and a Ready design waiting while it is changed (tests only). The opened design's head was checked by reading the code."
+    "note": "Read waitingSentence in shared/provider-limits.ts and waitingText in the extension at 9640a7a75. provider-limits.test.ts asserts Waiting for Fireworks and other providers' ids; fireworks-limits.integration.test.ts asserts that a second chat waits and is reported waiting. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Live by the parent chat on 9640a7a75, one US-limited account, with a request limit of 1: two chats on two models started together both answered. Whether one waited for the other wasn't measured, and the waiting line wasn't reported. Nothing was tried live on 8093028b0."
   }
 }

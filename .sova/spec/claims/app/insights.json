@@ -1018,7 +1018,8 @@
       "shared/model-prices/prices.ts",
       "server/model-prices.test.ts",
       "server/usage-helper/ledger.ts",
-      "server/usage-helper/main.ts"
+      "server/usage-helper/main.ts",
+      "server/usage-helper/price-book.ts"
     ],
     "agreed": {
       "by": "user",

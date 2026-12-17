@@ -61,6 +61,7 @@ export async function startServer({ agentDir, port, sharePort, log }) {
       PORT: String(port),
       PI_CODING_AGENT_DIR: agentDir,
       SOVA_UPDATES_CHECK: "off",
+      SOVA_NEW_USER_MODES: "off",
       SOVA_SHARE_HOST: "127.0.0.1",
       SOVA_SHARE_PORT: String(sharePort),
     },

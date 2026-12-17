@@ -39,7 +39,7 @@ export interface CostRow {
 export interface CostModelRow extends CostRow {
   /** The price key (`anthropic/claude-opus-5-5`) when priced or free; else the recorded ref (`openai-codex/gpt-5.3-codex-spark`). */
   model: string;
-  /** models.dev's name, when it has one. */
+  /** models.dev's name, when it has one; a Fireworks version's by shared/fireworks.ts. */
   name?: string;
   status: "priced" | "free" | "unpriced";
   /** Why it is free ("local", "synthetic") or unpriced (a sentence). */

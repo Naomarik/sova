@@ -508,10 +508,24 @@ session at once. The first switch in a session pins it, and it stops following.
 Launch flags (`--major`, `--minor`) apply on top of the default at startup only,
 and lose to a session's own snapshot.
 
-Saving the default in Sova's Settings is what writes `mode.json`; `/mode <x>`, `/mode strict on|off`
-and `/align on|off` never do. Other fields in the file are preserved when it is rewritten. Files
-written before minor modes existed load with no minor modes on; the older `shortcut`,
+Saving the default in Sova is what writes `mode.json`; `/mode <x>`, `/mode strict on|off`
+and `/align on|off` never do. A save writes only the fields it names (`saveModeFields`) and keeps the
+others as the file has them, so a field nobody chose is not in it. `clearSavedFields` takes a field out
+again. A field the file doesn't hold is normal, off, or no minor modes, except for a new user (below); the older `shortcut`,
 `minorShortcuts` and `viewerShortcut` fields (the terminal's keys) are kept and unused.
+
+**A new user's starting modes.** `mode-first.json`, beside `mode.json`, says whether this computer's user was
+new to Sova at its first start here, and if so the modes they start in:
+
+```json
+{ "version": 1, "newUser": true, "mode": "delegate", "minorModes": ["align", "vis"] }
+```
+
+Someone who used Sova before gets `{ "version": 1, "newUser": false }`, which changes nothing. Its modes fill
+only the fields `mode.json` doesn't hold, so changing the main mode alone keeps align and vis on.
+`loadState(path)` is the one function that puts the two files together, for Sova's server and the engine
+alike; `loadSavedState(path)` reads `mode.json` alone. Sova's server writes the file once
+(`server/first-start.ts`). It is never synced and never written into `mode.json`.
 
 ## Create
 

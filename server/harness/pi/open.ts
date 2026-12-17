@@ -30,6 +30,7 @@ import { withSkillSources } from "./skill-sources";
 import { PiHarnessSession } from "./session";
 import { piSessionState } from "./state";
 import { currentTheme } from "./ui-bridge";
+import { followFireworksSession, installFireworksHere, recordedFireworksModel } from "./fireworks";
 import { keepRecordedAntigravityModel, noRetryOnAntigravity, syncAntigravityProvider } from "./antigravity";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../../../pi-config/extensions/claude-code/catalog.ts";
 import { SLIM_TOOLS_FLAG } from "../../../pi-config/extensions/mode/slim-tools.ts";
@@ -172,7 +173,7 @@ let modelRuntimePromise: Promise<ModelRuntime> | null = null;
 /** The one pi model runtime this process shares across every session. */
 export function getModelRuntime(): Promise<ModelRuntime> {
   modelRuntimePromise ??= ModelRuntime.create().then(
-    (runtime) => {
+    async (runtime) => {
       // Every pi call of this process (hosted chats, compaction, warming, one-shots) passes through
       // this one runtime: count it here, before anything can call it. One that can't be
       // instrumented leaves this host's count partial, never a silent 0.
@@ -186,6 +187,9 @@ export function getModelRuntime(): Promise<ModelRuntime> {
       } catch (err) {
         console.warn(`[chat] antigravity provider: ${err instanceof Error ? err.message : String(err)}`);
       }
+      // Fireworks' models as the server's last check left them, for this process's key (§app/fireworks-provider):
+      // awaited, so no chat or worker opens on pi's own list or address.
+      await installFireworksHere(runtime);
       // pi's own built-in catalogs, from pi.dev in the background, as pi's TUI does at its start
       // (its own 4-hour rule decides whether anything is fetched).
       if (fetch) void runtime.refresh().catch(() => {});
@@ -512,10 +516,12 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       // then); a chat with no messages yet is never kept on one, so nothing new opens on Antigravity while it is off.
       const recorded = sessionManager.buildSessionContext();
       if (recorded.messages.length > 0) keepRecordedAntigravityModel(modelRuntime, recorded.model);
+      // A chat on a Fireworks model stays on it, whatever the key in use may call (§app.fireworks-provider/refused-in-chat).
+      const fireworks = await recordedFireworksModel(recorded.model);
       let defaultModel: Awaited<ReturnType<typeof modelRuntime.getAvailable>>[number] | undefined;
       const opening = plan.opening();
       if (opening?.model) defaultModel = (await modelRuntime.getAvailable().catch(() => [])).find((m) => `${m.provider}/${m.id}` === opening.model);
-      const model = opening?.fresh?.model ? defaultModel : modelForSessionOpen(sessionManager, modelRuntime, defaultModel);
+      const model = opening?.fresh?.model ? defaultModel : (fireworks ?? modelForSessionOpen(sessionManager, modelRuntime, defaultModel));
       const thinking = (opening?.fresh?.thinking ? undefined : recordedThinkingForEmptyBranch(sessionManager)) ?? opening?.thinking;
       onStep("session");
       const created = await createAgentSessionFromServices({
@@ -530,6 +536,7 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       if (plan.forkCacheRouting) applyForkCacheRouting(created.session);
       // An Antigravity chat is never retried or compacted by pi itself (P54 no-retry-no-compaction).
       noRetryOnAntigravity(services.settingsManager, () => created.session.model);
+      followFireworksSession(created.session);
       if (plan.built) plan.built(new PiHarnessSession({ session: created.session, services }));
       return {
         ...created,

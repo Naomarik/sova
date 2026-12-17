@@ -79,6 +79,7 @@ const REVIEWED: Record<string, string> = {
   "pi-config/extensions/mode/routing.ts": "one worker backend's options, as server/delegate.ts",
   "pi-config/extensions/claude-code/provider/index.ts": "Claude Code's provider registering its own models",
   "pi-config/extensions/model-levels/core.ts": "one provider's overlay, searched within that provider",
+  "server/fireworks/list-file.ts": "the saved Fireworks list: Fireworks' models only",
   "src/components/VoiceCalibration.tsx": "voice models, not chat models",
   "src/components/VoiceModels.tsx": "voice models, not chat models",
   "src/lib/voice/format.ts": "voice models, not chat models",

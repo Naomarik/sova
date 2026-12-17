@@ -105,21 +105,24 @@ Nothing replaces "no helper models": a chat that wants no helpers turns Delegate
 
 Sova ships three profiles, each a whole setup named after the account it runs on: its chat's own
 model and effort and its helpers. They are computed in code, in no saved list, so they never sync and
-an older Sova never sees them. They name fixed models: a newer model never moves them. They are
-editable: the first save of a change to one (in Settings → Profiles, or Update {name} in a chat's
+an older Sova never sees them. They name fixed models: a newer model never moves them, and only the
+Claude profile's planning depends on your plan (below). They are editable: the first save of a change
+to one (in Settings → Profiles, or Update {name} in a chat's
 mode menu) makes it yours, frozen from then on (§chat.subagent-profiles/shadowing); Sova's shipped
 one is never changed.
 
 | | Claude | OpenAI | DeepSeek |
 |---|---|---|---|
 | This chat | Claude Code `claude-opus-5-5` (Opus 5.5) · medium | `openai-codex/gpt-6.2-sol` (GPT-6.2 Sol) · medium | `ollama-cloud/deepseek-v4.1-flash` (DeepSeek V4.1 Flash) · high |
-| Planning | Claude Code `claude-fable-5-2` · high | pi `openai-codex/gpt-6.2-sol` · xhigh | pi `ollama-cloud/deepseek-v4.1-flash` · max |
+| Planning | Claude Code `claude-fable-5-2` · high where your Claude plan includes it, else `claude-opus-5-5` · high | pi `openai-codex/gpt-6.2-sol` · xhigh | pi `ollama-cloud/deepseek-v4.1-flash` · max |
 | Investigation | Claude Code `claude-opus-5-5` · medium | the same Sol · low | the same Flash · low |
 | Routine | Claude Code `claude-opus-5-5` · medium | the same Sol · medium | the same Flash · high |
 | Complex | Claude Code `claude-opus-5-5` · high | the same Sol · high | the same Flash · high |
 | Teams | coordinator Claude Code `claude-opus-5-5` · medium, monitor Claude Code `claude-haiku-5-5` · medium | none chosen: both run on the chat's own model | coordinator the same Flash · high, monitor the same Flash · low |
 
-No route has a fallback. Where a built-in profile chooses team models, the monitor wraps up at 60%
+No route has a fallback, except that every Fable route in the Claude profile falls back to Claude Code
+`claude-opus-5-5` · high; Planning is the only one. Where a built-in profile chooses team models, the
+monitor wraps up at 60%
 context, checks every 10 minutes and pauses at 90% usage, resuming with a 5-minute margin, and the
 retire timeout is 10 minutes. None has a spec writer, a reviewer or an alignment override. Their When
 a Chat Starts part sets nothing (no mode, add-ons, tool change or power), so each is
@@ -142,6 +145,29 @@ their keys `sova:claude`, `sova:openai` and `sova:deepseek`.
   keychain), an account in that directory's `.claude.json` stands in. Claude's models being listed
   in the model picker, which they always are (§app.claude-code-provider/always-on), never counts.
   The accounts are read again whenever one of those files changes.
+- **Claude plans on Fable only where every login includes it.** The Claude profile's Planning runs on
+  Fable only when every Claude login a chat here may run on is known to have a plan that includes Fable:
+  Max, Ultra or a Team premium seat. Else it runs on Opus: one login on Pro or a Team standard seat is
+  enough, or one whose plan or seat Sova can't tell (an Enterprise seat, premium included, or a Team
+  premium login held only on a linked computer), and so is a list of logins that can't be read. So Max
+  alone plans on Fable, and Max beside Pro on Opus. These logins count:
+  - Claude Code's own and each added one, while it is on and signed in here. On macOS an added one with
+    no credentials file counts as signed in, since its sign-in may be in the keychain.
+  - With linked computers, each login one of them may lend here. It is Opus while that list can't be
+    read, or while the part of Sova that shares logins hasn't reported within 30 seconds.
+  - A login reserved for a group (§app.claude-logins/reserved) counts for every chat while a listed group
+    can use it, and not at all while nobody can: reservations off, or its group gone or empty.
+  - A login switched off counts only while no unreserved login is on and signed in, since a chat may then
+    be left with it.
+
+  It is one answer for all chats here, so a chat whose own logins all include Fable plans on Opus where
+  another login doesn't. It is worked out again whenever any of this changes. It reaches everyone, chats
+  already on the profile from their next turn; a copy you made yours
+  (§chat.subagent-profiles/edited-builtin) keeps the planning model it was saved with. Every place that
+  shows the profile's models names the one it plans on now.
+- **Known gaps in that.** A login just added on another computer can be missed for about a minute. And
+  Sova may use a login you switched off when every login that is on is limited, needs signing in again or
+  is being moved (§app.claude-logins/spawn-selection), so Fable can still run on a plan that bills it.
 - **A pick of one is kept.** A chat whose helper pick or this computer's default names a built-in
   profile keeps it wherever the helpers are read (§chat.subagent-profiles/resolution), also after its
   account is disconnected.
@@ -167,7 +193,7 @@ your saved models, not the built-in ones.
 - **An edited built-in one, and back** (§chat.subagent-profiles/edited-builtin). The copy a built-in
   one's first saved change makes is a profile of yours with both parts, the built-in one's id and
   name, so it takes the built-in one's place, the Default and This chat chips included. Reset to
-  Built-in deletes it and brings the built-in one back as shipped, also when it is the default
+  Defaults deletes it and brings the built-in one back as shipped, also when it is the default
   (chosen, or only because it takes the built-in one's place, §chat.profiles/default). Deleting a profile of yours whose
   helpers link a built-in id never deletes the library profile that takes that built-in one's place
   (the seeded starter, say): a library half is deleted only when it is that profile's own.
@@ -182,20 +208,36 @@ and settings with the change applied, and that copy takes the built-in one's pla
 (§chat.subagent-profiles/shadowing). There is no separate Make It Yours step.
 
 - **Frozen.** From then on it is yours: it keeps its place in the lists (where the built-in one was
-  listed, under Built in) and its name, and it never again follows Sova's changes to that built-in
-  one (a newer Sova's models or settings for it reach only the shipped one, which it hides).
+  listed, under Built in) and its name, and it stays exactly as you saved it. It never again follows
+  Sova's changes to that built-in one, also when you changed only its modes: a newer Sova's models or
+  settings for it reach only the shipped one, which it hides.
 - **It shows that it is yours.** Its row carries a **Yours** chip wherever the joined list shows it
-  (Settings → Profiles, the new chat's cards, the mode menu's picker), and its editor says it is
+  (Settings → Profiles, the new chat's cards, the mode menu's picker) and on the mode menu's Profile
+  row (§chat.subagent-profiles/menu), and its editor says it is
   yours, changed from the built-in one, with a way back (§app.settings-dialog/profile-editor).
-- **The way back.** **Reset to Built-in**, in its editor, deletes the copy (each half that is its
-  own, §chat.subagent-profiles/shadowing; `POST /api/profiles/mine/delete` with `{key, reset: true}`,
+- **The way back.** **Reset to Defaults**, in its editor and in a chat's mode menu
+  (§chat.mode-menu/reset-to-defaults), returns it to what Sova ships at that moment, modes and models
+  alike. It deletes the copy (each half that is its own, §chat.subagent-profiles/shadowing;
+  `POST /api/profiles/mine/delete` with `{key, reset: true}`,
   refused for a profile that takes no built-in one's place) and the built-in one as shipped is
   listed again in its place. A default, a chat or a helper pick naming it keeps naming the same id,
-  so it finds the built-in one again: Reset is never refused for being the default, nor for the
-  built-in one's account being disconnected. A default file naming another id the copy answered
-  for is written again as the built-in one's key. Reset never rewrites `mode.json`: after resetting
-  a default whose copy saved modes, new chats keep starting in those modes until `mode.json`
-  changes (the built-in one sets none).
+  so it finds the built-in one again (on a new chat's empty screen its card is checked again only once
+  picked, §chat.profiles/picker): Reset is never refused for being the default, nor for the
+  built-in one's account being disconnected. A default file naming another id the copy answered for is
+  written again as the built-in one's id, and so are the saved default helpers where they still name
+  the copy.
+- **What it saved for new sessions goes with it.** The built-in one sets no modes, so after a reset new
+  sessions, in a project or not, start in this computer's starting modes
+  (§chat.mode-menu/starting-modes), never in the ones the copy saved. A copy that is the chosen default
+  had written its modes into `mode.json` and its model and effort into `defaults.json`
+  (§chat.profiles/default). Reset looks at each of the four separately: a main mode or add-on modes that
+  `mode.json` still holds as the copy saved them leave the file, and a model or effort that
+  `defaults.json` still holds so goes back to the one Sova ships now. One that says something else was
+  changed since, so it is yours and stays.
+- **What Reset can't tell.** Who wrote a value isn't recorded, so starting modes, or a model or
+  effort, of your own that were already the same as the copy's go too, and what the files held before
+  the copy wrote them doesn't come back. Where the copy isn't the chosen default, Reset leaves both
+  files as they are.
 - **Everything a chat or the Overseer reads of it** is the copy's, as for any profile of yours in a
   built-in one's place; an older device sees an ordinary profile of yours
   (§chat.profiles/older-devices).
@@ -218,7 +260,13 @@ library like any other: its starter is shown as Claude (§chat.subagent-profiles
 A chat has no helper profile in two cases, and then:
 
 - In Delegate the prompt still asks the agent to delegate and names the four work kinds, but carries
-  no worker line for them: the agent chooses each worker's backend, model and effort.
+  no worker line for them. It tells the agent to start each worker on the chat's own backend and
+  model, and to choose only the effort, fitted to the work; another model is for when you ask for it
+  or the work needs what the chat's lacks, such as reading images. So with a login that has no
+  built-in profile, helpers run on the account the chat runs on.
+- The agent's list of the models it may use (`agent_models`) has Claude's models only while a Claude
+  login is connected here (§chat.subagent-profiles/builtins) or the chat itself runs on a Claude
+  model, in this chat and in every other (§app.claude-code-provider/catalog).
 - Teams still get Sova's coordinator and monitor, on the chat's own model with Sova's built-in values
   (§teams.defaults/file). A member's kind is optional: it runs on the model named for it or its
   team, else the chat's own, and its result line says no profile routes it ("this chat has no
@@ -254,7 +302,8 @@ The two cases:
 - **The default.** A chat with no pick follows this device's default file, read again each time, so a
   new default reaches it too. That file holds the helpers of this computer's default profile, and it
   is written only when the user chooses a default (§chat.profiles/default), with Make Default in
-  Settings → Profiles, and again when the chosen default is updated from a chat's mode menu. Until then a chat with no pick follows the
+  Settings → Profiles, and again when the chosen default is saved, there or with Update {name} in a
+  chat's mode menu. Until then a chat with no pick follows the
   built-in profile the connected accounts give, which moves when they change
   (§chat.profiles/derived-default).
 - **Order.** Wherever these settings are read: the chat's pick; then this device's default; then the
@@ -289,7 +338,9 @@ The two cases:
 The mode menu (§chat/mode-menu) has one group, **Profile**, after the minor modes, with one
 always-visible row: "Profile · <name>" (it read "Subagents · <profile name>" before; "<name> (edited)" while the chat's model was changed by
 hand, §chat.profiles/edited), a `menuitem` with a chevron that opens the **picker** inside the same
-popover (the panel pattern of the composer flyout, §chat.composer/composer-flyout). Delegate's row
+popover (the panel pattern of the composer flyout, §chat.composer/composer-flyout). While
+that profile is a built-in one you changed (§chat.subagent-profiles/edited-builtin), the row carries
+the **Yours** chip after the name. Delegate's row
 detail line reads "Profile: <name>", with "(edited)" the same way. The name is the profile in
 effect: the whole profile the chat started on or switched to, else the one whose helpers it runs
 (its own pick, else this computer's default), so it follows when the Overseer or `/mode subagents`
@@ -320,13 +371,13 @@ description.
   `Make {name} the Default` it had is gone, and the older `Save as default` with it); the default
   is chosen with Make Default in Settings → Profiles (§chat.profiles/default), and the foot names it
   and points there while this chat's profile isn't it (§chat.mode-menu/menu).
-- **Update {name}**, the footer's one button, saves this chat's model and effort, and its mode and
+- **Update {name}**, the footer's button, saves this chat's model and effort, and its mode and
   add-on modes (in Create, its last normal or Delegate choice, §chat.create-mode/per-chat-only), into
   the This chat row and the When a Chat Starts part of its profile, through each half's writer
   (§chat.profiles/joined). It is offered whenever that would change something: while this chat
   differs from what a new chat on its profile starts with, by the rule of §chat.mode-menu/menu (main
   mode and add-on modes compared separately, each the profile's where it sets one, else this
-  computer's starting modes in `mode.json`, else normal and none; only align, spec and vis count; a
+  computer's starting modes, §chat.mode-menu/starting-modes; only align, spec and vis count; a
   model or effort that differs from what the profile sets counts too). Never in a scratch session,
   which starts without Delegate, align and spec whatever its profile holds
   (§chat.mode-menu/save-for-new-chats). A profile with no saved
@@ -336,6 +387,9 @@ description.
   can't be read. It saves no helper (those are edited in Settings → Profiles) and switches nothing
   in this chat; other chats on the profile follow as after a save in Settings. Saving into this
   computer's chosen default writes the older defaults again (§chat.profiles/default).
+- **Reset to Defaults**, beside it, is there while this chat's profile is a built-in one you changed,
+  and, once you confirm, returns that profile to what Sova ships, without Settings
+  (§chat.mode-menu/reset-to-defaults).
 - **Configure Delegate**, the gear on Delegate's row, opens Settings → Profiles on the profile in
   effect, the one whose helpers this chat runs (never Off), at its Models part, where its row
   carries the This chat chip (§app.settings-dialog/profiles); so do **Configure Create**, the gear on
@@ -357,7 +411,7 @@ are the library halves of these profiles (§chat.profiles/joined).
   tab gained one past six rows). There is no Off. In its editor a profile of yours has Duplicate,
   Delete and Make Default; a built-in one has Make Default and is edited in place, the first save
   making it yours (§chat.subagent-profiles/edited-builtin); an edited built-in one has Make Default
-  and Reset to Built-in.
+  and Reset to Defaults.
   The list's head has New Profile alone: Save Current as Profile, which on the old tab's head took
   this chat's setup, otherwise what new sessions get now, saved under a new name, lives in the mode
   menu's picker and on the new chat's screen. Deleting the

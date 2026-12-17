@@ -28,5 +28,165 @@
       }
     ],
     "note": "Changed sentences only: the fork point names its login, and a fork folds when the login differs. fork-point.ts and session-bridge.ts are as at 6cda7e43c. Tests: login-failover.test.ts 'a copy made by someone on another login…'; bridge.test.ts fork tests. An older sentence, not changed here, disagrees with the code: a page's fork doesn't run in its source's process, so that seed finds no source and the history is sent whole. Reported before, not reworded. Tests ran on Linux at 38970a42a and passed."
+  },
+  "§app.worker-restore/worker-record": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "6215331d4c203282e656a30b6891c455bfefbd0222792600cbcff60918b08a62",
+    "wordsSha256": "f2e422467a85069252dce19761fcf19018901bccd4c4029a53f71fadbac9177c",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "33be194fc97c2d26fb5318b54c16064928487900293b6048f6a5984d368950be"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "41dfcd9a1d79df3b0436af4116e87f3101987350a03199491f2470be3cc03d76"
+      },
+      {
+        "path": "pi-config/extensions/subagents/registry.ts",
+        "state": "present",
+        "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-transcript.test.ts",
+        "state": "present",
+        "sha256": "2b68a3647c176c918b0e0332c912bde247725db87a491aacb69437894e3d815c"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-transcript.ts",
+        "state": "present",
+        "sha256": "24e0b3b43695b3c37e7a23978e7bccf12bc248a65778d609fc9005b471e348db"
+      },
+      {
+        "path": "server/harness/pi/fork.ts",
+        "state": "present",
+        "sha256": "32d4237d18c361af3a1e105763d04cb5dcd7d155e877f536c419e5912026a79f"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/align-scan.json",
+        "state": "present",
+        "sha256": "f6e63f217fd86683c251fc07188cf5d1c09455a26f23f183a54ba63d2d31cb03"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/attention-turn.json",
+        "state": "present",
+        "sha256": "61ac16d5e47aac9820d226de2c101c2eac3f340871d2c331a619b1ce8ede71b4"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/fork.json",
+        "state": "present",
+        "sha256": "b1f356f17860a74859c27de38ae1b62618d5a90f2d2185fea9452920f74abb50"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/insights-facts.json",
+        "state": "present",
+        "sha256": "7b3431ecad5cfd50abf7ccee09581f6a0700d66eb1a483f4b6f654e90a2db68e"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/overseer-folds.json",
+        "state": "present",
+        "sha256": "a02c30d4fd153fe9edf18537b9392da3d37ae1f44d35617a98f662825a2f5c58"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/reader.json",
+        "state": "present",
+        "sha256": "0efeaf884cf140c0ec4d2f813f3368672f44321a294ae36cc63e1584929f5a99"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/readiness-scan.json",
+        "state": "present",
+        "sha256": "3e9522039e09ee34edc6352d8f63856c724cf7d5cfa657acf0ee2f4b0a6a1f10"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/regenerate.json",
+        "state": "present",
+        "sha256": "60b7d8b530759b8cc6c3ede676058c9c8c0bd582029a13616e66596889a87856"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/rewind.json",
+        "state": "present",
+        "sha256": "34aff303fe8e02a6aa22f37aab34beaab2b79702b5e334c140e2e8840d66ab8c"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/rows-each.json",
+        "state": "present",
+        "sha256": "376e707bc9f18223be330090ab901932a1e40aaa1c789a3f917962125f436103"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/rows.json",
+        "state": "present",
+        "sha256": "f01bfcf59e0391b7fafa808682356a6fb577443d31d7e7a7870ffa7b147bc3cd"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/share-view.json",
+        "state": "present",
+        "sha256": "90d1e3af6f716830df0d79682297d9507086a8b16c19db3c2e9ca95c37adc4b5"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/tail-turn.json",
+        "state": "present",
+        "sha256": "4be933bd8a7a9fafceb043da9e6a94b24acaf0d781b1d615ac04c499dac2b24e"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/tail.json",
+        "state": "present",
+        "sha256": "7829c786ab885add0d09ec6dea9f15cbead8b1752f394403caf74bf5b87ce04c"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/transcript-rows.json",
+        "state": "present",
+        "sha256": "ef9c8190b17c883129dab8ab90fc633cee321efffe0f108b43081f8a76b717db"
+      },
+      {
+        "path": "server/harness/pi/golden/expected/synthetic/workers/watch.json",
+        "state": "present",
+        "sha256": "e768a8059ed2020b56bb9ec5e66fa8d3258eba67236b48066a970a929cb1d7f2"
+      },
+      {
+        "path": "server/harness/pi/golden/fixtures/synthetic/workers.jsonl",
+        "state": "present",
+        "sha256": "31c6fa0eef287c0169460c2c75d6d9c997c7136686a7ad95d531e12d3188bc7c"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f083889fa3da2989ba7b0bd3b270a8ffb96d236cedc3d92017605c0166408b83"
+      },
+      {
+        "path": "server/worker-history.test.ts",
+        "state": "present",
+        "sha256": "ec591bf09cc3f6f8fa30d05aac863ae804cc0b6c9428ef8be5e18e1413afc9c3"
+      },
+      {
+        "path": "server/worker-history.ts",
+        "state": "present",
+        "sha256": "832cf308368ee13c787b6e777d0425cb619242f43c4596dfc6c5d776f20a816a"
+      },
+      {
+        "path": "server/worker-sessions.test.ts",
+        "state": "present",
+        "sha256": "9d2c4d29a33e3738729e7324bbc465eecf5d70899085481ea2957ed04bb2d0ae"
+      },
+      {
+        "path": "server/worker-sessions.ts",
+        "state": "present",
+        "sha256": "e60bb293547933d16ee70b30e57a1d0af4f82c00b9b014bf2db8e1e734cb2250"
+      },
+      {
+        "path": "server/worktrees.ts",
+        "state": "present",
+        "sha256": "822928e0610a4a831dd70916fe3eb22ea70df5c405113afda6d9e4eedee3b2f4"
+      }
+    ],
+    "note": "Read at 119588fcb. Searched server, shared, src, scripts and pi-config for every use of the record's entry type, decoder and fold: outside tests and a trial script every consumer reads through readWorkerManifests, and worker-history.ts alone calls the decoder itself. It gets the entries insights.ts filters to that one type, in file order, and skips one the decoder refuses or that has no time. The worker-history tests (5 pass) assert that a version 2 record says nothing, each life's end, and busy spans; the skip for a missing time was read in code only. The rest of the claim was not rechecked."
   }
 }

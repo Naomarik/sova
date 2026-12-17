@@ -25,6 +25,13 @@ export interface SwitchRow {
     listed where the built-in one was, under Built in, with a Yours chip. */
 export const isEditedBuiltin = (r: { group: string; replaces?: string }): boolean => r.group === "yours" && !!r.replaces;
 
+/** Whether the mode menu offers Reset to Defaults: on a chat whose profile is a built-in one you changed. Not for a
+    linked computer's chat (`peer`): its profiles are that computer's. */
+export const resetOffered = (r: { group: string; replaces?: string } | null | undefined, peer: boolean): boolean => !!r && !peer && isEditedBuiltin(r);
+
+/** What the menu asks before it resets: the press deletes your version at once, where Settings waits for Save Changes. */
+export const resetAsk = (name: string): string => `${name} goes back to what Sova ships now, models and modes included. Your version is deleted.`;
+
 /** The order Sova ships its built-in profiles in; an edited one takes its built-in one's place in it. */
 const BUILTIN_ORDER = ["claude", "openai", "deepseek"];
 const builtinRank = (r: { id: string; replaces?: string }) => {
@@ -99,14 +106,16 @@ export const rowDisabledReason = (r: SwitchRow): string | null => (r.approval ==
 export const pickDoesSomething = (r: Pick<SwitchRow, "key">, current: { key: string | null; edited: boolean }): boolean => r.key !== current.key || current.edited;
 
 /** "New chat in {project}. The default is already picked." */
-export const newChatLine = (project: string | null | undefined): string => (project ? `New chat in ${project}. The default is already picked.` : "New chat. The default is already picked.");
+export const newChatLine = (project: string | null | undefined): string => `${newChatIn(project)}. The default is already picked.`;
+const newChatIn = (project: string | null | undefined): string => (project ? `New chat in ${project}` : "New chat");
 
 /**
  * The picker's new chat line, or null: none when there is no default profile, nor when the default couldn't be
- * applied (the empty screen's warn line says so, and "already picked" would contradict it).
+ * applied (the empty screen's warn line says so, and "already picked" would contradict it). With another card picked, or
+ * the default edited, it says only where the chat is.
  */
-export const pickerNewChatLine = (o: { hasDefault: boolean; project: string | null | undefined; defaultNotApplied?: unknown }): string | null =>
-  o.hasDefault && !o.defaultNotApplied ? newChatLine(o.project) : null;
+export const pickerNewChatLine = (o: { hasDefault: boolean; onDefault: boolean; project: string | null | undefined; defaultNotApplied?: unknown }): string | null =>
+  !o.hasDefault || o.defaultNotApplied ? null : o.onDefault ? newChatLine(o.project) : `${newChatIn(o.project)}.`;
 
 /** What Update {name} compares: what a new chat on this chat's profile starts with against the chat now. */
 export interface UpdateSides {
@@ -125,6 +134,18 @@ export function startsOfRow(row: { session?: Pick<Profile, "mode" | "minorModes"
   if (base) return startsFrom(row.session, base);
   const h = row.session;
   return { ...(h?.mode ? { mode: h.mode } : {}), ...(h?.minorModes ? { minorModes: profileMinors(h.minorModes) } : {}), ...(h?.model ? { model: h.model } : {}), ...(h?.thinking ? { thinking: h.thinking } : {}) };
+}
+
+/**
+ * The model and effort a new chat starts on, named in the menu's foot only when one differs from this chat's. Only what
+ * the server says: a part it leaves out (the profile sets none and none is saved) is never filled with this chat's, and
+ * with no model known there is nothing to name.
+ */
+export function startsModel(starts: Partial<ChatStarts> | null | undefined, chat: UpdateSides["chat"]): { model: string; thinking?: string } | null {
+  if (!starts?.model) return null;
+  const differs = (a: string | undefined, b: string | null | undefined) => !!a && !!b && a !== b;
+  if (!differs(starts.model, chat.model) && !differs(starts.thinking, chat.thinking)) return null;
+  return { model: starts.model, ...(starts.thinking ? { thinking: starts.thinking } : {}) };
 }
 
 /**

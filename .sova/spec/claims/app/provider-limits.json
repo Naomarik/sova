@@ -150,7 +150,9 @@
       "src/lib/design-ui.test.ts",
       "src/lib/design-waits.ts",
       "src/lib/design-waits.browser.test.ts",
-      "src/lib/cost-history.ts"
+      "src/lib/cost-history.ts",
+      "shared/fireworks.ts",
+      "server/provider-limits.test.ts"
     ],
     "requires": [
       "§app.provider-limits/queue",

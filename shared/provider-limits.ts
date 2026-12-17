@@ -8,6 +8,7 @@
 //                                            409 while the stored file is malformed: it is never overwritten)
 // GET /api/provider-limits/waiting        -> ProviderWaiting (who waits now, from the queue files)
 
+import { providerWord } from "./fireworks";
 import type { WholeRule } from "./form-rules";
 
 /** Provider id → how many of its requests may run at once on this device (1..999). Absent = no limit. */
@@ -43,7 +44,8 @@ export interface ProviderWaiting {
   sessions: Record<string, ProviderWait>;
 }
 
-/** The one waiting sentence (the TUI's status bar says the same, pi-config/extensions/provider-limits/gate.ts). */
+/** The one waiting sentence, the provider as a person reads it (the TUI's status bar says the same with every
+    provider's id, pi-config/extensions/provider-limits/gate.ts). */
 export function waitingSentence(w: ProviderWait): string {
-  return `Waiting for ${w.provider} · ${w.inUse} of ${w.limit} in use${w.lowered ? " (lowered after a rate limit)" : ""}`;
+  return `Waiting for ${providerWord(w.provider)} · ${w.inUse} of ${w.limit} in use${w.lowered ? " (lowered after a rate limit)" : ""}`;
 }

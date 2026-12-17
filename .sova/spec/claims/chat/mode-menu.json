@@ -55,12 +55,13 @@
       "server/profile-editor-routes.ts",
       "server/create-mode-chat.test.ts",
       "src/components/ModeMenu.tsx",
-      "server/chat-mode-sync.test.ts"
+      "server/chat-mode-sync.test.ts",
+      "pi-config/extensions/mode/state.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     },
     "requires": [
       "§app.access/your-click",
@@ -108,12 +109,14 @@
       "src/design/base.css",
       "public/icons/mode-create.svg",
       "src/lib/mode-menu-actions.test.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/profile-switch.ts",
+      "server/profile-menu-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     },
     "requires": [
       "§chat/create-mode",
@@ -404,13 +407,42 @@
     },
     "evidence": "verified"
   },
+  "§chat.mode-menu/reset-to-defaults": {
+    "authority": "accepted",
+    "kind": "behavior",
+    "requires": [
+      "§chat.subagent-profiles/edited-builtin",
+      "§chat.mode-menu/save-for-new-chats"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-16T10:38Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "code": [
+      "src/components/ModeMenu.tsx",
+      "src/lib/mode-menu.ts",
+      "src/lib/mode-menu.test.ts",
+      "src/lib/profile-switch.ts",
+      "src/lib/profile-switch.test.ts",
+      "src/lib/api.ts",
+      "src/design/base.css",
+      "server/profile-editor.ts",
+      "server/profile-editor-routes.ts",
+      "server/default-profile.ts",
+      "server/profile-reset-modes.test.ts",
+      "server/profile-menu-browser.integration.test.ts"
+    ],
+    "evidence": "verified"
+  },
   "§chat.mode-menu/save-for-new-chats": {
     "kind": "behavior",
     "authority": "accepted",
     "evidence": "verified",
     "requires": [
       "§chat.subagent-profiles/menu",
-      "§chat.profiles/default"
+      "§chat.profiles/default",
+      "§chat.mode-menu/starting-modes"
     ],
     "code": [
       "src/components/ModeMenu.tsx",
@@ -427,12 +459,13 @@
       "server/profile-editor-routes.test.ts",
       "server/default-start-builtin-update.test.ts",
       "src/lib/api.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "server/profile-menu-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.mode-menu/sova-runs-modes": {
@@ -546,6 +579,33 @@
     ],
     "evidence": "reviewed"
   },
+  "§chat.mode-menu/starting-modes": {
+    "authority": "accepted",
+    "kind": "behavior",
+    "requires": [
+      "§chat/mode-menu",
+      "§chat.profiles/default"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "code": [
+      "pi-config/extensions/mode/state.ts",
+      "server/mode-state.ts",
+      "server/first-start.ts",
+      "server/first-start-boot.ts",
+      "server/index.ts",
+      "server/modes/engine.ts",
+      "server/first-start.test.ts",
+      "server/first-start.integration.test.ts",
+      "server/mode-state.test.ts",
+      "server/sync/docs.test.ts",
+      "server/automation-modes.test.ts"
+    ],
+    "evidence": "verified"
+  },
   "§chat.mode-menu/states": {
     "kind": "behavior",
     "code": [
@@ -556,8 +616,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.mode-menu/strict": {
@@ -753,8 +813,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     },
     "notOwned": [
       "§chat/subagent-profiles",

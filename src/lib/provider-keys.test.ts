@@ -38,6 +38,13 @@ test("Remove asks with the mesh named when it reaches it, and says what the mode
   assert.equal(removeQuestion(row(), false), "Remove the DeepSeek key from this computer?");
   assert.equal(removeDetail(row()), "DeepSeek's models leave the model menu until a key is saved again.");
   assert.equal(removeDetail(row({ envSet: true })), "DEEPSEEK_API_KEY still serves DeepSeek, so its models stay in the model menu.");
+  const fw = row({ provider: "fireworks", name: "Fireworks", tab: "fireworks", envName: "FIREWORKS_API_KEY" });
+  assert.equal(removeDetail(fw), "Fireworks' models leave the model menu until a key is saved again.");
+  assert.equal(
+    removeDetail({ ...fw, envSet: true }),
+    "Fireworks' models leave the model menu. FIREWORKS_API_KEY takes over, and the models it can use join once they are checked.",
+    "the environment's is another key: nothing of the old one's stays",
+  );
 });
 
 test("Accounts opens on the tab a link asked for, else the one last open in this browser, else Claude", () => {

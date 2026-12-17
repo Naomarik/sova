@@ -176,7 +176,7 @@ choose, and the transcript wouldn't say so.
 The screen is one table with three columns — Model, Enabled, Subagents — over a search field. Rows
 are providers, collapsed, with a count that answers the question the group asks (`6 of 9 on`, or
 `Off · 9 models`); opening one lists its models behind a single guide rule, one line each, the id
-alone and the full `provider/id` ref in `title`. Depth is the rule's job, not the indent's, and the
+alone (a Fireworks model: its name) and the full `provider/id` ref in `title`. Depth is the rule's job, not the indent's, and the
 provider is on the group head, so a model row never repeats it — a list that says `openai/gpt-5.2`
 on every row of the `openai` group is a list you read twice to learn nothing. Searching matches
 provider names and full refs, and opens what it found: answering a query with a collapsed count is
@@ -195,7 +195,9 @@ its models are the CLI's rather than pi's. A provider named in the policy that t
 credentials for is listed too, with `No models on this machine` where the count goes — a rule you
 can't see is a rule you can't undo. The Ollama Cloud group also holds the line about the server's last check
 of its model list, with **Check Now** (§app.model-levels/settings-line), and a model that check
-added in the last week carries a **New** mark on its row (§app.model-levels/new-models).
+added in the last week carries a **New** mark on its row (§app.model-levels/new-models). The
+Fireworks group also names the models this key is refused, each with Fireworks' reason and no switch
+(§app.fireworks-provider/settings-group).
 
 A switch doesn't write on its own. Every move is staged, and the dialog's **Save Changes** writes
 the whole policy — one save for every provider and model you moved, never one per switch — while
@@ -708,8 +710,10 @@ on this profile." under the head. Under it, two tabs: **Models** and **When a Ch
   Yours step: Save Changes after an edit makes it yours, frozen
   (§chat.subagent-profiles/edited-builtin), in its place and still open.
 - **An edited built-in one** sits under Built in with the **Yours** chip, is edited like one of
-  yours, and reads "Yours, changed from the built-in {name}. Sova's updates to {name} no longer
-  reach it." with **Reset to Built-in** in Delete's place: never refused for the default or a
+  yours, and reads "Your version of the built-in {name}. It no longer changes with Sova updates. Reset
+  to Defaults brings back what Sova ships now, models and modes included." with **Reset to Defaults** in
+  Delete's place (the mode menu's word too, §chat.mode-menu/reset-to-defaults):
+  never refused for the default or a
   disconnected account, it waits in the draft and saves with Save Changes, and the editor moves to
   the built-in one. An unsaved copy's reset brings the built-in one back at once; a saved copy's
   shows it again only once Save Changes has saved the reset (until then neither is listed).

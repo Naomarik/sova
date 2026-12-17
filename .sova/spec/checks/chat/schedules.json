@@ -1,0 +1,157 @@
+{
+  "§chat.schedules/automation-file": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "8f2cec1fb4051ee22ba9972676e7ba617a7b3ace6bb8cd4aa72b512f5528d3e3",
+    "wordsSha256": "2db3db9ba57af84e421be6b426dce685d23e09bc544eb9525cc3075e90066982",
+    "files": [
+      {
+        "path": "server/automation-default-refused.test.ts",
+        "state": "present",
+        "sha256": "4a09384eeb70b1440ec319bac719cf868a55a971dce1f45051634bc5d5665d80"
+      },
+      {
+        "path": "server/automation-files.ts",
+        "state": "present",
+        "sha256": "4bb0c3059d01835c6ee5166f142f3ccebdd56c6be34527c8eb4a007a65ba2b21"
+      },
+      {
+        "path": "server/automation-modes.test.ts",
+        "state": "present",
+        "sha256": "429dcabd8b39e11e8dbe5bba449966d73da08f02f1a8e8aff7df79b0e9c64756"
+      },
+      {
+        "path": "server/automation-session.ts",
+        "state": "present",
+        "sha256": "89d47701d3f7a121f3664c68e030c7143cc247599c3d6db7282de0af6b9272b4"
+      },
+      {
+        "path": "server/default-start.ts",
+        "state": "present",
+        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/schedule-routes.ts",
+        "state": "present",
+        "sha256": "391d8becb293edc4968b50c337787fe760aaeca2a91e737bc0b2e5fa10d72ec3"
+      },
+      {
+        "path": "server/schedules.ts",
+        "state": "present",
+        "sha256": "2936cab27c110f2df33121dd72a5192a27d7f9168f3ed52f54330f2738ee3222"
+      },
+      {
+        "path": "shared/automations.ts",
+        "state": "present",
+        "sha256": "f83d2cebf8ccc12e775306a191b485c474108259ba6b29038991a85073356fa9"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read createAutomationSession, configureAutomationSession, withoutNewUserModes and startOn with 2a671cfca. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, with the default One at a time and running elsewhere, or a project's not approved, each also reopened after the saved modes changed), automation-modes.test.ts (10, with reopens, refused runs and the run log), run-starters.test.ts (5), schedules.test.ts (23). An edited Claude nobody made the default, One at a time and live in another chat: reproduced as wrong on f1b62996c, right now. By the team on cc9d1389d: 80 combinations for an existing user equal the code before the branch; those two cases were not among them, and there an automation deliberately no longer starts in the default's modes. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.schedules/fire": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "2b48a9e1623d6347a41021ec0d683d580d84ebf0e30fca407948a2742941f5aa",
+    "wordsSha256": "66017feebfb55354556cbb2dee2589d08d729371e66b47533b8931c89ca9be4e",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+      },
+      {
+        "path": "server/automation-default-refused.test.ts",
+        "state": "present",
+        "sha256": "4a09384eeb70b1440ec319bac719cf868a55a971dce1f45051634bc5d5665d80"
+      },
+      {
+        "path": "server/automation-modes.test.ts",
+        "state": "present",
+        "sha256": "429dcabd8b39e11e8dbe5bba449966d73da08f02f1a8e8aff7df79b0e9c64756"
+      },
+      {
+        "path": "server/automation-session.ts",
+        "state": "present",
+        "sha256": "89d47701d3f7a121f3664c68e030c7143cc247599c3d6db7282de0af6b9272b4"
+      },
+      {
+        "path": "server/harness/pi/playbook.ts",
+        "state": "present",
+        "sha256": "ff4372fda43e7037082816ab31c0ab03bc8878ef13a421a39b4ee56477a0778e"
+      },
+      {
+        "path": "server/harness/pi/run-start.ts",
+        "state": "present",
+        "sha256": "67a272d436cb5b7ff2d1320fe771f986098d9f30a8403f9f9fa8ca041939f6fe"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/org-holder.ts",
+        "state": "present",
+        "sha256": "a889820441b142fe3844275fad6d79efdf1cac4043a7923af8c1181e5c22a721"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+      },
+      {
+        "path": "server/run-starters.test.ts",
+        "state": "present",
+        "sha256": "caa5dafa4780530dd0e7d56b21b3856f6fe56fd25e1ea6125cd8c03837c690a3"
+      },
+      {
+        "path": "server/schedule-routes.ts",
+        "state": "present",
+        "sha256": "391d8becb293edc4968b50c337787fe760aaeca2a91e737bc0b2e5fa10d72ec3"
+      },
+      {
+        "path": "server/schedules-wake.test.ts",
+        "state": "present",
+        "sha256": "5659dc53599e4aaa2722addfb27b9a10c81b1deb0ab089afbb4d7c0b8c4d1d41"
+      },
+      {
+        "path": "server/schedules.test.ts",
+        "state": "present",
+        "sha256": "faa655ab81d19255a5d29b99f9c651612d58e5d73a3e1e31348137855b052111"
+      },
+      {
+        "path": "server/schedules.ts",
+        "state": "present",
+        "sha256": "2936cab27c110f2df33121dd72a5192a27d7f9168f3ed52f54330f2738ee3222"
+      },
+      {
+        "path": "shared/playbook-delivery.test.ts",
+        "state": "present",
+        "sha256": "a9079aa43dc55d185043d170b2667cd050cb447fa772e79af4342c896113066c"
+      },
+      {
+        "path": "shared/schedules.ts",
+        "state": "present",
+        "sha256": "e486078c5e9964309aa86bba5c4602b7602cf9b912fe681ab12475036a41b93b"
+      },
+      {
+        "path": "shared/wake.ts",
+        "state": "present",
+        "sha256": "6ee68e8dee0651442f36a56616fa9c20e1cefc797a3816394679284f9e054789"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read createScheduledSession, which starts straight on the named profile and never on the default, and withoutNewUserModes. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10), automation-modes.test.ts (10), run-starters.test.ts (5), schedules.test.ts (23). Not verified: a schedule whose own profile is unapproved or One at a time. The keeper and the message text were not checked again. Not verified: macOS, real logins, linked computers."
+  }
+}

@@ -22,6 +22,7 @@ import { namesOf, offHoursOf, targetOfPerson } from "./baton";
 import { commitSpec, specSnapshot } from "./project-worktrees";
 import { projectOverseerPaths, readPoSettings } from "./project-overseer-store";
 import type { CostStarter } from "../shared/costs";
+import { FIREWORKS_PROVIDER } from "../shared/fireworks";
 import { DecisionError, type DecisionProvider, type DecisionResult, type Question } from "./decide";
 import { appendUsage, ledgerPaths } from "./project-costs-ledger";
 import { isExcluded } from "./decide-settings";
@@ -705,7 +706,10 @@ export function usageRefOf(r: Pick<DecisionResult, "provider" | "model" | "usage
   if (r.provider === "claude-code") return r.usage?.model ? { provider: "claude", model: r.usage.model } : { provider: "claude-code-cli", model: r.model };
   if (r.provider === "pi") {
     const slash = r.model.indexOf("/");
-    if (slash > 0) return { provider: r.model.slice(0, slash), model: r.usage?.model ?? r.model.slice(slash + 1) };
+    const provider = r.model.slice(0, slash);
+    // Fireworks names a version's base model as the one that answered: its price is the version's asked for.
+    const answered = provider === FIREWORKS_PROVIDER ? undefined : r.usage?.model;
+    if (slash > 0) return { provider, model: answered ?? r.model.slice(slash + 1) };
   }
   return { provider: r.provider, model: r.model };
 }

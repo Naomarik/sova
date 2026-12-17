@@ -99,6 +99,8 @@ export interface BeginRequest {
 	/** Path of the parent's JSONL; forking is skipped when it is not on disk yet. */
 	parentSessionFile?: string;
 	model: string;
+	/** What the page's byline calls the model, when not its ref (prompt.ts `bylineName`). */
+	modelName?: string;
 	effort?: string;
 	/** The parent's live Claude CLI session (claude-code-cli models): the child resumes it. */
 	claudeFork?: ClaudeForkPoint;
@@ -244,6 +246,7 @@ export class ExplainRuns {
 		const webSearch = childHasWeb(Boolean(host), request.parentTools);
 		const task = buildChildPrompt({
 			...known,
+			...(request.modelName ? { modelName: request.modelName } : {}),
 			dir,
 			indexPath: `${dir}/index.html`,
 			metaPath: `${dir}/meta.json`,

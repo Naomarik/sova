@@ -34,22 +34,25 @@ only**, **from its next message**. You never start a new chat or reconnect, and 
 terminal session moves.
 
 `~/.pi/agent/mode.json` is the **default for new sessions** (plus the shortcuts), kept written from
-this computer's default profile (§chat.profiles/default). A session that
-has never toggled follows it; the first toggle pins that session. A session Sova starts with a
+this computer's default profile (§chat.profiles/default). What it doesn't say is normal with no add-on
+modes, or, on a new user's computer, Delegate with align and vis (§chat.mode-menu/starting-modes). A
+save writes only the modes someone chose, so the rest keep coming from there. A session that has never
+toggled follows it; the first toggle pins that session. A session Sova starts with a
 mode of its own (a project's coding session, §app.project-overseer/coding-mode, or one the
 Overseer creates with a mode, §app.overseer/tools) is pinned from its start: Sova writes its
 `mode` entry before the first prompt, even when it equals the default. So is every new scratch
 session, which starts in normal with align and spec off whatever its profile sets
-(§app.session-list/scratch). `GET /api/mode` reads it and
+(§app.session-list/scratch). `GET /api/mode` reads it, the starting modes filled in, and
 `POST /api/mode` without `?path=` writes it (one naming `projectModes` is a 400: no default holds
 them; so is one naming `create`, which no default holds either, §chat.create-mode/per-chat-only);
 neither touches an open chat.
 
 **A switch never writes the default** — not even in a session that has sent no message yet. The
 default moves only when someone asks for exactly that: choosing a default profile (Make Default in
-Settings → Profiles; the menu has no such button), saving into the chosen default profile (the
-menu's **Update {name}** below, which writes the older defaults again, §chat.profiles/default) or a
-`POST /api/mode` with no `?path=`. A new chat is no
+Settings → Profiles; the menu has no such button), saving the chosen default profile (in Settings →
+Profiles, or with the menu's **Update {name}** below; either writes the older defaults again,
+§chat.profiles/default), resetting a chosen default that is a built-in one you changed
+(§chat.subagent-profiles/edited-builtin) or a `POST /api/mode` with no `?path=`. A new chat is no
 longer a side effect of being new: setting one up is not a statement about every chat you start
 next, and the state that made it look like one (an empty session) was invisible in the act of
 switching.
@@ -125,8 +128,9 @@ this slot (§app.overseer/quick-actions).
 ## §chat.mode-menu/menu — Menu
 
 The menu is a popover above the trigger with the major modes, the minor modes and the Profile
-picker, and a foot that says what new chats start with and whose one button saves this chat's
-setup into its profile whenever that would change something.
+picker, and a foot that says what new chats start with, whose button saves this chat's setup into its
+profile whenever that would change something, with a way back beside it once a built-in profile is
+yours.
 
 It uses the model menu's popover shell (`.model-menu`): a `[popover="auto"]` right-aligned
 **above** the trigger (the composer is pinned to the pane's bottom edge, so it grows upward, like
@@ -166,13 +170,14 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
     </div>
     <div class="model-menu-group" role="group" aria-labelledby="mode-group-profile">
       <div class="list-group-label" id="mode-group-profile">Profile</div>
-      <div class="popover-item" role="menuitem" aria-haspopup="true" tabindex="-1">…subagents… Profile · Claude (edited) …chevron-right…</div>
+      <div class="popover-item" role="menuitem" aria-haspopup="true" tabindex="-1">…subagents… Profile · Claude (edited) <span class="chip">Yours</span> …chevron-right…</div>   <!-- the chip only on a built-in one you changed -->
     </div>
   </div>
   <div class="mode-menu-foot">
     <p class="mode-menu-foot-line" aria-live="polite"><span class="text-mono">strict: off</span> · New chats
-      start in normal · align.</p>   <!-- while this chat differs; after a press: Saved. New chats start in delegate · align · spec. -->
-    <button type="button" class="button button-ghost button-sm mode-menu-update">Update Claude</button>   <!-- only while it would change something -->
+      start in normal · align.</p>   <!-- while this chat differs; after a press, with a tick and in full-strength ink: Saved. New chats start in delegate · align · spec. -->
+    <button type="button" class="button button-ghost button-sm mode-menu-update">Update Claude</button>   <!-- only while it would change something, then Saved for a moment -->
+    <button type="button" class="button button-ghost button-sm">Reset to Defaults</button>   <!-- only on a built-in one you changed -->
   </div>
 </div>
 ```
@@ -180,7 +185,8 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
 - **Row icons.** Each mode row shows, beside its name, the icon the trigger uses for it: the
   major modes theirs (normal the sliders icon), each built-in minor mode its own, and each project
   mode its letter in a rounded square. The menu doubles as the trigger's legend. The Profile row (the Subagents row before)
-  leads with the subagents icon, branching nodes.
+  leads with the subagents icon, branching nodes, and carries the Yours chip while this chat's profile
+  is a built-in one you changed (§chat.subagent-profiles/menu).
 - **Create** is the third major mode's row, below Delegate: its own icon, `create`, its description
   (§design.copy-deck/mode-menu) and a gear. A chat that doesn't offer Create
   (§chat.create-mode/where-offered) has no such row.
@@ -217,10 +223,11 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
   one of this project's modes is listed only here, its state line adding "Replaces this project's
   {id}."; the project's own row is gone. A chat with no personal modes, and one that offers no
   project modes, has no such group.
-- **The foot** says what new chats start with, and its one button, **`Update {name}`**, saves this
-  chat's setup into its profile whenever that would change something (never in a scratch session,
-  whose foot says what scratch sessions start with instead); the menu has no button that
-  makes a profile the default (§chat.mode-menu/save-for-new-chats).
+- **The foot** says what new chats start with. **`Update {name}`** saves this chat's setup into its
+  profile whenever that would change something, and **Reset to Defaults**, beside it, returns a built-in
+  profile you changed to what Sova ships (a scratch session has no Update {name}, and its foot says what
+  scratch sessions start with instead); the menu has no button that makes a profile the default
+  (§chat.mode-menu/save-for-new-chats).
 
 - **Choosing.** Picking a major mode switches this chat and keeps the menu open: the check moves
   and focus stays on the picked row. Picking the mode already checked does nothing. Toggling a
@@ -250,20 +257,21 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
   - `↑` / `↓` move and wrap. `Home` / `End` jump.
   - `Enter` or `Space` chooses or toggles.
   - `Esc` closes (native) and focus returns to the trigger.
-  - `Tab` from a row goes to the footer's button (`Update {name}`, when shown), a real button and
-    tab stop inside
-    the menu (still reachable when `aria-disabled`); `Tab` from there leaves the menu, which closes
-    it and moves on. Keys pressed on the button are the button's own: `Enter` or `Space` presses
+  - `Tab` from a row goes to the footer's buttons (`Update {name}`, then Reset to Defaults, each when
+    shown), real buttons and tab stops inside the menu (still reachable when `aria-disabled`); `Tab`
+    from the last leaves the menu, which closes it and moves on. Keys pressed on a button are the
+    button's own: `Enter` or `Space` presses
     it, never whichever row was last focused, and the arrows do not move the rows from there.
 - **Motion.** The same single fade as §chat/model-menu.
 
 ## §chat.mode-menu/save-for-new-chats — Saving this chat's setup for new chats
 
-The mode menu's foot says what new chats start with, and its one button, **Update {name}**, saves
-this chat's model, effort, mode and add-on modes into its profile whenever that would change what a
-new chat on it starts with.
+The mode menu's foot says what new chats start with. **Update {name}** saves this chat's model,
+effort, mode and add-on modes into its profile whenever that would change what a new chat on it starts
+with; **Reset to Defaults** beside it takes back a built-in profile you changed
+(§chat.mode-menu/reset-to-defaults).
 
-- **`Update {name}`** is the foot's one button. It saves this chat's model, effort, mode and add-on
+- **`Update {name}`** saves this chat's model, effort, mode and add-on
   modes into this chat's profile (§chat.subagent-profiles/menu), whether that profile is one of
   yours or a built-in one (a built-in one becomes yours by it, frozen, §chat.subagent-profiles/edited-builtin).
   The menu has no button that makes a profile the default (there is no `Make {name} the Default`
@@ -276,7 +284,7 @@ new chat on it starts with.
   it opens a new chat (the server's answer, read on every open of the menu and returned by each
   save, never a switch's reply, never worked out again in the page). The main mode and the add-on
   modes are compared separately: a profile can set one and not the other, and the one it leaves out
-  is this computer's starting modes (`mode.json`), else normal and no add-on modes. Only the add-on
+  is this computer's starting modes (§chat.mode-menu/starting-modes). Only the add-on
   modes a profile can hold count (align, spec, vis); memory and this project's or your own modes are
   left out, on or off, so they never keep the button showing. A model or effort that differs from
   what the profile sets counts too. What isn't known on either side (this chat's mode not arrived,
@@ -286,38 +294,113 @@ new chat on it starts with.
   profile: it starts without Delegate, align and spec whatever its profile says, so it never offers
   to save its setup into that profile.
 - **What it moves, and when.** This chat keeps what it is on and switches nothing. New chats on the
-  profile start with what was saved; chats already on it follow its Models part as after a save in
-  Settings. A session that has never switched (no mode entry on its branch) follows `mode.json`
+  profile start with what was saved. While it is this computer's default, so does every new
+  session that names no other profile or mode, in a project (§app.project-overseer/coding-mode) or not,
+  the default chosen or given by the accounts (§chat.profiles/derived-default). Not scratch
+  sessions or Sova's own chats; an automation follows `mode.json` (§chat.schedules/automation-file).
+  Chats already on the profile follow its Models part as after a save in Settings. A session that has
+  never switched (no mode entry on its branch) follows `mode.json`
   from its next start or reopen, as after any write of the default. It stays pressable in a chat
   that can't switch (`This chat can't switch.`).
 - **The foot line** says what new chats start with, after `strict: off|on` — the one flag the menu
-  does not switch. The first that applies:
+  does not switch. With no default profile here, a line that would name it says "New chats start in
+  {mode · add-ons}." instead, the modes they really start in. The first that applies:
   - in a scratch session, always: "Scratch sessions start without Delegate, align and spec."
     (the menu never shows the others there);
-  - just after a press: the confirmation (below);
+  - just after a press of either button: the confirmation (below);
   - in Create: Create's own sentence, with what Update {name} saves (§design.copy-deck/mode-menu);
-  - an older server that doesn't say what new chats start with: "A switch here is this chat's own.
-    New chats start from the default profile.";
+  - what new chats start with not known (not read yet, or an older server): "A switch here is this chat's
+    own." alone, then "New chats start from the default profile." only where a default is known;
+  - nothing a profile can hold differs, but memory, a project mode or one of your own modes is on: why
+    there is no button, "Memory is chosen in each chat." ("Project modes are …", "Your modes are …";
+    several in one sentence), then "New chats start from {default}.";
   - this chat's profile isn't this computer's default (a known default and a known profile that
     differ): it names the default and points to where it is chosen, "New chats start from
     {default}. Choose the default in Settings → Profiles.";
   - this chat differs from a new chat on its profile: what new chats start with now, "New chats
-    start in {mode · add-ons}." (the add-ons only those a profile can hold; ", on {model} ·
-    {effort}" after them when the model or effort is what differs);
+    start in {mode · add-ons}." (the add-ons only those a profile can hold; ", on {model} · {effort}"
+    after them when that differs, as far as the server knows it);
   - otherwise the general sentence, "A switch here is this chat's own. New chats start from
-    {default}." ({default}: the default profile's name; "the default profile" while it isn't known,
-    or with no default).
+    {default}." ({default}: its name).
 - **After a press**, the foot line says what new chats will now really start with, worded from what
   was actually saved (the save's reply, never the chat's own state): "Saved. New chats start in
   {mode · add-ons}." when this chat's profile is the default, else "Saved to {name}. New chats still
-  start from {default}." The line is announced as it changes (`aria-live`, polite), so the press
-  has one confirmation, seen and heard (there is no separate announcement). It shows while nothing
-  differs, and goes at the next switch or when the menu is opened again; the button is gone
-  meanwhile, since nothing differs any more.
+  start from {default}." A tick stands before these words, in full-strength ink, and the button reads
+  **Saved** for about 2 seconds, `aria-disabled`, then goes (the Profile row takes its focus). A built-in
+  profile made yours now shows the Yours chip (§chat.subagent-profiles/menu). The line is announced as it
+  changes (`aria-live`, polite), and nothing else is. It shows while nothing differs, and goes at the next
+  switch or open of the menu.
 - **The button states.** The visible label is the accessible name; its `title` says what the press
   makes true (§design.copy-deck/profiles). While the save is in flight it reads `Saving…`, and only
-  then; during a switch it keeps its label and is `aria-disabled`. A refused save shows its error
+  then, and after it `Saved` (above); during a switch it keeps its label and is `aria-disabled`. A
+  refused save shows its error
   banner in the open menu, and the profile is unchanged.
+
+## §chat.mode-menu/reset-to-defaults — Reset to Defaults in the menu's foot
+
+**Reset to Defaults** sits beside Update {name} whenever this chat's profile is a built-in one you
+changed, just after the press that changed it and at any later open of the menu. It returns that
+profile to what Sova ships now, so undoing a save never needs Settings.
+
+- **Where it shows.** A scratch session has it too, since it acts on the profile, not on the chat. A
+  chat on a linked computer doesn't, since its profiles are that computer's. On any other profile there
+  is nothing to reset, so it isn't there.
+- **It asks first,** because it deletes your whole version of the profile, the models you changed
+  included. In the foot, in the buttons' place: "{name} goes back to what Sova ships now, models and
+  modes included. Your version is deleted." with **Reset {name}** and **Cancel**. The question takes
+  the focus. Cancel resets nothing and gives the focus back to Reset to Defaults; after Reset {name},
+  done or refused, it is on the Profile row.
+- **What it does.** Confirmed, it resets the profile at once, as Settings' own reset does with Save
+  Changes (§chat.subagent-profiles/edited-builtin). This chat keeps its mode, model and effort; its
+  helpers follow from its next turn.
+- **After it,** the foot line says what new chats start with now, as the server answers, ticked and
+  announced as a save's is: "{name} reset. New chats start in {mode · add-ons}." (", on
+  {model} · {effort}" after them when this chat's model or effort differs), or "{name} reset. New
+  chats still start from {default}." when this chat's profile isn't the default. While what new chats start with isn't
+  known it claims nothing about them, "{name} reset." alone, or with "New chats start from the default
+  profile." where a default is known. In a scratch session it reads "{name} reset. Scratch sessions start without Delegate, align and spec." It stays until the
+  next switch, save or open of the menu. The Yours chip and Reset go, and Update {name} is offered
+  again where this chat differs.
+- **While it runs** the button reads `Resetting…`. A refused reset shows its error banner in the open
+  menu, "Couldn't reset {name}." with the reason, and the chip and the foot show what is there then. A
+  reset that left something undone says what in a warn banner, "{name} was reset.", as a save does
+  ("{name} was saved.").
+- **On the empty screen** the profile cards are read again at once after a save or a reset
+  (§chat.profiles/picker).
+
+## §chat.mode-menu/starting-modes — What a chat starts in when nothing was chosen
+
+This computer's starting modes are what a new session takes for each mode its profile doesn't set: what
+`mode.json` says, and for what it doesn't say, normal with no add-on modes, or, where a new user started
+with Sova, Delegate with align and vis on.
+
+- **Who is new is decided once.** The first time Sova's server starts on a computer, before it writes
+  anything of its own, it decides whether this is a new user, and keeps the answer, either way, in a
+  file of this computer's, `<agent dir>/mode-first.json`. It never decides again: deleting a default
+  or a profile later doesn't make anyone new. A user is new when the computer holds nothing Sova saved
+  for them before: no starting modes (`mode.json`), no default profile, no profiles or helpers of
+  their own, no saved new-session model, no chats made in Sova, no record of chats an older Sova
+  started or wrote to, and no record of an earlier server start. An empty state folder, a missing
+  sign-in token and sessions made only in a pi terminal don't count against it. Where Sova can't tell,
+  the user is not new.
+- **Existing users keep what they have,** including one who never chose any starting modes: those stay
+  normal with no add-on modes. An update changes nobody's starting modes.
+- **Each choice stands alone.** The main mode and the add-on modes are separate choices: what the user
+  saved wins, and the other stays as it was. Choosing Normal as the starting mode keeps align and vis
+  on; saving add-on modes, none included, keeps Delegate. A save writes into `mode.json` only what was
+  chosen, so a mode nobody chose is never written there.
+- **Only on this computer.** `mode-first.json` never syncs, and since `mode.json`, which does
+  (§mesh.sync/profile-documents), holds only what was chosen, no other computer gets these modes from
+  it. Starting modes chosen on a linked computer arrive in `mode.json` and win here, as any chosen ones.
+- **Where they reach.** A new chat and a project's coding session (§app.project-overseer/coding-mode)
+  on a profile that sets no modes, the Claude, OpenAI and DeepSeek profiles as shipped among them, and
+  a session that has never switched, one first made in a pi terminal and opened in Sova later
+  included. A scratch session takes only vis from them (§app.session-list/scratch). They never reach a
+  worker, the merge queue's, a release's or the Overseer's own chat, which set their own, or a
+  schedule's or an automation's session (§chat.schedules/automation-file, §chat.schedules/fire), where
+  nobody may be there to answer align.
+- **The same answer everywhere.** The menu's foot, `GET /api/mode`, the project page's line and the chat
+  itself read them through one function, so none says something else than a new session does.
 
 ## §chat.mode-menu/how-a-switch-reaches-the-chat — How a switch reaches the chat
 
@@ -375,7 +458,8 @@ server doesn't hold open is a 404.
 
 **Where a chat's mode comes from when it opens.** `bind()` resolves it once, with the rule Sova's
 modes use (`resolveChatMode`, `restoreActive` from pi-config `state.ts`): the newest `mode` entry
-on the branch that carries a snapshot wins, otherwise the default from `mode.json`. The server and
+on the branch that carries a snapshot wins, otherwise this computer's starting modes (`mode.json`,
+filled in as §chat.mode-menu/starting-modes says, by one function both use). The server and
 the chat's modes therefore always agree, including after a server restart. Nothing is broadcast to other
 chats, and nothing watches `mode.json`.
 
@@ -1080,7 +1164,14 @@ What the trigger and the menu show in each state, from a mode not known yet to a
 | Switch failed | Error banner "Couldn't switch the mode." with the reason. The mode is unchanged |
 | Chat differs from a new chat on its profile | Foot line "New chats start in {mode · add-ons}." (or, on a profile that isn't the default, "New chats start from {default}. Choose the default in Settings → Profiles.") and `Update {name}` |
 | Saving into the profile | `Update {name}` reads `Saving…`, `aria-disabled` — only the save does this; a switch keeps the label |
-| Saved | Foot line "Saved. New chats start in {mode · add-ons}." (or "Saved to {name}. New chats still start from {default}."), announced; no button |
+| Saved | `Update {name}` reads `Saved` for about 2 seconds, `aria-disabled`, then goes; foot line, with a tick and in full-strength ink, "Saved. New chats start in {mode · add-ons}." (or "Saved to {name}. New chats still start from {default}."), announced |
+| Chat's profile is a built-in one you changed (§chat.subagent-profiles/edited-builtin) | Yours chip on the Profile row; Reset to Defaults in the foot |
+| Reset to Defaults pressed (§chat.mode-menu/reset-to-defaults) | The question in the buttons' place, with Reset {name} and Cancel; nothing is reset until Reset {name} |
+| Resetting the profile | Reset {name} reads `Resetting…`, `aria-disabled` |
+| Reset | Foot line, with a tick and in full-strength ink, "{name} reset. New chats start in {mode · add-ons}." (or "{name} reset. New chats still start from {default}."), announced; no Yours chip, no Reset |
+| Reset refused | Error banner "Couldn't reset {name}." with the reason; the chip and the foot show what is there then |
+| Saved or reset, with something left undone | Warn banner "{name} was saved." or "{name} was reset." with what wasn't done, beside the ticked foot line |
+| Nothing to save, but memory, project modes or your own modes on | Foot line "Memory is chosen in each chat. New chats start from {default}." (or the modes' own sentence, §chat.mode-menu/save-for-new-chats); no `Update {name}` |
 | Update refused | Error banner "Couldn't update {name}." with the reason. The profile is unchanged |
 | Profile switch waits for the reply (§chat.profiles/switch) | A line in the thread above the composer, "Switching to {name} when this chat is free. …" with Cancel Switch; once it applies, the same place says "This chat and its helpers are on {name}." |
 | Profile switch refused | Error banner "Couldn't switch to {name}." with the reason. The chat's model and helpers are unchanged |
@@ -1108,7 +1199,8 @@ is quiet: `--fs-caption` in the body face, tabular figures, `--color-ink-muted`.
 sides and `--space-2` above and below a mode row, id in `--font-mono` `--color-ink`, description `--fs-caption` `--color-ink-muted`,
 checked `--color-accent-tint`, focus `--focus-ring` inset. A mode row's check sits on its id's line, the
 first of its two; the one-line Profile row's icon, label and chevron sit on the row's centre line. Foot: `--fs-caption`
-`--color-ink-muted` over a `--color-border` rule.
+`--color-ink-muted` over a `--color-border` rule; the line that confirms a save or a reset, and
+Reset's question, are `--color-ink`, the confirming line led by the check icon in `--status-success`.
 
 ## §chat.mode-menu/rejected — Rejected
 

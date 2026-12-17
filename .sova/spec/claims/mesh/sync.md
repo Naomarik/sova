@@ -105,7 +105,8 @@ always were, each with the permission it always needed. No document carries the 
   deleted) leaves the profile listed on that host with its helper rows empty, and its card says why
   as the picker does (§chat.profiles/picker); nothing is written to repair it.
 - **The default never syncs.** This computer's default profile, and the older default files it keeps
-  written, stay with each computer (§chat.profiles/default); `mode.json` and `defaults.json` sync as
+  written, stay with each computer (§chat.profiles/default), and so does whether it started with a new
+  user (`mode-first.json`, §chat.mode-menu/starting-modes); `mode.json` and `defaults.json` sync as
   settings as before.
 
 ## §mesh.sync/kept-copies — A replaced settings document is kept

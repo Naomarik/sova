@@ -192,7 +192,10 @@ model of its family or a previous one, and its price key. There are no aliases (
   and every Settings row that picks a Claude Code model (Subagents, Decisions, Overseer, Summaries,
   Session titles) offer the catalog's offered entries, with their efforts, and nothing else. They
   are there at once, with no `claude` process and offline: the built-in list plus what Sova last
-  learned. No one edits Sova for a new model.
+  learned. No one edits Sova for a new model. Only `agent_models` can leave them out: while no Claude
+  login is connected here (§chat.subagent-profiles/builtins) it lists none, unless the chat itself runs on
+  a Claude model, and an agent that asks for them there is told why and that the user connects one in
+  Settings → Accounts.
 - **Built-in defaults follow the catalog.** Every built-in Claude choice (Delegate's routes, the team
   coordinator and the monitor's fallback, the Overseer's idea explorer, the alignment reviewer, the
   Project verbs playbook, the summary line and session titles, the Claude worker default) names its
@@ -312,8 +315,9 @@ with a minor of 0 dropped, so `claude-fable-5-2` is family Fable, version 5.2, "
 (`claude-nova-1-2`, "Nova 1.2"). A trailing 8-digit date and a `[1m]` are dropped first, so
 `claude-opus-6-20270101` is "Opus 6". The rule reads nothing but the id: no list, no file, no answer
 from `claude`, and neither the table's labels nor the list `claude` gives at initialize can change a
-name. An id in the old word order (`claude-3-5-sonnet`) isn't standard and, like every other
-provider's model, keeps its short id as before.
+name. An id in the old word order (`claude-3-5-sonnet`) isn't standard and, like the model of any
+provider without names of its own (Antigravity and Fireworks have them,
+§app.fireworks-provider/names), keeps its short id as before.
 
 ## §app.claude-code-provider/legacy-ids — Old Claude ids are read, never written
 

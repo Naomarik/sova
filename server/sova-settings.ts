@@ -3,6 +3,7 @@ import { backgroundJobRefusal } from "../shared/antigravity";
 import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import type { OutreachPatch } from "../shared/outreach";
+import { namedModel, providerWord } from "../shared/fireworks";
 import { CREATE_NO_DEFAULT } from "../shared/profiles";
 import { MESH_ADAPTERS } from "./sova-mesh-settings";
 import type { KeptChange, MeshAccessRow, SettingsBy, SettingsCardView, SettingsGrant, SovaCardsInfo } from "../shared/project-settings";
@@ -552,13 +553,15 @@ function leaves(path: string, v: unknown, out: Map<string, unknown>): void {
   else if (Array.isArray(v) && v.length && v.every(isObj)) v.forEach((x, i) => leaves(`${path}[${String(x.id ?? x.name ?? i)}]`, x, out));
   else out.set(path, v);
 }
+/** A setting's text as a person reads it: Fireworks and its models by name. The row keeps the value itself. */
+const named = (text: string): string => providerWord(namedModel(text));
 const words = (v: unknown): string => {
   if (v === undefined || v === null) return "not set";
   if (v === true) return "on";
   if (v === false) return "off";
   if (Array.isArray(v) && !v.length) return "none";
   if (isObj(v) && !Object.keys(v).length) return "none";
-  const t = typeof v === "string" ? v : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(", ") : JSON.stringify(v);
+  const t = typeof v === "string" ? named(v) : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.map(named).join(", ") : JSON.stringify(v);
   return t.length > 80 ? `${t.slice(0, 79)}…` : t;
 };
 const MAX_ROWS = 12;
@@ -583,7 +586,7 @@ const seconds = (ms: number): string => (ms >= 60_000 && ms % 60_000 === 0 ? `${
 
 /** A card's rows for settings whose keys and units are the file's, not the person's. */
 const ROW_WORDS: Partial<Record<SovaSettingId, { key(path: string): string; value(path: string, v: number): string }>> = {
-  "models.limits": { key: (k) => k.replace(/^limits\./, ""), value: (_k, v) => `${v} at once` },
+  "models.limits": { key: (k) => providerWord(k.replace(/^limits\./, "")), value: (_k, v) => `${v} at once` },
   "summaries.limits": {
     key(k) {
       const m = /^\[(\d+)\]\.(timeoutMs|maxBudgetUsd)$/.exec(k);

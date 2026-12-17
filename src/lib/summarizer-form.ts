@@ -9,7 +9,9 @@
 // a skip that never happens.
 
 import type { DelegateOptions, SummarizerBackend, SummarizerChoice, SummarizerSettings } from "../../shared/protocol";
+import { namedModel, providerWord } from "../../shared/fireworks";
 import { claudeModelName } from "./format";
+import { refLabels } from "./model-names";
 import { findListedModel } from "./delegate-form";
 import type { ModelPolicy } from "./model-policy";
 
@@ -49,9 +51,9 @@ export function summarizerDenial(policy: ModelPolicy | null, choice: SummarizerC
   if (!policy || !choice.model) return null;
   const ref = lower(choice.model);
   const provider = choice.backend === "pi" ? ref.slice(0, Math.max(0, ref.indexOf("/"))) : choice.backend;
-  if (provider && policy.disabledProviders.some((p) => lower(p) === provider)) return `${provider} is turned off in Settings → Models`;
+  if (provider && policy.disabledProviders.some((p) => lower(p) === provider)) return `${providerWord(provider)} is turned off in Settings → Models`;
   const refs = choice.backend === "pi" ? [ref] : [ref, `${choice.backend}/${ref}`];
-  if (policy.disabledModels.some((m) => refs.includes(lower(m)))) return `${choice.model} is turned off in Settings → Models`;
+  if (policy.disabledModels.some((m) => refs.includes(lower(m)))) return `${namedModel(choice.model)} is turned off in Settings → Models`;
   return null;
 }
 
@@ -85,17 +87,23 @@ export function summarizerModelOptions(
   choice: SummarizerChoice,
 ): SelectOption[] {
   // A Claude model by its catalog name, its id in the title (§app.claude-code-provider/model-names).
+  // A Fireworks model by its own too (§app.fireworks-provider/names).
   const claude = choice.backend === "claude-code";
-  const out: SelectOption[] = (listed(options, choice.backend) ?? []).map((m) => ({
-    value: m.id,
-    label: `${claude ? m.name : m.id}${summarizerDenial(policy, { backend: choice.backend, model: m.id }) ? " — turned off" : ""}`,
-    ...(claude ? { title: m.id } : {}),
-  }));
   const models = listed(options, choice.backend);
+  const word = refLabels([...(models ?? []).map((m) => m.id), ...(choice.model ? [choice.model] : [])]);
+  const kept = (claude && claudeModelName(choice.model)) || (claude ? choice.model : word(choice.model));
+  const out: SelectOption[] = (models ?? []).map((m) => {
+    const name = claude ? m.name : word(m.id);
+    return {
+      value: m.id,
+      label: `${name}${summarizerDenial(policy, { backend: choice.backend, model: m.id }) ? " — turned off" : ""}`,
+      ...(name !== m.id ? { title: m.id } : {}),
+    };
+  });
   const listedAs = models ? findListedModel(models, choice.backend, choice.model) : undefined;
   if (choice.model && !out.some((o) => o.value === choice.model))
-    if (listedAs) out.unshift({ value: choice.model, label: claude ? listedAs.name : choice.model, title: choice.model });
-    else out.unshift({ value: choice.model, label: `${(claude && claudeModelName(choice.model)) || choice.model} — ${unverified(options, choice) ? "not verified" : "not offered"}`, ...(claude && claudeModelName(choice.model) ? { title: choice.model } : {}) });
+    if (listedAs) out.unshift({ value: choice.model, label: claude ? listedAs.name : word(choice.model), title: choice.model });
+    else out.unshift({ value: choice.model, label: `${kept} — ${unverified(options, choice) ? "not verified" : "not offered"}`, ...(kept !== choice.model ? { title: choice.model } : {}) });
   return out;
 }
 
@@ -125,5 +133,5 @@ export function summarizerIssue(
           ? `Not verified: ${choice.model} is not in Sova's Claude catalog. It will still be used.`
           : `Not verified: ${choice.model.slice(0, choice.model.indexOf("/"))} models exist only in sessions started with that provider on.`,
     };
-  return { tone: "error", text: `${choice.model} isn't offered by ${BACKEND_LABELS[choice.backend]}, so it's skipped.` };
+  return { tone: "error", text: `${namedModel(choice.model)} isn't offered by ${BACKEND_LABELS[choice.backend]}, so it's skipped.` };
 }

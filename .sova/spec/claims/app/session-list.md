@@ -2965,7 +2965,8 @@ record whose transcript is gone.
 
 ## §app.session-list/search — Search
 
-- **Matching.** Case-insensitive substring match on `title`, `cwd`, `model`, and the session's
+- **Matching.** Case-insensitive substring match on `title`, `cwd`, `model` (by its id and by the name the
+  row shows), and the session's
   manual tags (§app.decisions/session-tags; never a topic), filtered on the client as
   the user types (no debounce needed for fewer than 2k rows). Without tags, a row matches as before.
 - **Inside an extension's filter**, while one is on, which then says what matches outside it

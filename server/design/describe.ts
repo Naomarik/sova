@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
+import { namedModel } from "../../shared/fireworks";
 import type { ToolResult, ToolSpec } from "../../shared/harness";
 import type { WorkerFeedFrame, WorkerHost, WorkerSpec, WorkerStart } from "../../shared/chat-runtime";
 import { assetKind, SCREENSHOTS_HEADING, DESIGN_ASSET_KINDS, DESIGN_ASSET_SCHEME, isDesignAssetKind, isScreenshot, kindAllowed, shotWords, type DesignAsset, type DesignAssetContext, type DesignShotWords } from "../../shared/design-assets";
@@ -396,7 +397,7 @@ async function windUp(job: Job, h: Helper, why: string | null, chatId: string | 
   const sid = job.parent.sessionId;
   job.helpers.delete(h.id);
   job.closing++;
-  const reason = h.failed ?? why ?? `${h.model} didn't describe it.`;
+  const reason = h.failed ?? why ?? `${namedModel(h.model)} didn't describe it.`;
   for (const name of h.left) putBack(job, name, reason);
   pump(job);
   if (chatId && file) await countCost(sid, chatId, file);

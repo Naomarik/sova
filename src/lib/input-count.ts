@@ -15,3 +15,9 @@ export const inputCount = (items: readonly TranscriptItem[]): number => {
 
 /** "7 inputs" / "1 input": the trigger's visible text. */
 export const inputsText = (n: number): string => `${n} ${n === 1 ? "input" : "inputs"}`;
+
+/** The composer's "7 inputs" trigger's accessible name: it opens the Timeline with Inputs Only on,
+    and says so. Singular throughout at one. Here, not in timeline.ts: the composer is on the first
+    load and the Timeline isn't. */
+export const showInputsOnTimelineLabel = (n: number): string =>
+  `${n} ${n === 1 ? "input" : "inputs"} in this chat — show ${n === 1 ? "it" : "them"} on the Timeline`;

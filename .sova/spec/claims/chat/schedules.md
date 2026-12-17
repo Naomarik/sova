@@ -97,8 +97,26 @@ file, in the project.
   and settings, titled `{label} (automation)`. Every later fire wakes that same session, and first sets
   its model, effort, mode and minor modes to the file's where they differ; what the file leaves out stays
   as the session has it. A memory size in the file is ignored (§chat.memory/choice). Settings that can't
-  be applied don't stop the fire. If the session was archived or is gone, the next fire makes a new one;
+  be applied don't stop the fire, with one exception (**No mode named**, below). If the session was
+  archived or is gone, the next fire makes a new one;
   while it is open in a terminal, a fire is skipped.
+- **No mode named.** A mode or the minor modes the file leaves out are what this computer's saved
+  starting modes say (`mode.json`), else normal with no add-on modes. The modes a new user's chats start
+  in (§chat.mode-menu/starting-modes) never reach it: nobody may be there to answer align.
+  - Modes saved only in a profile nobody made the default don't reach it either: Update {name}
+    (§chat.mode-menu/save-for-new-chats) on a default the connected accounts give doesn't write
+    `mode.json`. Once that profile is made the default, they reach it as any saved starting modes do,
+    by the rules below.
+  - On a new user's computer the session always keeps the modes it was made in, so starting modes saved
+    later don't reach it.
+  - For everyone else, where the file names neither the mode nor the minor modes: when it reopens, the
+    session follows the saved starting modes, unless it was made while the default profile set modes
+    other than those; then it keeps the modes it was made in. A default profile that couldn't be applied
+    whole (§chat.profiles/default) counts as setting none.
+  - Where its modes can't be set and the session would otherwise run in a new user's modes, the run is
+    refused: it doesn't start, and no message is sent. Its reason goes into the schedules' run log, as
+    for any other refused run (§chat.schedules/fire), and the empty session made for it stays in the
+    list. The next fire tries again.
 - **It wins over `when:`.** A file naming a playbook whose header also has `when:` takes that schedule's
   row: same `sN`, fires and next fire. Its approval carries over only when it still holds and says what
   the file says; otherwise the row waits for your approval. Approving the playbook itself is refused with
@@ -132,7 +150,13 @@ file, in the project.
   (§chat.profiles/singleton), queued behind its turn if one is running, or starts one when none runs.
   **Any other profile**: every fire starts a new session. A new session is created in the project's
   root with the profile, exactly as a start from the list (§chat.profiles/applying), and gets the
-  automatic title "{playbook title} (scheduled)", which a title of yours replaces. A fire never makes a second One at a time session, and never
+  automatic title "{playbook title} (scheduled)", which a title of yours replaces. A mode its profile
+  doesn't set is the saved starting one, else normal with no add-on modes, never a new user's
+  (§chat.mode-menu/starting-modes). On a new user's computer the session keeps the modes it was made
+  in, and the run is refused where they can't be set, as an automation file's is
+  (§chat.schedules/automation-file). For everyone else, a session whose profile sets no modes follows
+  the saved starting modes when it reopens, whatever the default profile sets. A fire never makes a
+  second One at a time session, and never
   targets a session other than those.
 - **The message** is a real user message, tagged so it reads as a wake-up, never as you:
   ```

@@ -35,7 +35,8 @@
       "src/components/SessionTimeline.tsx",
       "src/lib/timeline.test.ts",
       "shared/wake.ts",
-      "src/lib/inputs-job-card.test.ts"
+      "src/lib/inputs-job-card.test.ts",
+      "src/lib/timeline-idle.test.ts"
     ]
   },
   "§chat.timeline/jumping": {
@@ -74,7 +75,8 @@
     "code": [
       "src/lib/timeline.ts",
       "src/components/SessionTimeline.tsx",
-      "src/lib/timeline.test.ts"
+      "src/lib/timeline.test.ts",
+      "src/lib/timeline-workers.ts"
     ],
     "requires": [
       "§chat.timeline/rows",
@@ -82,9 +84,33 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-11T11:29Z",
-      "source": "pi-session:aa091ab1-90ed-46fe-bcc3-022cc5217eb1#36110031"
-    }
+      "at": "2026-12-16T19:20Z",
+      "source": "pi-session:5c8d6abd-3e42-4adb-8aab-802e712b8613#c7baccab"
+    },
+    "decisions": [
+      {
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T19:17:35.492Z",
+        "recordedByModel": "claude-opus-5-5",
+        "id": "dec_068caf86-5e76-4be5-ac21-acc45019a8b0",
+        "ask": "Which way should the timeline handle worker activity?",
+        "recommendation": "B · Group under the agent's turns",
+        "rationale": "In a session run by a team you type rarely: one message started the last 4 hours here. Only B gives that stretch rows that say what happened, and it removes the noise as fully as A.",
+        "statement": "Fold repeats: keep today's folded rows and fix the bugs only; no grouping under the agent's turns and no lanes."
+      },
+      {
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T19:17:35.492Z",
+        "recordedByModel": "claude-opus-5-5",
+        "id": "dec_9c6d2877-d144-4816-b9f7-0380530e6fc3",
+        "ask": "When you open a folded row, what should it show?",
+        "recommendation": "Every original update",
+        "rationale": "Folding should hide noise, not information. Capping at 20 keeps an extreme hour readable.",
+        "statement": "No opening: a folded row still jumps to the conversation, and now shows the latest update's text."
+      }
+    ]
   },
   "§chat.timeline/no-virtualization": {
     "kind": "behavior",
@@ -154,13 +180,57 @@
       "src/app.css",
       "shared/senders.ts",
       "src/lib/inputs.ts",
-      "src/lib/timeline.test.ts"
+      "src/lib/timeline.test.ts",
+      "src/lib/timeline-workers.ts",
+      "src/lib/timeline-workers.test.ts",
+      "src/lib/timeline-idle.ts",
+      "src/lib/timeline-idle.test.ts",
+      "server/worker-history.ts",
+      "server/worker-history.test.ts",
+      "src/lib/message.ts",
+      "server/transcript.ts",
+      "src/design/base.css"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T15:28Z",
-      "source": "pi-session:90f4deb3-4ffd-453d-a32b-24ebcf40423f#9ba1780a"
-    }
+      "at": "2026-12-16T19:20Z",
+      "source": "pi-session:5c8d6abd-3e42-4adb-8aab-802e712b8613#c7baccab"
+    },
+    "decisions": [
+      {
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T19:17:35.492Z",
+        "recordedByModel": "claude-opus-5-5",
+        "id": "dec_48bb3824-5df3-48af-8ce8-04b065ca5469",
+        "ask": "When should the timeline say a worker finished?",
+        "recommendation": "Only when it really ends",
+        "rationale": "\"Finished\" is the one word on these rows that can mislead you about whether work is still going on.",
+        "statement": "Only when it really ends: a pause reads \"reported\"."
+      },
+      {
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T19:17:35.492Z",
+        "recordedByModel": "claude-opus-5-5",
+        "id": "dec_8db90f99-b045-4832-910c-7d8e5381c758",
+        "ask": "What should an \"idle\" line mean?",
+        "recommendation": "Nothing happened at all",
+        "rationale": "An idle line is only useful if it's true. Inputs Only keeps measuring the time between your own messages.",
+        "statement": "Nothing happened at all: neither the chat's agent nor any of its workers did anything."
+      },
+      {
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T19:17:35.492Z",
+        "recordedByModel": "claude-opus-5-5",
+        "id": "dec_0e59ff9f-1ec0-4837-8c1f-d27d090a01bd",
+        "ask": "Should the team's milestone reports and questions appear on the timeline?",
+        "recommendation": "Folded in with worker updates",
+        "rationale": "The agent's next reply usually restates the milestone in plain words. Folding keeps the record without bringing the noise back.",
+        "statement": "Leave them out: team milestones and questions are not part of the bug fixes."
+      }
+    ]
   },
   "§chat.timeline/watch-mode": {
     "kind": "behavior",

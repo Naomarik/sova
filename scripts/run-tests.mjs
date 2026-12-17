@@ -182,6 +182,7 @@ const GLOBS = [
   "server/voice/*.test.ts",
   "server/usage-helper/*.test.ts",
   "server/antigravity/*.test.ts",
+  "server/fireworks/*.test.ts",
   "server/memory/*.test.ts",
   "server/web/*.test.ts",
   "server/modes/**/*.test.ts",

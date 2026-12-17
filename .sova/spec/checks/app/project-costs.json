@@ -1,0 +1,112 @@
+{
+  "§app.project-costs/price-table": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "00dd24ccae717d5e621543db3d6324685ad7acee896654e84f2ba438ca7ffec4",
+    "wordsSha256": "9a4d5a6118af47bc9a8fae523cf4ee998aa5168c0d887fc1e280f8f7d89bad8e",
+    "files": [
+      {
+        "path": "scripts/prices-update.mjs",
+        "state": "present",
+        "sha256": "ea90ae75a53f1c30781d90b327831d01be00fb9de946d9e1ed2a037b3f9092e9"
+      },
+      {
+        "path": "server/model-prices.test.ts",
+        "state": "present",
+        "sha256": "3cdc1cbd31ec1d6df1dbd2701ad6e976c7fc68786467bdaf3f72d442409756a6"
+      },
+      {
+        "path": "server/usage-helper/price-book.test.ts",
+        "state": "present",
+        "sha256": "073f9764a1a1f580feddba1f90c19077006706aa70163357413790abbfe5133e"
+      },
+      {
+        "path": "server/usage-helper/price-book.ts",
+        "state": "present",
+        "sha256": "cd0124b5630f513767acc69f26423db8e15b2bb2dab81ed29c133ce1436aa543"
+      },
+      {
+        "path": "shared/model-prices/aliases.json",
+        "state": "present",
+        "sha256": "28794f288d59ff22f233191eefac6a09f7d45ba3628d8b0082ba83096977ccee"
+      },
+      {
+        "path": "shared/model-prices/prices.ts",
+        "state": "present",
+        "sha256": "11bdbee2c2daf9e88f8ad00524a940b04476cb5147bd02176bc4ebe7ba48336b"
+      },
+      {
+        "path": "shared/model-prices/seed.json",
+        "state": "present",
+        "sha256": "a953dfa40fadfb3216a65ea8270188b26c11247b90589970562f0b6814108385"
+      }
+    ],
+    "note": "Read normalizeModelsDev and the price book's refresh. model-prices.test.ts asserts that a download without Fireworks keeps its prices and updates the others, and that one without any other provider fails; price-book.test.ts asserts the one log line and no error. At 9640a7a75 only the words for a missing price changed. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  },
+  "§app.project-costs/pricing": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "560ff112bcd51b41e65ebe401e09cf5e2cfee23cbd4259c00767ed410b975b49",
+    "wordsSha256": "8471a504621a436a5ea16e5b3a1a64ad04c60ea8d81f9169502973a557f51ea3",
+    "files": [
+      {
+        "path": "server/model-prices.test.ts",
+        "state": "present",
+        "sha256": "3cdc1cbd31ec1d6df1dbd2701ad6e976c7fc68786467bdaf3f72d442409756a6"
+      },
+      {
+        "path": "server/project-costs.test.ts",
+        "state": "present",
+        "sha256": "91cad91ce751ed9dbf5549569f863688b9be977c71b0aaae2959df83c747a7e4"
+      },
+      {
+        "path": "server/project-costs.ts",
+        "state": "present",
+        "sha256": "b91823aad5457ba816dd7516658d9ec32f539f386932bc20a5a03c385bdb41b7"
+      },
+      {
+        "path": "server/reconcile.test.ts",
+        "state": "present",
+        "sha256": "b5289ea18d6c7d381a3b9eb5f66e3ac7dc041e5d1f370d52986e44101073b4e7"
+      },
+      {
+        "path": "server/reconcile.ts",
+        "state": "present",
+        "sha256": "dc54230277f1fd239d6456835b70a5e8064883cf5ccd47b6a37e8eeb39da7f55"
+      },
+      {
+        "path": "server/usage-helper/cost-snapshots.ts",
+        "state": "present",
+        "sha256": "bcbb1062cfaf778460fd0e8737dbc33e61a077a215272d6ab428806928157aad"
+      },
+      {
+        "path": "server/usage-helper/ledger.test.ts",
+        "state": "present",
+        "sha256": "5a7a1aee2bdd56b28d333e0f79fc68327d975801f73db6c96ac0156efacf28b2"
+      },
+      {
+        "path": "server/usage-helper/project.ts",
+        "state": "present",
+        "sha256": "c84c7cb24c638a93f6d827506add3f33e89f2bdfdf7fe965ff2bd5c12d880770"
+      },
+      {
+        "path": "shared/costs.ts",
+        "state": "present",
+        "sha256": "aaac29b85b4cb414d21c28a8381b99f46a9b35e23d35aa3041acb593dc819902"
+      },
+      {
+        "path": "shared/model-prices/aliases.json",
+        "state": "present",
+        "sha256": "28794f288d59ff22f233191eefac6a09f7d45ba3628d8b0082ba83096977ccee"
+      },
+      {
+        "path": "shared/model-prices/prices.ts",
+        "state": "present",
+        "sha256": "11bdbee2c2daf9e88f8ad00524a940b04476cb5147bd02176bc4ebe7ba48336b"
+      }
+    ],
+    "note": "Read resolvePriceRef and aliases.json. model-prices.test.ts asserts the version asked for sets the price whatever the reply names, a version with no price is unpriced, and other providers still follow the answer; project-costs.test.ts, ledger.test.ts and reconcile.test.ts assert it in their figures. At 9640a7a75 the reason for a missing price names the version readably, which server/fireworks/names.test.ts asserts. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb: a new chat on GLM 5.3 Flash (US) was costed at the US rate though Fireworks named the base model. Not covered live: a fast version, or a version with no price. That live check ran on 97846fb31 or earlier; its repeat on 9640a7a75 didn't report on this. Nothing was tried live on 8093028b0."
+  }
+}

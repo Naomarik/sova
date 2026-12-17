@@ -3,6 +3,8 @@ import { getAntigravity, getProviderKeys, removeProviderKey, revealProviderKey, 
 import { antigravityChip } from "../lib/antigravity-account";
 import type { AntigravityInfo } from "../../shared/antigravity";
 import { readAccountSetup } from "../lib/account-setup";
+import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
+import { createFireworksStatus } from "../lib/fireworks-status";
 import { loadModels } from "../lib/models";
 import {
   ACCOUNT_TAB_LABELS,
@@ -22,6 +24,7 @@ import {
 import { ACCOUNT_TABS, type AccountTab, accountTabRequest, openSettings } from "../lib/settings-nav";
 import { AccountsSettingsSection } from "./AccountsSettings";
 import { AntigravityAccountSection } from "./AntigravityAccount";
+import { FireworksKeyFindings } from "./FireworksModels";
 import { OpenAiAccountSection } from "./OpenAiAccount";
 import { Banner, Chip } from "./ui";
 import { RetryButton, sentence } from "./WorkerSlotRow";
@@ -42,7 +45,7 @@ function storedTab(): string | null {
 /**
  * Settings → Accounts (§app/provider-keys): a row of provider tabs, each with its status mark, over one tab's
  * panel. Claude keeps the Claude logins and the Claude Code line, OpenAI the ChatGPT sign-in, each with its
- * pay-as-you-go API key below; Ollama Cloud, DeepSeek and Z.ai are key tabs; Other provider picks any provider
+ * pay-as-you-go API key below; Ollama Cloud, DeepSeek, Z.ai and Fireworks are key tabs; Other provider picks any provider
  * that takes a key. It opens on the tab a link asked for, else the one last open in this browser.
  */
 export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
@@ -155,7 +158,7 @@ export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
         <Show when={tab() === "openai" && rowOf("openai")}>
           {(row) => <KeyRow row={row()} info={loaded()!} onRow={onRow} title="OpenAI API key" lead="Pay-as-you-go: billed per token by OpenAI, apart from your ChatGPT subscription." />}
         </Show>
-        <For each={["ollama-cloud", "deepseek", "zai"] as const}>
+        <For each={["ollama-cloud", "deepseek", "zai", "fireworks"] as const}>
           {(t) => (
             <Show when={tab() === t && rowOf(t)}>
               {(row) => <KeyRow row={row()} info={loaded()!} onRow={onRow} title={`${row().name} API key`} heading />}
@@ -259,6 +262,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       setRefused(null);
       setPaste("");
       setReplacing(false);
+      models?.keyChanged();
       void loadModels().catch(() => {});
       void readAccountSetup();
     });
@@ -268,6 +272,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       reveal.hide();
       setConfirm(false);
       props.onRow(res.row);
+      models?.keyChanged();
       void loadModels().catch(() => {});
       void readAccountSetup();
     });
@@ -289,6 +294,8 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
     if (r().checkable && r().source !== "none" && !r().lastCheck && !r().command) void test();
   });
 
+  // Fireworks: what the key can use is checked apart from the key itself (§app.provider-keys/key-tab).
+  const models = r().provider === FIREWORKS_PROVIDER ? createFireworksStatus() : undefined;
   const chip = () => chipOf(r(), !!refused());
   const canReveal = () => r().saved && !r().command;
   return (
@@ -420,6 +427,9 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
             Test
           </button>
         </div>
+      </Show>
+      <Show when={models && r().source !== "none"}>
+        <FireworksKeyFindings check={models!} command={!!r().command} />
       </Show>
       <Show when={props.info.meshSharesLogins}>
         <p class="field-hint">

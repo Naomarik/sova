@@ -1,6 +1,6 @@
 ---
 title: Normal
-description: In normal mode, the agent you chat with does the work itself. It's the default major mode.
+description: In normal mode, the agent you chat with does the work itself.
 group: Modes
 subgroup: Major
 order: 1
@@ -8,8 +8,8 @@ order: 1
 
 ## What it is
 
-Normal is the default major mode: new chats start in it unless you've saved Delegate as your
-default (see [Modes](/docs/modes/)). The agent you chat with does the work itself, and it can still
+New chats start in normal unless you've saved Delegate as your default or you're
+[new to Sova](/docs/modes/#if-youre-new-to-sova), whose chats start in Delegate. In normal, the agent you chat with does the work itself, and it can still
 start workers and teams when it chooses.
 
 ## When to pick it

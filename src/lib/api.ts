@@ -114,7 +114,7 @@ import type {
 } from "../../shared/protocol";
 import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
 import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
-import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
+import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type FireworksCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
 import { withLabels } from "./labels-ask";
 import type { ShellDraftMode } from "./draft-save";
@@ -428,6 +428,9 @@ export const putModelPolicy = (policy: ModelPolicy) =>
 /** How many of each provider's requests may run at once on this device (§app.provider-limits/setting). */
 /** Ollama Cloud's model list check (§app.model-levels/settings-line): its status, and Check now (answers once done). */
 export const getModelCheck = () => request<ModelCheckStatus>("/api/settings/models/check");
+export const getFireworksCheck = () => request<FireworksCheckStatus>("/api/settings/models/check/fireworks");
+/** Answers once the check has finished; 409 when checks are off here or no key that can be checked is in use. */
+export const runFireworksCheck = () => request<FireworksCheckStatus>("/api/settings/models/check/fireworks", { method: "POST" });
 export const runModelCheck = () => request<ModelCheckStatus>("/api/settings/models/check", { method: "POST" });
 export const getProviderLimits = () => request<ProviderLimitsInfo>("/api/settings/provider-limits");
 export const putProviderLimits = (limits: ProviderLimits) =>
@@ -936,7 +939,7 @@ export const switchProfile = (path: string, profile: string, host?: string | nul
 /** Update {name}: this chat's model, effort, mode and add-on modes into its profile (the server takes
     the chat's); a built-in profile's first update makes it yours. Answers the fresh listing; refused for Off, a project's file or one that can't be read. */
 export const updateProfileFromChat = (path: string, cwd?: string | null) =>
-  request<ProfilesListing>("/api/profiles/update-from-chat", { method: "POST", body: JSON.stringify({ path, ...(cwd ? { cwd } : {}) }) });
+  request<ProfileWriteAnswer & { warnings?: string[] }>("/api/profiles/update-from-chat", { method: "POST", body: JSON.stringify({ path, ...(cwd ? { cwd } : {}) }) });
 /** Cancel Switch: drop the switch waiting for the reply to end. */
 export const cancelProfileSwitch = (path: string, host?: string | null) =>
   request<{ cancelled: boolean; state: ChatProfileState }>(hostUrl(host, `/api/sessions/profile-switch?path=${encodeURIComponent(path)}`), { method: "DELETE" });
@@ -953,9 +956,9 @@ export const saveMyProfile = (body: ProfileSaveRequest) =>
 /** Delete one of yours; refused for the default, and a library half another profile links stays. */
 export const deleteMyProfile = (key: string, cwd?: string | null) =>
   request<ProfileWriteAnswer>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...(cwd ? { cwd } : {}) }) });
-/** Reset to Built-in: delete the profile of yours taking a built-in one's place (the default too), so the built-in is back. */
+/** Reset to Defaults: delete the profile of yours taking a built-in one's place (the default too), so the built-in is back. */
 export const resetMyProfile = (key: string, cwd?: string | null) =>
-  request<ProfileWriteAnswer>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, reset: true, ...(cwd ? { cwd } : {}) }) });
+  request<ProfileWriteAnswer & { warnings?: string[] }>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, reset: true, ...(cwd ? { cwd } : {}) }) });
 /** A new session in `cwd` with a profile picked; nothing is sent (the chip's Run Again). */
 /** `where`: a folder, or a new scratch session's own (Run Again from a scratch session). */
 export const startProfileSession = (where: { cwd: string } | { scratch: true }, profile: ProfilePickRef) =>

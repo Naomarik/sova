@@ -202,6 +202,21 @@ test("what a helper left undone goes to another, in smaller groups; what nobody 
   assert.equal(assets.readAssets(parent.sessionId).assets.length, 10, "nothing leaves the grid");
 });
 
+test("the reason an image shows names a Fireworks model by its readable name, any other by its ref", async () => {
+  for (const [model, said] of [["fireworks/accounts/fireworks/routers/glm-5p3-us", "GLM 5.3 (US) didn't describe it."], ["m/one", "m/one didn't describe it."]] as const) {
+    d.setDescriberModelsForTest(async () => [model]);
+    const a = addImage(n++);
+    const from = helpers.length;
+    d.describeAssets(parent, [a]);
+    let done = from;
+    while (d.describing(parent.sessionId)) {
+      for (; done < helpers.length; done++) settle(helpers[done]!);
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    assert.equal(asset(a).describeError, said);
+  }
+});
+
 test("a helper that can't start hands its images on, and with no model that can read, each image says so", async () => {
   const a = addImage(0);
   startError = "no process";

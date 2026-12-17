@@ -2,7 +2,8 @@
 // Prompt changed, in time order among its messages (shared/design.ts DesignHistoryItem, kept by the
 // server). The Creative Director's own tool rows that made an item fold into it, so nothing shows
 // twice. Pure: no DOM, no Solid.
-import type { DesignHistoryItem } from "../../shared/design";
+import { designDirectionLine, type DesignHistoryItem } from "../../shared/design";
+import { namedModel } from "../../shared/fireworks";
 import { isDesignAssetName } from "../../shared/design-assets";
 import type { LookbookHistoryRow } from "../../shared/lookbook-words";
 import type { TranscriptItem } from "../../shared/protocol";
@@ -131,3 +132,7 @@ export function historyLine(i: DesignHistoryItem): { title: string; preview: str
       return { title: `Restored ${i.label} · by ${byWho(i.by)}`, preview: "" };
   }
 }
+
+/** A new design's own line under its step: its direction and layout, then its model. */
+export const lookbookLine = (item: { direction?: string; layout?: string; model?: string }): string =>
+  [item.direction && designDirectionLine({ direction: item.direction, layout: item.layout }), item.model && namedModel(item.model)].filter(Boolean).join(" · ");

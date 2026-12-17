@@ -1,0 +1,77 @@
+{
+  "§app.insights/usage-model-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "c0f5744bfd10b6f089326dd66fbaf83848b8d39cb9eab50b95074b421059ade8",
+    "wordsSha256": "034b059ea34bbc910efa3bcff2400bc409532b3f9c425b1ea10ca3c838a48629",
+    "files": [
+      {
+        "path": "pi-config/extensions/llm-inflight/claude-usage.test.ts",
+        "state": "present",
+        "sha256": "3afab585365e269c7c106cb7d2ed6577d5f03a69dede3310e030196905871c95"
+      },
+      {
+        "path": "pi-config/extensions/llm-inflight/claude-usage.ts",
+        "state": "present",
+        "sha256": "6bf4166d344421f59341ecad93e1945fe0d4ad549efe6304cc29fb62cbc21a4d"
+      },
+      {
+        "path": "server/model-prices.test.ts",
+        "state": "present",
+        "sha256": "3cdc1cbd31ec1d6df1dbd2701ad6e976c7fc68786467bdaf3f72d442409756a6"
+      },
+      {
+        "path": "server/usage-helper/ledger.test.ts",
+        "state": "present",
+        "sha256": "5a7a1aee2bdd56b28d333e0f79fc68327d975801f73db6c96ac0156efacf28b2"
+      },
+      {
+        "path": "server/usage-helper/ledger.ts",
+        "state": "present",
+        "sha256": "e75ae1b2d990878a3c26969d7dd2b2109ec2cea59fda58f2e2b5c8459e88aed7"
+      },
+      {
+        "path": "server/usage-helper/main.ts",
+        "state": "present",
+        "sha256": "4b1ace2975ccf61ada622615f56e724cf5818ce38d98ca0383dde547cc4cf39d"
+      },
+      {
+        "path": "server/usage-helper/price-book.ts",
+        "state": "present",
+        "sha256": "cd0124b5630f513767acc69f26423db8e15b2bb2dab81ed29c133ce1436aa543"
+      },
+      {
+        "path": "server/usage-helper/query.ts",
+        "state": "present",
+        "sha256": "41595acca8c0039fe4813c16fa2e6808ec85a5fe06bddfac6ace7345189156fc"
+      },
+      {
+        "path": "shared/model-prices/prices.ts",
+        "state": "present",
+        "sha256": "11bdbee2c2daf9e88f8ad00524a940b04476cb5147bd02176bc4ebe7ba48336b"
+      },
+      {
+        "path": "shared/usage/wire.ts",
+        "state": "present",
+        "sha256": "3e2bef6e3242dfda37f2617214df212147aafbab9b144a8a2e9e7a95d2975e11"
+      },
+      {
+        "path": "src/components/CostsTab.tsx",
+        "state": "present",
+        "sha256": "4241946d5ec0f801408c1a419629adb2aa12574a4f9e6fa1c4e1e4dda9d66b87"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/lib/format.ts",
+        "state": "present",
+        "sha256": "175d97210abc0362db1958f92bada0fda5e9bdf03b4e57eaf8ce2f1dfe691e45"
+      }
+    ],
+    "note": "Read displayModel. ledger.test.ts asserts US and standard rows apart at their own prices in the Costs tab and the session's Usage; fireworks-processes.integration.test.ts asserts one US row for three calls whose replies named the base model. Unchanged at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb: a new chat on GLM 5.3 Flash (US) was costed at the US rate though Fireworks named the base model. The table's rows were not part of that report. That live check ran on 97846fb31 or earlier; its repeat on 9640a7a75 didn't report on this. Nothing was tried live on 8093028b0."
+  }
+}

@@ -1,10 +1,11 @@
-import { createEffect, createSignal, For, Show, untrack, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, untrack, type JSX } from "solid-js";
 import type { SubagentProfile, TeamsSetting } from "../../shared/subagent-profiles";
 import type { DelegateOptions, DelegateSettingsInfo, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import { THINKING_LEVELS, type ThinkingLevel } from "../../shared/profiles";
 import { INSTRUCTIONS_RULE, ROLE_RULE, TEAM_NUMBERS, TEAM_RULES, type TeamNumberField } from "../../shared/subagent-limits";
 import { teamNumber } from "../../shared/subagent-profile-checks";
 import { NumberField, Select, TextArea, TextField, Toggle } from "./form";
+import { refLabel, refLabels } from "../lib/model-names";
 import { effortSelectOptions, fallbackFor, modelSelectOptions, slotIssue, withModel } from "../lib/delegate-form";
 import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
 import { claudeModelName } from "../lib/format";
@@ -312,7 +313,8 @@ export function ProfileModelsPart(props: {
   );
 
   // This chat: the chat's own model ref, by its catalog name for a Claude model, and pi's thinking ladder.
-  const chatLabel = (m: ModelInfo) => (m.provider === CLAUDE_PROVIDER ? `${claudeModelName(m.id) ?? m.id} · Claude Code` : m.ref);
+  const word = createMemo(() => refLabels(props.models ?? []));
+  const chatLabel = (m: ModelInfo) => (m.provider === CLAUDE_PROVIDER ? `${claudeModelName(m.id) ?? m.id} · Claude Code` : word()(m.ref));
   const chatLevels = () => props.models?.find((m) => m.ref === props.chat.model)?.thinkingLevels ?? [...THINKING_LEVELS];
   const chatRow = () =>
     row("chat", "This chat", () => (
@@ -337,12 +339,12 @@ export function ProfileModelsPart(props: {
           </option>
           <Show when={props.chat.model && !props.models?.some((m) => m.ref === props.chat.model)}>
             <option value={props.chat.model!} selected>
-              {props.chat.model}
+              {refLabel(props.chat.model!)}
             </option>
           </Show>
           <For each={props.models ?? []}>
             {(m) => (
-              <option value={m.ref} selected={m.ref === props.chat.model}>
+              <option value={m.ref} selected={m.ref === props.chat.model} title={m.ref}>
                 {chatLabel(m)}
               </option>
             )}

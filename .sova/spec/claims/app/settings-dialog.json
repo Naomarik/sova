@@ -217,13 +217,33 @@
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/mode/routing.ts",
       "pi-config/extensions/mode/align.ts",
-      "pi-config/extensions/mode/review-prompt.ts"
+      "pi-config/extensions/mode/review-prompt.ts",
+      "src/components/FireworksModels.tsx",
+      "src/lib/model-names.ts",
+      "pi-config/extensions/model-policy/index.ts",
+      "pi-config/extensions/model-policy/policy.ts",
+      "pi-config/extensions/model-policy/index.test.ts",
+      "pi-config/extensions/model-policy/README.md"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-09T23:19Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
-    }
+      "by": "naomarik",
+      "at": "2026-12-17T01:17Z",
+      "source": "pi-session:a93f13a7-1290-473c-849a-e958d8ccee82#dbe7399a"
+    },
+    "decisions": [
+      {
+        "id": "dec_85d82009-a41b-46b8-b718-e984da3d7217",
+        "ask": "What should Sova do with Fireworks models your key is refused?",
+        "chosenOption": "List them as unavailable",
+        "recommendation": "Hide them, show a count",
+        "rationale": "You see at once that the key is limited, and every model you can pick works. The names are on Fireworks' price page if you want them.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-17T01:11:02.432Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "List them as unavailable"
+      }
+    ]
   },
   "§app.settings-dialog/modes": {
     "kind": "behavior",
@@ -454,8 +474,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§app.settings-dialog/profile-set-all": {

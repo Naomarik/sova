@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { namedModel, providerWord } from "../shared/fireworks";
 // The provider-limits gate (node builtins only, see agents/extensions/provider-limits/overview.md): a one-shot waits for a slot of its
 // provider as background work (§app.provider-limits/queue), within its own timeout.
 import { acquireSlot, defaultAgentDir, whileHolding, type Slot } from "../pi-config/extensions/provider-limits/gate.ts";
@@ -120,7 +121,7 @@ export const CLAUDE_LIMIT_KEY = "claude-code";
 const providerIdOf = (choice: WorkerChoice): DecisionProviderId => (choice.backend === "pi" ? "pi" : "claude-code");
 
 export function llmLabel(choice: WorkerChoice): string {
-  return `${choice.backend === "pi" ? "pi" : "Claude Code"} · ${choice.model}`;
+  return `${choice.backend === "pi" ? "pi" : "Claude Code"} · ${namedModel(choice.model)}`;
 }
 
 export function createLlmProvider(choice: WorkerChoice, deps: LlmProviderDeps): DecisionProvider & { readonly id: DecisionProviderId } {
@@ -198,8 +199,8 @@ export async function piText(choice: WorkerChoice, call: TextCall, deps: LlmProv
     throw fail("unavailable", `model runtime unavailable: ${failureMessage(err)}`);
   }
   const model = runtime.getModel(providerId, modelId);
-  if (!model) throw fail("unavailable", `${choice.model} is not in pi's model registry`);
-  if (!runtime.hasConfiguredAuth(providerId)) throw fail("auth", `no auth configured for ${providerId}`);
+  if (!model) throw fail("unavailable", `${namedModel(choice.model)} is not in pi's model registry`);
+  if (!runtime.hasConfiguredAuth(providerId)) throw fail("auth", `no auth configured for ${providerWord(providerId)}`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   timer.unref?.();
@@ -225,7 +226,7 @@ export async function piText(choice: WorkerChoice, call: TextCall, deps: LlmProv
       },
     ));
     const text = response.content.filter((b) => b.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n");
-    if (response.stopReason === "aborted" || controller.signal.aborted) throw fail("timeout", `${choice.model} did not answer within ${timeoutMs} ms`);
+    if (response.stopReason === "aborted" || controller.signal.aborted) throw fail("timeout", `${namedModel(choice.model)} did not answer within ${timeoutMs} ms`);
     if (response.stopReason === "error" && !text.trim()) {
       const why = response.errorMessage?.trim() || "stopReason=error";
       throw fail(textFailure(why), why);
@@ -246,7 +247,7 @@ export async function piText(choice: WorkerChoice, call: TextCall, deps: LlmProv
     return { text, usage };
   } catch (err) {
     if (err instanceof DecisionError) throw err;
-    if (controller.signal.aborted) throw fail("timeout", `${choice.model} did not answer within ${timeoutMs} ms`);
+    if (controller.signal.aborted) throw fail("timeout", `${namedModel(choice.model)} did not answer within ${timeoutMs} ms`);
     const why = failureMessage(err);
     throw fail(textFailure(why), why);
   } finally {

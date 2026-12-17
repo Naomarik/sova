@@ -2,6 +2,7 @@
 // preset and capability, and how a switch changes a grant. Pure, so node tests run it without a DOM.
 
 import { grantCaps, MESH_CAPS, presetCaps, type MeshCap, type MeshGrant, type MeshPreset } from "../../shared/mesh-access";
+import { providerWord } from "../../shared/fireworks";
 
 export type { MeshAccessPeer, MeshAccessView, MeshCap, MeshGrant, MeshPreset } from "../../shared/mesh-access";
 export { MESH_CAPS, MESH_PRESETS } from "../../shared/mesh-access";
@@ -96,3 +97,6 @@ export function transitLine(others: readonly string[], peer: string): string {
   const who = others.length < 3 ? others.join(" and ") : `${others.slice(0, -1).join(", ")}, and ${others.at(-1)}`;
   return `${who} can still pass it on to ${peer}, unless ${others.length === 1 ? "it keeps" : "they keep"} it from ${peer} too.`;
 }
+
+/** What saving one login's switch says. */
+export const loginSaved = (provider: string, on: boolean, peer: string): string => `${providerWord(provider)} ${on ? "now goes" : "no longer goes"} to ${peer}.`;

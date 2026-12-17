@@ -4,6 +4,8 @@
  * the same sentences and run the same timer.
  */
 import type { ProviderKeyCheck, ProviderKeyRow, ProviderKeysInfo } from "../../shared/protocol";
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER } from "../../shared/fireworks";
+import { ofName } from "./model-names";
 import { agoWords } from "./model-check";
 import { ACCOUNT_TABS, type AccountTab } from "./settings-nav";
 
@@ -18,6 +20,7 @@ export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
   "ollama-cloud": "Ollama Cloud",
   deepseek: "DeepSeek",
   zai: "Z.ai",
+  fireworks: FIREWORKS_NAME,
   other: "Other provider",
 };
 
@@ -69,11 +72,14 @@ export function removeQuestion(row: Pick<ProviderKeyRow, "name">, meshSharesLogi
   return meshSharesLogins ? `Remove the ${row.name} key here and on your mesh computers?` : `Remove the ${row.name} key from this computer?`;
 }
 
-/** What else Remove does: the models leave the menu, unless the environment's key still serves the provider. */
-export function removeDetail(row: Pick<ProviderKeyRow, "name" | "envSet" | "envName">): string {
+/** What else Remove does: the models leave the menu, unless the environment's key still serves the provider.
+    Fireworks' leave either way: the environment's is another key, and its own models are checked first. */
+export function removeDetail(row: Pick<ProviderKeyRow, "provider" | "name" | "envSet" | "envName">): string {
+  if (row.provider === FIREWORKS_PROVIDER && row.envSet)
+    return `${ofName(row.name)} models leave the model menu. ${row.envName ?? "The environment's key"} takes over, and the models it can use join once they are checked.`;
   return row.envSet
     ? `${row.envName ?? "The environment's key"} still serves ${row.name}, so its models stay in the model menu.`
-    : `${row.name}'s models leave the model menu until a key is saved again.`;
+    : `${ofName(row.name)} models leave the model menu until a key is saved again.`;
 }
 
 /** What a tab's mark says, for its dot's tone and its accessible name ("DeepSeek: Connected"). */

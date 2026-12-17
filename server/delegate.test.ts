@@ -92,6 +92,7 @@ describe("GET /api/settings/delegate/options", () => {
     assert.match(workerDenial({ ...EMPTY, disabledModels: ["claude-opus-5-5"] }, "claude-code", "claude-opus-5-5")!, /turned off/, "bare id");
     assert.match(workerDenial({ ...EMPTY, subagentDisabledModels: ["ZAI/GLM-5.3"] }, "pi", "zai/glm-5.3")!, /off for subagents/, "case-insensitive");
     assert.equal(workerDenial({ ...EMPTY, disabledProviders: ["zai"] }, "claude-code", "zai"), null, "a pi provider never covers a Claude model");
+    assert.equal(workerDenial({ ...EMPTY, subagentDisabledModels: ["fireworks/accounts/fireworks/routers/glm-5p3-us"] }, "pi", "fireworks/accounts/fireworks/routers/glm-5p3-us"), "GLM 5.3 (US) is off for subagents in Settings → Models");
   });
 
 });

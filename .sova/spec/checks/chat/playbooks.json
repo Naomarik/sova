@@ -43,5 +43,170 @@
       }
     ],
     "note": "Read at e4780a75c: Playbooks is the palette action after Attach images and the unbound row chat.playbooks (keys.ts:238), one act in src/commands/composers.ts; the reason 'Only a chat open in Sova can send a playbook.' is in chat-acts."
+  },
+  "§chat.playbooks/start": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "8158a39e4d70626946daa111b16baaccbf2e2fbfd628437a42f6909e7bf5b59d",
+    "wordsSha256": "156501421b4641ddbe09d047e4d9f8c922367b4b9ba6323be4c6a22c15fbd91d",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+      },
+      {
+        "path": "server/default-start.ts",
+        "state": "present",
+        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+      },
+      {
+        "path": "server/harness/state-kinds.test.ts",
+        "state": "present",
+        "sha256": "de396139b0d3e4b70488a43e6f492bd6fb1be81aabb2fa798b3695f1ebd919f1"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/playbook-host.ts",
+        "state": "present",
+        "sha256": "296c0a73f5ca33ea3074733622a08960f6111cbe64e5fabb2b4f63e4cf4bd220"
+      },
+      {
+        "path": "server/playbook-runs/message.ts",
+        "state": "present",
+        "sha256": "41cb29b693fade1f27bf2c13ae602bc1a548dedbdbc1ac330b31da9e83559d9b"
+      },
+      {
+        "path": "server/playbook-runs/plan.test.ts",
+        "state": "present",
+        "sha256": "a31318196c606ffddaba109664cd24d2f799c99d28aa4b48ff7dc52d789cd616"
+      },
+      {
+        "path": "server/playbook-runs/plan.ts",
+        "state": "present",
+        "sha256": "693fad808436e9b6563d169bef45fafca55843aeaff37a0fceb7378ba569b75d"
+      },
+      {
+        "path": "server/playbook-runs/routes.test.ts",
+        "state": "present",
+        "sha256": "bd1a479623695d4d952389ab3cc01a669ce9f49f5b7704749fd915904aa690d7"
+      },
+      {
+        "path": "server/playbook-runs/routes.ts",
+        "state": "present",
+        "sha256": "2f5ec08575fa08b3835ad966819fc57e8acb92d413cb5fc65340af7ff674227a"
+      },
+      {
+        "path": "server/playbook-runs/start.test.ts",
+        "state": "present",
+        "sha256": "c917a9d0b2245cd74c6af3295ddbf8b04d5dc1e8a51136a5acbd6951a182ab56"
+      },
+      {
+        "path": "server/playbook-runs/start.ts",
+        "state": "present",
+        "sha256": "514f2e427d43fa5cc33cbe4257deb0ab2ff7e671128db490607ebf57a7a973f4"
+      },
+      {
+        "path": "server/playbook-runs/store.ts",
+        "state": "present",
+        "sha256": "c514de6268bac26b8360f0e10349afcd2006057751da1223e60e162d84447171"
+      },
+      {
+        "path": "server/run-starters.test.ts",
+        "state": "present",
+        "sha256": "caa5dafa4780530dd0e7d56b21b3856f6fe56fd25e1ea6125cd8c03837c690a3"
+      },
+      {
+        "path": "shared/playbook-run.ts",
+        "state": "present",
+        "sha256": "4f5647d866b869dd8eda1326896dffaccce6cc3f4aa3aed49fa3854901ff9c2c"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+      },
+      {
+        "path": "src/components/LiveKinds.tsx",
+        "state": "present",
+        "sha256": "344e4fd0709342d96b23b37d639a49f8469de3b0e9a632fc61b10d5757a666d9"
+      },
+      {
+        "path": "src/components/PlaybookCard.tsx",
+        "state": "present",
+        "sha256": "008db48808aea61f5151a37875a93443858ce01fd057e4775c6884c78cb6b066"
+      },
+      {
+        "path": "src/components/PlaybookRunMessage.tsx",
+        "state": "present",
+        "sha256": "9442ada2b1ecb3d36e3dd1c88d7f3d165cabab0c81e45d11945b69e629923538"
+      },
+      {
+        "path": "src/lib/playbook-card.test.ts",
+        "state": "present",
+        "sha256": "32b248b6eae0c6c1452839d7abad83a2b4bb36395dd0923a6a4ce0b6677f2ef1"
+      },
+      {
+        "path": "src/lib/playbook-card.ts",
+        "state": "present",
+        "sha256": "964a321f4f8e9730855b64c969da6418e5e4d5c19794e7ae9c3cf8c218679a10"
+      },
+      {
+        "path": "src/lib/playbook-runs.browser.test.ts",
+        "state": "present",
+        "sha256": "7d121f462d96f61f06a4c870015b95f1257ba43f2362b678fda99ff56ad319de"
+      },
+      {
+        "path": "src/lib/playbook-runs.ts",
+        "state": "present",
+        "sha256": "e2c3780602ffd8abff4d5d35c8b58f3aa0f4238245be74732edf8c9af5983679"
+      },
+      {
+        "path": "src/lib/transcript-kinds.test.ts",
+        "state": "present",
+        "sha256": "3520899153d84082dd29e9d49d241198755f20937bf84b64a8ac92616800a742"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read startRun, newChat (ownProfile when the run has its own permissions) and startOn with 2a671cfca. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, whole runs with and without permissions of their own, the default running elsewhere or not approved), playbook-runs/start.test.ts (11), run-starters.test.ts (5), default-start-modes-kept.test.ts (6). Three real runs by the team on cc9d1389d. A new user's run with its own permissions starts in the new-user modes, as decided: someone has just pressed Start. Older than this branch: the code uses a new chat in more cases than the first bullet says. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.playbooks/when-sending-stops-being-possible": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "5a000d416e254f39d30f0345ffbbf5788aff0143d290040f4234cff227fb7150",
+    "wordsSha256": "7e10ac152eb50bb3675b30be80a6ed54290e24589e1c0eeecea367b33f1f37e4",
+    "files": [
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
+      },
+      {
+        "path": "src/components/PlaybooksDialog.tsx",
+        "state": "present",
+        "sha256": "6dd1758735957cd4dc037c3cba0e855ac14386d2e3ef06ae95d4a9fd28b0b951"
+      },
+      {
+        "path": "src/lib/model-policy.ts",
+        "state": "present",
+        "sha256": "12525a4e71e0aa978ca5fbd0cadf4422d2c58908bf253e701c1e6ac451247c05"
+      }
+    ],
+    "note": "Read offNow in ChatView.tsx and modelOffLine in model-policy.ts at 9640a7a75; fireworks-sentences.test.ts asserts the sentence for a Fireworks model and for another provider's. Only that wording was checked, not the rest of the table. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   }
 }

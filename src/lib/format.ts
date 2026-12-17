@@ -5,6 +5,7 @@ export { agoTime, clockTime, relativeTime, stampAgo, stampTime } from "../../pi-
 // Claude model names and ids are Sova's Claude catalog (claude-code/catalog.ts, which imports
 // nothing): the one copy the extension, the server and the web app read.
 import { claudeByAnswer, claudeName, resolveClaude } from "../../pi-config/extensions/claude-code/catalog.ts";
+import { fireworksModelName } from "../../shared/fireworks.ts";
 export { canonicalClaudeId, claudeModel, claudeName as claudeModelName, unverifiedClaudeNote } from "../../pi-config/extensions/claude-code/catalog.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -56,10 +57,11 @@ export function modelProvider(model: string | null | undefined): string {
 /**
  * A model's name for display (§app.claude-code-provider/model-names): a Claude model under any
  * provider reads its catalog name, of the model that answered when that is known ("Opus 5.5",
- * "Haiku 4.5", an old alias read through the frozen legacy table); anything else its short id.
+ * "Haiku 4.5", an old alias read through the frozen legacy table); a Fireworks model reads its own, of the version
+ * asked for, since Fireworks answers as the base model (§app.fireworks-provider/names); anything else its short id.
  */
 export function modelLabel(model: string | null | undefined, answered?: string | null): string | null {
-  return claudeName(answered) ?? claudeName(model) ?? shortModel(model);
+  return claudeName(answered) ?? claudeName(model) ?? (model ? fireworksModelName(model) : null) ?? shortModel(model);
 }
 
 /**
@@ -85,12 +87,13 @@ export function usageModelNote(row: { model: string; requested?: string[]; asked
 
 /**
  * A model id for a meta line, where the width belongs to the numbers beside it: a Claude model's
- * catalog name ("anthropic/claude-haiku-4-5-20251001" → "Haiku 4.5", "claude-opus-5[1m]" → "Opus 5");
+ * catalog name ("anthropic/claude-haiku-4-5-20251001" → "Haiku 4.5", "claude-opus-5[1m]" → "Opus 5"), or a
+ * Fireworks model's ("GLM 5.3 Flash (US)");
  * any other id without provider or dated build, with a dotted version ("openai/gpt-4-1" → "gpt-4.1").
  * Lossy on purpose: the full id belongs in the `title` next to it.
  */
 export function compactModel(model: string | null | undefined): string | null {
-  const name = claudeName(model);
+  const name = claudeName(model) ?? (model ? fireworksModelName(model) : null);
   if (name) return name;
   const short = shortModel(model);
   if (!short) return null;

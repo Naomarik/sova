@@ -1,5 +1,6 @@
 import { CREATE_SETTINGS_TOOL, createSettingsTool } from "./create-settings-tool";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, modelCapabilities } from "../shared/antigravity";
+import { fireworksModelName, namedModel, providerWord } from "../shared/fireworks";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
@@ -2494,6 +2495,8 @@ class ChatSession {
     return {
       type: "profile",
       profile: data?.profile ?? null,
+      ...(data?.profile?.custom && data.base !== undefined ? { base: data.base } : {}),
+      ...(data?.workers ? { workers: data.workers } : {}),
       ...(data?.by ? { by: data.by } : {}),
       locked: !this.isPristine(),
       pickable: !this.special && !live,
@@ -2881,6 +2884,7 @@ class ChatSession {
     // helpers alone is named by the helpers it runs, so its label follows.
     if (entry) this.harness.state.append(SUBAGENT_PROFILE, entry.data);
     markOwned(this.path);
+    if (entry) this.broadcastChatProfile();
     return { ...this.subagentProfileInfo(), applies: this.harness.isRunning() ? "after-turn" as const : "now" as const };
   }
 
@@ -2930,6 +2934,7 @@ class ChatSession {
   chatProfileState(): ChatProfileState {
     const on = this.chatProfileOn();
     const model = this.harness.model()?.ref;
+    const helpers = this.hasModeOwner() ? this.subagentProfileInfo().current.id : null;
     const p = this.pendingSwitch;
     return {
       current: {
@@ -2940,6 +2945,7 @@ class ChatSession {
         ...(model ? { model } : {}),
         ...(on.model ? { profileModel: on.model } : {}),
         ...("libraryId" in on && on.libraryId ? { libraryId: on.libraryId } : {}),
+        ...(helpers && helpers !== "off" ? { helpers } : {}),
       },
       ...(p ? { pending: { id: p.id, ...(p.key ? { key: p.key } : {}), name: p.name, helpers: p.helpers, setsModel: !!p.model } } : {}),
       ...this.switchOutcome,
@@ -2983,7 +2989,7 @@ class ChatSession {
     const denial = modelDenial(readModelPolicy(), t.model);
     if (denial) return { ok: false, status: 400, error: denial };
     const found = await this.harness.findModel(t.model).catch(() => null);
-    if (!found?.ok) return { ok: false, status: 400, error: `No credentials here for ${shortModel(t.model)}.` };
+    if (!found?.ok) return { ok: false, status: 400, error: `No credentials here for ${fireworksModelName(t.model) ?? shortModel(t.model)}.` };
     // The lookup was async: a TUI or another writer may have appeared meanwhile.
     const again = this.profileSwitchRefusal();
     if (again) return { ok: false, status: 409, error: again };
@@ -5545,6 +5551,10 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
   }
 }
 
+/** Why a worker didn't start on `model`, as its row and the chat that started it read it. */
+export const workerModelNotSet = (model: string, err: unknown): string =>
+  `Model ${namedModel(model)} could not be set on the worker (${err instanceof Error ? err.message : String(err)}); the task was not started. The ${providerWord(model.slice(0, model.indexOf("/")))} provider must be registered in the worker (the claude-code extension with --claude-code-provider).`;
+
 /**
  * A worker's model when the open could not take it (a `claude-code-cli` id the catalog lacks: its
  * provider registers it at session_start, after the build), and its thinking again on that model, set
@@ -5555,10 +5565,7 @@ async function bringWorkerModel(chat: ChatSession, w: WorkerSpec): Promise<void>
   try {
     await chat.setModelRef(w.model);
   } catch (err) {
-    const provider = w.model.slice(0, w.model.indexOf("/"));
-    throw new Error(
-      `Model ${w.model} could not be set on the worker (${err instanceof Error ? err.message : String(err)}); the task was not started. The ${provider} provider must be registered in the worker (the claude-code extension with --claude-code-provider).`,
-    );
+    throw new Error(workerModelNotSet(w.model, err));
   }
   if (w.thinking) chat.setThinking(w.thinking);
 }

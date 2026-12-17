@@ -29,9 +29,14 @@ Contracts (paths under the agent dir):
   `lock`. Every pi process (the TUI, hosted sessions, pi workers through their `-e` list) and Sova's one-shots
   claim through them; Sova reads them by session id for the waiting state.
 
+`index.ts`: how `applyGates` registers is relied on too. Sova's own Fireworks provider
+(`server/harness/pi/fireworks.ts`, quirk P57) gives it the stream to wrap and takes the wrapped one, told by the
+mark `sova.provider-limits.gated`, instead of letting pi register it.
+
 An edit here reaches a running server only at its restart (the singleton keeps its first code).
 
 ## When you change it, also update
 
 - A file shape or a default: the README, and the Settings → Models reader and writer in `server/provider-limits.ts`.
 - Run `pnpm test` for the server tests that import `gate.ts`.
+- The mark, or the calls `applyGates` makes: quirk P57 and `pnpm test server/harness/pi/fireworks.test.ts`.

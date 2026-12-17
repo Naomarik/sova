@@ -15,12 +15,14 @@ interface Rig {
 	setModelResult: boolean;
 	aborts: () => number;
 	file: string;
+	/** The names pi's registry holds for providers; one it doesn't know reads as its id, as pi answers. */
+	providerNames: Record<string, string>;
 	write(policy: Record<string, unknown>): void;
 	cleanup(): void;
 }
 
 /** A fake pi + ExtensionContext: only the surface this extension touches. */
-function rig(model: string | null = "zai/glm-5.3"): Rig {
+function rig(model: string | { provider: string; id: string; name?: string } | null = "zai/glm-5.3"): Rig {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "model-policy-ext-"));
 	const file = path.join(dir, "model-policy.json");
 	const handlers = new Map<string, Handler>();
@@ -31,9 +33,11 @@ function rig(model: string | null = "zai/glm-5.3"): Rig {
 	let aborts = 0;
 	const asModel = (ref: string | null) =>
 		ref ? { provider: ref.slice(0, ref.indexOf("/")), id: ref.slice(ref.indexOf("/") + 1) } : undefined;
-	const state = { model: asModel(model) };
+	const state = { model: typeof model === "string" ? asModel(model) : (model ?? undefined) };
+	const providerNames: Record<string, string> = {};
 	const self: Rig = {
 		file,
+		providerNames,
 		notes,
 		status,
 		setModelCalls,
@@ -47,6 +51,7 @@ function rig(model: string | null = "zai/glm-5.3"): Rig {
 				notify: (text: string, level: string) => notes.push({ text, level }),
 				setStatus: (_key: string, text: string | undefined) => status.push(text),
 			},
+			modelRegistry: { getProviderDisplayName: (id: string) => providerNames[id] ?? id },
 			abort: () => { aborts++; },
 		},
 		fire: async (event, payload = {}) => handlers.get(event)?.({ type: event, ...payload }, self.ctx),
@@ -205,6 +210,23 @@ test("the policy is re-read per check: a model disabled mid-session blocks the n
 	r.write({ version: 1, disabledModels: ["zai/glm-5.3"], subagentDisabledProviders: [] });
 	assert.deepEqual(await r.fire("input", { text: "hello" }), { action: "handled" });
 	assert.match(r.notes.at(-1)!.text, /^zai\/glm-5\.3 is turned off/);
+});
+
+// ── the names a person reads ───────────────────────────────────────────────
+
+test("a Fireworks model and provider are named as pi names them; the model put back is still its ref", async (t) => {
+	const US = { provider: "fireworks", id: "accounts/fireworks/routers/glm-5p3-flash-us", name: "GLM 5.3 Flash (US)" };
+	const FAST = { provider: "fireworks", id: "accounts/fireworks/models/glm-5p3-fast", name: "GLM 5.3 Fast" };
+	const r = rig(US);
+	t.after(r.cleanup);
+	r.write({ version: 1, disabledModels: [`fireworks/${US.id}`], subagentDisabledProviders: [] });
+	await r.fire("model_select", { model: US, previousModel: FAST, source: "set" });
+	assert.equal(r.notes.at(-1)!.text, "GLM 5.3 Flash (US) is turned off in Settings → Models. Switch with /model, or turn it back on there. Staying on GLM 5.3 Fast.");
+	assert.deepEqual(r.setModelCalls, [`fireworks/${FAST.id}`]);
+	r.providerNames.fireworks = "Fireworks";
+	r.write({ version: 1, disabledProviders: ["fireworks"], subagentDisabledProviders: [] });
+	await r.fire("input", { text: "hello" });
+	assert.match(r.notes.at(-1)!.text, /^Provider Fireworks is turned off in Settings → Models, so none of its models can be used\./);
 });
 
 test("a session with no model yet is not refused: pi will ask for one", async (t) => {

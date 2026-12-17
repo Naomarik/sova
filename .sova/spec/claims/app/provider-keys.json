@@ -13,7 +13,10 @@
       "server/harness/pi/QUIRKS.md",
       "shared/harness-core.ts",
       "pi-config/extensions/usage-status/fetch.ts",
-      "pi-config/extensions/model-levels/core.ts"
+      "pi-config/extensions/model-levels/core.ts",
+      "server/fireworks/keys.test.ts",
+      "server/fireworks/hosts.ts",
+      "server/key-fingerprint.ts"
     ],
     "requires": [
       "§mesh.sync/logins"
@@ -34,7 +37,9 @@
       "pi-config/extensions/usage-status/fetch.ts",
       "server/provider-keys.ts",
       "server/provider-keys.test.ts",
-      "server/auth-status.ts"
+      "server/auth-status.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/fireworks/keys.test.ts"
     ],
     "requires": [
       "§app.insights/usage-refresh",
@@ -65,7 +70,12 @@
       "server/provider-keys-shared.test.ts",
       "src/lib/api.ts",
       "pi-config/extensions/model-levels/core.ts",
-      "server/harness/pi/model-sync.ts"
+      "server/harness/pi/model-sync.ts",
+      "src/components/FireworksModels.tsx",
+      "src/lib/fireworks-status.ts",
+      "src/lib/fireworks-check.ts",
+      "server/fireworks/keys.test.ts",
+      "server/fireworks/list-file.ts"
     ],
     "requires": [
       "§app.settings-dialog/models",
@@ -130,7 +140,11 @@
       "server/harness/pi/sign-in.ts",
       "server/provider-keys.ts",
       "server/provider-keys.test.ts",
-      "src/components/ProviderKeys.tsx"
+      "src/components/ProviderKeys.tsx",
+      "src/lib/provider-keys.ts",
+      "src/lib/provider-keys.test.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/fireworks/keys.test.ts"
     ],
     "requires": [
       "§mesh.sync/logins"
@@ -180,7 +194,9 @@
       "src/lib/provider-keys.test.ts",
       "src/lib/settings-nav.test.ts",
       "src/App.tsx",
-      "src/components/MeshView.tsx"
+      "src/components/MeshView.tsx",
+      "server/provider-keys.ts",
+      "shared/protocol.ts"
     ],
     "requires": [
       "§app.settings-dialog/outreach"

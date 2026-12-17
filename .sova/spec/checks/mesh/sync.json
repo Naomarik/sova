@@ -1,0 +1,27 @@
+{
+  "§mesh.sync/profile-documents": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "2ba859e69213adf841d8b205622df6fbd3031d1c5dfbc2873602ac046b581ee3",
+    "wordsSha256": "8a43fe1ff45a84f9a437cae6e7c9280590447cd7163936b7e0f96a5cc4ce7854",
+    "files": [
+      {
+        "path": "server/default-profile.ts",
+        "state": "present",
+        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+      },
+      {
+        "path": "server/sync/docs.test.ts",
+        "state": "present",
+        "sha256": "a673150331c13cc1461d6df67c4c0b02f611e6496aacd0330e23ebab3a49a31d"
+      },
+      {
+        "path": "server/sync/docs.ts",
+        "state": "present",
+        "sha256": "de3b2117794470d8144aca2c1b61711fb83508c4a56a83c8b14955e2ffc3f30d"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Compared only the changed bullet: sync/docs.ts lists mode.json and no mode-first.json. Run by me at f1b62996c, passing: sync/docs.test.ts (26, one case with two throwaway hosts in one process). Not verified: real linked computers."
+  }
+}

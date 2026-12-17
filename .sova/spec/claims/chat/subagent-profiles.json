@@ -5,7 +5,9 @@
     "evidence": "verified",
     "requires": [
       "§chat.profiles/joined",
-      "§app.claude-logins/accounts-tab"
+      "§app.claude-logins/accounts-tab",
+      "§app.claude-logins/reserved",
+      "§app.claude-logins/spawn-selection"
     ],
     "code": [
       "pi-config/extensions/subagents/builtin-profiles.ts",
@@ -16,13 +18,51 @@
       "server/joined-profiles.test.ts",
       "server/subagent-profiles.ts",
       "server/subagent-profiles.test.ts",
-      "server/default-profile-accounts.test.ts"
+      "server/default-profile-accounts.test.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "server/plain-node.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
-    }
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "decisions": [
+      {
+        "id": "dec_a30bb14a-a51e-4b95-9c4f-b452bbb77bf9",
+        "ask": "Which model should the Claude profile plan with when Fable costs extra on the user's plan?",
+        "chosenOption": "Fable where it's included, Opus elsewhere",
+        "recommendation": "Fable where it's included, Opus elsewhere",
+        "rationale": "Nobody pays a surprise charge, and Max users lose nothing.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:10:29.276Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Fable where it's included, Opus elsewhere"
+      },
+      {
+        "id": "dec_42cd63e9-e4f7-48f9-a302-21a5ddb261df",
+        "ask": "Should people who already use Sova also get the switch from Fable to Opus when their plan may not include Fable?",
+        "chosenOption": "Yes, everyone",
+        "recommendation": "Yes, everyone",
+        "rationale": "Existing Pro users have the same extra cost.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:26:02.238Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Yes, everyone"
+      },
+      {
+        "id": "dec_e0e48077-ed70-4e70-bbd0-c8d4a43fa6c8",
+        "at": "2026-12-16T10:49:03.912Z",
+        "statement": "Every Fable route in the Claude profile falls back to Opus 5.5 at high effort",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "agent"
+      }
+    ]
   },
   "§chat.subagent-profiles/edited-builtin": {
     "kind": "behavior",
@@ -31,7 +71,8 @@
     "requires": [
       "§chat.subagent-profiles/builtins",
       "§chat.subagent-profiles/shadowing",
-      "§chat.profiles/joined"
+      "§chat.profiles/joined",
+      "§chat.mode-menu/starting-modes"
     ],
     "code": [
       "server/profile-editor.ts",
@@ -49,13 +90,30 @@
       "src/lib/profile-joined-cards.test.ts",
       "src/components/ProfileGrid.tsx",
       "src/components/ModeMenu.tsx",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "server/default-profile.ts",
+      "server/web-defaults.ts",
+      "server/profile-reset-modes.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
-    }
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "decisions": [
+      {
+        "id": "dec_557b4f3b-fe47-4ad1-9e31-364d81a2d01a",
+        "ask": "If you change only the modes in the Claude profile, should Sova updates still be able to change its models?",
+        "recommendation": "Yes",
+        "rationale": "Saving your modes shouldn't leave you stuck on old models.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:25:24.422Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "No. A built-in profile the user changes becomes their own version and stays as they saved it. Reset to Defaults returns it to whatever Sova currently ships."
+      }
+    ]
   },
   "§chat.subagent-profiles/editor-rows": {
     "kind": "behavior",
@@ -146,15 +204,16 @@
       "src/lib/settings-nav.ts",
       "src/lib/profile-switch.test.ts",
       "server/profile-editor.test.ts",
-      "server/default-start-builtin-update.test.ts"
+      "server/default-start-builtin-update.test.ts",
+      "server/profile-menu-browser.integration.test.ts"
     ],
     "requires": [
       "§chat.create-mode/delegate-parity"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:55Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.subagent-profiles/no-helper-profile": {
@@ -184,9 +243,9 @@
       "server/default-start-builtin.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.subagent-profiles/no-seeding": {

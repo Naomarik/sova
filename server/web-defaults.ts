@@ -46,9 +46,24 @@ export function saveDefaults(patch: Partial<WebDefaults>, file = defaultsFile())
   for (const [key, value] of Object.entries(patch)) {
     if (typeof value === "string" && value.trim()) (next as Record<string, string | undefined>)[key] = value;
   }
+  write(next, file);
+  return next;
+}
+
+/** Take fields out of the stored defaults, so a new session opens on what it would without them. Writes nothing
+ *  when the file holds none of them. */
+export function clearDefaults(fields: readonly (keyof WebDefaults)[], file = defaultsFile()): WebDefaults {
+  const next = loadDefaults(file);
+  const held = fields.filter((f) => next[f] !== undefined);
+  if (!held.length) return next;
+  for (const f of held) delete next[f];
+  write(next, file);
+  return next;
+}
+
+function write(next: WebDefaults, file: string): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify({ version: 1, ...next }, null, 2)}\n`);
   renameSync(tmp, file);
-  return next;
 }

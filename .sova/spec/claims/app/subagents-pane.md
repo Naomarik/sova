@@ -825,7 +825,7 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
 - **The meta line ranks its facts** (`.meta-line`, shared with the transcript view's meta). It is
   a nowrap flex row and **leads with the provider** — the route that serves the model
   (`WorkerInfo.provider`): `claude code` for that backend, else the model ref's own provider, else
-  the one pi's cached catalogs give for a bare id. The provider, the tokens, the "as of" time and
+  the one pi's cached catalogs give for a bare id, by its id but for Fireworks, which reads its name. The provider, the tokens, the "as of" time and
   "last task failed" keep their room, and the **model id is the only part that shrinks**
   (`.meta-line-shrink`, ellipsized, 8ch floor, so a short id such as `haiku` or `glm-5.3` stays whole). A number that's been clipped is worse than a name
   that has, the model is the one fact already known from elsewhere, and a provider that clipped
@@ -833,7 +833,8 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
   none: the pane never guesses one. Separators are `.meta-line-sep` dots, `aria-hidden`.
 - **Model ids are shortened for display**: a Claude model reads its catalog name
   (§app.claude-code-provider/model-names) — `anthropic/claude-haiku-4-5-20251001` → `Haiku 4.5`,
-  `claude-opus-5[1m]` → `Opus 5`; any other id loses its provider and dated build and takes a
+  `claude-opus-5[1m]` → `Opus 5`; a Fireworks model reads its name (§app.fireworks-provider/names),
+  `GLM 5.3 Flash (US)`; any other id loses its provider and dated build and takes a
   dotted version. An id that matches none of that is left as it is (`gpt-5-mini`). The **full id
   is the `title`**, here and in the transcript view's head, so nothing shortened is lost. When the
   model that answered is another catalog model than the one asked for, ⚠ follows the name
@@ -935,7 +936,8 @@ When the record's worker count is larger than the list, the end of the list says
 - **Nothing runs in the background for the rows.** Polls and pushes never build these rows; only
   the click does, or the Context tab's Everyone, which reads the same list once to name the workers
   whose skills it counts (§app.subagents-pane/context-tab-skills-read). The insight reads those
-  workers' skill records only, for Everyone, never their rows. While the request runs the button is disabled and reads
+  workers' skill records, for Everyone, and says when they worked and how each ended, for the Timeline
+  (§chat.timeline/rows), from the records in the session file it reads anyway; never their rows. While the request runs the button is disabled and reads
   "Loading…"; a failure leaves the button for another try, with the reason in its `title`.
 - **Out of reach.** `#/agents` and the Usage tab keep the live record's rows (the Agents board
   only gains the live-first order).

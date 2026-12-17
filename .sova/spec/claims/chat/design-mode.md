@@ -260,8 +260,8 @@ checkbox on every row.
   count ("3 models"); a line breaks only between designers, never inside a name. On a phone the row
   keeps the names, on up to three lines, and drops the count. Opened, it holds the Creative Director dropdown and Find a
   model, then the providers' sections. Behind the brief's Change (§chat.design-mode/brief) it starts
-  open. Models are named as everywhere else in Sova: Claude models by name (Opus 5.5), others by
-  their id.
+  open. Models are named as everywhere else in Sova: Claude models by name (Opus 5.5), Fireworks models
+  by theirs (§app.fireworks-provider/names), others by their id.
 - **One section per provider, all closed at first.** Each provider has its own section, and Ollama
   on this computer and Ollama Cloud are two separate sections. Every section starts closed, however
   many of its models the main chat ticked. Closed, a section is one row of fixed height: the
@@ -580,7 +580,7 @@ the refusal for a worker's session (§app.chat-processes/workers) holds for it.
   (§chat.design-mode/coordinator) and the main chat's `lookbook {op:"read"}`
   (§chat.design-mode/main-chat) give a design as starting or queued on the same terms, with the waiting
   sentence beside it, and a Ready one that waits as ready with that sentence. They name the provider by
-  its id ("Waiting for ollama-cloud · 10 of 10 in use"), as chats and worker rows do.
+  its id ("Waiting for ollama-cloud · 10 of 10 in use"), and Fireworks by its name, as chats and worker rows do.
 - **Handing in.** A session finishes with `design_hand_in`, which hands in its draft (or the page in
   its reply) to be checked and kept as a version. Its `note` is required and says, briefly,
   the page's layout, sections, type and colour; that note is what the Creative Director knows of the page.

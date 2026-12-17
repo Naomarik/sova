@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { fireworksModelName } from "../shared/fireworks";
 import { DESIGN_TOOL, isDesignCardDetails, isDesignLabel, type DesignRecord } from "../shared/design";
 import type { HEntry } from "../shared/harness";
 import {
@@ -131,7 +132,7 @@ function designOut(d: DesignRecord, versions: DesignRecord["versions"], scrub: (
     label: d.label,
     style: nameOut(d.direction, scrub),
     ...(layout ? { layout } : {}),
-    modelName: nameOut(d.modelName, scrub),
+    modelName: nameOut(fireworksModelName(d.model) ?? d.modelName, scrub),
     versions: versions.map((v): SessionShareDesignVersion => {
       const views = (Array.isArray(v.views) ? v.views : [])
         .slice(0, SESSION_SHARE_DESIGN_VIEWS_MAX)

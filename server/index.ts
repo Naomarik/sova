@@ -3,6 +3,7 @@
 import "./log-time-boot"; // before anything logs: each line carries its time where the journal doesn't stamp it
 import "./stall-recorder-boot"; // first, so it sees the rest load
 import "./own-folder-guard-boot";
+import "./first-start-boot"; // before anything else writes the state root: is whoever starts Sova here new to it?
 import { installSpawnCounter } from "./idle-readout";
 import { rmSync } from "node:fs";
 import type { Server } from "node:http";
@@ -12,6 +13,7 @@ import { buildApp, SERVER_HEAD, SERVER_RUNTIME } from "./app";
 import { statingOwnNumber } from "./wire-gate";
 import { readBranch } from "./harness/pi/reader";
 import { extensionEntries } from "./harness/pi/state";
+import { startFireworks } from "./harness/pi/fireworks";
 import { startModelCheck } from "./harness/pi/model-sync";
 import { onClaudeModelsChanged } from "./claude-models-sync";
 import { startClaudeTableCheck } from "./claude-table";
@@ -291,6 +293,8 @@ export const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, (i
   startUpdates(info.port, HOST);
   // Ollama Cloud's model list: the daily check, and the model list re-applied whenever its file changes (§app.model-levels/server-check).
   startModelCheck();
+  // Fireworks' models: checked with the key in use when it changed, daily, and an hour after a failure (§app.fireworks-provider/refresh).
+  void startFireworks().catch((err) => console.error("[fireworks] start failed:", err instanceof Error ? err.message : err));
   // A new Claude model reaches every open page with no restart (§app.claude-code-provider/catalog).
   onClaudeModelsChanged(() => publishFeed({ type: "claude_models_changed" }));
   // Claude Code's own model table: read when its program file changes, and remembered for every process.

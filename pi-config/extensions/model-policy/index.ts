@@ -51,15 +51,30 @@
  * discovery, which covers TUI and Sova sessions alike.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { globalDenial, readPolicy } from "./policy.ts";
+import { globalDenial, readPolicy, type ModelPolicy } from "./policy.ts";
 
 const STATUS_KEY = "model-policy";
+
+type PiModel = NonNullable<ExtensionContext["model"]>;
+
+const refOf = (model: PiModel): string => `${model.provider}/${model.id}`;
+
+/** What a notice calls a model: its ref. A Fireworks ref is a path no one reads, so that one goes by
+ * the name pi holds for it, when pi holds one (a model without a name may carry its id as one). */
+const shownModel = (model: PiModel): string =>
+	model.provider === "fireworks" && model.name && model.name !== model.id ? model.name : refOf(model);
+
+/** Why this model may not run, as a notice says it, or null when it may. */
+function denialOf(ctx: ExtensionContext, policy: ModelPolicy, model: PiModel): string | null {
+	const provider = model.provider === "fireworks" ? ctx.modelRegistry.getProviderDisplayName(model.provider) : undefined;
+	return globalDenial(policy, "pi", refOf(model), { model: shownModel(model), provider });
+}
 
 /** The denial for the model this session is on, or null when it may run. */
 function denialFor(ctx: ExtensionContext, policyFile?: string): string | null {
 	const model = ctx.model;
 	if (!model) return null; // no model yet: nothing to refuse, and pi will ask for one
-	return globalDenial(readPolicy(policyFile), "pi", `${model.provider}/${model.id}`);
+	return denialOf(ctx, readPolicy(policyFile), model);
 }
 
 export default function modelPolicy(pi: ExtensionAPI, options: { policyFile?: string } = {}) {
@@ -85,15 +100,14 @@ export default function modelPolicy(pi: ExtensionAPI, options: { policyFile?: st
 	pi.on("model_select", async (event, ctx) => {
 		if (reverting) return;
 		const policy = readPolicy(options.policyFile);
-		const ref = `${event.model.provider}/${event.model.id}`;
-		const denial = globalDenial(policy, "pi", ref);
+		const denial = denialOf(ctx, policy, event.model);
 		if (!denial) {
 			ctx.ui.setStatus(STATUS_KEY, undefined);
 			return;
 		}
 		const previous = event.previousModel;
 		const previousAllowed =
-			previous && !globalDenial(policy, "pi", `${previous.provider}/${previous.id}`) ? previous : undefined;
+			previous && !globalDenial(policy, "pi", refOf(previous)) ? previous : undefined;
 		// A restore is the session's own history replaying, not a choice: never rewrite it.
 		if (event.source !== "restore" && previousAllowed) {
 			reverting = true;
@@ -101,8 +115,8 @@ export default function modelPolicy(pi: ExtensionAPI, options: { policyFile?: st
 				const ok = await pi.setModel(previousAllowed);
 				ctx.ui.notify(
 					ok
-						? `${denial} Staying on ${previousAllowed.provider}/${previousAllowed.id}.`
-						: `${denial} ${previousAllowed.provider}/${previousAllowed.id} could not be restored either.`,
+						? `${denial} Staying on ${shownModel(previousAllowed)}.`
+						: `${denial} ${shownModel(previousAllowed)} could not be restored either.`,
 					"error",
 				);
 				ctx.ui.setStatus(STATUS_KEY, ok ? undefined : "model off");

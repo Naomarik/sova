@@ -1,4 +1,5 @@
 import type { ModelInfo } from "../../shared/protocol";
+import { inListOrder } from "./model-names";
 
 /** One provider and the models it serves, as Settings → Models draws them. */
 export interface ProviderGroup {
@@ -43,7 +44,7 @@ export function providerGrouper(lead: ProviderGroup) {
     const rows = [...byProvider.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([provider, list]) => {
-        list.sort((a, b) => a.id.localeCompare(b.id));
+        list.sort(inListOrder);
         const cached = modelGroups.get(provider);
         const group =
           cached && cached.models.length === list.length && cached.models.every((m, i) => m === list[i])

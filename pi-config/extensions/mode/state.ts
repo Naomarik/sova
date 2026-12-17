@@ -3,11 +3,12 @@
  * and imported by Sova's server, so this file must stay runtime-free.
  *
  * Two shapes live here. `ModeState` is the file at ~/.pi/agent/mode.json: the shortcuts, plus the
- * mode/strict/minorModes triple that is now only the **default for new sessions**. `ModeActive` is
+ * mode/strict/minorModes triple that is now only the **default for new sessions** (a new user's
+ * starting modes, in a file beside it, fill what it leaves unsaved). `ModeActive` is
  * that triple as one session's own active state, carried in the session's `mode` custom entries.
  */
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { isAlignEagerness, isAlignStyle, type AlignEagerness, type AlignStyle } from "./align-settings.ts";
 import { MINOR_MODES, normalizeMinorModes, type MinorMode } from "./minor.ts";
 import { isProjectModeSnapshot, normalizeProjectModeRefs, PROJECT_SNAPSHOT_TYPE, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
@@ -408,23 +409,104 @@ export function restoreHead(entries: readonly { type: string; customType?: strin
 	return { head, told: told ?? [...head], guides: normalizeMinorModes([...guides]), ...styled, ...project };
 }
 
-/** Read the defaults file; missing or corrupt files fall back to built-in defaults. Never throws. */
-export function loadState(path: string): ModeState {
-	let raw: string;
+// ── The defaults file, and a new user's starting modes ───────────────────────
+
+/**
+ * A new user's starting modes, in a file of their own beside mode.json: `{version: 1, newUser, mode, minorModes}`,
+ * or `{version: 1, newUser: false}` for someone who used Sova before. Sova's server writes it once, at its first
+ * start on a computer; it is never synced. The modes in it fill the fields mode.json leaves unsaved, so they are
+ * never saved as if the user had chosen them.
+ */
+export const FIRST_MODES_FILE_NAME = "mode-first.json";
+
+/** The modes a new user starts in. */
+export const NEW_USER_MODES: { readonly mode: DefaultMode; readonly minorModes: readonly MinorMode[] } = { mode: "delegate", minorModes: ["align", "vis"] };
+
+/** FIRST_MODES_FILE_NAME's contents for a new user, or for someone who used Sova before. */
+export function firstModesRecord(newUser: boolean): Record<string, unknown> {
+	return newUser ? { version: 1, newUser, mode: NEW_USER_MODES.mode, minorModes: [...NEW_USER_MODES.minorModes] } : { version: 1, newUser };
+}
+
+/** The fields of mode.json a user chooses, each kept only once it was saved. */
+export type ModeField = "mode" | "strict" | "minorModes";
+
+/** Whether `record` holds a usable value for a field: what normalizeState would keep rather than fill in. */
+const HOLDS: Record<ModeField, (record: Record<string, unknown>) => boolean> = {
+	mode: (record) => isDefaultMode(record.mode),
+	strict: (record) => typeof record.strict === "boolean",
+	minorModes: (record) => Array.isArray(record.minorModes),
+};
+const MODE_FIELDS = Object.keys(HOLDS) as ModeField[];
+
+/** A JSON file's object; {} when it is missing, corrupt or anything else. Never throws. */
+function readObject(path: string): Record<string, unknown> {
 	try {
-		raw = readFileSync(path, "utf8");
+		const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+		return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 	} catch {
-		return defaults();
-	}
-	try {
-		return normalizeState(JSON.parse(raw));
-	} catch {
-		return defaults();
+		return {};
 	}
 }
 
-/** Atomic write so a crash cannot corrupt the defaults file. Only `/mode default` and Sova write it. */
+/** The starting modes beside the defaults file at `path`: {} unless this computer's user was new. */
+function firstModes(path: string): { mode?: unknown; minorModes?: unknown } {
+	const record = readObject(join(dirname(path), FIRST_MODES_FILE_NAME));
+	return record.version === 1 && record.newUser === true ? { mode: record.mode, minorModes: record.minorModes } : {};
+}
+
+/** Whether the computer of the defaults file at `path` holds a new user's starting modes. */
+export function hasFirstModes(path: string): boolean {
+	return Object.keys(firstModes(path)).length > 0;
+}
+
+/**
+ * The modes new sessions start in, the one rule Sova's server and its engine share: each field as mode.json saved
+ * it, else a new user's starting mode (FIRST_MODES_FILE_NAME), else normal with nothing on. Missing or corrupt files
+ * give nothing. Never throws.
+ */
+export function loadState(path: string): ModeState {
+	const saved = readObject(path);
+	const merged: Record<string, unknown> = { ...saved };
+	for (const [field, value] of Object.entries(firstModes(path))) if (!HOLDS[field as ModeField](saved)) merged[field] = value;
+	return normalizeState(merged);
+}
+
+/** The same without a new user's starting modes: only what was saved, else normal with nothing on. */
+export function loadSavedState(path: string): ModeState {
+	return normalizeState(readObject(path));
+}
+
+/** `state` as a file holding, of the three mode fields, only those in `chosen`. */
+function writeChosen(path: string, state: ModeState, chosen: ReadonlySet<ModeField>): void {
+	const kept: Partial<ModeState> = { ...state };
+	for (const field of MODE_FIELDS) if (!chosen.has(field)) delete kept[field];
+	writeState(path, kept);
+}
+
+/**
+ * Save the named fields, keeping what the file already holds. A field nobody saved stays out of it, so a new user's
+ * starting modes keep filling it.
+ */
+export function saveModeFields(path: string, fields: Partial<Pick<ModeState, ModeField>>): void {
+	const merged: Record<string, unknown> = { ...readObject(path) };
+	for (const field of MODE_FIELDS) if (fields[field] !== undefined) merged[field] = fields[field];
+	writeChosen(path, normalizeState(merged), new Set(MODE_FIELDS.filter((field) => HOLDS[field](merged))));
+}
+
+/** Un-choose the named fields: they leave the file, the rest stays. Writes nothing when the file holds none of them. */
+export function clearSavedFields(path: string, fields: readonly ModeField[]): void {
+	const saved = readObject(path);
+	if (!fields.some((field) => field in saved)) return;
+	writeChosen(path, normalizeState(saved), new Set(MODE_FIELDS.filter((field) => !fields.includes(field) && HOLDS[field](saved))));
+}
+
+/** Write the whole defaults file, every field as chosen. */
 export function saveState(path: string, state: ModeState): void {
+	writeState(path, state);
+}
+
+/** Atomic write so a crash cannot corrupt the defaults file. Only Sova writes it. */
+function writeState(path: string, state: Partial<ModeState>): void {
 	mkdirSync(dirname(path), { recursive: true });
 	const temporary = `${path}.tmp-${process.pid}`;
 	writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`);

@@ -1,0 +1,92 @@
+{
+  "§app.message-labels/time-spent-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "22a969a1474d16d1be6197d115b39c82bd1edaf2cb4c668f31edecd0ffdd628a",
+    "wordsSha256": "5ffe738366cc03c74199ee97ac47e63008612abe07bc8ab831d6a55e742008a5",
+    "files": [
+      {
+        "path": "server/message-labels-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "a2698025ed343edd8c23218cd56074cf663d4dee247fb0b6b1dbcb0f740ac4bf"
+      },
+      {
+        "path": "server/time-spent-messages.ts",
+        "state": "present",
+        "sha256": "91240d0a34ba2c55267cadc47b3f283c44cb5f4ee1bd565d3a83b69e6b9b6f32"
+      },
+      {
+        "path": "server/time-spent-routes.ts",
+        "state": "present",
+        "sha256": "f8092833479c633de9b8ab5d049176e36ff6957cd39eab92c501535461866cbd"
+      },
+      {
+        "path": "server/time-spent-section.integration.test.ts",
+        "state": "present",
+        "sha256": "e478eda58c88ff87bd08e6300e22957e6ef6d2ec043be09e5081af25fb0a768a"
+      },
+      {
+        "path": "server/time-spent-tab.integration.test.ts",
+        "state": "present",
+        "sha256": "fa12cdc6bab51d3285df73232e2babf318db7a19e46e45dc7db6e7c0c7ac7b99"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "b03b82bf49468b9bdac647c51f560f0399bb373a726dd52dee5a709e20121964"
+      },
+      {
+        "path": "shared/time-spent.ts",
+        "state": "present",
+        "sha256": "69c0c8c28e40c188bd8f22c3476308ed8fa851345c71f3ce0a7c1be4f2d1d2c3"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "20f4d14a303adadea4db1ef5f38f37ed09ab2628390cfa651bcadaff5a097b40"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
+      },
+      {
+        "path": "src/components/TimeSpent.tsx",
+        "state": "present",
+        "sha256": "65a0eeb5697cd24fd087c0c2f7c91bf065c67250c0194d56b17d470c94f9b5eb"
+      },
+      {
+        "path": "src/lib/format.ts",
+        "state": "present",
+        "sha256": "175d97210abc0362db1958f92bada0fda5e9bdf03b4e57eaf8ce2f1dfe691e45"
+      },
+      {
+        "path": "src/lib/time-spent-section.ts",
+        "state": "present",
+        "sha256": "01eb609da3efea3db3c8118e08c698f5ad12cd8c9ffea5a85da688f7a457e0f2"
+      },
+      {
+        "path": "src/lib/time-spent-view.test.ts",
+        "state": "present",
+        "sha256": "1ad77b8145f0ac20669495cd9c30fa2bd875be8d8c57462f3fc103db1ed1864e"
+      },
+      {
+        "path": "src/lib/time-spent-view.ts",
+        "state": "present",
+        "sha256": "84d8aa3c6afe585efc3dfb7d880ba26f530cdbd7c0109bfc2bc6fe5bc69abf26"
+      }
+    ],
+    "note": "Read time-spent-view.ts, which names the labeller through modelLabel; model-names.test.ts asserts that function's Fireworks name. No test shows the line itself. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  }
+}

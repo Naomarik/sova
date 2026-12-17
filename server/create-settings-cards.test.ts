@@ -522,6 +522,14 @@ describe("a Sova-wide card", () => {
     const off = await propose("models.policy", { ...readModelPolicy(), subagentDisabledModels: ["a/one", "b/two"] });
     assert.deepEqual((off.card.kept as { label: string; fromText: string; toText: string }[]).map((k) => [k.fromText, k.toText]), [["none", "a/one, b/two"]]);
     sova.withdrawSovaCard(off.card.id);
+    // Fireworks and its models by name, in the same rows; what the card saves keeps their ids.
+    const us = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+    const fw = await propose("models.policy", { ...readModelPolicy(), disabledProviders: ["fireworks"], disabledModels: ["a/one", us] });
+    assert.deepEqual((fw.card.kept as unknown as { toText: string; to: unknown }[]).map((k) => [k.toText, k.to]), [["Fireworks", ["fireworks"]], ["a/one, GLM 5.3 (US)", ["a/one", us]]]);
+    sova.withdrawSovaCard(fw.card.id);
+    const fwLimit = await propose("models.limits", { limits: { fireworks: 3 } });
+    assert.equal(fwLimit.card.kept[0]!.label, "Requests at once: Fireworks");
+    sova.withdrawSovaCard(fwLimit.card.id);
   });
 
   test("a change deep in a long list reads as that field, not as the list", async () => {

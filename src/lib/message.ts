@@ -1,7 +1,7 @@
 // Defensive readers for pi message/entry shapes (docs/rpc.md "Types", docs/session-format.md).
 // Everything arrives as `unknown` over the wire, so nothing here trusts a shape.
 
-import type { TranscriptItem } from "../../shared/protocol";
+import type { ToolRowInfo, TranscriptItem } from "../../shared/protocol";
 import { rowFacts } from "../../shared/wire-v1";
 import { recallSummary } from "../../shared/memory";
 
@@ -80,12 +80,54 @@ export function spawnKindOf(name: string | undefined, args: unknown): "agent" | 
   return undefined;
 }
 
-/** The name a spawn call gave its agent or team, when the arguments carried one. */
-export function spawnName(args: unknown): string {
-  if (!isObj(args)) return "";
-  for (const key of ["name", "team", "agent", "id"]) {
-    const v = args[key];
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
+const named = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+/** The name a call or one of its agents carries, "" without one. */
+function spawnName(args: Record<string, unknown>): string {
+  for (const key of ["name", "team", "agent", "id"]) if (named(args[key])) return named(args[key]);
   return "";
+}
+
+/** The workers a spawn call asks for, one entry each, "" for one it gave no name. The call is one worker, or
+    an `agents` list of them, which may arrive as its JSON text; `count` asks for several numbered alike. */
+function spawnNames(args: unknown): string[] {
+  if (!isObj(args)) return [""];
+  let list: unknown = args.agents;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = undefined;
+    }
+  }
+  const specs = Array.isArray(list) && list.length > 0 ? list.map((a) => (isObj(a) ? a : {})) : [args];
+  return specs.flatMap((spec) => {
+    const name = spawnName(spec);
+    const n = typeof spec.count === "number" && Number.isInteger(spec.count) ? Math.min(Math.max(spec.count, 1), 100) : 1;
+    return n === 1 ? [name] : Array.from({ length: n }, (_, i) => (name ? `${name}-${i + 1}` : ""));
+  });
+}
+
+/** What a tool-call row says of the workers or the team its call starts; {} for any other call. */
+export function spawnFacts(tool: string | undefined, args: unknown): Pick<ToolRowInfo, "spawn" | "spawns" | "spawnOf"> {
+  const kind = spawnKindOf(tool, args);
+  if (!kind) return {};
+  const names = kind === "team" ? [isObj(args) ? spawnName(args) : ""] : spawnNames(args);
+  return {
+    ...(names.length > 1 ? { spawns: names } : names[0] ? { spawn: names[0] } : {}),
+    // A folded call's name says no spawn: the row says it.
+    ...(SPAWN_TOOLS.has(tool ?? "") ? {} : { spawnOf: kind }),
+  };
+}
+
+/** What a tool-result row says of the workers its call really started or stopped, by the details only a spawn
+    (`spawned`) and a kill (`killed`) record; {} for any other result. A kill's list is what it stopped: a worker
+    it refused, or one already over when asked by id, isn't in it. The names stand in the kill's own lines,
+    "ag_03 (scout) — killed". */
+export function workerFacts(details: unknown, output: string): Pick<ToolRowInfo, "spawned" | "stopped"> {
+  if (!isObj(details)) return {};
+  if (Array.isArray(details.spawned)) return { spawned: details.spawned.map((w) => (isObj(w) ? named(w.name) : "")) };
+  if (!Array.isArray(details.killed)) return {};
+  const names = new Map([...output.matchAll(/^(\S+) \((.*)\) — /gm)].map((m) => [m[1], m[2]!]));
+  return { stopped: details.killed.filter((id) => typeof id === "string").map((id) => ({ id, name: names.get(id) ?? "" })) };
 }

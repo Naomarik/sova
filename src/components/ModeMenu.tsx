@@ -1,13 +1,13 @@
-import { createEffect, createMemo, createSignal, For, on, Show, type Accessor } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show, type Accessor } from "solid-js";
 import type { ChatMemoryChoice, ChatProjectModes, ChatServerMessage, MemoryType, ModeApplies, ModeInfo, ProjectMinorInfo, ProjectModeApprovalNeeded } from "../../shared/protocol";
 import { memoryRowText, sameMemoryChoice } from "../lib/memory-ui";
 import { ANTIGRAVITY_MEMORY_REASON, modelCapabilities } from "../../shared/antigravity";
 import { focusPanel, MemoryTypePanel, panelKeys } from "./MemoryTypePanel";
-import { ApiError, fetchProfiles, getChatMode, getMode, pickProfile, postMode, saveCurrentProfile, switchProfile, updateProfileFromChat } from "../lib/api";
+import { ApiError, fetchProfiles, getChatMode, getMode, pickProfile, postMode, resetMyProfile, saveCurrentProfile, switchProfile, updateProfileFromChat } from "../lib/api";
 import type { ChatProfileState } from "../../shared/protocol";
 import { OFF_KEY, type JoinedProfile, type ProfilesListing } from "../../shared/profiles";
 import { hasDefaultProfile } from "../lib/profiles";
-import { editedName, isEditedBuiltin, menuPick, pickDoesSomething, pickerRows, rowDisabledReason, startsOfRow, switchedLine, switchRefused, switchWaitingLine, updateOffered, namesProfile } from "../lib/profile-switch";
+import { editedName, isEditedBuiltin, menuPick, pickDoesSomething, pickerRows, rowDisabledReason, resetAsk, resetOffered, startsModel, startsOfRow, switchedLine, switchRefused, switchWaitingLine, updateOffered, namesProfile } from "../lib/profile-switch";
 import {
   APPROVE_HOOKS_LABEL,
   approvalFootFor,
@@ -75,6 +75,8 @@ export interface ModeControl {
   /** A card pick went through (the runtime reopens): the setup reads again, and a profile's first
       message fills an empty composer, as a card pick does. */
   onPicked?: (firstMessage?: string) => void;
+  /** Update {name} or Reset to Defaults changed the saved profiles: the empty screen's cards read them again. */
+  onProfilesChanged?: () => void;
 }
 
 /** radio: the major mode; check: a minor mode; project: one of this project's own minor modes;
@@ -115,6 +117,8 @@ const PROFILE: Item = {
 const HOOKS_PREFIX = "approve-hooks:";
 const approveHooksItem = (id: string): Item => ({ kind: "action", id: `${HOOKS_PREFIX}${id}`, label: APPROVE_HOOKS_LABEL, description: `Review ${id}'s hooks` });
 
+/** How long the button reads "Saved" after a save, before it goes. */
+const SAVED_MS = 2000;
 const itemId = (it: Item) => `mode-${it.kind}-${it.id}`;
 
 /** A 409 refusal's fresh facts about one project mode, when that is what refused the switch. */
@@ -151,7 +155,7 @@ export function ModeMenu(props: { control: ModeControl }) {
 
   const [open, setOpen] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const [error, setError] = createSignal<{ title: string; body: string } | null>(null);
+  const [error, setError] = createSignal<{ title: string; body: string; tone?: "warn" } | null>(null);
   const [active, setActive] = createSignal(0);
   // The picker panel: the joined profiles this chat can switch to, its own roving row, and the
   // inline flow that saves what this chat uses now as a new profile.
@@ -162,6 +166,25 @@ export function ModeMenu(props: { control: ModeControl }) {
   const [updating, setUpdating] = createSignal(false);
   /** The profile the last Update {name} saved into, for the foot's confirmation; cleared on the next open or switch. */
   const [savedTo, setSavedTo] = createSignal<string | null>(null);
+  /** The button reads "Saved" for a moment after a save, then goes (nothing differs any more). */
+  const [savedFlash, setSavedFlash] = createSignal(false);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(savedTimer));
+  /** Reset to Defaults: the built-in one the last press reset, the question open, the request in flight. */
+  const [resetTo, setResetTo] = createSignal<string | null>(null);
+  const [askingReset, setAskingReset] = createSignal(false);
+  const [resetting, setResetting] = createSignal(false);
+  let updateButton: HTMLButtonElement | undefined;
+  let resetButton: HTMLButtonElement | undefined;
+  let resetGroup: HTMLDivElement | undefined;
+  /** The foot's confirmations go: the menu opens again, or something here changes. */
+  const clearConfirmations = () => {
+    clearTimeout(savedTimer);
+    setSavedFlash(false);
+    setSavedTo(null);
+    setResetTo(null);
+    setAskingReset(false);
+  };
   const [picker, setPicker] = createSignal(false);
   const [search, setSearch] = createSignal("");
   const [pActive, setPActive] = createSignal(0);
@@ -315,21 +338,27 @@ export function ModeMenu(props: { control: ModeControl }) {
   /** The foot's sentence: what new chats start with, as the listing (or the last save's answer) says. */
   const foot = () => {
     const n = listing()?.newChats;
-    const starts = startsOfRow(currentRow(), listing()?.startsBase);
-    const model = props.control.model?.() ?? null;
-    const thinking = props.control.thinking?.() ?? null;
     // ", on {model} · {effort}" when the model or effort is what differs: what a new chat on this profile starts on.
-    const modelDiffers = !!starts && ((!!starts.model && !!model && starts.model !== model) || (!!starts.thinking && !!thinking && starts.thinking !== thinking));
-    const modelLine = modelDiffers ? [modelLabel(starts!.model ?? model), starts!.thinking ?? thinking].filter(Boolean).join(" · ") : null;
+    const on = startsModel(startsOfRow(currentRow(), listing()?.startsBase), { model: props.control.model?.() ?? null, thinking: props.control.thinking?.() ?? null });
+    const modelLine = on ? [modelLabel(on.model), on.thinking].filter(Boolean).join(" · ") : null;
     return footNote(shown(), chatProfile() && updatable() ? profileName() : null, {
       newChats: n ? { name: n.name, mode: n.mode, minorModes: n.minorModes } : null,
       onDefault: onDefault(),
       differs: updatable(),
       modelLine,
       saved: updatable() ? null : savedTo(),
+      reset: resetTo(),
+      perChat: {
+        memory: !!current()?.minorModes.includes("memory"),
+        project: projectOn().some((id) => !projectInfo(id)?.personal),
+        yours: projectOn().some((id) => !!projectInfo(id)?.personal),
+      },
       scratch: !!props.control.scratch?.(),
     });
   };
+  /** The foot line confirms a press: a tick, at full strength. */
+  const confirmed = () => !!resetTo() || (!!savedTo() && !updatable() && !!listing()?.newChats);
+  const resettable = () => resetOffered(currentRow(), !!host());
 
   const focusItem = (i: number) => {
     setActive(i);
@@ -387,7 +416,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     closedByChoice = false;
     tabbedAway = false;
     if (!keepError) setError(null);
-    setSavedTo(null);
+    clearConfirmations();
     setPicker(false);
     setMemPanel(false);
     setMemError(null);
@@ -475,7 +504,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     }
     setBusy(true);
     setError(null);
-    setSavedTo(null);
+    clearConfirmations();
     try {
       wakeChat();
       setInfo(await postMode(patch, props.control.path)); // this chat's "mode" message follows over the socket
@@ -506,6 +535,7 @@ export function ModeMenu(props: { control: ModeControl }) {
   const switchProject = async (id: string, next: string[], approval?: { id: string; hash: string }) => {
     setBusy(true);
     setError(null);
+    clearConfirmations();
     try {
       const r = await postMode({ projectModes: next, ...(approval ? { approve: [approval] } : {}) }, props.control.path);
       setInfo(r);
@@ -583,19 +613,79 @@ export function ModeMenu(props: { control: ModeControl }) {
   /** `Update {name}`: this chat's model, effort, mode and add-ons into its profile (a built-in one's first save
       makes it yours, in its place); nothing switches here. */
   const updateProfile = async () => {
-    if (busy() || updating() || !updatable()) return;
+    if (busy() || updating() || resetting() || !updatable()) return;
     const name = profileName();
     setUpdating(true);
     setError(null);
+    clearConfirmations();
     try {
-      setListing(await updateProfileFromChat(props.control.path, props.control.cwd?.() ?? null));
-      // The foot line (aria-live) now says what new chats start with, from the save's answer.
-      setSavedTo(name);
+      const answer = await updateProfileFromChat(props.control.path, props.control.cwd?.() ?? null);
+      // At once, so the pressed button stays the one on screen (it keeps its focus) and the foot line (aria-live),
+      // which now says what new chats start with from the save's answer, is announced once.
+      batch(() => {
+        setListing(answer);
+        setSavedTo(name);
+        setSavedFlash(true);
+        setUpdating(false);
+      });
+      props.control.onProfilesChanged?.();
+      // Its row now reads Yours: in view, wherever the rows were scrolled to. The focus stays on the button.
+      menu.querySelector(`#${itemId(PROFILE)}`)?.scrollIntoView({ block: "nearest" });
+      savedTimer = setTimeout(() => {
+        // The button goes with its focus: the Profile row, which now says it is yours, takes it.
+        const had = !!updateButton && document.activeElement === updateButton;
+        setSavedFlash(false);
+        if (had && !updatable()) focusProfileRow();
+      }, SAVED_MS);
+      warnOf(`${name} was saved.`, answer.warnings);
     } catch (err) {
       const why = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
       setError({ title: `Couldn't update ${name}.`, body: `${why}. The profile is unchanged.` });
     } finally {
       setUpdating(false);
+    }
+  };
+
+  /** A write that landed with something to say: shown, never dropped. */
+  const warnOf = (title: string, warnings?: readonly string[]) => {
+    if (warnings?.length) setError({ tone: "warn", title, body: warnings.join(" ") });
+  };
+  const focusProfileRow = () => focusItem(items().findIndex((it) => it.id === PROFILE.id));
+  const askReset = () => {
+    if (busy() || updating() || resetting()) return;
+    setAskingReset(true);
+    queueMicrotask(() => resetGroup?.focus());
+  };
+  const cancelReset = () => {
+    setAskingReset(false);
+    queueMicrotask(() => resetButton?.focus());
+  };
+  /** Reset to Defaults, once confirmed: your version of this built-in one is deleted, so what Sova ships now is back.
+      This chat keeps its model and modes; the foot says what new chats start in, as the server answers. */
+  const resetProfile = async () => {
+    const row = currentRow();
+    if (!row || !resettable() || busy() || updating() || resetting()) return;
+    const name = row.name;
+    setResetting(true);
+    setError(null);
+    try {
+      const answer = await resetMyProfile(row.key, props.control.cwd?.() ?? null);
+      batch(() => {
+        setListing(answer);
+        clearConfirmations();
+        setResetTo(name);
+      });
+      props.control.onProfilesChanged?.();
+      warnOf(`${name} was reset.`, answer.warnings);
+    } catch (err) {
+      const why = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
+      setAskingReset(false);
+      setError({ title: `Couldn't reset ${name}.`, body: `${why}.` });
+      // Part of it may have landed: the chip and the foot say what is there now.
+      await fetchProfiles(props.control.cwd?.() ?? null, host()).then(setListing, () => undefined);
+    } finally {
+      setResetting(false);
+      focusProfileRow();
     }
   };
 
@@ -612,6 +702,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     }
     setBusy(true);
     setError(null);
+    clearConfirmations();
     try {
       wakeChat();
       // Before the first message it is the empty screen's card pick, both parts; the runtime
@@ -897,7 +988,7 @@ export function ModeMenu(props: { control: ModeControl }) {
             body="Modes aren't available in this chat, or another program wrote this session."
           />
         </Show>
-        <Show when={error()}>{(e) => <Banner tone="error" title={e().title} body={e().body} />}</Show>
+        <Show when={error()}>{(e) => <Banner tone={e().tone ?? "error"} title={e().title} body={e().body} />}</Show>
         <Show when={chatProfile()?.pending}>{(p) => <Banner tone="info" title={switchWaitingLine(p().name, p().helpers, p().setsModel)} />}</Show>
 
         <Show when={approving()}>
@@ -1207,7 +1298,13 @@ export function ModeMenu(props: { control: ModeControl }) {
               >
                 <Icon name="subagents" small />
                 <span class="popover-item-text">
-                  <span class="popover-item-label">{canSaveCurrent() ? `Profile · ${shownProfile()}` : "Profile"}</span>
+                  <span class="popover-item-label">
+                    {canSaveCurrent() ? `Profile · ${shownProfile()}` : "Profile"}
+                    <Show when={currentRow() && isEditedBuiltin(currentRow()!)}>
+                      {" "}
+                      <span class="chip">Yours</span>
+                    </Show>
+                  </span>
                 </span>
                 <Icon name="chevron-right" small class="popover-item-end" />
               </div>
@@ -1215,21 +1312,59 @@ export function ModeMenu(props: { control: ModeControl }) {
           </div>
 
           <div class="mode-menu-foot">
-            <p class="mode-menu-foot-line" aria-live="polite">
-              <span class="text-mono">strict: {current()?.strict ? "on" : "off"}</span> · {foot()}
+            <p class="mode-menu-foot-line" classList={{ "mode-menu-foot-done": confirmed() }} aria-live="polite">
+              <span class="text-mono">strict: {current()?.strict ? "on" : "off"}</span> ·{" "}
+              <Show when={confirmed()}>
+                <Icon name="check" small />{" "}
+              </Show>
+              {foot()}
             </p>
-            <Show when={updatable()}>
-              <div class="button-row">
-                <button
-                  type="button"
-                  class="button button-ghost button-sm mode-menu-update"
-                  aria-disabled={busy() || updating() ? "true" : undefined}
-                  title={`Save this chat's model and modes into ${profileName()}.`}
-                  onClick={() => void updateProfile()}
-                >
-                  {updating() ? "Saving…" : `Update ${profileName()}`}
-                </button>
-              </div>
+            <Show
+              when={askingReset() && currentRow()}
+              fallback={
+                <Show when={updatable() || savedFlash() || resettable()}>
+                  <div class="button-row">
+                    <Show when={updatable() || savedFlash()}>
+                      <button
+                        ref={(el) => (updateButton = el)}
+                        type="button"
+                        class="button button-ghost button-sm mode-menu-update"
+                        data-saved={savedFlash() && !updatable() ? "" : undefined}
+                        aria-disabled={busy() || updating() || !updatable() ? "true" : undefined}
+                        title={updatable() ? `Save this chat's model and modes into ${profileName()}.` : undefined}
+                        onClick={() => void updateProfile()}
+                      >
+                        {updating() ? "Saving…" : updatable() ? `Update ${profileName()}` : "Saved"}
+                      </button>
+                    </Show>
+                    <Show when={resettable()}>
+                      <button
+                        ref={(el) => (resetButton = el)}
+                        type="button"
+                        class="button button-ghost button-sm"
+                        aria-disabled={busy() || updating() ? "true" : undefined}
+                        onClick={askReset}
+                      >
+                        Reset to Defaults
+                      </button>
+                    </Show>
+                  </div>
+                </Show>
+              }
+            >
+              {(row) => (
+                <div ref={(el) => (resetGroup = el)} class="mode-menu-reset" role="group" tabindex={-1} aria-label={`Reset ${row().name}`} aria-describedby={paneId("mode-reset-why")}>
+                  <p id={paneId("mode-reset-why")}>{resetAsk(row().name)}</p>
+                  <div class="button-row">
+                    <button type="button" class="button button-sm button-destructive" aria-disabled={resetting() ? "true" : undefined} onClick={() => void resetProfile()}>
+                      {resetting() ? "Resetting…" : `Reset ${row().name}`}
+                    </button>
+                    <button type="button" class="button button-sm button-ghost" aria-disabled={resetting() ? "true" : undefined} onClick={() => !resetting() && cancelReset()}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </Show>
           </div>
         </Show>

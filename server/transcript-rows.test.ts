@@ -287,8 +287,8 @@ describe("view=light", () => {
       push({ type: "message", id: `u${i}`, message: { role: "user", content, timestamp: 0 } });
       if (i === 4) {
         push({ type: "message", id: `s${i}`, message: { role: "assistant", content: [{ type: "toolCall", id: "sp", name: "agent_spawn", arguments: { name: "scout", task: "t".repeat(5000) } }], stopReason: "toolUse", timestamp: 0 } });
-        push({ type: "message", id: `sr${i}`, message: { role: "toolResult", toolCallId: "sp", toolName: "agent_spawn", content: [{ type: "text", text: "spawned ".repeat(500) }], isError: false, timestamp: 0 } });
-        push({ type: "custom_message", id: "rep", customType: "subagent-complete", content: `### ag_01 (scout) — done · task success\n${"found ".repeat(800)}`, display: true });
+        push({ type: "message", id: `sr${i}`, message: { role: "toolResult", toolCallId: "sp", toolName: "agent_spawn", content: [{ type: "text", text: "spawned ".repeat(500) }], details: { spawned: [{ id: "ag_01", name: "scout" }] }, isError: false, timestamp: 0 } });
+        push({ type: "custom_message", id: "rep", customType: "subagent-complete", content: `### ag_01 (scout) — done · task success\nNothing left to do.\n${"found ".repeat(800)}`, display: true });
       }
       if (i === 6) push({ type: "compaction", id: "cp", summary: `summary ${"s".repeat(4000)}`, firstKeptEntryId: "u5", tokensBefore: 123456 });
       if (i === 8) push({ type: "model_change", id: "mc2", provider: "anthropic", modelId: "m2" });
@@ -321,6 +321,8 @@ describe("view=light", () => {
     const rows = timelineRows(w, null, [], GAP_MS, {});
     for (const k of ["compaction", "spawn", "retire", "change"]) assert.ok(rows.some((r) => r.marker === k), `a ${k} marker`);
     assert.ok(inputTurns(w).some((t) => t.images === 1 && t.replies > 0 && t.tools > 0));
+    assert.ok(rows.some((r) => r.marker === "retire" && r.meta === "Nothing left to do."), "with the report's own line");
+    assert.ok(l.some((it) => it.tool?.spawned?.[0] === "scout"), "and who a spawn started");
     assert.deepEqual(timelineRows(l, null, [], GAP_MS, {}), rows);
     assert.deepEqual(timelineRows(l, null, [], GAP_MS, { inputsOnly: true }), timelineRows(w, null, [], GAP_MS, { inputsOnly: true }));
     assert.deepEqual(inputTurns(l), inputTurns(w));

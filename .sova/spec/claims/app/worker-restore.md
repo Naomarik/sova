@@ -15,7 +15,8 @@ is declared by that backend's adapter (§app.worker-restore/transcript-protocol)
 
 The parent session keeps a durable record of **every worker it starts**, on every backend and wherever its chat process runs. It lives in the parent's own session file as
 `subagents-worker-manifest` custom entries (version `v: 1`), so it survives whatever the process
-does. One fold reads it for every consumer, newest-wins per field and one worker id at a time. Only
+does. One fold reads a worker's current state from it for every consumer, newest-wins per field and one
+worker id at a time. Only
 those entries are read: the older `subagents-worker-registry` entries, once written for hosted workers, are not
 read anywhere, so a session file that has only those shows no record for that worker.
 
@@ -36,6 +37,10 @@ read anywhere, so a session file that has only those shows no record for that wo
   appended per turn, so a busy worker does not grow the parent's file per message.
 - **Readers ignore fields they don't know**, and refuse a record with a higher major version
   with a typed error rather than guessing at it.
+- **The one other reader is the session's work history**: when its workers worked and how each ended,
+  for the Timeline (§chat.timeline/rows). It needs every moment, not the newest, so it walks the same
+  entries in order, through the same decoder, with the same refusal of a newer version. It skips a
+  record it can't decode, as the fold does, and one with no time.
 - The record is the parent's, not the worker's. A worker's own session is never written by the
   parent or by Sova (§app.subagents-pane/transcript-view: read only), but for the one exception
   of a resume that continues an older Claude Code worker: the parent writes the new session's file

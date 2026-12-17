@@ -183,5 +183,8 @@ export function testEnv(source, tier) {
   // A test's throwaway agent dir links no extension: Sova adds no missing shipped one in a test (own-code.ts
   // ownExtensions; the remapping and the mode engine are unchanged). Test-only: nothing else ever sets it.
   out.SOVA_TEST_OWN_EXTENSIONS ??= "linked";
+  // Every test's agent dir is a fresh one: a server it starts never takes its user for a new one, whose chats would
+  // start in Delegate with align and visuals (server/first-start.ts). A test of that passes its own environment.
+  out.SOVA_NEW_USER_MODES ??= "off";
   return out;
 }

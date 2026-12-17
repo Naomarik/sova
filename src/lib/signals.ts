@@ -4,6 +4,7 @@
 // reads these, the tests pin them.
 
 import type { AskKind, AttentionDigest, DecisionProviderId, SessionMarks, SessionSummary, SessionTags, SignalKind } from "../../shared/protocol";
+import { fireworksModelName } from "../../shared/fireworks";
 
 /** The line-1 mark's kinds: open alignment questions (§chat.alignment/session-mark), a signal, or a
     team gone quiet (§app.decisions/team-stall, the digest's decide item for the session). */
@@ -28,7 +29,7 @@ export interface NeedsYouMark {
 /** The name of the provider that answered: Jev by its id, a model by its own name. */
 export function providerName(provider: DecisionProviderId, model?: string): string {
   if (provider === "jev") return "Jev";
-  const name = model?.split("/").pop()?.trim();
+  const name = (model ? fireworksModelName(model) : null) ?? model?.split("/").pop()?.trim();
   return name || "the configured model";
 }
 

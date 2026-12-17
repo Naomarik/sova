@@ -12,7 +12,7 @@ A project mode lives in the checkout, so a chat in a worktree sees its own branc
 ## What new chats start in
 
 - Change: the major mode (normal or Delegate), strict and the minor modes new chats start with. Save as default also saves the subagent profile. Strict takes `edit` and `write` from the chat and leaves `bash`: promise no more than that.
-- Lives: `<agent dir>/mode.json`. There's no default per project: coding sessions use this one too.
+- Lives: `<agent dir>/mode.json`. It holds only what the person saved; someone new to Sova on this computer starts in delegate with align and vis for the rest (`mode-first.json`, never edited), anyone else in normal. There's no default per project: coding sessions use this one too.
 - Approves: the person, by Apply or by pressing it.
 - By: Card or Screen. Card `modes.default`, with all three of `{mode, strict, minorModes}`; `mode` is `normal` or `delegate`, and Create is refused because no default holds it. It doesn't set the subagent profile: that's `workers`. Screen: set a chat up as wanted, then press Save as default in its mode menu. In Create that saves the chat's last normal or Delegate choice, so the person should do it from a normal or Delegate chat.
 - Live: new chat. The modes reach their other computers with sync on; the subagent profile default stays on this computer.

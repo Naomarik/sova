@@ -1,9 +1,11 @@
 import { ANTIGRAVITY_PROVIDER } from "../../shared/antigravity";
+import { providerWord } from "../../shared/fireworks";
 import type { ModelInfo } from "../../shared/protocol";
 import { claudeModelName } from "./format";
+import { inListOrder, listNames, matchesWords } from "./model-names";
 
-/** A provider as the picker names it: Antigravity by its name, every other by its id, as before. */
-export const providerLabel = (provider: string): string => (provider === ANTIGRAVITY_PROVIDER ? "Antigravity" : provider);
+/** A provider as the picker names it: Antigravity and Fireworks by name, every other by its id, as before. */
+export const providerLabel = (provider: string): string => (provider === ANTIGRAVITY_PROVIDER ? "Antigravity" : providerWord(provider));
 
 /**
  * A model's name in the picker, shown before its id, or null for the id alone: an Antigravity model by agy's own
@@ -13,6 +15,9 @@ export function pickerModelName(m: Pick<ModelInfo, "provider" | "ref" | "name">)
   if (m.provider === ANTIGRAVITY_PROVIDER) return m.name ?? null;
   return claudeModelName(m.ref) ?? null;
 }
+
+/** A model as the picker's sentences and labels say it: a Fireworks model by its name, every other by `id`. */
+export const spokenModel = (m: Pick<ModelInfo, "ref" | "id" | "name">): string => listNames([m])(m.ref) ?? m.id;
 
 /**
  * The model picker's rows: which groups and rows each step
@@ -40,10 +45,10 @@ export const providerKey = (provider: string) => `p:${provider}`;
 /** Every query token must appear in provider/id, case-insensitively. */
 export function matchModels(models: ModelInfo[], query: string): ModelInfo[] {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return models.filter((m) => tokens.every((t) => m.ref.toLowerCase().includes(t) || !!m.name?.toLowerCase().includes(t)));
+  return models.filter((m) => matchesWords(m, tokens));
 }
 
-const byProviderThenId = (a: ModelInfo, b: ModelInfo) => a.provider.localeCompare(b.provider) || a.id.localeCompare(b.id);
+const byProviderThenId = (a: ModelInfo, b: ModelInfo) => a.provider.localeCompare(b.provider) || inListOrder(a, b);
 
 /** The providers that have at least one of these models, sorted by name, with their counts. */
 export function providersOf(models: ModelInfo[]): { provider: string; count: number }[] {
@@ -62,7 +67,7 @@ export function onlyProvider(models: ModelInfo[]): string | null {
  * The groups a step shows for `models` (already the usable ones) and `query`.
  * - Providers, no query: Favorites (model rows with a provider caption), then Providers.
  * - Providers, a query: every match, grouped under its provider's name.
- * - One provider: its models (filtered by the query), sorted by id, under no label.
+ * - One provider: its models (filtered by the query), sorted by id (Fireworks' by name), under no label.
  */
 export function pickerGroups(models: ModelInfo[], step: PickerStep, query: string, currentRef: string | null): PickerGroup[] {
   const model = (m: ModelInfo, caption: boolean): PickerItem => ({ kind: "model", key: modelKey(m.ref), model: m, caption });
@@ -71,7 +76,7 @@ export function pickerGroups(models: ModelInfo[], step: PickerStep, query: strin
       models.filter((m) => m.provider === step.provider),
       query,
     )
-      .sort((a, b) => a.id.localeCompare(b.id))
+      .sort(inListOrder)
       .map((m) => model(m, false));
     return items.length ? [{ key: `provider-${step.provider}`, label: null, items }] : [];
   }

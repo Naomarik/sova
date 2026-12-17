@@ -139,6 +139,9 @@ test("the Setup view's review names the kit's model only as the one used when no
   const r = queueStages(mapOf({ checks, review: ".sova/playbook-config/review" }, { review: { model: "zai/glm-5.3" } })).find((x) => x.id === "review")!;
   assert.match(r.line, /with zai\/glm-5\.3 \(unless a review model is picked in Settings\)/);
   assert.equal(r.facts.find((f) => f.label === "Model")?.value, "zai/glm-5.3, unless a review model is picked in Settings (that one runs)");
+  const fw = queueStages(mapOf({ checks, review: ".sova/playbook-config/review" }, { review: { model: "fireworks/accounts/fireworks/models/glm-5p3" } })).find((x) => x.id === "review")!;
+  assert.match(fw.line, /with GLM 5\.3 \(unless/, "a Fireworks model by its name");
+  assert.match(fw.facts.find((f) => f.label === "Model")!.value as string, /^GLM 5\.3, unless/);
 });
 
 test("a chat's reorder reads Reordered in the activity; any other note reads Note", () => {

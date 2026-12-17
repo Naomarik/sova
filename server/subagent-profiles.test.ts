@@ -44,7 +44,7 @@ test("no seeding: an absent library writes nothing; info lists the built-in prof
   assert.deepEqual(info.profiles.map((p) => p.id), [], "no account connected: no built-in profile, and no Off");
   assert.equal(info.default, "off");
   assert.deepEqual([info.current.id, info.current.source], ["off", "default"], "no helper profile, never the legacy files");
-  assert.equal(info.template.delegate.planning.primary.model, "claude-fable-5-2", "New Profile starts from the built-in Claude's helpers");
+  assert.equal(info.template.delegate.planning.primary.model, "claude-opus-5-5", "New Profile starts from the built-in Claude's helpers: no plan known to include Fable");
   assert.equal(existsSync(subagentProfilesPath(d)), false, "no library written");
   assert.equal(existsSync(subagentProfileDefaultPath(d)), false, "no default written");
   // With OpenAI signed in (pi's own sign-in), OpenAI is listed and is the default; Claude isn't listed.
@@ -115,6 +115,11 @@ test("save validation: a tuple left as it was stored in ITS slot never blocks; t
   olderStarter(d);
   const seeded = subagentProfilesInfo(undefined, d);
   assert.equal(seeded.settings.profiles[0]?.delegate.routine.primary.model, "zai/gone");
+  const fireworks = JSON.parse(JSON.stringify(seeded.settings));
+  fireworks.profiles[0].delegate.routine.primary.model = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+  writeFileSync(subagentProfilesPath(d), JSON.stringify(fireworks));
+  assert.match(subagentProfilesInfo(undefined, d).profiles[0]!.footprint, /(^| · )GLM 5\.3 \(US\)( · |$)/, "a Fireworks model by its readable name");
+  writeFileSync(subagentProfilesPath(d), JSON.stringify(seeded.settings));
   const kept = await saveSubagentProfiles(seeded.settings, sources(), d);
   assert.ok("settings" in kept, `unchanged slots save (with a warning at most): ${JSON.stringify(kept)}`);
   const moved = JSON.parse(JSON.stringify(seeded.settings));

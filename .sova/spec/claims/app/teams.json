@@ -284,7 +284,8 @@
       "server/reports.test.ts",
       "pi-config/extensions/claude-code/provider/bridge.test.ts",
       "pi-config/extensions/subagents/policy.ts",
-      "pi-config/extensions/subagents/index.test.ts"
+      "pi-config/extensions/subagents/index.test.ts",
+      "src/lib/timeline-workers.ts"
     ],
     "agreed": {
       "by": "user",

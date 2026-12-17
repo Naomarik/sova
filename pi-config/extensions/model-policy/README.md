@@ -74,7 +74,9 @@ flow, and against a real `pi --mode rpc` session pointed at a fake provider):
    allowed; turning the model off stops it.
 
 Nothing anywhere picks another model for you. A refusal names the model and the switch that has to
-move; the session stays where it is.
+move; the session stays where it is. A model is named by its `provider/modelId` ref, except a
+Fireworks one, whose ref is a long path: that one goes by the name pi holds for it, and by its ref
+when pi holds none.
 
 ## Limits
 

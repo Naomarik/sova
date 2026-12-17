@@ -113,3 +113,24 @@ test("flag on: the review form and /review at session_start, the reviewer from t
   }
   assert.equal(JSON.parse(readFileSync(profilesFile, "utf8")).profiles[2].reviewer, undefined, "nothing was written to the profiles");
 });
+
+// The card's reason names a Fireworks model by its readable name; every text the agent gets keeps the ids.
+test("no reviewer can run: the card names a Fireworks model readably, the agent's texts keep its id", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
+  const FAST = "fireworks/accounts/fireworks/models/glm-5p3-fast";
+  const slot = (model: string) => ({ backend: "pi", model, effort: "high" });
+  const delegate = Object.fromEntries(["planning", "investigation", "routine", "complex"].map((k) => [k, { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null }]));
+  writeFileSync(join(agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "p", name: "p", delegate, teams: null, members: null, specWriter: null, reviewer: { primary: slot(US), fallback: slot(FAST) } }] }));
+  writeFileSync(join(agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: "p" }));
+  const p = fakePi([], { flags: { [REVIEW_FLAG]: true as never }, models: [] });
+  await p.start();
+  await p.mode("align on");
+  await p.mode("delegate"); // its probe asks pi what it offers: neither reviewer model
+  const exec = (params: unknown) => p.tools.get("align")!.execute("x", params, undefined, undefined, p.ctx);
+  await exec({ ops: [{ op: "create", title: "Queue", summary: "Persist the queue.", approach: ["Write it to disk"] }] });
+  const out = await exec({ ops: [{ op: "review", phase: "plan", state: "running", reason: "r" }] });
+  const entry = (out.details as { doc: { review: { plan: Record<string, string> } } }).doc.review.plan;
+  const raw = `${US} is not offered by pi; ${FAST} is not offered by pi`;
+  assert.equal(entry.reason, "no reviewer can run: GLM 5.3 Flash (US) is not offered by pi; GLM 5.3 Fast is not offered by pi");
+  assert.ok(out.content[0]!.text.includes(`INCOMPLETE: no reviewer can run (${raw}).`), out.content[0]!.text);
+});

@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { providerWord } from "../../shared/fireworks";
 import type { LinkedAgentInfo } from "../../shared/mesh-links";
 import type { ContextInfo, TeamInfo, TeamMember, TranscriptItem, WatchServerMessage, WorkerInfo } from "../../shared/protocol";
 import { claudeWatchUrl, fetchHiddenWorkers, getWorkerChecks, wsUrl } from "../lib/api";
@@ -836,7 +837,7 @@ function WorkerMeta(props: { worker: WorkerInfo; spend: UsageSpend | null; liveS
     <Show when={lead() || at() !== undefined || failed()}>
       <span class={`${props.class} meta-line`}>
         <Show when={provider()}>
-          {(p) => <span>{p()}</span>}
+          {(p) => <span>{providerWord(p())}</span>}
         </Show>
         <Show when={model()}>
           {(m) => (

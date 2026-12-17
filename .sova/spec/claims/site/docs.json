@@ -665,7 +665,7 @@
       "§app.overseer/hosting"
     ],
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "code": [
       "site/src/content/docs/modes/normal.md"
     ],

@@ -190,6 +190,8 @@ async function afterTheWait<T>(orgId: string, projectId: string, find: (info: Re
 describe("usage refs of decide answers", () => {
   test("pi splits its ref (the answering model wins), Claude Code prices by the resolved id, else its alias; Jev as itself", () => {
     assert.deepEqual(reconcile.usageRefOf({ provider: "pi", model: "zai/glm-5.3" }), { provider: "zai", model: "glm-5.3" });
+    const us = "accounts/fireworks/routers/glm-5p3-us";
+    assert.deepEqual(reconcile.usageRefOf({ provider: "pi", model: `fireworks/${us}`, usage: { inputTokens: 1, outputTokens: 1, model: "accounts/fireworks/models/glm-5p3" } }), { provider: "fireworks", model: us }, "Fireworks by the version asked for");
     assert.deepEqual(reconcile.usageRefOf({ provider: "claude-code", model: "haiku", usage: { inputTokens: 1, outputTokens: 1, model: "claude-haiku-4-5-20251001" } }), { provider: "claude", model: "claude-haiku-4-5-20251001" });
     assert.deepEqual(reconcile.usageRefOf({ provider: "claude-code", model: "haiku" }), { provider: "claude-code-cli", model: "haiku" });
     assert.deepEqual(reconcile.usageRefOf({ provider: "jev", model: "jev-1.13.0" }), { provider: "jev", model: "jev-1.13.0" });

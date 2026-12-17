@@ -12,6 +12,7 @@ import { legacyProfile, parseSubagentProfiles, readSubagentProfiles, SEEDED_MTIM
 import { compareDocs, DocSync, settingsDocs, themeDoc, validFavorites, type DocManifest, type DocMeta, type DocPeer, type DocPush, type DocReply } from "./docs";
 import { listKept, LIBRARY_KEY } from "./kept";
 import { libraryText, profileHash, remoteItems } from "./profile-merge";
+import { readMode, writeMode } from "../mode-state";
 import { replacedNotice, restoreReplacedProfiles } from "../subagent-profiles";
 
 const root = mkdtempSync(join(tmpdir(), "sova-doc-sync-"));
@@ -802,4 +803,24 @@ test("a profile's two halves sync as the two documents they always were, and the
   assert.equal(byPath.has("/a/sova/default-profile.json"), false);
   assert.equal(byPath.has("/a/subagent-profiles-default.json"), false);
   assert.equal(specs.some((s) => /default-profile|subagent-profiles-default/.test(s.path)), false);
+});
+
+test("a new user's starting modes stay on their computer, and only the modes they chose reach another", async () => {
+  assert.equal(settingsDocs("/a", "/a/sova").some((s) => s.path.includes("mode-first")), false);
+  const first = JSON.stringify({ version: 1, newUser: true, mode: "delegate", minorModes: ["align", "vis"] });
+  const [a, b] = mesh(2);
+  a!.write("mode-first.json", first);
+  for (const h of [a!, b!]) await h.sync.start();
+  try {
+    writeMode({ mode: "normal" }, join(a!.agentDir, "mode.json"));
+    a!.sync.observe();
+    await converge([a!, b!]);
+    assert.deepEqual(Object.keys(a!.sync.manifest().docs).filter((k) => k.includes("mode-first")), []);
+    assert.equal(b!.read("mode-first.json"), undefined);
+    assert.deepEqual(JSON.parse(b!.read("mode.json")!), { version: 1, mode: "normal" }, "no unchosen add-on travels");
+    assert.deepEqual(readMode(join(a!.agentDir, "mode.json")).minorModes, ["align", "vis"]);
+    assert.deepEqual(readMode(join(b!.agentDir, "mode.json")).minorModes, []);
+  } finally {
+    stopAll([a!, b!]);
+  }
 });

@@ -1275,7 +1275,8 @@
       "src/lib/text-entry.ts",
       "src/lib/text-entry.test.ts",
       "src/lib/list-scroll-hold.ts",
-      "server/sidebar-scroll.integration.test.ts"
+      "server/sidebar-scroll.integration.test.ts",
+      "src/lib/format.ts"
     ],
     "agreed": {
       "by": "naomarik",

@@ -555,15 +555,15 @@
   "§chat.playbooks/start": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "requires": [
       "§chat.playbooks/run-card",
       "§app.access/your-click"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-16T19:29Z",
-      "source": "pi-session:01a16fb8-66ef-7539-b91a-750e70105d42#d1428b4d"
+      "at": "2026-12-16T11:25Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     },
     "code": [
       "server/playbook-runs/start.ts",
@@ -588,7 +588,10 @@
       "src/lib/playbook-card.test.ts",
       "src/lib/playbook-runs.ts",
       "src/lib/playbook-runs.browser.test.ts",
-      "src/components/PlaybookCard.tsx"
+      "src/components/PlaybookCard.tsx",
+      "server/app.ts",
+      "server/default-start.ts",
+      "server/run-starters.test.ts"
     ]
   },
   "§chat.playbooks/states": {
@@ -757,7 +760,8 @@
     "evidence": "reviewed",
     "code": [
       "src/components/PlaybooksDialog.tsx",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/model-policy.ts"
     ]
   },
   "§chat.playbooks/where-playbooks-come-from": {

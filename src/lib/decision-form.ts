@@ -1,4 +1,5 @@
 import { EXCLUSIONS_RULE, parseExclusions } from "../../shared/decision-limits";
+import { namedModel } from "../../shared/fireworks";
 import { problemOf } from "../../shared/form-rules";
 import type {
   DecisionChainStatus,
@@ -244,7 +245,7 @@ const WAS: Partial<Record<DecisionFailure, string>> = {
 
 /** A provider's failure in plain words, never the raw id: "Jev was rate-limited", "haiku had no auth". */
 export function failedPhrase(who: DecisionProviderId | string, failure: DecisionFailure): string {
-  const name = who in PROVIDER ? PROVIDER[who as DecisionProviderId] : who;
+  const name = who in PROVIDER ? PROVIDER[who as DecisionProviderId] : namedModel(who);
   if (failure === "auth" && who !== "jev") return `${name} had no auth`;
   if (failure === "bad-request") return `${name} was asked a malformed question`;
   return `${name} ${WAS[failure] ?? "failed"}`;
@@ -253,7 +254,7 @@ export function failedPhrase(who: DecisionProviderId | string, failure: Decision
 const PROVIDER: Record<DecisionProviderId, string> = { jev: "Jev", pi: "pi", "claude-code": "Claude Code" };
 
 /** Who answered: "Jev", else the model ("haiku"), else the backend. */
-export const answeredBy = (id: DecisionProviderId, model?: string): string => (id === "jev" || !model ? PROVIDER[id] : model);
+export const answeredBy = (id: DecisionProviderId, model?: string): string => (id === "jev" || !model ? PROVIDER[id] : namedModel(model));
 
 /** Seconds with one decimal: "0.4 s", "3.1 s". */
 export const latency = (ms: number): string => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
@@ -282,7 +283,7 @@ export function chainLine(saved: DecisionSettings, key: DecisionKeyInfo, chain: 
 
 /** A suggestion button's label: "Use sonnet (Claude Code)". A suggestion is only ever applied by its button. */
 export const suggestionLabel = (s: WorkerChoice, backends: { id: string; label: string }[]): string =>
-  `Use ${s.model} (${backends.find((b) => b.id === s.backend)?.label ?? s.backend})`;
+  `Use ${namedModel(s.model)} (${backends.find((b) => b.id === s.backend)?.label ?? s.backend})`;
 
 /**
  * The server's suggestions this machine can run: listed by its backend with that effort and not

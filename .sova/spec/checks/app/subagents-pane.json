@@ -1,4 +1,129 @@
 {
+  "§app.subagents-pane/hidden-workers": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "c93abdbf80285aba108caf8e859c4051a7244f10ef16bd94150eafb443bfd525",
+    "wordsSha256": "4e49820ff1c547c24cc22fd69592ed8becbefe8a7d566942edf057a03903f8cf",
+    "files": [
+      {
+        "path": "pi-config/extensions/sessions/README.md",
+        "state": "present",
+        "sha256": "2dbbe0d8432030cfec712da116d307a681621f06d12df2a4406b262da698d6d4"
+      },
+      {
+        "path": "pi-config/extensions/sessions/index.ts",
+        "state": "present",
+        "sha256": "40b727fd703dc3ebc252636585676993491e90ac746eda0a6ae36c022ac1c69d"
+      },
+      {
+        "path": "pi-config/extensions/sessions/public/SCHEMA.md",
+        "state": "present",
+        "sha256": "6ebe4bac25c11d85bbcdae6196d6902af81ac55f88ac3c03cea04fc4180c530e"
+      },
+      {
+        "path": "pi-config/extensions/sessions/schema.test.ts",
+        "state": "present",
+        "sha256": "5a8ea0ce5c07769b8a05c069bca92172fb7ef1732223a198a6eb8b7350bf8908"
+      },
+      {
+        "path": "pi-config/extensions/sessions/schema.ts",
+        "state": "present",
+        "sha256": "47516a25b00dc44110829b80e413686ddab0a09091f621ff3c29b572fc8350e2"
+      },
+      {
+        "path": "pi-config/extensions/sessions/test.mjs",
+        "state": "present",
+        "sha256": "e2bc0e8ca5115100e83df76855ab266e40c7b118621aac94a50b0d96dff83834"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/insights-hidden-workers.test.ts",
+        "state": "present",
+        "sha256": "0575d3916981236d58960060a65f37a6aec1b7037f9236fcf6b3a231e20e63c5"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f083889fa3da2989ba7b0bd3b270a8ffb96d236cedc3d92017605c0166408b83"
+      },
+      {
+        "path": "server/usage-helper/query.ts",
+        "state": "present",
+        "sha256": "8d08209b85a21acad341afbd49551663412150ea4ad72a0c183b62f8522b0895"
+      },
+      {
+        "path": "server/worker-history.ts",
+        "state": "present",
+        "sha256": "832cf308368ee13c787b6e777d0425cb619242f43c4596dfc6c5d776f20a816a"
+      },
+      {
+        "path": "server/worker-restore.ts",
+        "state": "present",
+        "sha256": "a2713b2e8d063ca75f842153626728b4a4fc99d9cdcd084c174a1140a61a7048"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "bfd8cb4dc756c07529275a60213a2c23504483a23f0c9f10e2f75ff972870707"
+      },
+      {
+        "path": "shared/usage/wire.ts",
+        "state": "present",
+        "sha256": "beb6d9c61cab621316daea33f3e6acd7f61024521869a54091286d907b549876"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "5c188670e199c3fef4649887abae46d797f55d92b8a14b11482c2080e2380131"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "f629b77f802e60d3eaa4056199a68d7607f39f3d62dabef27f22094f426d602f"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "e4514d4a156f481dd7e5e67993e613fdae883b5c012e7a15c155a0969ca5fa02"
+      },
+      {
+        "path": "src/lib/spend.test.ts",
+        "state": "present",
+        "sha256": "03715074696a1975d65fd7c920c93935579ef5cf95e7b566ecc4679276132672"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
+      }
+    ],
+    "note": "Read insights.ts and worker-history.ts: the times and ends come from the worker records already folded with the session's facts, every worker's included, and build no rows. Only the changed sentence was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
   "§app.subagents-pane/spec-tab": {
     "by": "the user (Land)",
     "at": "2026-12-16T08:34:39.495Z",
@@ -343,5 +468,95 @@
       }
     ],
     "note": "Desktop and phone browser tests, grouping in registered preview with three worktrees, worker history and missing baseline regression checks passed"
+  },
+  "§app.subagents-pane/worker-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "0faa04af1f323fc41dc66f9cd427347d137125f3fb364fa2109df2c696027695",
+    "wordsSha256": "a097463e83b7fdad61e9698b9cfab4e19777f09f0a6ad846969ba8f34b08afe2",
+    "files": [
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f083889fa3da2989ba7b0bd3b270a8ffb96d236cedc3d92017605c0166408b83"
+      },
+      {
+        "path": "server/usage-helper/query.ts",
+        "state": "present",
+        "sha256": "41595acca8c0039fe4813c16fa2e6808ec85a5fe06bddfac6ace7345189156fc"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+      },
+      {
+        "path": "shared/usage/wire.ts",
+        "state": "present",
+        "sha256": "3e2bef6e3242dfda37f2617214df212147aafbab9b144a8a2e9e7a95d2975e11"
+      },
+      {
+        "path": "src/components/ContextRing.tsx",
+        "state": "present",
+        "sha256": "a430259f68e8e9d5a2874ab70f27629e12bfa1e8ab949e960b6e988e8ef19e41"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
+      },
+      {
+        "path": "src/components/SessionUsage.tsx",
+        "state": "present",
+        "sha256": "bb121ef3e06413c7f29dbc999825042a351373b5506e05611c353d89fbabb754"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "efd2c1d9f8e9c5d0d1a9fe17ff4acbb0437bac5283992473ffd0926ebbffe4a1"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "0274d6a6b054cc1b4a1f799f9d5d37f5d6bf9f8800da2626d848623bda76853d"
+      },
+      {
+        "path": "src/lib/insights.ts",
+        "state": "present",
+        "sha256": "bfdd46ca48b7052a7778ceffabbd8b83335de369453cfb986a81c470945b3574"
+      },
+      {
+        "path": "src/lib/spend.test.ts",
+        "state": "present",
+        "sha256": "03715074696a1975d65fd7c920c93935579ef5cf95e7b566ecc4679276132672"
+      },
+      {
+        "path": "src/lib/spend.ts",
+        "state": "present",
+        "sha256": "06338e69077237e9551e12d08487f5995d2d5e7a066b30068213403e7f4b6594"
+      },
+      {
+        "path": "src/lib/workers.test.ts",
+        "state": "present",
+        "sha256": "8fde1b7f2f9d4986c5354c1b674d033ceab8635f2629b961f96447a257e5432b"
+      },
+      {
+        "path": "src/lib/workers.ts",
+        "state": "present",
+        "sha256": "8e4253b5178fc9f7264e867f1e7dc222d28de838b41c65dbd078cbdf68a3a870"
+      }
+    ],
+    "note": "Read WorkerMeta: providerWord for the provider, compactModel for the model, the full id in the title. model-names.test.ts asserts compactModel's Fireworks name. No test shows the row itself. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   }
 }

@@ -1,0 +1,17 @@
+/* Fireworks in Settings (§app/fireworks-provider): the check's line wraps beside Check Now, and the models a key
+   can't use are named below the ones with switches, each with its reason, behind the same guide rule. */
+.fireworks-check .model-policy-check-line { overflow-wrap: anywhere; }
+
+.fireworks-unoffered { margin: 0 0 var(--space-3) var(--space-3); padding-left: var(--space-2); border-left: var(--stroke-thin) solid var(--color-border); }
+.fireworks-unoffered-title { margin: 0; padding: var(--space-2) var(--space-1) var(--space-1); font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+.fireworks-unoffered > ul { list-style: none; margin: 0; padding: 0; }
+.fireworks-unoffered li { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: var(--tap-min); padding: var(--space-1); }
+.fireworks-unoffered-name { font-size: var(--fs-body); color: var(--color-ink-2); overflow-wrap: anywhere; }
+.fireworks-unoffered-why { max-width: var(--measure); font-size: var(--fs-caption); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+
+.fireworks-findings { display: flex; flex-direction: column; gap: var(--space-2); }
+.fireworks-findings > p { margin: 0; overflow-wrap: anywhere; }
+
+/* A name a person reads, never cut: it wraps in the row, and the row grows. */
+.model-policy-model-name.fireworks-name { padding-block: var(--space-1); overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+.fireworks-kept { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }

@@ -1,3 +1,4 @@
+import { fireworksModelName, providerWord } from "../../shared/fireworks";
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
@@ -84,7 +85,7 @@ import { CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT } from "../../shared/cha
 import { ANSWER_TOO_BIG, frameTooBig, TOO_BIG_TO_SEND } from "../lib/frame-size";
 import { codeFailure, codeView, type CodeControl, type CodeView } from "../lib/code-state";
 import { isObj, str } from "../lib/message";
-import { ensureModelPolicy, modelEnabled, modelPolicy } from "../lib/model-policy";
+import { ensureModelPolicy, modelEnabled, modelOffLine, modelPolicy } from "../lib/model-policy";
 import { HOST_MOVE_GRACE_MS, hostOf, mayBeHostMove, meshOn, recheckHost, sendingOff, sessionHrefOn, sessionViewKey } from "../lib/mesh";
 import { cachedTranscript, cacheItems, cacheSpot, keptOlder, transcripts } from "../lib/transcript-cache";
 import { inputsPending, knownInputs, knownWorkers, workersShown } from "../lib/known-before-mount";
@@ -599,6 +600,8 @@ export function ChatView(props: {
   };
   /** Picks applied here: the setup card reads again at once, ahead of a chat socket still in its reconnect wait. */
   const [profilePicks, setProfilePicks] = createSignal(0);
+  /** Saves and resets of a profile from this chat's mode menu, counted. */
+  const [profileWrites, setProfileWrites] = createSignal(0);
   /** A One at a time race at Send (§chat.profiles/singleton): the session that has it. */
   const [profileRace, setProfileRace] = createSignal<{ label: string; running: { id: string; path: string; title: string } } | null>(null);
   const [sandboxPending, setSandboxPending] = createSignal<SandboxState | null>(null);
@@ -2203,7 +2206,7 @@ export function ChatView(props: {
   }
 
   // ---- Model switching ------------------------------------------------
-  const idOf = (ref: string) => ref.slice(ref.indexOf("/") + 1);
+  const idOf = (ref: string) => fireworksModelName(ref) ?? ref.slice(ref.indexOf("/") + 1);
   /** Server messages are free text; map the known ones to the spec's copy. */
   const switchErrorBody = (message: string, code?: string) => {
     // Refusal codes reuse the composer's reason copy for the same state.
@@ -2335,7 +2338,7 @@ export function ChatView(props: {
     onPicked: (firstMessage) => {
       setProfilePicks((n) => n + 1);
       if (firstMessage && !drafts.get(props.path)?.trim()) setDraftText(props.path, firstMessage);
-    } };
+    }, onProfilesChanged: () => setProfileWrites((n) => n + 1) };
   /** What the setup card's Tools group re-reads on (§chat.transcript/setup-card-tools): the model, the
       mode triple and each (re)connect, as one string, so only a change of value re-reads (the mode
       signal's objects are new on every "mode" message). */
@@ -2409,7 +2412,7 @@ export function ChatView(props: {
     const ref = model();
     const policy = modelPolicy(hostOf(props.path));
     if (!ref || !policy || modelEnabled(policy, ref)) return null;
-    return `${ref} is turned off in Settings → Models. Pick another model, then send this again.`;
+    return modelOffLine(ref);
   };
 
   // The same pane's turn-error state as data (the prop's doc, above): the workspace meta line
@@ -2803,7 +2806,7 @@ export function ChatView(props: {
                           body
                         ) : (
                           <>
-                            {body.noCredentials} has no credentials set up. Log in with <code>pi</code> in a terminal, then try
+                            {providerWord(body.noCredentials)} has no credentials set up. Log in with <code>pi</code> in a terminal, then try
                             again.
                           </>
                         );
@@ -2998,11 +3001,12 @@ export function ChatView(props: {
                       <Show when={profileInfo()?.pickable && !profileInfo()?.locked && profileInfo()}>
                         {(info) => (
                           <ProfilePicker
+                            writes={profileWrites()}
                             onApplied={() => setProfilePicks((n) => n + 1)}
                             path={props.path}
                             cwd={props.summary?.()?.cwd ?? null}
                             info={info()}
-                            live={{ mode: modeState()?.mode, minorModes: modeState()?.minorModes, model: model(), thinking: thinking() }}
+                            live={{ mode: modeState()?.mode, minorModes: modeState() && [...modeState()!.minorModes, ...(modeState()!.projectModes ?? [])], model: model(), thinking: thinking() }}
                             race={profileRace()}
                             chatProfile={chatProfile()}
                             onFirstMessage={(text) => {

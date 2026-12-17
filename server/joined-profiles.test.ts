@@ -104,7 +104,9 @@ describe("the joined list", () => {
     // A built-in row has both halves: the chat's own model and its helpers.
     const claude = rows([], []).find((x) => x.key === "sova:claude")!;
     assert.equal(claude.session?.model, "claude-code-cli/claude-opus-5-5");
-    assert.equal(claude.library?.delegate.planning.primary.model, "claude-fable-5-2");
+    assert.equal(claude.library?.delegate.planning.primary.model, "claude-opus-5-5", "no login known to include Fable");
+    const known = rows([], [], [], { claude: true, openai: true, ollamaCloud: true, claudeFable: true }).find((x) => x.key === "sova:claude")!;
+    assert.equal(known.library?.delegate.planning.primary.model, "claude-fable-5-2", "every Claude login includes Fable");
     assert.equal(rows([], []).find((x) => x.key === "sova:openai")!.session?.model, "openai-codex/gpt-6.2-sol");
   });
 
@@ -146,6 +148,7 @@ describe("the joined list", () => {
   test("a model the registry names shows by that name; a Claude model by its catalog name; anything else by its id", () => {
     const names = new Map([["openai-codex/gpt-6.1-sol", "GPT-6.1 Sol"]]);
     assert.equal(joinedFootprint("claude-code-cli/claude-opus-5-5", lib("x", "X"), 3, names), "Opus 5.5 + GPT-6.1 Sol + glm-5.3");
+    assert.equal(joinedFootprint("fireworks/accounts/fireworks/routers/glm-5p3-us", undefined), "GLM 5.3 (US)", "a Fireworks model by its own, even when the registry no longer offers it");
   });
 
   test("the footprint stops at three models, then +N", () => {

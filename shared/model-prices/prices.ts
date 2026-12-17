@@ -1,6 +1,7 @@
 /**
- * API prices for the models Sova runs (§app.project-costs/pricing). Pure: no fs, no network, no
- * imports, so the server, `scripts/prices-update.mjs` and the tests share one rule.
+ * API prices for the models Sova runs (§app.project-costs/pricing). Pure: no fs, no network, nothing
+ * imported but the naming rule (shared/fireworks.ts, as pure), so the server,
+ * `scripts/prices-update.mjs` and the tests share one rule.
  *
  * The only price source is models.dev (https://models.dev/api.json). `aliases.json` (hand-kept)
  * maps a Sova model ref onto a models.dev `provider/model` key; a ref with no mapping, or whose
@@ -9,6 +10,7 @@
  * refresh sees a changed price it closes the old period and opens a new one, so an older message
  * keeps the price that was in force at its timestamp.
  */
+import { namedModel } from "../fireworks";
 
 /** USD per 1M tokens. A missing rate means models.dev lists none. */
 export interface Rates {
@@ -63,9 +65,18 @@ export interface AliasTarget {
   unpriced?: string;
 }
 
+export interface ProviderAlias {
+  to?: string;
+  local?: true;
+  /** Price by the model asked for, whatever the reply says answered: for a provider that names a version's base model. */
+  priceBy?: "asked";
+  /** models.dev may lack the provider: its known prices stay and the rest of the pull goes on. */
+  optional?: true;
+}
+
 export interface Aliases {
   /** Per Sova provider: map `<provider>/<id>` onto `<to>/<id>`, or price everything at $0. */
-  providers: Record<string, { to?: string; local?: true }>;
+  providers: Record<string, ProviderAlias>;
   /** Explicit refs (`provider/id`, or `* /id` for any provider), each one target or dated targets in order. */
   models: Record<string, AliasTarget | AliasTarget[]>;
   /** Per models.dev provider: rates models.dev doesn't list, as multiples of the input rate. */
@@ -102,6 +113,9 @@ export type PricedUsage =
   | { status: "free"; why: "local" | "synthetic" }
   | { status: "unpriced"; ref: string; why: string };
 
+/** Why a key has no price, as the Costs tab says it: a Fireworks version by its readable name. */
+const noPrice = (key: string): string => `models.dev lists no price for ${namedModel(key)}`;
+
 const toMs = (at: number | string): number => (typeof at === "number" ? at : Date.parse(at));
 
 /** `opus[1m]` → `opus`: the 1M window is a request option, not a model. */
@@ -114,7 +128,8 @@ function pickTarget(entry: AliasTarget | AliasTarget[], atMs: number): AliasTarg
 
 /**
  * Which models.dev key prices `ref` at `at`. The recorded `responseModel` (the model that
- * actually answered) beats the alias, so a dated alias only covers messages that lack it.
+ * actually answered) beats the alias, so a dated alias only covers messages that lack it. A provider
+ * priced by what was asked for never reads it: an asked version with no price of its own is unpriced.
  */
 export function resolvePriceRef(table: PriceTable, aliases: Aliases, ref: ModelRef, at: number | string): Resolved {
   const atMs = toMs(at);
@@ -128,7 +143,7 @@ export function resolvePriceRef(table: PriceTable, aliases: Aliases, ref: ModelR
       if (!t) return null;
       if (t.free) return { free: t.free };
       if (t.unpriced) return { unpriced: t.unpriced };
-      if (t.to) return table.models[t.to] ? { key: t.to } : { unpriced: `models.dev lists no price for ${t.to}` };
+      if (t.to) return table.models[t.to] ? { key: t.to } : { unpriced: noPrice(t.to) };
       return null;
     }
     if (!rule?.to) return null;
@@ -138,19 +153,19 @@ export function resolvePriceRef(table: PriceTable, aliases: Aliases, ref: ModelR
     if (table.models[undated]) return { key: undated };
     return null;
   };
-  if (ref.responseModel) {
+  if (ref.responseModel && rule?.priceBy !== "asked") {
     const answered = baseId(ref.responseModel);
     const hit = lookup(answered);
     if (hit && !("unpriced" in hit)) return hit;
     // A Claude answer the table doesn't price (Sonnet 5.5 before models.dev lists it) is unpriced:
     // the model asked for may be an alias of an older sibling, whose price is not its own.
-    if (/^claude-/i.test(answered) && rule?.to) return hit ?? { unpriced: `models.dev lists no price for ${rule.to}/${answered.replace(/-\d{8}$/, "")}` };
+    if (/^claude-/i.test(answered) && rule?.to) return hit ?? { unpriced: noPrice(`${rule.to}/${answered.replace(/-\d{8}$/, "")}`) };
   }
   const id = baseId(ref.model);
   const hit = lookup(id);
   if (hit) return hit;
   if (!rule) return { unpriced: `no price mapping for provider ${provider}` };
-  return { unpriced: `models.dev lists no price for ${rule.to}/${id}` };
+  return { unpriced: noPrice(`${rule.to}/${id}`) };
 }
 
 /** The period in force at `atMs`: from ≤ at < until; before the first period, the first. */
@@ -193,7 +208,7 @@ export function priceUsage(table: PriceTable, aliases: Aliases, ref: ModelRef, u
   if ("free" in r) return { status: "free", why: r.free };
   if ("unpriced" in r) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: r.unpriced };
   const period = periodAt(table.models[r.key]!, atMs);
-  if (!period) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: `models.dev lists no price for ${r.key}` };
+  if (!period) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: noPrice(r.key) };
   let tier: Tier | null = null;
   if (opts.tier !== undefined) tier = (opts.tier !== null && period.tiers?.find((t) => t.inputAbove === opts.tier)) || null;
   else {
@@ -238,16 +253,21 @@ function devRates(c: Record<string, unknown>, derive: Partial<Record<keyof Rates
   return rates;
 }
 
-/** The priced models of the providers `aliases` points at, from a models.dev api.json body. */
+/** The priced models of the providers `aliases` points at, from a models.dev api.json body. Throws when one is missing, unless it is optional. */
 export function normalizeModelsDev(api: unknown, aliases: Aliases): Record<string, { name?: string; rates: Rates; tiers?: Tier[] }> {
   if (typeof api !== "object" || api === null) throw new Error("models.dev: not an object");
-  const wanted = new Set<string>();
-  for (const p of Object.values(aliases.providers)) if (p.to) wanted.add(p.to);
-  for (const e of Object.values(aliases.models)) for (const t of Array.isArray(e) ? e : [e]) if (t.to) wanted.add(t.to.split("/")[0]!);
+  /** Each models.dev provider to read, and whether a download without it has failed. */
+  const wanted = new Map<string, boolean>();
+  const want = (provider: string, needed: boolean) => wanted.set(provider, needed || wanted.get(provider) === true);
+  for (const p of Object.values(aliases.providers)) if (p.to) want(p.to, !p.optional);
+  for (const e of Object.values(aliases.models)) for (const t of Array.isArray(e) ? e : [e]) if (t.to) want(t.to.split("/")[0]!, true);
   const out: Record<string, { name?: string; rates: Rates; tiers?: Tier[] }> = {};
-  for (const provider of [...wanted].sort()) {
+  for (const provider of [...wanted.keys()].sort()) {
     const models = (api as Record<string, { models?: Record<string, { name?: unknown; cost?: DevCost }> }>)[provider]?.models;
-    if (!models || typeof models !== "object") throw new Error(`models.dev: provider ${provider} missing`);
+    if (!models || typeof models !== "object") {
+      if (!wanted.get(provider)) continue;
+      throw new Error(`models.dev: provider ${provider} missing`);
+    }
     for (const id of Object.keys(models).sort()) {
       const m = models[id]!;
       if (!m.cost || typeof m.cost !== "object") continue;

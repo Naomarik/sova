@@ -9,6 +9,8 @@ import type { BranchContext } from "./harness/pi/usage";
 import { canonicalClaudeId, claudeModel, claudeOffer } from "../pi-config/extensions/claude-code/catalog.ts";
 import { CLAUDE_CODE_PROVIDER, listedIsConnected } from "../shared/account-setup";
 import { ANTIGRAVITY_PROVIDER, isRetiredGoogleProvider } from "../shared/antigravity";
+import { FIREWORKS_PROVIDER, fireworksModelName } from "../shared/fireworks";
+import { fireworksEntry, readFireworksFile } from "./fireworks/list-file";
 import { antigravityOn } from "./web-settings";
 
 /** pi's cached remote catalogs (READ-ONLY): {[provider]: {models: [{id, contextWindow}]}}. */
@@ -89,8 +91,11 @@ export function contextWindow(ref: string, modelRuntime: PiModelRuntime): number
   // An old Claude Code id (`opus[1m]`, a file from before the catalog) is its catalog model's window.
   const id = provider === CLAUDE_CODE_PROVIDER ? canonicalClaudeId(ref.slice(slash + 1)) : ref.slice(slash + 1);
   const fromRegistry = modelRuntime.getModel(provider, id)?.contextWindow;
-  const window = typeof fromRegistry === "number" && fromRegistry > 0 ? fromRegistry : storeWindow(provider, id);
-  windowCache.set(ref, window);
+  const known = typeof fromRegistry === "number" && fromRegistry > 0 ? fromRegistry : storeWindow(provider, id);
+  // A chat's Fireworks model that isn't offered any more is in no registry but the chat's own: the last check still
+  // knows it. One no check has seen yet isn't kept as unknown, since the next check may know it.
+  const window = known ?? (provider === FIREWORKS_PROVIDER ? (fireworksEntry(readFireworksFile(), id)?.meta.contextWindow ?? null) : null);
+  if (window !== null || provider !== FIREWORKS_PROVIDER) windowCache.set(ref, window);
   return window;
 }
 
@@ -194,8 +199,12 @@ export function toModelInfo(
   };
   if (Array.isArray(m.input)) info.input = m.input;
   if (typeof window === "number" && window > 0) info.contextWindow = window;
-  // Antigravity's models by agy's own names (§app.antigravity-provider/catalog); the ref stays agy's id.
-  if (m.provider === ANTIGRAVITY_PROVIDER && typeof m.name === "string" && m.name.trim() && m.name.trim() !== m.id) info.name = m.name.trim();
+  // Antigravity's models by agy's own names (§app.antigravity-provider/catalog), Fireworks' by Sova's rule
+  // (§app.fireworks-provider/names; one the user wrote under an id of another shape by the name they gave it).
+  // The ref stays the provider's own.
+  const given = typeof m.name === "string" && m.name.trim() && m.name.trim() !== m.id ? m.name.trim() : undefined;
+  const name = m.provider === FIREWORKS_PROVIDER ? (fireworksModelName(m.id) ?? given) : m.provider === ANTIGRAVITY_PROVIDER ? given : undefined;
+  if (name) info.name = name;
   return info;
 }
 
@@ -228,7 +237,7 @@ export async function modelNames(): Promise<Map<string, string>> {
     const runtime = await getModelRuntime();
     const out = new Map<string, string>();
     for (const m of await runtime.getAvailable()) {
-      const name = (m as { name?: unknown }).name;
+      const name = m.provider === FIREWORKS_PROVIDER ? (fireworksModelName(m.id) ?? m.name) : (m as { name?: unknown }).name;
       if (typeof name === "string" && name.trim() && name !== m.id) out.set(`${m.provider}/${m.id}`, name.trim());
     }
     return out;

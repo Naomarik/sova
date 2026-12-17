@@ -28,6 +28,18 @@
           "state": "passing",
           "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
           "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -58,6 +70,18 @@
           "test": "server/design/coordinator.test.ts",
           "state": "passing",
           "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         }
       ]
@@ -720,10 +744,10 @@
   },
   "§chat.design-mode/design-sessions": {
     "by": "the user (Land)",
-    "at": "2026-12-15T21:10:02.143Z",
-    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
     "recordSha": "ee69ec6738566d49d6bc24bbd3f4e8d253ed1a538487002c4a809d48fab34b99",
-    "wordsSha256": "6a58a113d6a6ad601622b399d8831e3f830fb40e7391ecfeb6f9774e998bc7dc",
+    "wordsSha256": "7b6b45c686ee68cd65947691602830ef97e75c7f6204ce5fecf07459284e7c6b",
     "files": [
       {
         "path": "pi-config/extensions/mode/design/session/brief.md",
@@ -753,17 +777,17 @@
       {
         "path": "server/chat-handle.ts",
         "state": "present",
-        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+        "sha256": "4e7167029782ec0f06f4f4b7ddee0a7b03b8f09216282393ce471647afa180e1"
       },
       {
         "path": "server/chat-host.ts",
         "state": "present",
-        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
+        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
       },
       {
         "path": "server/chat-workers.ts",
@@ -808,10 +832,10 @@
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
       }
     ],
-    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+    "note": "Read server/design/status-words.ts and waitingSentence at 9640a7a75; provider-limits.test.ts asserts Fireworks by name and other providers by id. Only that sentence was checked, not the rest of the promise. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
   "§chat.design-mode/failed-designs": {
     "by": "the user (Land)",
@@ -1155,10 +1179,10 @@
   },
   "§chat.design-mode/model-picker": {
     "by": "the user (Land)",
-    "at": "2026-12-13T16:21:30.972Z",
-    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
     "recordSha": "fb902c0deb46d562fb4261acafcea7b72f9734a22be2e272a87e188b9c14e440",
-    "wordsSha256": "47122937c4472af4405bdb8858f823c6ad154b6fdc828b9d9bb92cb31a691472",
+    "wordsSha256": "d260843df831cfb127ab23dc60f4f7a8797cfbed224bb088c305fe78cbf307de",
     "files": [
       {
         "path": "pi-config/models.json",
@@ -1168,17 +1192,17 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "ae2f53e0fad298cbdfb555359ae5f0d61a28b33fda4235208d19cde645f94e94"
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
       },
       {
         "path": "server/design/setup-change.test.ts",
         "state": "present",
-        "sha256": "bc396afa530aafe67588fc694e9f01dd4522d28b040c41eaa69210ec4a8f1da0"
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
       },
       {
         "path": "server/design/setup-change.ts",
         "state": "present",
-        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
       },
       {
         "path": "server/design/setup.test.ts",
@@ -1188,7 +1212,7 @@
       {
         "path": "server/design/setup.ts",
         "state": "present",
-        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+        "sha256": "d583997080acba7da9cd81da18a91b1988440669067c8415d5d77c46afa699fa"
       },
       {
         "path": "server/design/standing.ts",
@@ -1203,12 +1227,12 @@
       {
         "path": "shared/design-models.ts",
         "state": "present",
-        "sha256": "a91f8e59733dfa853923732f4006f87695db9b070148bfea2e561e2ea329fe30"
+        "sha256": "4532411d74362b111ff3f4187047f5aef05cf3298afb234c6a9608496c0fb2ed"
       },
       {
         "path": "shared/design.ts",
         "state": "present",
-        "sha256": "5a0f5a75034454df0ced44036e219645a3b37655561dd14ea0b02ebcd7875c50"
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
       },
       {
         "path": "shared/sign-in-standing.ts",
@@ -1218,7 +1242,7 @@
       {
         "path": "src/components/DesignCard.css",
         "state": "present",
-        "sha256": "555f59ef31d3a4941bd59babd165d8feaa301d4728baaf301bdbde950bce7827"
+        "sha256": "3d11fde6b5db96efc42594f078d174f21713da934059816d53d270d585658981"
       },
       {
         "path": "src/components/DesignSetupControls.tsx",
@@ -1228,7 +1252,7 @@
       {
         "path": "src/lib/design-api.ts",
         "state": "present",
-        "sha256": "3cbdb12fd4acacda77404c679c4247982cb59720064ee6083f2197e803f836d9"
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
       },
       {
         "path": "src/lib/design-setup-view.browser.test.ts",
@@ -1243,15 +1267,15 @@
       {
         "path": "src/lib/design-ui.test.ts",
         "state": "present",
-        "sha256": "e389dfdce53be5c221f096e0090bb64e032bcbddb9aba12c648f3555c366a75e"
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
       },
       {
         "path": "src/lib/design-ui.ts",
         "state": "present",
-        "sha256": "2fd2253b15eed2194b3111e6f5d3a949184f22c88dc5ceec18692d2dbb79b30e"
+        "sha256": "de1ba0e43de6edf1742b389d195d42e1d1019b150ae5dc972f59a2bdd2ffc33f"
       }
     ],
-    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+    "note": "Read designModelName in design-ui.ts and design-store.ts and its uses in the picker. Not seen in a browser, and no test covers a Fireworks model there. At 9640a7a75 names.test.ts asserts the name a design's card keeps and fireworks-sentences.test.ts the left-out line. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
   "§chat.design-mode/no-step-limit": {
     "by": "the user (Land)",

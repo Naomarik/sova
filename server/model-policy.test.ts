@@ -99,4 +99,8 @@ test("a denial names the switch that has to move; an allowed model has none", ()
   assert.equal(modelAllowed(policy, "zai/glm-5.3"), true);
   assert.equal(modelDenial(policy, "zai/glm-5.3"), null);
   assert.equal(modelDenial(policy, "openai/gpt-5.1"), null);
+  // A Fireworks model is named by its readable name, never its long id.
+  const us = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+  assert.match(modelDenial({ ...policy, disabledModels: [us] }, us)!, /^GLM 5\.3 \(US\) is turned off/);
+  assert.match(modelDenial({ ...policy, disabledProviders: ["fireworks"] }, us)!, /^Provider Fireworks is turned off in Settings → Models, so GLM 5\.3 \(US\) can't be used/);
 });

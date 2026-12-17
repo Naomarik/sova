@@ -784,8 +784,10 @@ user row.
   removals, session powers, One at a time or first message, so a computer's default never widens what
   a session an Overseer starts can do. A default nobody chose, the built-in profile the connected
   accounts give, is taken whole the same way: its model after the project's coding model, before the
-  older `defaults.json` (§chat.profiles/derived-default). With no default at all (none chosen, no
-  account connected) it starts in the default mode `mode.json` holds, on the model new sessions open
+  older `defaults.json` (§chat.profiles/derived-default). Where the default's model can't be used
+  here, its mode and add-on modes still hold (§chat.profiles/default). With no default at all (none
+  chosen, no account connected) it starts in this computer's starting modes
+  (§chat.mode-menu/starting-modes), on the model new sessions open
   on, with no helper profile (§chat.subagent-profiles/no-helper-profile). That covers the operator's Start Coding Session and New Coding Session, New Session's Project tab
   (§app/new-session-dialog), a Build from a conversation's draft (§app.requirements/draft-approval), an
   Overseer's start that names none, and a build a gap's statechart

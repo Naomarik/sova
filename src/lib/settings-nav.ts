@@ -57,7 +57,7 @@ export function tabName(label: string, why: string | undefined): string | undefi
 
 /** Accounts' provider tabs, in order (§app.provider-keys/tabs): `#/settings/accounts/<tab>`. */
 /** Accounts' provider tabs, in order. `antigravity` is listed only while Settings → Experimental's switch is on. */
-export const ACCOUNT_TABS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"] as const;
+export const ACCOUNT_TABS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "fireworks", "other"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 const [accountTab, setAccountTab] = createSignal<AccountTab | null>(null);
 /** The provider tab the last openSettings asked Accounts for; null = the one last open in this browser. */

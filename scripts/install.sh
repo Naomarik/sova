@@ -352,23 +352,15 @@ sheet_ask() {
 	printf '\0338%s' "$reset"
 	phase=work
 }
-# sudo asks in its own words under the sheet, in room kept for them; then that room is cleared.
-reserved=false
+# sudo asks in its own words under the sheet. However many lines it says (a lecture, a retry), the screen may have
+# scrolled: the next sheet is drawn anew below them, never over where the old one was.
 sheet_password() {
-	local i=0
 	[ "$look" = sheet ] || return 0
 	stub_work 'Asking for your administrator password'
 	draw_now
-	if [ $((${#was[@]} + 11)) -le "$rows" ]; then
-		while [ "$i" -lt 10 ]; do printf '\n'; i=$((i + 1)); done
-		printf '\033[10A\0337'
-		reserved=true
-	else
-		drawn=false    # no room: a new sheet under what sudo says
-	fi
 	printf '%s\033[?25h' "$reset"
 }
-after_password() { [ "$look" = sheet ] || return 0; ! $reserved || printf '\0338\033[J'; reserved=false; keys_off; }
+after_password() { [ "$look" = sheet ] || return 0; drawn=false; keys_off; }
 # The end: the last sheet, then what is worth copying under it.
 sheet_done() {
 	phase=done stub=() tones=()
@@ -832,10 +824,14 @@ install_packages() {
 if [ -n "$add_needed$add_helpers" ]; then
 	if [ "$(id -u)" != 0 ]; then
 		if $interactive; then
-			sheet_password
-			sudo -p '[sudo] password for %u: ' -v <"$tty" ||
-				needs "sudo gave no administrator rights to add $(named $add_needed $add_helpers); nothing was changed"
-			after_password
+			if ! sudo -n true 2>/dev/null </dev/null; then        # rights already given: nothing to ask
+				sheet_password
+				sudo_rc=0
+				sudo -p '[sudo] password for %u: ' -v <"$tty" || sudo_rc=$?
+				after_password
+				[ "$sudo_rc" = 0 ] ||
+					needs "sudo gave no administrator rights to add $(named $add_needed $add_helpers); nothing was changed"
+			fi
 		elif ! sudo -n true 2>/dev/null </dev/null; then
 			[ -z "$add_needed" ] ||
 				needs "adding $(named $add_needed) needs administrator rights, and sudo wants a password with nobody here to type it; run this at a terminal, or install $(packages $add_needed) first; nothing was changed"

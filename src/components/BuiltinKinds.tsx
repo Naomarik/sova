@@ -9,7 +9,7 @@ import { PlaybookInlineCard } from "./PlaybookInlineCard";
 import type { RunMessageInfo } from "../../shared/playbook-run";
 import { isMergeQueueText } from "../../shared/senders";
 import { ListPlaceContext } from "../lib/list-place";
-import { memberName } from "../lib/member-sender";
+import { markerFrame, memberName } from "../lib/member-sender";
 import { SettingsToolCard } from "./SettingsChangeCard";
 import type { SettingsToolDetails } from "../../shared/project-settings";
 import { OfferCardView } from "./OfferCard";
@@ -26,7 +26,7 @@ import { profileIconName } from "../lib/profiles";
 import { useThreadRows } from "./thread-rows";
 import type { McpNote } from "../../shared/mcp";
 import { chatNoteText, NOTE_LINK, noteOnHost } from "../lib/mcp";
-import { hostLabel } from "../lib/mesh";
+import { hostLabel, hostOf, meshState } from "../lib/mesh";
 import { openMcpRow } from "../lib/mcp-link";
 import { AssistantText, LookbookMessage, Thinking, UserTurn } from "./MessageRows";
 import { modelLabel, modelMismatch } from "../lib/format";
@@ -273,6 +273,11 @@ function UserRow(props: KindViewProps) {
   const rows = useThreadRows();
   const people = useContext(ListPlaceContext);
   const item = props.item;
+  // Where the chat lives: a linked computer's chat reads its markers from that computer's side (lib/member-sender).
+  const frame = () => {
+    const src = rows.toolSource();
+    return markerFrame(src?.host ?? (src?.kind === "pi" ? hostOf(src.path) : null), meshState());
+  };
   return (
     <UserTurn
       text={item.text ?? ""}
@@ -280,7 +285,7 @@ function UserRow(props: KindViewProps) {
       overseer={rows.senderOf(item.id)?.kind === "overseer"}
       mergeQueue={isMergeQueueText(item.text) || rows.senderOf(item.id)?.kind === "merge-queue"}
       sender={((s) => (s?.kind === "baton" ? rows.nameOf(s.by) : undefined))(rows.senderOf(item.id))}
-      fromMember={((s) => (s?.kind === "member" ? memberName(s, people) : undefined))(rows.senderOf(item.id))}
+      fromMember={((s) => (s?.kind === "member" ? memberName(s, people, frame()) : undefined))(rows.senderOf(item.id))}
       fromSession={((s) => (s?.kind === "session" && !isMergeQueueText(item.text) ? { sessionId: s.sessionId, title: s.title, hop: s.hop } : s?.kind === "extension" ? { sessionId: s.sessionId, title: s.title } : undefined))(rows.senderOf(item.id))}
       images={item.images}
       attachments={item.attachments}

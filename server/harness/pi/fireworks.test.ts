@@ -20,7 +20,7 @@ after(() => {
   if (envKey !== undefined) process.env.FIREWORKS_API_KEY = envKey;
   dropScratchAgentDir();
 });
-const { createFireworksChecker, FIREWORKS_NOT_CHECKED, installFireworks, plainJson } = await import("./fireworks");
+const { createFireworksChecker, FIREWORKS_NO_KEY, FIREWORKS_NOT_CHECKED, installFireworks, plainJson } = await import("./fireworks");
 const { ModelRuntime, createAgentSession, SessionManager, SettingsManager } = (await loadPi()).agent;
 
 const FLASH = model("glm-5p3-flash"), FLASH_US = router("glm-5p3-flash-us"), FAST = router("glm-5p3-fast"), KIMI = model("kimi-k3");
@@ -155,6 +155,23 @@ describe("a chat", () => {
     assert.match((await say(await reopen("refused"))).error!, new RegExp(refused.reason!.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     save(stub.account("b"));
     assert.equal((await say(await reopen("an unchecked key"))).error, FIREWORKS_NOT_CHECKED);
+  });
+
+  test("with no key left, it keeps its model and says why its message wasn't sent; nothing is offered, hand-written or not", async (t) => {
+    modelsJson({ models: [{ id: "mine/bare" }] });
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+    await say(session);
+    const sent = chats().length;
+    save(null);
+    for (const when of ["before the process takes it in", "after"]) {
+      assert.equal((await say(session)).error, FIREWORKS_NO_KEY, when);
+      await p.checker.keyChanged();
+    }
+    assert.deepEqual([await p.fw.key(), await p.offered(), chats().length], [null, [], sent]);
+    assert.ok(!(await (await start(t)).runtime.checkAuth("fireworks")), "a process with no chat on one has no Fireworks at all");
   });
 
   test("on a US version hidden by its standard one, it carries on, also after a reopen", async (t) => {

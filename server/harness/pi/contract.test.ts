@@ -1646,6 +1646,17 @@ describe("pi contract", () => {
     await ask();
     assert.deepEqual(two.heard, [["a", "key-1", true], ["a", "key-two", true]]);
 
+    // A provider that says it is set up with no key to give: the request still reaches it, carrying none.
+    writeFileSync(join(at, "auth.json"), "{}");
+    const bare = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
+    const own1 = bare.getProvider("fireworks") as any;
+    const keys: unknown[] = [];
+    bare.registerNativeProvider({ ...own1, auth: { apiKey: { name: "none", check: async () => ({ type: "api_key", source: "none" }), resolve: async () => ({ auth: {}, source: "none" }) } }, streamSimple: (_m: any, _c: unknown, options: any) => (keys.push(options.apiKey), (() => { throw new Error("heard"); })()) });
+    await bare.refresh({ allowNetwork: false, providers: ["fireworks"] });
+    assert.ok(bare.hasConfiguredAuth("fireworks"), "so pi sends the message on, and restores a chat's model");
+    await bare.completeSimple(bare.getModels("fireworks")[0]!, { messages: [] } as never);
+    assert.deepEqual(keys, [undefined]);
+
     const entries = [{ id: "bare" }, { id: "a", name: "Mine" }];
     const laid = await over(entries, first);
     const a = laid.available.find((m) => m.id === "a"), bare = laid.available.find((m) => m.id === "bare");

@@ -33,6 +33,9 @@ const UNSETTLED = "https://unsettled.fireworks.invalid";
 /** Why a message on a checked model isn't sent while nothing has been checked for the key in use. */
 export const FIREWORKS_NOT_CHECKED = "The Fireworks models this key can use haven't been checked yet, so this message wasn't sent. Settings → Models shows the check.";
 
+/** Why a message on any Fireworks model isn't sent with no key left. */
+export const FIREWORKS_NO_KEY = "There is no Fireworks API key here, so this message wasn't sent. Add one in Settings → Accounts.";
+
 /** pi's own reading of models.json (its stripJsonComments, not exported): line comments and trailing commas allowed. */
 export function plainJson(text: string): unknown {
   return JSON.parse(
@@ -77,8 +80,9 @@ function handWritten(): HandWritten {
   return value;
 }
 
-/** Whether pi's key here could be read at all: a command key is never run for this, wherever it is written, and a
-    sign-in of another kind is no key. "key" may still turn out to be none (nothing saved, nothing in the environment). */
+/** Whether pi's key here could be read at all: Sova never asks for a command key's value, wherever it is written (pi
+    runs one saved in auth.json itself whenever it lists models), and a sign-in of another kind is no key. "key" may
+    still turn out to be none (nothing saved, nothing in the environment). */
 function keySource(): "key" | "command" | "other" {
   const stored = storedKeyOf(FIREWORKS_PROVIDER, join(agentRoot(), "auth.json")).kind;
   if (stored === "command" || (stored === "none" && handWritten().commandKey)) return "command";
@@ -116,19 +120,24 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
   const toPi = (id: string, meta: FireworksMeta, as: Ours): PiModel =>
     ({ ...structuredClone(meta), id, name: fireworksModelName(id) ?? id, provider: FIREWORKS_PROVIDER, type: "chat", baseUrl: UNSETTLED, [OURS]: as }) as unknown as PiModel;
 
+  /** The Fireworks models chats here are on, offered or not. */
+  const inUse = (): Set<string> => {
+    const ids = new Set(held);
+    for (const ref of sessions) {
+      const session = ref.deref();
+      if (!session) sessions.delete(ref);
+      else if (session.model?.provider === FIREWORKS_PROVIDER) ids.add(session.model.id);
+    }
+    return ids;
+  };
+
   /** The models as pi gets them, models.json's entries still to be laid over them by pi. */
   const models = (): PiModel[] => {
     const hand = handWritten().models;
     const file = readFireworksFile();
     const out = new Map<string, PiModel>();
     if (file && fp && file.fp === fp) for (const m of file.models) if (m.state === "usable" && !m.twin && !hand.has(m.id)) out.set(m.id, toPi(m.id, m.meta, "offered"));
-    const keep = new Set(held);
-    for (const ref of sessions) {
-      const session = ref.deref();
-      if (!session) sessions.delete(ref);
-      else if (session.model?.provider === FIREWORKS_PROVIDER) keep.add(session.model.id);
-    }
-    for (const id of keep) if (!out.has(id) && !hand.has(id)) out.set(id, toPi(id, fireworksEntry(file, id)?.meta ?? metaOf(id, new Map(ownPi().map((m) => [m.id, m])), new Map(), new Map()), "held"));
+    for (const id of inUse()) if (!out.has(id) && !hand.has(id)) out.set(id, toPi(id, fireworksEntry(file, id)?.meta ?? metaOf(id, new Map(ownPi().map((m) => [m.id, m])), new Map(), new Map()), "held"));
     // pi fills an entry's missing `api` and `baseUrl` from the list below it, and drops every entry when there is
     // nothing to fill them from: each gets what pi's own list would have given it.
     const own = base.getModels();
@@ -138,19 +147,40 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
     }
     return [...out.values()];
   };
-  const offered = <T>(list: readonly T[]): T[] => list.filter((m) => (oursOf(m) ?? "offered") === "offered");
+  const offered = <T>(list: readonly T[]): T[] => (keyless ? [] : list.filter((m) => (oursOf(m) ?? "offered") === "offered"));
 
   /** Where this request goes: the address settled for the very key it carries, or a refusal with nothing sent. */
   const settled = (model: StreamArgs[0], key: string | undefined): StreamArgs[0] => {
+    if (!key) throw new Error(FIREWORKS_NO_KEY);
     // The user's own entry goes where it says.
     if (!oursOf(model) && model.baseUrl !== UNSETTLED) return model;
     const file = readFireworksFile();
-    if (!key || !file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
+    if (!file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
     return { ...model, baseUrl: fireworksBaseUrl(file.host, model.api) };
   };
 
+  /** With no key, pi refuses a message before it reaches the provider, with its terminal's advice and no reply in the
+      chat. While a chat here is on a Fireworks model the provider says it is set up, so `settled` refuses it instead. */
+  let keyless = false;
+  const keyAuth = base.auth.apiKey;
+  const auth: Provider["auth"] = keyAuth
+    ? {
+        ...base.auth,
+        apiKey: {
+          ...keyAuth,
+          async check(input) {
+            const own = keyAuth.check ? await keyAuth.check(input) : await keyAuth.resolve(input).then((r) => (r ? { type: "api_key" as const, source: r.source } : undefined));
+            keyless = !own;
+            return own ?? (inUse().size ? { type: "api_key", source: "no key" } : undefined);
+          },
+          resolve: async (input) => (await keyAuth.resolve(input)) ?? (inUse().size ? { auth: {}, source: "no key" } : undefined),
+        },
+      }
+    : base.auth;
+
   runtime.registerNativeProvider({
     ...base,
+    auth,
     name: FIREWORKS_NAME,
     getModels: models,
     getAllModels: models,
@@ -229,9 +259,15 @@ async function here(): Promise<InstalledFireworks | null> {
   return installed;
 }
 
-/** A session about to open whose file records a Fireworks model: it opens on that model, offered or not. */
-export async function keepRecordedFireworksModel(recorded: { provider?: string; modelId?: string } | null | undefined): Promise<void> {
-  if (recorded?.provider === FIREWORKS_PROVIDER && recorded.modelId) await installed?.hold(recorded.modelId);
+/**
+ * A session about to open whose file records a Fireworks model: the model it must open on, offered or not and with
+ * or without a key. Handed to pi as the session's model, since pi restores a recorded one only while its provider
+ * has a key, and otherwise moves the chat, its history with it, to another provider's without a word.
+ */
+export async function recordedFireworksModel(runtime: Pick<ModelRuntime, "getModel">, recorded: { provider?: string; modelId?: string } | null | undefined): Promise<ReturnType<ModelRuntime["getModel"]>> {
+  if (recorded?.provider !== FIREWORKS_PROVIDER || !recorded.modelId) return undefined;
+  await installed?.hold(recorded.modelId);
+  return runtime.getModel(FIREWORKS_PROVIDER, recorded.modelId);
 }
 
 /** A session opened here: its model stays registered while it is on it. */

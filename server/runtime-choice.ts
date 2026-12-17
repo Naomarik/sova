@@ -1,10 +1,11 @@
-// Which runtime the server runs on: Bun, or Node when asked for (§app.server-runtime).
+// Which runtime the server runs on: Bun, or Node when asked for.
 //
-// One module for the launcher (scripts/start-server.sh runs it as a script: plain `node`, no tsx,
-// so it stays erasable TypeScript with node builtins only), the dev watcher and the test runner
-// (scripts/dev-server.mjs and scripts/run-tests.mjs import it) and the server (/api/health).
+// One module for the launcher (scripts/start-server.sh finds a Bun itself and runs this on it, so a
+// start needs no node), the dev watcher and the test runner (scripts/dev-server.mjs and
+// scripts/run-tests.mjs import it on plain node, no tsx: it stays erasable TypeScript with node
+// builtins only) and the server (/api/health).
 //
-//   node server/runtime-choice.ts launch [--node]   # prints "node" or "bun\n<bun path>"; exits 1 when bun is missing
+//   bun server/runtime-choice.ts launch [--node]   # prints "node" or "bun\n<bun path>"; exits 1 when bun is missing
 
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
@@ -75,7 +76,7 @@ export function runtimeInfo(env: Env = process.env): RuntimeInfo {
   return { ...currentRuntime(), chosen: chosenRuntime(env) };
 }
 
-// `node server/runtime-choice.ts launch [--node]`: the launcher's half. Line 1 is the runtime, line
+// `bun server/runtime-choice.ts launch [--node]`: the launcher's half. Line 1 is the runtime, line
 // 2 the bun binary when it is bun. Bun missing: the reason on stderr, exit 1.
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href && process.argv[2] === "launch") {
   const d = launch(process.argv[3] === "--node" ? { ...process.env, SOVA_RUNTIME: "node" } : process.env);

@@ -59,6 +59,7 @@ import { LAST_KNOWN_REASON, lastKnownUsage, rememberUsage } from "./usage-last-k
 import { workerSkills } from "./worker-skills";
 import { addInboxCounts, inboxBody, inboxView, itemsFileOf, mailboxRootOf, readItems, validSegment } from "./team-inbox";
 import { defaultAdapters } from "./worker-adapters";
+import { workerHistory, type WorkerRecords, workerRecords } from "./worker-history";
 import { WorkerRestorer, workersFromRecords } from "./worker-restore";
 import { claudeSpawnModels, WorkerContextReader, withWorkerContext } from "./worker-context";
 import { handoverSuccessor, retireReason, TEAM_EVENT_TYPE, teamEventOf } from "./reports";
@@ -687,6 +688,8 @@ interface SessionFacts {
       the ones on the active branch: what worker-restore.ts rebuilds workers from when nothing
       publishes them live. Only these entries are kept, never the whole file. */
   workerRecords: { all: Rec[]; active: Rec[] };
+  /** When the workers worked and how each ended, as those records say (worker-history.ts). Absent with no record. */
+  workerTimes?: WorkerRecords;
   /** subagents-team-event-v1 entries on the active branch, oldest first. */
   teamEvents: TeamEvent[];
   /** The branch's tracked worktrees: its newest usable `worktrees` entry (worktrees extension). */
@@ -976,6 +979,7 @@ function foldFacts({ header, branch, skills, records, activeRecords }: FactSourc
   if (briefed.size > 0) for (const t of teams.values()) for (const m of t.members) if (m.awaitingBrief && briefed.has(m.workerId)) delete m.awaitingBrief;
   // The subagents extension folds its worker records in pi's own entry shape.
   const active = branchWorkerRecords(activeRecords);
+  const workerTimes = workerRecords(records, activeRecords);
   return {
     teams: [...teams.values()],
     reports,
@@ -988,6 +992,7 @@ function foldFacts({ header, branch, skills, records, activeRecords }: FactSourc
     sessionId: (header ? str(header.id) : undefined) ?? null,
     skills: collectSkills(skills),
     workerRecords: { all: extensionEntries(records), active },
+    ...(workerTimes ? { workerTimes } : {}),
     teamEvents,
     settled: settledStates(active),
     worktrees: worktreesOf(branch),
@@ -1473,6 +1478,7 @@ async function buildSessionInsight(path: string): Promise<SessionInsight> {
   const unlisted = workerTotal !== undefined && workers ? unlistedReaders(facts, workers, await sharedWorkerWindowResolver()) : [];
   const readers = [...(workers ?? []), ...unlisted];
   const skillsLoaded = readers.length > 0 ? await workerSkills(readers) : undefined;
+  const history = facts.workerTimes && workerHistory(facts.workerTimes, workers ?? [], live !== undefined);
   return {
     outline: live ? overlayOutline(facts.outline, presence?.outline) : facts.outline,
     ...(facts.outlines.length > 0 ? { outlines: facts.outlines } : {}),
@@ -1480,6 +1486,7 @@ async function buildSessionInsight(path: string): Promise<SessionInsight> {
     ...(facts.rewinds.length > 0 ? { rewinds: facts.rewinds } : {}),
     teams,
     workers: workers ?? [],
+    ...(history ? { workerHistory: history } : {}),
     ...(workerTotal !== undefined ? { workerTotal } : {}),
     ...(hasSkills(facts.skills) ? { skills: facts.skills } : {}),
     ...(skillsLoaded ? { workerSkills: skillsLoaded } : {}),

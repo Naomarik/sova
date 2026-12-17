@@ -62,6 +62,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -116,6 +134,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -168,6 +204,24 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -232,6 +286,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -284,6 +356,24 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -348,6 +438,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -400,6 +508,24 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -465,6 +591,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -519,6 +663,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -571,6 +733,24 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -635,6 +815,24 @@
           "day": "2026-12-16"
         },
         {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
           "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -687,16 +885,34 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     }
   },
   "§chat.alignment/card": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "617bde650fb65845011eca15829ccd253a686104a17719b382f399053a4499e6",
-    "wordsSha256": "ec88452092ce91a4dc1a242d7c87201b1d569b55b5f3c0f3d56602b8c34658cd",
+    "at": "2026-12-16T19:41:53.065Z",
+    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
+    "recordSha": "a4e68a62c705ee01ba8ba137b88e20d24453fce3b38a516004697fdb7cfa2151",
+    "wordsSha256": "cf7ebf92aacca8643a72560d10d38bf98fa26b42d8337232457cbe1cc4154990",
     "files": [
       {
         "path": "server/align-state.test.ts",
@@ -711,7 +927,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
       },
       {
         "path": "src/components/AlignDocCard.tsx",
@@ -721,12 +937,12 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "c0e2eaa3047a8b96c5695e7f61f1342a541824d76c70cf997efb20ff5291929e"
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
       },
       {
         "path": "src/components/Thread.tsx",
@@ -784,7 +1000,7 @@
         "sha256": "3ff185214de4e5a38cffa085668ae06eaae68c4009d4a6d8ab72a70b8165c47c"
       }
     ],
-    "note": "Compared the card renderer with folded and expanded DOM assertions. Delegated decisions say delegated to agent rather than crediting a user. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "Spec writer: read the card's recommendation line, ticks and picks (AlignDocCard, ChatView, align-picks, recommendedOption), unchanged on this branch; at 807c3579c align-card, align and align-picks tests pass in the project's runner, and align.test.ts checks that a question that fits reads as the option it copies. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
   },
   "§chat.alignment/decision": {
     "by": "the user (Land)",
@@ -858,25 +1074,25 @@
   },
   "§chat.alignment/document": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "a46da7d09f7f002e31013d1b8bf55cbb5a4a1a15ce9cbb97e850873504a64661",
-    "wordsSha256": "3fee2eede8c8ea083a1ba945ef0ddffabb88da26ff11c1eb142e2261ef080d5f",
+    "at": "2026-12-16T19:41:53.065Z",
+    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
+    "recordSha": "90049d8ef6e4c59e6ee4154265d5ccb92ec25502f8f4d54e85d52efa15f2b0ed",
+    "wordsSha256": "cb53d0c38e1f9e9f5504fa8ca9f3cbbbf6e31ec43c8fb95b7382cbaba0e9632a",
     "files": [
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "0294b3eca19ad7b0e6901663ae02947c5dd958c9f50db8f7ec49c8d616d18d37"
+        "sha256": "8f6d17d519f2c8671749a20d2e0b45e6a45604593ac5c60250168caadd3ca2c0"
       },
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "1e0cea150796ca274698626e029746d7296e67d3c969fa749ee9314d4bfed3c2"
+        "sha256": "357c030f54d31dfdf1320ee7f5c683fd5c1ae2903617f5e93af9e767e1a8ace6"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "12b53ec3f5aa12b270731a1f66bb1864620622959abe865e119182a33f1448fb"
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
       },
       {
         "path": "server/align-state.test.ts",
@@ -886,7 +1102,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
       },
       {
         "path": "src/lib/align.test.ts",
@@ -899,14 +1115,14 @@
         "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
       }
     ],
-    "note": "Compared question creation, recommendation edits, acceptance and reload in alignment code and assertions. The answer retains the version of advice and attribution that applied when decided. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "Spec writer at 807c3579c: compared the text with optionFaults, checkOptions and recommendedOption; align.test.ts 58 pass; direct calls at this commit: a label of bold markers alone and 5 options refused, an older misfit accepted as recorded. A new recommendation alone on an older question with 5 options was tried by direct call at cafae9041 and is covered by align.test.ts here. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
   },
   "§chat.alignment/tool": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "f4a37812359453cffc6fd510dede2b8ac7c272b7897f4e1ba6cf6f9cbeec8709",
-    "wordsSha256": "7e63df9e3961fcad90822bc7559d2f2f6b97ba275bcc702112bb6ad285a03a20",
+    "at": "2026-12-16T19:41:53.065Z",
+    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
+    "recordSha": "f792c45d862e8855040b9430ebd05ebf5c4a86ba8f81a7cfd819b5ca5f98505d",
+    "wordsSha256": "9df3111e65380becc8873dc75e040845d7f1ecf4a17bb835957076b51f919fb8",
     "files": [
       {
         "path": "agents/modes/align/overview.md",
@@ -916,7 +1132,7 @@
       {
         "path": "pi-config/extensions/mode/README.md",
         "state": "present",
-        "sha256": "0294b3eca19ad7b0e6901663ae02947c5dd958c9f50db8f7ec49c8d616d18d37"
+        "sha256": "8f6d17d519f2c8671749a20d2e0b45e6a45604593ac5c60250168caadd3ca2c0"
       },
       {
         "path": "pi-config/extensions/mode/align-file.ts",
@@ -926,22 +1142,22 @@
       {
         "path": "pi-config/extensions/mode/align-slim.ts",
         "state": "present",
-        "sha256": "368d0c922afbe5750ede0e14912796e9d12c756e4b8da0a1c4fcd050df3f371b"
+        "sha256": "dda472b099eec98deb0e279963f71ad22f0306c5ede035b73a52eb0bc44b00dc"
       },
       {
         "path": "pi-config/extensions/mode/align-tool.ts",
         "state": "present",
-        "sha256": "836c3944440ec358553d1afde20a53aae434428fce077785622f1c12f66da2fe"
+        "sha256": "c8c3366b2331754dd6d5c846fa2b11709c41f2740a57e07f62edfaad3ae94915"
       },
       {
         "path": "pi-config/extensions/mode/align.test.ts",
         "state": "present",
-        "sha256": "1e0cea150796ca274698626e029746d7296e67d3c969fa749ee9314d4bfed3c2"
+        "sha256": "357c030f54d31dfdf1320ee7f5c683fd5c1ae2903617f5e93af9e767e1a8ace6"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "12b53ec3f5aa12b270731a1f66bb1864620622959abe865e119182a33f1448fb"
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
       },
       {
         "path": "pi-config/extensions/mode/minor.ts",
@@ -966,40 +1182,40 @@
       {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "85bd99a5e7e23b143d94d1445f6758bd5d8ddfcc3d495e64b1d9ffb2b800c694"
+        "sha256": "7c5605f43467f125e665e58114267ca773b66aed565aa702ba25852c8ae2610d"
       },
       {
         "path": "server/modes/golden/cases/c15-align-flow.json",
         "state": "present",
-        "sha256": "ec5bb810c686f3d006ad9c1fd823cd8fcfbececedb3988d72223c42bf60f47d4"
+        "sha256": "fe61835f0933aadbb3b54542c02f58d45f71f28245d8f2d5452566ec0941d46e"
       },
       {
         "path": "server/modes/golden/cases/c16-reopen.json",
         "state": "present",
-        "sha256": "9f777357aeaaba05d0b049a8dad8113851316fc8c7b374e6f3ab9b1be39b28ba"
+        "sha256": "a446b68b08768822024b94e24cff5f37912cf5fb6fb1264af2d7144074899876"
       },
       {
         "path": "server/modes/golden/cases/w05-delegate-align-worker.json",
         "state": "present",
-        "sha256": "917322af77b859f4674ca49175ac69baff5b30433392de634dd864c36f873b19"
+        "sha256": "41fc05a4b3f22838d9739e9b4c14c035cc99ed9b3d4657f1f810d6b77d60ab22"
       },
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "c6d8112c7c2e1c78e386faa7da1bc3f3d17696238d491faa0ef0334cdad7b176"
+        "sha256": "a99a68886fa8158054f6becb232b18195d81236eaa4199e42ddfedd194f90eac"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
       },
       {
         "path": "site/src/content/docs/modes/align/index.md",
         "state": "present",
-        "sha256": "1c9e7d84f292bf3a05a93a2b8055a102af91ad8e2fd518bf7ac317222e0af569"
+        "sha256": "001976460acb5b114206dfff585e6c224ed08cd84499444ab7b7f2533475185b"
       }
     ],
-    "note": "Compared decide and accept validation, live response metadata, wrapped path handling and follow-up instructions with alignment and modes coverage. Unsafe optional explanations are omitted without their private values. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "Spec writer at 807c3579c: compared the text with applyAlignCall, judgeRecorded, checkOptions and the rule's text in the tool, the import file description and the feature chat's align; align.test.ts 58 pass; direct calls: misfit then accept then mend refused, mend then accept taken, an over-limit refusal names the recommendation, an older misfit accepted first and edited afterwards in one call passes. The wording given beforehand does not mention labels of bold markers alone; the refusal does. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
   },
   "§chat/alignment": {
     "by": "the user (Land)",

@@ -103,5 +103,85 @@
       }
     ],
     "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§app.project-runtime/run-report": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "d30644a9772ea5f5fbf507cf32a8a62f9786df7b6b3aa434685f6e7620086502",
+    "wordsSha256": "812c3a51caaf03635d7d79ca2da2af5dfd60c646d051ec569846874e129e2870",
+    "files": [
+      {
+        "path": "server/project-services/deploy-recipe.test.ts",
+        "state": "present",
+        "sha256": "b5b9bfde395bb3a6469dbfba9d748b7e78ec41af9117de759a2af7f6c5cbca6a"
+      },
+      {
+        "path": "server/project-services/deploy-recipe.ts",
+        "state": "present",
+        "sha256": "02cd97cdac0be8d10399ea525e228954aec29bfb08eac4aa8f08c8e33be11629"
+      },
+      {
+        "path": "server/project-services/observe.ts",
+        "state": "present",
+        "sha256": "618bcb4cee869b88b56c38b5af742c2da0b28cec36d1829baa7f7c6c63dbbabc"
+      },
+      {
+        "path": "server/projects/playbook-review.ts",
+        "state": "present",
+        "sha256": "82bb24ddf87653e26a996dea7ed350bf0bef8ab1e53d262394513772b43ec38f"
+      },
+      {
+        "path": "server/projects/release-proposal.ts",
+        "state": "present",
+        "sha256": "c0330d02becb4038b0ab9b6cc598173690af11672a55aee44dbf2f01599c4487"
+      },
+      {
+        "path": "server/projects/runtime.ts",
+        "state": "present",
+        "sha256": "f01fed713cb9cab9116e8ca5e825fb98088751e05fefe69020fee6536623bad0"
+      },
+      {
+        "path": "shared/project-runtime.ts",
+        "state": "present",
+        "sha256": "80e2628efb38434891a37196fb930dbb8e53b88405371c6c4177008d929aa38e"
+      },
+      {
+        "path": "src/components/ProjectDeployPanel.tsx",
+        "state": "present",
+        "sha256": "d5dae668420b9326f791a05a1b4511236e5ad71867464899233e3e4c9e7fe22a"
+      },
+      {
+        "path": "src/components/ProjectServicesTab.tsx",
+        "state": "present",
+        "sha256": "ef062c2430436597abff32b0e949cf15746eb8fbbdf5610a47ecf4ed88139de2"
+      },
+      {
+        "path": "src/components/ReleaseSetupSteps.tsx",
+        "state": "present",
+        "sha256": "3e780fa3a83e18b8d9095b3ea5986b6cfff4a60df0177c13bbb1ef51e6f7f143"
+      },
+      {
+        "path": "src/components/ReleasesTab.tsx",
+        "state": "present",
+        "sha256": "614c57fcc237008cb157ef3dcb25107596e9262021f27a99acf307ceaa47aaf5"
+      },
+      {
+        "path": "src/lib/project-deploy.ts",
+        "state": "present",
+        "sha256": "e4c6439170c3b00eb73b54f4224990137de5b63428337e5870e547ec4b58cdd7"
+      },
+      {
+        "path": "src/lib/project-software.test.ts",
+        "state": "present",
+        "sha256": "96f11408bcd657130f9fabaf09af7a6151bf7c5dbe6808843ab0d3eed67c9957"
+      },
+      {
+        "path": "src/lib/project-software.ts",
+        "state": "present",
+        "sha256": "b727110ec0e9de3444f6dae990a47b2c39b59c1d9275759aafe005351abe98b5"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Only the list of files changed: the component that draws the release setup's steps was moved out of src/components/ReleasesTab.tsx into a file of its own. Read: the moved lines are the same, and they draw the groups, held steps, files and the problem as the promise says. The rest of the promise wasn't checked here."
   }
 }

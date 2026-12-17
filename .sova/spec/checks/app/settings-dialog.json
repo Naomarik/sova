@@ -1,4 +1,59 @@
 {
+  "§app.settings-dialog/extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "0e37111791e07cbf5dfa93d819d4d94e4c8907c282513d88f7c6047ce50dc55e",
+    "wordsSha256": "f2d7ca820daaf33b0a541d8847ea2eb9051a2384976bd2ddffd7907dd45e6bbd",
+    "files": [
+      {
+        "path": "src/components/ExtensionsSettings.tsx",
+        "state": "present",
+        "sha256": "bd31363a40998f83e8b45d167a4393050ff3245dfbbaa22e33258adcc462e0c7"
+      },
+      {
+        "path": "src/components/McpServers.css",
+        "state": "present",
+        "sha256": "a232b5cb6cbea6a02b6a08f0aa62930a905572b5a2d2c164343a45291cdf8d9f"
+      },
+      {
+        "path": "src/components/ServerSettings.tsx",
+        "state": "present",
+        "sha256": "84d46b669769d3a1cd7facba500107d520b9668fc1584ca7525e149c13aa118d"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      },
+      {
+        "path": "src/lib/extensions-settings.test.ts",
+        "state": "present",
+        "sha256": "01a519647e7115d32a4d0a83994eb2b619207bdae3bc6fd1d507123df1ca8b88"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "9a0efb03334740df5c3f229345b58f58b91327f96a26a4339ede33a67522fdc4"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Read in src/components/ExtensionsSettings.tsx: the page's extension list is read again when a row's state changes. No test covers it."
+  },
   "§app.settings-dialog/general": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",

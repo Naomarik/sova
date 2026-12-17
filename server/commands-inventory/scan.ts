@@ -50,7 +50,7 @@ export function optedOut(method: string, path: string, list: readonly string[] =
 /** MCP's two catalogue reads; every other MCP route is the page's, a grant (§app.mcp/approval). */
 const MCP_READS: readonly RouteKey[] = ["GET /api/mcp/servers", "GET /api/mcp/rows/:id"];
 /** Settings → Extensions' own reads, in PAGE_PLUMBING: the rest under its prefix are grants. */
-const EXTENSION_READS: readonly RouteKey[] = ["GET /api/extensions/installed", "GET /api/extensions/:id/log"];
+const EXTENSION_READS: readonly RouteKey[] = ["GET /api/extensions/installed", "GET /api/extensions/:id/log", "GET /api/extensions/:id/list-top-view"];
 const exactly = (routes: readonly RouteKey[]) => (m: string, p: string) => routes.includes(routeKey(m, p));
 
 /** The page's own requests in the core areas: what a view, the composer or a link card asks to draw itself. */
@@ -149,8 +149,8 @@ export const ROUTE_CLASSES: readonly RouteClass[] = [
   {
     id: "card-box",
     label: "A card view's own calls",
-    why: "What a transcript card's or a drawing's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.",
-    matches: (m, p) => (m === "GET" && (p === "/api/session-cards/view" || p === "/api/session-cards/drawing")) || (m === "POST" && (p === "/api/session-cards/state" || p === "/api/session-cards/run")),
+    why: "What a transcript card's, a drawing's or the session list's top's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.",
+    matches: (m, p) => (m === "GET" && (p === "/api/session-cards/view" || p === "/api/session-cards/drawing" || p === "/api/extensions/:id/list-top-view")) || (m === "POST" && (p === "/api/session-cards/state" || p === "/api/session-cards/run")),
   },
   {
     id: "middleware",

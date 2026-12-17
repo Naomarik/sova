@@ -229,7 +229,7 @@ test("login reservations on: a chat's launch, after a restart too, and its worke
     mk(dirname(startedByFile()), { recursive: true });
     appendFileSync(startedByFile(), `${JSON.stringify({ id: parent.id, by: "peer:lan:pinx", at: Date.now() })}\n`);
     await t.router.acquire(parent.path, false);
-    assert.deepEqual(handed(t.driver, parent.id).ctx, { saved: [B], starter: "peer:lan:pinx", reservations: record });
+    assert.deepEqual(handed(t.driver, parent.id).ctx, { saved: [B], starter: "peer:lan:pinx", reservations: { ...record, ownGroupOnly: true } });
     const spec = { kind: "pi", parent: { sessionId: parent.id, path: parent.path, workerId: "ag_px" }, cwd: elsewhere, model: null, thinking: null, builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true as const };
     await t.router.workers.start({ key: "key:px", spec: spec as never, session: { new: { dir: join(agentDir, "sessions", "--px--") } }, task: null });
     const workerCtx = loginContextFromEnv(t.driver.started.at(-1)!.env);
@@ -242,7 +242,7 @@ test("login reservations on: a chat's launch, after a restart too, and its worke
     const warn = console.warn;
     console.warn = () => {};
     try {
-      assert.deepEqual(JSON.parse(loginContextEnv(bad, parent.id)[LOGIN_CONTEXT_ENV]!), { starter: "peer:lan:pinx", reservations: record });
+      assert.deepEqual(JSON.parse(loginContextEnv(bad, parent.id)[LOGIN_CONTEXT_ENV]!), { starter: "peer:lan:pinx", reservations: { ...record, ownGroupOnly: true } });
     } finally {
       console.warn = warn;
     }

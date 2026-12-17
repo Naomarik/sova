@@ -6445,6 +6445,9 @@ a.subagent-row { text-decoration: none; }
 .timeline-meta { display: block; margin-top: 2px; font-size: var(--fs-micro); line-height: var(--lh-micro); color: var(--color-ink-muted); }
 /* Marker rows are meta all the way down: they report, they don't headline. */
 .timeline-row[data-kind="marker"] .timeline-title { font-weight: var(--fw-regular); color: var(--color-ink-2); }
+/* A marker's line (a worker's latest update, the names of several) is one line and
+   never wraps; its tooltip has the whole of it. */
+.timeline-row[data-kind="marker"] .timeline-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A stretch with nothing in it. Muted micro, hung on the rail's own column so
    the eye reads it as a break in the line rather than another entry. */
 .timeline-gap {

@@ -109,7 +109,8 @@ What each default key of the table does, where no other claim owns it:
   Option+↓/↑ then switch session instead of moving the caret by a paragraph, and Settings → Keyboard
   says so on their rows; `j` / `k` open them too once the person binds them) open the next or previous session in the sessions list as it is drawn: its regions and
   groups in their order, folded ones skipped. With the pane not drawn (folded to the spine, or a
-  phone's other page), the list's own order. It stops at either end (a held key doesn't wrap).
+  phone's other page), the list's own order, without any session the list would leave out: by
+  the host filter, the person menu, a search, or an extension's filter (§app.session-list/extension-filter). It stops at either end (a held key doesn't wrap).
   From no session, next opens the first and previous the last. The new row is scrolled into view,
   and focus moves with it when a session row had focus.
 - **Pages:** `Alt+G` then `s` Settings, `p` Projects, `o` the Overseer, `u` Usage, `a` Agents. On a

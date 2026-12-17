@@ -1,0 +1,21 @@
+/* The area an extension draws itself at the top of the session list (components/ListTopView.tsx): the sealed frame at the
+   height its answer gave, with an edge that says where the drawing ends and Sova begins. Sova's own words stay outside it. */
+.list-top-view {
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-md);
+}
+.list-top-view .card-view-box { height: 100%; }
+.list-top-view-ask { margin: 0; flex-wrap: wrap; }
+.list-top-view-down {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-caption);
+}
+.list-top-view-down > span { min-width: 0; overflow-wrap: anywhere; }
+.list-top-view-down > button { flex: none; }

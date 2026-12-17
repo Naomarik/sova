@@ -1,0 +1,142 @@
+{
+  "§app.teams/slim-tools": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "089b55b2eed57153207d742569cb041db959bae0e51ef8b7062f5ac688049364",
+    "wordsSha256": "ff5ba0f5f27eaeb4c2f02823b2ea992465f3813e810f2527769fd9ef10bf44f8",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/bridge.test.ts",
+        "state": "present",
+        "sha256": "a1f1cba856f5c277ea7ad89e3319efd4113c8db1e007848c9ab1a0de3fdf5bd2"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "c5b123fd08abcd8affa9f146025da5999a4a604fc08707b3ec509e6ee2614acf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "d32ef385d7f293abbf0c47e5dc3d414ba5691b25c2ef9b496f985549243dd566"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "41dfcd9a1d79df3b0436af4116e87f3101987350a03199491f2470be3cc03d76"
+      },
+      {
+        "path": "pi-config/extensions/subagents/main-chat.ts",
+        "state": "present",
+        "sha256": "4baebcd3554938ffe916b4637105667cc024f2f34e70fd797e3a8804e1e88db2"
+      },
+      {
+        "path": "pi-config/extensions/subagents/policy.ts",
+        "state": "present",
+        "sha256": "747a1be008e593988058db3cc79e9fc6b195ad2d2fecc5bebcc6e8ad597584e7"
+      },
+      {
+        "path": "pi-config/extensions/subagents/slim.test.ts",
+        "state": "present",
+        "sha256": "629dcc1517623083149fd468923e86fca9ca5750877128107b6c45db5588bad4"
+      },
+      {
+        "path": "pi-config/extensions/subagents/slim.ts",
+        "state": "present",
+        "sha256": "e7bbb3e48d85a136997927995b3fca8513b247acd0edc009c0f8b7b9115d5a99"
+      },
+      {
+        "path": "pi-config/extensions/subagents/tests/agent-team-tools.json",
+        "state": "present",
+        "sha256": "db49f5b852b3cd22230cada415aa3e12aaa1ab2102517f1bddc40113efdd4e39"
+      },
+      {
+        "path": "server/harness/pi/session.ts",
+        "state": "present",
+        "sha256": "c28fd75b1886b9f735ed3c6d87e2116685c0ab0bfd2a81309dc97cca20f807a4"
+      },
+      {
+        "path": "server/playbook-runs/message.ts",
+        "state": "present",
+        "sha256": "41cb29b693fade1f27bf2c13ae602bc1a548dedbdbc1ac330b31da9e83559d9b"
+      },
+      {
+        "path": "server/playbook-runs/start.test.ts",
+        "state": "present",
+        "sha256": "44f27cdf853f3de24642a19f43c1292dcd40063cda875d84ba67c6edcdc0aaa2"
+      },
+      {
+        "path": "server/playbook-runs/start.ts",
+        "state": "present",
+        "sha256": "e1456094fcbc18a2b3700700afb01ca62ebd40c5852e3b3ea2d705ce0a8a313e"
+      },
+      {
+        "path": "server/reports.test.ts",
+        "state": "present",
+        "sha256": "fa92cda64ddd80b781fabdc143d287ff457a63bc36353ccf2eaba96cffa509b1"
+      },
+      {
+        "path": "server/reports.ts",
+        "state": "present",
+        "sha256": "5cf98a974e70a8093cb668369cb4a1e833662526d2544cb8da6ce09fc0ca9e59"
+      },
+      {
+        "path": "server/slim-tools-messages.test.ts",
+        "state": "present",
+        "sha256": "6b2ac5b5c8ddea2d7b5c0ac96c2def327687d004b679a184bd380b96446b3d43"
+      },
+      {
+        "path": "server/tool-run-record.ts",
+        "state": "present",
+        "sha256": "abe4f6590d334000274b28401d68f1c9e26174958f34cc90428363f4be00523e"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+      },
+      {
+        "path": "shared/harness-session.ts",
+        "state": "present",
+        "sha256": "2db822584ac8bcfd55c36b7baddf370596bc6035fa2a8da4e8269238701d49e5"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "e8d2a5483be4b5176a7cb4f8e676c8657b092b94192c343b53d32db5d9ab8e19"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "bfd8cb4dc756c07529275a60213a2c23504483a23f0c9f10e2f75ff972870707"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "e896bd9a986a1921cfe0a0afc7bc34327105ce41da430e7c3bc252fbb826860f"
+      },
+      {
+        "path": "src/lib/legacy-rows.ts",
+        "state": "present",
+        "sha256": "a0b013b8c6a1ad314b566f7feeea95b1955a6b1ea29c5599b304f705dc2041d8"
+      },
+      {
+        "path": "src/lib/message.ts",
+        "state": "present",
+        "sha256": "a3ce61c6871b763ca55bf88af06368900493a6a8b9686bb4d58821ce04024b63"
+      },
+      {
+        "path": "src/lib/timeline-workers.ts",
+        "state": "present",
+        "sha256": "d367be057dacbf294936aee2ea47abfedd781d5f6dd3d4f333e23d6a6b8a44cc"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "Words unchanged; timeline-workers.ts added to its files. Read startRows: a folded spawn or team creation is marked as the unfolded tools are, asserted in the timeline and legacy-rows tests. Only the On screen line was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  }
+}

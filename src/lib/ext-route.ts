@@ -9,7 +9,7 @@ import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, typ
 
 const ID_RE = /^[A-Za-z0-9._-]+$/;
 /** An extension's own route, after its `#/`: the characters ext-contract §3.7 allows in a hash. */
-const SUB_RE = /^[A-Za-z0-9._~:%/-]*$/;
+export const EXT_SUB_RE = /^[A-Za-z0-9._~:%/-]*$/;
 /** A whole extension hash as `sova:route` carries it. */
 const EXT_HASH_RE = /^#\/[A-Za-z0-9._~:%/-]*$/;
 
@@ -30,7 +30,7 @@ export function extRouteFromHash(hash: string): ExtRoute | null {
   const id = m[1]!;
   if (!ID_RE.test(id) || id === "." || id === "..") return null;
   const sub = m[2] ?? "";
-  return { id, sub: sub && SUB_RE.test(sub) ? sub : null };
+  return { id, sub: sub && EXT_SUB_RE.test(sub) ? sub : null };
 }
 
 /** The app link to an extension, optionally at one of its own routes. */

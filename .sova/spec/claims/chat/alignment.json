@@ -2,8 +2,8 @@
   "§chat.alignment/card": {
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T23:25Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "at": "2026-12-16T18:43Z",
+      "source": "pi-session:a21cb5ea-2caf-483d-a993-cad4aed58b71#fc18c66f"
     },
     "authority": "accepted",
     "code": [
@@ -37,6 +37,20 @@
       "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
       "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
       "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption"
+    ],
+    "decisions": [
+      {
+        "id": "dec_3d3798cc-4938-46aa-b058-abd2cfb98f5a",
+        "ask": "How should a saved card look when its recommendation is not one of the options?",
+        "chosenOption": "Leave them as they are",
+        "recommendation": "Leave them as they are",
+        "rationale": "Only 9 open questions are affected, new cards can't have the fault, and you can already answer those by picking an option.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T18:41:46.662Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Leave them as they are"
+      }
     ]
   },
   "§chat.alignment/chip": {
@@ -112,8 +126,8 @@
   "§chat.alignment/document": {
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T23:18Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "at": "2026-12-16T18:43Z",
+      "source": "pi-session:a21cb5ea-2caf-483d-a993-cad4aed58b71#fc18c66f"
     },
     "authority": "accepted",
     "code": [
@@ -131,6 +145,20 @@
     "tests": [
       "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
       "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed"
+    ],
+    "decisions": [
+      {
+        "id": "dec_f5d4818c-d90a-40a2-b886-b229035de03d",
+        "ask": "Should Sova limit how many options one question can offer?",
+        "chosenOption": "At most 4",
+        "recommendation": "At most 4",
+        "rationale": "It fits 99.8% of questions as agents already write them, leaves room for a blend listed as its own option, and ends the long ones.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T18:41:46.662Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "At most 4"
+      }
     ]
   },
   "§chat.alignment/eagerness": {
@@ -377,8 +405,8 @@
   "§chat.alignment/tool": {
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T23:18Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "at": "2026-12-16T18:43Z",
+      "source": "pi-session:a21cb5ea-2caf-483d-a993-cad4aed58b71#fc18c66f"
     },
     "authority": "accepted",
     "code": [

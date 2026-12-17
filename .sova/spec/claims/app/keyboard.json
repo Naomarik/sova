@@ -99,13 +99,15 @@
       "src/components/Sidebar.tsx",
       "src/components/WorktreesControl.tsx",
       "src/components/ChangesKeyDialog.tsx",
-      "src/App.tsx"
+      "src/App.tsx",
+      "server/list-top-browser.integration.test.ts"
     ],
     "requires": [
       "§app.keyboard/table",
       "§chat.changes/entry",
       "§chat.composer/worktrees-control",
-      "§app/new-session-dialog"
+      "§app/new-session-dialog",
+      "§app.session-list/extension-filter"
     ],
     "authority": "accepted",
     "evidence": "verified",

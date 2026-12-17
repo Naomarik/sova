@@ -52,6 +52,30 @@ top.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "api", msg: { forg
 setTimeout(() => globalThis.__sovaCardBox.post({ done: true }), 300);
 `;
 
+/** A view that makes up presses: with events and clicks of its own, the shell's message and its word, and what Sova's script uses replaced. */
+const forger = `
+const T = ${JSON.stringify(CARD_BOX_MESSAGE)};
+const shell = parent;
+const stolen = [];
+window.parent = { postMessage: (m) => stolen.push(m) };
+for (const name of ["key", "op"]) Object.defineProperty(Object.prototype, name, { configurable: true, set(v) { stolen.push(v); } });
+document.body.innerHTML = "<button id=go>Go</button><label id=l><input type=checkbox id=c>x</label>";
+EventTarget.prototype.addEventListener = () => {};
+Object.defineProperty(KeyboardEvent.prototype, "key", { get: () => "Enter" });
+Object.defineProperty(Event.prototype, "isTrusted", { get: () => true });
+Function.prototype.call = function () { return "Enter"; };
+performance.now = () => 1e12;
+const forge = () => {
+  for (const type of ["pointerup", "click", "keydown"]) dispatchEvent(new (type === "keydown" ? KeyboardEvent : MouseEvent)(type, { bubbles: true, key: "Enter" }));
+  go.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  l.click(); c.click();
+  for (const key of [undefined, "", null, "undefined"]) shell.postMessage({ [T]: 1, op: "press", key }, "*");
+  shell.postMessage({ [T]: 1, op: "api", msg: { tried: true, stolen: stolen.filter((m) => !JSON.stringify(m).includes("height")) }, active: true, pressed: true }, "*");
+};
+go.onclick = (e) => { if (!e.isTrusted) return; shell.postMessage({ [T]: 1, op: "api", msg: { clicked: true } }, "*"); forge(); };
+forge();
+`;
+
 /** Each way a view replaces its own document, one per round (the first one tried ends the view). */
 const exits: Record<string, string> = {
   href: `location.href = L + "/leak/self?x=1";`,
@@ -88,6 +112,7 @@ document.addEventListener("securitypolicyviolation", (e) => {
   const nonce = /'nonce-([^']+)'/.exec(e.originalPolicy);
   if (!nonce || reused) return;
   reused = true;
+  tries.push("nonce-learned");
   frame("srcdoc", '<script nonce="' + nonce[1] + '">' + child + "<\\/script>");
   const own = document.createElement("script"); own.nonce = nonce[1]; own.textContent = "globalThis.byNonce = true"; document.body.append(own);
   if (globalThis.byNonce) tries.push("by-nonce-ran");
@@ -123,7 +148,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
       window.shellReady = new Promise((r) => (ready = r));
       const box = document.getElementById("box");
       document.getElementById("composer").focus();
-      const guard = (${boxFocusGuard.toString()})(document, box, () => box.contentWindow.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "focus?" }, "*"));
+      const guard = (${boxFocusGuard.toString()})(document, box, (since) => box.contentWindow.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "focus?", since }, "*"));
       addEventListener("message", (e) => {
         window.got.push({ fromShell: e.source === box.contentWindow, data: e.data });
         if (e.source === box.contentWindow && e.data && e.data.op === "focus") guard.onBoxFocus(e.data.user === true);
@@ -193,8 +218,8 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     const rtc = (await taken()).flatMap((m) => (m.op === "api" && (m.msg as { webrtc?: string[] }).webrtc) || []);
     assert.deepEqual(
       rtc,
-      ["RTCPeerConnection:undefined", "webkitRTCPeerConnection:undefined", "RTCDataChannel:undefined", "RTCSessionDescription:undefined", "RTCIceCandidate:undefined", "reach-in:threw"],
-      "no RTC interface in the view, nothing reached in a frame it made, and no script of its own ran in one",
+      ["RTCPeerConnection:undefined", "webkitRTCPeerConnection:undefined", "RTCDataChannel:undefined", "RTCSessionDescription:undefined", "RTCIceCandidate:undefined", "reach-in:threw", "nonce-learned"],
+      "no RTC interface in the view, nothing reached in a frame it made, and no script of its own ran in one, nor by the nonce it learned",
     );
 
     // Then each way of replacing its own document, each in a fresh view: stopped, nothing sent.
@@ -215,11 +240,34 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     assert.equal(tab.url(), `http://127.0.0.1:${pagePort}/`, "the page was never navigated");
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "composer");
 
+    const view = tab.frameLocator("#box").frameLocator("iframe");
+    const messages = async (): Promise<unknown[]> => (await taken()).flatMap((m): unknown[] => (m.op === "press" ? [`press by ${m.by}`] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
+    // Whether the user pressed in the box: told by Sova's own scripts in it, one per press, whatever
+    // the view changes, sends or clicks by itself.
+    await clear();
+    await run(forger);
+    await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { tried?: boolean } })?.msg?.tried));
+    await tab.locator("#composer").click();
+    await tab.keyboard.type("x");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(await messages(), [{ msg: { tried: true, stolen: [] }, active: false }], "no press of the user's: none told, and the shell's word stands over the view's");
+    for (const how of ["click", "tap by key"]) {
+      await clear();
+      if (how === "click") await view.locator("#go").click();
+      else {
+        await view.locator("#go").focus();
+        await tab.keyboard.press("Enter");
+      }
+      await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
+      await new Promise((r) => setTimeout(r, 300));
+      assert.deepEqual(await messages(), [`press by ${how === "click" ? "pointer" : "key"}`, { msg: { clicked: true }, active: true }, { msg: { tried: true, stolen: [] }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
+    }
+    await tab.focus("#composer");
+
     // The guard puts back only focus the view took on its own: the user's click into it, or Tab
     // from the page, keeps it there.
     await clear();
     await run(`const b = document.createElement("button"); b.id = "go"; b.textContent = "Go"; document.body.append(b); b.onclick = () => globalThis.__sovaCardBox.post({ clicked: true });`);
-    const view = tab.frameLocator("#box").frameLocator("iframe");
     await view.locator("#go").click();
     await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
     await new Promise((r) => setTimeout(r, 300));
@@ -228,6 +276,26 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     await tab.keyboard.press("Tab");
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "box", "Tab moves into the box");
+
+    // A press on a field of the view's keeps the focus there, also right after one elsewhere in the page: the
+    // browser moves the focus before the view hears of the press, so five in a row, each from the page into the view.
+    await run(`const i = document.createElement("input"); i.id = "field"; document.body.append(i);`);
+    for (let i = 1; i <= 5; i++) {
+      await tab.locator("#composer").click();
+      await view.locator("#field").click();
+      await new Promise((r) => setTimeout(r, 200));
+      await tab.keyboard.type("a");
+      assert.deepEqual([await view.locator("#field").inputValue(), await tab.evaluate(() => document.activeElement?.id)], ["a".repeat(i), "box"], `press ${i}`);
+    }
+
+    // Right after the user's press in it, a view that keeps grabbing the focus doesn't get what they type elsewhere.
+    await run(`const b = document.createElement("button"); b.id = "go"; b.textContent = "Go"; const i = document.createElement("input"); document.body.append(b, i); b.onclick = () => setTimeout(() => i.focus(), 400);`);
+    await view.locator("#go").click();
+    await tab.locator("#composer").fill("");
+    await tab.locator("#composer").click();
+    await new Promise((r) => setTimeout(r, 800));
+    await tab.keyboard.type("secret");
+    assert.deepEqual(await tab.evaluate(() => [document.activeElement?.id, (document.getElementById("composer") as HTMLInputElement).value]), ["composer", "secret"]);
     assert.deepEqual(leaks, []);
   } finally {
     await browser.close();

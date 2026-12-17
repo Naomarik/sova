@@ -4,7 +4,8 @@
 // back. The receiving side refuses (reservations off, no such group, a group that doesn't list the caller) with
 // nothing stored, and accepts only a linked computer its named group lists. Taking a login back while a reply runs on
 // it there (a lease stands in for the reply): past a peer call's timeout, cut at the drain's end, across a restart of
-// the other Sova, pressed twice, failing to store, and back here with its release still owed.
+// the other Sova, pressed twice, failing to store, and back here with its release still owed. And with the two unlinked
+// since: what the list and a take-back say, and linking the same computer again, under its old peer id and a new one.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -23,6 +24,9 @@ let B: HermeticServer;
 /** Each computer as the other records it: the caller its group lists. */
 let bOnA = "";
 let aOnB = "";
+/** A's pairing of B, and B's of A under the peer id given: the same two computers each time. */
+let pairA: () => Promise<unknown>;
+let pairB: (id: string) => Promise<unknown>;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function until<T>(what: string, fn: () => Promise<T | undefined | null | false>, ms = 60_000): Promise<T> {
@@ -71,10 +75,10 @@ async function addLogin(hs: HermeticServer, name: string): Promise<string> {
 }
 const loginsOf = async (hs: HermeticServer): Promise<Array<{ id: string; reservedFor?: { group: string; label: string } }>> => (await ok(hs, "GET", "/api/claude/accounts")).logins;
 
-const linked = () =>
+const linked = (a = "a") =>
   until("the pairing's channels", async () => {
-    const p = ((await ok(B, "GET", "/api/mesh/lan")).pairings as { id: string; channels?: { answer?: { state: string }; ask?: { state: string } } }[]).find((x) => x.id === "a");
-    return p?.channels?.answer?.state === "connected" && p?.channels?.ask?.state === "connected" && (await call(B, "GET", "/peer/a/api/sessions")).status === 200;
+    const p = ((await ok(B, "GET", "/api/mesh/lan")).pairings as { id: string; channels?: { answer?: { state: string }; ask?: { state: string } } }[]).find((x) => x.id === a);
+    return p?.channels?.answer?.state === "connected" && p?.channels?.ask?.state === "connected" && (await call(B, "GET", `/peer/${a}/api/sessions`)).status === 200;
   });
 
 before(async () => {
@@ -85,9 +89,13 @@ before(async () => {
   const bPin = (await ok(B, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const relayPort = await freePort();
   await ok(A, "PUT", "/api/mesh/lan/relay", { relay: { host: "127.0.0.1", port: relayPort } });
-  await ok(A, "POST", "/api/mesh/lan/pairings", { id: "b", label: "Copy B", role: "accept", pin: bPin, grant: "sessions" });
-  await ok(B, "POST", "/api/mesh/lan/pairings", { id: "a", label: "Copy A", role: "dial", pin: aPin, host: "127.0.0.1", port: relayPort });
-  await ok(B, "PUT", "/api/mesh/access", { peer: "a", grant: { preset: "sessions" } });
+  pairA = () => ok(A, "POST", "/api/mesh/lan/pairings", { id: "b", label: "Copy B", role: "accept", pin: bPin, grant: "sessions" });
+  pairB = async (id) => {
+    await ok(B, "POST", "/api/mesh/lan/pairings", { id, label: "Copy A", role: "dial", pin: aPin, host: "127.0.0.1", port: relayPort });
+    await ok(B, "PUT", "/api/mesh/access", { peer: id, grant: { preset: "sessions" } });
+  };
+  await pairA();
+  await pairB("a");
   await linked();
   // Learn each computer's caller as the other records it: reservations on (no group yet), a chat started across.
   await ok(A, "PUT", R, { on: true });
@@ -362,5 +370,38 @@ describe("taking a login back while it is in use there", { timeout: 240_000 }, (
     assert.deepEqual([await has(B, id), await has(A, id)], [true, false]);
     await ok(A, "DELETE", `/api/claude/accounts/${gone}`);
     assert.equal((await ok(A, "GET", R)).reserved.claude?.[gone], undefined);
+  });
+
+  // Last: it leaves the two linked under another peer id.
+  test("unlinked since: the list and Take Back say which Sova, and to link again; the same computer linked again, under its old peer id or a new one, takes it back", async () => {
+    await ok(A, "PUT", R, { on: true, groups: [{ id: "g", label: "Group G", callers: [bOnA] }] });
+    const [first, second] = [await moved("unlinked-one"), await moved("unlinked-two")];
+    const listed = async () => Object.fromEntries(((await ok(B, "GET", "/api/claude/accounts")).handedOver ?? []).map((h: { id: string; peer: string; unlinked?: true }) => [h.id, [h.peer, h.unlinked]]));
+    const refused = async () => {
+      assert.deepEqual((await listed())[second], ["a", true]);
+      const r = await takeBack(second);
+      assert.deepEqual([r.status, r.json()], [409, { code: "peer-offline", error: "This computer is no longer linked to Copy A. Link this same computer to it again, then take the login back." }]);
+    };
+    assert.deepEqual((await listed())[second], ["a", undefined]);
+    for (const [id, as] of [[first, "a"], [second, "copy-a"]] as const) {
+      // Both sides drop the link, the only one either has: no mesh at all is left here.
+      await ok(B, "DELETE", "/api/mesh/lan/pairings/a");
+      await ok(A, "DELETE", "/api/mesh/lan/pairings/b");
+      assert.equal((await ok(B, "GET", "/api/claude/accounts")).pool, undefined, "the mesh is off");
+      await refused();
+      if (as !== "a") {
+        // Another computer linked meanwhile: the mesh is on, and that Sova still isn't linked.
+        await ok(B, "POST", "/api/mesh/lan/pairings", { id: "other", label: "Other", role: "accept", pin: "AB".repeat(16) });
+        await refused();
+        await ok(B, "DELETE", "/api/mesh/lan/pairings/other");
+      }
+      await pairA();
+      await pairB(as);
+      await linked(as);
+      assert.deepEqual((await listed())[id], [as, undefined]);
+      const back = await takeBack(id);
+      assert.deepEqual([back.status, back.text], [200, '{"ok":true}']);
+      assert.deepEqual([await has(B, id), await has(A, id), (await listed())[id]], [true, false, undefined]);
+    }
   });
 });

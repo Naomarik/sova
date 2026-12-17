@@ -935,7 +935,8 @@ When the record's worker count is larger than the list, the end of the list says
 - **Nothing runs in the background for the rows.** Polls and pushes never build these rows; only
   the click does, or the Context tab's Everyone, which reads the same list once to name the workers
   whose skills it counts (§app.subagents-pane/context-tab-skills-read). The insight reads those
-  workers' skill records only, for Everyone, never their rows. While the request runs the button is disabled and reads
+  workers' skill records, for Everyone, and says when they worked and how each ended, for the Timeline
+  (§chat.timeline/rows), from the records in the session file it reads anyway; never their rows. While the request runs the button is disabled and reads
   "Loading…"; a failure leaves the button for another try, with the reason in its `title`.
 - **Out of reach.** `#/agents` and the Usage tab keep the live record's rows (the Agents board
   only gains the live-first order).

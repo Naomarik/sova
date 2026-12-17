@@ -27,6 +27,7 @@ export const PLACE_WORDS: Record<ScreenPlace, string> = {
   row: "Adds chips to session rows",
   card: "Adds a status line to its home card",
   list: "Adds its people to the session list",
+  "list-top": "Adds controls at the top of the session list",
   "new-session": "Adds a tab to New Session",
 };
 /** The places' lines, one each, in the order Sova draws them. */

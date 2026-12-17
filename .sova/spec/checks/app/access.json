@@ -81,10 +81,10 @@
   },
   "§app.access/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-15T17:16:34.531Z",
-    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
     "recordSha": "9a08db09a349c7ebfbcc830b3dd2b00e73c0aa7761ad1acd678f6050a1f8effc",
-    "wordsSha256": "ec8826ee7267ff1d682a9bc53e57588ac59015331d7fda42016cd2f6490272f3",
+    "wordsSha256": "c93a5c46115eb0178cbb05f08adf3ac06cbdac793d49ab4e5a9d330ca81198e7",
     "files": [
       {
         "path": "AGENTS.md",
@@ -94,7 +94,7 @@
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "76a87507f03e0b0c02e7af34ea6eb87e76c7f87a5a9d4bc365a4a5216eed1882"
+        "sha256": "0b4d3ad1be6bceb12b3791287f5cfaf0c14eeaa89c85853173f766cc7ef6c0d9"
       },
       {
         "path": "scripts/chat-runtime-trial/run.mjs",
@@ -114,7 +114,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
       },
       {
         "path": "server/auth.ts",
@@ -149,7 +149,7 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "b3454d8eeaae80a91e5a65d22749dcf5d467985a595b664363fdb4a4e64c00ce"
+        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
       },
       {
         "path": "server/chat-runtime/host.ts",
@@ -169,12 +169,12 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "233e96d96f00b56e0c89bec3fd30f18d1a697277c2081dd828983b03ec733b62"
+        "sha256": "4197a3d07b107f1836b032524b6493723ea116ab430ddfd9922dd24d3c216e90"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+        "sha256": "89eebb2677b20aa08245a0f629b30f8ee4d9d1b3306e82ce878466b345e07924"
       },
       {
         "path": "server/design/asset-routes.ts",
@@ -194,7 +194,7 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
       },
       {
         "path": "server/extension-doors.test.ts",
@@ -234,7 +234,7 @@
       {
         "path": "server/mesh/access.ts",
         "state": "present",
-        "sha256": "cb760f1a962caf1f8c51de6a6bd233342e49d67b620bb7b68835702d5459c6ba"
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
       },
       {
         "path": "server/mesh/click-proof.ts",
@@ -274,7 +274,7 @@
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "299cf8b59898aa0560918addce8bedd9117205a014ae328cb9c01101f568f568"
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
       },
       {
         "path": "server/playbook-runs/routes.ts",
@@ -294,7 +294,7 @@
       {
         "path": "server/project-overseer-routes.ts",
         "state": "present",
-        "sha256": "5da92943abf068f8c425c9b8c5022578d1315e44a79646463f3f5d05cf762572"
+        "sha256": "0c72b859a04fe44b22b58f97e83457a5723d4214c94ac62bc2791d6fd3a50de1"
       },
       {
         "path": "server/project-services/adopt.test.ts",
@@ -329,7 +329,7 @@
       {
         "path": "server/projects/runtime-routes.ts",
         "state": "present",
-        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d"
+        "sha256": "a14b19ee9b195bc6946ae3c5f25aab6077fb41360c40ce40dfebe9489f1a3236"
       },
       {
         "path": "server/public-links-routes.ts",
@@ -404,12 +404,12 @@
       {
         "path": "server/transcript-cards-routes.ts",
         "state": "present",
-        "sha256": "b69b5176a3a7c244688c328ce2f2999d9cd29248cc57b52d373486028377dc26"
+        "sha256": "ca5eba07643486c32585850705cd1e58d471013d4d84718e6322432a038f4b80"
       },
       {
         "path": "server/transcript-cards.ts",
         "state": "present",
-        "sha256": "aa0c68ccefe967b3a3f41707d831706c2be012d1fc217a073dae93f637782926"
+        "sha256": "660ebb4262dfe84929022d722f6e21fa6dcc9b3f464c57abd518f8a944c96dc1"
       },
       {
         "path": "server/trusted-networks.integration.test.ts",
@@ -444,7 +444,7 @@
       {
         "path": "server/your-click.test.ts",
         "state": "present",
-        "sha256": "fee66c3820940da03052851775ffd3879f54bbccbb75b53ff4665ee5d6d3ca1d"
+        "sha256": "703cb643298663f8ab3c6552fc98fe158106bc2b5ec13aa1158b9fb3c05855c6"
       },
       {
         "path": "shared/chat-runtime.ts",
@@ -457,6 +457,6 @@
         "sha256": "8473327318fab66620ed1f2f5bbc4ab39dc81c5026f2c66c43a8f7aad6527681"
       }
     ],
-    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/your-click.test.ts and server/list-top-view.integration.test.ts (an extension's key, a chat, a script and an unmarked call can't allow a drawing; the page can)."
   }
 }

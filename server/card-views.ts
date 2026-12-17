@@ -21,7 +21,11 @@ import { CARDS_DIR, VIEW_FILE } from "../shared/transcript-cards";
 
 const NS = "sova-view";
 const SOVA_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const TOOLKIT_ENTRY = join(SOVA_ROOT, "src", "card-toolkit", "index.ts");
+/** What a view may import from Sova: a card's or a drawing kind's toolkit, and the session list's top's. */
+const TOOLKITS = new Map([
+  ["sova:card", join(SOVA_ROOT, "src", "card-toolkit", "index.ts")],
+  ["sova:list-top", join(SOVA_ROOT, "src", "card-toolkit", "list-top.ts")],
+]);
 /** Solid comes from Sova, so the view's JSX, its signals and the toolkit's are one Solid. */
 const SOVA_PACKAGES = new Set(["solid-js"]);
 const CONDITIONS = ["browser", "import", "module", "default"];
@@ -189,7 +193,8 @@ export async function buildViewAt(rootDir: string, entryRel: string, limits: Bui
                 if (args.kind === "entry-point") return { path: entry, namespace: NS };
                 const spec = args.path;
                 const fromDir = args.resolveDir || dirname(args.importer);
-                if (spec === "sova:card") return { path: real(TOOLKIT_ENTRY), namespace: NS };
+                const toolkit = TOOLKITS.get(spec);
+                if (toolkit) return { path: real(toolkit), namespace: NS };
                 if (/^[a-z]+:/i.test(spec)) throw new Refused(`"${spec}" can't be imported: a view imports only sova:card, files in its checkout and packages installed there.`);
                 const fromSova = inside(sovaRoot, fromDir) && !inside(root, fromDir);
                 if (spec.startsWith(".") || spec.startsWith("/")) {
@@ -428,6 +433,9 @@ export async function viewCodeAt(src: Source, have?: string | null, waitMs = 0, 
   });
   return entry.building ? await entry.building : (entry.build ?? current);
 }
+
+/** Stop keeping and watching a view no page draws any more. */
+export const forgetView = (src: Pick<Source, "root" | "entry">): void => drop(keyOf(src.root, src.entry));
 
 /** What is active changed: every page waiting on a view asks again now, and hears the new state. */
 export function releaseViewWaiters(): void {

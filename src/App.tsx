@@ -112,7 +112,8 @@ import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
-import { onLabelsAsk } from "./lib/labels-ask";
+import { createListTopDoor, ListTopContext } from "./lib/list-top-door";
+import { labelsAsk, labelsMissing, noteLabelsRead, onLabelsAsk } from "./lib/labels-ask";
 
 /** The session the hash names. A peer's (`#/p/<host>/s/<path>`) records its host first, so every
     request the view makes for it goes there even before the peer's list has loaded. */
@@ -373,13 +374,14 @@ export function App() {
   /** The re-read a saved list gets when no check follows it (SAVED_CHECK_MS). */
   let savedCheck: ReturnType<typeof setTimeout> | undefined;
   /** What a read brings back to `land`: its answer, and what it was sent against. */
-  type ListLanding = { answer: SessionListAnswer; revision: number; at: number };
+  type ListLanding = { answer: SessionListAnswer; revision: number; at: number; labels: string | null };
   /** The list's reads, one at a time (lib/list-reads): asked for again while one runs, one more goes after it;
       a finished one always lands; a hung one is sent again. */
   const listReads = new ListReads<ListLanding>({
     read: async (io) => {
       const revision = archiveChanges.revision;
       const at = Date.now();
+      const labels = labelsAsk();
       setListBusy(true);
       setListBytes(0);
       listRows.fetchStarted();
@@ -402,7 +404,7 @@ export function App() {
           ensureHome(),
         ]);
         io.signal.throwIfAborted();
-        return { answer, revision, at };
+        return { answer, revision, at, labels };
       } catch (err) {
         // Failed or aborted: what the feed sent meanwhile still lands on the rows held.
         const moved = listRows.fetchFailed();
@@ -410,7 +412,7 @@ export function App() {
         throw err;
       }
     },
-    land: ({ answer, revision, at }) => {
+    land: ({ answer, revision, at, labels }) => {
       setListBusy(false);
       const value = listHeld();
       if (value && revision !== archiveChanges.revision) {
@@ -436,7 +438,11 @@ export function App() {
         setArchivedLeftOut(null);
         setGlanceLeftOut(null);
       }
-      setListHeld(landList(rows, value, at));
+      // With the rows, in one step: a filter by a label starts on rows that carry it (lib/labels-ask).
+      batch(() => {
+        noteLabelsRead([null], labels);
+        setListHeld(landList(rows, value, at));
+      });
     },
     // Only with no list yet: once one landed, a failed or hung read is tried again quietly (`retrying`).
     fail: (err) => {
@@ -517,6 +523,7 @@ export function App() {
     const revision = archiveChanges.revision;
     try {
       const at = Date.now();
+      const labels = labelsAsk();
       const answer = await fetchMeshSessions();
       // An answer an archive change made stale is dropped whole: the kept lists stay the ones
       // `peersAnswered` describes.
@@ -536,7 +543,11 @@ export function App() {
         // And its projects' (placed or not).
         notePeerProjects(p.id, [...new Set(rows.flatMap((s) => (s.project ? [s.project.projectId] : s.org?.projectId ? [s.org.projectId] : [])))]);
       }
-      setPeerLists(next);
+      batch(() => {
+        // Only of those that sent rows: one that didn't keeps its old ones, read with what was asked then.
+        noteLabelsRead(answer.peers.filter((p) => p.sessions).map((p) => p.id), labels);
+        setPeerLists(next);
+      });
     } catch {
       // Keep the last lists: the peers' own status (GET /api/mesh) says what is down. None of them
       // is current now, so the working count leaves them out.
@@ -735,8 +746,20 @@ export function App() {
   /** The list place (lib/list-place): an extension's people and owner key, asked once per list. With no
       extension naming `list`: no request, no timer, a declaration of null everywhere. */
   const listPlace = createListPlace({ sessions: list, extensions: extensions.data });
-  // The labels the declaration names (lib/labels-ask) changed: the peers' rows are read again at once.
-  onCleanup(onLabelsAsk(() => void loadPeerSessions()));
+  /** The top of the session list (lib/list-top): what extensions put there, and its filter. Inert while none names the place. */
+  const listTop = createListTopDoor({ sessions: list, extensions: extensions.data, listPlace }, () =>
+    Promise.all([import("./lib/list-top-page"), import("./components/ListTop")]).then(([page]) => page.createListTop),
+  );
+  // The labels extensions name for the list (lib/labels-ask) changed: the peers' rows are read again at once, and this computer's when
+  // the ones held were read without one. The feed's own reconnect may find a read it takes for recent enough, sent without it.
+  onCleanup(
+    onLabelsAsk(() => {
+      void loadPeerSessions();
+      if (!labelsMissing()) return;
+      if (listReads.busy && untrack(listHeld)) listReads.replace();
+      else listReads.request();
+    }),
+  );
   const [creating, setCreating] = createSignal(false);
   /** A folder New Session opens set to (a Home project card's New Chat…); cleared when the dialog closes. */
   const [newSessionPrefill, setNewSessionPrefill] = createSignal<string | null>(null);
@@ -1539,6 +1562,7 @@ export function App() {
     // (lib/reply-place): no place makes a request of its own to learn which do.
     <ExtensionsContext.Provider value={extensions.data}>
     <ListPlaceContext.Provider value={listPlace}>
+    <ListTopContext.Provider value={listTop}>
       {/*
         In a workspace the transcripts are the panes': the link points at the focused one, and its
         name and target move together.
@@ -1576,8 +1600,8 @@ export function App() {
       >
         <Sidebar
           unfolded={unfolded()}
-          sessions={sidebarSessions()}
-          loading={listBusy()}
+          sessions={listTop.holding() ? undefined : sidebarSessions()}
+          loading={listBusy() || listTop.holding()}
           slow={listSlow()}
           loadedBytes={listBytes()}
           archivedLeftOut={archivedLeftOut()}
@@ -1918,6 +1942,7 @@ export function App() {
         {(c) => <ChangesKeyDialog path={c.path} cwd={c.cwd} onClose={closeChatChanges} />}
       </Show>
       <GlobalRegions />
+    </ListTopContext.Provider>
     </ListPlaceContext.Provider>
     </ExtensionsContext.Provider>
   );

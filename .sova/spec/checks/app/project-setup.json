@@ -138,5 +138,170 @@
       }
     ],
     "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§app.project-setup/proposal": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "dde61afb70fa6a353a9447ac5d2ff5dc8aa6261e9c3cc6fc15332b2835804531",
+    "wordsSha256": "c6c99a67a41ced085b68bee3fc42b727d99857b888fc9c3e21bed55c07963001",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/index.ts",
+        "state": "present",
+        "sha256": "d6096cd6a71c5e3521cf1e272e6e766d76b6e694e249deb0145a1775c0ac59a6"
+      },
+      {
+        "path": "server/merge-queue/card-port.ts",
+        "state": "present",
+        "sha256": "a3df51655a1c8c6a128b0bcc82a9bbb926b19c32e414db9c2614dc555ab97fc7"
+      },
+      {
+        "path": "server/merge-queue/ingest.ts",
+        "state": "present",
+        "sha256": "f0ae142dc44b8eac6f4e8c36d2fb0f6adb6c5d5de33c18f7cda2ab811c48f477"
+      },
+      {
+        "path": "server/merge-queue/setup-branch.ts",
+        "state": "present",
+        "sha256": "669fb6b61e5bc9d86d50238cf35c475a8a9cb7474d00f5ee409d128a9be5dfdd"
+      },
+      {
+        "path": "server/merge-queue/setup-trial.test.ts",
+        "state": "present",
+        "sha256": "1d8c13517919e3d2410ada1bfd2dcacaca5465b424c1f0833066d71bc7b30f69"
+      },
+      {
+        "path": "server/project-services/observe.ts",
+        "state": "present",
+        "sha256": "618bcb4cee869b88b56c38b5af742c2da0b28cec36d1829baa7f7c6c63dbbabc"
+      },
+      {
+        "path": "server/projects/playbook-review.ts",
+        "state": "present",
+        "sha256": "82bb24ddf87653e26a996dea7ed350bf0bef8ab1e53d262394513772b43ec38f"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "a14b19ee9b195bc6946ae3c5f25aab6077fb41360c40ce40dfebe9489f1a3236"
+      },
+      {
+        "path": "server/projects/runtime.ts",
+        "state": "present",
+        "sha256": "f01fed713cb9cab9116e8ca5e825fb98088751e05fefe69020fee6536623bad0"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "f14f205cffa6dd80680700a3a3acc882660ddb0517980374fe01080a975ecf5c"
+      },
+      {
+        "path": "server/projects/setup-lifecycle.test.ts",
+        "state": "present",
+        "sha256": "a5f571a12ed22ceb01fc1acae1aa34f35279e3f7986ecac85325c9982c560e19"
+      },
+      {
+        "path": "shared/merge-queue-setup-map.ts",
+        "state": "present",
+        "sha256": "4c371ce00631eaad3b8ce9ca842c5bfdb11fad5a01f828cca0a72b342945b4aa"
+      },
+      {
+        "path": "shared/playbook-review.ts",
+        "state": "present",
+        "sha256": "1ff67faf997bf2b7efb15019bf39aa3808cc4c66176ae335a1745e99cd45485a"
+      },
+      {
+        "path": "shared/project-runtime.ts",
+        "state": "present",
+        "sha256": "80e2628efb38434891a37196fb930dbb8e53b88405371c6c4177008d929aa38e"
+      },
+      {
+        "path": "shared/setup-chat.ts",
+        "state": "present",
+        "sha256": "68b8067bd0c10f55d3cec0b7b31e75c8b7ca5398dc086a42cc7ca9827e20f175"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/PlaybookReview.tsx",
+        "state": "present",
+        "sha256": "b7e047c35c2357507ae7ada36d6d8b9c96137597d4396921f8eadd533a7305d6"
+      },
+      {
+        "path": "src/components/ProjectDeployPanel.tsx",
+        "state": "present",
+        "sha256": "d5dae668420b9326f791a05a1b4511236e5ad71867464899233e3e4c9e7fe22a"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/ReleaseSetupSteps.tsx",
+        "state": "present",
+        "sha256": "3e780fa3a83e18b8d9095b3ea5986b6cfff4a60df0177c13bbb1ef51e6f7f143"
+      },
+      {
+        "path": "src/components/ReleasesTab.tsx",
+        "state": "present",
+        "sha256": "614c57fcc237008cb157ef3dcb25107596e9262021f27a99acf307ceaa47aaf5"
+      },
+      {
+        "path": "src/components/SetupChat.tsx",
+        "state": "present",
+        "sha256": "500ff8466eae38d61570fb0a0ff39bb3849941716d4b519635de033f75b39102"
+      },
+      {
+        "path": "src/components/pipeline/PipelineProposal.tsx",
+        "state": "present",
+        "sha256": "a5948568f23cfa2315fbc15109a4b4da62ee956e3cce57c74161e04f5c66820b"
+      },
+      {
+        "path": "src/components/pipeline/SetupOverviewLink.tsx",
+        "state": "present",
+        "sha256": "1718ed335fc1e2abb05fdd3db92c7a74fa34d8e3b3c91cc902a4af6b19cf7cd3"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      },
+      {
+        "path": "src/lib/project-software.ts",
+        "state": "present",
+        "sha256": "b727110ec0e9de3444f6dae990a47b2c39b59c1d9275759aafe005351abe98b5"
+      },
+      {
+        "path": "src/lib/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "9aa4ac94e58eedc57ebcb116068b619c440e24ffe362521dcd4e78e3cf8fc79e"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320"
+      },
+      {
+        "path": "system-playbooks/project-setup/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "4a0560f2611807efb2c0d9b9032514687959149362cb78029f786fdfe734ebd4"
+      },
+      {
+        "path": "system-playbooks/project-setup/references/definition.md",
+        "state": "present",
+        "sha256": "e2fe9627615ceb3b77090fcaa3c8f36c36121cb08b6686c74c350ef268f61f73"
+      },
+      {
+        "path": "system-playbooks/project-setup/scripts/project-setup.mjs",
+        "state": "present",
+        "sha256": "0a2c8b52e88555d67ba2ec54aae056474d8eed98d042d4ac19af8839233b6180"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Only the list of files changed: the component that draws the proposed release steps was moved out of src/components/ReleasesTab.tsx into a file of its own, which src/components/SetupChat.tsx draws. Read: the moved lines are the same. The rest of the promise wasn't checked here."
   }
 }

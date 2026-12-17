@@ -41,7 +41,7 @@ const { forgetReservationsForTest, parseReservations, readReservations, reservat
 const { loginOptions, reservedLoginRefusal } = await import("./claude-login-known");
 const { classifyRequest } = await import("./mesh/access");
 const { chatClaudeLogin } = await import("./claude-login-state");
-const { arrive, callOff, giveBack, release } = await import("./claude-handover");
+const { arrive, callOff, giveBack, mountClaudeHandover, readHandedOver, release } = await import("./claude-handover");
 const { dropLoginReservation, RESERVATIONS_ROUTE: R } = await import("./login-reservations");
 
 // One extension, `builder`, by its key (it is installed nowhere: only its key is known, as a key sync would).
@@ -291,6 +291,60 @@ test("guards: a reserved login is no project's or organization's; routes check w
   assert.equal((await logins.acquire(undefined, whileOff)).id, C);
   assert.equal((await call("PUT", R, { on: true })).body.on, true);
   assert.equal((await logins.acquire(undefined, whileOff)).id, A);
+});
+
+test("512 groups: one more is refused by either write; a full record, every name as long as it may be, still starts a chat that keeps its rules", async () => {
+  const good = readFileSync(record, "utf8");
+  const pad = (tag: string, i: number) => `${tag}${i}`.padEnd(64, "x");
+  const group = (i: number) => ({ id: pad("g", i), label: "\u754c".repeat(80), callers: [`peer:lan:full${i}`] });
+  const loginOf = (i: number) => `l-${(0xf000 + i).toString(16).padStart(8, "0")}`;
+  const groups = Array.from({ length: 512 }, (_, i) => group(i));
+  try {
+    assert.deepEqual([(await call("PUT", R, { on: true, groups: [...groups, { ...group(512), callers: [] }] })).body.error], ["Expected at most 512 groups"]);
+    const full = await call("PUT", R, { on: true, groups });
+    assert.deepEqual([full.status, full.body.groups.length], [200, 512]);
+    const more = await call("PUT", `${R}/groups/more`, { label: "More", callers: [] });
+    assert.deepEqual([more.status, more.body.error], [400, "At most 512 groups"]);
+    // A login for each, and C for the last one's. The longest texts too.
+    const claude = Object.fromEntries([...groups.map((g, i) => [loginOf(i), g.id]), [C, groups[511]!.id]]);
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), texts: Object.fromEntries(Object.keys(DEFAULT_TEXTS).map((k) => [k, "\u754c".repeat(200)])), reserved: { claude } }));
+    const chat = await start({ peer: "full511" });
+    const env = Object.entries(loginContextEnv(cwd, chat)).map(([k, v]) => `${k}=${v}`).join("");
+    assert.ok(Buffer.byteLength(env) < 128 * 1024, `one variable holds 128 KB: ${Buffer.byteLength(env)}`);
+    // The file unreadable and this process fresh: it goes by that copy alone.
+    const chats = [handed(chat), handed(await start({ peer: "full0" })), handed(await start({ peer: "nobody" })), handed(await start())];
+    const may = () => chats.map((ctx) => [logins.walk(undefined, ctx), ...[A, C, loginOf(7)].map((id) => logins.reservationBlock(id, ctx) === undefined)]);
+    const byTheFile = may();
+    assert.deepEqual(byTheFile.map(([walk]) => walk), [[C], [], [], [A, B, "default"]]);
+    writeFileSync(record, "{ not json");
+    forgetReservationsForTest();
+    assert.deepEqual(may(), byTheFile, "the other groups left out change no chat's logins");
+  } finally {
+    writeFileSync(record, good);
+    forgetReservationsForTest();
+  }
+});
+
+test("a refusal names the login's group, or says it was removed; a chat on its handed copy, given only its own group, says another group", async () => {
+  const good = readFileSync(record, "utf8");
+  const gx = { id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] };
+  const gy = { id: "gy", label: "Computer Y", callers: ["peer:lan:piny"] };
+  const set = (groups: unknown[]) => writeFileSync(record, JSON.stringify({ version: 1, on: true, groups, reserved: { claude: { [A]: "gx", [B]: "gy" } } }));
+  try {
+    set([gx, gy]);
+    const x = handed(await start({ peer: "pinx" }));
+    const said = () => [B, C].map((id) => logins.reservationBlock(id, x));
+    const own = "This session runs only on logins reserved for Computer X.";
+    assert.deepEqual(said(), ["That Claude login is reserved for Computer Y.", own]);
+    set([gx]);
+    assert.deepEqual(said(), ["That Claude login is reserved for a group that was removed.", own]);
+    writeFileSync(record, "{ not json");
+    forgetReservationsForTest();
+    assert.deepEqual(said(), ["That Claude login is reserved for another group.", own]);
+  } finally {
+    writeFileSync(record, good);
+    forgetReservationsForTest();
+  }
 });
 
 test("linked computers in no group: refused, or let use the logins nobody reserved; listed ones and reserved logins are the same either way", async () => {
@@ -851,6 +905,32 @@ test("a take-back given up or abandoned before its files went out leaves the log
     assert.deepEqual(release(X1, { id: D }), { ok: true });
   } finally {
     Date.now = realNow;
+  }
+});
+
+test("back here with its release owed: a \"not-handed\" from the Sova it went to clears the note; from another computer under its old peer id, it stays owed", async () => {
+  const { Hono } = await import("hono");
+  const file = join(agentDir, "sova", "claude-handed-over.json");
+  // The one linked computer, `desk`, is node n-desk and holds nothing given back to this one.
+  const asks = new Hono();
+  mountClaudeHandover(asks, {
+    peers: () => [{ id: "desk", label: "Desk", nodeId: "n-desk", dnsName: "desk.example" }],
+    peerFetch: async () => Response.json({ code: "not-handed", error: "That Claude login wasn't given back to this computer." }, { status: 409 }),
+    mayShareWith: () => false,
+    requestPeer: () => null,
+  });
+  const note = { id: C, peer: "desk", peerLabel: "Studio", at: 1, group: "g" };
+  const ask = async (peerNode?: string) => {
+    writeFileSync(file, JSON.stringify({ version: 1, logins: { [C]: { ...note, ...(peerNode ? { peerNode } : {}) } } }));
+    const r = await asks.request(`/api/claude/accounts/${C}/take-back`, { method: "POST" });
+    return [await r.json(), readHandedOver()[C]];
+  };
+  try {
+    assert.deepEqual(await ask("n-studio"), [{ ok: true, releasePending: true }, { ...note, peerNode: "n-studio", releasePending: true }]);
+    assert.deepEqual(await ask("n-desk"), [{ ok: true }, undefined]);
+    assert.deepEqual(await ask(), [{ ok: true }, undefined], "a note that doesn't say which computer");
+  } finally {
+    rmSync(file, { force: true });
   }
 });
 

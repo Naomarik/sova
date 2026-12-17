@@ -14,7 +14,7 @@ import { clearHealthOf, contractWords, extensionsFile, listedExtension, listedEx
 import { chatsDirForExtensions, removeExtensionFolders } from "./extension-chats";
 import { extensionDataDir, freePort, ProgramNotFound, programStatus, programUnits, startProgram, stopProgram } from "./extension-program";
 import { releaseViewWaiters } from "./card-views";
-import { cardOwnersChanged, closeCardsOfExtension, setCardsTrusted } from "./transcript-cards";
+import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
 
 export class LoaderRefusal extends Error {
@@ -358,6 +358,7 @@ async function forget(id: string, deleteData = false): Promise<void> {
   absent.delete(id);
   if (!real) return;
   setCardsTrusted(`ext:${id}`, false);
+  setCardsTrusted(drawingOwner(id), false);
   closeCardsOfExtension(id);
   if (deleteData) {
     rmSync(extensionDataDir(id), { recursive: true, force: true });

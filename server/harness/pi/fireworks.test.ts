@@ -3,7 +3,7 @@
 // /hand-written, /refused-in-chat, /refresh. What only separate processes can show is in checker's integration files.
 import { dropScratchAgentDir, scratchAgentDir } from "../../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import { createFireworksStub, type FireworksStub, model, replyText, router } from "../../fireworks-stub.test.helper";
@@ -30,17 +30,22 @@ const modelsJson = (fireworks: object) => writeFileSync(file("models.json"), `{ 
 
 let stub: FireworksStub;
 beforeEach(() => {
-  for (const f of ["auth.json", "models.json", "sova/fireworks-models.json"]) rmSync(file(f), { force: true });
+  for (const f of ["auth.json", "models.json", "models.link", "pi-config-models.json", "pi-config-models.json.2", "sova/fireworks-models.json"]) rmSync(file(f), { force: true });
   stub = createFireworksStub();
   globalThis.fetch = stub.fetch;
 });
 
-/** One process: its runtime and provider, and the server's check beside it. */
-async function start(t: { after(fn: () => void): void }) {
+const until = async (what: string, so: () => boolean | Promise<boolean>) => {
+  for (const end = Date.now() + 5_000; !(await so()); await new Promise((r) => setTimeout(r, 10))) assert.ok(Date.now() < end, `timed out waiting for ${what}`);
+};
+
+/** One process: its runtime and provider, and the server's check beside it. `serves`: it checks by itself, as the
+    server does, when it sees a key change. */
+async function start(t: { after(fn: () => void): void }, serves = false) {
   const runtime = await ModelRuntime.create();
-  const fw = (await installFireworks(runtime))!;
+  const fw = (await installFireworks(runtime, { watchMs: 20, ...(serves ? { onKeyChange: () => void checker.keyChanged() } : {}) }))!;
   t.after(() => fw.stop());
-  const checker = createFireworksChecker({ installed: async () => fw, enabled: true, request: (u, i) => stub.fetch(u, i) });
+  const checker: ReturnType<typeof createFireworksChecker> = createFireworksChecker({ installed: async () => fw, enabled: true, request: (u, i) => stub.fetch(u, i) });
   const offered = async () => (await runtime.getAvailable()).filter((m) => m.provider === "fireworks").map((m) => m.id);
   const open = async (manager: ReturnType<typeof SessionManager.inMemory>, on?: string | Awaited<ReturnType<typeof fw.hold>>) => {
     const opened = await createAgentSession({ cwd: scratchAgentDir, agentDir: scratchAgentDir, modelRuntime: runtime, sessionManager: manager, settingsManager: SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } } as never), noTools: "all", ...(on ? { model: (typeof on === "string" ? runtime.getModel("fireworks", on) : on) as never } : {}) });
@@ -291,6 +296,88 @@ describe("models.json", () => {
     assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, "with no model of its API left in the list");
     assert.ok(!p.runtime.getAvailableSnapshot().some((m) => m.provider === "fireworks"), "though pi has that model in its own list then");
     assert.deepEqual(stub.strays, []);
+  });
+
+  /** The ways the file changes: rewritten, replaced by an editor, its link pointed elsewhere. */
+  const real = file("pi-config-models.json");
+  const write: Record<string, (json: object) => void> = {
+    rewritten: (json) => writeFileSync(real, JSON.stringify({ providers: { fireworks: json } })),
+    replaced: (json) => {
+      writeFileSync(`${real}.new`, JSON.stringify({ providers: { fireworks: json } }));
+      renameSync(`${real}.new`, real);
+    },
+    relinked: (json) => {
+      writeFileSync(`${real}.2`, JSON.stringify({ providers: { fireworks: json } }));
+      symlinkSync(`${real}.2`, file("models.link"));
+      renameSync(file("models.link"), file("models.json"));
+    },
+  };
+
+  test("a key changed there, when it is the one in use, is checked by itself; an open chat drops the old list and key at once", async (t) => {
+    write.rewritten!({ apiKey: stub.account("first") });
+    symlinkSync(real, file("models.json"));
+    const server = await start(t, true);
+    await server.checker.checkNow();
+    const chat = await start(t);
+    const session = await chat.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+    assert.equal((await say(session)).text, replyText(FLASH, "standard", "first"));
+    for (const how of Object.keys(write)) {
+      const key = stub.account(how);
+      const hold = stub.hold({ call: "check", key: how });
+      write[how]!({ apiKey: key });
+      assert.deepEqual(chat.runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks"), [], `${how}: nothing offered before its check`);
+      const sent = chats().length;
+      assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, how);
+      assert.equal(chats().length, sent, `${how}: not sent with the old key either`);
+      await hold.waiting();
+      hold.release();
+      await until(`${how}: the new key's list`, () => readFireworksFile()?.fp === keyFingerprint(key) && !server.checker.checking());
+      assert.ok((await chat.offered()).includes(FLASH), how);
+      assert.equal((await say(session)).text, replyText(FLASH, "standard", how));
+    }
+  });
+
+  test("an edit that leaves the key in use alone checks nothing, and its hand-written models take effect", async (t) => {
+    for (const where of ["models.json", "auth.json"]) {
+      const key = stub.account("a");
+      rmSync(file("models.json"), { force: true });
+      save(where === "auth.json" ? key : null);
+      // With a key in auth.json the one here isn't in use, so it may change too.
+      const rest = (n: number) => ({ apiKey: where === "auth.json" ? stub.account(`unused-${n}`) : key });
+      write.rewritten!({ ...rest(0), models: [{ id: "mine/one", name: "One" }] });
+      symlinkSync(real, file("models.json"));
+      const server = await start(t, true), chat = await start(t);
+      await server.checker.checkNow();
+      const asked = stub.requests.length;
+      for (const [n, how] of Object.keys(write).entries()) {
+        write[how]!({ ...rest(n + 1), models: [{ id: "mine/one", name: how }, { id: `mine/${how}` }] });
+        for (const p of [server, chat]) {
+          const named = async () => (await p.runtime.getAvailable()).filter((m) => m.id.startsWith("mine/")).map((m) => `${m.id} ${m.name}`);
+          await until(`${where}, ${how}: the entries`, async () => (await named()).join() === `mine/one ${how},mine/${how} mine/${how}`);
+          assert.ok((await p.offered()).includes(FLASH), "beside the checked ones");
+        }
+      }
+      assert.deepEqual([server.checker.checking(), stub.requests.length], [false, asked], where);
+    }
+  });
+
+  test("caught half-written, it is read as it last was, not as gone", async (t) => {
+    const key = stub.account("a");
+    write.rewritten!({ apiKey: key, models: [{ id: "mine/one" }] });
+    symlinkSync(real, file("models.json"));
+    const server = await start(t, true);
+    await server.checker.checkNow();
+    const before = await server.offered(), asked = stub.requests.length;
+    const whole = readFileSync(real, "utf8");
+    for (const part of ["", whole.slice(0, 40)]) {
+      writeFileSync(real, part);
+      await server.fw.sync(); // as any change beside it sets off: pi must not load what can't be read
+      await new Promise((r) => setTimeout(r, 100)); // longer than the watch takes to see this write
+      assert.deepEqual([await server.fw.key(), await server.offered(), stub.requests.length], [key, before, asked]);
+    }
+    writeFileSync(real, whole);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual([await server.offered(), stub.requests.length], [before, asked]);
   });
 
   test("it is read as pi reads it: line comments and trailing commas, but nothing inside a string", () => {

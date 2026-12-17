@@ -176,13 +176,23 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
       assert.ok(stub.requests.some((r) => r.key !== "none"), "keys were sent: the line above could have failed");
       assert.ok(!s.log().includes(FAKE_KEY_PREFIX), "a key in the server's log");
       const found: string[] = [];
+      // The server is still running: a file listed a moment ago (a lock, a write's temp file) may be gone by
+      // the time it is read. Only a file that no longer exists is skipped; every other failure still fails.
+      const gone = <T>(read: () => T, none: T): T => {
+        try {
+          return read();
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code === "ENOENT") return none;
+          throw err;
+        }
+      };
       const walk = (dir: string) => {
-        for (const e of readdirSync(dir, { withFileTypes: true })) {
+        for (const e of gone(() => readdirSync(dir, { withFileTypes: true }), [])) {
           const file = join(dir, e.name);
           // The tests' process driver records the environment each chat started with, an exported key included.
           if (opts.env?.FIREWORKS_API_KEY && file === join(s.agentDir, "sova", "chats", "procs")) continue;
           if (e.isDirectory()) walk(file);
-          else if (e.isFile() && file !== authFile() && !written.includes(file) && readFileSync(file).includes(FAKE_KEY_PREFIX)) found.push(file.slice(s.scratch.length + 1));
+          else if (e.isFile() && file !== authFile() && !written.includes(file) && gone(() => readFileSync(file).includes(FAKE_KEY_PREFIX), false)) found.push(file.slice(s.scratch.length + 1));
         }
       };
       walk(s.scratch);

@@ -352,12 +352,20 @@ sheet_ask() {
 	printf '\0338%s' "$reset"
 	phase=work
 }
-# sudo asks in its own words under the sheet. However many lines it says (a lecture, a retry), the screen may have
-# scrolled: the next sheet is drawn anew below them, never over where the old one was.
+# sudo asks in its own words. Right after the yes, nothing has scrolled and the cursor rests under the question's
+# sheet: that sheet is cleared and sudo asks where it stood. Without one (--yes, a resized window), the sheet says it
+# asks and sudo asks under it. However many lines sudo says (a lecture, a retry), the screen may have scrolled: the
+# next sheet is drawn anew below them, never over where the old one was.
 sheet_password() {
+	local r=$rows c=$cols
 	[ "$look" = sheet ] || return 0
-	stub_work 'Asking for your administrator password'
-	draw_now
+	if $drawn && measure && [ "$r:$c" = "$rows:$cols" ]; then
+		printf '\033[%dA\r\033[J' "${#was[@]}"
+	else
+		rows=$r cols=$c       # so draw sees a resize
+		stub_work 'Asking for your administrator password'
+		draw_now
+	fi
 	printf '%s\033[?25h' "$reset"
 }
 after_password() { [ "$look" = sheet ] || return 0; drawn=false; keys_off; }

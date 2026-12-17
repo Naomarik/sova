@@ -237,11 +237,12 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
   const holds = new Set<{ match: Partial<StubRequest>; count: number; freed: Promise<void>; changed: () => void }>();
   const listeners = new Set<() => void>();
 
+  const byId = (id: string): StubModel | undefined => new Map(models.map((x) => [x.id, x])).get(id);
   const verdict = (a: StubAccount, id: string, host: Host): Verdict => {
     const own = a.verdicts?.[id] ?? a.verdicts?.["*"];
     const set = typeof own === "object" ? own[host] : own;
     if (set) return set;
-    const found = models.find((x) => x.id === id);
+    const found = byId(id);
     if (!found || found.gone || found.mode === "embedding" || found.mode === "reranker") return "missing";
     if (found.mode === "nexus") return "plan";
     if (host === "us") return found.geo === "global" ? "region" : "usable";
@@ -275,7 +276,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
       id: x.base, object: "model", serverless_mode: x.mode, inference_geo: x.geo === "us" ? "us" : "global",
       ...(x.id !== x.base ? { usage_identifier: x.id } : {}),
       ...(x.dev?.cost ? { pricing: [{ sku: "LLM input tokens (cached)", amount: String(x.dev.cost.cache_read ?? 0), unit: "1M tokens" }, { sku: "LLM input tokens (uncached)", amount: String(x.dev.cost.input), unit: "1M tokens" }, { sku: "LLM output tokens", amount: String(x.dev.cost.output), unit: "1M tokens" }] } : {}),
-      display_name: (models.find((b) => b.id === x.base) ?? x).name, description: "", context_length: x.context, input_modalities: x.images ? ["text", "image"] : ["text"], output_modalities: ["text"], created: 1,
+      display_name: (byId(x.base) ?? x).name, description: "", context_length: x.context, input_modalities: x.images ? ["text", "image"] : ["text"], output_modalities: ["text"], created: 1,
       ...over,
     });
     if (!a.us) return listed.map((x) => row(x));
@@ -327,7 +328,8 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
     // models.dev is public: a key sent there has left Fireworks.
     if (isDev && carriesKey(req, raw)) strays.push({ host: url.host, path: url.pathname, carriesKey: true, ...(pid ? { pid } : {}) });
     const host: Host = url.host === US_HOST ? "us" : "standard";
-    const who = key ? accounts.get(key) : undefined;
+    // Looked up again after a hold: the account may have changed while the request waited.
+    const account = () => (key ? accounts.get(key) : undefined);
     let body: { model?: string; messages?: unknown[]; stream?: boolean; max_tokens?: number } = {};
     try {
       body = raw ? JSON.parse(raw) : {};
@@ -342,7 +344,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
       : path === "/v1/accounts/fireworks/models" ? "list-account"
       : chatting ? (body.messages?.length ? "chat" : "check")
       : "other";
-    const entry: StubRequest = { call, host: isDev ? "models.dev" : host, method: req.method, path, key: who?.label ?? (key ? "unknown" : "none"), status: 0, ...(body.model ? { model: body.model } : {}), ...(body.max_tokens !== undefined ? { maxTokens: body.max_tokens } : {}), ...(pid ? { pid } : {}) };
+    const entry: StubRequest = { call, host: isDev ? "models.dev" : host, method: req.method, path, key: account()?.label ?? (key ? "unknown" : "none"), status: 0, ...(body.model ? { model: body.model } : {}), ...(body.max_tokens !== undefined ? { maxTokens: body.max_tokens } : {}), ...(pid ? { pid } : {}) };
     requests.push(entry);
     for (const fn of [...listeners]) fn();
     const held = [...holds].filter((h) => Object.entries(h.match).every(([k, v]) => entry[k as keyof StubRequest] === v));
@@ -355,6 +357,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
     const reply = await (async (): Promise<Response> => {
       if (isDev) return path !== "/api.json" ? json({ status: 404, body: {} }) : inState(self.modelsDev === "partial" ? "ok" : self.modelsDev, req.signal, () => ({ status: 200, body: devList() }));
       const shaped = (b: Body) => json(path.endsWith("/messages") ? onMessages(b) : b);
+      const who = account();
       if (!key) return shaped(FIREWORKS_ANSWERS.noKey());
       if (!who || who.account.revoked) return shaped(FIREWORKS_ANSWERS.badKey());
       const a = who.account;
@@ -369,7 +372,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
       if (v !== "usable" && v !== "runs") return shaped(refusal(v, id, host));
       if (call === "check" && v === "usable") return shaped(FIREWORKS_ANSWERS.usable(id));
       // A streamed reply names the base model on both paths; on /messages one that isn't streamed names the id asked for.
-      const base = models.find((x) => x.id === id)?.base ?? id;
+      const base = byId(id)?.base ?? id;
       const onPath = path.endsWith("/messages");
       return (onPath ? messages : completions)(onPath && !body.stream ? id : base, replyText(id, host, who.label), body.stream === true);
     })();

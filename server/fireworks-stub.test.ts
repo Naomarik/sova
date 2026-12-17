@@ -61,7 +61,7 @@ test("a list is paged, or refused, or never comes; a key nobody registered gets 
   for (const path of ["/v1/serverless/models", "/inference/v1/models", "/v1/accounts/fireworks/models"]) assert.equal((await get(path, "fw-stub-nobody")).status, 401);
 });
 
-test("a held request waits until it is released", async () => {
+test("a held request waits until it is released, and is answered by the account as it is then", async () => {
   const stub = createFireworksStub();
   const key = stub.account("a");
   const hold = stub.hold({ call: "check", key: "a" });
@@ -70,8 +70,9 @@ test("a held request waits until it is released", async () => {
   await hold.waiting();
   await new Promise((r) => setImmediate(r));
   assert.equal(done, false);
+  stub.account("a", { revoked: true });
   hold.release();
-  assert.equal((await asked).status, 400);
+  assert.equal((await asked).status, 401);
 });
 
 test("any other host is refused and recorded, saying whether a key went with it; so is a key to models.dev", async () => {

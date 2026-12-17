@@ -168,8 +168,8 @@ export async function installFireworks(runtime: Runtime, o: {
     const key = now.raw.includes("$") ? expanded.get(now.raw) : now.raw;
     return { fp: key ? keyFingerprint(key) : null, any: true };
   };
-  /** The entries of models.json as pi last loaded them, which it may go on laying over the list after an edit. */
-  let laid: HandWritten["models"] = new Map();
+  /** What models.json said as pi last loaded it, which it may go on laying over the list after an edit. */
+  let laid: Pick<HandWritten, "models" | "any"> = { models: new Map(), any: false };
   const held = new Set<string>();
   const sessions = new Set<WeakRef<{ readonly model?: { provider: string; id: string } | undefined }>>();
 
@@ -203,11 +203,11 @@ export async function installFireworks(runtime: Runtime, o: {
     if (file && fp && file.fp === fp) for (const m of file.models) if (m.state === "usable" && !m.twin && !hand.has(m.id)) out.set(m.id, toPi(m.id, m.meta, "offered"));
     // pi sends a request on through its own clients, at no address, when models.json says anything about the provider
     // and no model listed is of the request's API: only then is a chat's unoffered model listed too, to be filtered out.
-    if (handWritten().any) for (const id of inUse()) if (!out.has(id) && !hand.has(id)) out.set(id, heldModel(id));
+    if (laid.any || handWritten().any) for (const id of inUse()) if (!out.has(id) && !hand.has(id)) out.set(id, heldModel(id));
     // pi fills an entry's missing `api` and `baseUrl` from the list below it, and drops every entry when there is
     // nothing to fill them from: each gets what pi's own list would have given it.
     const own = base.getModels();
-    for (const [id, api] of new Map([...laid, ...hand])) {
+    for (const [id, api] of new Map([...laid.models, ...hand])) {
       const from = own.find((m) => m.id === id) ?? (api ? own.find((m) => m.api === api) : undefined) ?? own.find((m) => m.api === "openai-completions") ?? own[0];
       if (from) out.set(id, { ...from, id, [OURS]: "standin" } as unknown as PiModel);
     }
@@ -337,11 +337,12 @@ export async function installFireworks(runtime: Runtime, o: {
   const refresh = async () => {
     // pi would load a half-written models.json as empty. The rest of that write is a change, and brings us back here.
     if (!handWrittenWhole()) return;
-    const { models: before, apiKey } = handWritten();
-    laid = new Map([...laid, ...before]);
+    const before = handWritten();
+    laid = { models: new Map([...laid.models, ...before.models]), any: laid.any || before.any };
     await runtime.refresh({ allowNetwork: false, providers: [FIREWORKS_PROVIDER] });
-    loadedKey = apiKey;
-    laid = new Map([...before, ...handWritten().models]);
+    loadedKey = before.apiKey;
+    const now = handWritten();
+    laid = { models: new Map([...before.models, ...now.models]), any: before.any || now.any };
   };
   let chain: Promise<unknown> = Promise.resolve();
   const sync = (): Promise<void> => {

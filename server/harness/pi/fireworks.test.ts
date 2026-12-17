@@ -340,6 +340,35 @@ describe("models.json", () => {
     }
   });
 
+  test("the provider taken out there while its key is in use: a chat's next message is Sova's to refuse, not sent by pi's own client", async (t) => {
+    t.after(() => delete process.env.FIREWORKS_API_KEY);
+    process.env.FIREWORKS_API_KEY = stub.account("env");
+    for (const how of Object.keys(write)) {
+      rmSync(file("models.json"), { force: true });
+      write.rewritten!({ apiKey: stub.account("there") });
+      symlinkSync(real, file("models.json"));
+      const p = await start(t, true);
+      await p.checker.checkNow();
+      const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+      assert.equal((await say(session)).text, replyText(FLASH, "standard", "there"));
+      const sent = chats().length;
+      const hold = stub.hold({ call: "check", key: "env" });
+      if (how === "rewritten") writeFileSync(real, "{}");
+      else if (how === "replaced") (writeFileSync(`${real}.new`, "{}"), renameSync(`${real}.new`, real));
+      else rmSync(file("models.json"));
+      // Before pi has loaded the file again, while it does, and after.
+      for (let n = 0; n < 4; n++) assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, `${how}, message ${n + 1}`);
+      await hold.waiting();
+      assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, how);
+      assert.deepEqual([chats().length, stub.strays], [sent, []], how);
+      assert.ok(!p.runtime.getAvailableSnapshot().some((m) => m.provider === "fireworks"), "nor is the chat's model offered");
+      hold.release();
+      await until("the environment's key to be checked", () => readFireworksFile()?.fp === keyFingerprint("fw-stub-env") && !p.checker.checking());
+      assert.equal((await say(session)).text, replyText(FLASH, "standard", "env"), how);
+      p.fw.stop();
+    }
+  });
+
   test("a key named by a variable there is never taken for the one the name before it stood for", async (t) => {
     const names = ["FW_TEST_OLD", "FW_TEST_NEW"];
     t.after(() => names.forEach((n) => delete process.env[n]));

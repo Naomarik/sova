@@ -87,7 +87,7 @@ curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/instal
 |---|---|
 | `--yes` | Yes to everything recommended: the programs Sova needs, the everyday helpers, Claude Code, the login service (where there is one), starting and opening Sova. |
 | `--no-input` | Asks nothing, even at a terminal. |
-| `--system-packages` / `--no-system-packages` | Adds the programs Sova needs (and the helpers, unless `--extras none`) with your administrator password / never. |
+| `--system-packages` / `--no-system-packages` | Adds the programs Sova needs with your administrator password / never (the helpers: `--extras`). |
 | `--extras everyday` / `--extras none` | Adds the everyday helpers / never. |
 | `--claude` / `--no-claude` | Installs Claude Code with Anthropic's installer / never. |
 | `--service` / `--no-service` | Installs the login service / doesn't, without asking. |

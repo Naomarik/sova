@@ -256,8 +256,16 @@ function parseBtwThinkingArgs(args: string):
   return { action: "set", thinkingLevel: trimmed as SessionThinkingLevel };
 }
 
-function formatModelRef(model: Pick<SessionModel, "provider" | "id" | "api">): string {
-  return `${model.provider}/${model.id} (${model.api})`;
+/**
+ * What a notice calls a model: its ref. A Fireworks ref is a path no one reads, so that one goes by the name pi holds
+ * for it, when pi holds one (a model without a name may carry its id as one).
+ */
+function shownModel(model: Pick<SessionModel, "provider" | "id" | "name">): string {
+  return model.provider === "fireworks" && model.name && model.name !== model.id ? model.name : `${model.provider}/${model.id}`;
+}
+
+function formatModelRef(model: Pick<SessionModel, "provider" | "id" | "name" | "api">): string {
+  return `${shownModel(model)} (${model.api})`;
 }
 
 function buildBtwSeedState(
@@ -2116,7 +2124,7 @@ export function registerBtw(pi: ExtensionAPI, deps: BtwDeps = {}) {
 
     const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
     if (!auth.ok || !auth.apiKey) {
-      const message = auth.ok ? `No credentials available for ${model.provider}/${model.id}.` : auth.error;
+      const message = auth.ok ? `No credentials available for ${shownModel(model)}.` : auth.error;
       setOverlayStatus(message, ctx);
       notify(ctx, message, "error");
       await ensureOverlay(ctx);
@@ -2307,7 +2315,7 @@ export function registerBtw(pi: ExtensionAPI, deps: BtwDeps = {}) {
 
     const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
     if (!auth.ok || !auth.apiKey) {
-      throw new Error(auth.ok ? `No credentials available for ${model.provider}/${model.id}.` : auth.error);
+      throw new Error(auth.ok ? `No credentials available for ${shownModel(model)}.` : auth.error);
     }
 
     const chat = await startBtwChat(ctx, "summarize", model, "off", [], BTW_SUMMARIZE_SYSTEM_PROMPT, []);

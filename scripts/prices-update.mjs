@@ -60,7 +60,7 @@ try {
 try {
   const pkg = realpathSync(join(ROOT, "node_modules", "@earendil-works", "pi-coding-agent"));
   const { MODELS } = await import(join(dirname(pkg), "pi-ai", "dist", "models.generated.js"));
-  for (const p of ["anthropic", "openai-codex", "zai", "deepseek"]) for (const id of Object.keys(MODELS[p] ?? {})) known.add(`${p}/${id}`);
+  for (const p of ["anthropic", "openai-codex", "zai", "deepseek", "fireworks"]) for (const id of Object.keys(MODELS[p] ?? {})) known.add(`${p}/${id}`);
 } catch (err) {
   console.warn(`(pi-ai registry not read: ${err.message})`);
 }

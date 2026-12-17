@@ -1,5 +1,6 @@
 import { appendFileSync, createReadStream, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { namedModel } from "../shared/fireworks";
 import type { HEntry } from "../shared/harness";
 import { isLinkMessage } from "../shared/link-message";
 import { isTopicBatch } from "../shared/topic-message";
@@ -308,7 +309,7 @@ export async function titleFromChain(settings: Pick<SessionTitleSettings, "prima
   let tried = 0;
   let backoffs = 0;
   for (const choice of slots) {
-    const label = `${choice.backend === "pi" ? "pi" : "Claude Code"} · ${choice.model}`;
+    const label = `${choice.backend === "pi" ? "pi" : "Claude Code"} · ${namedModel(choice.model)}`;
     const problem = await deps.problem?.(choice);
     if (problem) {
       why.push(`${label}: ${problem}`);

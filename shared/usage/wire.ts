@@ -50,7 +50,7 @@ export interface UsagePricing {
   status: "priced" | "free" | "unpriced" | "mixed";
   /** models.dev key (`anthropic/claude-opus-5-5`) of the newest priced call. */
   priceKey?: string;
-  /** models.dev's name, when it has one. */
+  /** models.dev's name, when it has one; a Fireworks version's by shared/fireworks.ts. */
   name?: string;
   /** Why free (`local`, `synthetic`) or unpriced (a sentence). */
   why?: string;

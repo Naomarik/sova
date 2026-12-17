@@ -1,7 +1,11 @@
 // Run: npx tsx --test server/models.test.ts
+import { dropScratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { after, test } from "node:test";
+import { writeFireworksFile } from "./fireworks/list-file";
 import { contextWindow, isOffered, supportedThinkingLevels, toModelInfo } from "./models";
+
+after(() => dropScratchAgentDir());
 
 test("non-reasoning models support only off", () => {
   assert.deepEqual(supportedThinkingLevels({ reasoning: false }), ["off"]);
@@ -86,6 +90,22 @@ test("a provider that reuses Google's sign-in is never listed; Antigravity's own
     assert.equal(isOffered({ provider: "antigravity-cli", id: "gemini-4-neon" }, () => on), on, `antigravity-cli, switch ${on}`);
     assert.equal(isOffered({ provider: "google", id: "gemini-2.5-pro" }, () => on), true, "an API-key provider is the user's own");
   }
+});
+
+test("a Fireworks model carries its readable name, its ref unchanged; one under an id of another shape the name its user gave", () => {
+  const info = (id: string, name?: string) => toModelInfo({ provider: "fireworks", id, name }, () => false);
+  const us = info("accounts/fireworks/routers/glm-5p3-flash-us", "a listing's name");
+  assert.deepEqual([us.name, us.ref], ["GLM 5.3 Flash (US)", "fireworks/accounts/fireworks/routers/glm-5p3-flash-us"]);
+  assert.equal(info("my-deployment", "Team GLM").name, "Team GLM");
+  assert.ok(!("name" in info("my-deployment", "my-deployment")));
+});
+
+test("a Fireworks model no longer offered keeps the window the last check knew, once a check knows it", () => {
+  const runtime = { getModel: () => undefined } as never;
+  const ref = "fireworks/accounts/fireworks/models/glm-5p3";
+  assert.equal(contextWindow(ref, runtime), null);
+  writeFireworksFile({ version: 1, fp: "another-key", host: "standard", checkedAt: 1, last: { at: 1, ok: true }, models: [{ id: ref.slice("fireworks/".length), name: "GLM 5.3", kind: "standard", state: "refused", meta: { api: "openai-completions", contextWindow: 123_456, maxTokens: 1, input: ["text"], reasoning: false, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } } }] });
+  assert.equal(contextWindow(ref, runtime), 123_456);
 });
 
 test("an Antigravity model carries agy's own display name; no other provider's model gains a name here", () => {

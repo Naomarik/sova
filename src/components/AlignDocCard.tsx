@@ -1,4 +1,5 @@
 import { createContext, createEffect, createMemo, createSignal, For, onCleanup, Show, useContext } from "solid-js";
+import { namedIn } from "../lib/model-names";
 import type { AlignDocInfo, AlignQuestionInfo, AlignRowInfo, AlignTriage } from "../../shared/protocol";
 import { stakesChip } from "../lib/align-triage";
 import type { AlignVisualInfo } from "../../shared/protocol";
@@ -209,7 +210,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
             <span>
               Plan review in progress — the alignment may change; it shows once the review finishes.
               <Show when={props.doc.review?.plan?.model}>
-                {(m) => <span class="align-review-model"> · {m()}</span>}
+                {(m) => <span class="align-review-model" title={namedIn(m()) !== m() ? m() : undefined}> · {namedIn(m())}</span>}
               </Show>
             </span>
           </p>
@@ -558,7 +559,7 @@ function AlignReviewLines(props: { doc: AlignDocInfo }) {
               <span class="align-review-text">
                 {l.text}
                 <Show when={l.model}>
-                  <span class="align-review-model"> · {l.model}</span>
+                  <span class="align-review-model" title={namedIn(l.model!) !== l.model ? l.model : undefined}> · {namedIn(l.model!)}</span>
                 </Show>
               </span>
               <Show when={l.open.length > 0}>

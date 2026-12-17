@@ -74,7 +74,8 @@ function chat(sid: string): string {
       design("B", "run1", [{ n: 1, min: 6 }], { status: "writing", live: { version: 2, chars: 5 } }),
       design("C", "run1", [], { status: "failed", error: "SECRET-ERROR" }),
       design("D", "run1", [{ n: 1, min: 6 }], { removed: { at: T(7), by: "user" } }),
-      design("E", "run2", [{ n: 1, min: 30 }]),
+      // Kept before Sova named Fireworks' models: its card holds the id.
+      design("E", "run2", [{ n: 1, min: 30 }], { model: "fireworks/accounts/fireworks/routers/glm-5p3-us", modelName: "accounts/fireworks/routers/glm-5p3-us" }),
       design("F", "run-unanchored", [{ n: 1, min: 6 }]),
     ];
     s.pending = { B: { html: "SECRET-PENDING", at: T(8) } };
@@ -133,7 +134,7 @@ describe("the view's Lookbooks", () => {
           { label: "B", style: "Style B", modelName: "Model B", versions: [{ n: 1, at: T(6) }] },
         ],
       },
-      { id: "lb2", after: 3, designs: [{ label: "E", style: "Style E", modelName: "Model E", layout: "Layout E", versions: [{ n: 1, at: T(30) }] }] },
+      { id: "lb2", after: 3, designs: [{ label: "E", style: "Style E", modelName: "GLM 5.3 (US)", layout: "Layout E", versions: [{ n: 1, at: T(30) }] }] },
     ]);
     const json = JSON.stringify(view);
     for (const secret of ["SECRET", "run1", "run2", "prov/", "0.987654", "ready", "writing"]) assert.ok(!json.includes(secret), secret);

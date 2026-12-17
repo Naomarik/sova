@@ -314,6 +314,31 @@ test("b1: turned-off Planning models — the instructions never name them, the u
   assert.match(notice, new RegExp(`Planning & specs: fallback claude-code · ${OFF} · high \\(${PRIMARY} is disabled everywhere by user settings\\.`), JSON.stringify(p.notes));
 });
 
+// The notices are the user's, so they name a Fireworks model readably; the instructions are the agent's and keep the
+// refs it spawns on. Both come from the same routes.
+test("the Delegate and spec writer notices name a Fireworks model readably; the agent's instructions keep its ref", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
+  const FAST = "fireworks/accounts/fireworks/models/glm-5p3-fast";
+  const on = (ref: string) => ({ backend: "pi", model: ref, effort: "high" });
+  const route = { primary: on(US), fallback: on(FAST) };
+  writeSetting("mode-delegate.json", { ...ROUTING, profiles: { ...ROUTING.profiles, planning: route } });
+  writeSetting("mode-spec.json", { version: 1, writer: route });
+  writeSetting("model-policy.json", { version: 1, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] });
+  const fast = { provider: "fireworks", id: FAST.slice("fireworks/".length), name: "Named By Pi", reasoning: true };
+  const p = fakePi([], { claudeModels: claude([{ id: "claude-fable-5-2", efforts: EFFORTS }, { id: "claude-opus-5-5", efforts: EFFORTS }]), models: [fast] });
+  await p.start();
+  await p.mode("spec on");
+  await p.mode("delegate");
+  await p.probed();
+  await flush();
+  const prompt = (await p.turn()) ?? "";
+  const lines = p.notes.flatMap((n) => n.text.split("\n"));
+  const why = "fallback pi · GLM 5.3 Fast · high (GLM 5.3 Flash (US) is not offered by pi)";
+  assert.deepEqual([`Planning & specs: ${why}`, `Spec writer: ${why}`].filter((l) => lines.includes(l)).length, 2, JSON.stringify(p.notes));
+  const told = `→ backend "pi", model "${FAST}", effort "high". This is the configured FALLBACK: the primary (backend "pi", model "${US}", effort "high") is unavailable — ${US} is not offered by pi.`;
+  assert.equal(prompt.split(told).length, 3, "the agent reads the refs, for both");
+});
+
 test("Delegate routing: a turn during the entry probe joins it, and the entry's fallback notice is still delivered", async () => {
   let calls = 0;
   let release!: () => void;

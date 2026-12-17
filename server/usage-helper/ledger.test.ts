@@ -318,6 +318,30 @@ test("one row per real Claude model (§app.insights/usage-model-rows): grouped b
   assert.ok(c.facets.models.some((m) => m.model === "claude-opus-5-5") && !c.facets.models.some((m) => m.model === "opus[1m]"));
 });
 
+test("Fireworks rows are the version asked for, in the Costs tab and the session's Usage: US and standard apart, each at its own price", () => {
+  const w = world();
+  const base = "accounts/fireworks/models/glm-5p3-flash";
+  const us = "accounts/fireworks/routers/glm-5p3-flash-us";
+  const t = table();
+  for (const [id, input, name] of [[base, 1, "models.dev's own name"], [us, 2, "models.dev's name without its region"]] as const) t.models[`fireworks-ai/${id}`] = { name, periods: [{ from: null, until: null, rates: { input, output: 10 } }] };
+  writeFileSync(w.pricesPath, JSON.stringify(t));
+  const call = (key: string, model: string, extra: Partial<UsageRecord> = {}) => w.write({ key, ts: at("10:00"), provider: "fireworks", model, responseModel: base, ...extra });
+  call("std", base);
+  // Fireworks names the base model as the one that answered a US version, in a chat and in a worker alike.
+  call("us", us);
+  call("us-worker", us, { owner: "w1", parent: "s1", worker: "ag_01", kind: "worker" });
+  const s = w.start();
+  const read = (rows: { model: string; name?: string; usd: number; asked?: string; calls: number }[]) =>
+    Object.fromEntries(rows.map((r) => [r.model, { name: r.name, usd: r.usd, asked: r.asked }]));
+  assert.deepEqual(read(s.queries.costs({ range: "7d", providers: [], models: [], tz: "UTC" }).byModel), {
+    [base]: { name: "GLM 5.3 Flash", usd: 1, asked: undefined },
+    [us]: { name: "GLM 5.3 Flash (US)", usd: 4, asked: undefined },
+  });
+  const session = s.queries.session({ sid: "s1" });
+  assert.deepEqual(session.models.map((m) => [m.origin, m.model, m.usd, m.asked]).sort(), [["main", base, 1, undefined], ["main", us, 2, undefined], ["worker", us, 2, undefined]]);
+  assert.equal(session.total.usd, 5);
+});
+
 test("re-sends (§app.insights/usage-resend): a conversation's folded and joined launches at their input and cache-write spend, by reason; resumes counted; workers and older records apart", () => {
   const w = world();
   w.clock.now = at("12:00", "2026-10-05");

@@ -1531,7 +1531,7 @@ export interface OpenAiLoginAnswer { text: string }
 // POST   /api/settings/accounts/keys/:provider/reveal   -> { key } only to the page in a browser on this computer, else 403
 // PUT, DELETE and reveal answer 403 to anything but the page's own request (§app.provider-keys/your-click).
 /** Accounts' provider tabs, in order (`#/settings/accounts/<tab>`). */
-export type ProviderKeyTab = "claude" | "openai" | "ollama-cloud" | "deepseek" | "zai" | "other";
+export type ProviderKeyTab = "claude" | "openai" | "ollama-cloud" | "deepseek" | "zai" | "fireworks" | "other";
 /** A key row's chip: Connected, No key, Key refused, Not checked yet, or Saved, not checked (no check exists). */
 export type ProviderKeyStatus = "connected" | "nokey" | "refused" | "unchecked" | "saved";
 export interface ProviderKeyCheck {
@@ -1567,7 +1567,7 @@ export interface ProviderKeyRow {
   providerEnabled: boolean;
 }
 export interface ProviderKeysInfo {
-  /** The five tab providers, then each other provider with a saved key. */
+  /** The tab providers, then each other provider with a saved key. */
   rows: ProviderKeyRow[];
   /** The Other provider picker: every provider that takes a key and has no tab. */
   others: { id: string; name: string }[];
@@ -1662,8 +1662,9 @@ export interface ModelInfo {
       independent of any session, so two models can be compared by it;
       ContextInfo.window cannot, because it describes one session's current model. */
   contextWindow?: number;
-  /** The provider's own display name for it, when that says more than its id: today only Antigravity's models, by
-      the names agy reports ("Gemini 4 Neon"). Absent everywhere else (Claude Code's names come from its catalog). */
+  /** A display name, when that says more than the id: Antigravity's models by the names agy reports ("Gemini 4
+      Neon"), and every Fireworks model by `fireworksModelName` (shared/fireworks.ts: "GLM 5.3 Flash (US)").
+      Absent everywhere else (Claude Code's names come from its catalog). */
   name?: string;
 }
 
@@ -1695,6 +1696,47 @@ export interface ModelCheckStatus {
   };
   /** Models the check added in the last week (the New mark), as provider/id refs. */
   newModels: { ref: string; firstSeenAt: number }[];
+}
+
+// GET  /api/settings/models/check/fireworks -> FireworksCheckStatus
+// POST /api/settings/models/check/fireworks -> FireworksCheckStatus once the check has finished (joins one
+//                                              already running); 409 when checks are off on this server or no
+//                                              Fireworks key that can be checked is in use (none, or a command)
+/** The check of which Fireworks models the key in use can use (§app/fireworks-provider). Only ever about the key
+    in use: one that was never checked reads Not checked yet, whatever an earlier key found. */
+export interface FireworksCheckStatus {
+  provider: "fireworks";
+  /** False with PI_OFFLINE or SOVA_MODELS_FETCH=off: nothing is checked. */
+  enabled: boolean;
+  /** A check is running now, one a key change started included. */
+  checking: boolean;
+  /** A key is in use here: saved, else the environment's FIREWORKS_API_KEY. */
+  hasKey: boolean;
+  /** The key in use is a command (`!…`): it is never checked, so it offers no models. `hasKey` stays true. */
+  commandKey?: true;
+  /** The last check that succeeded. Absent = Not checked yet, and `models` is empty. */
+  checkedAt?: number;
+  /** The last attempt. After a failure `checkedAt` and `models` stay the last success's. */
+  last?: { at: number; ok: boolean; error?: string; retryAt?: number };
+  /** Fireworks refused the key at its last check, as the key's own chip says (Key refused). The list stays as it was. */
+  keyRefused?: true;
+  /** The check settled on Fireworks' US address: a US-only account. */
+  usOnly?: true;
+  /** Standard and fast versions only, sorted by name. GET /api/models offers the `usable` ones. */
+  models: FireworksModelState[];
+}
+export interface FireworksModelState {
+  /** The same string as ModelInfo.ref. */
+  ref: string;
+  name: string;
+  /** `unknown`: it never gave this key a clear answer. Not offered, and not called refused. */
+  state: "usable" | "refused" | "unknown";
+  /** refused: Fireworks' reason. unknown: why there was no clear answer. */
+  reason?: string;
+  /** The last check got no clear answer for it: its state and reason are an earlier one's. */
+  kept?: true;
+  /** When it joined this key's list (the New mark, for a week). Absent on what the key's first check found. */
+  firstSeenAt?: number;
 }
 
 /** One folder's subfolders (GET /api/folders). Directories only, never files: a symlink is listed

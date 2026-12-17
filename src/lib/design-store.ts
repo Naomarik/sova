@@ -1,5 +1,6 @@
 import { createEffect, createRoot, createSignal, on, onCleanup, type Accessor, type Signal } from "solid-js";
 import type { DesignChatView, DesignRecord } from "../../shared/design";
+import { fireworksModelName } from "../../shared/fireworks";
 import { designApi, type DesignApi } from "./design-api";
 import { socketReconnects } from "./socket";
 import { pollReads } from "./request-gate";
@@ -206,7 +207,7 @@ export function designModelName(view: DesignChatView | null, ref: string): strin
     const m = run.setup.models.find((x) => x.ref === ref);
     if (m?.name) return m.name;
   }
-  return ref.split("/").pop() ?? ref;
+  return fireworksModelName(ref) ?? ref.split("/").pop() ?? ref;
 }
 
 export const designsOfRun = (view: DesignChatView | null, runId: string, labels: readonly string[]): DesignRecord[] => {

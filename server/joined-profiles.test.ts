@@ -148,6 +148,7 @@ describe("the joined list", () => {
   test("a model the registry names shows by that name; a Claude model by its catalog name; anything else by its id", () => {
     const names = new Map([["openai-codex/gpt-6.1-sol", "GPT-6.1 Sol"]]);
     assert.equal(joinedFootprint("claude-code-cli/claude-opus-5-5", lib("x", "X"), 3, names), "Opus 5.5 + GPT-6.1 Sol + glm-5.3");
+    assert.equal(joinedFootprint("fireworks/accounts/fireworks/routers/glm-5p3-us", undefined), "GLM 5.3 (US)", "a Fireworks model by its own, even when the registry no longer offers it");
   });
 
   test("the footprint stops at three models, then +N", () => {

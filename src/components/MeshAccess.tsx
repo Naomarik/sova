@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
+import { providerWord } from "../../shared/fireworks";
 import { putMeshAccess } from "../lib/api";
 import {
   CAP_COPY,
@@ -10,6 +11,7 @@ import {
   MESH_PRESETS,
   PRESET_HINT,
   PRESET_LABEL,
+  loginSaved,
   SYNC_CAPS,
   theirLine,
   transitLine,
@@ -181,11 +183,11 @@ export function PeerAccess(props: {
                               disabled={busy() || props.locked}
                               onChange={(e) => {
                                 const v = e.currentTarget.checked;
-                                void save(withLogin(grant(), l.key, v, allKeys()), `${l.provider} ${v ? "now goes" : "no longer goes"} to ${name()}.`);
+                                void save(withLogin(grant(), l.key, v, allKeys()), loginSaved(l.provider, v, name()));
                               }}
                             />
                             <span class="mesh-sync-main">
-                              <span class="mesh-sync-name text-mono">{l.provider}</span>
+                              <span class="mesh-sync-name text-mono" title={l.provider}>{providerWord(l.provider)}</span>
                               <span class="mesh-sync-meta">{l.kind === "api_key" ? "API key" : l.kind === "oauth" ? "Sign-in" : "Login"}</span>
                             </span>
                             <span class="toggle-box" />

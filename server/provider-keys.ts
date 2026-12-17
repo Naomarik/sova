@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
@@ -8,10 +7,15 @@ import type { ModelPolicy, ProviderKeyCheck, ProviderKeyRow, ProviderKeysInfo, P
 import { errMessage, fetchDeepSeek, fetchOllama, fetchZai } from "../pi-config/extensions/usage-status/fetch.ts";
 import { defaultAuthPaths, readAuthStatus, readOpenAiSignIn } from "./auth-status";
 import { fromTourRecorder } from "./auth";
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER } from "../shared/fireworks";
 import { isDirectLocal } from "./compression";
+import { FIREWORKS_HOSTS } from "./fireworks/hosts";
+import { keyWord, readFireworksFile } from "./fireworks/list-file";
+import { fireworksKeyChanged } from "./harness/pi/fireworks";
 import { lastModelCheck, modelCheck, setModelCheckKey } from "./harness/pi/model-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
 import { piProviderKeys } from "./harness/pi/sign-in";
+import { keyFingerprint } from "./key-fingerprint";
 import { localRequest } from "./mesh/proxy";
 import { readModelPolicy } from "./model-policy";
 import { defaultMeshSharesLogins } from "./openai-login";
@@ -33,6 +37,7 @@ export const TAB_PROVIDERS: { provider: string; tab: Exclude<ProviderKeyTab, "ot
   { provider: "ollama-cloud", tab: "ollama-cloud", name: "Ollama Cloud" },
   { provider: "deepseek", tab: "deepseek", name: "DeepSeek" },
   { provider: "zai", tab: "zai", name: "Z.ai" },
+  { provider: FIREWORKS_PROVIDER, tab: "fireworks", name: FIREWORKS_NAME },
 ];
 const TAB_OF = new Map(TAB_PROVIDERS.map((t) => [t.provider, t]));
 
@@ -42,6 +47,7 @@ export const ENV_KEYS: Record<string, string> = {
   openai: "OPENAI_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
   zai: "ZAI_API_KEY",
+  fireworks: "FIREWORKS_API_KEY",
 };
 
 /** What one check of a key with its provider came to. `status` is the HTTP status of a refusal. */
@@ -53,16 +59,30 @@ const TIMEOUT_MS = 10_000;
 
 /** A model-list call: free, and it answers 401/403 to a key the provider refuses. */
 function modelList(url: string, headers: (key: string) => Record<string, string>): KeyChecker {
+  return keyCall(url, headers, (status) => (status === 401 || status === 403 ? "refused" : status >= 200 && status < 300 ? "accepted" : "unreachable"));
+}
+
+/**
+ * Fireworks' model-list call; a redirect isn't followed, so the key reaches Fireworks alone. A limited key may be turned away from the list itself, or find it empty: Fireworks still
+ * knew the key. Only a 401, its answer to a key it doesn't recognize, refuses one (§app.provider-keys/check-before-save).
+ */
+const fireworksList: KeyChecker = keyCall(
+  `${FIREWORKS_HOSTS.standard}/inference/v1/models`,
+  (key) => ({ Authorization: `Bearer ${key}` }),
+  (status) => (status === 401 ? "refused" : status === 403 || (status >= 200 && status < 300) ? "accepted" : "unreachable"),
+  "manual",
+);
+
+function keyCall(url: string, headers: (key: string) => Record<string, string>, read: (status: number) => KeyCheck["result"], redirect?: "manual"): KeyChecker {
   return async (key, request) => {
     let res: Response;
     try {
-      res = await request(url, { headers: headers(key), signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await request(url, { headers: headers(key), signal: AbortSignal.timeout(TIMEOUT_MS), ...(redirect ? { redirect } : {}) });
     } catch (error) {
       return { result: "unreachable", error: errMessage(error) };
     }
-    if (res.status === 401 || res.status === 403) return { result: "refused", status: res.status };
-    if (!res.ok) return { result: "unreachable", error: `HTTP ${res.status}` };
-    return { result: "accepted" };
+    const result = read(res.status);
+    return result === "refused" ? { result, status: res.status } : result === "unreachable" ? { result, error: `HTTP ${res.status}` } : { result };
   };
 }
 
@@ -85,10 +105,8 @@ export const CHECKERS: Record<string, KeyChecker> = {
   "ollama-cloud": usageCheck((o) => fetchOllama(o)),
   deepseek: usageCheck((o) => fetchDeepSeek(o)),
   zai: usageCheck((o) => fetchZai(o)),
+  fireworks: fireworksList,
 };
-
-/** A key's fingerprint: which key a check was of, never the key. */
-const fingerprint = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 16);
 
 /** Why a pasted key can't be a key at all, or null. A `!` key is a command pi would run: never taken from the page. */
 export function keyProblem(key: unknown): string | null {
@@ -125,6 +143,8 @@ export interface ProviderKeysOptions {
   signIns?: () => Promise<{ claude: boolean; openai: boolean }>;
   /** After a save or a removal: the model menu and the usage reading follow it. Errors are ignored. */
   afterChange?: (provider: string) => void | Promise<void>;
+  /** After a save or a removal, waited for before the answer: what must have let go of the old key by then. Errors are ignored. */
+  takeKey?: (provider: string) => void | Promise<void>;
 }
 
 /** The key's check as one round's record holds it: which key (`fp`), when, and what came of it. */
@@ -134,15 +154,16 @@ export interface SharedKeyReading {
 }
 
 /**
- * A provider whose key is checked as part of another reading: Ollama Cloud's, by Settings → Models' model list
- * check (§app.provider-keys/key-tab). Test runs that round; the tab shows that round's record.
+ * A provider whose key is checked as part of another reading too (§app.provider-keys/key-tab): Ollama Cloud's by
+ * Settings → Models' model list check, whose round Test runs; Fireworks' by the check of its models, which only
+ * reports here. The tab shows the newer of that record and its own.
  */
 export interface SharedReading {
   provider: string;
   /** The last round's record. */
   last(): SharedKeyReading | undefined;
-  /** Run a round now (joining one already running); false when such checks are off here. */
-  run(): Promise<boolean>;
+  /** Run a round now (joining one already running); false when such checks are off here. Absent: Test checks the key alone. */
+  run?(): Promise<boolean>;
 }
 
 export type KeysResult<T> = { status: 200; body: T } | { status: 400 | 404 | 409; body: { error: string } };
@@ -153,13 +174,17 @@ export class ProviderKeysService {
   private readonly opts: ProviderKeysOptions;
   private chain: Promise<unknown> = Promise.resolve();
   private otherList: Promise<{ id: string; name: string }[]> | null = null;
-  /** Set by linkOllamaReading: the provider whose check is another reading's round. */
-  shared: SharedReading | null = null;
+  private readonly shared = new Map<string, SharedReading>();
 
   constructor(opts: ProviderKeysOptions = {}) {
     this.opts = opts;
     this.keys = opts.keys ?? piProviderKeys(() => join(agentRoot(), "auth.json"), () => join(agentRoot(), "models.json"));
     this.checkers = opts.checkers ?? CHECKERS;
+  }
+
+  /** Read `reading`'s record for its provider too (linkOllamaReading, linkFireworksReading). */
+  share(reading: SharedReading): void {
+    this.shared.set(reading.provider, reading);
   }
 
   private now(): number {
@@ -223,7 +248,7 @@ export class ProviderKeysService {
     const envSet = !!(envName && (this.opts.env ?? (() => process.env))()[envName]);
     const use = this.inUse(provider);
     const checkable = tab !== "other" && !!this.checkers[provider];
-    const lastCheck = use ? this.lastCheckOf(provider, fingerprint(use.key)) : undefined;
+    const lastCheck = use ? this.lastCheckOf(provider, keyFingerprint(use.key)) : undefined;
     const saved = stored.kind === "key" || stored.kind === "command";
     const source = saved ? "saved" : use ? "env" : "none";
     const status: ProviderKeyRow["status"] =
@@ -259,16 +284,23 @@ export class ProviderKeysService {
   private lastCheckOf(provider: string, fp: string): ProviderKeyCheck | undefined {
     const own = this.readChecks()[provider];
     const mine = own && own.fp === fp ? { at: own.at, result: own.result, ...(own.reason ? { reason: own.reason } : {}) } : undefined;
-    if (this.shared?.provider !== provider) return mine;
+    const shared = this.shared.get(provider);
+    if (!shared) return mine;
     let round: SharedKeyReading | undefined;
     try {
-      round = this.shared.last();
+      round = shared.last();
     } catch {
       round = undefined;
     }
     const theirs = round?.key && round.key.fp === fp ? { at: round.at, result: round.key.result, ...(round.key.reason ? { reason: round.key.reason } : {}) } : undefined;
     if (!theirs) return mine;
     return mine && mine.at > theirs.at ? mine : theirs;
+  }
+
+  /** A tab provider's chip, as its row reads now. */
+  statusOf(provider: string): ProviderKeyRow["status"] | undefined {
+    const t = TAB_OF.get(provider);
+    return t && this.row(provider, t.name, t.tab).status;
   }
 
   /** The key in use checked now, as a round records it; undefined with no key in use. */
@@ -281,8 +313,7 @@ export class ProviderKeysService {
 
   /** Run the shared round for `provider`; false when it has none or such rounds are off. */
   private async runShared(provider: string): Promise<boolean> {
-    if (this.shared?.provider !== provider) return false;
-    return this.shared.run().catch(() => false);
+    return (await this.shared.get(provider)?.run?.().catch(() => false)) ?? false;
   }
 
   private async rowOf(provider: string): Promise<ProviderKeyRow | null> {
@@ -323,10 +354,15 @@ export class ProviderKeysService {
       outcome.result === "refused" ? `${name} refused this key${outcome.status ? ` (HTTP ${outcome.status})` : ""}.`
       : outcome.result === "unreachable" ? `Couldn't reach ${name}: ${outcome.error}.`
       : undefined;
-    return { at: this.now(), result: outcome.result, ...(reason ? { reason } : {}), fp: fingerprint(key) };
+    return { at: this.now(), result: outcome.result, ...(reason ? { reason } : {}), fp: keyFingerprint(key) };
   }
 
-  private changed(provider: string): void {
+  private async changed(provider: string): Promise<void> {
+    try {
+      await this.opts.takeKey?.(provider);
+    } catch {
+      /* whoever follows the key sees the change on its own */
+    }
     try {
       void Promise.resolve(this.opts.afterChange?.(provider)).catch(() => {});
     } catch {
@@ -353,7 +389,7 @@ export class ProviderKeysService {
         return { status: 409, body: { error: "Couldn't save the key. Try again." } };
       }
       if (record) this.writeCheck(provider, record);
-      this.changed(provider);
+      await this.changed(provider);
       // A shared provider's tab shows its round: run one with the new key, so both places read it.
       if (record) await this.runShared(provider);
       return { status: 200, body: { saved: true, row: (await this.rowOf(provider))! } };
@@ -373,7 +409,7 @@ export class ProviderKeysService {
         return { status: 409, body: { error: "Couldn't remove the key. Try again." } };
       }
       this.writeCheck(provider, null);
-      this.changed(provider);
+      await this.changed(provider);
       return { status: 200, body: { saved: false, row: (await this.rowOf(provider))! } };
     });
   }
@@ -411,7 +447,7 @@ export class ProviderKeysService {
  * in use too and writes one record, which Settings → Models' line and the tab both read.
  */
 export function linkOllamaReading(service: ProviderKeysService): ProviderKeysService {
-  service.shared = {
+  service.share({
     provider: "ollama-cloud",
     last: () => lastModelCheck(),
     async run() {
@@ -420,10 +456,33 @@ export function linkOllamaReading(service: ProviderKeysService): ProviderKeysSer
       await reapplyModelLevels();
       return true;
     },
-  };
+  });
   setModelCheckKey(() => service.keyReading("ollama-cloud"));
   return service;
 }
+
+/**
+ * The check of Fireworks' models hears whether Fireworks knows the key (§app.fireworks-provider/failures): a refusal
+ * there reads Key refused on the tab too. Its record names the key by fingerprint, so another key never inherits it.
+ * A round that reached nobody says nothing about the key: the word of the one before it stands, with its own time.
+ */
+export function linkFireworksReading(service: ProviderKeysService): ProviderKeysService {
+  service.share({
+    provider: FIREWORKS_PROVIDER,
+    last() {
+      const file = readFireworksFile();
+      const said = file && keyWord(file);
+      if (!said) return undefined;
+      return { at: said.at, key: { result: said.result, fp: file.fp, ...(said.result === "refused" ? { reason: `${FIREWORKS_NAME} refused this key (HTTP 401).` } : {}) } };
+    },
+  });
+  return service;
+}
+
+/** What server/app.ts hands the service: a new Fireworks key is taken, and the old one's models gone, before the save answers. */
+export const takeFireworksKey = async (provider: string): Promise<void> => {
+  if (provider === FIREWORKS_PROVIDER) await fireworksKeyChanged();
+};
 
 /** Long token-like runs out of a message before it is logged. */
 const redact = (text: string) => text.replace(/[A-Za-z0-9_\-.+/=]{16,}/g, "…").slice(0, 300);

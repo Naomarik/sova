@@ -43,6 +43,12 @@ import {
 import { settingsAttention } from "../lib/updates";
 import { ensureModels, loadModels, modelList } from "../lib/models";
 import { checkLine, newRefs } from "../lib/model-check";
+import { keptNote, newFireworksRefs } from "../lib/fireworks-check";
+import type { ModelInfo } from "../../shared/protocol";
+import { createFireworksStatus } from "../lib/fireworks-status";
+import { listNames, matchesWords } from "../lib/model-names";
+import { FIREWORKS_PROVIDER, providerWord } from "../../shared/fireworks";
+import { FireworksCheckRow, FireworksUnoffered, fireworksUnoffered } from "./FireworksModels";
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
 import { createPoll } from "../lib/poll";
 import {
@@ -721,6 +727,15 @@ function ModelsPanel() {
     }
   };
 
+  // Fireworks' own check, which also names the models the key is refused (§app.fireworks-provider/settings-group).
+  const fireworks = createFireworksStatus();
+  const freshFireworks = createMemo(() => newFireworksRefs(fireworks.status(), fireworks.now()));
+  /** The Fireworks models the last check got no answer for, and what their rows say. */
+  const keptFireworks = createMemo(() => new Map((fireworks.status()?.models ?? []).map((m) => [m.ref, keptNote(m)])));
+  const named = createMemo(() => listNames(models() ?? []));
+  /** A model as its row and switches say it: a Fireworks model by name, every other by `id`. */
+  const word = (m: ModelInfo, id: string) => named()(m.ref) ?? id;
+
   /** A switch moved: staged, written by Save Changes. */
   const edit = (change: (p: ModelPolicy) => ModelPolicy) => {
     const current = policy();
@@ -736,25 +751,35 @@ function ModelsPanel() {
   const grouper = providerGrouper({ provider: CLAUDE_CODE_PROVIDER, models: [], note: "Claude Code workers" });
   const baseGroups = createMemo(() => grouper.byModels(models() ?? []));
   // A provider the limits file names is listed too, with no models here: a limit you can't see is one you can't undo.
-  const limitNames = createMemo(() => Object.keys(limitsInfo()?.limits ?? {}), undefined, { equals: (a, b) => a.join() === b.join() });
+  // So is Fireworks while a key of its is in use, even with no model to offer.
+  const limitNames = createMemo(() => [...Object.keys(limitsInfo()?.limits ?? {}), ...(fireworks.status()?.hasKey ? [FIREWORKS_PROVIDER] : [])], undefined, { equals: (a, b) => a.join() === b.join() });
   const groups = createMemo<ProviderGroup[]>(() => grouper.withPolicy(baseGroups(), policy(), limitNames()));
 
-  /** Every query token must appear in the provider name or in one of its model refs. */
+  /** Every query token must appear in the provider name, or in one of its models' refs or names. */
   const tokens = createMemo(() => query().toLowerCase().split(/\s+/).filter(Boolean));
+  /** Fireworks' models without switches, as the search leaves them. */
+  const unoffered = createMemo(() => fireworksUnoffered(fireworks, tokens(), tokens().every((t) => FIREWORKS_PROVIDER.includes(t))));
+  const unofferedCount = (provider: string) => (provider === FIREWORKS_PROVIDER ? unoffered().refused.length + unoffered().unanswered.length : 0);
   const matching = createMemo(() => {
     const words = tokens();
     if (words.length === 0) return groups();
     return groups()
       .map((group) => {
         const hitProvider = words.every((t) => group.provider.includes(t));
-        const hits = group.models.filter((m) => words.every((t) => m.ref.toLowerCase().includes(t)));
+        const hits = group.models.filter((m) => matchesWords(m, words));
         if (hitProvider) return group; // the whole group matched: keep all of its models
-        return hits.length ? { ...group, models: hits } : null;
+        return hits.length || unofferedCount(group.provider) ? { ...group, models: hits } : null;
       })
       .filter((group): group is ProviderGroup => group !== null);
   });
   const shown = createMemo(() => matching().reduce((sum, group) => sum + group.models.length, 0));
   const total = createMemo(() => (models() ?? []).length);
+  /** What a search went through and found: the models without switches count here, as their rows show. */
+  const found = () => shown() + unofferedCount(FIREWORKS_PROVIDER);
+  const searched = () => {
+    const all = fireworksUnoffered(fireworks, [], true);
+    return total() + all.refused.length + all.unanswered.length;
+  };
 
   // A search opens what it found: hiding the matches behind a twisty would answer the query with
   // a count. Without one, groups stay as the user left them — collapsed, so the list is a list.
@@ -765,11 +790,15 @@ function ModelsPanel() {
   /** What a provider row says about itself: the count that answers "how much of this is on". */
   const providerMeta = (group: ProviderGroup, p: ModelPolicy) => {
     const lowered = loweredNote(group.provider);
+    // A search that found only models without switches still says how many of the provider's own are on.
+    const listed = group.models.length ? group.models : (groups().find((g) => g.provider === group.provider)?.models ?? []);
     const count = group.note
-      ? group.note
+      ? group.provider === FIREWORKS_PROVIDER && fireworks.status()?.hasKey
+        ? "No models to offer"
+        : group.note
       : !providerEnabled(p, group.provider)
-        ? `Off · ${group.models.length} ${group.models.length === 1 ? "model" : "models"}`
-        : `${enabledCount(p, group.models)} of ${group.models.length} on`;
+        ? `Off · ${listed.length} ${listed.length === 1 ? "model" : "models"}`
+        : `${enabledCount(p, listed)} of ${listed.length} on`;
     return lowered ? `${count} · ${lowered}` : count;
   };
 
@@ -829,12 +858,12 @@ function ModelsPanel() {
                         <li class="model-policy-group">
                           <div class="model-policy-row model-policy-provider">
                             <Show
-                              when={group.models.length > 0}
+                              when={group.models.length + unofferedCount(group.provider) > 0}
                               fallback={
                                 /* A provider with no models of its own keeps the name column's
                                    shape without claiming a control that would open nothing. */
                                 <span class="model-policy-twist model-policy-twist-static">
-                                  <span class="model-policy-provider-name">{group.provider}</span>
+                                  <span class="model-policy-provider-name">{providerWord(group.provider)}</span>
                                   <span class="model-policy-meta">{providerMeta(group, p())}</span>
                                 </span>
                               }
@@ -847,14 +876,14 @@ function ModelsPanel() {
                                 onClick={() => toggleOpen(group.provider)}
                               >
                                 <Icon name={isOpen(group.provider) ? "chevron-down" : "chevron-right"} small />
-                                <span class="model-policy-provider-name">{group.provider}</span>
+                                <span class="model-policy-provider-name">{providerWord(group.provider)}</span>
                                 <span class="model-policy-meta">{providerMeta(group, p())}</span>
                               </button>
                             </Show>
                             <Toggle
                               switch
                               class="model-policy-switch"
-                              label={<span class="visually-hidden">Enable {group.provider}</span>}
+                              label={<span class="visually-hidden">Enable {providerWord(group.provider)}</span>}
                               checked={providerEnabled(p(), group.provider)}
                               disabled={busy()}
                               onChange={(on) => edit((cur) => setProviderEnabled(cur, group.provider, on))}
@@ -862,20 +891,20 @@ function ModelsPanel() {
                             <Toggle
                               switch
                               class="model-policy-switch"
-                              label={<span class="visually-hidden">Allow subagents to use {group.provider}</span>}
+                              label={<span class="visually-hidden">Allow subagents to use {providerWord(group.provider)}</span>}
                               checked={providerSubagentPreference(p(), group.provider)}
                               disabled={busy() || !providerEnabled(p(), group.provider)}
-                              title={providerEnabled(p(), group.provider) ? undefined : `${group.provider} is off, so subagents can't use it either`}
+                              title={providerEnabled(p(), group.provider) ? undefined : `${providerWord(group.provider)} is off, so subagents can't use it either`}
                               onChange={(on) => edit((cur) => setProviderSubagents(cur, group.provider, on))}
                             />
                             <NumberField
-                              label={`Requests at once for ${group.provider}`}
+                              label={`Requests at once for ${providerWord(group.provider)}`}
                               hideLabel
                               rule={LIMIT_RULE}
-                              ruleLabel={`${group.provider}'s At once`}
+                              ruleLabel={`${providerWord(group.provider)}'s At once`}
                               inputClass="model-policy-limit"
                               placeholder="No limit"
-                              title={loweredNote(group.provider) ?? `How many ${group.provider} requests may run at once on this device (${LIMIT_RULE.min}–${LIMIT_RULE.max}); empty for no limit`}
+                              title={loweredNote(group.provider) ?? `How many ${providerWord(group.provider)} requests may run at once on this device (${LIMIT_RULE.min}–${LIMIT_RULE.max}); empty for no limit`}
                               value={limitField(group.provider)}
                               disabled={limitsBusy() || !limitsDraft()}
                               onInput={(v) => editLimit(group.provider, v)}
@@ -897,38 +926,44 @@ function ModelsPanel() {
                               </div>
                             )}
                           </Show>
-                          <Show when={group.models.length > 0 && isOpen(group.provider)}>
-                            <ul class="model-policy-models" id={`models-${group.provider}`}>
+                          <Show when={group.provider === FIREWORKS_PROVIDER}>
+                            <FireworksCheckRow check={fireworks} />
+                          </Show>
+                          <Show when={group.models.length + unofferedCount(group.provider) > 0 && isOpen(group.provider)}>
+                           <div id={`models-${group.provider}`}>
+                            <Show when={group.models.length > 0}>
+                            <ul class="model-policy-models">
                               <For each={group.models}>
                                 {(m) => (
                                   <li class="model-policy-row model-policy-model">
-                                    <span class="model-policy-model-name" title={m.ref}>
-                                      {m.id}
-                                      <Show when={fresh().has(m.ref)}>
+                                    <span class="model-policy-model-name" classList={{ "fireworks-name": m.provider === FIREWORKS_PROVIDER }} title={m.ref}>
+                                      {word(m, m.id)}
+                                      <Show when={keptFireworks().get(m.ref)}>{(why) => <span class="fireworks-kept">{why()}</span>}</Show>
+                                      <Show when={fresh().has(m.ref) || freshFireworks().has(m.ref)}>
                                         {" "}
-                                        <span class="chip chip-info" title="Added from Ollama Cloud's list in the last week">New</span>
+                                        <span class="chip chip-info" title={m.provider === FIREWORKS_PROVIDER ? "This key could first use it in the last week" : "Added from Ollama Cloud's list in the last week"}>New</span>
                                       </Show>
                                     </span>
                                     <Toggle
                                       switch
                                       class="model-policy-switch"
-                                      label={<span class="visually-hidden">Enable {m.ref}</span>}
+                                      label={<span class="visually-hidden">Enable {word(m, m.ref)}</span>}
                                       checked={modelEnabled(p(), m.ref)}
                                       disabled={busy() || !providerEnabled(p(), m.provider)}
-                                      title={providerEnabled(p(), m.provider) ? undefined : `${m.provider} is off, so this model is too`}
+                                      title={providerEnabled(p(), m.provider) ? undefined : `${providerWord(m.provider)} is off, so this model is too`}
                                       onChange={(on) => edit((cur) => setModelEnabled(cur, m.ref, on))}
                                     />
                                     <Toggle
                                       switch
                                       class="model-policy-switch"
-                                      label={<span class="visually-hidden">Allow subagents to use {m.ref}</span>}
+                                      label={<span class="visually-hidden">Allow subagents to use {word(m, m.ref)}</span>}
                                       checked={modelSubagentPreference(p(), m.ref) && providerSubagentPreference(p(), m.provider)}
                                       disabled={busy() || !modelEnabled(p(), m.ref) || !providerSubagentEnabled(p(), m.provider)}
                                       title={
                                         modelEnabled(p(), m.ref)
                                           ? modelSubagentEnabled(p(), m.ref) || providerSubagentEnabled(p(), m.provider)
                                             ? undefined
-                                            : `${m.provider} is off for subagents, so this model is too`
+                                            : `${providerWord(m.provider)} is off for subagents, so this model is too`
                                           : "This model is off, so subagents can't use it either"
                                       }
                                       onChange={(on) => edit((cur) => setModelSubagents(cur, m.ref, on))}
@@ -939,6 +974,11 @@ function ModelsPanel() {
                                 )}
                               </For>
                             </ul>
+                            </Show>
+                            <Show when={group.provider === FIREWORKS_PROVIDER}>
+                              <FireworksUnoffered {...unoffered()} />
+                            </Show>
+                           </div>
                           </Show>
                         </li>
                       )}
@@ -950,7 +990,7 @@ function ModelsPanel() {
                     when={tokens().length > 0}
                     fallback={`${total()} ${total() === 1 ? "model" : "models"} with credentials on this machine.`}
                   >
-                    {shown()} of {total()} {total() === 1 ? "model" : "models"} match.
+                    {found()} of {searched()} {searched() === 1 ? "model" : "models"} match.
                   </Show>
                 </p>
                 <Show when={policySaveError()}>

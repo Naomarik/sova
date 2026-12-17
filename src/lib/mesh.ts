@@ -1,3 +1,4 @@
+import { providerWord } from "../../shared/fireworks";
 import { createSignal } from "solid-js";
 import type { MeshLoginEntry, SessionSummary, SyncCategory } from "../../shared/protocol";
 import type { MeshInfoView as MeshInfo, MeshSessionsView as MeshSessions, PeerStatusView as PeerStatus } from "../../shared/mesh-access";
@@ -726,9 +727,9 @@ export function serveUrlProblem(value: string): string | null {
 export const loginConflicts = (entries: readonly MeshLoginEntry[]): MeshLoginEntry[] =>
   entries.filter((e) => (e.conflictWith?.length ?? 0) > 0);
 
-/** A login's name on the page: `zai API key`, `openai-codex login`, `Claude Code login`. */
+/** A login's name on the page: `zai API key`, `Fireworks API key`, `openai-codex login`, `Claude Code login`. */
 export function loginName(e: MeshLoginEntry): string {
-  const who = e.store === "claude" ? "Claude Code" : e.provider;
+  const who = e.store === "claude" ? "Claude Code" : providerWord(e.provider);
   return `${who} ${e.kind === "api_key" ? "API key" : "login"}`;
 }
 

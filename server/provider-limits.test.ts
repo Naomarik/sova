@@ -72,4 +72,5 @@ test("waiting: read from the queue files by session id; the web's sentence is th
     { provider: "ollama-cloud", inUse: 4, limit: 4, lowered: true },
   ])
     assert.equal(waitingSentence(w), waitingText(w));
+  assert.equal(waitingSentence({ provider: "fireworks", inUse: 2, limit: 2, lowered: false }), "Waiting for Fireworks · 2 of 2 in use");
 });

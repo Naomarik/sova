@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { EffectiveModel, ModelChoice } from "../../shared/merge-queue-settings";
 import { THINKING_LEVELS } from "../../shared/profiles";
+import { namedModel } from "../../shared/fireworks";
 import { loadDefaults } from "../web-defaults";
 
 /**
@@ -100,7 +101,7 @@ export function liveModelCheck(): ModelCheck {
       const off = modelDenial(readModelPolicy(), ref);
       if (off) return off;
       const known = await listModels().catch(() => null);
-      if (known && !known.some((m) => m.ref === ref)) return `${ref} isn't signed in on this computer`;
+      if (known && !known.some((m) => m.ref === ref)) return `${namedModel(ref)} isn't signed in on this computer`;
       return null;
     },
   };

@@ -605,6 +605,19 @@ test("a thread switch, /btw:new, /btw:clear and a model change stop the chat and
 	assert.equal(readdirSync(join(h.root, ".runs")).length, 0);
 });
 
+test("/btw's notices name a Fireworks model as pi does; the saved override and the side chat keep its ref", async () => {
+	const US = { provider: "fireworks", id: "accounts/fireworks/routers/glm-5p3-flash-us", api: "openai-completions", name: "GLM 5.3 Flash (US)" };
+	const h = harness();
+	h.ctx.model = { provider: "zai", id: "glm-5.3", api: "openai-completions", name: "GLM 5.3" };
+	h.ctx.modelRegistry.find = (provider: string, id: string) => (provider === US.provider && id === US.id ? US : undefined);
+	h.ctx.modelRegistry.getApiKeyAndHeaders = async () => ({ ok: true, apiKey: "key" });
+	await h.run("btw:model", `${US.provider} ${US.id} ${US.api}`);
+	assert.equal(h.notices.at(-1)!.message, "BTW model override set to GLM 5.3 Flash (US) (openai-completions). BTW model: GLM 5.3 Flash (US) (openai-completions) (override).");
+	assert.deepEqual([h.entries.at(-1).data.provider, h.entries.at(-1).data.id], [US.provider, US.id]);
+	await h.run("btw", "q");
+	assert.equal(h.sessions[0]!.spec.model, `${US.provider}/${US.id}`, "the side chat runs on the ref");
+});
+
 test("without Sova's worker host /btw says it needs the chat runtime, and records nothing", async () => {
 	const h = harness({ host: null });
 	await h.run("btw", "anyone there?");

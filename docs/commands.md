@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 753 |
+| Routes registered | 755 |
 | Routes a catalogue entry points at | 265 |
 | Catalogue entries | 343 |
 | Class: Peer protocol | 59 |
@@ -27,7 +27,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Trust grants | 26 |
 | Class: A card view's own calls | 5 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 296 |
+| Class: Left as is, by choice | 298 |
 | Class: Page plumbing | 32 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
@@ -606,7 +606,7 @@ What a transcript card's, a drawing's or the session list's top's sealed view as
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (296)
+### Left as is, by choice (298)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -843,6 +843,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `PUT /api/settings/memory` | admin |
 | `GET /api/settings/memory/options` | sessions |
 | `PUT /api/settings/models` | admin |
+| `GET /api/settings/models/check/fireworks` | sessions |
+| `POST /api/settings/models/check/fireworks` | admin |
 | `PUT /api/settings/overseer` | admin |
 | `PUT /api/settings/provider-limits` | admin |
 | `GET /api/settings/session-titles` | sessions |

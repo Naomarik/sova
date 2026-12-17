@@ -151,16 +151,17 @@ export function subagentEnabled(policy: ModelPolicy, backend: string, ref: strin
 }
 
 /** Why this model can't be used at all, or null when it can. One sentence of fact, one of remedy —
- * it is read by a person in a TUI notification and by a model in a tool error alike. */
-export function globalDenial(policy: ModelPolicy, backend: string, ref: string): string | null {
+ * it is read by a person in a TUI notification and by a model in a tool error alike. `shown`: what the
+ * sentence calls the model and its provider, for a notice a person reads; without it, their ids. */
+export function globalDenial(policy: ModelPolicy, backend: string, ref: string, shown: { model?: string; provider?: string } = {}): string | null {
 	if (providerListed(policy.disabledProviders, backend, ref)) {
-		const provider = providerOf(backend, ref);
+		const provider = shown.provider ?? providerOf(backend, ref);
 		return backend === "pi"
 			? `Provider ${provider} is turned off in Settings → Models, so none of its models can be used. Switch with /model, or turn the provider back on there.`
 			: `Backend ${backend} is turned off in Settings → Models, so none of its models can be used. Use a pi model instead, or turn the backend back on there.`;
 	}
 	if (modelListed(policy.disabledModels, backend, ref))
-		return `${ref} is turned off in Settings → Models. Switch with /model, or turn it back on there.`;
+		return `${shown.model ?? ref} is turned off in Settings → Models. Switch with /model, or turn it back on there.`;
 	return null;
 }
 

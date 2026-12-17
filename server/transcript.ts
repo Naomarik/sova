@@ -14,6 +14,7 @@ import {
   type ToolRowInfo,
   type TranscriptItem,
 } from "../shared/protocol";
+import { namedModel } from "../shared/fireworks";
 import type { HEntry } from "../shared/harness";
 import { DESIGN_TOOL, isDesignCardDetails } from "../shared/design";
 import { normalizeTourCardDetails, redactTourToolArgs, TOUR_TOOLS, tourCardArgs } from "../shared/tour";
@@ -863,7 +864,7 @@ function entryRows(h: HEntry, fallbackId: string, state?: { model?: string; stop
       switch (h.what) {
         case "model":
           if (state) state.model = `${h.provider}/${h.modelId}`;
-          return [item(id, "info", h, `Model: ${h.provider}/${h.modelId}`)];
+          return [item(id, "info", h, `Model: ${namedModel(`${h.provider}/${h.modelId}`)}`)];
         case "thinking":
           return [item(id, "info", h, `Thinking: ${h.level}`)];
         case "name":

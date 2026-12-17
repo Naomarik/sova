@@ -1,3 +1,4 @@
+import { fireworksModelName } from "../shared/fireworks";
 import type { ReportInfo, TeamEvent, TeamEventKind, TeamMessageInfo } from "../shared/protocol";
 
 // Extension messages (custom_message) that would otherwise be a centered info row: subagent
@@ -185,11 +186,11 @@ const NOTICE = /^(?:pause|resume) → [^:]*: ([\s\S]*)$/;
     "successor monitor-2 (ag_05) on pi/claude-code-cli/claude-sonnet-5-5; fallback: primary pi/ollama-cloud/deepseek-v4.1-flash/low hit its monthly usage limit (429: …)" */
 const FALLBACK = /^successor .+? \(ag_\d+\) on (\S+); fallback: primary (\S+) ([^(]+?)(?: \(|$)/;
 const EFFORTS: ReadonlySet<string> = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
-/** A model's own name, without its backend, provider or effort: "pi/ollama-cloud/deepseek-v4.1-flash/low" → "deepseek-v4.1-flash". */
+/** A model's own name, without its backend, provider or effort: "pi/ollama-cloud/deepseek-v4.1-flash/low" → "deepseek-v4.1-flash"; a Fireworks model's readable one. */
 function modelName(tuple: string): string {
   const parts = tuple.split("/").filter(Boolean);
   if (parts.length > 2 && EFFORTS.has(parts[parts.length - 1]!)) parts.pop();
-  return parts[parts.length - 1] ?? tuple;
+  return fireworksModelName(parts.slice(1).join("/")) ?? parts[parts.length - 1] ?? tuple;
 }
 /** The fallback a handover event moved to, and why, when it was a runtime fallback. */
 export function handoverFallback(e: Pick<TeamEventData, "kind" | "detail">): { model: string; primary: string; reason: string } | null {

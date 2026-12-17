@@ -1,6 +1,7 @@
 import type { SubagentProfile, TeamsSetting } from "../../shared/subagent-profiles";
 import type { TeamDefaults } from "../../shared/team-defaults";
 import { profilesProblem } from "./subagent-profiles-draft";
+import { fireworksModelName } from "../../shared/fireworks";
 import { claudeModelName } from "./format";
 
 /**
@@ -15,10 +16,10 @@ export type EditorSection = "delegate" | "teams" | "spec" | "reviewer" | "alignm
  * A model's shortest readable form, the footprint's own rule (`shortModel` in
  * pi-config/extensions/subagents/subagent-profiles.ts, which the browser can't import), so a
  * summary and the list's footprint name a model alike: a Claude model by its catalog name
- * (`opus[1m]` → Opus 5.5), else the id without its provider (`zai/glm-5.3` → glm-5.3).
+ * (`opus[1m]` → Opus 5.5), a Fireworks model by its own, else the id without its provider (`zai/glm-5.3` → glm-5.3).
  */
 export function footprintModel(model: string): string {
-  const name = claudeModelName(model);
+  const name = claudeModelName(model) ?? fireworksModelName(model);
   if (name) return name;
   return model.includes("/") ? model.slice(model.lastIndexOf("/") + 1) : model;
 }

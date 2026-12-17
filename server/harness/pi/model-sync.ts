@@ -40,10 +40,11 @@ const realClock: CheckClock = {
   clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 };
 
-/** When the next check is due after `last`: at once with none, a day after a success, an hour after a failure. */
+/** When the next check is due after `last`: at once with none, a day after a success (sooner when it left something
+    to ask again, its `retryAt`), an hour after a failure. */
 export function nextCheckAt(last: CheckRecord | undefined, now: number): number {
   if (!last) return now;
-  return last.ok ? last.at + CHECK_EVERY_MS : (last.retryAt ?? last.at + RETRY_MS);
+  return last.retryAt ?? last.at + (last.ok ? CHECK_EVERY_MS : RETRY_MS);
 }
 
 export interface ModelCheckOptions {

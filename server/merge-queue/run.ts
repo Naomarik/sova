@@ -36,7 +36,7 @@ import type { LockBlock, LockDeps } from "./copy-lock";
 import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, STOP_GRACE_MS } from "./copy";
 import { contended, limitWords, runInLimit } from "./cpu-limit";
 import { reviewStep, type ReviewDeps } from "./review-step";
-import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
+import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewRanText, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
 import { realGit } from "./guard";
 import { removeReviewChange, reviewChangeDir, writeReviewChange } from "./review-change";
@@ -1363,7 +1363,7 @@ function startReview(o: { input: RunInput; copy: string; tip: string; steps: Ste
         if (step.thinking) stamp.thinking = step.thinking;
         if (step.limited) stamp.limited = step.limited;
         o.hooks.review?.(stamp);
-        event({ what: "started", why: `The review ran with kit ${kit} (${stamp.hash.slice(0, 7) || "no hash"})${stamp.model ? ` on ${stamp.model}` : ""}${decl.passes && decl.passes > 1 ? `, ${decl.passes} reviewers` : ""}${step.limited ? `; ${step.limited}` : ""}`, ...(stamp.model ? { model: stamp.model } : {}) });
+        event({ what: "started", why: reviewRanText(kit, stamp, { passes: decl.passes, limited: step.limited }), ...(stamp.model ? { model: stamp.model } : {}) });
         let verdict: ReviewVerdict = { ...step.verdict, kit: structuredClone(stamp) };
         // The fixer's commits on top of the branch's commit are its fix: taken with a blocking verdict only, pinned
         // under a hidden ref until the queue puts it on the branch (its folder goes when the review ends).

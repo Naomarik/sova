@@ -111,6 +111,7 @@ import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
+import { providerWord } from "../shared/fireworks";
 import type { SessionSummary, WorktreeRestoreRequest } from "../shared/protocol";
 import { applyLoadout, getSessionSetup, readSetupFile } from "./session-setup";
 import { notPageNorProven } from "./mesh/click-proof";
@@ -153,7 +154,8 @@ import { parseSessionTitleSettings, readSessionTitleSettings, sessionTitleSettin
 import type { LlmRuntime } from "./decide-llm";
 import { claudeLoginEnv, registerClaudeAccountRoutes } from "./claude-accounts";
 import { OpenAiLoginService, registerOpenAiLoginRoutes } from "./openai-login";
-import { linkOllamaReading, ProviderKeysService, registerProviderKeyRoutes } from "./provider-keys";
+import { linkFireworksReading, linkOllamaReading, ProviderKeysService, registerProviderKeyRoutes, takeFireworksKey } from "./provider-keys";
+import { registerFireworksRoutes } from "./fireworks/routes";
 import { chatOnlyModes, CREATE_NOT_TAKEN, modeInfo, parseModeRequest, readMode } from "./mode-state";
 import { defaultMemoryChoice } from "./memory/settings";
 import { registerMemoryRoutes } from "./memory/routes";
@@ -923,7 +925,7 @@ export function buildApp(deps: AppDeps) {
       try {
         const runtime = await getModelRuntime();
         if (!runtime.getModel(choice.model.slice(0, slash), choice.model.slice(slash + 1))) return "not in pi's model registry";
-        if (!runtime.hasConfiguredAuth(choice.model.slice(0, slash))) return `no key for ${choice.model.slice(0, slash)}`;
+        if (!runtime.hasConfiguredAuth(choice.model.slice(0, slash))) return `no key for ${providerWord(choice.model.slice(0, slash))}`;
       } catch {
         return "pi's model registry couldn't be read";
       }
@@ -1638,8 +1640,11 @@ export function buildApp(deps: AppDeps) {
 
   // Settings → Accounts' API keys (§app/provider-keys): checked before saving, stored by pi's own login,
   // read back only to a browser on this computer. Ollama Cloud's key is checked in Settings → Models' model list
-  // round: one record, shown in both places.
-  registerProviderKeyRoutes(app, linkOllamaReading(new ProviderKeysService({ afterChange: afterAccountChange })));
+  // round: one record, shown in both places. Fireworks' is also heard in the check of its models, which a new key
+  // starts (§app/fireworks-provider); their status and Check Now are its own routes.
+  const providerKeys = linkFireworksReading(linkOllamaReading(new ProviderKeysService({ afterChange: afterAccountChange, takeKey: takeFireworksKey })));
+  registerProviderKeyRoutes(app, providerKeys);
+  registerFireworksRoutes(app, providerKeys);
 
   // The mode is per session. ~/.pi/agent/mode.json is the default new sessions
   // start from; GET reads it, POST without ?path= writes it and changes no open chat. A switch never writes

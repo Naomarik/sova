@@ -1528,7 +1528,7 @@ export function Sidebar(props: {
     };
     // An org row is also found by its org, its project and the baton holder (lib/org-region); it
     // only ever shows in the Organizations region, so that is the only place such a hit appears.
-    return (s: SessionSummary) => `${s.title} ${where(s)} ${s.model ?? ""} ${tagSearchText(s.tags)} ${orgSearchText(s)}`.toLowerCase().includes(q);
+    return (s: SessionSummary) => `${s.title} ${where(s)} ${s.model ? `${s.model} ${modelLabel(s.model)}` : ""} ${tagSearchText(s.tags)} ${orgSearchText(s)}`.toLowerCase().includes(q);
   });
   // The host filter narrows first; with the mesh off it is always All and changes nothing.
   const hits = createMemo(() => {

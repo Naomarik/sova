@@ -150,6 +150,24 @@ test("refresh now: forced pull; a download closes the current period and opens o
   assert.deepEqual(h.book.info().lastChange, { added: [], changed: ["anthropic/claude-opus-5-5"] });
 });
 
+test("a pull without Fireworks brings everyone else's prices, keeps Fireworks' own and says so in one log line; with it, none", async () => {
+  const model = "accounts/fireworks/routers/glm-5p3-us";
+  const withFireworks = (opus?: number) => ({ ...api(opus), "fireworks-ai": { models: { [model]: { cost: { input: 2.1, output: 6.6 } } } } });
+  const said = (lines: string[]) => lines.filter((l) => l.includes("fireworks-ai"));
+  const h = harness();
+  h.reply(async () => ({ ok: true, status: 200, json: async () => withFireworks() }));
+  assert.equal(await h.book.refresh(true), true);
+  assert.deepEqual(said(h.logs), []);
+  h.reply(async () => ({ ok: true, status: 200, json: async () => api(3) }));
+  assert.equal(await h.book.refresh(true), true);
+  assert.deepEqual([said(h.logs), h.book.info().error], [["models.dev lists no prices for fireworks-ai: keeping the ones known"], null]);
+  const input = (provider: string, id: string) => {
+    const p = h.book.priceUsage({ provider, model: id }, use({ input: M }), "2026-09-28T00:00:00Z");
+    return p.status === "priced" ? p.usd.input : p.status;
+  };
+  assert.deepEqual([input("fireworks", model), input("anthropic", "claude-opus-5-5")], [2.1, 3]);
+});
+
 test("hand edits are picked up by reload; a broken edit keeps the prices in use", () => {
   const h = harness({ file: seed() });
   let changes = 0;

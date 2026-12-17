@@ -292,7 +292,7 @@ export class Queries {
     });
   }
 
-  private name = (key: string) => this.prices.table().models[key]?.name;
+  private name = (key: string) => this.prices.nameOf(key);
 
   priceRow(row: Row): RowPrice {
     const hit = this.rowPrices.get(row);

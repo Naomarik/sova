@@ -115,6 +115,11 @@ test("save validation: a tuple left as it was stored in ITS slot never blocks; t
   olderStarter(d);
   const seeded = subagentProfilesInfo(undefined, d);
   assert.equal(seeded.settings.profiles[0]?.delegate.routine.primary.model, "zai/gone");
+  const fireworks = JSON.parse(JSON.stringify(seeded.settings));
+  fireworks.profiles[0].delegate.routine.primary.model = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+  writeFileSync(subagentProfilesPath(d), JSON.stringify(fireworks));
+  assert.match(subagentProfilesInfo(undefined, d).profiles[0]!.footprint, /(^| · )GLM 5\.3 \(US\)( · |$)/, "a Fireworks model by its readable name");
+  writeFileSync(subagentProfilesPath(d), JSON.stringify(seeded.settings));
   const kept = await saveSubagentProfiles(seeded.settings, sources(), d);
   assert.ok("settings" in kept, `unchanged slots save (with a warning at most): ${JSON.stringify(kept)}`);
   const moved = JSON.parse(JSON.stringify(seeded.settings));

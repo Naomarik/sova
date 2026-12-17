@@ -10,6 +10,8 @@
 import type { KnownMeta } from "./store.ts";
 
 export interface ChildPromptSpec extends KnownMeta {
+	/** What the byline calls the model, when not its ref (`bylineName`). meta.json keeps `model`. */
+	modelName?: string;
 	/** Store directory (`~/.pi/agent/explanations/<id>`). */
 	dir: string;
 	indexPath: string;
@@ -98,6 +100,15 @@ one inline \`<style>\`.
 - A short table of contents at the top if the page has more than ~4 sections.`;
 
 /**
+ * The name the byline gives a model in place of its ref, or undefined for the ref itself. Only a
+ * Fireworks model has one: its ref is a path no one reads, so it goes by the name pi holds for it,
+ * when pi holds one (a model without a name may carry its id as one).
+ */
+export function bylineName(model: { provider: string; id: string; name?: string } | undefined): string | undefined {
+	return model?.provider === "fireworks" && model.name && model.name !== model.id ? model.name : undefined;
+}
+
+/**
  * The byline stamped under the page title. Built from literals the parent knows,
  * so the child never guesses its own model id or the date. The date is formatted
  * in UTC, which keeps it stable wherever it is later read.
@@ -142,7 +153,7 @@ Everything inline. It must also:
 - carry this byline **directly under the page's \`<h1>\`**, verbatim:
 
   \`\`\`text
-  ${bylineText(spec.model, spec.createdAt)}
+  ${bylineText(spec.modelName ?? spec.model, spec.createdAt)}
   \`\`\`
 
   Small, muted, part of the normal text flow right below the title — not a

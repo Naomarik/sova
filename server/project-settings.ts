@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { CONTRACT_FILE, parseDefinition } from "../shared/project-contract";
 import { PO_CAP_LABEL, type ProjectOverseerCaps, type ProjectOverseerPatch, type ProjectOverseerSettings } from "../shared/project-overseer";
 import type { FileChangeView, KeptChange, ProjectSettingsInfo, SettingsBy, SettingsCardView, SettingsGrant, SettingsHistoryRow, SettingsRow } from "../shared/project-settings";
+import { namedModel } from "../shared/fireworks";
 import { DEFAULT_PROFILE_ID, parseProfile, powersText, powersToApprove, profileFileError, profileKey, type Profile } from "../shared/profiles";
 import { isPowerId, POWER_INFO, POWERS, type PowerColumn } from "../shared/powers";
 import { isProjectModeId, ModeFileError, parseModeFile, PROJECT_MODE_ENTRY, PROJECT_MODES_DIR } from "../shared/project-modes";
@@ -159,7 +160,7 @@ export function valueText(field: string, v: unknown): string {
   if (field === "gatheringAbilities") return v === null ? "Automatic" : JSON.stringify(v);
   if (field === "assistantModels") return v === null ? "the organization's" : JSON.stringify(v);
   if (field === "memory") return v === null ? "on (as it starts)" : `${(v as { on: boolean }).on ? "on" : "off"}`;
-  if (field.endsWith("Model") || field === "model") return v === null ? "the default" : String(v);
+  if (field.endsWith("Model") || field === "model") return v === null ? "the default" : namedModel(String(v));
   if (field.endsWith("Thinking") || field === "thinking") return v === null ? "the default" : String(v);
   if (field.startsWith("file:")) return v === null ? "absent" : String(v).slice(0, 10);
   if (field === "resume") return String(v);
@@ -1066,7 +1067,8 @@ function queueRow(field: string, label: string, from: unknown, to: unknown, word
 }
 const onOff = (v: unknown): string => (v === true ? "on" : v === false ? "off" : "not set");
 const secs = (v: unknown): string => `${Math.round(Number(v) / 60)} min`;
-const choiceText = (v: unknown): string => (v && typeof v === "object" ? String((v as ModelChoice).model) : "Same as new chats");
+/** A merge queue card's model row, in words. */
+export const choiceText = (v: unknown): string => (v && typeof v === "object" ? namedModel(String((v as ModelChoice).model)) : "Same as new chats");
 
 /** One `{setting: "merge-queue"}` edit, checked as Save checks it; First setup stays the person's own. */
 async function queuePart(projectId: string, e: Extract<SettingsEdit, { setting: "merge-queue" }>): Promise<QueueCardPart> {
@@ -1716,7 +1718,8 @@ export async function settingsInfo(projectId: string): Promise<ProjectSettingsIn
   const count = (col: PowerColumn) => POWERS.filter((p) => s.powers[col][p]).length;
   sova("overseer.watch", s.watch ? "On" : "Off", "overseer");
   sova("overseer.powers", `${count("overseer")} of ${POWERS.length} on for the overseer on its own`, "powers", `${count("assistant")} on for the Project Assistant`);
-  sova("overseer.models", s.model ?? "the default model", "sessions", `coding: ${s.codingModel ?? "its own"} · gathering: ${s.gatheringModel ?? "its own"}`);
+  const modelOr = (model: string | null, none: string) => (model ? namedModel(model) : none);
+  sova("overseer.models", modelOr(s.model, "the default model"), "sessions", `coding: ${modelOr(s.codingModel, "its own")} · gathering: ${modelOr(s.gatheringModel, "its own")}`);
   sova("overseer.abilities", s.gatheringAbilities ? "Set" : "Automatic", "sessions");
   sova("overseer.extra", s.extraSystemPrompt.trim() ? `Set (${s.extraSystemPrompt.trim().length} characters)` : "Not set", "extra");
   sova("overseer.limits", "As set", "limits", `coding sessions: ${s.caps.createPerTurn ?? "no limit"} per message, ${s.caps.createPerDay ?? "no limit"} a day`);

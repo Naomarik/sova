@@ -1,5 +1,6 @@
 import { DEFAULT_PROFILE_ID, KEEPS_OWN_MODEL, keyOf, OFF_ID, OFF_KEY, type JoinedProfile, type ListedProfile } from "../shared/profiles";
 import type { SubagentProfile } from "../shared/subagent-profiles";
+import { fireworksModelName } from "../shared/fireworks";
 import {
   helperProfileOf, loadSubagentProfiles, profileWorkers, shortModel, workerProvider, type ProfilesState,
 } from "../pi-config/extensions/subagents/subagent-profiles.ts";
@@ -44,8 +45,8 @@ export function helperRoles(lib: SubagentProfile | undefined): number {
 export function joinedFootprint(model: string | undefined, lib: SubagentProfile | undefined, max = 3, known: ReadonlyMap<string, string> = new Map()): string {
   const names: string[] = [];
   const add = (m: string) => {
-    // A Claude model by its catalog name; another by the name pi's registry gives it, else its id.
-    const short = shortModel(m);
+    // A Claude or Fireworks model by its own name; another by the name pi's registry gives it, else its id.
+    const short = fireworksModelName(m) ?? shortModel(m);
     const n = short !== (m.includes("/") ? m.slice(m.lastIndexOf("/") + 1) : m) ? short : (known.get(m) ?? short);
     if (!names.includes(n)) names.push(n);
   };

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { NamedChange } from "../../shared/orgs";
 import { normalizeCaps } from "../../shared/profiles";
 import { groupChanges, orgHoursChangeLine, orgHoursRevert, revertible, valueText, writerWord } from "./profile-changes";
-import { flippedRemove } from "./profiles";
+import { flippedBoard } from "./profiles";
 
 const ch = (at: string, personId: string, field: NamedChange["field"], to: unknown, kind: NamedChange["by"]["kind"] = "operator", extra: Partial<NamedChange> = {}): NamedChange => ({
   at,
@@ -96,12 +96,64 @@ test("r13: a company-hours line reverts unless its field changed since (C6) or t
   assert.equal(orgHoursChangeLine({ field: "tz", from: "Europe/Istanbul", to: "", revertOf: "t2" }), "Reverted. Time zone: Europe/Istanbul → —");
 });
 
-test("the board: Workers come back with the last tool removal, and MCP Servers neither takes nor brings them", () => {
-  assert.deepEqual(flippedRemove([], "mcp", false), ["mcp"]);
-  assert.deepEqual(normalizeCaps(flippedRemove([], "mcp", false), []).remove, ["mcp"], "switching MCP Servers off leaves Workers on");
-  assert.deepEqual(flippedRemove(["mcp"], "mcp", true), []);
-  assert.deepEqual(flippedRemove(["workers", "mcp"], "mcp", true), ["workers"], "Workers switched off by hand stay off");
-  assert.deepEqual(flippedRemove(["web", "workers"], "web", true), [], "the old rule holds");
-  assert.deepEqual(flippedRemove(["web", "workers", "mcp"], "web", true), ["mcp"], "with MCP Servers still off, too");
-  assert.deepEqual(flippedRemove(["web", "edit", "workers"], "web", true), ["edit", "workers"]);
+
+test("the Custom board's switches: Workers & teams follow the one rule, over a run of flips, and other tools only themselves", () => {
+  type Cap = Parameters<typeof flippedBoard>[1];
+  /** The board after each flip (+ on, - off), from the profile's own, with the person's own switch carried as the page carries it. */
+  const run = (profile: string[], flips: string[]) => {
+    let b: Parameters<typeof flippedBoard>[0] = normalizeCaps(profile, []);
+    for (const f of flips) b = flippedBoard(b, f.slice(1) as Cap, f[0] === "+", { remove: profile });
+    return b.remove;
+  };
+  assert.deepEqual(run([], ["-web"]), ["workers", "web"], "taken off with it");
+  assert.deepEqual(run([], ["-web", "+web"]), []);
+  assert.deepEqual(run([], ["-web", "-edit", "+web"]), ["edit", "workers"], "another of the five still off");
+  // MCP Servers neither takes them nor brings them back.
+  assert.deepEqual(run([], ["-mcp"]), ["mcp"]);
+  assert.deepEqual(run([], ["-workers", "-mcp", "+mcp"]), ["workers"]);
+  assert.deepEqual(run([], ["-web", "-mcp", "+web"]), ["mcp"]);
+  // A profile with all five on and them off: off again after an undo, unless the person switched them on.
+  assert.deepEqual(run(["workers"], ["-web", "+web"]), ["workers"]);
+  assert.deepEqual(run(["workers"], ["+workers", "-web", "+web"]), []);
+  // Switched off by hand where the profile has them on.
+  assert.deepEqual(run([], ["-workers", "-web", "+web"]), ["workers"]);
+  // A profile with one of the five off: they come on with it, listed as removed or not, unless switched off by hand since.
+  for (const p of [["shell"], ["shell", "workers"]]) {
+    assert.deepEqual(run(p, ["+shell"]), []);
+    assert.deepEqual(run(p, ["+shell", "-workers", "-shell", "+shell"]), ["workers"]);
+  }
+  // Powers: their own, and Read other sessions takes the two that need it.
+  assert.deepEqual(flippedBoard({ remove: [], grant: [] }, "sessions.message", true, null).grant, ["sessions.read", "sessions.message"]);
+  assert.deepEqual(flippedBoard({ remove: ["web", "workers"], grant: ["sessions.read", "sessions.all"] }, "sessions.read", false, null), { remove: ["workers", "web"], grant: [] });
+});
+
+test("undoing a Custom edit gives the picked profile's own board, whichever tools were off and in whatever order", () => {
+  const FIVE = ["shell", "edit", "web", "worktrees", "timers"] as const;
+  type Cap = Parameters<typeof flippedBoard>[1];
+  type Board = Parameters<typeof flippedBoard>[0];
+  const orders: Cap[][] = [...FIVE.map((t) => [t]), ...FIVE.flatMap((a) => FIVE.filter((b) => b !== a).map((b) => [a, b])), [...FIVE]];
+  /** Flip on the page, or on one just reloaded: it knows only what the server's message says, the board, the profile and the hand switch. */
+  const flip = (b: Board, cap: Cap, on: boolean, profile: { remove: string[] } | null) => flippedBoard(JSON.parse(JSON.stringify(b)) as Board, cap, on, profile && (JSON.parse(JSON.stringify(profile)) as typeof profile));
+  for (const own of [[], ["workers"]])
+    for (const mcp of [[], ["mcp"]])
+      for (const profile of [{ remove: normalizeCaps([...own, ...mcp], []).remove }, ...(own.length || mcp.length ? [] : [null])])
+        for (const hand of [undefined, "on", "off"] as const)
+          for (const off of orders)
+            for (const back of [off, [...off].reverse()]) {
+              const when = `${profile ? `profile without ${profile.remove.join() || "nothing"}` : "no profile"}; by hand ${hand ?? "never"}; off ${off.join()}; on ${back.join()}`;
+              let b: Board = { remove: profile?.remove ?? [], grant: [] };
+              const has = () => !b.remove.includes("workers");
+              if (hand && has() !== (hand === "on")) b = flip(b, "workers", hand === "on", profile);
+              else if (hand) for (const on of [!has(), has()]) b = flip(b, "workers", on, profile); // there and back: still their choice
+              for (const t of off) {
+                b = flip(b, t, false, profile);
+                assert.ok(!has(), `${when}: off while ${t} is`);
+              }
+              for (const t of back) {
+                assert.ok(!has(), `${when}: off until the last is back`);
+                b = flip(b, t, true, profile);
+              }
+              const want = hand ? hand === "on" : !own.length;
+              assert.deepEqual(b.remove, normalizeCaps([...(want ? [] : ["workers"]), ...mcp], []).remove, when);
+            }
 });

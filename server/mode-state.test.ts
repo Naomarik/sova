@@ -1,16 +1,57 @@
 // Run: npx tsx --test server/mode-state.test.ts (or npm test). Writes only under a mkdtemp dir.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { MODE_NOTE_TYPE, restoreHead } from "../pi-config/extensions/mode/state.ts";
-import { appliesAfter, defaultPatchOf, mergeMode, modeApplyPlan, modeInfo, modeKey, parseModePatch, parseModeRequest, pinEntryFor, readMode, resolveChatMode, writeMode } from "./mode-state";
+import { FIRST_MODES_FILE_NAME, MODE_NOTE_TYPE, restoreHead } from "../pi-config/extensions/mode/state.ts";
+import { appliesAfter, clearModeFields, defaultPatchOf, mergeMode, modeApplyPlan, modeInfo, modeKey, parseModePatch, parseModeRequest, pinEntryFor, readMode, readSavedMode, resolveChatMode, writeMode } from "./mode-state";
 import { normalizeEntry } from "./transcript";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-mode-test-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const file = (name: string) => join(dir, name);
+
+describe("a new user's starting modes (mode-first.json beside mode.json)", () => {
+  const FIRST = { version: 1, newUser: true, mode: "delegate", minorModes: ["align", "vis"] };
+  let n = 0;
+  /** A folder of its own holding mode-first.json and, given one, mode.json. */
+  const computer = (first: unknown, saved?: unknown): string => {
+    const d = join(dir, `computer-${++n}`);
+    mkdirSync(d);
+    if (first !== undefined) writeFileSync(join(d, FIRST_MODES_FILE_NAME), typeof first === "string" ? first : JSON.stringify(first));
+    if (saved !== undefined) writeFileSync(join(d, "mode.json"), JSON.stringify(saved));
+    return join(d, "mode.json");
+  };
+  const modes = (s: { mode: string; minorModes: readonly string[] }) => [s.mode, ...s.minorModes];
+
+  test("it fills only the fields nobody chose", () => {
+    assert.deepEqual(modes(readMode(computer(FIRST))), ["delegate", "align", "vis"]);
+    assert.deepEqual(modes(readMode(computer(FIRST, { version: 1, mode: "normal" }))), ["normal", "align", "vis"]);
+    assert.deepEqual(modes(readMode(computer(FIRST, { version: 1, minorModes: [] }))), ["delegate"]);
+    assert.deepEqual(modes(readMode(computer(FIRST, { version: 1, mode: "normal", strict: false, minorModes: [] }))), ["normal"], "a full file wins whole");
+    assert.equal(readMode(computer(FIRST)).strict, false);
+  });
+
+  test("an existing user's record, or a file that can't be read, gives nothing", () => {
+    for (const first of [undefined, { version: 1, newUser: false }, "{not json", { version: 2, newUser: true, mode: "delegate" }, { ...FIRST, newUser: false }])
+      assert.deepEqual(modes(readMode(computer(first))), ["normal"], JSON.stringify(first));
+  });
+
+  test("a write never saves a starting mode nobody chose, and a chat follows the same rule", () => {
+    const f = computer(FIRST);
+    assert.deepEqual(modes(writeMode({ mode: "normal" }, f)), ["normal", "align", "vis"], "the modes in effect after it");
+    assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { version: 1, mode: "normal" });
+    assert.deepEqual(modes(resolveChatMode([], f)), ["normal", "align", "vis"]);
+    assert.deepEqual(modes(clearModeFields(["mode", "minorModes"], f)), ["delegate", "align", "vis"], "un-chosen, it starts as a new user again");
+  });
+
+  test("readSavedMode is the modes without it", () => {
+    assert.deepEqual(modes(readSavedMode(computer(FIRST))), ["normal"]);
+    assert.deepEqual(modes(readSavedMode(computer(FIRST, { version: 1, mode: "delegate" }))), ["delegate"]);
+    assert.deepEqual(modes(readSavedMode(computer(FIRST, { version: 1, mode: "delegate", strict: false, minorModes: ["spec"] }))), ["delegate", "spec"]);
+  });
+});
 
 describe("parseModePatch (POST /api/mode body)", () => {
   test("accepts a major mode, minor modes, or both; minors come back canonical and deduped", () => {
@@ -99,6 +140,27 @@ describe("mode.json read/merge/write", () => {
     const s = readMode(f);
     assert.equal(s.strict, true);
     assert.equal(s.mode, "delegate");
+  });
+
+  test("a write saves only the fields it names: nothing unchosen enters a new file", () => {
+    const f = file("partial.json");
+    writeMode({ mode: "delegate" }, f);
+    assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { version: 1, mode: "delegate" });
+    writeMode({ minorModes: [] }, f);
+    assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { version: 1, mode: "delegate", minorModes: [] });
+  });
+
+  test("clearModeFields un-chooses the named fields, keeps every other, and writes nothing when none is there", () => {
+    const f = file("clear.json");
+    assert.deepEqual(clearModeFields(["mode", "minorModes"], f), { version: 1, mode: "normal", strict: false, minorModes: [] });
+    assert.equal(existsSync(f), false, "an absent file stays absent");
+    writeFileSync(f, JSON.stringify({ version: 1, mode: "delegate", strict: true, shortcut: "alt+h", minorModes: ["align"] }));
+    assert.deepEqual(clearModeFields(["minorModes"], f), { version: 1, mode: "delegate", strict: true, shortcut: "alt+h", minorModes: [] });
+    assert.deepEqual(JSON.parse(readFileSync(f, "utf8")), { version: 1, mode: "delegate", strict: true, shortcut: "alt+h" });
+    const before = readFileSync(f, "utf8");
+    clearModeFields(["minorModes"], f);
+    assert.equal(readFileSync(f, "utf8"), before);
+    assert.equal(clearModeFields(["mode"], f).mode, "normal");
   });
 
   test("a corrupt file merges from defaults instead of throwing", () => {

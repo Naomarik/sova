@@ -3,6 +3,7 @@
 import "./log-time-boot"; // before anything logs: each line carries its time where the journal doesn't stamp it
 import "./stall-recorder-boot"; // first, so it sees the rest load
 import "./own-folder-guard-boot";
+import "./first-start-boot"; // before anything else writes the state root: is whoever starts Sova here new to it?
 import { installSpawnCounter } from "./idle-readout";
 import { rmSync } from "node:fs";
 import type { Server } from "node:http";

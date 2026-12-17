@@ -1,13 +1,13 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { OFF_ID, OFF_KEY, profileMinors, startsFrom, type ChatStarts, type DefaultProfileInfo, type JoinedProfile } from "../shared/profiles";
+import { OFF_ID, OFF_KEY, profileMinors, startsFrom, type ChatStarts, type DefaultProfileInfo, type JoinedProfile, type Profile } from "../shared/profiles";
 import {
   builtinFallback, loadSubagentProfiles, profilesDefaultOf, readProfilesDefault, writeProfilesDefault,
 } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { joinedProfiles, pickJoined } from "./joined-profiles";
-import { readMode, writeMode, type ModePatch } from "./mode-state";
+import { clearModeFields, readMode, readSavedMode, writeMode, type ModePatch } from "./mode-state";
 import { agentRoot, stateRoot } from "./state-root";
-import { loadDefaults, saveDefaults } from "./web-defaults";
+import { clearDefaults, loadDefaults, saveDefaults } from "./web-defaults";
 
 /**
  * This computer's one default profile (§chat.profiles/default): `<state root>/default-profile.json`,
@@ -154,12 +154,12 @@ export function writeOlderDefaults(row: JoinedProfile, extraMode: Pick<ModePatch
   const older = olderDefaultsOf(row);
   const mode: ModePatch = { ...(older.mode ?? {}), ...extraMode };
   if (mode.mode || mode.minorModes || mode.strict !== undefined) {
-    const now = readMode();
-    const same =
+    const same = (now: ReturnType<typeof readMode>) =>
       (mode.mode === undefined || mode.mode === now.mode) &&
       (mode.strict === undefined || mode.strict === now.strict) &&
       (mode.minorModes === undefined || (mode.minorModes.length === now.minorModes.length && mode.minorModes.every((m) => now.minorModes.includes(m))));
-    if (!same) writeMode(mode);
+    // Both: a choice that only equals a new user's starting modes is still a choice, so it is saved.
+    if (!same(readMode()) || !same(readSavedMode())) writeMode(mode);
   }
   const was = loadDefaults();
   const patch = { ...(older.model && older.model !== was.model ? { model: older.model } : {}), ...(older.thinking && older.thinking !== was.thinking ? { thinking: older.thinking } : {}) };
@@ -169,13 +169,58 @@ export function writeOlderDefaults(row: JoinedProfile, extraMode: Pick<ModePatch
 }
 
 /**
- * Make `row` this computer's default: the older files first (writeOlderDefaults), then default-profile.json.
+ * The chosen default no longer sets the modes `was` did (a save took them off, it was reset, or another profile is the
+ * default now): each of the two
+ * fields mode.json saved that still holds what `was` wrote there is given up, so new sessions start again in what they
+ * would without it. A field that says something else was changed since: the user's own, it stays.
+ */
+export function giveUpModes(was: Pick<Profile, "mode" | "minorModes"> | undefined, now: Pick<Profile, "mode" | "minorModes"> = {}): void {
+  const saved = readSavedMode();
+  const sameMinors = !!was?.minorModes && was.minorModes.length === saved.minorModes.length && was.minorModes.every((m) => saved.minorModes.includes(m));
+  clearModeFields([
+    ...(was?.mode && !now.mode && was.mode === saved.mode ? (["mode"] as const) : []),
+    ...(sameMinors && !now.minorModes ? (["minorModes"] as const) : []),
+  ]);
+}
+
+/**
+ * The same for the new-session model and effort in defaults.json: a field that still holds what `was` wrote takes
+ * what `now` sets, or leaves the file when it sets none, so new sessions open on what they would without it.
+ */
+export function giveUpModel(was: Pick<Profile, "model" | "thinking"> | undefined, now: Pick<Profile, "model" | "thinking"> = {}): void {
+  const saved = loadDefaults();
+  const left = (["model", "thinking"] as const).filter((f) => was?.[f] && was[f] === saved[f] && now[f] !== saved[f]);
+  const set = Object.fromEntries(left.flatMap((f) => (now[f] ? [[f, now[f]]] : [])));
+  if (Object.keys(set).length) saveDefaults(set);
+  clearDefaults(left.filter((f) => !now[f]));
+}
+
+/**
+ * A reset of the chosen default `was`: the built-in profile `id` is the default in its place. Only what still holds
+ * what `was` wrote moves, the saved default helpers included; nothing changed since is rewritten.
+ */
+export function resetDefaultTo(id: string, was: JoinedProfile, shipped: Profile, dir = agentRoot()): void {
+  writeDefaultProfileFile(id);
+  giveUpModes(was.session, shipped);
+  giveUpModel(was.session, shipped);
+  const helpers = readProfilesDefault(dir);
+  if (was.library && helpers.state === "ok" && helpers.value.default === was.library.id && was.library.id !== id) writeProfilesDefault(dir, { version: 1, default: id });
+}
+
+/**
+ * Make `row` this computer's default: the modes, model and effort the chosen default before it had saved, where `row`
+ * sets none, are given up (giveUpModes, giveUpModel); then the older files (writeOlderDefaults), then default-profile.json. A default nobody chose saved none.
  * `extraMode`: what else to save into mode.json (a chat's strict flag).
  */
 export function chooseDefaultProfile(row: JoinedProfile, rows: readonly JoinedProfile[], extraMode: Pick<ModePatch, "strict"> = {}, dir = agentRoot()): DefaultProfileInfo {
   if (row.kind === "project" && rows.some((r) => r.group === "yours" && r.kind !== "library" && r.id === row.id))
     throw new DefaultRefusal(`One of your profiles has the id "${row.id}" too, so this project's profile can't be the default.`);
   if (row.approval === "needed") throw new DefaultRefusal(`${row.name} needs your approval first (Settings → Profiles).`);
+  const before = defaultAmong(rows, readDefaultProfileFile(), null, null);
+  if (before.info.chosen && before.row.key !== row.key) {
+    giveUpModes(before.row.session, row.session);
+    giveUpModel(before.row.session, row.session);
+  }
   writeOlderDefaults(row, extraMode, dir);
   writeDefaultProfileFile(row.id);
   return { key: row.key, id: row.id, name: row.name, chosen: true };

@@ -50,8 +50,14 @@ them, a project's own modes as one row), and links to the feature, extending and
 The major and minor modes side by side, the three major modes in the mode menu's words, switching
 them per chat from the composer's mode menu,
 saving a chat's modes for new chats with the menu's Update {name}, offered whenever it would change
-something, on a built-in profile too (it becomes yours), with the foot saying what new chats start
-with after the press, and that the default profile is chosen in Settings → Profiles, not in the
+something, on a built-in profile too (it becomes yours, with a Yours chip, and Reset to Defaults
+beside the button, which asks first and then says what new chats start in, a new user's modes where
+they apply), why there is no button when only memory or project modes are on, with the button reading
+Saved and the foot saying what new chats start with after the press, in a project or not, what new
+users' chats start in (Delegate with align and vis until they choose otherwise, each kept when only
+another changes; people who already used Sova on that computer keep what they had; never copied to
+other computers; automations and scheduled playbooks that name no modes start in the modes you saved,
+else normal), and that the default profile is chosen in Settings → Profiles, not in the
 menu (new chats' memory type and strict flag stay `mode.json`'s; never Create, which is chosen per chat),
 strict, how replies read in every chat you talk to, whatever its modes (a short summary; a quick question's
 answer in a line or two and nothing more, anything bigger the full report after it; nothing folded; a mode's own shape wins, workers, a project's assistant, a hand-off, the merge queue's own chats and a release's chat keep theirs, a playbook
@@ -62,16 +68,20 @@ project mode that says so), and the sessions that choose their own mode, and a p
 
 ## §site.docs/normal — Normal (`/docs/modes/normal/`)
 
-The default major mode: the agent you chat with does the work itself and can still start workers
-and teams; when to choose it over Delegate (one agent that talks with you and does the work,
+What new chats start in unless you saved Delegate as your default or are new to Sova, whose chats
+start in Delegate (§chat.mode-menu/starting-modes): the agent you chat with does the work itself and
+can still start workers and teams; when to choose it over Delegate (one agent that talks with you and
+does the work,
 keeping the whole conversation, with no hand-off); switching to and from Delegate; the Overseer
 always runs in it.
 
 ## §site.docs/delegate — Delegate (`/docs/modes/delegate/`)
 
-The orchestrating major mode: the four kinds of work and where each is routed (the gear opening
+The orchestrating major mode, which a new user's chats already start in
+(§chat.mode-menu/starting-modes): the four kinds of work and where each is routed (the gear opening
 Settings → Profiles on the profile this chat's helpers run on, and a table of the built-in Claude,
-OpenAI and DeepSeek profiles' routes), fallbacks, teams (linking to their own page,
+OpenAI and DeepSeek profiles' routes, Claude's planning by plan), that with no profile helpers run on
+the chat's own model, fallbacks, teams (linking to their own page,
 §site.docs/teams), watching workers, and workers after a restart. It names no Off.
 Create (§site.docs/create) does all of this and shares these settings.
 
@@ -111,7 +121,9 @@ profile, how a chat switches its profile after a usage limit, or any time, all a
 means, editing profiles in Settings → Profiles (there is no Subagents tab; the This chat chip, the
 Jump to row, Teams on the chat's own model), the built-in Claude, OpenAI and DeepSeek profiles (a
 **Built in** section with their routes, listed only where their account is connected, editable in
-place: your first saved change makes one yours, frozen, with a Yours chip and Reset to Built-in),
+place: your first saved change makes one yours, frozen, with a Yours chip and Reset to Defaults, in
+Settings and in the mode menu, which brings back what Sova ships now, modes and models, and leaves
+starting modes changed elsewhere since; which Claude plans plan on Fable and which on Opus),
 and the default until you choose one, which follows the connected accounts (Claude, else
 OpenAI, else DeepSeek). There is no Off: no helpers means turning Delegate off. A profile never
 turns on a project mode. The page sits in the Features group, not under Modes: a profile is not a
@@ -427,7 +439,8 @@ one, and when it reaches a chat.
 ## §site.docs/automation-files — Automation files (`/docs/extending/automation-files/`)
 
 `.sova/automations/<id>.json`: what one holds, how it differs from a playbook's schedule, what it can
-and can't name (Create among them), approving it, and when it runs.
+and can't name (Create among them), what it starts in when it names no mode (the modes you saved, else
+normal with no add-ons, for new users too), approving it, and when it runs.
 
 ## §site.docs/scripting — Scripting Sova (`/docs/extending/scripting/`)
 

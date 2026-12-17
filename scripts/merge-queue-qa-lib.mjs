@@ -149,6 +149,7 @@ export class SovaUnderTest {
         SOVA_UPDATES_CHECK: "off",
         SOVA_GIT_MAINTENANCE: "off",
         SOVA_AGENT_CPU: "off",
+        SOVA_NEW_USER_MODES: "off",
         SOVA_PRICES_FETCH: "off",
         ...this.miseEnv(),
         ...this.env,

@@ -224,7 +224,8 @@
       "src/components/SessionPane.tsx",
       "src/components/SessionView.tsx",
       "server/usage-helper/query.ts",
-      "shared/usage/wire.ts"
+      "shared/usage/wire.ts",
+      "server/worker-history.ts"
     ]
   },
   "§app.subagents-pane/member-inbox": {

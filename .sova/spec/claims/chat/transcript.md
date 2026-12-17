@@ -1055,7 +1055,9 @@ shows exactly what it showed before.
   streamed event, not through any route.
 - **Tool calls load on opening.** A tool call's row carries its name, the one line its folded card
   shows, and the "+n −m" of an edit or write; its result's row carries whether it failed, and its
-  images and named attachments. The arguments, the output and the result's details come from
+  images and named attachments. For the Timeline (§chat.timeline/rows), a call that starts workers or a
+  team also carries the names it gave them, and its result's row the workers it really started, or, for a
+  kill, those it stopped. The arguments, the output and the result's details come from
   `GET /api/transcript/tool` (read-only, a batch of row ids at a time) when the card is opened or
   about to be: the thread fetches the cards near the view, or under the pointer or focus, ahead of
   time, so opening one shows its body at once, with no flash and no jump. A card opened before its

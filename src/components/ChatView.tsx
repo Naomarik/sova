@@ -597,6 +597,8 @@ export function ChatView(props: {
   };
   /** Picks applied here: the setup card reads again at once, ahead of a chat socket still in its reconnect wait. */
   const [profilePicks, setProfilePicks] = createSignal(0);
+  /** Saves and resets of a profile from this chat's mode menu, counted. */
+  const [profileWrites, setProfileWrites] = createSignal(0);
   /** A One at a time race at Send (§chat.profiles/singleton): the session that has it. */
   const [profileRace, setProfileRace] = createSignal<{ label: string; running: { id: string; path: string; title: string } } | null>(null);
   const [sandboxPending, setSandboxPending] = createSignal<SandboxState | null>(null);
@@ -2325,7 +2327,7 @@ export function ChatView(props: {
     onPicked: (firstMessage) => {
       setProfilePicks((n) => n + 1);
       if (firstMessage && !drafts.get(props.path)?.trim()) setDraftText(props.path, firstMessage);
-    } };
+    }, onProfilesChanged: () => setProfileWrites((n) => n + 1) };
   /** What the setup card's Tools group re-reads on (§chat.transcript/setup-card-tools): the model, the
       mode triple and each (re)connect, as one string, so only a change of value re-reads (the mode
       signal's objects are new on every "mode" message). */
@@ -2988,11 +2990,12 @@ export function ChatView(props: {
                       <Show when={profileInfo()?.pickable && !profileInfo()?.locked && profileInfo()}>
                         {(info) => (
                           <ProfilePicker
+                            writes={profileWrites()}
                             onApplied={() => setProfilePicks((n) => n + 1)}
                             path={props.path}
                             cwd={props.summary?.()?.cwd ?? null}
                             info={info()}
-                            live={{ mode: modeState()?.mode, minorModes: modeState()?.minorModes, model: model(), thinking: thinking() }}
+                            live={{ mode: modeState()?.mode, minorModes: modeState() && [...modeState()!.minorModes, ...(modeState()!.projectModes ?? [])], model: model(), thinking: thinking() }}
                             race={profileRace()}
                             chatProfile={chatProfile()}
                             onFirstMessage={(text) => {

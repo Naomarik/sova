@@ -67,7 +67,15 @@ new chat screen's old **My settings** card was. Off can be the default.
 Each computer has one default profile. A new chat's empty screen opens with it picked, and so does
 every chat Sova starts with no profile named: New Session, a project's coding sessions (where a
 project's own coding model, if it has one, is still the session's model) and an Overseer start that
-names none.
+names none. All of them start in the profile's mode and add-on modes; what it doesn't set comes from
+the saved starting modes in `mode.json`.
+
+If the default's model can't be used here (turned off, or not signed in), the chat's empty screen says
+so, and the chat still starts in the default's modes. Turning tools off or powers on under **Custom…**
+on the empty screen changes only those: the chat keeps its model, effort, modes and helpers. Once the
+board is back as it was, the chat is on the profile you had picked again. Workers & teams is off while
+Shell, Edit files, Web, Worktrees or Timers is off. With the last of those back on, it is as you last
+switched it in that chat, else as the profile has it.
 
 - **Choose it** with **Make Default** in Settings → Profiles. Nothing else moves it: picks, switches, model changes and Overseer calls change
   only that chat.
@@ -76,9 +84,29 @@ names none.
 - Choosing a default also writes the older default files (the default mode in `mode.json`, the
   new-session model in `defaults.json`, and `subagent-profiles-default.json`), so the terminal and an
   older Sova keep reading the default they always did.
-- Until you choose one, the default is the profile linking your saved default subagent profile, else
-  Off.
+- A profile saved while it is the default, in Settings or with Update {name} in a chat, writes them
+  again. What the profile no longer sets leaves them (its modes `mode.json`, its model and effort
+  `defaults.json`), unless you changed it there since.
+- Making another profile the default gives up what the old one saved and the new one doesn't set: the
+  main mode, the add-on modes, the model and the effort, each on its own. New chats then start in your
+  computer's starting modes, on Sova's normal model and effort. Anything you changed since stays.
+- Until you choose one, the default is the profile linking your saved default subagent profile. With
+  nothing chosen there either, it is the built-in profile your connected accounts give: Claude, then
+  OpenAI, then DeepSeek. With none of those accounts connected there is no default profile.
 - You can't delete the default: make another one the default first.
+
+## Changing a built-in profile, and back
+
+Claude, OpenAI and DeepSeek are built in, each listed while its account is connected. Saving a change
+to one (in Settings → Profiles, or with Update {name} in a chat) makes a whole copy of it, yours, in
+its place. The copy stays exactly as you saved it: later Sova updates to the built-in profile never
+reach it.
+
+**Reset to Defaults** deletes the copy, so the profile is again what this version of Sova ships, its
+models included. New chats, and coding sessions in a project, then start in the modes they would have
+without it: normal with no add-ons, or the starting modes Sova gives new users. If the copy was your
+chosen default, the modes and model it had written to the older default files go too. Anything you
+changed elsewhere since stays, and so does a `mode.json` the copy never wrote.
 
 ## Switching a chat's profile
 

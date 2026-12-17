@@ -136,8 +136,10 @@ class Chats {
       env: async () => fakeEnv(),
     };
   }
-  request = async (url: string) => {
+  bodies: { cwd?: string; ownProfile?: boolean }[] = [];
+  request = async (url: string, init?: RequestInit) => {
     assert.equal(url, "/api/sessions");
+    this.bodies.push(JSON.parse(String(init?.body)) as { cwd?: string; ownProfile?: boolean });
     const c = chatFile();
     this.made.push(c);
     return new Response(JSON.stringify(c), { status: 201 });
@@ -237,6 +239,7 @@ describe("Start", () => {
     const made = chats.made[0]!;
     assert.deepEqual([view.started!.chat.id, view.started!.newChat, view.started!.fromChat?.id], [made.id, true, shownIn.id]);
     assert.deepEqual(chats.snapshots, [made.path]);
+    assert.deepEqual(chats.bodies.map((b) => b.ownProfile), [true], "its permissions come next, so a default that can't be applied leaves no modes on it");
     assert.equal(chats.sent[0]!.path, made.path);
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(

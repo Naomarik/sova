@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JoinedProfile, ListedProfile, ProfilesListing } from "../../shared/profiles";
-import { editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
+import { boardOrigin, onDefaultProfile, editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
 
 const listed = (id: string, extra: Partial<ListedProfile> = {}): ListedProfile => ({
   id,
@@ -79,6 +79,39 @@ test("the Default chip follows the listing's default, a built-in one included", 
   assert.equal(isDefaultCard(listing([CLAUDE]), g.yours[0]!), false, "no default read: no chip");
 });
 
+test("a chat is on the default while it is picked and not edited, also where the default has no card or was replaced", () => {
+  const on = (joined: JoinedProfile[], def: string, picked: Parameters<typeof onDefaultProfile>[1], chat: Parameters<typeof onDefaultProfile>[2]) =>
+    onDefaultProfile(listing(joined, { defaultProfile: { key: def, id: def.split(":")[1]!, name: "X", chosen: true } }), picked, chat);
+  const claude = { id: "claude", source: "user" as const };
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", claude, null), true);
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", { id: "openai", source: "sova" }, { id: "openai", key: "sova:openai" }), false, "another card");
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", { id: "custom", custom: true }, { id: "custom", key: "user:custom" }), false, "edited");
+  assert.equal(on([{ ...CLAUDE, hidden: true }, OPENAI], "user:claude", claude, null), true, "hidden from the picker, still what it is on");
+  assert.equal(on([{ ...CLAUDE, replaces: "sova:claude" }], "user:claude", { id: "claude", source: "sova" }, null), true, "picked before you changed it");
+  // Following the default with no pick, or on its helpers alone: what its chat_profile names.
+  assert.equal(on([CLAUDE, FAST], "library:fast", null, { id: "fast", key: "library:fast" }), true);
+  assert.equal(on([CLAUDE, FAST], "user:claude", null, { id: "fast", key: "library:fast", libraryId: "fast" }), false);
+  assert.equal(on([CLAUDE], "user:claude", null, null), false, "not known yet: not claimed");
+  assert.equal(on([OPENAI], "sova:openai", null, { id: "openai", key: "sova:openai", libraryId: "openai" }), false, "on the default's helpers alone (its model was refused): not the default whole");
+  assert.equal(onDefaultProfile(listing([CLAUDE]), claude, null), false);
+});
+
+test("a Custom edit's card is the one the server says it was made from, never one that only shares its name", () => {
+  const twin = { ...REL, name: CLAUDE.name };
+  const g = joinedPickerProfiles(listing([CLAUDE, twin, FAST, OPENAI]));
+  const custom = { id: "custom", custom: true, label: editedLabel(CLAUDE.name) };
+  const relKey = pickerCards(g).find((c) => c.joined?.key === twin.key)!;
+  const relRef = { id: "rel", source: "project" as const, project: "/w" };
+  assert.equal(boardOrigin(g, custom, relRef, null)?.key, relKey.key, "the project's, not yours of the same name");
+  assert.equal(boardOrigin(g, custom, { id: "claude", source: "user" }, null)?.key, "user:claude");
+  assert.equal(boardOrigin(g, custom, { id: "gone", source: "user" }, null), null, "deleted or hidden: no card, whatever shares its name");
+  // None of its own: the card the chat's helpers name. An edit from an older server says nothing: by its name.
+  assert.equal(boardOrigin(g, custom, null, { id: "custom", libraryId: "fast" })?.key, "library:fast");
+  assert.equal(boardOrigin(g, { ...custom, label: editedLabel("OpenAI") }, undefined, null)?.key, "sova:openai");
+  // No edit yet: the card in effect.
+  assert.equal(boardOrigin(g, { id: "openai", source: "sova", label: "OpenAI" }, undefined, null)?.key, "sova:openai");
+});
+
 test("the checked card is the profile in effect: the pick, else what the chat follows", () => {
   const g = joinedPickerProfiles(listing([CLAUDE, FAST, REL, OPENAI]));
   // A session pick names its card by key.
@@ -93,6 +126,7 @@ test("the checked card is the profile in effect: the pick, else what the chat fo
   // A built-in key a profile of yours now replaces: that copy's card.
   const copied = joinedPickerProfiles(listing([{ ...CLAUDE, replaces: "sova:claude" }]));
   assert.equal(inEffectCard(copied, null, { id: "claude", key: "sova:claude" })?.key, "user:claude");
+  assert.equal(inEffectCard(copied, { id: "claude", source: "sova" }, null)?.key, "user:claude", "and for the chat that picked it before you changed it");
   // Nothing names a card: none checked, never a card for no profile.
   assert.equal(inEffectCard(g, null, { id: "off", key: "sova:default" }), null);
   assert.equal(inEffectCard(g, null, null), null);

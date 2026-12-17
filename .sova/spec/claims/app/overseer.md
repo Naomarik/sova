@@ -259,7 +259,9 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   it by the same rule as a local Overseer start: its mode and Models part, never its tool changes or
   grants unless the profile is capability-neutral, or marked and approved. When the default can't be
   applied the start still succeeds and the result says why ("Not fully on this computer's default
-  profile: {why}.", or "Not fully on {computer}'s default profile: {why}.").
+  profile: {why}.", or "Not fully on {computer}'s default profile: {why}."). Where what can't be used
+  is the default's model, its mode and add-on modes still hold (§chat.profiles/default), but for any
+  the call names.
   `profile` with `subagent_profile` is refused before
   anything ("Give profile or subagent_profile, not both: a profile brings its own helpers.").
   `sova_set_session` takes `profile` too, and switches only that chat's Models part, all at once

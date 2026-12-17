@@ -44,20 +44,45 @@ computer:
 
 | Profile | For | This chat | Delegate | Teams |
 |---|---|---|---|---|
-| **Claude** | a Claude sign-in | Opus 5.5, medium | Planning on Fable 5.2 at high; Investigation and Routine on Opus 5.5 at medium; Complex on Opus 5.5 at high | Coordinator on Opus 5.5 at medium, monitor on Haiku 5.5 at medium |
+| **Claude** | a Claude sign-in | Opus 5.5, medium | Planning on Opus 5.5 at high, or on Fable 5.2 at high [where your plan includes it](#planning-on-fable); Investigation and Routine on Opus 5.5 at medium; Complex on Opus 5.5 at high | Coordinator on Opus 5.5 at medium, monitor on Haiku 5.5 at medium |
 | **OpenAI** | an OpenAI sign-in | GPT-6.2 Sol, medium | GPT-6.2 Sol: Planning at xhigh, Investigation at low, Routine at medium, Complex at high | None chosen: both run on the chat's own model |
 | **DeepSeek** | an Ollama Cloud key | DeepSeek V4.1 Flash, high | DeepSeek V4.1 Flash: Planning at max, Investigation at low, Routine and Complex at high | Coordinator at high, monitor at low |
 
-Each names fixed models: a newer model doesn't move them. You can change one in place: edit it in
+Each names fixed models: a newer model doesn't move them.
+
+### Planning on Fable
+
+The Claude profile plans on Fable 5.2, with Opus 5.5 as its fallback, only when Sova is sure that
+every Claude login that is on and signed in here includes Fable in its plan: Max, Ultra, or a premium seat on a
+Team plan. With any other plan, or one Sova can't tell, it plans on Opus 5.5, because Fable would
+[bill usage credits](https://support.claude.com/en/articles/15424964) there. A premium Enterprise
+seat counts as one it can't tell. Add, remove or turn off a login and the next message follows. A
+Claude profile you changed keeps the planner you saved.
+
+With linked computers, a login one of them can lend here counts too, and while Sova can't read that
+list, or its server is restarting, it plans on Opus 5.5. A login reserved for a group of computers
+counts for everyone while that group can use it. One that nobody can use doesn't count.
+
+### Changing a built-in profile
+
+You can change one in place: edit it in
 Settings → Profiles and press **Save Changes**, or press **Update {name}** in the mode menu of a chat
 on it. Its first change makes it yours: a profile of yours with the same name, still listed under
 **Built in** where it was, with a **Yours** chip, that takes the built-in one's place everywhere, so
-it's listed once. From then on Sova's updates to that built-in profile never reach it, and its editor
-says it is yours, changed from the built-in one, with **Reset to Built-in** to go back to it as Sova
-ships it. A profile of yours with a built-in one's name
+it's listed once. Your version stays exactly as you saved it: it no longer changes with Sova updates.
+
+**Reset to Defaults** brings back what Sova ships now, models and modes included, and deletes your
+version. It's in the profile's editor, where **Save Changes** applies it, and in the mode menu of a
+chat on that profile, which asks first and then says what new chats start in. Starting modes you
+changed elsewhere since you saved your version stay as you set them. Chats you already have keep
+their own modes.
+
+A profile of yours with a built-in one's name
 takes its place the same way.
 
-Every chat you work in runs on a profile. To work with no helpers, turn Delegate off in the mode
+Every chat you work in runs on a profile where one of these accounts is connected. With none, such
+as a key for another provider, there is no built-in profile, and Delegate's workers run on the
+chat's own model unless you name another, with the effort fitted to the work. To work with no helpers, turn Delegate off in the mode
 menu.
 
 ## One default
@@ -132,7 +157,7 @@ A profile's editor has its name, **Make Default** (or the Default chip), and two
   whether the Overseer may start it.
 
 A built-in profile opens in the editor like yours: its first change makes it yours, saved with **Save
-Changes**. An edited built-in one has **Reset to Built-in** in Delete's place: with **Save Changes** it
+Changes**. An edited built-in one has **Reset to Defaults** in Delete's place: with **Save Changes** it
 deletes your copy and brings the built-in one back, also when it is the default. A profile of yours with no helpers of its own takes them from the default, and offers **Choose
 Helpers** or **Open {default}**.
 

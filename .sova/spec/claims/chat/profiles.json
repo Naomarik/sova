@@ -52,17 +52,35 @@
       "shared/profiles.ts",
       "server/session-profile.ts",
       "server/profile-switch.ts",
-      "server/harness/pi/golden/state/G8-web-session-profile.jsonl"
+      "server/harness/pi/golden/state/G8-web-session-profile.jsonl",
+      "server/default-start-notes.ts",
+      "server/custom-board.test.ts",
+      "server/default-start-modes-kept.test.ts"
     ],
     "requires": [
       "§chat.profiles/model",
       "§chat.subagent-profiles/resolution"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
-    }
+      "by": "user",
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "decisions": [
+      {
+        "id": "dec_00b20142-e7d7-499b-8701-c3051242aaf2",
+        "ask": "When they switch the tool back on, should the chat return to the profile they had picked?",
+        "chosenOption": "Yes, their profile",
+        "recommendation": "Yes, their profile",
+        "rationale": "Undoing a change should bring back what was there.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T11:15:11.624Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Yes, their profile"
+      }
+    ]
   },
   "§chat.profiles/default": {
     "kind": "behavior",
@@ -113,13 +131,44 @@
       "src/lib/row-profile.ts",
       "src/lib/profiles-draft.ts",
       "server/scratch-routes.test.ts",
-      "shared/scratch-sessions.ts"
+      "shared/scratch-sessions.ts",
+      "server/default-profile-modes.test.ts",
+      "server/default-start-modes-kept.test.ts",
+      "server/run-starters.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T17:35Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
-    }
+      "at": "2026-12-16T10:35Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
+    },
+    "decisions": [
+      {
+        "id": "dec_2d3db78d-8a39-47d5-9965-a8e3423f7a1b",
+        "ask": "When you make another profile the default, should the modes saved by the old default stop applying?",
+        "chosenOption": "Yes",
+        "recommendation": "Yes",
+        "rationale": "Choosing a new default should mean new sessions follow it.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:50:30.630Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Yes"
+      },
+      {
+        "id": "dec_52ff78db-6167-4856-9922-add69623c12e",
+        "ask": "When you make another profile the default and it names no model, should the old default's model and effort stop applying too?",
+        "chosenOption": "Yes",
+        "recommendation": "Yes",
+        "rationale": "It matches what you chose for modes.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T11:40:35.407Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Yes"
+      }
+    ]
   },
   "§chat.profiles/delivery": {
     "kind": "behavior",
@@ -166,12 +215,13 @@
       "server/session-profile-cards.test.ts",
       "shared/profiles.ts",
       "src/lib/profiles-settings.ts",
-      "src/lib/profiles-settings.test.ts"
+      "src/lib/profiles-settings.test.ts",
+      "server/profile-reset-modes.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-16T10:49Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.profiles/edited": {
@@ -204,7 +254,11 @@
       "server/chat-manager.ts",
       "shared/profiles.ts",
       "server/session-profiles-runtime.test.ts",
-      "server/mcp/list.ts"
+      "server/mcp/list.ts",
+      "server/session-profile-routes.ts",
+      "src/lib/profiles.ts",
+      "src/lib/profile-changes.test.ts",
+      "server/custom-board.test.ts"
     ],
     "requires": [
       "§chat.profiles/model"
@@ -362,16 +416,19 @@
       "src/components/form/index.tsx",
       "server/profile-editor.ts",
       "server/profile-editor-routes.ts",
-      "src/lib/profile-joined-cards.test.ts"
+      "src/lib/profile-joined-cards.test.ts",
+      "src/lib/profile-switch.ts",
+      "src/lib/profile-changes.test.ts",
+      "server/profile-menu-browser.integration.test.ts"
     ],
     "requires": [
       "§chat.profiles/model",
       "§chat.transcript/setup-card"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-16T11:39Z",
+      "source": "pi-session:76903464-c5fb-4e0e-81a8-6fa073ac3471#14d2b1fc"
     }
   },
   "§chat.profiles/playbook": {

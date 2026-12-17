@@ -1,0 +1,476 @@
+{
+  "§chat.mode-menu/how-a-switch-reaches-the-chat": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "ec74a774224b7c540668ee3ada5b35be677cb81fbbec5accbbcef2fac4955444",
+    "wordsSha256": "696abad86d6b99f5dcbfae34f518236f8789dc45078397046db4578e70bdaf94",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "8dbbc328cb32d5cf98af5991f40dc220bfdd42be1034860abe8b07f55ece0072"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/chat-mode-sync.test.ts",
+        "state": "present",
+        "sha256": "c4ca3f87e2fc2ddd99ee5f660edb2d8826ab2735ed7724f33a91e3f3977a16d8"
+      },
+      {
+        "path": "server/create-mode-chat.test.ts",
+        "state": "present",
+        "sha256": "5ab3ba8d8ba5a50303ac60abd5dba6aaa5d516676e9e5ee98be9a7aab308f9d2"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "887801e4303f083e50f6a7055a7ea2339c9b75d3c6d4cf3057e62b15987fe207"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "30c54c66c197ae8187e22d30f5f6865fe01f826e355aa3a8fff760f5b6a875dd"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/project-mode-menu.ts",
+        "state": "present",
+        "sha256": "ddef2f186f4c3f38f03460678aa5746d3dff0766aebc9397335c6dd4226055cc"
+      },
+      {
+        "path": "server/quiet-close-actions.test.ts",
+        "state": "present",
+        "sha256": "c23ee678089655e8ba35b83e827445c268ae66adcdae609cfa8bf5a7b4255bd6"
+      },
+      {
+        "path": "server/sova-modes-owner.test.ts",
+        "state": "present",
+        "sha256": "50d8b6de8aa7cac6baa50c540e082998aefbe60d73c2aa0146d544466911fc2a"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Only the last paragraph changed: chatModeOf in mode-state.ts and restoreActiveState in modes/engine.ts both start from loadState. Run by me at f1b62996c, passing: mode-state.test.ts (36), chat-mode-sync.test.ts (1), automation-modes.test.ts (10), which compares the engine with the server after a reopen. The rest was not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.mode-menu/menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "34e5515c703168a0e1475b04705bd3c93d06e158c3333f98aa6830358512cc83",
+    "wordsSha256": "320afaccef9052d82b252f4e06eb6fd40a1d43d736277f6ad722af9f5e3f5d41",
+    "files": [
+      {
+        "path": "public/icons/mode-create.svg",
+        "state": "present",
+        "sha256": "091e6a476750b1a504b247143145e80c85c0ea73ad69d50ea83a7ca33c282218"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/profile-menu-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ce9c2b9b1785e7972c075d034d99ab55959606dce1c970edcd0d175e74886693"
+      },
+      {
+        "path": "src/components/ModeGlyph.tsx",
+        "state": "present",
+        "sha256": "fa3d7ba0696282bf9e5f094c2f5442ec578624aadeaa822e2c25ab96958c4670"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/mode-glyphs.ts",
+        "state": "present",
+        "sha256": "632eb1f5f8108355d691c12bf98ca035e4c22d13532998bf47d18daa2d7fc712"
+      },
+      {
+        "path": "src/lib/mode-menu-actions.test.ts",
+        "state": "present",
+        "sha256": "6fbbc0f0c2b24705050141b589607fec9b80f12183169c867d30ac1b5487f146"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read the changed parts: the Yours chip on the Profile row, the foot and its two buttons. Run by me at f1b62996c, passing: profile-menu-browser.integration.test.ts (4), mode-menu.test.ts (23). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). Tab through both foot buttons was read only. The parts this branch did not change were not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.mode-menu/reset-to-defaults": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "fdac6f63ac74419a968b3d1a1fcd48291527f070b661fb874edb5b5378a1e43e",
+    "wordsSha256": "f20496a3985f509e66446d0425f81e660096ddc2cdc84f9862f7f9ace0ea23ba",
+    "files": [
+      {
+        "path": "server/default-profile.ts",
+        "state": "present",
+        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/profile-menu-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+      },
+      {
+        "path": "server/profile-reset-modes.test.ts",
+        "state": "present",
+        "sha256": "6098389d9dda0fb26a89ac38449829fd518bbd2e64fa28280c29d789321edd28"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+      },
+      {
+        "path": "src/lib/profile-switch.test.ts",
+        "state": "present",
+        "sha256": "fcabc9de56d951557635051e88dd853ae3ad6a28a321c8e29bcb576f7e07bfb3"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read ModeMenu.tsx (question, focus, batch after the answer, refusal), footNote, resetOffered, resetAsk and the server's resetToBuiltin. Run by me at f1b62996c, passing: profile-menu-browser.integration.test.ts (4, Chromium: press, Saved, new chat, Reset, new chat; a refused save and reset), mode-menu.test.ts (23), profile-switch.test.ts (16), profile-reset-modes.test.ts (16). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). By the team on 4c59b0096: scratch sessions and a server warning. That a linked computer's chat has no Reset was read and unit tested only. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.mode-menu/save-for-new-chats": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "ed457089348f22f4eb1897a51a9dab49500e0e884893ffb3e5de367a886b0f94",
+    "wordsSha256": "dcdbdbb3e490c557a0eb0b36f97349ed7edef2fc2926608266c4a39885d97cfc",
+    "files": [
+      {
+        "path": "server/default-profile.ts",
+        "state": "present",
+        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+      },
+      {
+        "path": "server/default-start-builtin-update.test.ts",
+        "state": "present",
+        "sha256": "00301bcac60a0278323b7c213ce287acf986d43df60a6bc1da51836f32911e6a"
+      },
+      {
+        "path": "server/profile-editor-routes.test.ts",
+        "state": "present",
+        "sha256": "f6e28aee150ca67a0218b48f8ccfa397a6b1908796350a634eb079238cbf60d3"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/profile-editor.test.ts",
+        "state": "present",
+        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/profile-menu-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+      },
+      {
+        "path": "server/session-profile-routes.ts",
+        "state": "present",
+        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+      },
+      {
+        "path": "shared/profiles.ts",
+        "state": "present",
+        "sha256": "e402919e28ed9daff09ffe9d8f724b426ab45fb0ea355396df1e4160df127b95"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ce9c2b9b1785e7972c075d034d99ab55959606dce1c970edcd0d175e74886693"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+      },
+      {
+        "path": "src/lib/profile-switch.test.ts",
+        "state": "present",
+        "sha256": "fcabc9de56d951557635051e88dd853ae3ad6a28a321c8e29bcb576f7e07bfb3"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read footNote line by line against the order of the foot lines, updateOffered, startsModel and updateProfile (Saved for 2000 ms, then focus to the Profile row). Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-switch.test.ts (16), profile-menu-browser.integration.test.ts (4), default-start-builtin-update.test.ts (1), coding-mode-default.test.ts (1). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). The lines with no default profile: by the team on cc9d1389d. Not verified: macOS, real logins, linked computers. An older server was unit tested only."
+  },
+  "§chat.mode-menu/starting-modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "9695c7ae2c332cdee624bba1359549e0064216beca1abbdbfd4367dfeeb547ba",
+    "wordsSha256": "f8ebba0203e797320ade96df7f67b2218a5f7a96fff9be6866ac7d1c21a2c839",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "8dbbc328cb32d5cf98af5991f40dc220bfdd42be1034860abe8b07f55ece0072"
+      },
+      {
+        "path": "server/automation-modes.test.ts",
+        "state": "present",
+        "sha256": "429dcabd8b39e11e8dbe5bba449966d73da08f02f1a8e8aff7df79b0e9c64756"
+      },
+      {
+        "path": "server/first-start-boot.ts",
+        "state": "present",
+        "sha256": "93dc869d0c66b74415fdeae258decfefa23153eb4833a90bac308102dc7ce6ee"
+      },
+      {
+        "path": "server/first-start.integration.test.ts",
+        "state": "present",
+        "sha256": "45c857e7264a80bf6542e52d9e4f1bc2a212a182bdcca6012897440efc1677b7"
+      },
+      {
+        "path": "server/first-start.test.ts",
+        "state": "present",
+        "sha256": "08809ccde820b1b2a50ab23f600ee9b197ebba64af3345707d33fbd3ddab05e4"
+      },
+      {
+        "path": "server/first-start.ts",
+        "state": "present",
+        "sha256": "67a2320203bfc8c81d62666dc4d303b7ef9da3f02246187825c4ea2a345b2ed9"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+      },
+      {
+        "path": "server/mode-state.test.ts",
+        "state": "present",
+        "sha256": "5e1c227db0bdd745b50fc7f43c01b8b62aed96341c5a4a3025896135421adf23"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "30c54c66c197ae8187e22d30f5f6865fe01f826e355aa3a8fff760f5b6a875dd"
+      },
+      {
+        "path": "server/sync/docs.test.ts",
+        "state": "present",
+        "sha256": "a673150331c13cc1461d6df67c4c0b02f611e6496aacd0330e23ebab3a49a31d"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read first-start.ts, first-start-boot.ts (imported in index.ts before anything writes state), state.ts loadState/saveModeFields/clearSavedFields, mode-state.ts, and the mode engine, which reads the same loadState. Run by me at f1b62996c, passing: first-start.test.ts (17), mode-state.test.ts (36), first-start.integration.test.ts (3, a real server start, a restart, an upgraded computer, the installer script), sync/docs.test.ts (26), automation-modes.test.ts (10). By the team on cc9d1389d: six upgraded setups keep their starting modes, and menu, API and engine agree at every kind of start. Not verified: macOS, real logins, linked computers. Sync was tested between two throwaway hosts in one process. install.sh --service was not run."
+  },
+  "§chat.mode-menu/states": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "1a00a8bdd87e53838a50c3b662285a853219ae157f4c8c6cdf4732b9ec02f254",
+    "wordsSha256": "51978da59456a8584d7f975f9b0e4b69a97ac8a7bd64bcb79ee188f7dc688579",
+    "files": [
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read each new or changed row against ModeMenu.tsx and footNote. Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-menu-browser.integration.test.ts (4, with a refused save and a refused reset). The warn banner after a save or reset: by the team in a browser on 4c59b0096. Rows this branch did not change were not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.mode-menu/tokens": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "95ac8af51851ab43acf5bbfc1252afc4b56ecb2d334ba4ec85ad819784993466",
+    "wordsSha256": "30afa00adfaba08dcf1567b83c97a3a086d219849eff617028bc0023c04a4ae9",
+    "files": [],
+    "note": "Read and compared at f1b62996c. Read base.css: .mode-menu-foot-done (--color-ink, icon --status-success) and .mode-menu-reset > p (--color-ink). No pixels measured by me."
+  },
+  "§chat/mode-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "568589a1b70c96545ccedc24ad142091832e3d9a8e604a9641704ce0e6fa1713",
+    "wordsSha256": "cca21564fef4ebbf6f0f25f50b7a3924cc51b524f3897e6e7ae82634c9507862",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/project-format.ts",
+        "state": "present",
+        "sha256": "0cde892cbc5a087d68d1d8068ce3f5f1ee898318b147b391a90f74f72ed01047"
+      },
+      {
+        "path": "pi-config/extensions/mode/state.ts",
+        "state": "present",
+        "sha256": "8dbbc328cb32d5cf98af5991f40dc220bfdd42be1034860abe8b07f55ece0072"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/default-start.ts",
+        "state": "present",
+        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+      },
+      {
+        "path": "server/mode-state.test.ts",
+        "state": "present",
+        "sha256": "5e1c227db0bdd745b50fc7f43c01b8b62aed96341c5a4a3025896135421adf23"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "server/scratch-routes.test.ts",
+        "state": "present",
+        "sha256": "9b0b85b779c7b5c8c785fcb02c03911a9ff4c129689f25ebd155b5a38daa8157"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+      },
+      {
+        "path": "src/components/ToolCard.tsx",
+        "state": "present",
+        "sha256": "d2560ebd2b510d45efe5a14e6825cf51c241f9fa451f60222d72b598ea7ce2af"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read loadState, writeMode (saveModeFields), GET /api/mode (readMode), saveMine and resetToBuiltin, which are what the changed sentences describe; 2a671cfca touches none of them. Run by me at 26f726e88, passing: mode-state.test.ts (36), profile-reset-modes.test.ts (16). On f1b62996c: profile-editor.test.ts (34), whose code has not changed since. The rest of the surface was not checked again. Not verified: macOS, real logins, linked computers."
+  }
+}

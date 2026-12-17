@@ -74,6 +74,21 @@ export function snapshotOf(p: ListedProfile): SnapshotProfile {
   return { ...rest, ...normalizeCaps(p.remove, p.grant) };
 }
 
+/** The Custom profile a board edit of the one named `name` writes: `caps` as the board has them, nothing it starts with. */
+export function customOf(name: string, caps: Pick<Profile, "remove" | "grant">, limits: Profile["limits"] | undefined): SnapshotProfile {
+  return {
+    id: "custom",
+    label: `${name}, edited`,
+    icon: "wrench",
+    description: "",
+    ...caps,
+    singleton: false,
+    limits: limits ?? DEFAULT_LIMITS,
+    overseerMayStart: false,
+    custom: true,
+  };
+}
+
 export type Resolved = { ok: true; profile: SnapshotProfile | null; listed?: ListedProfile } | { ok: false; error: string; approval?: true };
 
 /**
@@ -105,19 +120,7 @@ export async function resolveChoice(choice: ProfileChoice, cwd?: string | null, 
       })()
     : undefined;
   const named = from.id !== DEFAULT_PROFILE_ID ? from.label : (libraryFrom ?? inEffect ?? "This chat's profile");
-  const label = `${named}, edited`;
-  const custom: Profile & { custom: true } = {
-    id: "custom",
-    label,
-    icon: "wrench",
-    description: "",
-    ...caps,
-    singleton: false,
-    limits: from.limits ?? DEFAULT_LIMITS,
-    overseerMayStart: false,
-    custom: true,
-  };
-  return { ok: true, profile: custom };
+  return { ok: true, profile: customOf(named, caps, from.limits) };
 }
 
 /**

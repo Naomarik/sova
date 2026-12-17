@@ -37,7 +37,8 @@ and everything that playbook's session may do and runs on.
 | `permissions` | Optional: `remove`, `grant`, `oneAtATime`, `limits`, `overseerMayStart` |
 
 `settings.mode` is `normal` or `delegate`. `settings.minorModes` is any of `align`, `spec`, `vis` and
-`memory`, and names the whole set. What `settings` leaves out stays as the session has it. `settings.memory`
+`memory`, and names the whole set. What `settings` leaves out stays as the session has it: a new session has the modes you saved yourself, else
+normal with no add-ons, also when you're [new to Sova](/docs/modes/#if-youre-new-to-sova). `settings.memory`
 is `{"type": …}`: the summary size stays Settings → Memory's.
 
 `permissions.remove` takes `shell`, `edit`, `workers`, `web`, `worktrees` and `timers`. `permissions.grant`

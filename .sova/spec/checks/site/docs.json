@@ -14,6 +14,21 @@
     ],
     "note": "Compared the public Align guide with follow-up export, explicit delegation, response model attribution and acceptance without inferring a choice reason. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
+  "§site.docs/automation-files": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "0bb7db64496ee9b62bc3f048a04ed6e478fd1b44692df268c2289461faddf188",
+    "wordsSha256": "400706c018c10c6c4b8e1589cafe248ba2a4ef9b0b38fbe192e70cefac22d11d",
+    "files": [
+      {
+        "path": "site/src/content/docs/extending/automation-files.md",
+        "state": "present",
+        "sha256": "d634388bdc12946b96cf7cefc02b55ff15cb7f5314d693732ec777dfb9e3719a"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read the whole page: what it says an automation naming no mode starts in matches the code, also when the default profile is running elsewhere or not approved (automation-default-refused.test.ts). The built site was not opened by me."
+  },
   "§site.docs/chats-folder": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",
@@ -33,6 +48,21 @@
       }
     ],
     "note": "chats-folder.md read against code: compressed and indexed at Archive, no switch, read without unpacking, changes refused, Unarchive checks then unpacks; clash with master rewritten as one text; at c205d1a8c (master merged): typecheck clean, pnpm test --changed 18,274 pass, align-worker-card integration pass, leak scan clean"
+  },
+  "§site.docs/delegate": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "42f6379ccb74f5b5ead09614f60b6070e184045a2f479cb1eb4b5c8cb1c18016",
+    "wordsSha256": "889b64457e8278032eb3845bffe7b99d90d6e9f94fcc3119d29a89531f4e6719",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/delegate.md",
+        "state": "present",
+        "sha256": "6d1f5b503745b2e76d443fdb10b4d3ecc4959d5192618e7b13a03da1f7988eaa"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read the whole page. Its new sentence, that with no helper profile workers run on the chat's own model unless you name another or the work needs something that model lacks, matches DELEGATE_OFF_KINDS in mode/prompt.ts. The line on new users, the table with Claude's planning by plan and the fallback are there. The built site was not opened by me."
   },
   "§site.docs/design": {
     "by": "the user (Land)",
@@ -69,6 +99,36 @@
     ],
     "note": "Compared with the code at b19e95fd9. Read: the page's new section against the promises it names. `pnpm run build` passed at b19e95fd9; the site itself was not built here."
   },
+  "§site.docs/modes": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "fc9b3d738841984218824f07fd5f9aa607310e9b0035f6a1ad985c76336d44dc",
+    "wordsSha256": "3c0fb1669c333bf6e3be389f7dd09a007b4f0dbc365623ce6c798424342a4bc7",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/index.md",
+        "state": "present",
+        "sha256": "87cc01ace464367b0283a8f20d308f59d4549a3d23727e216e9c8083f9ee9c08"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read the whole page: each added point is there. The built site was not opened by me."
+  },
+  "§site.docs/normal": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "98d64e27f8077b8424e9826ddc94582717d4b2be4f35c99006ce6cd7d9fe4857",
+    "wordsSha256": "6f72cc663d11108ce5b753482297ea987c07dc68a8656f5bcea0f5d0f1059e71",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/normal.md",
+        "state": "present",
+        "sha256": "fbe64f56b12a4c0d066a01989d85815316cddb13f5288ae2cfd2c2fa038318bb"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read the whole page: what new chats start in, new users included, when to choose it, switching, and the Overseer. The built site was not opened by me."
+  },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
     "at": "2026-12-16T08:34:39.495Z",
@@ -83,5 +143,20 @@
       }
     ],
     "note": "Compared the public Spec guide with default and history reads, lookup by test or tradeoff, and the authored decision fields. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+  },
+  "§site.docs/subagent-profiles": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "f295facc3de5942d9a9a618439040f78c98f9458505c717a873d4aa49d651fd0",
+    "wordsSha256": "9bea9236e6723379be31bc421ceae7902d6c17ab58f5ae31dabc0995191b8386",
+    "files": [
+      {
+        "path": "site/src/content/docs/subagent-profiles.md",
+        "state": "present",
+        "sha256": "2a7a7fcb3d89723fbcdc4bf5ef39c6a5881c77b44c6ef9112286cf9f15c91ffa"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read the whole page: Reset to Defaults in Settings and in the mode menu, what it leaves, and which Claude plans plan on Fable. The built site was not opened by me."
   }
 }

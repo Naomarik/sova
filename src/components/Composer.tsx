@@ -60,11 +60,10 @@ import {
 import { contextReading } from "../lib/context";
 import { takeTyping } from "../lib/type-anywhere";
 import { paneScopedId, usePaneAnnounce, usePaneScope, usePaneUnannounce } from "../lib/pane-scope";
-import { inputsText } from "../lib/input-count";
+import { inputsText, showInputsOnTimelineLabel } from "../lib/input-count";
 import { createWaiting, WaitingBadge, type WaitingSource } from "./WaitingBadge";
 import { runStatusEnd } from "../lib/run-status";
 import { openSettings } from "../lib/settings-nav";
-import { showInputsOnTimelineLabel } from "../lib/timeline";
 import { teamNote, type WorkerTally, type WorkingSplit, workersRunningLabel, workersTrigger } from "../lib/workers";
 import { ComposerMenu, type ComposerMenuApi, type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
 import { sandboxBadge } from "../lib/sandbox";

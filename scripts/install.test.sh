@@ -984,6 +984,10 @@ check "$(yes_if [ "$lstatus" -eq 0 ])" "server down: exits 0 once it answers"
 check "$(yes_if grep -qF 'start-server stub: started PORT=4800' "$home/.pi/agent/sova/app-server.log")" \
 	"server down: started the server in the background, its output in the agent dir"
 check "$(yes_if grep -qxF -- '--app=http://127.0.0.1:4800/#t=tok-start' "$browsed")" "server down: then opened the window"
+# Sova's first start reads what is here to tell a new user from an existing one (server/first-start.ts): a file the
+# installer or `sova app` adds must never be one it takes for an existing user's.
+check "$(yes_if [ "$(cd "$home/.pi/agent" && find . -type f | sort | tr '\n' ' ')" = './settings.json ./sova/app-server.log ./sova/auth-token ' ])" \
+	"server down: the installer and sova app left only app-server.log beside what was there (first-start.ts tells a new user by these files)"
 start_cmd FAKE_START=hang SOVA_APP_WAIT=1
 check "$(yes_if [ "$lstatus" -ne 0 ])" "server never answers: exits nonzero"
 check "$(yes_if grep -qF "$home/.pi/agent/sova/app-server.log" "$case_dir/notified")" "server never answers: notifies, naming the log"

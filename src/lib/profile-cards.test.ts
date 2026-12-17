@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ListedProfile, ProfilesListing } from "../../shared/profiles";
 import type { SessionSummary } from "../../shared/protocol";
-import { CARD_FILTER_AFTER, cardCount, cardMatches, cardUnusable, mySettingsCaption, mySettingsCaptionParts, pickerProfiles, pickerSections, profileCaption, profileCaptionParts, profileSettingsLine, profileSummary } from "./profiles";
+import { CARD_FILTER_AFTER, cardCount, cardMatches, cardUnusable, chatDetailsLine, mySettingsCaption, mySettingsCaptionParts, pickerProfiles, pickerSections, profileCaption, profileCaptionParts, profileSettingsLine, profileSummary } from "./profiles";
 import { modeGlyphs } from "./mode-glyphs";
 import { recentEligible } from "./recent";
 import { setSetupContextOpen, setupContextOpen } from "./setup-fold";
@@ -175,6 +175,39 @@ test("the picked profile's settings line spells out what the card's glyphs draw"
   );
   assert.equal(profileSettingsLine({ thinking: "low", minorModes: [] }), "Effort: low · Add-on modes: none", "what it leaves unset is left out");
   assert.equal(profileSettingsLine({}), null);
+});
+
+test("the details line names what the chat is really on, before a Custom edit, during it and after", () => {
+  const night = { model: "zai/glm-5.3", thinking: "high" as const, subagents: "claude-subs", mode: "delegate" as const, minorModes: ["align" as const] };
+  const edited = { custom: true };
+  const NAMED = [{ id: "claude-subs", name: "Claude subs", footprint: "Opus 5.5" }, { id: "solo", name: "Solo", footprint: "glm-5.3" }];
+  const on = { model: "zai/glm-5.3", thinking: "high", helpers: "claude-subs", mode: "delegate", minorModes: ["align"] };
+  type Sets = Parameters<typeof chatDetailsLine>[1];
+  /** Picked or switched back, then while edited: one line, whichever it is. */
+  const line = (sets: NonNullable<Sets>, live: Parameters<typeof chatDetailsLine>[2]) => {
+    const picked = chatDetailsLine(sets, undefined, live, NAMED);
+    assert.equal(chatDetailsLine(edited, sets, live, NAMED), picked, "the same during the edit");
+    return picked;
+  };
+  assert.equal(line(night, on), profileSettingsLine(night, NAMED), "nobody changed it by hand: the profile's settings");
+  // Each changed by hand alone, then all.
+  assert.equal(line(night, { ...on, model: "claude-code-cli/claude-opus-5-5" }), "Model: Opus 5.5 · Effort: high · Helpers: Claude subs (Opus 5.5) · Main mode: delegate · Add-on modes: align");
+  assert.equal(line(night, { ...on, thinking: "low" }), "Model: glm-5.3 · Effort: low · Helpers: Claude subs (Opus 5.5) · Main mode: delegate · Add-on modes: align");
+  assert.equal(line(night, { ...on, helpers: "solo" }), "Model: glm-5.3 · Effort: high · Helpers: Solo (glm-5.3) · Main mode: delegate · Add-on modes: align");
+  assert.equal(line(night, { ...on, mode: "normal" }), "Model: glm-5.3 · Effort: high · Helpers: Claude subs (Opus 5.5) · Main mode: normal · Add-on modes: align");
+  assert.equal(line(night, { ...on, minorModes: [] }), "Model: glm-5.3 · Effort: high · Helpers: Claude subs (Opus 5.5) · Main mode: delegate · Add-on modes: none");
+  const hand = { model: "claude-code-cli/claude-opus-5-5", thinking: "low", helpers: "solo", mode: "create", minorModes: ["align", "memory", "db-check"] };
+  assert.equal(line(night, hand), "Model: Opus 5.5 · Effort: low · Helpers: Solo (glm-5.3) · Main mode: create · Add-on modes: align, memory, db-check", "what a profile can't hold too, by the menu's names");
+  // Only the parts the profile sets, whatever else was set by hand.
+  assert.equal(line({ subagents: "claude-subs" }, hand), "Helpers: Solo (glm-5.3)");
+  assert.equal(line({ model: night.model, thinking: "high" }, hand), "Model: Opus 5.5 · Effort: low", "a profile that sets no modes shows none");
+  assert.equal(line({ minorModes: [] }, { ...on, minorModes: [] }), "Add-on modes: none");
+  assert.equal(line({ minorModes: [] }, hand), "Add-on modes: align, memory, db-check");
+  assert.equal(line({}, hand), null);
+  // Not known (an older server never says the helpers): left out, never the profile's.
+  assert.equal(line(night, { thinking: "high" }), "Effort: high");
+  // Edited with no profile picked (a refused default, helpers alone), or by an older server: no line before it, none after.
+  for (const base of [null, undefined]) assert.equal(chatDetailsLine(edited, base, hand, NAMED), null);
 });
 
 test("My settings' caption: the mode, minor modes, model and effort it stands for", () => {

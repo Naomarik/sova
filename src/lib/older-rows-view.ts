@@ -121,14 +121,17 @@ export function createOlderRows(o: {
     /** A hello or snapshot: its rows (newest only, with `count` above them), and a prefetch of the
         rest when the server says this browser may as well have them all. A chat's hello that
         continues after a row the view named (`after`, §chat.transcript/instant-open) keeps the rows
-        up to that one; one whose row the list no longer holds leaves the list as it is and reads
-        the file's newest rows again. */
+        up to that one; one whose row the list no longer holds, or that shows the list misses a row,
+        leaves the list as it is and reads the file's newest rows again. */
     hello(msg: { items: TranscriptItem[]; older?: number; olderSummary?: OlderSummary; prefetch?: boolean; after?: string }): void {
       answered = true;
       loader.reset();
       if (msg.after !== undefined) {
         const placed = afterRows(o.items(), msg.items, msg.after, msg.older, msg.olderSummary);
-        if (!placed) {
+        // The list reached the top, yet more rows are counted above the named one than it holds: one was written and
+        // never sent here, so it's missing in between, not above, where fetching older rows would look for it.
+        const missed = !!placed && placed.older.left > 0 && (older() ?? o.kept?.() ?? null)?.left === 0;
+        if (!placed || missed) {
           void reload();
           return;
         }

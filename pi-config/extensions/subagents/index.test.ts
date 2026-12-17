@@ -68,6 +68,19 @@ const freshAgentDir = () => {
 	return dir;
 };
 
+/** A Claude sign-in on this computer (a throwaway Claude Code directory, named by CLAUDE_CONFIG_DIR) until the returned call. */
+function signInClaude(): () => void {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "subagents-tests-claude-"));
+	fs.writeFileSync(path.join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "t" } }));
+	const held = process.env.CLAUDE_CONFIG_DIR;
+	process.env.CLAUDE_CONFIG_DIR = dir;
+	return () => {
+		if (held === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+		else process.env.CLAUDE_CONFIG_DIR = held;
+		fs.rmSync(dir, { recursive: true, force: true });
+	};
+}
+
 /** Every work kind on the harness chat's own model (pi/test/model at high), as mode-delegate.json. */
 const OWN_MODEL_ROUTES = { version: 1, profiles: Object.fromEntries(["planning", "investigation", "routine", "complex"].map((k) => [k, { primary: { backend: "pi", model: "test/model", effort: "high" }, fallback: null }])) };
 /**
@@ -443,6 +456,7 @@ test("agent_models discovers active Pi and native backend models with explicit e
 	h.ctx.modelRegistry.getAvailable = () => [{ provider: "ollama-cloud", id: "deepseek-v4.1-flash", name: "DeepSeek" }];
 	const backend = { ...fakeBackend([]), listModels: async () => { cliCalls++; return [{ id: "claude-opus-5-5", name: "Opus", efforts: ["low", "medium"] }]; } };
 	registerBackend(h.bus as any, backend);
+	const signedOut = signInClaude();
 	try {
 		const pi = await h.call("agent_models", { query: "deepseek 4.1 flash", backend: "pi" });
 		assert.equal(pi.details.models[0].id, "ollama-cloud/deepseek-v4.1-flash");
@@ -457,7 +471,52 @@ test("agent_models discovers active Pi and native backend models with explicit e
 		const limited = await h.call("agent_models", { limit: 1 });
 		assert.equal(limited.details.models.length, 1);
 		assert.equal(limited.details.totalMatches, 2 + claudeOffer().length);
+	} finally { signedOut(); await h.close(); }
+});
+
+test("agent_models leaves Claude out, on either backend, where no Claude login is connected, and says why when asked for it; a chat already on Claude keeps it", async () => {
+	const h = harness();
+	h.ctx.modelRegistry.getAvailable = () => [
+		{ provider: "ollama-cloud", id: "deepseek-v4.1-flash", name: "DeepSeek" },
+		{ provider: "claude-code-cli", id: "claude-opus-5-5", name: "Opus 5.5" },
+	];
+	const ids = async (params: Record<string, unknown> = {}) => {
+		const r = await h.call("agent_models", params);
+		return { ids: r.details.models.map((m: any) => `${m.backend}:${m.id}`).sort(), backends: r.details.backends, errors: r.details.errors, text: r.content[0].text as string };
+	};
+	const WHY = /no Claude login is connected on this computer/;
+	try {
+		const none = await ids();
+		assert.deepEqual(none.ids, ["pi:ollama-cloud/deepseek-v4.1-flash"]);
+		assert.deepEqual(none.backends, ["pi"]);
+		assert.doesNotMatch(none.text, /claude/i, "a plain list says nothing of Claude");
+		for (const params of [{ query: "opus" }, { backend: "claude-code" }]) {
+			const asked = await ids(params);
+			assert.deepEqual(asked.ids, [], JSON.stringify(params));
+			assert.match(asked.text, WHY, JSON.stringify(params));
+		}
+		assert.doesNotMatch((await ids({ query: "no such model" })).text, WHY, "a search Claude wouldn't have matched either");
+		const signedOut = signInClaude();
+		try {
+			const on = await ids();
+			assert.deepEqual(on.ids, [...claudeOffer().map((m) => `claude-code:${m.id}`), "pi:claude-code-cli/claude-opus-5-5", "pi:ollama-cloud/deepseek-v4.1-flash"].sort(), "signed in meanwhile: no reload needed");
+			assert.deepEqual(on.backends, ["pi", "claude-code"]);
+		} finally { signedOut(); }
+		h.ctx.model = { provider: "claude-code-cli", id: "claude-opus-5-5" };
+		assert.ok((await ids()).ids.includes("claude-code:claude-opus-5-5"), "the chat itself runs on Claude, whatever the files say");
 	} finally { await h.close(); }
+});
+
+test("a spawn that names no backend, model or effort runs on the chat's own, a Claude Code chat's included", async () => {
+	for (const [provider, id] of [["test", "model"], ["claude-code-cli", "claude-opus-5-5"]] as const) {
+		const h = harness();
+		h.ctx.model = { provider, id };
+		try {
+			await h.call("agent_spawn", { prompt: "go", wake: false });
+			const w = h.workers.at(-1);
+			assert.deepEqual([w.model, w.effort], [`${provider}/${id}`, "high"]);
+		} finally { await h.close(); }
+	}
 });
 
 test("/subagents and /agents only open the monitor: arguments are ignored, no model picker or editor text", async () => {
@@ -772,6 +831,7 @@ test("model policy disables providers and models for spawns, teams and discovery
 	const writePolicy = (providers: string[], models: string[]) =>
 		fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: providers, disabledModels: models }));
 	const h = harness(eventBus(), { policyFile });
+	const signedOut = signInClaude();
 	h.ctx.modelRegistry.getAvailable = () => [
 		{ provider: "test", id: "model", name: "Test Model" },
 		{ provider: "zai", id: "glm-5.3", name: "GLM" },
@@ -825,6 +885,7 @@ test("model policy disables providers and models for spawns, teams and discovery
 		// Nothing but the two allowed controls ever started.
 		assert.equal(h.workers.length, 2);
 	} finally {
+		signedOut();
 		fs.rmSync(dir, { recursive: true, force: true });
 		await h.close();
 	}

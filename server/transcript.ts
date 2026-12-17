@@ -56,7 +56,7 @@ import { alignResultOf } from "../pi-config/extensions/mode/align.ts";
 import { claudeLoginNote } from "./claude-login-names";
 // The folded tool card's own readers (src/lib/message.ts, src/lib/tool-diff-stats.ts, both DOM- and
 // import-free): a slim row's line and "+n −m" are what the card would compute from the whole entry.
-import { argsSummary, contentText as cardText, isObj, SPAWN_TOOLS, spawnKindOf, spawnName } from "../src/lib/message";
+import { argsSummary, contentText as cardText, isObj, spawnFacts, workerFacts } from "../src/lib/message";
 import { summaryStats } from "../src/lib/tool-diff-stats";
 
 // The parse, the branch rule and the context rule live in the pi adapter's reader and usage modules
@@ -199,6 +199,9 @@ function resultOutput(h: HEntry | undefined, text: string | undefined): string {
 /** The tool result a row was made from, if it was made from one. */
 const resultEntry = (h: HEntry | undefined) => (h?.kind === "tool-result" ? h : undefined);
 
+/** The tools that start or stop workers, whose results say which (workerFacts). */
+const AGENT_TOOLS: ReadonlySet<string> = new Set(["agent_spawn", "agent_kill", "agent_ops"]);
+
 const sizeOf = (v: unknown): number => (v === undefined ? 0 : (JSON.stringify(v)?.length ?? 0));
 
 /** A tool row's `tool`, from its source entry: the folded card's facts, and the whole content only
@@ -211,13 +214,7 @@ function slimTool(it: TranscriptItem, h: HEntry | undefined): void {
     const summary = argsSummary(TOUR_TOOLS.has(name) ? tourCardArgs(args) : args, name);
     // Whole: the folded line's tooltip shows all of it (a heredoc's, at times, many KB).
     if (summary) tool.summary = summary;
-    const spawnKind = spawnKindOf(name, args);
-    if (spawnKind) {
-      const spawn = spawnName(args);
-      if (spawn) tool.spawn = spawn;
-      // A folded call's name says no spawn: the row says it (the Timeline's marker).
-      if (!SPAWN_TOOLS.has(name)) tool.spawnOf = spawnKind;
-    }
+    Object.assign(tool, spawnFacts(name, args));
     if (TOUR_TOOLS.has(name)) {
       tool.args = tourCardArgs(args);
       tool.lazy = true;
@@ -241,6 +238,8 @@ function slimTool(it: TranscriptItem, h: HEntry | undefined): void {
   // shows it only on an edit or write call, as it would have counted it.
   const stats = summaryStats("edit", details);
   if (stats) tool.stats = stats;
+  // The workers a spawn started or a kill stopped (the Timeline's rows): its content itself is fetched.
+  if (AGENT_TOOLS.has(name)) Object.assign(tool, workerFacts(details, output));
   if (TOUR_TOOLS.has(name)) {
     const card = r?.isError ? undefined : normalizeTourCardDetails(details);
     tool.lazy = true;

@@ -43,5 +43,70 @@
       }
     ],
     "note": "Read at 240ca4a52: Switch model is the rebindable row chat.model (Mod+P default) in src/commands/keys.ts; a keydown matches only the effective chord, so with another key set Ctrl/⌘+P is not prevented and prints; the palette's Switch model runs the same act (app-keys)."
+  },
+  "§chat.model-menu/saved-default": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "920cb68fd5ddb83c13a00c72a0567e986b6232dc45e4560a6f17606aabcd539d",
+    "wordsSha256": "c8934a2af1bdfb75021973f0bca881a447dfb74a28e0fd6b0f5522f10d14a588",
+    "files": [
+      {
+        "path": "server/baton-runtime.test.ts",
+        "state": "present",
+        "sha256": "e962d2748727b5d5d68cf395b3621d930c0c5d9d710d41db6fdc8fc7862a9e4c"
+      },
+      {
+        "path": "server/chat-config.test.ts",
+        "state": "present",
+        "sha256": "6500fe7565b401c259e2e181a5243d0b6d1a7fb8a81c673e318e40efb0f0f19c"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/default-profile-modes.test.ts",
+        "state": "present",
+        "sha256": "61d558fa4f9447a18e151459f850b9b7677c7c733604b33a108f120b2ca7977f"
+      },
+      {
+        "path": "server/default-profile.ts",
+        "state": "present",
+        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+      },
+      {
+        "path": "server/default-start.ts",
+        "state": "present",
+        "sha256": "27f68ce37191f10326b6fced4682207e1332dd2c9fc78910a4986d9559138bda"
+      },
+      {
+        "path": "server/harness/pi/session-golden.test.ts",
+        "state": "present",
+        "sha256": "706faac49e1507f2fe217425f74004a45c12f21c5c084973e48cd261bc5c4de4"
+      },
+      {
+        "path": "server/overseer-runtime.test.ts",
+        "state": "present",
+        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+      },
+      {
+        "path": "server/overseer.ts",
+        "state": "present",
+        "sha256": "2c480b9f173a851cc182a018b559324e8002021dc70d1215d0d7262e5bb39a48"
+      },
+      {
+        "path": "server/test-wait.ts",
+        "state": "present",
+        "sha256": "64480ab1e196ea811922acf85a71850fb2d85b1e2bf8c27961e769ea8a43fa2c"
+      },
+      {
+        "path": "server/web-defaults.ts",
+        "state": "present",
+        "sha256": "26b40231ca8f1f3d8c27cc6ad6a799a2516e8fa12b75a26e57887845ed2ec208"
+      }
+    ],
+    "note": "Read and compared at 26f726e88. Read giveUpModel and clearDefaults; 2a671cfca changes modes only. Run by me at 26f726e88, passing: default-profile-modes.test.ts (6, with what a new chat then opens on), profile-reset-modes.test.ts (16). The rest was not checked again. Not verified: macOS, real logins, linked computers."
   }
 }

@@ -258,5 +258,115 @@
       }
     ],
     "note": "Read at 240ca4a52: src/commands/app-keys.ts:90 copies the last reply's Copy text and says 'Copied the last reply.'; chat-acts reason 'This chat has no reply to copy yet.' (hasReplyOf, chat-acts.test.ts); the row is textEntry 'never' in keys.ts."
+  },
+  "§chat.transcript/slim-rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "158beb0e3fcb3a24d51a84687b65ae3c156eab4c3296804dfa494ec3889b1414",
+    "wordsSha256": "936529cf5ab456551143c0f20f9e6b263f7c6ffcd6f8136006eab0e506ba252a",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
+      },
+      {
+        "path": "server/claude-transcript.ts",
+        "state": "present",
+        "sha256": "452e5805e7e47db45f54d0e3fdfa987208c9ce20b1adecdac0f26c4f15e8ac11"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/transcript-rows.ts",
+        "state": "present",
+        "sha256": "3da3c041f293369bbc6ab1322d8cd44bd90fe3329267e6cb9799249091ccc5e3"
+      },
+      {
+        "path": "server/transcript-tool.test.ts",
+        "state": "present",
+        "sha256": "5849bbca0c84afda1e078f14417b6fcd4f61e04147cda5e9129048d79cfcda19"
+      },
+      {
+        "path": "server/transcript-tool.ts",
+        "state": "present",
+        "sha256": "ccc431fb6bdc6f077a0d79e96c3553f9a67c5597b27bd83ac40c9cb417f3822d"
+      },
+      {
+        "path": "server/transcript.test.ts",
+        "state": "present",
+        "sha256": "4ba9fa4db932d63a4c033fc5df996aac1988a506a376d390fa434d04817d8fae"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "bfd8cb4dc756c07529275a60213a2c23504483a23f0c9f10e2f75ff972870707"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/components/ToolCard.tsx",
+        "state": "present",
+        "sha256": "d2560ebd2b510d45efe5a14e6825cf51c241f9fa451f60222d72b598ea7ce2af"
+      },
+      {
+        "path": "src/lib/change-rows.test.ts",
+        "state": "present",
+        "sha256": "90c23c49c1777a53e467aeba0757d3137cdf5d033bf7892b1071acdddd138fb2"
+      },
+      {
+        "path": "src/lib/context.test.ts",
+        "state": "present",
+        "sha256": "49b84cd4123bf64a88f9d4cfe207f71dfae29090c9fd0a52035cb79bdd0edee0"
+      },
+      {
+        "path": "src/lib/legacy-rows.test.ts",
+        "state": "present",
+        "sha256": "ec97349214f0594056631f5f867a115ab2553194bc8924153cc689010caf2961"
+      },
+      {
+        "path": "src/lib/legacy-rows.ts",
+        "state": "present",
+        "sha256": "a0b013b8c6a1ad314b566f7feeea95b1955a6b1ea29c5599b304f705dc2041d8"
+      },
+      {
+        "path": "src/lib/message-count.test.ts",
+        "state": "present",
+        "sha256": "e224058b1a64f972ac8a2522044532f20c6a58442f319880bbe501fedad69da7"
+      },
+      {
+        "path": "src/lib/message.ts",
+        "state": "present",
+        "sha256": "a3ce61c6871b763ca55bf88af06368900493a6a8b9686bb4d58821ce04024b63"
+      },
+      {
+        "path": "src/lib/tool-content.test.ts",
+        "state": "present",
+        "sha256": "690c982d12e115be2c3c3d3a328394dc0b7cbc39d292e68ec25f2dd51e3b1a27"
+      },
+      {
+        "path": "src/lib/tool-content.ts",
+        "state": "present",
+        "sha256": "53901beec4ab35d6dd95f630f9190046d3862255addb7929ecb98e4bd4d56d45"
+      }
+    ],
+    "note": "Read slimTool in transcript.ts and spawnFacts and workerFacts in message.ts: the call's row carries the names asked for, the result's row those started or stopped; legacy-rows and transcript-rows tests assert them, the light view included. Only the added sentence was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
   }
 }

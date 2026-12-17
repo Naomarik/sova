@@ -708,8 +708,10 @@ on this profile." under the head. Under it, two tabs: **Models** and **When a Ch
   Yours step: Save Changes after an edit makes it yours, frozen
   (§chat.subagent-profiles/edited-builtin), in its place and still open.
 - **An edited built-in one** sits under Built in with the **Yours** chip, is edited like one of
-  yours, and reads "Yours, changed from the built-in {name}. Sova's updates to {name} no longer
-  reach it." with **Reset to Built-in** in Delete's place: never refused for the default or a
+  yours, and reads "Your version of the built-in {name}. It no longer changes with Sova updates. Reset
+  to Defaults brings back what Sova ships now, models and modes included." with **Reset to Defaults** in
+  Delete's place (the mode menu's word too, §chat.mode-menu/reset-to-defaults):
+  never refused for the default or a
   disconnected account, it waits in the draft and saves with Save Changes, and the editor moves to
   the built-in one. An unsaved copy's reset brings the built-in one back at once; a saved copy's
   shows it again only once Save Changes has saved the reset (until then neither is listed).

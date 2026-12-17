@@ -453,7 +453,7 @@ export function buildApp(deps: AppDeps) {
   /** Create a new empty webapp-owned session in `cwd` (an existing absolute directory) → 201 SessionSummary.
       With `start`, it is made with that profile (§chat.profiles/after-first-message) and, given one, its
       first message is sent; a One at a time profile live elsewhere refuses before anything is made. */
-  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false) {
+  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false, ownProfile = false) {
     let pick: ProfilePick | undefined = start?.profile;
     if (start) {
       // Resolved against the new session's own project (§chat.profiles/projects); unapproved refuses.
@@ -491,7 +491,7 @@ export function buildApp(deps: AppDeps) {
       return { modesNotSet: r.error };
     };
     if (!start && useDefault && !linkMember) {
-      const r = await startOnDefault(made.path, cwd, useDefault === "overseer", subagentProfile);
+      const r = await startOnDefault(made.path, cwd, useDefault === "overseer", subagentProfile, ownProfile);
       if (!r.ok) console.warn(`[profiles] ${made.path}: ${r.error}`);
       const modes = await scratchModes();
       const summary = (await getSessionSummary(made.path)) ?? made;
@@ -593,6 +593,7 @@ export function buildApp(deps: AppDeps) {
     if ((body.model !== undefined || body.thinking !== undefined) && body.profile === undefined) return c.json({ error: "model and thinking come with a profile" }, 400);
     if (body.byOverseer !== undefined && typeof body.byOverseer !== "boolean") return c.json({ error: "byOverseer must be true or false" }, 400);
     if (body.scratch !== undefined && typeof body.scratch !== "boolean") return c.json({ error: "scratch must be true or false" }, 400);
+    if (body.ownProfile !== undefined && typeof body.ownProfile !== "boolean") return c.json({ error: "ownProfile must be true or false" }, 400);
     const linkMember = body.link === true;
     const byOverseer = !!overseerSender(c.req.header(OVERSEER_SENDER_HEADER));
     // An Overseer's start: this host's own (the sender header), or another host's, which can only say so in the
@@ -607,7 +608,7 @@ export function buildApp(deps: AppDeps) {
       if (body.target !== undefined || body.remoteCwd !== undefined) return c.json({ error: SCRATCH_LOCAL_ONLY }, 400);
       if (linkMember) return c.json({ error: "A scratch session is never a link member." }, 400);
       const dir = makeScratchFolder();
-      const res = await createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, false, useDefault, true);
+      const res = await createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, false, useDefault, true, body.ownProfile === true);
       // Refused before its file was made (a refusal that made one names it as `session`): its folder goes too.
       if (res.status >= 400) {
         const out = (await res.clone().json().catch(() => null)) as { session?: unknown } | null;
@@ -623,12 +624,12 @@ export function buildApp(deps: AppDeps) {
       if (!target) return c.json({ error: `Unknown target: ${body.target}` }, 404);
       const dir = targetDir(body.target, remoteCwd);
       mkdirSync(dir, { recursive: true });
-      return createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, linkMember, useDefault);
+      return createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, linkMember, useDefault, false, body.ownProfile === true);
     }
     const cwd = typeof body.cwd === "string" ? body.cwd.trim() : "";
     const cwdError = await validateNewSessionCwd(cwd);
     if (cwdError) return c.json({ error: cwdError }, 400);
-    return createWebSession(c, cwd, startOf(body, byOverseer), subagentProfile, linkMember, useDefault);
+    return createWebSession(c, cwd, startOf(body, byOverseer), subagentProfile, linkMember, useDefault, false, body.ownProfile === true);
   }));
 
   /** POST /api/sessions's optional `profile` (an id or `{source, id}`) and `prompt`: the chip's Run Again, the Overseer. */

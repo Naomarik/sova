@@ -31,6 +31,7 @@ import {
 	type DelegateSettings,
 	type WorkerChoice,
 } from "../mode/delegate.ts";
+import { defaultAgentDir } from "../claude-code/accounts.ts";
 import { claudeName, latestClaude } from "../claude-code/catalog.ts";
 import { writeJsonStore } from "../state-file/state-file.ts";
 import { parseAlignOverride, type AlignOverride } from "../mode/align-settings.ts";
@@ -502,15 +503,17 @@ export function legacyResolved(agentDir: string, note?: string): ResolvedSubagen
 
 /**
  * The helper profile an id names for a reader: the library's own (named as screens show it), else a
- * built-in one, or the profile of the user's that takes its place. Undefined: none here.
+ * built-in one, or the profile of the user's that takes its place. Undefined: none here. `accounts`: what the
+ * accounts connected here say, which a built-in one's planner follows (read from this process's agent dir when
+ * left out); a profile of the user's never does.
  */
-export function helperProfileOf(id: string, profiles: readonly SubagentProfile[]): SubagentProfile | undefined {
+export function helperProfileOf(id: string, profiles: readonly SubagentProfile[], accounts?: ConnectedAccounts): SubagentProfile | undefined {
 	const own = profiles.find((p) => p.id === id) ?? (isBuiltinProfileId(id) ? shadowOf(id, profiles) : undefined);
 	if (own) {
 		const name = displayNameOf(own, profiles);
 		return name === own.name ? own : { ...own, name };
 	}
-	return isBuiltinProfileId(id) ? builtinHelpers(id) : undefined;
+	return isBuiltinProfileId(id) ? builtinHelpers(id, accounts ?? readConnectedAccounts(defaultAgentDir())) : undefined;
 }
 
 /**
@@ -561,13 +564,13 @@ export function resolveSubagents(
 	const profiles = state.state === "ok" ? state.value.profiles : [];
 	let note: string | undefined;
 	if (pick !== undefined && pick !== OFF_PROFILE_ID) {
-		const picked = helperProfileOf(pick, profiles);
+		const picked = helperProfileOf(pick, profiles, readConnectedAccounts(agentDir));
 		if (picked) return fromProfile(file, picked, "pick");
 		note = `this chat's subagent profile "${pick}" no longer exists; using the default`;
 	}
 	const d = profilesDefaultOf(state, def, fallback);
 	if (d.note) note = note ? `${note} (${d.note})` : d.note;
-	const chosen = d.id === null ? undefined : helperProfileOf(d.id, profiles);
+	const chosen = d.id === null ? undefined : helperProfileOf(d.id, profiles, readConnectedAccounts(agentDir));
 	return chosen ? fromProfile(file, chosen, "default", note) : noHelpers(file, "default", note);
 }
 
@@ -585,7 +588,7 @@ export function profilesDefaultOf(
 	if (def.state === "ok") {
 		const id = def.value.default;
 		if (id === OFF_PROFILE_ID) return { id: fallback };
-		if (state.state !== "malformed" && helperProfileOf(id, profiles)) return { id };
+		if (state.state !== "malformed" && (isBuiltinProfileId(id) || profiles.some((p) => p.id === id))) return { id };
 		return { id: fallback, note: `the default "${id}" names no profile in the library; using ${instead}` };
 	}
 	if (def.state === "malformed") return { id: fallback, note: `the default file ${def.file} is malformed (${def.errors.join("; ")}); using ${instead}` };

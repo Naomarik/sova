@@ -41,6 +41,19 @@ test("a folded agent_ops spawn reads as a spawn (Slim tools); its other ops don'
   assert.equal(steer!.tool?.summary, "steer · ag_1");
 });
 
+test("an older peer's spawn of several and its kill say who, as this build's rows do", () => {
+  const row = (id: string, kind: string, message: unknown, text?: string) => ({ id, kind, text, toolCallId: "c1", raw: { type: "message", id, timestamp: T, message } }) as unknown as TranscriptItem;
+  const answer = (id: string, details: unknown, text: string) => row(id, "tool-result", { role: "toolResult", toolCallId: "c1", toolName: "agent_ops", content: [{ type: "text", text }], details });
+  const [call, spawned, killed] = upgradeLegacyRows([
+    row("a1", "tool-call", { role: "assistant", content: [{ type: "toolCall", id: "c1", name: "agent_ops", arguments: { op: "spawn", agents: [{ name: "a" }, { prompt: "x" }] } }] }, "agent_ops"),
+    answer("r1", { spawned: [{ id: "ag_01", name: "a" }, { id: "ag_02", name: "agent" }] }, "Started 2"),
+    answer("r2", { killed: ["ag_01", "ag_02"] }, "ag_01 (a) \u2014 killed\nag_02 (b (2)) \u2014 killed"),
+  ]);
+  assert.deepEqual([call!.tool?.spawns, call!.tool?.spawn, call!.tool?.spawnOf], [["a", ""], undefined, "agent"]);
+  assert.deepEqual(spawned!.tool?.spawned, ["a", "agent"]);
+  assert.deepEqual(killed!.tool?.stopped, [{ id: "ag_01", name: "a" }, { id: "ag_02", name: "b (2)" }]);
+});
+
 test("an older peer's rows read as this build's: time, the entry's facts once, tool parts with their content", () => {
   const legacy = [
     { id: "a1:0", kind: "thinking", text: "hm", raw: reply },

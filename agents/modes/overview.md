@@ -1,5 +1,5 @@
 ---
-watches: ["pi-config/extensions/mode/**", "server/mode-state.ts"]
+watches: ["pi-config/extensions/mode/**", "server/mode-state.ts", "server/first-start.ts"]
 alsoUpdate: ["pi-config/extensions/mode/README.md"]
 ---
 # Modes
@@ -41,6 +41,18 @@ words the owner page's plan answers with `src/lib/align-picks.ts`. Keep all of t
 claude-code's `catalog.ts`, which imports nothing. `minor.ts` also reads its
 sibling `spec-mode.md` once at load and refuses to load if that file's shell block is malformed, so a malformed
 guide stops pi and the server alike.
+
+**A new user's starting modes.** `mode-first.json` beside `mode.json` holds delegate, align and vis for someone
+new to Sova on this computer. `server/first-start.ts` decides it once, at the top of the first server start
+(`server/first-start-boot.ts`, imported before anything writes the state root), from what an earlier Sova leaves:
+saved modes, defaults, profiles, records of chats, `server-running.json`. It records the answer either way and
+nothing asks again. `loadState` (`state.ts`) fills with it only the fields `mode.json` doesn't hold; the server
+(`readMode`, `chatModeOf`) and the engine both read through it, so never read `mode.json` another way. `writeMode`
+saves only the fields it is given and `clearModeFields` takes them out again, so an unchosen mode is never saved
+or synced. An automation's or a schedule's new session never gets them: nobody is there to answer align.
+`server/automation-session.ts` pins it to what its file or profile names, then what was saved (`readSavedMode`),
+then normal, and refuses the run before its first message only if it would still be in the new-user modes. `SOVA_NEW_USER_MODES=off` skips the decision: the test runner, `startHermeticServer` and
+`dev:hermetic` set it ([testing](../testing/overview.md)).
 
 **The mode entry.** `mode.json` in the agent dir is the default mode for new sessions. The active mode is per
 session, in the session's own `mode` custom entry; Sova restores it with `restoreActive` from `state.ts`. Sova also

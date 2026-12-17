@@ -1,4 +1,213 @@
 {
+  "§chat.timeline/accessibility": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "83bb1b9ae02d46536dc32a4e37a881728dd99b6d9de050f67f5620cdfd286293",
+    "wordsSha256": "e53c4c8787f94221130e66bdec07c2aa0b4be86efc00a876dc8b8db913e4c4d1",
+    "files": [
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "Read SessionTimeline.tsx and runLabel: the run's title and line are aria-hidden beside the spoken twin, which ends in the newest one's line (asserted); a row with no entry renders as a span with no jump prefix. Only the changed lines were checked; no screen reader was run. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
+  "§chat.timeline/class-table": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "f642a9d19eb8cf0c46446a4f1fd3ffaff819bf0e97db107032a71560874abe48",
+    "files": [],
+    "note": "Read SessionTimeline.tsx and the marker row's rule in base.css (one line, hidden overflow, ellipsis). Only the row-body entry was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
+  "§chat.timeline/inputs-only": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "729c7be053798c9fbeaf022e6d56514b400d490b1673784a73f3e3f51c20f33b",
+    "wordsSha256": "4781e9205f61faca255b4be0479fa1c8796574aa5546c46e12003140e08462e7",
+    "files": [
+      {
+        "path": "shared/senders.test.ts",
+        "state": "present",
+        "sha256": "6ca5d7f840f870b2e75ca80375faef67381a928ae79a055faff04e7dec9eab2f"
+      },
+      {
+        "path": "shared/senders.ts",
+        "state": "present",
+        "sha256": "66fbf15f5e17a5a169435a161eddfd4d5b2a33fff24dbe19662c793ab3726f5f"
+      },
+      {
+        "path": "shared/wake.ts",
+        "state": "present",
+        "sha256": "6ee68e8dee0651442f36a56616fa9c20e1cefc797a3816394679284f9e054789"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/lib/inputs-job-card.test.ts",
+        "state": "present",
+        "sha256": "519bfdff703c61d35273ef6e4f845ebf5bd09affd6aef27b4fd97c3db9f5e4f0"
+      },
+      {
+        "path": "src/lib/inputs.ts",
+        "state": "present",
+        "sha256": "029312657a33e36a6e33e459ce231e7b7f17fc226d6dbf99b20787ac0deb4adf"
+      },
+      {
+        "path": "src/lib/timeline-idle.test.ts",
+        "state": "present",
+        "sha256": "80e88a8ebaaa4ce0b3c23ddecb8a3f06a68dfa31ec97a2b619623ac033bfcdc3"
+      },
+      {
+        "path": "src/lib/timeline.test.ts",
+        "state": "present",
+        "sha256": "b72dcfd30d8141ff870b5385ea4d9221ffbd7e15fd644b5b4a95359e4764d63f"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "Read timelineRows: with the filter on only typed inputs stay and withGaps measures between them; a test asserts an hour's idle line across work that filled it, and none without the filter. The rest of the claim was not rechecked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
+  "§chat.timeline/jumping": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "496684e908b8acfba268fc9106bc5f810e5267bf9fe49d3a20ea0b4a6bc4ff43",
+    "wordsSha256": "b293c787b5c50d079bdef81b56fe297f8a468647527f995585e934ca3797ead3",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/transcript-rows.integration.test.ts",
+        "state": "present",
+        "sha256": "9b3792ab5ae858854684f662c40f71a7ffbe17a1f60c8c4491cf050945c639c4"
+      },
+      {
+        "path": "server/transcript-rows.test.ts",
+        "state": "present",
+        "sha256": "ce9c00e4b2876d9b93cf79b8d4ef84efb3691c6123c82aeb3f60d209de13c42e"
+      },
+      {
+        "path": "server/transcript-rows.ts",
+        "state": "present",
+        "sha256": "3da3c041f293369bbc6ab1322d8cd44bd90fe3329267e6cb9799249091ccc5e3"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "bfd8cb4dc756c07529275a60213a2c23504483a23f0c9f10e2f75ff972870707"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/InsightStrip.tsx",
+        "state": "present",
+        "sha256": "311fcf1b828d512355405a70e9383269eda9b2c00774a365b0b4d75323db068a"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "92c34e4e798bb5687fd05bd3b8f6d8c5b9ee133cc3cb918e2843710c3832520a"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "e4514d4a156f481dd7e5e67993e613fdae883b5c012e7a15c155a0969ca5fa02"
+      },
+      {
+        "path": "src/lib/jump.ts",
+        "state": "present",
+        "sha256": "1eb6c303128a4f9fa081771e71e7acaebe6b35b417b2f488130acacca1210686"
+      },
+      {
+        "path": "src/lib/older-rows-view.browser.test.ts",
+        "state": "present",
+        "sha256": "1effd0a60be94bae9c13f052bbe4932e8661e396e1630e9c93d4dc79135bd54a"
+      },
+      {
+        "path": "src/lib/older-rows-view.ts",
+        "state": "present",
+        "sha256": "822da73a36f858e9f81e43fd2894bc43d6f5c794e92f89f214027f01d01c3f69"
+      },
+      {
+        "path": "src/lib/older-rows.ts",
+        "state": "present",
+        "sha256": "85f0ab28ef76e017d65df96a7d3094962ab9afd18f76d23510a133090cc0c722"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "Read SessionTimeline.tsx: only a row with an entry is a button; tests assert that a subagent's end with nothing behind it has no entry. Only the changed line was checked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
+  "§chat.timeline/marker-runs": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "d61361641801335b7077894a4c5c27ac006254d1de7accd97841bcc7a3dfdeff",
+    "wordsSha256": "7820f108db2fb976143555cb50f3eb2fa98e1204e1aa457c6dcd6d72791c924a",
+    "files": [
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/lib/timeline-workers.ts",
+        "state": "present",
+        "sha256": "d367be057dacbf294936aee2ea47abfedd781d5f6dd3d4f333e23d6a6b8a44cc"
+      },
+      {
+        "path": "src/lib/timeline.test.ts",
+        "state": "present",
+        "sha256": "b72dcfd30d8141ff870b5385ea4d9221ffbd7e15fd644b5b4a95359e4764d63f"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "Read groupRuns and runLabel. Tests assert 31 reports as one row with count, span, oldest key and newest jump; the newest one's line shown and spoken whatever the others said, and the span alone when it has none; rows for several workers never folding; another marker, a stopped one and a gap splitting a run. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
+  },
   "§chat.timeline/rewind": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -33,5 +242,115 @@
       }
     ],
     "note": "Read at e4780a75c: the palette's Actions list (src/lib/palette.ts) has no Undo last turn row; wording change only."
+  },
+  "§chat.timeline/rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "7d4499c6cd329907cb72717b40b271face132ae638a8dda3c89d5b9d141246ed",
+    "wordsSha256": "51e871e2f725332aa09777239b6876b80a64a353f9a05a4cc0c59b15abd2739f",
+    "files": [
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f083889fa3da2989ba7b0bd3b270a8ffb96d236cedc3d92017605c0166408b83"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+      },
+      {
+        "path": "server/worker-history.test.ts",
+        "state": "present",
+        "sha256": "ec591bf09cc3f6f8fa30d05aac863ae804cc0b6c9428ef8be5e18e1413afc9c3"
+      },
+      {
+        "path": "server/worker-history.ts",
+        "state": "present",
+        "sha256": "832cf308368ee13c787b6e777d0425cb619242f43c4596dfc6c5d776f20a816a"
+      },
+      {
+        "path": "shared/senders.ts",
+        "state": "present",
+        "sha256": "66fbf15f5e17a5a169435a161eddfd4d5b2a33fff24dbe19662c793ab3726f5f"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "f629b77f802e60d3eaa4056199a68d7607f39f3d62dabef27f22094f426d602f"
+      },
+      {
+        "path": "src/lib/inputs.ts",
+        "state": "present",
+        "sha256": "029312657a33e36a6e33e459ce231e7b7f17fc226d6dbf99b20787ac0deb4adf"
+      },
+      {
+        "path": "src/lib/message.ts",
+        "state": "present",
+        "sha256": "a3ce61c6871b763ca55bf88af06368900493a6a8b9686bb4d58821ce04024b63"
+      },
+      {
+        "path": "src/lib/timeline-idle.test.ts",
+        "state": "present",
+        "sha256": "80e88a8ebaaa4ce0b3c23ddecb8a3f06a68dfa31ec97a2b619623ac033bfcdc3"
+      },
+      {
+        "path": "src/lib/timeline-idle.ts",
+        "state": "present",
+        "sha256": "d9dd443b3dd6fdf312eadda5411bd005bfdcb1b315ea180fe8cf65b61a7fda86"
+      },
+      {
+        "path": "src/lib/timeline-workers.test.ts",
+        "state": "present",
+        "sha256": "85687b1814daabd725bd312a12867d269ec6b4c8c4fcc1a3d79b8ffda6faf174"
+      },
+      {
+        "path": "src/lib/timeline-workers.ts",
+        "state": "present",
+        "sha256": "d367be057dacbf294936aee2ea47abfedd781d5f6dd3d4f333e23d6a6b8a44cc"
+      },
+      {
+        "path": "src/lib/timeline.test.ts",
+        "state": "present",
+        "sha256": "b72dcfd30d8141ff870b5385ea4d9221ffbd7e15fd644b5b4a95359e4764d63f"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "At 016da34cf. Read timeline-workers.ts, timeline-idle.ts, timeline.ts, worker-history.ts and the tests' assertions: started, reported, finished, stopped and nameless titles; refused, never-run and partly refused starts; one row per stop from any mix of record, command and last report; handover, pane stops within 3 s, stopped twice; idle as the longest silence, running and cut-off tools, long thinking, unknown worker time, rewinds, summaries; a start of 30 workers names all 30 in its tooltip, and stops of several are built and shown the same way. Ran the functions on a partly refused start, a busy and a waiting kill and a pane stop. The parent session reports a read-only run on 28 real chats: 1,002 reports read reported, the known false idle lines gone. Timeline, timeline-workers, timeline-idle and worker-history tests: 84 pass. Team milestones getting no row was read in code only; parts of the claim this change didn't touch were not rechecked. Not looked at in a browser."
+  },
+  "§chat/timeline": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "51ac5db4fc424278fe2a5f60343100b9581e8378bade35095ec88f220538ce48",
+    "wordsSha256": "5fa0a782ba89c615d86ddf6b1678c7a7885fde8ee057de6e8c21777f4c49e773",
+    "files": [
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
+      }
+    ],
+    "note": "The intro's changed words match the marker titles and the idle rule as read in timeline-workers.ts and timeline-idle.ts and asserted by their tests. The rest of the intro was not rechecked. Read at 119588fcb; project tests run there: timeline, timeline-workers, timeline-idle, worker-history, legacy-rows, transcript and transcript-rows tests, 173 pass. Not looked at in a browser."
   }
 }

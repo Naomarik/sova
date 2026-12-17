@@ -11,7 +11,7 @@ import { profilesListing } from "./session-profile-routes";
 import { getSessionSummary } from "./sessions-index";
 
 /**
- * Settings → Profiles' writes (Reset to Built-in among them) and the mode menu's Update (§chat.profiles/joined,
+ * Settings → Profiles' writes (Reset to Defaults among them) and the mode menu's Update (§chat.profiles/joined,
  * /default, §app.settings-dialog/profile-editor, §chat.subagent-profiles/menu). Each answers the
  * fresh listing for the body's `cwd` (plus `savedKey`), or `{error, field?, partial?}`. Registered
  * by server/app.ts beside the library's routes, which keep working for older clients.
@@ -122,7 +122,7 @@ export function registerProfileEditorRoutes(app: Hono, sources: DelegateSources)
   app.post("/api/profiles/mine/delete", async (c) => {
     const b = await body(c);
     const cwd = str(b.cwd);
-    // `reset: true`: Reset to Built-in, a profile of yours taking a built-in one's place deleted so the built-in is back.
+    // `reset: true`: Reset to Defaults, a profile of yours taking a built-in one's place deleted so the built-in is back.
     return answer(c, await (b.reset === true ? resetToBuiltin : deleteMine)(b.key, { sources, cwd }), cwd);
   });
   // Make Default: {key} from Settings → Profiles, or {path} from an older client's mode menu (this chat's

@@ -38,10 +38,8 @@ Stop), then the foot.
     <!-- and, with workers: the subagents trigger, button.run-status-link, its ring meter and count
          and no dot of its own (§app/subagents-pane) -->
     <!-- and, when this chat tracks worktrees: the worktrees control, a branch icon, a state dot and
-         "2 ready" or "3 worktrees", before Spec and Inputs, in the same quiet link style;
-         it opens the Worktrees modal (§chat.composer/worktrees-control) -->
-    <!-- When present, Spec progress opens the Spec tab immediately before the Inputs control
-         in reading order (§app.subagents-pane/spec-tab). -->
+         "2 ready" or "3 worktrees", just left of the "N inputs" trigger, in that trigger's quiet
+         link style; it opens the Worktrees modal (§chat.composer/worktrees-control) -->
     <!-- open alignments and option cards are not here: they are the waiting badge inside the
          message box, below (§chat.composer/waiting-badge) -->
 
@@ -912,10 +910,8 @@ button. With no item its title has no count: "Waiting on you".
 ## §chat.composer/worktrees-control — The worktrees control and its modal
 
 When the chat tracks at least one worktree that isn't dropped (§chat/worktrees), the composer's
-run-status row has a **worktrees control** before the "N inputs" trigger, in the same quiet
-link style. When there's Spec progress, its compact control sits between them, immediately before
-Inputs (§app.subagents-pane/spec-tab). It opens Spec, never the worktrees modal.
-The worktrees control shows a branch icon, a dot and the one most useful fact with its count, the first
+run-status row has a **worktrees control** just left of the "N inputs" trigger, in the same quiet
+link style. It shows a branch icon, a dot and the one most useful fact with its count, the first
 that holds:
 - "1 needs you" / "{n} need you" (warn dot): a decision waiting for the user (behaviour differs, a
   question raised, can't tell whose failure, out of tries, a fix that needs your OK, drafts changed;
@@ -988,8 +984,6 @@ them. A row shows:
   **Dry run couldn't run** (§app.merge-queue/dry-runs) · **No reading** · **Drafts to land** ("Code landed · 2 spec drafts not
   landed") · **Landed** ("as {sha}", "· not pushed" when it wasn't, and every note, named by its
   writer: "Merge thread: …", "You: …", "Flaky: …") · **Landed · cleaned up** · **Merged** · **Removed**.
-  For work under Spec, show what still holds the branch, including a pending independent check,
-  decision or writer note. Neither Ready nor Done counts while that holds (§app/spec-signoff).
   **Ready to land** only when the branch truly is (§chat.worktrees/ready-to-land), and only Ready to
   land (or, with no queue, Done) is green; no branch reads Ready to merge, Waiting for your OK or Blocked: one its chat hasn't marked
   reads Not marked done, or its readiness when its code facts don't hold, and doesn't count in "{n}
@@ -1049,8 +1043,6 @@ them. A row shows:
     first: "Its spec drafts stay drafts in this worktree. Only the code lands.", then, last after a
     separator, **Discard Branch…** (§app.merge-queue/discard-branch) for a branch of a project on the
     Projects list, whose row then always shows the ▾;
-    Skipping review skips only the queue's optional review. Leaving drafts out gives no credit for
-    them. Only included promise changes need independent sign-off (§app.spec-signoff/delivery).
   - **Run Dry Run** (or **Run Dry Run Again**) beside Land on a setup branch whose head needs one,
     or whose dry run stopped or couldn't run; **Stop Dry Run** on one whose dry run runs or waits; **Fix** in
     Land's place, with **Fix in New Chat** first in its ▾ menu, on a row held up by a failure (a
@@ -1105,7 +1097,7 @@ Land, Remove from Queue and every answer on a row count only as the user's own c
 **In a repository the merge queue doesn't serve** (§app.merge-queue/served: not a registered
 project, not set up, or its queue switched off) no row reads Ready, Landing specs or a queue state,
 and none offers Land or says how to land or merge it: a branch its chat marked done whose code facts
-and applicable Spec checks hold reads **Done**, with its Chat, Not checked and Code lines and no reason line; an unmarked one
+hold reads **Done**, with its Chat, Not checked and Code lines and no reason line; an unmarked one
 with clean facts reads **Not marked done** (neutral), with "Not ready: its chat hasn't marked it
 done" and no instruction line (an uncommitted one reads "Commit it in its chat."). A Done row counts
 in the control's own fact: "1 done" with its success dot, and the summary says so. One that isn't ready says

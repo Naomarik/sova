@@ -1,15 +1,15 @@
 {
   "§chat.composer/anatomy": {
     "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "25f5996174e62ee106ea0b42f2af0ff5fccc0acb3cd8e95066eabffcef42b4e4",
-    "wordsSha256": "6ca6feb068814f38948b20c199d46837aff468b1a17a1405dd620ffff9ea356c",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "51678d6cbbebcab715d546a66a765bbb154b21002c0e0d956bd6a0b04c5fa250",
+    "wordsSha256": "a361d7d43cb7dc2df7c7658eaaefb919482720dadeb97bcd340169b62edbeecb",
     "files": [
       {
         "path": "src/app.css",
         "state": "present",
-        "sha256": "d3a9eb79fefe90785046526828a4f5b27ac9e1bb433c0233bf3f285ae4c4b57c"
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
       },
       {
         "path": "src/commands/keys.ts",
@@ -19,12 +19,12 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "60c1d90ed99f8e35555f02f333f9e724af268067b19da4974da5ca5861a1d5ba"
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "93b07c9a10cc174b813e8a6f2865d157bf3943391a23bb589524286989af5afd"
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
@@ -69,7 +69,7 @@
       {
         "path": "src/lib/run-status.ts",
         "state": "present",
-        "sha256": "22a3b8376614111a19f0f6273153164338cd006efac1a345240879373a7aa7ff"
+        "sha256": "163a20524b4fd4dde032350cc247aaeb93fc9cde80b687638c5caef47de1efb1"
       },
       {
         "path": "src/shell-mode.css",
@@ -77,7 +77,7 @@
         "sha256": "44ff7c90f9ad692ac95a7f9c525e61d2890f09c7459027d6a2ec1170890fdc9f"
       }
     ],
-    "note": "Compared the review summary and placement beside Inputs with phone browser assertions. User reports 16 session Spec browser cases passed."
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 titles the plus 'More Actions' + palette.open's key; Composer.tsx:1555 adds the model key to the indicator's title."
   },
   "§chat.composer/composer-flyout": {
     "by": "the user (Land)",
@@ -343,261 +343,6 @@
       }
     ],
     "note": "Read at e4780a75c: compose.type is the one row that can't be changed (keys.ts:250); plain keys bound by the person fire outside text fields and never type; j, k and g are unbound by default (session.next-quick etc. unbound); Option characters outside a field run their Alt chord (optionTypes in src/lib/key-bindings.ts)."
-  },
-  "§chat.composer/worktrees-control": {
-    "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "f96e5e43f0b2c0e94ac3ed72e08fe72033d19f498388f89db8552a6393ea0950",
-    "wordsSha256": "7d80eefb02a21d4d26c67312a8d505c3b84317e376bcd01486be00a5358f710f",
-    "files": [
-      {
-        "path": "public/icons/check-double.svg",
-        "state": "present",
-        "sha256": "b9a92aa1394988b26607fb480d15f5faa7532ffe41e021ba301a4fb59ffe33bc"
-      },
-      {
-        "path": "server/docs-preview.ts",
-        "state": "present",
-        "sha256": "7cfc91d0b7715c49a30317d9d23c72629f0a4d6111e152274dd8e375e541dab4"
-      },
-      {
-        "path": "server/landed-branch-agreement.integration.test.ts",
-        "state": "present",
-        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
-      },
-      {
-        "path": "server/merge-queue-strict-ui.integration.test.ts",
-        "state": "present",
-        "sha256": "90c10e15bfdcf1e66aee3ff03cb670803791f827c6aac0fe21dd44b5865ed55e"
-      },
-      {
-        "path": "server/merge-queue-ui.integration.test.ts",
-        "state": "present",
-        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
-      },
-      {
-        "path": "server/merge-queue-ui.test.helper.ts",
-        "state": "present",
-        "sha256": "d1c9ced754a1e355b350cb721736f5ac7b57fb6b2d7df33b3261e0e0b12a0b72"
-      },
-      {
-        "path": "server/merge-queue/queue.ts",
-        "state": "present",
-        "sha256": "ae3468e6878bef163deebe944da8153cd70b1995777a3822348d77b99027ef05"
-      },
-      {
-        "path": "server/merge-queue/verbs.test.ts",
-        "state": "present",
-        "sha256": "7ac1d4b987d190bdba9e7f78dc78daa7b14fbb26bfae29f71be92a15e64e03b0"
-      },
-      {
-        "path": "server/merge-queue/view.ts",
-        "state": "present",
-        "sha256": "50524567f9245f21a75faba3c920347dba82f253722539023c569947b0d4e455"
-      },
-      {
-        "path": "server/merge-queue/wire.ts",
-        "state": "present",
-        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
-      },
-      {
-        "path": "server/merge-readiness.ts",
-        "state": "present",
-        "sha256": "facf7c642bd84a6853848ebb5250a29394088f06801e006cd0fc4f4dba035b2d"
-      },
-      {
-        "path": "server/spec-drafts-state.ts",
-        "state": "present",
-        "sha256": "7973872d192b5967d11126a35967b66ce96cd93c8a113e8e8cf4325b456a1270"
-      },
-      {
-        "path": "shared/merge-queue.ts",
-        "state": "present",
-        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
-      },
-      {
-        "path": "shared/protocol.ts",
-        "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
-      },
-      {
-        "path": "src/app.css",
-        "state": "present",
-        "sha256": "d3a9eb79fefe90785046526828a4f5b27ac9e1bb433c0233bf3f285ae4c4b57c"
-      },
-      {
-        "path": "src/components/BranchPlaceLine.tsx",
-        "state": "present",
-        "sha256": "44616d7c80ae9992e23d002b6eeefe7002974002b85c43bd47eac4f642d98dfa"
-      },
-      {
-        "path": "src/components/BranchSummary.tsx",
-        "state": "present",
-        "sha256": "25b88493d7c9732aafaef1d2b727a5fd4e8720078a7bd3e422e7964ffe641f09"
-      },
-      {
-        "path": "src/components/ChatView.tsx",
-        "state": "present",
-        "sha256": "60c1d90ed99f8e35555f02f333f9e724af268067b19da4974da5ca5861a1d5ba"
-      },
-      {
-        "path": "src/components/Composer.tsx",
-        "state": "present",
-        "sha256": "93b07c9a10cc174b813e8a6f2865d157bf3943391a23bb589524286989af5afd"
-      },
-      {
-        "path": "src/components/LandAll.tsx",
-        "state": "present",
-        "sha256": "b238fd66d366fafafa540a2d1641030a31dab77394d584bd94515af307bdaf1e"
-      },
-      {
-        "path": "src/components/ReviewChanges.tsx",
-        "state": "present",
-        "sha256": "6881098178cd68478e850057340320b3f3e8d17add965ad3ca5a3d8c7f5da4b9"
-      },
-      {
-        "path": "src/components/SessionView.tsx",
-        "state": "present",
-        "sha256": "029673b80b4d90f616e6b072ac1151a7e5596446c355dcd05f919ba24b944a44"
-      },
-      {
-        "path": "src/components/WorktreesControl.tsx",
-        "state": "present",
-        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63"
-      },
-      {
-        "path": "src/components/WorktreesModal.tsx",
-        "state": "present",
-        "sha256": "fd4a3d163c38d3f0f7f2c5a3f03b1bc5d09a9f5fd6bf357174284a4267b61b98"
-      },
-      {
-        "path": "src/lib/branch-place.test.ts",
-        "state": "present",
-        "sha256": "90be1392e016e1a9e397ccb926aff0e9c1873a9863d69d117a98e0942c9e6a3e"
-      },
-      {
-        "path": "src/lib/branch-place.ts",
-        "state": "present",
-        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490"
-      },
-      {
-        "path": "src/lib/branch-status.test.ts",
-        "state": "present",
-        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
-      },
-      {
-        "path": "src/lib/branch-status.ts",
-        "state": "present",
-        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
-      },
-      {
-        "path": "src/lib/land-all.test.ts",
-        "state": "present",
-        "sha256": "9740f44e3057644e48b34bcfc8a9ddb2273c6f879f25e873334976b557443cc3"
-      },
-      {
-        "path": "src/lib/land-all.ts",
-        "state": "present",
-        "sha256": "d0fe1fc4c8c5a38a98b0561b89c31be8ae3c088d7180af60dbea89faa3bb2357"
-      },
-      {
-        "path": "src/lib/land-order.test.ts",
-        "state": "present",
-        "sha256": "ff7ef1eef45f4399ba60121f3304f3c57f01ed4b55649c2c7a1c6ffc56d8c5d4"
-      },
-      {
-        "path": "src/lib/land-order.ts",
-        "state": "present",
-        "sha256": "488e77ef18b9a5a91c787ed6e290df8336f322612a1c1b424b61549fa08ea345"
-      },
-      {
-        "path": "src/lib/merge-answers.ts",
-        "state": "present",
-        "sha256": "7176346da9d2a291933a30a09cf1b0789914e8744c12236461eb62d8450221c0"
-      },
-      {
-        "path": "src/lib/merge-queue-client.ts",
-        "state": "present",
-        "sha256": "fb788ece58c9e5658d49037d2d8119c2a0948da927eed2312c9f0e0b15f62700"
-      },
-      {
-        "path": "src/lib/merge-queue-sent-back.test.ts",
-        "state": "present",
-        "sha256": "753126ace548e0d62db982c38d3ab775431118a9ef536eb35904ea76b05ddeed"
-      },
-      {
-        "path": "src/lib/merge-queue-types.ts",
-        "state": "present",
-        "sha256": "1978a76a93d0c6b0e3fa467a1429c3b945a5088d51cc3a03be6a193ddbc80436"
-      },
-      {
-        "path": "src/lib/merge-queue.test.ts",
-        "state": "present",
-        "sha256": "b9c2bb42e722446622e5aeb95f6bb7dd8d3119bc4a0c9c77d941737ddbe57a20"
-      },
-      {
-        "path": "src/lib/merge-queue.ts",
-        "state": "present",
-        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
-      },
-      {
-        "path": "src/lib/merge-standing.test.ts",
-        "state": "present",
-        "sha256": "5a686c0c968055e3bb5cac95e2681a03f98281bdb9b9ff5a4072e4549613d03d"
-      },
-      {
-        "path": "src/lib/merge-standing.ts",
-        "state": "present",
-        "sha256": "a0fd315e18b03b239e85708a82093948e1d4827b1657e0e2b1ebb7f132921b3a"
-      },
-      {
-        "path": "src/lib/ready-mark-row.test.ts",
-        "state": "present",
-        "sha256": "6c022a41771b80981e4ed48eb88bf14c2bc4a5b072aa4c3134febd5a8b0d6a98"
-      },
-      {
-        "path": "src/lib/ready-mark.test.ts",
-        "state": "present",
-        "sha256": "f86892471cd92846d8fec95a9a2addab5262b57e7942f4c3917965ffba49a791"
-      },
-      {
-        "path": "src/lib/ready-mark.ts",
-        "state": "present",
-        "sha256": "4c47c04b3a10f02b70b2e002579eb489ac5d7272be39f83c795ba9a56159e115"
-      },
-      {
-        "path": "src/lib/run-status.test.ts",
-        "state": "present",
-        "sha256": "6e525bfb7d7743d42c3fad8de5532e6488feaa7b42ab8f65d1c88c57e37f79d5"
-      },
-      {
-        "path": "src/lib/run-status.ts",
-        "state": "present",
-        "sha256": "22a3b8376614111a19f0f6273153164338cd006efac1a345240879373a7aa7ff"
-      },
-      {
-        "path": "src/lib/worktrees-control.test.ts",
-        "state": "present",
-        "sha256": "f5a198506273f32d0d781d1b802a8fb54eb1940c67ef0674ae35696934976598"
-      },
-      {
-        "path": "src/lib/worktrees-served.test.ts",
-        "state": "present",
-        "sha256": "4a36f8c8482a13ad5504fd3658dcf7dc198fdc0554143fb644f6742edf5183a3"
-      },
-      {
-        "path": "src/lib/worktrees.test.ts",
-        "state": "present",
-        "sha256": "255251afa1dfc1c2a148b07bfbf0ac37708a7f05febef19a25b82297c0ae69a8"
-      },
-      {
-        "path": "src/lib/worktrees.ts",
-        "state": "present",
-        "sha256": "018cabfc16d59d12f3797b2f54f9ac9a81021814c23b984da1f11860cbda5862"
-      }
-    ],
-    "note": "At d283fd877 I checked the queue still exposes a reason while Spec holds the approved work. A wait hint only defers checking; the approval options and worktree controls are unchanged. Team reports 19,666 unit passes and 10 skips after an unchanged rerun of a timing failure in reader.test.ts."
   },
   "§chat/composer": {
     "by": "the user (Land)",

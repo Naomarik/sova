@@ -35,9 +35,9 @@
       "src/commands/keys.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:30Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-12-03T16:32Z",
+      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
   "§chat.composer/behavior": {
@@ -483,9 +483,9 @@
       "§chat.merge-queue/land-order"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T18:21Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -535,8 +535,7 @@
       "server/merge-queue-ui.test.helper.ts",
       "src/components/LandAll.tsx",
       "src/lib/land-all.ts",
-      "src/lib/land-all.test.ts",
-      "server/merge-readiness.ts"
+      "src/lib/land-all.test.ts"
     ]
   },
   "§chat/composer": {

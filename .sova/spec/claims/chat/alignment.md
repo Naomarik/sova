@@ -259,13 +259,12 @@ before exactly that label ("b — Label", or "Label (b)"), or "your rec", "your 
 closing "." or "!" aside). An answer with anything more ("b, except errors") is the user's own words.
 Nor does a question that shapes no step add anything, or one with a shaped step the same call
 edited. A call that sets a
-document implementing while the spec minor mode is on also ends with instructions to export
-decisions and distinguish personal agreement from permission to start
+document implementing while the spec minor mode is on also ends with the spec's Agree step
 (§tools.spec/align-agree), followed by the spec's writing procedure when the session hasn't been told
 it yet (§tools.spec/writing-on-demand). An answer recorded while implementation is already under
 way also reaches the spec writer without another status change or a second go-ahead.
 
-## §chat.alignment/state — Fold snapshots from tool results and personal answers
+## §chat.alignment/state — The state lives in the tool results
 
 Every call that changes a document returns a **full snapshot** of that document in the tool
 result's `details`, with the changes the call made (`created`, items added, edited or removed,
@@ -276,10 +275,6 @@ compaction all land on the right state with nothing extra written, and a failed 
 result) is never state. Opening a session writes nothing. One fold function
 (`pi-config/extensions/mode/align.ts`, node builtins only) is shared by Sova's modes and the rest
 of Sova's server.
-
-When a personal answer settles a linked Spec question while Align is off, the host can save the
-updated document as a full `align-doc` snapshot. Fold it and show its card like a successful tool
-result. Switching modes doesn't leave the same question open in another view.
 
 **Older sessions** keep their `align-doc` entries from before the tool (a markdown document the
 extension parsed from the agent's reply). They are read-only history: their card renders as it did

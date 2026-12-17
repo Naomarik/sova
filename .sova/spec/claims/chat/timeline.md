@@ -52,13 +52,12 @@ messages and showed everything, or the reverse, would be lying about where it go
 ### The inputs row
 
 The composer's `.run-status` line (§chat/transcript) carries a right-aligned `button.run-status-link`, last
-at the row's right end. When present, Spec comes immediately before Inputs; its counts open Spec,
-not the Timeline (§app.subagents-pane/spec-tab). The row's right-hand
+at the row's right end, beside the subagents trigger (§app/subagents-pane). The row's right-hand
 parts sit together, and the first of them takes the one `margin-left:auto` (§app.overseer/confirm):
 
 ```html
 <p class="run-status">
-  <!-- subagents, worktrees and Spec triggers when present -->
+  <!-- the subagents trigger (§app/subagents-pane), when there is one -->
   <button type="button" class="run-status-link" aria-expanded="false" aria-controls="session-pane"
           aria-label="7 inputs in this chat — show them on the Timeline">
     7 inputs
@@ -88,10 +87,10 @@ parts sit together, and the first of them takes the one `margin-left:auto` (§ap
   whole branch from then on, the rows held plus the inputs the `hello` names among the rows it
   didn't carry (§chat.transcript/rendering), with no older row fetched. Visible text is "7 inputs" / "1 input"; the accessible name says where it
   goes, singular throughout at one: "1 input in this chat — show it on the Timeline".
-- **The row renders whenever any part has something to say** — a running turn,
-  workers, worktrees, Spec or inputs (a held inputs box included) — so an idle session with messages still has one.
+- **The row renders whenever any of its three parts has something to say** — a running turn,
+  workers, or inputs (a held inputs box included) — so an idle session with messages still has one.
 
-The pane triggers point `aria-controls` at the pane's one tab-neutral id, `session-pane` (§app/subagents-pane). The
+Both triggers point `aria-controls` at the pane's one tab-neutral id, `session-pane` (§app/subagents-pane). The
 pane is in the DOM only while it's open, so that reference dangles while it's closed: intended,
 and the same thing the subagents trigger has always done.
 
@@ -105,14 +104,14 @@ can't answer, so the app passes the answer down as one boolean.
 | Open on Agents | `true` | `false` |
 | Open on Timeline, Inputs Only on | `false` | `true` |
 | Open on Timeline, Inputs Only off | `false` | `false` |
-| Open on Spec, Session, Skills or Gallery | `false` | `false` |
+| Open on Session, Skills or Gallery | `false` | `false` |
 
 The unfiltered Timeline row looks odd — the pane is open on the right tab and the trigger says
 collapsed — but `aria-expanded` answers "did *this* control's content open?", and it didn't:
 activating the trigger still changes something (it turns the filter on).
 
 **No chip for the timeline itself in the `.run-status` row.** It is one line in a chat and already
-carries the Inputs shortcut. `/timeline` is a different door — typed, costing no pixels, gone the moment
+carries two controls. `/timeline` is a different door — typed, costing no pixels, gone the moment
 it runs. The timeline is a place you go to look back, not a thing that becomes true mid-turn.
 
 ## §chat.timeline/rows — Rows

@@ -212,20 +212,15 @@ read, an error banner offers Retry and touches nothing.
 
 ## §app.settings-dialog/modes — Worker rows
 
-There is no Modes, Teams or Subagents tab: Delegate routing, Spec writer, Spec reviewer and the standing team
+There is no Modes, Teams or Subagents tab: Delegate routing, the spec writer and the standing team
 roles are edited only in the **Models** part of a profile's editor in **Profiles**
 (§app.settings-dialog/profile-editor), and a chat's major and minor modes are chosen in its mode
 menu. No settings screen edits a legacy file.
 
 The Models part edits each profile's helpers (§chat.subagent-profiles/settings): Delegate routing,
-team roles and thresholds, Spec writer and Spec reviewer (no default model for members: they follow their work kinds,
+team roles and thresholds, and spec writer (no default model for members: they follow their work kinds,
 §teams.defaults/member-kinds). The worker-row rules below apply
 there; the chat's profile resolves the routing, not a global editor (§chat.subagent-profiles/resolution).
-
-The Spec reviewer uses the profile's Complex route unless given a separate backend, model,
-effort and optional fallback. Apply the same discovery, policy, validation and save rules to that
-choice. Changing the writer doesn't change it. Review runs independently even on the same model;
-if neither allowed route can run, show why review paused (§app.spec-signoff/finish).
 
 Delegate routes four kinds of work, in this order: **Planning & specs** (non-editing design,
 including any investigation that feeds one), **Investigation** (focused read-only research or
@@ -667,7 +662,7 @@ on this profile." under the head. Under it, two tabs: **Models** and **When a Ch
   (§app.settings-dialog/profile-set-all) and one compact row per role, its label, a model and an
   effort, in four groups: **This chat** (the chat's own model and effort), **Delegate** (Planning,
   Investigation, Routine, Complex), **Teams** (Coordinator and Monitor; no Members row, §teams.defaults/member-kinds) and **Review** (Spec
-  writer, Spec reviewer, then Reviewer only while adversarial alignment review is switched on), then **Alignment**
+  writer, Reviewer, the reviewer only while adversarial review is switched on), then **Alignment**
   (Eagerness, Writing style, Visuals). Each row expands, in place, to the rest of today's controls
   for it, so nothing is lost: its backend and fallback, and for the coordinator and monitor their
   instructions, thresholds and handover, with the same rules (§chat.subagent-profiles/settings,
@@ -725,9 +720,7 @@ At the top of a profile's Models part, **Set All To**, one select ("Pick a model
 changes every model row of the Models part, This chat included, to the model picked, and keeps each
 row's effort where the new model takes it; where it doesn't, that row's effort is left blank and
 holds Save, as changing one row's model does (§app.settings-dialog/modes). It picks the model's own
-backend for each row. For Spec review it sets an explicit primary, leaving its fallback alone;
-when the reviewer follows Complex, it follows that row's new model without creating an override.
-It is an edit like any other: nothing is written until Save Changes, Cancel
+backend for each row. It is an edit like any other: nothing is written until Save Changes, Cancel
 undoes it, and each row can still be changed on its own afterwards. A project's profile and a
 built-in one don't offer it.
 

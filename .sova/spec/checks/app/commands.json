@@ -1,15 +1,15 @@
 {
   "§app.commands/catalogue": {
     "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "94c57419e1fa230ac7ab0f5c377e9d8035f26d22df7133761dc0d583e9176ff8",
-    "wordsSha256": "74900629e0f33191773b9cfed017b0ffdd2d14bcfb57d27e07a9bee89537728c",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "c91839399a55ac6d63a9046afdb8be8336ed633682b5fb3f45aa3b17aa43bc8a",
+    "wordsSha256": "19cabc5aaf409127356b5a6375ba79e1b2b33f2af7d3f38803b27d0f02c1277c",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "2c80d2a371aed11811b872b620634fb54431a01d96dc959f3c858ba2c4f20e3a"
+        "sha256": "51be7d4302d7c7eb5b42f8e2f377e677e656c736230117750719a78377c367e4"
       },
       {
         "path": "server/commands-catalog.test.ts",
@@ -19,17 +19,17 @@
       {
         "path": "server/commands-fuzz.test.ts",
         "state": "present",
-        "sha256": "4240d4c50148f771daac8d0c3e15de56573860f7dc25ae116c7be5c0c4da3f2b"
+        "sha256": "f238e30f900f421f34d3cbe3d23b73a8fa6b668cd25361835ff72cbf40fc68c6"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "26658501697ea640eb1f6907c333b0d67d929a2b3f5a4e5615f006feb6c5f047"
+        "sha256": "44410a468c8e63fc995cca83a7a2740c8ecd6969f387eb19ed38660b0deceff0"
       },
       {
         "path": "server/commands-inventory/scan.ts",
         "state": "present",
-        "sha256": "d5c4c3ae2900af356b3f88905fd6f982bd2c9d2eb2b85fbdda000232baba7cf2"
+        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
       },
       {
         "path": "server/commands-routes.ts",
@@ -39,17 +39,12 @@
       {
         "path": "server/create-guide-growth.json",
         "state": "present",
-        "sha256": "4dfb178e2259a77f36f7bf6e18a87cfcfd4721ab0a57931a41617fbdc239196b"
+        "sha256": "cf3e9532c76cee5138f586fa80b745666059564ba054aca2383520009f2fa18b"
       },
       {
         "path": "server/mesh/access.ts",
         "state": "present",
         "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
-      },
-      {
-        "path": "server/session-spec-routes.ts",
-        "state": "present",
-        "sha256": "79230c1244636a64f143f78b1dac7da345643a37a6163e283299ead4197a0b2a"
       },
       {
         "path": "server/topic-pairs.ts",
@@ -69,7 +64,7 @@
       {
         "path": "shared/commands-ids.json",
         "state": "present",
-        "sha256": "f9d060b83bc9103d1e504423990728bebd87bb78a1634643c78142c74e00428c"
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
       },
       {
         "path": "shared/commands-path-dots.test.ts",
@@ -109,15 +104,15 @@
       {
         "path": "shared/commands/sessions.ts",
         "state": "present",
-        "sha256": "63fcb589659cbedb676793ef8f9a31ba2aa64f198fdd2b16817e814b96f2f202"
+        "sha256": "b03b82bf49468b9bdac647c51f560f0399bb373a726dd52dee5a709e20121964"
       },
       {
         "path": "src/card-toolkit/commands.gen.ts",
         "state": "present",
-        "sha256": "eef440517cf461ad3ac5630bc24f480fb9cedb5d1f8bdfd7754718cac467a4b3"
+        "sha256": "20f4d14a303adadea4db1ef5f38f37ed09ab2628390cfa651bcadaff5a097b40"
       }
     ],
-    "note": "Compared the local review status and start or retry handlers with command registration, and cold Stop with the active review cancellation path. User reports stop tests passed; no live model execution."
+    "note": "Changed list: the six login-reservations commands. Read shared/commands/login-reservations.ts. Tests: commands-catalog (shared and server), commands-fuzz, commands-inventory and login-reservations-plain-script.integration, which runs them from a plain script. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed commands.md, baseline.json, create-guide-growth.json, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
   },
   "§app.commands/cli": {
     "by": "the user (Land)",

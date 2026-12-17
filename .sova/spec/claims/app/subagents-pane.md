@@ -205,7 +205,7 @@ strip, empty or not, so the strip never shifts under the reader.
 
 - **Which tab opens.** Every door names its own tab (the head's Session details button, the
   remote chip, and the Session details button and ⋯ item of an Agents board or project Sessions
-  tab row: Session; the composer's progress beside Inputs: Spec; that ⋯'s Open Subagents and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
+  tab row: Session; that ⋯'s Open Subagents and `#/agents/{teamKey}` links: Agents; the composer's subagents row: Agents; the Timeline doors,
   §chat.timeline/opening-it; the head's token chip: Usage). The pane keeps the chosen tab per
   session path, in memory only. With none kept, it opens on Agents when a worker is working at
   open, else on Session, settled once at open so the tab never moves when the last worker
@@ -251,9 +251,8 @@ strip, empty or not, so the strip never shifts under the reader.
   its legend one part per line. Before anything is spent the tab says
   "Nothing spent in this session yet." (the worker count still shows when there are workers);
   while the first load is out it shows a placeholder, never that line.
-- **Spec** separates the checkout's independent review and outstanding work from the history of
-  promises this session and its workers read, changed and checked (§app.subagents-pane/spec-tab).
-  A worker's own history never takes in its parent's work. A remote
+- **Spec** follows the promises this session and its workers read, changed and checked, naming who
+  did what (§app.subagents-pane/spec-tab). A worker's tab never takes in its parent's work. A remote
   session or one this host can't read says so rather than showing zero.
 - **Sharing** is the Session tab's last section, after Memory (§app.session-share/sheet); its read
   and its live viewing count are that claim's.
@@ -276,12 +275,11 @@ it fades the same, and only then, everywhere.
 
 Session detail's **Spec** tab (§app.subagents-pane/tabs) follows promises, not counts of calls.
 In Lookbook design B each row shows a copyable full § id, title (or **Title unavailable**) and
-status. Count history rows separately from required checks. Draft and review cards come first,
-then reads and unsuccessful lookups.
+status. Count rows. Draft and review cards come first, then reads and unsuccessful lookups.
 Search matches start collapsed unless they're all there is. Expand for the history and what still
 needs checking. A later read never hides a change.
 
-- **Whose history.** Cover the chat's whole saved active branch and the workers linked there, not a
+- **Whose work.** Cover the chat's whole saved active branch and the workers linked there, not a
   period or just the first edit. Name each actor on their own events in recorded order. A missing
   worker leaves a gap. A worker's tab omits its parent, siblings and inherited conversation.
   In a shared checkout count only the declarations or records an actor demonstrably changed, not
@@ -324,38 +322,25 @@ needs checking. A later read never hides a change.
   Without a reason for that promise, show the change without assigning a motive. Neither a draft's
   overall purpose nor overlap with changed code settles why a particular promise changed.
 
-**Spec progress.** The compact Spec control immediately before Inputs opens this tab. Show new
-and edited counts apart from reviewed out of all required, including removals. Count only promises
-this session or its workers directly changed. If those changes can't be established, show unknown
-coverage, not completion or a project-wide review. Indicate a pause or a decision needed. In the tab
-show why, the next action and batch progress. Start or retry independent review here even without a
-queue. Opening the tab, reading progress and ending a reply never start review.
+**Finishing review.** With Spec on, the chat or its writer compares affected promises with what
+was built before landing. Update approved changes only. Flag pre-existing stale wording and ask
+before rewriting. Bring any shortfall against agreed behaviour to the user for a decision, never
+weaken the promise. A changed file alone doesn't prove stale wording.
 
-**Finishing review.** Compare net changes against their baselines (§app/spec-signoff), not a count
-of recorded edits. Show checks of potentially stale promises separately, with manual review available.
-Up to 10 extra promises per session can be checked automatically without holding up Ready.
-Show each promise's inclusion reasons, change, writer and reviewer where known, what was checked,
-review depth, evidence, carried-over results and expired checks. Count accepted changes individually;
-show retained proposals apart. Only a current independent pass counts as reviewed. When relevant
-inputs change, show the affected checks as due again and keep the earlier results in history.
-
-Keep the writer's **Reviewed update** and **No wording change needed** comparisons as history tied
-to the words, record and implementation. Unchanged words alone don't establish a review.
-An agreement or a landing verification note isn't that review. Show **Needs checking** if the
-comparison can't be repeated or its inputs change. Show what the writer verified and when. Require
-a current note per changed accepted promise, not for unchanged promises or retained proposals.
-After a relevant implementation edit the old note is history even if review passes again. Neither
-agreement, writer comparison nor note is independent review. Ask before correcting stale wording; never
-weaken an agreement to hide a shortfall (§app.spec-signoff/choices).
+Save each completed review's finding against the promise's words, record and relevant implementation
+content. **Checked** requires a current **Reviewed update** or **No wording change needed** finding;
+unchanged words alone never say that. Stale wording and an implementation shortfall both need a
+decision. If the promise or its implementation differs, even in code alone, or the comparison can't
+be repeated, show **Needs checking** and keep the earlier finding in history. An agreement or a
+landing verification note isn't that review.
 
 **Draft**, **Checked** and **Landed** are separate facts. Distinguish pending, conflicting and
-already-current work. Independent review and current notes are necessary for Ready, not permission
-to land. **Landed** requires confirmation of that exact official change against the actual target
-and trusted promotion evidence (§app.spec-signoff/delivery). Link a queue run to the right worktree,
-draft, §, baseline and proposal (§app.merge-queue/run). A worker's change can be covered without
-attributing the landing to the worker. A push, published request, code landing, missing draft or
-matching text alone doesn't suffice. Show unconfirmed landings as such; an unreadable history says
-it wasn't read.
+already-current work. **Landed** takes a successful queue landing for the session whose tab is
+open and the same worktree, with that run's proof for the draft, § and exact baseline and proposal
+(§app.merge-queue/run). This can cover a worker's change without attributing the landing to the
+worker. A code landing, a missing draft or matching current text alone doesn't suffice. An unlinked
+landing is unknown; an unreadable history says it wasn't read. This review adds
+no landing gate and promotes nothing by itself.
 
 **Reopening.** Keep changes, reasons and reviews in active-branch session state (§app.harness/state)
 for the session's lifetime, even after draft cleanup. Show known ids and report missing drafts,

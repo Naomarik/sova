@@ -144,8 +144,7 @@ go-ahead), working from the project's spec, the read-only `spec` tool every chat
 every worker but a team's monitor has for those look-ups, spec on or off (§app.spec-lookup/spec-tool), whose copy of
 the spec tools a chat, its workers, the merge queue and releases run (§tools.spec/mode-reading), the census note and its one unread line before
 finishing, updating a claim the task didn't create without asking and listing it in the reply's one
-spec line ("Also updates …"), how Align exports decisions without treating a go-ahead as a personal
-answer, drafts and promotion, the spec
+spec line ("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
 writer (a helper, set in the profile's Spec writer row, which the spec gear opens for the profile
 this chat's helpers run on; with none, the session writes the spec itself), what workers get (and
 the claims a finished worker's changes landed in), and project coding sessions. It explains how to
@@ -154,12 +153,7 @@ and distinguish a recommendation's rationale from a supplied choice reason, incl
 agent chose. It explains the finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
 behaviour and keep the reason for a change separate from the finding. In Session detail → Spec,
 **No wording change needed** requires a review; changing the promise or implementation calls for a
-new one. Distinguish writer checks from required independent review (§app.subagents-pane/spec-tab).
-Explain how to start and retry, when review can incur charges and why only direct changes by the
-session and its workers count toward Ready. Missing history never starts a project-wide review;
-unknown coverage isn't complete. Explain the separate checks of up to 10 potentially stale promises
-per session, manual review and why work in a shared checkout stays due even if Spec is switched off. Explain current notes, choices in Align or chat and why approval, Ready and a
-checked final combination are different (§app/spec-signoff).
+new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab).
 
 ## §site.docs/design — Lookbook (`/docs/modes/vis/lookbook/`)
 

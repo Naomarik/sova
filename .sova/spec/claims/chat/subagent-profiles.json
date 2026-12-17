@@ -16,13 +16,12 @@
       "server/joined-profiles.test.ts",
       "server/subagent-profiles.ts",
       "server/subagent-profiles.test.ts",
-      "server/default-profile-accounts.test.ts",
-      "server/spec-review-route.ts"
+      "server/default-profile-accounts.test.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   },
   "§chat.subagent-profiles/edited-builtin": {
@@ -69,15 +68,12 @@
     "code": [
       "src/components/SubagentProfilesSettings.tsx",
       "src/components/SubagentProfilesSettings.css",
-      "src/components/WorkerSlotRow.tsx",
-      "src/lib/subagent-editor.test.ts",
-      "src/lib/subagent-editor.ts",
-      "src/lib/subagent-profiles-draft.ts"
+      "src/components/WorkerSlotRow.tsx"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
     }
   },
   "§chat.subagent-profiles/file": {
@@ -93,13 +89,12 @@
       "shared/subagent-profiles.ts",
       "pi-config/extensions/mode/align-settings.ts",
       "server/sync/docs.test.ts",
-      "server/default-profile.ts",
-      "server/spec-review-route.ts"
+      "server/default-profile.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
     }
   },
   "§chat.subagent-profiles/limit-row": {
@@ -186,14 +181,12 @@
       "src/components/ProfilePicker.tsx",
       "src/lib/profiles.ts",
       "server/default-profile-accounts.test.ts",
-      "server/default-start-builtin.test.ts",
-      "pi-config/extensions/subagents/subagent-profiles.test.ts",
-      "server/spec-review-route.ts"
+      "server/default-start-builtin.test.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
     }
   },
   "§chat.subagent-profiles/no-seeding": {
@@ -322,13 +315,12 @@
       "pi-config/extensions/mode/align-settings.ts",
       "server/modes/engine-rules.test.ts",
       "pi-config/extensions/subagents/builtin-profiles.ts",
-      "server/modes/engine.ts",
-      "server/spec-review-route.ts"
+      "server/modes/engine.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   },
   "§chat.subagent-profiles/settings": {
@@ -354,13 +346,12 @@
       "src/lib/profiles-draft.ts",
       "src/lib/profiles-settings.ts",
       "src/lib/settings-forms-roundtrip.test.ts",
-      "server/settings-browser.integration.test.ts",
-      "src/components/SubagentProfilesSettings.css"
+      "server/settings-browser.integration.test.ts"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   },
   "§chat.subagent-profiles/shadowing": {
@@ -403,9 +394,9 @@
       "§mesh.sync/profile-library"
     ],
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-11-25T19:28Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   }
 }

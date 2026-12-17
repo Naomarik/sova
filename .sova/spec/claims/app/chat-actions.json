@@ -21,7 +21,6 @@
     "kind": "behavior",
     "authority": "accepted",
     "code": [
-      "server/spec-readiness.ts",
       "server/chat-actions.ts",
       "server/chat-actions.test.ts",
       "server/chat-actions.integration.test.ts",

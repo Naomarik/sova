@@ -27,15 +27,14 @@
       "server/create-guide-growth.json",
       "shared/commands/design.ts",
       "shared/commands/chats-folder.ts",
-      "shared/commands/login-reservations.ts",
-      "server/session-spec-routes.ts"
+      "shared/commands/login-reservations.ts"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
     "agreed": {
-      "by": "the user",
-      "at": "2026-12-16T17:27Z",
-      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.commands/cli": {

@@ -214,16 +214,10 @@ or Claude Code, but a team's monitor has a read-only tool for the spec of the pr
   lookups at it, and keep the one shell line for the write tools, which runs the chat's own copy of
   the tools (§tools.spec/mode-reading).
 
-**Writer checks and finishing are a separate tool.** The same loadout includes `spec_review` beside `spec`,
+**Finishing review is a separate tool.** The same loadout includes `spec_review` beside `spec`,
 not a write operation on `spec`. It refuses unless Spec is on (for a worker, its own launch settings
-or spec writer brief), with the same local root and draft limits. Writer checks write only the
-caller's session history (§app.harness/state), never the checkout, agreement, verification note or
-independent verdict.
-
-- `finish` is for the owning chat alone. Give only the outcome and optionally the root, never
-  selected ids or a draft. After the writer finishes, it requests independent review of promises
-  directly changed by the session or its workers (§app.spec-signoff/finish). Up to 10 potentially
-  stale promises can be checked separately. It can cost money. It doesn't approve a landing.
+or spec writer brief), with the same local root and draft limits. It writes only the caller's
+session history (§app.harness/state), never the checkout, agreement or evidence for landing.
 
 - `begin` names one §, current or in a draft. It returns a single-use version for that caller,
   root, draft, promise text and record, and the state of its implementation files, including any

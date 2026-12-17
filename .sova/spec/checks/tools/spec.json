@@ -263,12 +263,6 @@
           "day": "2026-12-16"
         },
         {
-          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
-          "day": "2026-12-16"
-        },
-        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -335,12 +329,6 @@
           "day": "2026-12-16"
         },
         {
-          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
-          "day": "2026-12-16"
-        },
-        {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -404,12 +392,6 @@
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
-          "day": "2026-12-16"
-        },
-        {
-          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
           "day": "2026-12-16"
         }
       ]
@@ -482,12 +464,6 @@
           "day": "2026-12-16"
         },
         {
-          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
-          "day": "2026-12-16"
-        },
-        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -548,12 +524,6 @@
           "day": "2026-12-16"
         },
         {
-          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
-          "day": "2026-12-16"
-        },
-        {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -611,12 +581,6 @@
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
-          "day": "2026-12-16"
-        },
-        {
-          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
-          "state": "passing",
-          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
           "day": "2026-12-16"
         }
       ]
@@ -935,50 +899,50 @@
   },
   "§tools.spec/align-agree": {
     "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
     "recordSha": "8e3f6047ac7d2fc5838a45178b0fe04f8a8700f6e32bb18c67d26f93051b5dad",
-    "wordsSha256": "020b75813451512e327669d269d4e72a1a2d7e760c212d581c5ede13599683e8",
+    "wordsSha256": "8c9ef8815227fe0d3204b9d53a49fa8c85f1bd659211c7c36118ea6cc6fa4304",
     "files": [
       {
         "path": "pi-config/extensions/mode/align-slim.ts",
         "state": "present",
-        "sha256": "dda472b099eec98deb0e279963f71ad22f0306c5ede035b73a52eb0bc44b00dc"
+        "sha256": "368d0c922afbe5750ede0e14912796e9d12c756e4b8da0a1c4fcd050df3f371b"
       },
       {
         "path": "pi-config/extensions/mode/align-tool.ts",
         "state": "present",
-        "sha256": "34c296b1208b382b62b6dc381a128224481f850010b56eb9b382843cad542407"
+        "sha256": "836c3944440ec358553d1afde20a53aae434428fce077785622f1c12f66da2fe"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "ff27890a2d0b3e5178db5cc075218394a110e176eb6547c8759d8a88a4fe7120"
+        "sha256": "12b53ec3f5aa12b270731a1f66bb1864620622959abe865e119182a33f1448fb"
       },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "e8a1814682d62ac11cab1f35c7342dbb94cd4f179a09a7def84aca531d59331e"
+        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "88e11d7fe6bf74003c063fa46807253f5edde2ceedd1e556ffad6b68d894c377"
+        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "8a6fcf7b66a6ecab76170226bb592b04ca94609d8f817f724fd25972a5e0d86e"
+        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
       },
       {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "aa71bde973e41425ff09807c2f2d4daf84eb205b9a4f67f31aea0a02cb992dba"
+        "sha256": "85bd99a5e7e23b143d94d1445f6758bd5d8ddfcc3d495e64b1d9ffb2b800c694"
       },
       {
         "path": "server/modes/golden/cases/c15-align-flow.json",
         "state": "present",
-        "sha256": "698afaa0c1b6033c92915e36b0a1adc7f3a5c175df49ae29398f7d644ccd4510"
+        "sha256": "ec5bb810c686f3d006ad9c1fd823cd8fcfbececedb3988d72223c42bf60f47d4"
       },
       {
         "path": "server/modes/slim-tools-align.test.ts",
@@ -988,10 +952,10 @@
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "c69fa88012d41c9314af81175381fd53741fd289826ef344e6c928073ce64a4d"
+        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
       }
     ],
-    "note": "Rechecked the corrected guide at 98fa22c41 against the Align export instructions, personal answer requirement and owner-only finish. Confirmed that agreement, writer notes and independent review are distinct. User reports build and typecheck passed; no live model execution."
+    "note": "Reviewed go-ahead and follow-up handling with the mode and alignment assertions. The advice travels separately; new answers during implementation do not repeat prior decisions or imply another approval. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§tools.spec/contents-view": {
     "by": "the user (Land)",
@@ -1248,77 +1212,17 @@
     ],
     "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
   },
-  "§tools.spec/land": {
-    "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "cc1d22d1a83a8acc02b2a0f6c83a19decafebfcf15197423c9c0f2de335ec445",
-    "wordsSha256": "481ec8370c43252824d70210682b7956169036356e7f85bf2e219eb8b1a2716a",
-    "files": [
-      {
-        "path": "pi-config/extensions/spec/DRAFTS.md",
-        "state": "present",
-        "sha256": "f0b85912c674c34aeee2fa0cdb2f1ada3249ea46fa2fb434a8ca188b27d39201"
-      },
-      {
-        "path": "pi-config/extensions/spec/PROMOTE.md",
-        "state": "present",
-        "sha256": "3508b6b73da22a5acae7ea6c1c254c080195f029798a9661e2102abef2446646"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/checks.mjs",
-        "state": "present",
-        "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/official.mjs",
-        "state": "present",
-        "sha256": "42159179ddbd9d360d4f4820511a736ebc2a0aafab3a293546fca57f2ec67831"
-      },
-      {
-        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
-        "state": "present",
-        "sha256": "08a6bc56614915e96dce6dcf24835107d3c519b768f8abdf1ed568850775aeba"
-      },
-      {
-        "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
-        "state": "present",
-        "sha256": "ebed4da9053b63ec0ac71bf405c3fc0a491a8483b08ef0a8177d851c1e29bdbd"
-      },
-      {
-        "path": "pi-config/extensions/spec/tests/kept-check.test.mjs",
-        "state": "present",
-        "sha256": "d65641e57df7fa3a8554de86680ac5936db2f7ca10e03bbdcd827eb233307c67"
-      },
-      {
-        "path": "pi-config/extensions/spec/tests/land.test.mjs",
-        "state": "present",
-        "sha256": "bab6c239f1ee29576c3012e96700504bfd6f74f76e92b678b566c7f7d52f64bf"
-      },
-      {
-        "path": "server/spec-draft-writer.ts",
-        "state": "present",
-        "sha256": "75338f03772426489491a8a7490c42c64c346facafb8a21f24d6ffeed9177b9b"
-      }
-    ],
-    "note": "At d283fd877 I checked that the mapped changelog addition documents capture safety only. It changes neither the promotion command nor the distinction between writer verification and independent sign-off. Team reports 19,666 unit passes and 10 skips after an unchanged rerun of a timing failure in reader.test.ts."
-  },
   "§tools.spec/mode-reading": {
     "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "37fa1be0e918f9826800dc35bb3accc03f3a8ea3151c42b0d40897b20b6c706d",
-    "wordsSha256": "5966e461b6787499d7e37d940c4ab57ecaa70633d99659952af7c123e81c1d7d",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "0fe6774075fcd4a4556c41b8aa120431641d792232af7164f465ff0309577453",
+    "wordsSha256": "758ce865a0a95012274c00c575d3e433d067b57a8639080eb45ee9c4bce01763",
     "files": [
-      {
-        "path": "pi-config/extensions/mode/README.md",
-        "state": "present",
-        "sha256": "bfe5e6025c6fe7d917254892018645b45700f6de1e5a105b979b4741e60fd063"
-      },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "e8a1814682d62ac11cab1f35c7342dbb94cd4f179a09a7def84aca531d59331e"
+        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
@@ -1363,17 +1267,17 @@
       {
         "path": "pi-config/extensions/spec/PROMOTE.md",
         "state": "present",
-        "sha256": "3508b6b73da22a5acae7ea6c1c254c080195f029798a9661e2102abef2446646"
+        "sha256": "e3269c4c629d8ff8f9da9b456cd1d015754de03219126a99400359eec1052d55"
       },
       {
         "path": "pi-config/extensions/spec/WRITING.md",
         "state": "present",
-        "sha256": "6b3bb41c470128c7759d7cc2d3de0821fe4d333e681efefcd0b2ab3701c50073"
+        "sha256": "6e76e2d2bbe88579d4b2035ef9a6c0b09a13b6c3c77b9632b6a72e50b3168ff7"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "ebed4da9053b63ec0ac71bf405c3fc0a491a8483b08ef0a8177d851c1e29bdbd"
+        "sha256": "2f87e3ab701ed0e382eec62678d0457f1769cbfd6bfba7be48e7b20602e8011d"
       },
       {
         "path": "pi-config/extensions/spec/docs/GOALS.md",
@@ -1383,7 +1287,7 @@
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "88e11d7fe6bf74003c063fa46807253f5edde2ceedd1e556ffad6b68d894c377"
+        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
       },
       {
         "path": "pi-config/extensions/spec/tests/kept-check.test.mjs",
@@ -1408,12 +1312,12 @@
       {
         "path": "server/chat-host-caller-key.test.ts",
         "state": "present",
-        "sha256": "5d966d55a40605b692438906b5b4f3c79f23cf308c9ea2f2f2f2719efafb977e"
+        "sha256": "ac3d5686093b087624a08304c57be88c53a5d15c2c304de07db73709b4bee0f4"
       },
       {
         "path": "server/chat-host.ts",
         "state": "present",
-        "sha256": "d8877a2f898d8f805cac5bd97920dceddfa43d231130ec4c283b5d478ba943a5"
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
       },
       {
         "path": "server/chat-runtime/supervisor.test.ts",
@@ -1428,25 +1332,20 @@
       {
         "path": "server/modes/golden/cases/c21-spec-census.json",
         "state": "present",
-        "sha256": "afeef658e89e0168bc579f41096b77970274895e0ae48a8bce01a42c99a34fe3"
+        "sha256": "d530034320029c88751a2158ac80083eeece24e2489772ff2c3f97ab28ecc9ed"
       },
       {
         "path": "server/modes/golden/cases/c23-spec-reads-one-source.json",
         "state": "present",
-        "sha256": "4d0c47fdb1807c90ce6d174bc3656aaa58304393b09389e143a6cc4395229ac7"
+        "sha256": "04b27a71f7afb3877d8d96e01c76f5f0a5f8ef394b6665cbb7cd3b46a8991d34"
       },
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "a99a68886fa8158054f6becb232b18195d81236eaa4199e42ddfedd194f90eac"
-      },
-      {
-        "path": "server/spec-review.ts",
-        "state": "present",
-        "sha256": "8ac0cd103cefb25986023c9daacf28357109bd71c32ae7e8097acf94e32bc138"
+        "sha256": "c6d8112c7c2e1c78e386faa7da1bc3f3d17696238d491faa0ef0334cdad7b176"
       }
     ],
-    "note": "At d283fd877 I checked the mapped changelog addition against the reading instructions. The folder safeguards do not change how the mode locates trusted tools, reads promises or records verification. Team reports 19,666 unit passes and 10 skips after an unchanged rerun of a timing failure in reader.test.ts."
+    "note": "Read the writer handoff and procedure against the mode guard and goldens. The 1290-word guard covers the revised procedure, including history before reversal, distinct credit for advice and choices, and no backfill. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§tools.spec/named-tests": {
     "by": "the user (Land)",
@@ -1877,85 +1776,5 @@
       }
     ],
     "note": "Confirmed that topic ranking and explanations use the union of record and check test names. Searches for an obsolete choice show the standing choice first and identify which terms matched only the replaced one. Reviewed where and split-topic assertions. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
-  },
-  "§tools.spec/writing-on-demand": {
-    "by": "the user (Land)",
-    "at": "2026-12-17T07:02:04.695Z",
-    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
-    "recordSha": "d735b3d3cbdf6d96dbc45941b1e581d47d5a1a383c7106fd8e832ea6038c741c",
-    "wordsSha256": "fae02dbca3011af82c1a1a0fe9a1fa96d2f79a08b70c8e10c081bc253862b9fd",
-    "files": [
-      {
-        "path": "pi-config/extensions/mode/align-tool.ts",
-        "state": "present",
-        "sha256": "34c296b1208b382b62b6dc381a128224481f850010b56eb9b382843cad542407"
-      },
-      {
-        "path": "pi-config/extensions/mode/prompt.ts",
-        "state": "present",
-        "sha256": "41d03d770b730c748127c1878f8cedd43817031c122582c70ca8191da81c3485"
-      },
-      {
-        "path": "pi-config/extensions/mode/spec-guard.test.ts",
-        "state": "present",
-        "sha256": "9ba1f764fa9b421e585ed6fe0a9ff356768d8993fe874e281b8ec02bd17e1082"
-      },
-      {
-        "path": "pi-config/extensions/mode/spec-guard.ts",
-        "state": "present",
-        "sha256": "863b81b50173a90273d0ed5ec867a59387636fc03c229cccffbdfd97b388254f"
-      },
-      {
-        "path": "pi-config/extensions/mode/spec-mode.md",
-        "state": "present",
-        "sha256": "3bf9affe090893a6be6972768d73e92ac28435a5628b91a715d0fb470b85619c"
-      },
-      {
-        "path": "pi-config/extensions/mode/spec-mode.test.ts",
-        "state": "present",
-        "sha256": "709fd5028bb66902cadf7e4d48eba0e3ff0888bcd586d3ad9337033a166ee92e"
-      },
-      {
-        "path": "pi-config/extensions/mode/spec-worker.ts",
-        "state": "present",
-        "sha256": "19af602a862cf48c65dbd1e006a64bf442efb22a0175ca27ff18612e1f33447d"
-      },
-      {
-        "path": "pi-config/extensions/mode/tests/spec-worker.mjs",
-        "state": "present",
-        "sha256": "099b8ba47709e40c165a439c34d9b603bf593fd5924d3231c82cf42fb6201600"
-      },
-      {
-        "path": "pi-config/extensions/spec/WRITING.md",
-        "state": "present",
-        "sha256": "6b3bb41c470128c7759d7cc2d3de0821fe4d333e681efefcd0b2ab3701c50073"
-      },
-      {
-        "path": "pi-config/extensions/spec/docs/MODE.md",
-        "state": "present",
-        "sha256": "88e11d7fe6bf74003c063fa46807253f5edde2ceedd1e556ffad6b68d894c377"
-      },
-      {
-        "path": "pi-config/extensions/subagents/spec-brief.test.ts",
-        "state": "present",
-        "sha256": "ad204fd23ea34d83bf97e38193c6546ec2f153be5773d9440261e9ff74d9f7a7"
-      },
-      {
-        "path": "pi-config/extensions/subagents/spec-brief.ts",
-        "state": "present",
-        "sha256": "08f967339996890b6d42f5dcd8f9334cddcf690bb382356fe94d36ae68e217b1"
-      },
-      {
-        "path": "scripts/spec-pointers.test.ts",
-        "state": "present",
-        "sha256": "c2d3f8897f9f497d51f813ac6d4f5cdea56d8201d2edbc9bc0d263f2fa5d2b23"
-      },
-      {
-        "path": "server/harness/pi/modes.ts",
-        "state": "present",
-        "sha256": "887801e4303f083e50f6a7055a7ea2339c9b75d3c6d4cf3057e62b15987fe207"
-      }
-    ],
-    "note": "Read the result assembly and engine assertions for export before the writing procedure and once-only handoff. Did not exercise a live chat."
   }
 }

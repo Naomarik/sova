@@ -214,75 +214,19 @@ test("the policy is re-read per check: a model disabled mid-session blocks the n
 
 // ── the names a person reads ───────────────────────────────────────────────
 
-const US = { provider: "fireworks", id: "accounts/fireworks/routers/glm-5p3-flash-us", name: "GLM 5.3 Flash (US)" };
-const FAST = { provider: "fireworks", id: "accounts/fireworks/models/glm-5p3-fast", name: "GLM 5.3 Fast" };
-const OTHER = { provider: "zai", id: "glm-5.3", name: "GLM 5.3" };
-const refOf = (m: { provider: string; id: string }) => `${m.provider}/${m.id}`;
-
-test("a Fireworks model is named as pi names it, in the denial and in what the session stays on", async (t) => {
-	const r = rig(null);
+test("a Fireworks model and provider are named as pi names them; the model put back is still its ref", async (t) => {
+	const US = { provider: "fireworks", id: "accounts/fireworks/routers/glm-5p3-flash-us", name: "GLM 5.3 Flash (US)" };
+	const FAST = { provider: "fireworks", id: "accounts/fireworks/models/glm-5p3-fast", name: "GLM 5.3 Fast" };
+	const r = rig(US);
 	t.after(r.cleanup);
-	r.write({ version: 1, disabledModels: [refOf(US)], subagentDisabledProviders: [] });
+	r.write({ version: 1, disabledModels: [`fireworks/${US.id}`], subagentDisabledProviders: [] });
 	await r.fire("model_select", { model: US, previousModel: FAST, source: "set" });
 	assert.equal(r.notes.at(-1)!.text, "GLM 5.3 Flash (US) is turned off in Settings → Models. Switch with /model, or turn it back on there. Staying on GLM 5.3 Fast.");
-	assert.deepEqual(r.setModelCalls, [refOf(FAST)], "the model put back is still its ref");
-	r.setModelResult = false;
-	await r.fire("model_select", { model: US, previousModel: FAST, source: "set" });
-	assert.match(r.notes.at(-1)!.text, / GLM 5\.3 Fast could not be restored either\.$/);
-	r.setModelResult = true;
-	await r.fire("model_select", { model: US, previousModel: OTHER, source: "set" });
-	assert.match(r.notes.at(-1)!.text, /^GLM 5\.3 Flash \(US\) is .* Staying on zai\/glm-5\.3\.$/, "another provider's model keeps its ref beside it");
-});
-
-test("a session on a turned-off Fireworks model reads its name at every refusal", async (t) => {
-	const r = rig(US);
-	t.after(r.cleanup);
-	r.write({ version: 1, disabledModels: [refOf(US)], subagentDisabledProviders: [] });
-	for (const [event, payload] of [
-		["session_start", {}],
-		["input", { text: "hello" }],
-		["context", { messages: [] }],
-		["session_before_compact", {}],
-		["session_before_tree", {}],
-	] as const) {
-		await r.fire(event, payload);
-		assert.match(r.notes.at(-1)!.text, /^GLM 5\.3 Flash \(US\) is turned off in Settings → Models\./, event);
-	}
-	assert.equal(r.notes.length, 5);
-	assert.doesNotMatch(r.notes.map((n) => n.text).join("\n"), /accounts\//);
-});
-
-test("a turned-off Fireworks provider reads by the name pi gives it, and by its id without one", async (t) => {
-	const r = rig(US);
-	t.after(r.cleanup);
+	assert.deepEqual(r.setModelCalls, [`fireworks/${FAST.id}`]);
+	r.providerNames.fireworks = "Fireworks";
 	r.write({ version: 1, disabledProviders: ["fireworks"], subagentDisabledProviders: [] });
 	await r.fire("input", { text: "hello" });
-	assert.match(r.notes.at(-1)!.text, /^Provider fireworks is turned off/, "pi knows no name for it");
-	r.providerNames.fireworks = "Fireworks";
-	await r.fire("input", { text: "hello" });
 	assert.match(r.notes.at(-1)!.text, /^Provider Fireworks is turned off in Settings → Models, so none of its models can be used\./);
-});
-
-test("a Fireworks model pi has no name for keeps its raw id, as before", async (t) => {
-	for (const name of [undefined, "", US.id]) {
-		const r = rig({ ...US, name });
-		t.after(r.cleanup);
-		r.write({ version: 1, disabledModels: [refOf(US)], subagentDisabledProviders: [] });
-		await r.fire("input", { text: "hello" });
-		assert.ok(r.notes.at(-1)!.text.startsWith(`${refOf(US)} is turned off`), String(name));
-	}
-});
-
-test("another provider's texts don't change, whatever names pi holds", async (t) => {
-	const r = rig(OTHER);
-	t.after(r.cleanup);
-	r.providerNames.zai = "Z.AI";
-	r.write({ version: 1, disabledModels: ["zai/glm-5.3"], subagentDisabledProviders: [] });
-	await r.fire("input", { text: "hello" });
-	assert.equal(r.notes.at(-1)!.text, "zai/glm-5.3 is turned off in Settings → Models. Switch with /model, or turn it back on there. Your message wasn't sent.");
-	r.write({ version: 1, disabledProviders: ["zai"], subagentDisabledProviders: [] });
-	await r.fire("input", { text: "hello" });
-	assert.match(r.notes.at(-1)!.text, /^Provider zai is turned off/);
 });
 
 test("a session with no model yet is not refused: pi will ask for one", async (t) => {

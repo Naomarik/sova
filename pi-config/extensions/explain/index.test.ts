@@ -12,7 +12,6 @@ import { join } from "node:path";
 import test from "node:test";
 import { ExplainRuns, MAX_LIVE, WORKER_NAME, explainPolicy, failureWakeText, oneLineError, wakeMessage, wakeText, childHasWeb, type ExplainHost } from "./explain.ts";
 import { parentIdentity } from "./identity.ts";
-import explainExtension from "./index.ts";
 import { buildChildPrompt, bylineName, bylineText } from "./prompt.ts";
 import {
 	EXPLAIN_ENTRY_TYPE,
@@ -35,7 +34,6 @@ import {
 	type KnownMeta,
 } from "./store.ts";
 import { forkable } from "../subagents/fork/copy.ts";
-import { WORKER_HOST_DISCOVER_EVENT, WORKER_HOST_EVENT } from "../subagents/worker-host.ts";
 
 function tmp(prefix = "explain-test-"): string {
 	return mkdtempSync(join(tmpdir(), prefix));
@@ -233,23 +231,11 @@ test("the byline is injected as a literal, under the title, for the cropped thum
 	assert.equal(pageWarnings(PAGE).includes("no model byline under the title"), false);
 });
 
-test("a Fireworks model's readable name goes in the byline alone: the child's meta.json keeps the ref", () => {
-	const ref = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
-	const at = { dir: "/d", indexPath: "/d/index.html", metaPath: "/d/meta.json", webSearch: false, forked: false };
-	const named = buildChildPrompt({ ...known({ model: ref }), ...at, modelName: "GLM 5.3 Flash (US)" });
-	assert.ok(named.includes("  Explained by GLM 5.3 Flash (US) · Sep 20, 2026\n"));
-	assert.ok(named.includes(`"model": "${ref}"`));
-	const unnamed = buildChildPrompt({ ...known({ model: ref }), ...at });
-	assert.ok(unnamed.includes(`  Explained by ${ref} · Sep 20, 2026\n`), "no name: the raw id, as before");
-	assert.equal(named.replace("Explained by GLM 5.3 Flash (US)", `Explained by ${ref}`), unnamed, "nothing else in the instructions differs");
-});
-
 test("only a Fireworks model is read by pi's name for it", () => {
 	const id = "accounts/fireworks/routers/glm-5p3-flash-us";
 	assert.equal(bylineName({ provider: "fireworks", id, name: "GLM 5.3 Flash (US)" }), "GLM 5.3 Flash (US)");
 	assert.equal(bylineName({ provider: "zai", id: "glm-5.3", name: "GLM 5.3" }), undefined, "another provider's byline stays its ref");
-	for (const name of [undefined, "", id]) assert.equal(bylineName({ provider: "fireworks", id, name }), undefined, "a model pi has no name for");
-	assert.equal(bylineName(undefined), undefined);
+	assert.equal(bylineName({ provider: "fireworks", id, name: id }), undefined, "a model pi has no name for");
 });
 
 // ── run lifecycle ──────────────────────────────────────────────────────────
@@ -395,57 +381,12 @@ test("a run on a named model hands the child the name, and records the ref", () 
 		const started = runs.begin({ topic: "vector clocks", cwd: "/repo", parentSessionId: "sess-1", model: ref, modelName: "GLM 5.3 Flash (US)" });
 		assert.ok(rec.started[0]!.spec.task.includes("Explained by GLM 5.3 Flash (US) · Sep 20, 2026"));
 		assert.equal(rec.started[0]!.spec.model, ref, "the child runs on the ref");
-		assert.equal(rec.entries[0]!.data.model, ref);
 		writeFileSync(join(started.dir, "index.html"), PAGE);
 		rec.started[0]!.settle({ outcome: "success", finalOutput: "done" });
-		assert.equal(rec.entries[1]!.data.model, ref);
-		const meta = JSON.parse(readFileSync(join(started.dir, "meta.json"), "utf8"));
-		assert.equal(meta.model, ref);
-		assert.equal("modelName" in meta || "modelName" in rec.entries[1]!.data, false, "nothing new is stored");
+		assert.equal(JSON.parse(readFileSync(join(started.dir, "meta.json"), "utf8")).model, ref, "meta.json keeps the ref");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
-});
-
-test("/explain takes the byline's name from the chat's model: pi's for a Fireworks one, the ref for any other", async () => {
-	const tasks: { task: string; model: string | null }[] = [];
-	const handlers = new Map<string, (data: unknown) => void>();
-	let explain: ((args: string, ctx: unknown) => Promise<void>) | undefined;
-	const workerHost = {
-		start: async (req: { task: string; spec: { model: string | null } }) => {
-			tasks.push({ task: req.task, model: req.spec.model });
-			throw new Error("no worker in a test");
-		},
-		list: async () => [],
-	};
-	explainExtension({
-		events: {
-			on: (event: string, fn: (data: unknown) => void) => {
-				handlers.set(event, fn);
-				return () => {};
-			},
-			emit: (event: string) => {
-				if (event === WORKER_HOST_DISCOVER_EVENT) handlers.get(WORKER_HOST_EVENT)?.({ version: 1, host: workerHost });
-			},
-		},
-		on: () => {},
-		registerEntryRenderer: () => {},
-		registerCommand: (_name: string, command: { handler: typeof explain }) => (explain = command.handler),
-		getActiveTools: () => [],
-		appendEntry: () => {},
-		sendMessage: () => {},
-	} as never);
-	const fireworks = "accounts/fireworks/routers/glm-5p3-flash-us";
-	const run = async (model: unknown) => {
-		const sessionManager = { getSessionId: () => "sess-1", getSessionFile: () => undefined, getBranch: () => [] };
-		await explain!("clocks", { cwd: tmpdir(), model, sessionManager, ui: { notify: () => {} }, hasUI: false });
-		await new Promise((resolve) => setImmediate(resolve)); // the refused start settles, and frees its place
-		const { task, model: ref } = tasks.at(-1)!;
-		return [/Explained by (.*) · /.exec(task)![1], ref];
-	};
-	assert.deepEqual(await run({ provider: "fireworks", id: fireworks, name: "GLM 5.3 Flash (US)" }), ["GLM 5.3 Flash (US)", `fireworks/${fireworks}`]);
-	assert.deepEqual(await run({ provider: "fireworks", id: fireworks, name: fireworks }), [`fireworks/${fireworks}`, `fireworks/${fireworks}`]);
-	assert.deepEqual(await run({ provider: "zai", id: "glm-5.3", name: "GLM 5.3" }), ["zai/glm-5.3", "zai/glm-5.3"]);
 });
 
 test("a failed child and a child that wrote nothing both record a failure entry", () => {

@@ -63,7 +63,8 @@ its restart): [agents/extensions/overview.md](../extensions/overview.md).
 
 The server runs on Bun (`bun server/index.ts`, Bun 1.4.4, pinned in `mise.toml`), and on Node
 (`node --import tsx server/index.ts`) only when asked for. One module decides,
-`server/runtime-choice.ts` (node builtins only, run as a plain `node` script by the launcher).
+`server/runtime-choice.ts` (node builtins only; the launcher finds a Bun itself and runs it on that
+Bun, so a start on Bun runs no `node` and a missing or broken one can't stop it).
 
 - **See what runs:** `GET /api/health` → `runtime: {name, version, chosen}`: `name` is this process
   (`process.versions.bun`), `chosen` what the environment asked for at its start. The start log line
@@ -77,8 +78,10 @@ The server runs on Bun (`bun server/index.ts`, Bun 1.4.4, pinned in `mise.toml`)
   (`pnpm test`, `pnpm test:int`, the project's test verb, the merge queue's checks and master re-runs). Helper scripts
   the server spawns follow `process.execPath`, so on Bun they run on Bun. `dev:server:tsx` is Node by
   name.
-- **Bun binary:** `$SOVA_BUN`, else `bun` on PATH, else `mise which bun`. `SOVA_NODE` names the node
-  binary the launcher uses (default `node` on PATH). Installed copies (install.sh, mesh-vps,
+- **Bun binary:** `$SOVA_BUN` (only it), else the checkout's `.bun/bin/bun`, else the first `bun` on
+  PATH that runs, else `mise which bun`. `SOVA_NODE` names the node a start on Node uses (default
+  `node` on PATH). Installed copies build with their own pnpm on that Bun (`scripts/fetch-pnpm.sh`,
+  `scripts/own-pnpm.sh`, `pnpm run build:install`), with no Node at all. Installed copies (install.sh, mesh-vps,
   mesh-termux) get Bun from `scripts/fetch-bun.sh`: bumping `bun` in `mise.toml` needs that release's
   checksum lines in `scripts/bun-release.txt`, or fetch-bun refuses.
 - **No fallback:** Bun not found = the launcher (and the dev watcher) print

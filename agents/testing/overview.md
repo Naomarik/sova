@@ -261,8 +261,13 @@ environment every runner starts in, and the hermetic dev server.
   dialogs): browser tests fail saying so, and the confined cases in `sandbox.integration.test.ts` and
   `sandbox-runtime.integration.test.ts` skip (`macConfinedBrowserSkip`). A test that only needs the
   server's choice stands in a file of its own (`runner.test.ts`).
-- `scripts/install.test.sh` sets `SOVA_APP_SYSTEM_APPS` to an empty folder of its own, so its Darwin
-  cases never pick the Mac's `/Applications` browsers; keep it exported for any new Darwin case.
+- The installer (`scripts/install.sh`) has no test in the suite: `scripts/install-check/run.mjs`,
+  run by hand before a release or after a change to the installer, installs a commit on bare Arch,
+  Debian, Ubuntu and Fedora containers (by hand at a terminal, unattended, unattended with
+  something missing, and an upgrade from v0.22.1 as Settings does it); see its README. It needs
+  Docker or Podman and the network, so it isn't in run-tests' patterns or the merge checks. The
+  suite keeps only what checks Sova's own code against what the installer leaves:
+  `server/updates/install-kind.test.ts` and `server/runtime-choice.integration.test.ts`.
 - Chrome puts named Unix sockets under `TMPDIR`, and `assertTourBrowserTempPath`
   (`server/tours/browser.ts`) refuses a base whose socket path would pass 100 bytes. Run them with a
   short temp dir outside any repository, e.g. `TMPDIR=/dev/shm/q` (create it first); a sandboxed

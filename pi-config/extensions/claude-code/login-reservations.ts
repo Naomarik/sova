@@ -28,7 +28,7 @@ export const RESERVATIONS_FILE_NAME = "login-reservations.json";
 export const reservationsPath = (agentDir: string): string => path.join(agentDir, RESERVATIONS_FILE_NAME);
 
 export const GROUP_LABEL_MAX = 80;
-export const GROUPS_MAX = 64;
+export const GROUPS_MAX = 512;
 /** All groups together: the most callers a write may leave listed. */
 export const CALLERS_MAX = 512;
 export const TEXT_MAX = 200;
@@ -62,6 +62,8 @@ export interface LoginReservations {
 	reserved: Record<string, Record<string, string>>;
 	/** Claude login id → the linked computer (its caller) that moved it here: it alone can take it back. */
 	broughtBy?: Record<string, string>;
+	/** Only in the copy a chat is handed (`reservationsFor`): it lists no group but the chat's own. */
+	ownGroupOnly?: true;
 	/** As written; read through `unlistedPeersOf`: absent, or a value this version doesn't know, refuses. */
 	unlistedPeers?: unknown;
 }
@@ -252,8 +254,10 @@ export const claudeReserved = (r: LoginReservations): Record<string, string> => 
 
 /** What a group no longer listed shows as, after "reserved for". */
 export const REMOVED_GROUP_LABEL = "a group that was removed";
+/** What a group shows as in a chat's handed copy, which lists only the chat's own: listed or removed can't be told there. */
+export const UNNAMED_GROUP_LABEL = "another group";
 /** The label a group id shows as. */
-export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? REMOVED_GROUP_LABEL;
+export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? (r.ownGroupOnly ? UNNAMED_GROUP_LABEL : REMOVED_GROUP_LABEL);
 
 /**
  * Whether linked computer `caller` may take login `id` back, on or off: it moved the login here, whatever became of its
@@ -284,13 +288,15 @@ export function bindingOf(r: LoginReservations, starter: string | undefined): { 
 
 /**
  * The record as a chat started by `starter` is handed it, in its process's environment: what its own rules need and no
- * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most).
+ * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most). Which logins it
+ * may use comes from `reserved`, always whole, and its own group; any other group is only a name, which it isn't given.
  */
 export const reservationsFor = (r: LoginReservations, starter: string | undefined): LoginReservations => ({
 	version: 1,
 	on: r.on,
 	texts: knownTexts(r),
-	groups: r.groups.map((g) => ({ id: g.id, label: g.label, callers: starter && g.callers.includes(starter) ? [starter] : [] })),
+	groups: r.groups.filter((g) => starter && g.callers.includes(starter)).map((g) => ({ id: g.id, label: g.label, callers: [starter!] })),
+	ownGroupOnly: true,
 	reserved: r.reserved,
 	...(unlistedPeersOf(r) === "refuse" ? {} : { unlistedPeers: unlistedPeersOf(r) }),
 });

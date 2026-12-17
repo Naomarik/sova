@@ -39,6 +39,7 @@ import type {
   ClaudeAccountsInfo,
   ClaudePoolInfo,
   ClaudeCliStatus,
+  TakenBack,
   ClaudeLoginFlowState,
   OpenAiAccountInfo,
   OpenAiLoginFlow,
@@ -520,6 +521,8 @@ export const patchClaudeLogin = (id: string, patch: { enabled?: boolean; label?:
   request<ClaudeAccountsInfo>(`/api/claude/accounts/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(patch) });
 export const clearClaudeLogin = (id: string) => request<ClaudeAccountsInfo>(`/api/claude/accounts/${encodeURIComponent(id)}/clear`, { method: "POST" });
 export const removeClaudeLogin = (id: string) => request<ClaudeAccountsInfo>(`/api/claude/accounts/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Take a login back from the linked Sova it was moved to (§app.claude-logins/move-to-linked): up to 3 minutes, while a reply there finishes. */
+export const takeBackClaudeLogin = (id: string) => request<TakenBack>(`/api/claude/accounts/${encodeURIComponent(id)}/take-back`, { method: "POST" });
 
 /** What each worker backend offers for the two roles: the same discovery as Delegate's. */
 export const getTeamOptions = () => request<DelegateOptions>("/api/settings/team/options");

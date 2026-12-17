@@ -1,5 +1,5 @@
-import { createResource, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginIdentity, ClaudeLoginRow, ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
+import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginIdentity, ClaudeLoginRow, ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin, HandedOverLogin } from "../../shared/protocol";
 import {
   cancelClaudeLogin,
   clearClaudeLogin,
@@ -13,11 +13,14 @@ import {
   sendClaudeLoginCode,
   setClaudePoolKeeper,
   startClaudeLogin,
+  takeBackClaudeLogin,
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
 import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
 import { closeSettings } from "../lib/settings-nav";
+import { movedLoginRow, takeBackError, takeBackLogin, takeBacksEnded, takingBack } from "../lib/take-back";
+import { announce } from "../lib/ui-state";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { problemOf } from "../../shared/form-rules";
 import { Select, TextField, Toggle } from "./form";
@@ -519,6 +522,57 @@ function LocalLogins(props: LoginActions & { logins: ClaudeLoginRow[]; onOrder: 
 }
 
 /**
+ * The logins this computer moved to a linked Sova (§app.claude-logins/move-to-linked), each with Take Back. Not drawn
+ * when there is none. Its own waiting state, never the tab's `busy`: the rest of Settings stays usable meanwhile.
+ */
+function MovedLogins(props: { logins: HandedOverLogin[] }) {
+  // Rows by id: each read of the accounts makes new objects, and a row drawn anew would lose the focus.
+  const ids = createMemo(() => props.logins.map((l) => l.id), [], { equals: (a, b) => a.join() === b.join() });
+  return (
+    <Show when={ids().length > 0}>
+      <h4 class="accounts-own-title" id="accounts-moved-title">
+        Logins moved to another Sova
+      </h4>
+      <ul class="accounts-logins" aria-labelledby="accounts-moved-title" data-testid="claude-moved">
+        <For each={ids()}>
+          {(id) => {
+            const login = createMemo<HandedOverLogin>((was) => props.logins.find((l) => l.id === id) ?? was!);
+            const row = () => movedLoginRow(login());
+            // Pressed again meanwhile: nothing. aria-disabled, not disabled, so the keyboard keeps its place.
+            const take = async () => {
+              if (takingBack(login())) return;
+              const { name, sova } = row();
+              announce(`Taking ${name} back from ${sova}.`);
+              if (await takeBackLogin(login(), takeBackClaudeLogin)) announce(`${name} is back on this computer.`);
+            };
+            return (
+              <li class="accounts-login" data-login={id} aria-busy={takingBack(login())}>
+                <div class="accounts-login-text">
+                  <span class="accounts-login-name">{row().name}</span>
+                  <span class="accounts-login-fact">{row().facts}</span>
+                  <span class="accounts-login-fact">{row().state}</span>
+                  <Show when={takingBack(login())}>
+                    <span class="accounts-login-fact">Waiting for {row().sova}. A reply using this login there finishes first, so this can take up to 3 minutes.</span>
+                  </Show>
+                  <Show when={row().offer && takeBackError(login())}>{(e) => <span class="field-error" role="alert">{sentence(e())}</span>}</Show>
+                </div>
+                <Show when={row().offer}>
+                  <div class="accounts-login-actions">
+                    <button type="button" class="button button-sm" aria-label={`Take back ${row().name} from ${row().sova}`} aria-disabled={takingBack(login())} onClick={() => void take()}>
+                      {takingBack(login()) ? "Taking Back…" : "Take Back"}
+                    </button>
+                  </div>
+                </Show>
+              </li>
+            );
+          }}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+
+/**
  * Settings → Accounts (§app.claude-logins): this device's Claude logins by account, in the order
  * every Claude process tries them, and adding one through Claude Code's own sign-in. Every change
  * saves at once. With the mesh on, the pool's blocks (PoolLogins) come first; either way this
@@ -530,11 +584,16 @@ export function AccountsSettingsSection() {
   const [busy, setBusy] = createSignal<string | null>(null);
   const [actionError, setActionError] = createSignal<string | null>(null);
 
+  /** A change's answer in place; it doesn't carry the moved logins, so those stay as last read. */
+  const changed = (next: ClaudeAccountsInfo) => mutate((was) => ({ ...next, ...(was?.handedOver ? { handedOver: was.handedOver } : {}) }));
+  // A take-back ended, perhaps one pressed before Settings was last closed: the login is in another list now.
+  createEffect(on(takeBacksEnded, () => void refetch(), { defer: true }));
+
   const run = async (what: string, fn: () => Promise<ClaudeAccountsInfo>) => {
     setBusy(what);
     setActionError(null);
     try {
-      mutate(await fn());
+      changed(await fn());
     } catch (err) {
       setActionError(sentence(err instanceof Error ? err.message : String(err)));
       void refetch();
@@ -620,7 +679,7 @@ export function AccountsSettingsSection() {
     setFlow(null);
     setCode("");
     try {
-      mutate(await cancelClaudeLogin());
+      changed(await cancelClaudeLogin());
     } catch {
       void refetch();
     }
@@ -744,6 +803,7 @@ export function AccountsSettingsSection() {
                 {i().elsewhere.length === 1 ? "isn't" : "aren't"} used here.
               </p>
             </Show>
+            <MovedLogins logins={i().handedOver ?? []} />
             <Show when={actionError()}>{(e) => <p class="field-error">{e()}</p>}</Show>
 
             <fieldset class="settings-delegate-profile accounts-add">

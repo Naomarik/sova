@@ -874,7 +874,7 @@ your key; a linked computer reads with the sessions grant and needs admin to cha
 ```
 GET    /api/login-reservations                 → {v: 1, on, unlistedPeers, texts, groups, reserved}  login-reservations.get
 PUT    /api/login-reservations                 {on, unlistedPeers?, texts?, groups?} → the view      login-reservations.set
-                                               (groups replaces the list; what you leave out stays)
+                                               (groups replaces the list, at most 512; what you leave out stays)
 PUT    /api/login-reservations/groups/:id      {label, callers}        → the view                    login-reservations.group.set
 DELETE /api/login-reservations/groups/:id      (its logins stay reserved, unused; 404 if unknown)    login-reservations.group.delete
 PUT    /api/claude/accounts/:id/reservation     {group} | {group: null} → the view                    login-reservations.login.reserve / .unreserve
@@ -950,7 +950,8 @@ runs only on `default`; writes answer 409; Settings → Accounts shows a warning
 **Moving a login to a linked Sova that reserves logins.** On the computer that holds it:
 `POST /api/claude/accounts/:id/hand-over {peer, group}` lets its Claude processes finish, sends it over the
 peer listener only, and deletes its own copy once the other side stored it; `GET /api/claude/accounts` then
-lists it under `handedOver` (`{id, email?, plan?, label?, peer, peerLabel?, at, group, releasePending?}`).
+lists it under `handedOver` (`{id, email?, plan?, label?, peer, peerLabel?, at, group, unlinked?, releasePending?}`).
+Settings → Accounts → Claude lists them too, each with **Take Back**.
 `POST /api/claude/accounts/:id/take-back` asks it back. Only the computer that moved a login there can take it back or
 move it there again, also when its group was removed or no longer lists it, and while reservations are off. Another
 computer of the login's group uses it and can't take it (`not-mover`); a login signed in there has no mover, so nobody
@@ -962,8 +963,10 @@ moved a login is gone or has a new identity, its group's other computers (and it
 login; to replace it, sign in afresh on the new computer, move that login, and remove the old one in the linked Sova's
 Settings → Accounts. The answer waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
 call 3 minutes. If it fails before the login is stored here, the login works on the other Sova again; once it
-may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed;
-take-back asks again). The receiving Sova takes a login only while its
+may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed, in the note and
+in the answer, `{ok: true, releasePending: true}`; take-back asks again). `unlinked: true`: that Sova isn't linked to this computer any more. A take-back is then
+refused (`peer-offline`) with a sentence that names it, or, when the login is already back here, answers `{ok: true, releasePending: true}` with
+the release still owed; link this same computer to it again, under any peer id, and take-back works. The receiving Sova takes a login only while its
 reservations are on, for a group it lists, from a linked computer that is one of that group's callers;
 anything else is refused and nothing is stored or logged. It is asked before anything stops on this computer, so a
 refusal leaves the login working here. Never between two Sovas that share logins: with **Sync logins** on for each

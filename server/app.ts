@@ -1623,7 +1623,7 @@ export function buildApp(deps: AppDeps) {
 
   // Settings → Accounts (§app.claude-logins): this host's Claude logins, their order, and adding one
   // through Claude Code's own `claude auth login`. The registry is the claude-code extension's.
-  const claudeAccounts = registerClaudeAccountRoutes(app);
+  const claudeAccounts = registerClaudeAccountRoutes(app, undefined, () => meshApi.peers());
 
   // Settings → Accounts' OpenAI sign-in (§app.openai-login): the ChatGPT subscription through pi's own
   // login. A change re-checks the shared runtime's providers, so the model menu and opening choices

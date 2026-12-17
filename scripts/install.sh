@@ -99,7 +99,9 @@ service_marker="sova-service v1"
 entry_marker="X-Sova-Launcher=v1"
 label=io.github.naomarik.sova
 
+# Exit codes: 0 done, 1 a step failed (the previous install untouched), 3 an answer or a right is missing.
 die() { printf 'sova install: %s\n' "$1" >&2; exit 1; }
+needs() { printf 'sova install: %s\n' "$1" >&2; exit 3; }
 # A terminal to talk to: $tty opens, and when it is a device, it is a terminal. /dev/null opens too,
 # and an upgrade from Settings hands it over (SOVA_TTY, server/updates/runner.ts): that run has no
 # one at a terminal.
@@ -108,6 +110,13 @@ has_terminal() {
 	[ ! -c "$tty" ] || (exec <"$tty" && [ -t 0 ]) 2>/dev/null
 }
 say() { printf '%s\n' "$1"; }
+has() { command -v "$1" >/dev/null 2>&1; }
+tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
+# What the work is at: `step <line> <words>` says what runs now, `item <row id> now|done|failed` how a row of the
+# list stands, `tick` that time passes. Plain lines: the line, exactly as an upgrade from Settings reads it.
+step() { [ -z "$1" ] || say "$1"; }
+item() { :; }
+tick() { :; }
 
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -129,14 +138,65 @@ while [ $# -gt 0 ]; do
 done
 case "$port" in '' | *[!0-9]*) die "--port needs a number, got '$port'" ;; esac
 
-# ---- prerequisites. Nothing below this block writes anything. ----
+# An upgrade from Settings (SOVA_KEEP_PREVIOUS), or a run handed /dev/null for a terminal, installs as it
+# always has: it asks nothing, uses no administrator rights, adds no program and starts nothing beyond the
+# service it restarts. Anyone else at a terminal is shown one list and asked one yes.
+as_today=false
+{ [ -n "$keep_previous" ] || [ "$tty" = /dev/null ]; } && as_today=true
+interactive=false
+! $as_today && has_terminal && interactive=true
+yes_mode=false sys_answer=ask extras=ask
 
-command -v git >/dev/null 2>&1 || die "git is not installed. Install git, then run this again."
-# Bun's and pnpm's downloads (scripts/fetch-bun.sh, fetch-pnpm.sh): curl, tar, and unzip or python3.
-command -v curl >/dev/null 2>&1 || die "curl is not installed; it downloads Bun. Install curl, then run this again."
-command -v tar >/dev/null 2>&1 || die "tar is not installed; it unpacks pnpm. Install tar, then run this again."
-command -v unzip >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 ||
-	die "unzip is not installed (nor python3); it unpacks Bun. Install unzip, then run this again."
+# ---- what this computer has. Nothing below this block writes anything. ----
+
+os=$(uname -s)
+# What Sova needs to install (git; curl, tar, and unzip or python3 for Bun's and pnpm's downloads), and the
+# everyday helpers its chats use: the safety sandbox (bwrap, socat), PDFs, YouTube transcripts, GitHub.
+need_missing= helpers_missing=
+for cmd in git curl tar; do has "$cmd" || need_missing="$need_missing $cmd"; done
+has unzip || has python3 || need_missing="$need_missing unzip"
+helpers="pdftotext yt-dlp gh"
+[ "$os" != Linux ] || helpers="bwrap socat $helpers"
+for cmd in $helpers; do has "$cmd" || helpers_missing="$helpers_missing $cmd"; done
+# The package manager, by /etc/os-release's ID, then its ID_LIKE: only the systems checked here.
+manager=
+if [ "$os" = Linux ] && [ -r /etc/os-release ]; then
+	for id in $(. /etc/os-release 2>/dev/null; printf '%s %s' "${ID:-}" "${ID_LIKE:-}"); do
+		case "$id" in arch) manager=pacman ;; debian | ubuntu) manager=apt-get ;; fedora) manager=dnf ;; *) continue ;; esac
+		has "$manager" || manager=
+		break
+	done
+fi
+# package <program>: the package that brings it. named <programs>: what a person calls them.
+package() {
+	case "$manager:$1" in
+		*:bwrap) printf bubblewrap ;;
+		apt-get:pdftotext | dnf:pdftotext) printf poppler-utils ;;
+		*:pdftotext) printf poppler ;;
+		pacman:gh) printf github-cli ;;
+		*) printf '%s' "$1" ;;
+	esac
+}
+packages() { local p out=; for p in "$@"; do out="$out $(package "$p")"; done; printf '%s' "${out# }"; }
+named() {
+	local p out=
+	for p in "$@"; do
+		case "$p" in
+			git) p=Git ;;
+			socat) case " $* " in *" bwrap "*) continue ;; esac; p='safety sandbox' ;;
+			bwrap) p='safety sandbox' ;;
+			pdftotext) p='PDF reader' ;;
+			yt-dlp) p='YouTube transcripts' ;;
+			gh) p="GitHub's tool" ;;
+		esac
+		out="$out, $p"
+	done
+	printf '%s' "${out#, }"
+}
+if $as_today; then
+	[ -z "$need_missing" ] ||
+		die "not installed: $(named $need_missing). Install $(packages $need_missing), then run this again; nothing was changed"
+fi
 
 case "$dir" in /*) ;; *) dir=$PWD/$dir ;; esac
 case "$bindir" in /*) ;; *) bindir=$PWD/$bindir ;; esac
@@ -237,12 +297,8 @@ if [ "$service" = ask ]; then
 		service=yes        # installed by this script before: keep it, and keep it current
 	elif [ "$service_kind" = none ]; then
 		service=no
-	elif has_terminal; then
-		if [ "$service_kind" = launchd ]; then what="a launchd agent"; else what="a systemd user service"; fi
-		printf 'Run Sova as %s that starts at login, on port %s? [y/N] ' "$what" "$port" >>"$tty"
-		answer=
-		read -r answer <"$tty" || true
-		case "$answer" in [Yy] | [Yy][Ee][Ss]) service=yes ;; *) service=no ;; esac
+	elif $interactive && { [ "$service_kind" = launchd ] || systemctl --user show-environment >/dev/null 2>&1; }; then
+		service=yes        # on the list, under the one yes; a systemd with no user manager runs none
 	else
 		service=no
 	fi
@@ -257,7 +313,11 @@ fi
 
 # The commit the ref names, asked of the source before anything is written: a tag (its commit) or
 # a branch. A name that is neither must look like a commit, checked once cloned; anything else
-# stops here, so the default branch is never installed in a ref's place.
+# stops here, so the default branch is never installed in a ref's place. Then whether to rebuild.
+# Asked before the list when git is here, else once the list has added it.
+rebuild=true
+pick_commit() {
+local sha name bad_ref head_now same bun_pin bun_have changes remote_refs
 remote_refs=$(git ls-remote "$repo" "refs/tags/$ref^{}" "refs/tags/$ref" "refs/heads/$ref" 2>/dev/null) ||
 	die "could not read the tags and branches of $repo (git ls-remote failed); nothing was changed"
 want=
@@ -278,16 +338,15 @@ if [ -z "$want" ]; then
 fi
 
 # An install already at that commit, with its dependencies and build in place, is not rebuilt.
-rebuild=true
 if $update && ! $reinstall; then
-	have=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
+	head_now=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
 	same=false
 	if [ -n "$want" ]; then
-		[ "$want" = "$have" ] && same=true
+		[ "$want" = "$head_now" ] && same=true
 	else
 		case "$ref" in
 			*[!0-9a-f]*) ;;
-			???????*) case "$have" in "$ref"*) same=true ;; esac ;;
+			???????*) case "$head_now" in "$ref"*) same=true ;; esac ;;
 		esac
 	fi
 	# ... and with the Bun its mise.toml pins in place.
@@ -303,6 +362,159 @@ if $rebuild && $update; then
 	[ -z "$changes" ] ||
 		die "$dir has uncommitted changes. Commit, stash or move them, then run this again."
 fi
+}
+picked=false
+if has git; then pick_commit; picked=true; fi
+
+# ---- the one list, and the one yes ----
+
+# What this run adds, a row each: <id> <what> <where or why>. The yes at a terminal answers all of it.
+row_ids=() row_names=() row_values=()
+row() { row_ids+=("$1"); row_names+=("$2"); row_values+=("$3"); }
+notes=                 # lines worth knowing at the end
+note() { notes="$notes$1
+"; }
+add_needed= add_helpers=
+if ! $as_today; then
+	if [ -n "$need_missing" ]; then
+		if [ -z "$manager" ]; then
+			hint="with your system's package manager"
+			[ "$os" != Darwin ] || hint="with Apple's command line tools (xcode-select --install)"
+			die "Sova needs $(named $need_missing) to install: add $(packages $need_missing) $hint, then run this again; nothing was changed"
+		fi
+		[ "$sys_answer" != no ] ||
+			die "Sova needs $(named $need_missing), and --no-system-packages says not to add them. Install $(packages $need_missing), then run this again; nothing was changed"
+		add_needed=$need_missing
+	fi
+	if [ -n "$helpers_missing" ]; then
+		if [ -n "$manager" ] && [ "$sys_answer" != no ] && [ "$extras" != none ] && { [ "$extras" = everyday ] || $yes_mode || $interactive; }; then
+			add_helpers=$helpers_missing
+		else
+			hint="install $(packages $helpers_missing) yourself"
+			[ -z "$manager" ] || [ "$extras" = none ] || hint="run this again with --extras everyday, or $hint"
+			note "Not added: $(named $helpers_missing), which chats use; $hint."
+		fi
+	fi
+	if [ -n "$add_needed$add_helpers" ] && [ "$(id -u)" != 0 ] && ! has sudo; then
+		[ -z "$add_needed" ] ||
+			die "Sova needs $(named $add_needed), and there is no sudo to add them with. As root: $manager install $(packages $add_needed); then run this again; nothing was changed"
+		note "Not added: $(named $add_helpers), which chats use: there is no sudo. As root: $manager install $(packages $add_helpers)."
+		add_helpers=
+	fi
+	# Nobody here to say yes: what Sova needs is added only when a switch says so.
+	if [ -n "$add_needed" ] && ! $interactive && ! $yes_mode && [ "$sys_answer" != yes ]; then
+		needs "Sova needs $(named $add_needed) to install; run again with --yes (or --system-packages) to add $(packages $add_needed) with $manager, or add it yourself first; nothing was changed"
+	fi
+	[ -z "$add_needed" ] || row system "$(named $add_needed)" 'System programs'
+	[ -z "$add_helpers" ] || row helpers "$(named $add_helpers)" 'Everyday helpers'
+fi
+if $rebuild; then
+	row sova 'Sova and its own Bun' "$(tilde "$dir")"
+	row packages 'App packages' 'Its own pnpm'
+	row build 'Web interface' 'Local build'
+fi
+if $app_entry; then row launcher 'sova command and app shortcut' "$(tilde "$launcher")"; else row launcher 'sova command' "$(tilde "$launcher")"; fi
+! $extensions || row extensions 'pi extension links' "$(tilde "$agent/extensions")"
+[ "$service" != yes ] || row service 'Starts at login' "$service_kind"
+
+if $interactive && ! $yes_mode; then
+	{
+		printf '\nSova installs into %s. This run adds:\n' "$(tilde "$dir")"
+		i=0
+		while [ "$i" -lt "${#row_ids[@]}" ]; do printf '  + %s (%s)\n' "${row_names[i]}" "${row_values[i]}"; i=$((i + 1)); done
+		[ -z "$add_needed$add_helpers" ] || [ "$(id -u)" = 0 ] || printf 'Adding programs asks for your administrator password once.\n'
+		printf 'Install Sova? [Y/n] '
+	} >>"$tty"
+	answer=
+	read -r answer <"$tty" || needs "the question had no answer; nothing was changed"
+	case "$answer" in '' | [Yy] | [Yy][Ee][Ss]) ;; *) say "Nothing was changed."; exit 0 ;; esac
+fi
+
+# ---- steps: each in a process group of its own, with no keyboard ----
+
+# run_step <command...>: its output to the log when there is one, else to stdout (an upgrade from Settings reads
+# it there); its exit status in step_rc. A stop (Ctrl-C, or TERM from Settings' time limit) ends the whole group.
+step_pid= step_rc=0 step_log= promoted=false
+run_step() {
+	step_rc=0
+	set -m
+	if [ -n "$step_log" ]; then ( "$@" ) >>"$step_log" 2>&1 </dev/null & else ( "$@" ) </dev/null & fi
+	step_pid=$!
+	set +m
+	while kill -0 "$step_pid" 2>/dev/null; do tick; sleep 0.2; done
+	wait "$step_pid" || step_rc=$?
+	step_pid=
+}
+quiet() { "$@" >/dev/null; }
+stop_step() {
+	local pid=$step_pid n=0
+	step_pid=
+	[ -n "$pid" ] || return 0
+	kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+	while kill -0 "$pid" 2>/dev/null && [ "$n" -lt 50 ]; do sleep 0.2; n=$((n + 1)); done
+	kill -KILL -- "-$pid" 2>/dev/null || true
+}
+stopped() {
+	trap '' INT TERM HUP
+	stop_step
+	if $promoted; then printf '\nsova install: stopped\n' >&2; else printf '\nsova install: stopped; nothing was changed\n' >&2; fi
+	exit 130
+}
+trap stopped INT TERM HUP
+
+# ---- system programs: one password, then the package manager, asking nothing ----
+
+as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
+install_packages() {
+	case "$manager" in
+		pacman) as_root pacman -S --needed --noconfirm "$@" ;;
+		apt-get) as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "$@" ;;
+		dnf) as_root dnf install -y -q "$@" ;;
+	esac
+}
+if [ -n "$add_needed$add_helpers" ]; then
+	if [ "$(id -u)" != 0 ]; then
+		if $interactive; then
+			sudo -p '[sudo] password for %u: ' -v <"$tty" ||
+				needs "sudo gave no administrator rights to add $(named $add_needed $add_helpers); nothing was changed"
+		elif ! sudo -n true 2>/dev/null </dev/null; then
+			[ -z "$add_needed" ] ||
+				needs "adding $(named $add_needed) needs administrator rights, and sudo wants a password with nobody here to type it; run this at a terminal, or install $(packages $add_needed) first; nothing was changed"
+			note "Not added: $(named $add_helpers): sudo wants a password. Add them with: sudo $manager install $(packages $add_helpers)"
+			add_helpers=
+		fi
+	fi
+	item system now
+	item helpers now
+	step "adding system programs with $manager: $(packages $add_needed $add_helpers)" "Adding system programs"
+	if [ "$manager" = apt-get ] && [ -n "$add_needed$add_helpers" ]; then
+		run_step as_root env DEBIAN_FRONTEND=noninteractive apt-get update -q
+		[ "$step_rc" = 0 ] || die "apt-get update failed; nothing was changed"
+	fi
+	if [ -n "$add_needed" ]; then
+		run_step install_packages $(packages $add_needed)
+		[ "$step_rc" = 0 ] || die "$manager couldn't install $(packages $add_needed); nothing was changed"
+		hash -r
+		gone=
+		for cmd in $add_needed; do has "$cmd" || gone="$gone $cmd"; done
+		[ -z "$gone" ] || die "$(named $gone) still missing after $manager ran; nothing was changed"
+		item system done
+	fi
+	if [ -n "$add_helpers" ]; then
+		run_step install_packages $(packages $add_helpers)
+		if [ "$step_rc" != 0 ]; then         # one the system doesn't offer: the others, one by one
+			for cmd in $add_helpers; do run_step install_packages "$(package "$cmd")"; done
+		fi
+		hash -r
+		gone=
+		for cmd in $add_helpers; do has "$cmd" || gone="$gone $cmd"; done
+		if [ -z "$gone" ]; then item helpers done; else
+			item helpers failed
+			note "Couldn't add $(named $gone) ($(packages $gone)) with $manager."
+		fi
+	fi
+fi
+$picked || pick_commit
 
 # ---- build in staging ----
 
@@ -338,7 +550,8 @@ if $rebuild; then
 	done
 	mkdir -p "$parent"        # the launcher's directory waits for a successful build
 	staging=$(mktemp -d "$parent/.sova-staging.XXXXXX")   # beside the target, so promoting is a rename
-	say "staging in $staging"
+	step "staging in $staging" "Getting Sova"
+	item sova now
 
 	# Every program below runs on the user's own tools: mise neither refuses these folders' mise.toml
 	# nor downloads what it pins. Physical paths, because mise may match on the canonical path. Set
@@ -347,16 +560,19 @@ if $rebuild; then
 	parent_real=$(cd -P "$parent" && pwd -P)
 	export MISE_IGNORED_CONFIG_PATHS="${MISE_IGNORED_CONFIG_PATHS:+$MISE_IGNORED_CONFIG_PATHS:}$staging_real:$parent_real/$(basename "$dir")"
 
-	say "cloning $repo at $ref"
-	git clone --quiet --depth 1 --branch "$ref" "$repo" "$staging/sova" 2>/dev/null ||
-		git clone --quiet "$repo" "$staging/sova" ||
-		die "could not clone $repo; nothing was changed"
+	step "cloning $repo at $ref" "Downloading Sova"
+	clone() {
+		git clone --quiet --depth 1 --branch "$ref" "$repo" "$staging/sova" 2>/dev/null ||
+			git clone --quiet "$repo" "$staging/sova"
+	}
+	run_step clone
+	[ "$step_rc" = 0 ] || die "could not clone $repo; nothing was changed"
 	git -C "$staging/sova" -c advice.detachedHead=false checkout --quiet "$ref" 2>/dev/null ||
 		die "'$ref' is not a tag, a branch or a commit of $repo; nothing was changed. Pass SOVA_REF=<tag, branch or commit>."
 
 	# Sova builds itself with its own pnpm on its own Bun; a version older than that can't be built here.
 	[ -f "$staging/sova/scripts/own-pnpm.sh" ] && [ -f "$staging/sova/scripts/fetch-pnpm.sh" ] ||
-		die "'$ref' is older than this installer and can't be built by it; install it with its own scripts/install.sh. Nothing was changed"
+		die "'$ref' is older than this installer and can't be built by it; install it with its own scripts/install.sh; nothing was changed"
 
 	# The pinned Bun and pnpm: the previous install's when still the pinned ones (copied, never
 	# moved: the previous install stays whole), else downloaded.
@@ -368,17 +584,25 @@ if $rebuild; then
 		mkdir -p "$staging/sova/.pnpm"
 		cp -p "$dir/.pnpm/pnpm" "$staging/sova/.pnpm/pnpm"
 	fi
-	sh "$staging/sova/scripts/fetch-bun.sh" "$staging/sova/.bun" >/dev/null ||
-		die "could not install Bun; nothing was changed"
-	sh "$staging/sova/scripts/fetch-pnpm.sh" "$staging/sova/.pnpm" >/dev/null ||
-		die "could not install pnpm; nothing was changed"
+	step "" "Downloading Bun"
+	run_step quiet sh "$staging/sova/scripts/fetch-bun.sh" "$staging/sova/.bun"
+	[ "$step_rc" = 0 ] || die "could not install Bun; nothing was changed"
+	item sova done
+	item packages now
+	step "" "Downloading pnpm"
+	run_step quiet sh "$staging/sova/scripts/fetch-pnpm.sh" "$staging/sova/.pnpm"
+	[ "$step_rc" = 0 ] || die "could not install pnpm; nothing was changed"
 
-	say "installing dependencies (including dev dependencies: tsx runs the server on Node, sova --node)"
-	sh "$staging/sova/scripts/own-pnpm.sh" install --frozen-lockfile --prod=false ||
-		die "pnpm install failed; nothing was changed"
+	step "installing dependencies (including dev dependencies: tsx runs the server on Node, sova --node)" "Installing app packages"
+	run_step sh "$staging/sova/scripts/own-pnpm.sh" install --frozen-lockfile --prod=false
+	[ "$step_rc" = 0 ] || die "pnpm install failed; nothing was changed"
+	item packages done
 
-	say "building"
-	sh "$staging/sova/scripts/own-pnpm.sh" run build:install || die "the build failed; nothing was changed"
+	item build now
+	step "building" "Building the web interface"
+	run_step sh "$staging/sova/scripts/own-pnpm.sh" run build:install
+	[ "$step_rc" = 0 ] || die "the build failed; nothing was changed"
+	item build done
 
 	# ---- promote ----
 
@@ -400,6 +624,7 @@ else
 	mkdir -p "$bindir"
 fi
 commit=$(git -C "$dir" rev-parse --short HEAD)
+promoted=true
 
 # write_file <path> <mode>: stdin becomes <path>, only when it differs, so an unchanged file and
 # its directory are not touched at all. Sets `wrote`.
@@ -545,7 +770,7 @@ pick_browser() {       # a Chromium-family browser's executable, or nothing
 			net.imput.helium) want=Helium ;;
 		esac
 		for name in ${want:+"$want"} "Google Chrome" Chromium "Brave Browser" "Microsoft Edge" Vivaldi Helium; do
-			# SOVA_APP_SYSTEM_APPS: install.test.sh only, so a test never finds (or starts) the Mac's own apps.
+			# SOVA_APP_SYSTEM_APPS: for a test only, so it never finds (or starts) the Mac's own apps.
 			for d in "${SOVA_APP_SYSTEM_APPS:-/Applications}" "$HOME/Applications"; do
 				app="$d/$name.app"
 				[ -d "$app" ] || continue
@@ -1049,6 +1274,7 @@ say "It reads the agent directory the pi TUI does: $agent"
 say "Sessions already on the machine are listed and readable straight away. To chat from the page"
 say "with a pi provider you need its credentials in auth.json there — run 'pi' and '/login' once"
 say "if you have not. A session open in a TUI is shown live and read-only."
+[ -z "$notes" ] || printf '\n%s' "$notes"
 }
 
 main "$@"

@@ -53,7 +53,7 @@ import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName
 import { isApproved } from "../../pi-config/extensions/mode/project-tools-approval.ts";
 import { projectToolDefinitions, withdrawnDefinition } from "../../pi-config/extensions/mode/project-tools.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT } from "../../pi-config/extensions/sandbox/state.ts";
-import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNotice, usable, type Discovery, type ProfileRoute, type SlotRoute } from "../../pi-config/extensions/mode/routing.ts";
+import { agentSlotReason, backendsOf, routeAll, routeNotice, routeWriter, slotNotice, usable, type ChoiceStatus, type Discovery, type ProfileRoute, type SlotRoute } from "../../pi-config/extensions/mode/routing.ts";
 import { SPEC_WRITER_LABEL, specBackends, specKey } from "../../pi-config/extensions/mode/spec.ts";
 import { NO_HELPER_PROFILE_FLAG, OFF_PROFILE_ID, pickableHelpers, profilesReader, resolveSubagents, type ResolvedSubagents } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
@@ -79,6 +79,7 @@ import {
   type ModeActive,
   type ModeNoteDetails,
 } from "../../pi-config/extensions/mode/state.ts";
+import { FIREWORKS_PROVIDER, namedModel, providerWord } from "../../shared/fireworks";
 import type { HiddenNote, ModeCtx, ModePort } from "./port";
 
 /** remote/workers.ts: a session on a target announces itself; asking makes it announce again. */
@@ -123,6 +124,10 @@ type ModeMarker = SwitchMarker & { active?: ModeActive; head?: MinorMode[]; proj
 
 /** "A", "A and B", "A, B and C". */
 const choiceList = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "none") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+/** Why a reviewer can't run, as the card says it: the route's own reason, a Fireworks model and its provider by
+    their names. The agent's copy (agentSlotReason) keeps the ids. */
+const cardReason = ({ choice, reason }: ChoiceStatus): string | undefined =>
+  reason?.replaceAll(choice.model, () => namedModel(choice.model)).replace(`Provider ${FIREWORKS_PROVIDER} is `, `Provider ${providerWord(FIREWORKS_PROVIDER)} is `);
 const refsKey = (refs: readonly ProjectModeRef[]): string => refs.map((ref) => `${ref.id}@${ref.sha}`).join(",");
 
 /** The listing with one mode's fresh read in place of what it had for that id (index.ts withListed). */
@@ -582,12 +587,13 @@ export class ModeEngine {
     const reviewer = this.subagents().reviewer;
     if (!reviewer) return null;
     const route = routeWriter({ version: 1, writer: reviewer }, this.discoveries, this.port.denial())!;
-    const why = [route.primary.reason, route.fallback?.reason].filter(Boolean).join("; ");
+    const primary = cardReason(route.primary);
+    const why = [primary, route.fallback ? cardReason(route.fallback) : undefined].filter(Boolean).join("; ");
     return {
       use: route.use,
       via: route.via,
       retry: route.via === "primary" && route.fallback && usable(route.fallback) ? route.fallback.choice : null,
-      ...(route.via === "fallback" ? { reason: route.primary.reason ?? "primary unavailable" } : {}),
+      ...(route.via === "fallback" ? { reason: primary ?? "primary unavailable" } : {}),
       ...(route.via === "none" ? { reason: `${why || "primary unavailable"}${route.fallback ? "" : "; no fallback is set"}` } : {}),
       // What the agent reads: a model the user's settings turned off is never named (the card keeps `reason`).
       ...(route.via !== "primary" ? { agentReason: agentSlotReason(route)! } : {}),

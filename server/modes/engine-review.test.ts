@@ -5,7 +5,7 @@
 // review form of the tool and /review register at session_start, once; the reviewer comes from the chat's subagent
 // profile; the ops run end to end.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -112,4 +112,72 @@ test("flag on: the review form and /review at session_start, the reviewer from t
     await exec({ ops: [{ op: "drop_alignment", reason: "test" }] });
   }
   assert.equal(JSON.parse(readFileSync(profilesFile, "utf8")).profiles[2].reviewer, undefined, "nothing was written to the profiles");
+});
+
+// The card's reason names a Fireworks model by its readable name; the agent's copy, and
+// every text the agent gets, keep the ids they always had, and no other provider's reason changes.
+test("no reviewer can run: the card names a Fireworks model readably, the agent's texts keep its id", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
+  const FAST = "fireworks/accounts/fireworks/models/glm-5p3-fast";
+  const policyFile = join(agentDir, "model-policy.json");
+  const models = [US, FAST, "fireworks/my-own", "zai/glm-5.3"].map((ref) => ({ provider: ref.slice(0, ref.indexOf("/")), id: ref.slice(ref.indexOf("/") + 1), name: "Named By Pi", reasoning: false }));
+  const start = async (primary: string, fallback: string | null, offered: unknown[] = [], off: { models?: string[]; providers?: string[] } = {}) => {
+    const slot = (model: string) => ({ backend: "pi", model, effort: "high" });
+    const delegate = Object.fromEntries(["planning", "investigation", "routine", "complex"].map((k) => [k, { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null }]));
+    const reviewer = { primary: slot(primary), fallback: fallback ? slot(fallback) : null };
+    writeFileSync(join(agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "p", name: "p", delegate, teams: null, members: null, specWriter: null, reviewer }] }));
+    writeFileSync(join(agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: "p" }));
+    writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: off.providers ?? [], disabledModels: off.models ?? [], subagentDisabledProviders: [], subagentDisabledModels: [] }));
+    const p = fakePi([], { flags: { [REVIEW_FLAG]: true as never }, models: offered });
+    await p.start();
+    await p.mode("align on");
+    await p.mode("delegate"); // its probe asks pi what it offers, the reviewer's models with it
+    const exec = (params: unknown) => p.tools.get("align")!.execute("x", params, undefined, undefined, p.ctx);
+    await exec({ ops: [{ op: "create", title: "Queue", summary: "Persist the queue.", approach: ["Write it to disk"] }] });
+    const out = await exec({ ops: [{ op: "review", phase: "plan", state: "running", reason: "r" }] });
+    const entry = (out.details as { doc: { review: { plan: Record<string, string> } } }).doc.review.plan;
+    const got = await exec({ ops: [{ op: "get" }] });
+    return { entry, agent: out.content[0]!.text, get: got.content[0]!.text };
+  };
+  try {
+    const NONE = "no reviewer can run: ";
+    // Not offered by pi, primary and fallback.
+    const absent = await start(US, FAST);
+    const raw = `${US} is not offered by pi; ${FAST} is not offered by pi`;
+    assert.equal(absent.entry.reason, `${NONE}GLM 5.3 Flash (US) is not offered by pi; GLM 5.3 Fast is not offered by pi`);
+    assert.equal(absent.entry.agentReason, NONE + raw);
+    assert.ok(absent.agent.includes(`INCOMPLETE: no reviewer can run (${raw}).`), absent.agent);
+    assert.ok(absent.get.includes(NONE + raw), absent.get);
+    for (const text of [absent.agent, absent.get]) assert.doesNotMatch(text, /GLM 5\.3/, "no readable name reaches the agent");
+    assert.deepEqual(Object.keys(absent.entry).sort(), ["agentReason", "at", "reason", "state"], "the record's shape is as before");
+
+    // Offered, but not at the effort.
+    const effort = await start(US, null, models);
+    assert.equal(effort.entry.reason, effort.entry.agentReason!.replace(US, "GLM 5.3 Flash (US)"));
+    assert.match(effort.entry.agentReason!, /glm-5p3-flash-us does not support effort "high"/);
+
+    // Turned off: the model, then its whole provider. The agent reads neither name nor id.
+    const offAgent = `${NONE}the primary is turned off in the user's model settings; no fallback is set`;
+    const off = await start(US, null, models, { models: [US] });
+    assert.equal(off.entry.reason, `${NONE}GLM 5.3 Flash (US) is disabled everywhere by user settings. Choose another model; agent_models lists the allowed ones.; no fallback is set`);
+    assert.equal(off.entry.agentReason, offAgent);
+    const provider = await start(US, null, models, { providers: ["fireworks"] });
+    assert.match(provider.entry.reason!, /^no reviewer can run: Provider Fireworks is disabled everywhere by user settings\./);
+    assert.equal(provider.entry.agentReason, offAgent);
+
+    // The fallback runs: the agent is told why in the same words as ever.
+    const onFallback = await start(US, "zai/glm-5.3", models.map((m) => ({ ...m, reasoning: m.provider === "zai" })));
+    assert.ok(onFallback.agent.includes(`the primary is unavailable (${US} does not support effort "high"`), onFallback.agent);
+
+    // A Fireworks id the naming rule has no name for, and another provider's model, whatever pi calls them: as before.
+    for (const ref of ["fireworks/my-own", "zai/glm-5.3"]) {
+      const same = await start(ref, null);
+      assert.equal(same.entry.reason, `${NONE}${ref} is not offered by pi; no fallback is set`);
+      assert.equal(same.entry.agentReason, same.entry.reason);
+    }
+    const zai = await start("zai/glm-5.3", null, models, { providers: ["zai"] });
+    assert.match(zai.entry.reason!, /^no reviewer can run: Provider zai is disabled everywhere/);
+  } finally {
+    rmSync(policyFile, { force: true });
+  }
 });

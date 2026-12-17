@@ -12,19 +12,17 @@
 # The whole script is one function, main, called on its last line: bash reads all of it before any
 # of it runs, so a download cut short runs nothing.
 #
-# What it needs on the machine already: bash, git, node (>= 22.19), pnpm, curl, and unzip or python3.
-# Without a pnpm that runs in the clone it runs the version the repository pins through npx (npm
-# ships with Node). Node or pnpm may be a mise shim: mise is told to ignore the repository's
-# mise.toml in the staging and install directories (MISE_IGNORED_CONFIG_PATHS, here and in the
-# launcher), so it doesn't refuse them and doesn't download what that file pins; mise's trust list
-# is never changed. The server runs on Bun: the installer downloads the Bun release the repository
-# pins (mise.toml) from
-# Bun's GitHub releases into <install dir>/.bun, checked against the sha256 the repository records
-# (scripts/bun-release.txt, through scripts/fetch-bun.sh). That keeps Bun inside the install
-# directory, at the version Sova is tested on, with no version manager and no edit to a shell rc
-# file (as bun.sh/install would make). Beyond that it installs no toolchain, no version manager and
-# no system package, and it never uses sudo. It runs on macOS's bash 3.2 and BSD tools as well as
-# on Linux.
+# What it needs on the machine already: bash, git, curl, tar, and unzip or python3. No Node, npm or
+# pnpm: Sova runs and builds on its own Bun, and builds with its own pnpm. The installer downloads
+# the Bun release the repository pins (mise.toml) from Bun's GitHub releases into
+# <install dir>/.bun, and the pnpm package.json pins from pnpm's into <install dir>/.pnpm, each
+# checked against the sha256 the repository records (scripts/fetch-bun.sh, scripts/fetch-pnpm.sh);
+# scripts/own-pnpm.sh runs that pnpm with Bun standing in for node. That keeps both inside the
+# install directory, at the versions Sova is tested on, with no version manager and no edit to a
+# shell rc file. A mise on the machine is told to ignore the repository's mise.toml in the staging
+# and install directories (MISE_IGNORED_CONFIG_PATHS, here and in the launcher), so it doesn't
+# refuse them and doesn't download what that file pins; mise's trust list is never changed. It runs
+# on macOS's bash 3.2 and BSD tools as well as on Linux.
 #
 # What it touches, and nothing else:
 #   <install dir>          default ~/.local/share/sova — a clone, its node_modules, its dist/ and
@@ -51,8 +49,8 @@
 #                          ~/Library/LaunchAgents/io.github.naomarik.sova.plist on macOS, the
 #                          systemd user unit ~/.config/systemd/user/sova.service on Linux
 #   a staging directory beside the install dir, removed on the way out
-#   pnpm's own package store and cache (and npx's cache when pnpm runs through it), as any
-#   install does
+#   Sova's own pnpm store and cache, ${XDG_CACHE_HOME:-~/.cache}/sova/pnpm (macOS:
+#   ~/Library/Caches/sova/pnpm), kept for the next upgrade
 #
 # It writes none of pi's own configuration: no settings.json, models.json, keybindings.json,
 # auth.json or sandbox policy. pi-config/install.sh installs a whole personal pi setup and
@@ -96,8 +94,6 @@ app_entry=true
 [ "${SOVA_NO_APP_ENTRY:-}" != 1 ] || app_entry=false
 reinstall=false
 keep_previous=${SOVA_KEEP_PREVIOUS:-}
-node_min_major=22
-node_min_minor=19
 marker="# sova-launcher v1"
 service_marker="sova-service v1"
 entry_marker="X-Sova-Launcher=v1"
@@ -106,7 +102,7 @@ label=io.github.naomarik.sova
 die() { printf 'sova install: %s\n' "$1" >&2; exit 1; }
 # A terminal to talk to: $tty opens, and when it is a device, it is a terminal. /dev/null opens too,
 # and an upgrade from Settings hands it over (SOVA_TTY, server/updates/runner.ts): that run has no
-# one at a terminal. (A plain file stands in for a terminal in scripts/install.test.sh.)
+# one at a terminal.
 has_terminal() {
 	(: <"$tty") 2>/dev/null || return 1
 	[ ! -c "$tty" ] || (exec <"$tty" && [ -t 0 ]) 2>/dev/null
@@ -135,29 +131,12 @@ case "$port" in '' | *[!0-9]*) die "--port needs a number, got '$port'" ;; esac
 
 # ---- prerequisites. Nothing below this block writes anything. ----
 
-for cmd in git node; do
-	command -v "$cmd" >/dev/null 2>&1 || die "$cmd is not installed. Install git and Node.js >= $node_min_major.$node_min_minor, then run this again."
-done
-# Bun's download (scripts/fetch-bun.sh): curl, and unzip or python3 to unpack it.
+command -v git >/dev/null 2>&1 || die "git is not installed. Install git, then run this again."
+# Bun's and pnpm's downloads (scripts/fetch-bun.sh, fetch-pnpm.sh): curl, tar, and unzip or python3.
 command -v curl >/dev/null 2>&1 || die "curl is not installed; it downloads Bun. Install curl, then run this again."
+command -v tar >/dev/null 2>&1 || die "tar is not installed; it unpacks pnpm. Install tar, then run this again."
 command -v unzip >/dev/null 2>&1 || command -v python3 >/dev/null 2>&1 ||
 	die "unzip is not installed (nor python3); it unpacks Bun. Install unzip, then run this again."
-# Whether pnpm runs is asked in the clone, below: a version manager's shim can answer only there.
-command -v pnpm >/dev/null 2>&1 || command -v npx >/dev/null 2>&1 ||
-	die "pnpm is not installed, and there is no npx to run it with. Install pnpm (https://pnpm.io/installation), then run this again."
-
-node_version=$(node -v 2>/dev/null || true)         # v25.2.1
-node_version=${node_version#v}
-node_major=${node_version%%.*}
-node_rest=${node_version#*.}
-node_minor=${node_rest%%.*}
-case "$node_major$node_minor" in
-	'' | *[!0-9]*) die "could not read a version from 'node -v' (got '${node_version:-nothing}')" ;;
-esac
-if [ "$node_major" -lt "$node_min_major" ] ||
-	{ [ "$node_major" -eq "$node_min_major" ] && [ "$node_minor" -lt "$node_min_minor" ]; }; then
-	die "Node.js $node_version is too old; Sova needs >= $node_min_major.$node_min_minor. Upgrade Node yourself, then run this again."
-fi
 
 case "$dir" in /*) ;; *) dir=$PWD/$dir ;; esac
 case "$bindir" in /*) ;; *) bindir=$PWD/$bindir ;; esac
@@ -375,35 +354,31 @@ if $rebuild; then
 	git -C "$staging/sova" -c advice.detachedHead=false checkout --quiet "$ref" 2>/dev/null ||
 		die "'$ref' is not a tag, a branch or a commit of $repo; nothing was changed. Pass SOVA_REF=<tag, branch or commit>."
 
-	if ( cd "$staging/sova" && pnpm --version ) >/dev/null 2>&1 </dev/null; then
-		pnpm=(pnpm)
-	elif command -v npx >/dev/null 2>&1; then
-		# The pnpm the repository pins in package.json's packageManager, or the latest without one.
-		pnpm_version=$(sed -n 's/^[[:space:]]*"packageManager":[[:space:]]*"pnpm@\([^"+]*\).*/\1/p' "$staging/sova/package.json")
-		pnpm=(npx --yes "pnpm@${pnpm_version:-latest}")
-		if command -v pnpm >/dev/null 2>&1; then
-			say "pnpm is on PATH but does not run here; running ${pnpm[2]} through npx"
-		else
-			say "pnpm is not installed; running ${pnpm[2]} through npx"
-		fi
-	else
-		die "pnpm is on PATH but does not run here (a version manager's shim with no version set?), and there is no npx to run it with. Set a pnpm version or install pnpm (https://pnpm.io/installation), then run this again; nothing was changed"
-	fi
+	# Sova builds itself with its own pnpm on its own Bun; a version older than that can't be built here.
+	[ -f "$staging/sova/scripts/own-pnpm.sh" ] && [ -f "$staging/sova/scripts/fetch-pnpm.sh" ] ||
+		die "'$ref' is older than this installer and can't be built by it; install it with its own scripts/install.sh. Nothing was changed"
 
-	# The pinned Bun: the previous install's when it is still the pinned one, else downloaded.
+	# The pinned Bun and pnpm: the previous install's when still the pinned ones (copied, never
+	# moved: the previous install stays whole), else downloaded.
 	if [ -x "$dir/.bun/bin/bun" ]; then
 		mkdir -p "$staging/sova/.bun/bin"
 		cp -p "$dir/.bun/bin/bun" "$staging/sova/.bun/bin/bun"
 	fi
+	if [ -x "$dir/.pnpm/pnpm" ]; then
+		mkdir -p "$staging/sova/.pnpm"
+		cp -p "$dir/.pnpm/pnpm" "$staging/sova/.pnpm/pnpm"
+	fi
 	sh "$staging/sova/scripts/fetch-bun.sh" "$staging/sova/.bun" >/dev/null ||
 		die "could not install Bun; nothing was changed"
+	sh "$staging/sova/scripts/fetch-pnpm.sh" "$staging/sova/.pnpm" >/dev/null ||
+		die "could not install pnpm; nothing was changed"
 
 	say "installing dependencies (including dev dependencies: tsx runs the server on Node, sova --node)"
-	( cd "$staging/sova" && "${pnpm[@]}" install --frozen-lockfile --prod=false ) ||
+	sh "$staging/sova/scripts/own-pnpm.sh" install --frozen-lockfile --prod=false ||
 		die "pnpm install failed; nothing was changed"
 
 	say "building"
-	( cd "$staging/sova" && "${pnpm[@]}" run build ) || die "the build failed; nothing was changed"
+	sh "$staging/sova/scripts/own-pnpm.sh" run build:install || die "the build failed; nothing was changed"
 
 	# ---- promote ----
 
@@ -888,8 +863,10 @@ fi
 
 service_note=
 if [ "$service" = yes ]; then
-	port_busy() {
-		node -e 'const s=require("net").connect(+process.argv[1],"127.0.0.1");s.on("connect",()=>process.exit(0));s.on("error",()=>process.exit(1));setTimeout(()=>process.exit(1),2000)' "$port" 2>/dev/null
+	port_busy() {          # something accepts on the port: curl's 7 is "couldn't connect"
+		local rc=0
+		curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" </dev/null 2>/dev/null || rc=$?
+		[ "$rc" -ne 7 ]
 	}
 
 	if [ "$service_kind" = launchd ]; then

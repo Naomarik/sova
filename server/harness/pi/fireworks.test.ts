@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
+import { queueSnapshot, writeProviderLimits } from "../../../pi-config/extensions/provider-limits/gate";
+import { applyGates } from "../../../pi-config/extensions/provider-limits/index";
 import { createFireworksStub, type FireworksStub, model, replyText, router } from "../../fireworks-stub.test.helper";
 import { readFireworksFile } from "../../fireworks/list-file";
 import { keyFingerprint } from "../../key-fingerprint";
@@ -30,7 +32,7 @@ const modelsJson = (fireworks: object) => writeFileSync(file("models.json"), `{ 
 
 let stub: FireworksStub;
 beforeEach(() => {
-  for (const f of ["auth.json", "models.json", "models.link", "pi-config-models.json", "pi-config-models.json.2", "sova/fireworks-models.json"]) rmSync(file(f), { force: true });
+  for (const f of ["auth.json", "models.json", "models.link", "pi-config-models.json", "pi-config-models.json.2", "sova/fireworks-models.json", "provider-limits.json", "provider-limits"]) rmSync(file(f), { force: true, recursive: true });
   stub = createFireworksStub();
   globalThis.fetch = stub.fetch;
 });
@@ -403,6 +405,174 @@ describe("models.json", () => {
 
   test("it is read as pi reads it: line comments and trailing commas, but nothing inside a string", () => {
     assert.deepEqual(plainJson('\uFEFF{ "a": "http://x, }", // note\n "b": [1, 2, ], }'), { a: "http://x, }", b: [1, 2] });
+  });
+});
+
+describe("a request limit (the provider-limits extension's own code)", () => {
+  type Started = Awaited<ReturnType<typeof start>>;
+  const limit = (limits: Record<string, number>) => writeProviderLimits(scratchAgentDir, { version: 1, limits });
+  /** What the extension does at a session's start and before each turn, through the calls pi gives it. */
+  const gate = ({ runtime }: Started) => applyGates({ registerProvider: (name, config) => runtime.registerProvider(name, config) }, new ModelRegistry(runtime) as never, () => scratchAgentDir);
+  const waits = (n: number) => until(`${n} waiting`, () => queueSnapshot(scratchAgentDir).find((q) => q.provider === "fireworks")?.waiting.length === n);
+  /** An offered model of each of pi's two Fireworks clients. */
+  const perApi = async (p: Started) => ["openai-completions", "anthropic-messages"].map((api) => {
+    const of = p.runtime.getAvailableSnapshot().find((m) => m.provider === "fireworks" && m.api === api);
+    assert.ok(of, api);
+    return of.id;
+  });
+  /** One chat's request held at Fireworks, another's waiting for its turn. */
+  const queued = async (p: Started, on = FLASH, second = on) => {
+    const [one, two] = [await p.open(SessionManager.inMemory(scratchAgentDir), on), await p.open(SessionManager.inMemory(scratchAgentDir), second)];
+    const hold = stub.hold({ call: "chat" });
+    const first = say(one);
+    await hold.waiting();
+    const waiting = say(two);
+    await waits(1);
+    return { hold, first, waiting, sent: chats().length };
+  };
+
+  test("the checked models stay, at the key's address, on both clients, however often it is registered", async (t) => {
+    save(stub.account("a", { us: true }));
+    limit({ fireworks: 1 });
+    const p = await start(t);
+    assert.deepEqual(gate(p), [], "nothing is listed before the first check");
+    await p.checker.checkNow();
+    const before = await p.offered();
+    const open = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH_US);
+    assert.deepEqual([gate(p), gate(p)], [["fireworks"], []], "taken once");
+    await p.runtime.refresh({ allowNetwork: false });
+    assert.deepEqual(await p.offered(), before);
+    assert.ok(!p.runtime.getModel("fireworks", FLASH), "pi's own list isn't back");
+    assert.equal((await say(open)).text, replyText(FLASH_US, "us", "a"));
+    for (const id of await perApi(p)) assert.equal((await say(await p.open(SessionManager.inMemory(scratchAgentDir), id))).text, replyText(id, "us", "a"));
+    assert.deepEqual([[...new Set(chats().map((r) => r.host))], stub.strays], [["us"], []]);
+  });
+
+  test("with one at a time a second request waits, on both clients, and one made with stream() too", async (t) => {
+    save(stub.account("a"));
+    limit({ fireworks: 1 });
+    const p = await start(t);
+    await p.checker.checkNow();
+    gate(p);
+    for (const id of await perApi(p)) {
+      const { hold, first, waiting, sent } = await queued(p, id);
+      const plain = p.runtime.complete(p.runtime.getModel("fireworks", id)!, { messages: [{ role: "user", content: "hello", timestamp: 1 }] } as never);
+      await waits(2);
+      assert.equal(chats().length, sent, id);
+      hold.release();
+      assert.deepEqual([(await first).text, (await waiting).text], [replyText(id, "standard", "a"), replyText(id, "standard", "a")]);
+      assert.equal((await plain).stopReason, "stop");
+    }
+  });
+
+  test("raised, set anew and removed, it holds from the next request on, and a waiting one goes", async (t) => {
+    save(stub.account("a"));
+    limit({ fireworks: 1 });
+    const p = await start(t);
+    await p.checker.checkNow();
+    gate(p);
+    for (const next of [{ fireworks: 2 }, {}] as Record<string, number>[]) {
+      limit({ fireworks: 1 });
+      const { hold, first, waiting, sent } = await queued(p);
+      limit(next);
+      await until(`the waiting one to go with ${JSON.stringify(next)}`, () => chats().length === sent + 1);
+      hold.release();
+      for (const turn of [first, waiting]) assert.equal((await turn).text, replyText(FLASH, "standard", "a"));
+    }
+  });
+
+  test("a key changed while a request waits counts: the new one's address, or a refusal in Sova's own words", async (t) => {
+    const changes: [string, (p: Started) => Promise<unknown>, string | { error: string }][] = [
+      ["a new key, checked", async (p) => (save(stub.account("b")), await p.checker.keyChanged(), await p.checker.checkNow()), replyText(FLASH_US, "standard", "b")],
+      ["a new key, not checked", async () => save(stub.account("c")), { error: FIREWORKS_NOT_CHECKED }],
+      ["a command key", async () => save("!echo fw-stub-d"), { error: FIREWORKS_NOT_CHECKED }],
+      ["no key", async () => save(null), { error: FIREWORKS_NO_KEY }],
+    ];
+    for (const [what, change, want] of changes) {
+      save(stub.account("a", { us: true }));
+      limit({ fireworks: 1 });
+      const p = await start(t);
+      await p.checker.checkNow();
+      gate(p);
+      const { hold, first, waiting, sent } = await queued(p, FLASH_US);
+      await change(p);
+      hold.release();
+      await first;
+      const turn = await waiting;
+      if (typeof want === "string") assert.equal(turn.text, want, what);
+      else assert.deepEqual([turn.error, chats().length], [want.error, sent], what);
+      p.fw.stop();
+    }
+  });
+
+  test("a request that would be refused now is refused at once, not after its wait", async (t) => {
+    save(stub.account("a"));
+    limit({ fireworks: 1 });
+    const p = await start(t);
+    await p.checker.checkNow();
+    gate(p);
+    const other = await p.open(SessionManager.inMemory(scratchAgentDir), FAST);
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+    const hold = stub.hold({ call: "chat" });
+    const first = say(other);
+    await hold.waiting();
+    save(stub.account("b"));
+    assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED);
+    save(null);
+    assert.equal((await say(session)).error, FIREWORKS_NO_KEY);
+    hold.release();
+    await first;
+  });
+
+  test("models written by hand stay as written and count in the same limit, with the key in use when their turn comes", async (t) => {
+    modelsJson({ models: [{ id: "mine/one" }] });
+    save(stub.account("a"));
+    limit({ fireworks: 1 });
+    const p = await start(t);
+    await p.checker.checkNow();
+    const before = p.runtime.getModel("fireworks", "mine/one");
+    gate(p);
+    assert.deepEqual(p.runtime.getModel("fireworks", "mine/one"), before);
+    const { hold, first, waiting, sent } = await queued(p, FLASH, "mine/one");
+    save(stub.account("b"));
+    hold.release();
+    await first;
+    await waiting;
+    assert.deepEqual(chats().slice(sent).map((r) => [r.model, r.key]), [["mine/one", "b"]]);
+  });
+
+  test("any other provider is registered with pi as ever", async (t) => {
+    save(stub.account("a"));
+    limit({ fireworks: 1, deepseek: 3 });
+    const p = await start(t);
+    await p.checker.checkNow();
+    const alone = await ModelRuntime.create();
+    assert.deepEqual(gate(p).sort(), ["deepseek", "fireworks"]);
+    applyGates({ registerProvider: (name, config) => alone.registerProvider(name, config) }, new ModelRegistry(alone) as never, () => scratchAgentDir);
+    const [ours, pis] = [p.runtime, alone].map((r) => r.getRegisteredProviderConfig("deepseek")!);
+    assert.deepEqual([Object.keys(ours!), ours!.api, typeof ours!.streamSimple], [Object.keys(pis!), pis!.api, "function"]);
+    assert.deepEqual(p.runtime.getModels("deepseek"), alone.getModels("deepseek"));
+  });
+
+  test("another extension that registers fireworks itself gets it, with its own models, under the limit too", async (t) => {
+    save(null);
+    limit({ fireworks: 1 });
+    const theirs = { baseUrl: "http://127.0.0.1:9", apiKey: "theirs", api: "openai-completions", models: [{ id: "theirs/one", name: "One", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1000, maxTokens: 100 }] };
+    for (const when of ["after the limit's call", "before it"]) {
+      save(stub.account("a"));
+      const p = await start(t);
+      await p.checker.checkNow();
+      if (when === "after the limit's call") gate(p);
+      save(null);
+      p.runtime.registerProvider("fireworks", theirs as never);
+      gate(p);
+      const now = p.runtime.getRegisteredProviderConfig("fireworks")!;
+      assert.deepEqual([typeof now.streamSimple, now.models?.length], ["function", 1], when);
+      await p.runtime.refresh({ allowNetwork: false });
+      assert.deepEqual(await p.offered(), ["theirs/one"], when);
+      assert.deepEqual(p.runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks").map((m) => m.id), ["theirs/one"], when);
+      p.fw.stop();
+    }
   });
 });
 

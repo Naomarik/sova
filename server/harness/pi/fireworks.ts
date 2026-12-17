@@ -5,8 +5,8 @@
 // (server/fireworks/check.ts), on the timer of model-sync.ts and whenever the key in use changes.
 import { readFileSync, statSync, unwatchFile, watchFile } from "node:fs";
 import { join } from "node:path";
-import type { Provider } from "@earendil-works/pi-ai";
-import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { lazyStream, type Provider } from "@earendil-works/pi-ai";
+import type { ModelRuntime, ProviderConfig } from "@earendil-works/pi-coding-agent";
 import { type CheckRecord, modelFetchEnabled } from "../../../pi-config/extensions/model-levels/core.ts";
 import { FIREWORKS_NAME, FIREWORKS_PROVIDER, fireworksModelName } from "../../../shared/fireworks";
 import type { StoredProviderKey } from "../../../shared/harness";
@@ -21,7 +21,8 @@ import { storedKeyOf } from "./sign-in";
 
 type PiModel = ReturnType<Provider["getModels"]>[number];
 type StreamArgs = Parameters<Provider["streamSimple"]>;
-type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel" | "getModels" | "getAvailable" | "getAvailableSnapshot">;
+type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel" | "getModels" | "getAvailable" | "getAvailableSnapshot" | "registerProvider" | "getRegisteredProviderConfig" | "getRegisteredNativeProvider">;
+type StreamSimple = NonNullable<ProviderConfig["streamSimple"]>;
 
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
@@ -30,6 +31,18 @@ type Ours = "offered" | "held" | "standin";
 const oursOf = (m: unknown): Ours | undefined => (m as { [OURS]?: Ours } | undefined)?.[OURS];
 /** A checked model's address until a request picks one: nothing is there, so a request that skipped the choice fails. */
 const UNSETTLED = "https://unsettled.fireworks.invalid";
+
+/** The mark the provider-limits extension puts on a stream that waits for its turn (its index.ts, not imported: it
+    loads pi). fireworks.test.ts runs that extension's own code against this. */
+const LIMITED = Symbol.for("sova.provider-limits.gated");
+/** On the options of a request under a limit, through its wait: how it was asked for. */
+const ASKED = Symbol("sova.fireworks.asked");
+interface Asked {
+  /** The key as it was written then. */
+  key: KeyWritten;
+  /** pi's stream() rather than its streamSimple(). */
+  plain: boolean;
+}
 
 /** Why a message on a checked model isn't sent while nothing has been checked for the key in use. */
 export const FIREWORKS_NOT_CHECKED = "The Fireworks models this key can use haven't been checked yet, so this message wasn't sent. Settings → Models shows the check.";
@@ -108,7 +121,8 @@ function storedKey(): StoredProviderKey {
 /** The key as it is written where pi would take it from: auth.json, else models.json, else the environment. Sova never
     asks for a command key's value (pi runs one saved in auth.json itself whenever it lists models), and a sign-in of
     another kind is no key. */
-function keyWritten(): { kind: "key"; raw: string } | { kind: "command" | "none" } {
+type KeyWritten = { kind: "key"; raw: string } | { kind: "command" | "none" };
+function keyWritten(): KeyWritten {
   const stored = storedKey();
   if (stored.kind === "key") return { kind: "key", raw: stored.key };
   if (stored.kind !== "none") return { kind: stored.kind === "command" ? "command" : "none" };
@@ -198,19 +212,45 @@ export async function installFireworks(runtime: Runtime, o: {
   };
   const offered = <T>(list: readonly T[]): T[] => (keyNow().any ? list.filter((m) => (oursOf(m) ?? "offered") === "offered") : []);
 
-  /** Where this request goes: the address settled for the very key it carries, or a refusal with nothing sent. */
-  const settled = <O extends { apiKey?: string }>(model: StreamArgs[0], options: O | undefined): [StreamArgs[0], O | undefined] => {
-    if (!options?.apiKey) throw new Error(FIREWORKS_NO_KEY);
-    // The user's own entry goes where it says.
-    if (!oursOf(model) && model.baseUrl !== UNSETTLED) return [model, options];
-    // pi goes on with a key it loaded from models.json until its next refresh: the one written now is the key in use.
+  /** The key in use now, for a request pi resolved `given` for. Undefined while what is written can't be told: a name
+      pi hasn't read yet, or a command that replaced another key while the request waited. */
+  const keyFor = (given: string, asked?: Asked): string | undefined => {
     const now = keyWritten();
+    if (now.kind === "key") return now.raw.includes("$") ? expanded.get(now.raw) : now.raw;
     if (now.kind === "none") throw new Error(FIREWORKS_NO_KEY);
+    return asked?.key.kind === "key" ? undefined : given;
+  };
+  /** Where this request goes: the address settled for the very key it carries, or a refusal with nothing sent. */
+  const settled = <O extends { apiKey?: string }>(model: StreamArgs[0], options: O | undefined, asked?: Asked): [StreamArgs[0], O] => {
+    if (!options?.apiKey) throw new Error(FIREWORKS_NO_KEY);
+    // The user's own entry goes where it says, with the key pi gave it unless another took over while it waited.
+    if (!oursOf(model) && model.baseUrl !== UNSETTLED) {
+      const same = !asked || JSON.stringify(asked.key) === JSON.stringify(keyWritten());
+      return [model, same ? options : { ...options, apiKey: keyFor(options.apiKey, asked) ?? options.apiKey }];
+    }
+    // pi goes on with a key it loaded from models.json until its next refresh: the one written now is the key in use.
     // Until pi has said what a name written there stands for, what it hands over may be what the last one did.
-    const key = now.kind !== "key" ? options.apiKey : now.raw.includes("$") ? expanded.get(now.raw) : now.raw;
+    const key = keyFor(options.apiKey, asked);
     const file = readFireworksFile();
     if (!key || !file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
     return [{ ...model, baseUrl: fireworksBaseUrl(file.host, model.api) }, { ...options, apiKey: key }];
+  };
+  const send = (plain: boolean, model: StreamArgs[0], context: StreamArgs[1], options: StreamArgs[2], asked?: Asked) => {
+    const [to, using] = settled(model, options, asked);
+    return plain ? base.stream(to, context, using) : base.streamSimple(to, context, using);
+  };
+  /** A request whose turn has come: its key and address are settled only now. A refusal is a reply, since a thrown one
+      reaches the chat with the extension's name before it. */
+  const turn: StreamSimple = (model, context, options) => {
+    const { [ASKED]: asked, ...rest } = (options ?? {}) as NonNullable<StreamArgs[2]> & { [ASKED]?: Asked };
+    return lazyStream(model, async () => send(asked?.plain ?? false, model, context, rest, asked), undefined, options?.signal);
+  };
+  /** `turn` behind the request limit's queue, once the provider-limits extension has wrapped it (P57). */
+  let limited: StreamSimple | undefined;
+  const ask = (plain: boolean) => (model: StreamArgs[0], context: StreamArgs[1], options: StreamArgs[2]) => {
+    if (!limited) return send(plain, model, context, options);
+    settled(model, options); // what would be refused now is refused now, not after its wait
+    return limited(model, context, { ...options, [ASKED]: { key: keyWritten(), plain } } as StreamArgs[2]);
   };
 
   /** With no key, pi refuses a message before it reaches the provider, with its terminal's advice and no reply in the
@@ -230,7 +270,7 @@ export async function installFireworks(runtime: Runtime, o: {
       }
     : base.auth;
 
-  runtime.registerNativeProvider({
+  const provider = {
     ...base,
     auth,
     name: FIREWORKS_NAME,
@@ -238,20 +278,30 @@ export async function installFireworks(runtime: Runtime, o: {
     getAllModels: models,
     filterModels: offered,
     filterAllModels: offered,
-    stream: (model, context, options) => {
-      const [to, using] = settled(model, options);
-      return base.stream(to as typeof model, context, using);
-    },
-    streamSimple: (model, context, options) => {
-      const [to, using] = settled(model, options);
-      return base.streamSimple(to, context, using);
-    },
-  } as Provider);
+    stream: ask(true),
+    streamSimple: ask(false),
+  } as Provider;
+  runtime.registerNativeProvider(provider);
+  /** Until an extension of the user's own registers Fireworks: from then on it is that extension's, as pi has it. */
+  const inForce = () => runtime.getRegisteredNativeProvider(FIREWORKS_PROVIDER) === provider;
+
+  // A request limit registers a stream of its own for the provider, which pi answers by dropping this one and bringing
+  // its built-in models back. So that call, and no other, is taken here: the extension is given `turn` to wrap, and
+  // what it makes of it is what requests go through (P57).
+  const register = runtime.registerProvider.bind(runtime);
+  const registered = runtime.getRegisteredProviderConfig.bind(runtime);
+  runtime.registerProvider = (id, config) => {
+    if (id === FIREWORKS_PROVIDER && inForce() && !config.models && config.streamSimple && LIMITED in config.streamSimple) limited = config.streamSimple;
+    else register(id, config);
+  };
+  // The extension wraps the stream of the one API named here. `turn` serves every API the provider has.
+  runtime.getRegisteredProviderConfig = (id) => (id === FIREWORKS_PROVIDER && inForce() ? { api: "openai-completions", streamSimple: limited ?? turn } : registered(id));
 
   // What pi answers as available is a list it made earlier, and for a moment at each refresh one it hasn't filtered.
   // Its Fireworks part is made when it is asked for instead, so a pick, an agent's model list and a new chat go by the
   // key and the check of that moment, in a chat open since before either (P56).
-  const withCurrent = <T extends { provider: string }>(list: readonly T[]): T[] => {
+  const withCurrent = <T extends { provider: string }>(list: readonly T[]): readonly T[] => {
+    if (!inForce()) return list;
     const at = list.findIndex((m) => m.provider === FIREWORKS_PROVIDER);
     const rest = list.filter((m) => m.provider !== FIREWORKS_PROVIDER);
     rest.splice(at < 0 ? rest.length : at, 0, ...(offered(runtime.getModels(FIREWORKS_PROVIDER)) as unknown as T[]));

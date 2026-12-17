@@ -1683,6 +1683,36 @@ describe("pi contract", () => {
     assert.ok(!listed(registry.getAvailable()), "the registry made before asks the runtime anew");
   });
 
+  test("P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both", async () => {
+    const at = join(dir, "p57");
+    mkdirSync(at, { recursive: true });
+    const gated = { api: "openai-completions", streamSimple: () => { throw new Error("not called"); } };
+    let api: any, ctx: any;
+    const { session, runtime } = await quirkSession({ extensions: [(pi: any) => ((api = pi), pi.on("session_start", (_e: unknown, c: any) => void (ctx = c)))] });
+    try {
+      await session.bindExtensions({});
+      const native = { ...(runtime.getProvider("fireworks") as any), getModels: () => [], getAllModels: () => [] };
+      runtime.registerNativeProvider(native);
+      assert.equal(runtime.getRegisteredNativeProvider("fireworks"), native);
+      assert.equal(ctx.modelRegistry.getRegisteredProviderConfig("fireworks"), undefined, "a native provider has no config to wrap");
+
+      const taken: unknown[] = [];
+      const [register, registered] = [runtime.registerProvider.bind(runtime), runtime.getRegisteredProviderConfig.bind(runtime)];
+      runtime.registerProvider = (id: string, config: any) => (id === "fireworks" ? void taken.push(config) : register(id, config));
+      runtime.getRegisteredProviderConfig = (id: string) => (id === "fireworks" ? (gated as never) : registered(id));
+      api.registerProvider("fireworks", gated);
+      assert.deepEqual([taken.length, ctx.modelRegistry.getRegisteredProviderConfig("fireworks")], [1, gated]);
+      assert.equal(runtime.getRegisteredNativeProvider("fireworks"), native, "kept, as pi never heard of it");
+
+      Object.assign(runtime, { registerProvider: register, getRegisteredProviderConfig: registered });
+      api.registerProvider("fireworks", gated);
+      assert.equal(runtime.getRegisteredNativeProvider("fireworks"), undefined, "fixed?: pi keeps a native provider under a stream registered for it; the wraps may go");
+      assert.ok(runtime.getModels("fireworks").length > 0, "pi's built-in models are back");
+    } finally {
+      session.dispose();
+    }
+  });
+
   test("P49 session-id-in-file-name: create, an id minted in memory, and forkFrom name the file <timestamp>_<id>.jsonl in the folder given, the id being the header's, and touch no other folder", () => {
     const home = join(dir, "p49-home", "sessions");
     const id = SessionManager.inMemory(dir).getSessionId();

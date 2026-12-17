@@ -90,6 +90,7 @@ Paths in "Where" are under `server/`.
 | P54 no-retry-no-compaction | monkey-patch | `noRetryOnAntigravity` (harness/pi/antigravity.ts), `openPiSession` (harness/pi/open.ts) | `SettingsManager.getRetrySettings`, `SettingsManager.getCompactionSettings`, `AgentSession._willRetryAfterAgentEnd`, `AgentSession._prepareRetry`, `auto_retry_start` | pi takes retry and compaction settings per provider or per session, or Antigravity chats get a replay-free retry and compaction of their own |
 | P55 native-provider-over-builtin | semantic | `installFireworks` (harness/pi/fireworks.ts), `plainJson` (harness/pi/fireworks.ts), `getModelRuntime` (harness/pi/open.ts) | `ModelRuntime.registerNativeProvider`, `ModelRuntime.getProvider`, `ModelRuntime.refresh`, `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `Provider.filterModels`, `composeModelProvider`, `SimpleStreamOptions.apiKey`, `ApiKeyAuth.check`, `ApiKeyAuth.resolve`, `ModelRuntime.hasConfiguredAuth`, `stripJsonComments` | pi's built-in Fireworks provider lists what the key can call and picks its region's address itself |
 | P56 available-list-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `ModelRuntime.getModels`, `ModelRegistry.getAvailable` | pi makes its available list when it is asked for, or tells a process that its credentials changed and lets a provider announce a new list |
+| P57 provider-registration-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.registerProvider`, `ModelRuntime.getRegisteredProviderConfig`, `ModelRuntime.getRegisteredNativeProvider`, `ModelRegistry.getRegisteredProviderConfig`, `ExtensionAPI.registerProvider` | pi lays a registered stream over a native provider instead of dropping it, or request limits no longer register providers |
 | T1 scripted-model (test-only) | private-write | `ScriptedModel.attach` (harness/pi/testing/scripted-model.ts) | `AgentSession._modelRuntime`, `Agent.getApiKey`, `Agent.streamFunction` | pi offers a public test model hook |
 
 ## What each one relies on
@@ -415,6 +416,17 @@ Canary: `P55 native-provider-over-builtin: a native provider registered over a b
 pi keeps what is available as a list made at its last refresh. `getAvailableSnapshot` always answers that one, and `getAvailable` does when another refresh overtook its own. So a chat open since before a key change went on offering the old key's models, and refused the new one's, until its once-a-second look at `auth.json` (§app.fireworks-provider/refresh says a finished check takes effect at once), and any model listed only to be filtered out showed for a moment at each refresh. `installFireworks` puts own properties over both methods on the runtime: each calls the original, then replaces the Fireworks models in its answer with the provider's, made from the key and the saved check as they are right then. Both are read synchronously, since `ModelRegistry.getAvailable`, which the agents' model list reads, is synchronous too. Other providers' models pass through.
 
 Canary: `P56 available-list-wrap: getAvailableSnapshot keeps an earlier key's models after the key in auth.json changed, ModelRegistry.getAvailable looks that method up on its runtime at each call, and an own property put in its place answers both`.
+
+### P57 provider-registration-wrap
+
+An extension's `registerProvider` under a native provider's id deletes that provider, even when the call carries only a stream, and pi's own list and addresses come back. The provider-limits extension makes that call for every provider with a request limit, at each session's start and before each turn, so a limit on Fireworks brought back pi's 27 models at the standard address. `installFireworks` puts own properties over two methods of the runtime, for `fireworks` alone and only while Sova's provider is the one registered:
+
+- `getRegisteredProviderConfig` answers with a stream of Sova's, which the extension wraps in its queue. It wraps a registered stream only when the `api` beside it is the one it picks, so both come from here; the stream itself serves every API.
+- `registerProvider` takes the wrapped stream, told by the extension's mark (`Symbol.for("sova.provider-limits.gated")`) and having no models, and doesn't pass it on. Requests then go through it on both of pi's clients. Sova's stream is inside the queue, so the key and address are settled when a request's turn comes; one that would be refused before that is refused without waiting.
+
+Any other registration of `fireworks` goes to pi, which has it in Sova's place from then on; P56's wraps step aside too.
+
+Canary: `P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both`.
 
 ### T1 scripted-model (test-only)
 

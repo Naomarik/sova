@@ -794,6 +794,17 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     retireWhen: "pi makes its available list when it is asked for, or tells a process that its credentials changed and lets a provider announce a new list",
   },
   {
+    id: "P57",
+    name: "provider-registration-wrap",
+    kind: "monkey-patch",
+    relies:
+      "An extension's registerProvider under a native provider's id deletes that provider, and what is under it (for a built-in id, pi's own list and addresses) comes back, even when the call carries only a stream. The provider-limits extension makes that call for every provider with a request limit, at each session's start and before each turn. installFireworks puts own properties over two methods of the live ModelRuntime, for the id fireworks alone and only while Sova's provider is the one registered: getRegisteredProviderConfig gives the extension a stream of Sova's to wrap, and registerProvider takes the wrapped one, told by the extension's mark and having no models, without passing it on. It relies on the methods being replaceable on the instance, on AgentSession (pi.registerProvider) and ModelRegistry (ctx.modelRegistry) calling them on the runtime at each call, and on the extension wrapping a registered stream whose api is the one registered with it. Any other registration goes to pi, which then has it in Sova's place.",
+    pi: ["ModelRuntime.registerProvider", "ModelRuntime.getRegisteredProviderConfig", "ModelRuntime.getRegisteredNativeProvider", "ModelRegistry.getRegisteredProviderConfig", "ExtensionAPI.registerProvider"],
+    where: [{ file: "server/harness/pi/fireworks.ts", symbol: "installFireworks" }],
+    canary: "P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both",
+    retireWhen: "pi lays a registered stream over a native provider instead of dropping it, or request limits no longer register providers",
+  },
+  {
     id: "T1",
     name: "scripted-model (test-only)",
     kind: "private-write",

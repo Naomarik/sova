@@ -155,7 +155,8 @@ found so far (pi 1.5.2).
   models the server's last check found this process's key can call (`server/fireworks/`, saved in
   `<state root>/fireworks-models.json` under the key's fingerprint), and picks one of two constant addresses at each
   request from the key that request carries. Never register `fireworks` through `registerProvider`: it replaces this
-  one, fixes addresses and drops the user's `models.json` entries.
+  one, fixes addresses and drops the user's `models.json` entries. A request limit does just that for each provider it
+  covers, so the provider takes that one call itself (quirk P57).
 - The user's own `!` commands (shell mode, §chat.shell-mode/running) are `HarnessSession.shell` (`run`, any
   number at once, each with its own stop signal and output limit), pi's in `server/harness/pi/shell.ts` (quirk
   P40; `ownStop` aborts that run's own controller in pi's `_bashAbortControllers`): `executeBash` emits no `user_bash`, so the adapter

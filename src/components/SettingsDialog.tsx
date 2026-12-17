@@ -774,6 +774,12 @@ function ModelsPanel() {
   });
   const shown = createMemo(() => matching().reduce((sum, group) => sum + group.models.length, 0));
   const total = createMemo(() => (models() ?? []).length);
+  /** What a search went through and found: the models without switches count here, as their rows show. */
+  const found = () => shown() + unofferedCount(FIREWORKS_PROVIDER);
+  const searched = () => {
+    const all = fireworksUnoffered(fireworks, [], true);
+    return total() + all.refused.length + all.unanswered.length;
+  };
 
   // A search opens what it found: hiding the matches behind a twisty would answer the query with
   // a count. Without one, groups stay as the user left them — collapsed, so the list is a list.
@@ -984,7 +990,7 @@ function ModelsPanel() {
                     when={tokens().length > 0}
                     fallback={`${total()} ${total() === 1 ? "model" : "models"} with credentials on this machine.`}
                   >
-                    {shown()} of {total()} {total() === 1 ? "model" : "models"} match.
+                    {found()} of {searched()} {searched() === 1 ? "model" : "models"} match.
                   </Show>
                 </p>
                 <Show when={policySaveError()}>

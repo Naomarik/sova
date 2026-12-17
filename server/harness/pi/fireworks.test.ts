@@ -485,10 +485,12 @@ describe("a request limit (the provider-limits extension's own code)", () => {
     const changes: [string, (p: Started) => Promise<unknown>, string | { error: string }][] = [
       ["a new key, checked", async (p) => (save(stub.account("b")), await p.checker.keyChanged(), await p.checker.checkNow()), replyText(FLASH_US, "standard", "b")],
       ["a new key, not checked", async () => save(stub.account("c")), { error: FIREWORKS_NOT_CHECKED }],
-      ["a command key", async () => save("!echo fw-stub-d"), { error: FIREWORKS_NOT_CHECKED }],
+      // In models.json: one in auth.json pi runs itself, at the refresh that follows the change.
+      ["a command key", async () => (modelsJson({ apiKey: "!echo fw-stub-d" }), save(null)), { error: FIREWORKS_NOT_CHECKED }],
       ["no key", async () => save(null), { error: FIREWORKS_NO_KEY }],
     ];
     for (const [what, change, want] of changes) {
+      rmSync(file("models.json"), { force: true });
       save(stub.account("a", { us: true }));
       limit({ fireworks: 1 });
       const p = await start(t);

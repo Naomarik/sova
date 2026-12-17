@@ -65,6 +65,8 @@ export function providerLabel(provider: string): string {
       return "Ollama";
     case "deepseek":
       return "DeepSeek";
+    case "fireworks":
+      return "Fireworks";
     default:
       return provider;
   }

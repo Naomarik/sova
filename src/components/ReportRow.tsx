@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import type { ReportInfo, TmpAttachment } from "../../shared/protocol";
+import { nameOr } from "../lib/model-names";
 import { tildePath } from "../lib/format";
 import { reportChip, reportFrom } from "../lib/report";
 import { home } from "../lib/ui-state";
@@ -8,7 +9,7 @@ import { Chip, Icon } from "./ui";
 
 /** "claude-sonnet-4-6 · high · claude-code" — the model line's parts it actually has. */
 function modelMeta(r: ReportInfo): string {
-  return [r.model, r.effort, r.backend].filter(Boolean).join(" \u00b7 ");
+  return [r.model ? nameOr(r.model) : r.model, r.effort, r.backend].filter(Boolean).join(" \u00b7 ");
 }
 
 /**

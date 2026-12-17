@@ -2,6 +2,7 @@
 import { designModelOrder, designSectionOf, type DesignSection } from "../../shared/design-models";
 import { designEffortOf, designHasEfforts, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
 import { waitingSentence, type ProviderWait } from "../../shared/provider-limits";
+import { fireworksModelName } from "../../shared/fireworks";
 import { providerName } from "./cost-history";
 import { claudeModelName } from "./format";
 
@@ -10,7 +11,7 @@ export type DesignCoordinatorInfo = DesignCoordinatorView;
 
 /** A model's name on the Lookbook's cards, as everywhere in Sova: a Claude model by its catalog name ("Opus 5.5"), any
     other by the name the card holds (its id). */
-export const designModelName = (m: { ref: string; name: string }): string => claudeModelName(m.ref) ?? m.name;
+export const designModelName = (m: { ref: string; name: string }): string => claudeModelName(m.ref) ?? fireworksModelName(m.ref) ?? m.name;
 
 export const coordinatorOf = (view: DesignChatView | null): DesignCoordinatorInfo | null => view?.coordinator ?? null;
 
@@ -353,7 +354,7 @@ function shortCount(n: number): string {
 /** The line under a card's title: model, tokens so far, what it has cost. */
 export function designMeta(d: DesignRecord, liveChars?: number): string {
   const tokens = d.usage?.output || (liveChars ? Math.round(liveChars / 3.6) : 0);
-  const parts = [claudeModelName(d.model) ?? (d.modelName || d.model)];
+  const parts = [claudeModelName(d.model) ?? fireworksModelName(d.model) ?? (d.modelName || d.model)];
   if (tokens) parts.push(`${shortCount(tokens)} tokens`);
   // While a page is written its cost is an estimate; a model with no price shows none, never $0.
   if (d.live?.estimateUsd) parts.push(d.live.estimateUsd < 0.005 ? "under $0.01" : `about ${dollars(d.live.estimateUsd)}`);

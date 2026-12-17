@@ -1,5 +1,6 @@
 import { createEffect, For, type JSX, on, onCleanup, Show } from "solid-js";
 import type { CostModelRow, CostTokens, ProjectCost } from "../../shared/costs";
+import { nameOr } from "../lib/model-names";
 import { getProjectCost } from "../lib/api";
 import { costNotes, emptyLine, KIND_LABEL, moneyWord, modelRows, starterParts, TOKEN_KINDS, topMeta, usd } from "../lib/costs";
 import { projectSessionHref } from "../lib/projects-route";
@@ -197,8 +198,8 @@ function CostBody(props: { cost: ProjectCost; projectId: string }) {
                   <For each={models()}>
                     {(r) => (
                       <tr>
-                        <th scope="row" class={r.name ? undefined : "text-mono"} title={r.name ? r.model : undefined}>
-                          {r.name ?? r.model}
+                        <th scope="row" class={r.name ? undefined : "text-mono"} title={r.name || nameOr(r.model) !== r.model ? r.model : undefined}>
+                          {r.name ?? nameOr(r.model)}
                         </th>
                         <ModelCells row={r} />
                       </tr>

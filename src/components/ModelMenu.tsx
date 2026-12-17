@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onMount, Show, type Ac
 import type { ModelInfo } from "../../shared/protocol";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
 import { loadModels, modelList, toggleFavorite } from "../lib/models";
-import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, pickerModelName, providerKey, providerLabel, type PickerItem, type PickerStep } from "../lib/model-picker";
+import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, pickerModelName, providerKey, providerLabel, soleNames, spokenModel, type PickerItem, type PickerStep } from "../lib/model-picker";
 import { useHostScope } from "../lib/host-scope";
 import { usePaneId } from "../lib/pane-scope";
 import { announce } from "../lib/ui-state";
@@ -102,6 +102,8 @@ export function ModelPicker(props: {
   const flat = createMemo(() => groups().flatMap((g) => g.items));
   const activeItem = () => flat().find((i) => i.key === active());
   const blocked = () => props.control.blocked();
+  /** Fireworks rows by name alone, told apart over every model listed here, so a row reads the same on each step. */
+  const soleName = createMemo(() => soleNames(usable()));
 
   const scrollActive = () =>
     queueMicrotask(() => {
@@ -167,9 +169,9 @@ export function ModelPicker(props: {
     setActive(modelKey(m.ref));
     scrollActive();
     toggleFavorite(m.ref, favorite, undefined, host()).then(
-      () => announce(favorite ? `Added ${m.id} to favorites.` : `Removed ${m.id} from favorites.`),
+      () => announce(favorite ? `Added ${spokenModel(m)} to favorites.` : `Removed ${spokenModel(m)} from favorites.`),
       (error: unknown) => {
-        setStarError({ id: m.id, favorite, message: error instanceof Error ? error.message : String(error) });
+        setStarError({ id: spokenModel(m), favorite, message: error instanceof Error ? error.message : String(error) });
         if (active() === modelKey(m.ref)) scrollActive();
       },
     );
@@ -264,15 +266,16 @@ export function ModelPicker(props: {
         aria-selected={p.item.model.ref === props.control.model() ? "true" : "false"}
         aria-disabled={blocked() ? "true" : undefined}
         data-active={active() === p.item.key ? "" : undefined}
+        title={soleName()(p.item.model.ref) ? p.item.model.ref : undefined}
         onMouseEnter={() => hover(p.item.key)}
         onMouseDown={(e) => e.preventDefault() /* keep focus where it is (input or listbox) */}
         onClick={() => choose(p.item.model.ref)}
       >
         <Icon name="check" small class="model-option-check" />
         {/* A Claude model: its catalog name, then its id (§app.claude-code-provider/model-names); an Antigravity
-            model: agy's own name, then its id. */}
+            model: agy's own name, then its id; a Fireworks model: its name alone (§app.fireworks-provider/names). */}
         <span class="model-option-id">
-          <Show when={pickerModelName(p.item.model)} fallback={p.item.model.id}>
+          <Show when={pickerModelName(p.item.model)} fallback={soleName()(p.item.model.ref) ?? p.item.model.id}>
             {(name) => (
               <>
                 <span class="model-option-name">{name()}</span> <span class="model-option-subid">{p.item.model.id}</span>
@@ -295,7 +298,7 @@ export function ModelPicker(props: {
         class="button button-icon button-ghost model-option-star"
         tabindex="-1"
         aria-pressed={p.item.model.favorite ? "true" : "false"}
-        aria-label={`Favorite ${p.item.model.ref}`}
+        aria-label={`Favorite ${soleName()(p.item.model.ref) ?? p.item.model.ref}`}
         title={`${p.item.model.favorite ? "Remove from" : "Add to"} favorites (Ctrl+F)`}
         onMouseEnter={() => hover(p.item.key)}
         onMouseDown={(e) => e.preventDefault() /* same: never take focus from the menu */}

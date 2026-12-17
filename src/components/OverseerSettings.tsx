@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
 import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuickAction } from "../../shared/protocol";
+import { likeNames, listName, nameOr, providerWord, refLabel } from "../lib/model-names";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
@@ -183,6 +184,7 @@ export function OverseerSettingsSection() {
     for (const m of list) byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m.ref]);
     return [...byProvider.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   });
+  const like = createMemo(() => likeNames(groups().flatMap(([, refs]) => refs)));
   const listed = (ref: string | null) => !ref || groups().some(([, refs]) => refs.includes(ref));
   const levels = () => thinkingLevelsFor(d()?.settings.model);
 
@@ -303,16 +305,16 @@ export function OverseerSettingsSection() {
                     </option>
                     <Show when={!listed(cur().settings.model)}>
                       <option value={cur().settings.model!} selected>
-                        {cur().settings.model} (not available)
+                        {refLabel(cur().settings.model!)} (not available)
                       </option>
                     </Show>
                     <For each={groups()}>
                       {([provider, refs]) => (
-                        <optgroup label={provider}>
+                        <optgroup label={providerWord(provider)}>
                           <For each={refs}>
                             {(ref) => (
-                              <option value={ref} selected={ref === cur().settings.model}>
-                                {ref}
+                              <option value={ref} selected={ref === cur().settings.model} title={ref}>
+                                {listName(ref, like()) ?? ref}
                               </option>
                             )}
                           </For>
@@ -547,7 +549,7 @@ export function OverseerSettingsSection() {
                       fallback={
                         <p class="field-hint">
                           <Show when={backends.error} fallback="Loading the backends…">
-                            Couldn't load the backends. Saved: <code>{cur().settings.explorer.backend}</code> · <code>{cur().settings.explorer.model}</code> ·{" "}
+                            Couldn't load the backends. Saved: <code>{cur().settings.explorer.backend}</code> · <code>{nameOr(cur().settings.explorer.model)}</code> ·{" "}
                             {cur().settings.explorer.effort}.
                           </Show>
                         </p>

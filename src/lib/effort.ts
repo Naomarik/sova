@@ -1,5 +1,6 @@
 import { THINKING_LEVELS, type ThinkingLevel } from "../../shared/profiles";
 import { modelLabel, modelProvider } from "./format";
+import { providerWord } from "./model-names";
 import { RING_ARC } from "./waiting";
 
 /**
@@ -42,5 +43,5 @@ export function effortMark(level: string | null | undefined): EffortMark {
  */
 export function modelSummaryLine(ref: string | null | undefined, level: string | null | undefined): string | null {
   if (!ref) return null;
-  return [modelLabel(ref) ?? ref, modelProvider(ref) || null, level || null].filter(Boolean).join(" · ");
+  return [modelLabel(ref) ?? ref, providerWord(modelProvider(ref)) || null, level || null].filter(Boolean).join(" · ");
 }

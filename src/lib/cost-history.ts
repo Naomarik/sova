@@ -260,6 +260,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   "ollama-cloud": "Ollama Cloud",
   ollama: "Ollama",
   deepseek: "DeepSeek",
+  fireworks: "Fireworks",
   google: "Google",
   openrouter: "OpenRouter",
   jev: "Jev",

@@ -112,7 +112,7 @@ import type {
 } from "../../shared/protocol";
 import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
 import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
-import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
+import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type FireworksCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
 import { withLabels } from "./labels-ask";
 import type { ShellDraftMode } from "./draft-save";
@@ -426,6 +426,9 @@ export const putModelPolicy = (policy: ModelPolicy) =>
 /** How many of each provider's requests may run at once on this device (§app.provider-limits/setting). */
 /** Ollama Cloud's model list check (§app.model-levels/settings-line): its status, and Check now (answers once done). */
 export const getModelCheck = () => request<ModelCheckStatus>("/api/settings/models/check");
+export const getFireworksCheck = () => request<FireworksCheckStatus>("/api/settings/models/check/fireworks");
+/** Answers once the check has finished; 409 when checks are off here or no key that can be checked is in use. */
+export const runFireworksCheck = () => request<FireworksCheckStatus>("/api/settings/models/check/fireworks", { method: "POST" });
 export const runModelCheck = () => request<ModelCheckStatus>("/api/settings/models/check", { method: "POST" });
 export const getProviderLimits = () => request<ProviderLimitsInfo>("/api/settings/provider-limits");
 export const putProviderLimits = (limits: ProviderLimits) =>

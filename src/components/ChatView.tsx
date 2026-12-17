@@ -1,3 +1,5 @@
+import { fireworksModelName } from "../../shared/fireworks";
+import { providerWord } from "../lib/model-names";
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
@@ -2192,7 +2194,7 @@ export function ChatView(props: {
   }
 
   // ---- Model switching ------------------------------------------------
-  const idOf = (ref: string) => ref.slice(ref.indexOf("/") + 1);
+  const idOf = (ref: string) => fireworksModelName(ref) ?? ref.slice(ref.indexOf("/") + 1);
   /** Server messages are free text; map the known ones to the spec's copy. */
   const switchErrorBody = (message: string, code?: string) => {
     // Refusal codes reuse the composer's reason copy for the same state.
@@ -2792,7 +2794,7 @@ export function ChatView(props: {
                           body
                         ) : (
                           <>
-                            {body.noCredentials} has no credentials set up. Log in with <code>pi</code> in a terminal, then try
+                            {providerWord(body.noCredentials)} has no credentials set up. Log in with <code>pi</code> in a terminal, then try
                             again.
                           </>
                         );

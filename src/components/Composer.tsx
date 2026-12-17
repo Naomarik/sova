@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack, type JSX } from "solid-js";
+import { nameOr } from "../lib/model-names";
 import { releaseControl } from "../lib/release-control";
 import type { ChatClaudeLogin, SlashCommand, UploadResult } from "../../shared/protocol";
 import { avatarLogins, composerLogin } from "../lib/claude-login";
@@ -1534,7 +1535,7 @@ export function Composer(props: {
               aria-controls={paneId("composer-flyout")}
               aria-expanded={indicatorOpen() ? "true" : "false"}
               aria-disabled={disabled() ? "true" : undefined}
-              aria-label={`${modelRef() ?? "No model yet"}${levelShown() ? `, thinking ${levelShown()}` : ""} — Change Model & Thinking`}
+              aria-label={`${modelRef() ? nameOr(modelRef()!) : "No model yet"}${levelShown() ? `, thinking ${levelShown()}` : ""} — Change Model & Thinking`}
               title={withKey(`${modelRef() ?? "Choose model"}${levelShown() ? ` · thinking ${levelShown()}` : ""} · Change model & thinking`, "model.picker")}
               onPointerDown={() => (openAtPress = indicatorOpen())}
               onClick={(e) => toggleIndicator(e.detail > 0)}

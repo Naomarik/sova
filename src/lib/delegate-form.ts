@@ -8,6 +8,7 @@ import type {
   WorkerChoice,
 } from "../../shared/protocol";
 import { canonicalClaudeId, claudeModel, claudeModelName } from "./format";
+import { nameOr, refLabels } from "./model-names";
 
 /**
  * Worker-row form rules (first Delegate's, now Settings → Profiles' and others'). Pure, so the
@@ -124,18 +125,22 @@ export interface SelectOption {
  */
 export function modelSelectOptions(options: DelegateOptions | undefined, choice: DraftChoice): SelectOption[] {
   const models = backendModels(options, choice.backend);
+  const claude = choice.backend === "claude-code";
+  const word = refLabels([...(models ?? []).map((m) => m.id), ...(choice.model ? [choice.model] : [])]);
+  /** The stored pick's words when the list hasn't got it. */
+  const kept = (claude && claudeModelName(choice.model)) || (claude ? choice.model : word(choice.model));
   const listed: SelectOption[] = (models ?? []).map((m) => {
     // A Claude model by its catalog name, its id in the title (§app.claude-code-provider/model-names);
-    // a pi model by its id, which is what gets spawned.
-    const claude = choice.backend === "claude-code";
-    return { value: m.id, label: `${claude ? m.name : m.id}${m.denied ? " — off for subagents" : ""}`, ...(claude ? { title: m.id } : {}) };
+    // a pi model by its id, which is what gets spawned, and a Fireworks one by its name (§app.fireworks-provider/names).
+    const name = claude ? m.name : word(m.id);
+    return { value: m.id, label: `${name}${m.denied ? " — off for subagents" : ""}`, ...(name !== m.id ? { title: m.id } : {}) };
   });
   if (choice.model && !listed.some((o) => o.value === choice.model))
     if (models && findListedModel(models, choice.backend, choice.model)) {
       const listedAs = findListedModel(models, choice.backend, choice.model)!;
-      listed.unshift({ value: choice.model, label: choice.backend === "claude-code" ? listedAs.name : choice.model, title: choice.model });
+      listed.unshift({ value: choice.model, label: claude ? listedAs.name : word(choice.model), title: choice.model });
     }
-    else listed.unshift({ value: choice.model, label: `${(choice.backend === "claude-code" && claudeModelName(choice.model)) || choice.model} — ${models === null || sessionScoped(options, choice) || unlistedClaudeAlias(choice) ? "not verified" : "not offered"}`, ...((choice.backend === "claude-code" && claudeModelName(choice.model)) ? { title: choice.model } : {}) });
+    else listed.unshift({ value: choice.model, label: `${kept} — ${models === null || sessionScoped(options, choice) || unlistedClaudeAlias(choice) ? "not verified" : "not offered"}`, ...(kept !== choice.model ? { title: choice.model } : {}) });
   return listed;
 }
 
@@ -181,8 +186,8 @@ export function slotIssue(
     return { tone: "muted", text: `Not verified: ${choice.model.slice(0, choice.model.indexOf("/"))} models exist only in sessions started with that provider on.` };
   if (!model && unlistedClaudeAlias(choice))
     return { tone: "muted", text: `Not verified: ${choice.model} is not in Sova's Claude catalog. It will still be used.` };
-  if (!model) return { tone: "error", text: `${label} doesn't offer ${choice.model}.` };
-  if (!model.efforts.includes(choice.effort)) return { tone: "error", text: `${choice.model} doesn't take ${choice.effort} effort.` };
+  if (!model) return { tone: "error", text: `${label} doesn't offer ${nameOr(choice.model)}.` };
+  if (!model.efforts.includes(choice.effort)) return { tone: "error", text: `${nameOr(choice.model)} doesn't take ${choice.effort} effort.` };
   if (model.denied) return { tone: "warn", text: hasFallback ? `${model.denied}. ${owner} uses the fallback, or ${otherwise}.` : `${model.denied}.` };
   return null;
 }

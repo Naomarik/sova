@@ -1,6 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { designDirectionLine } from "../../shared/design";
 import type { LookbookHistoryRow } from "../../shared/lookbook-words";
+import { nameOr } from "../lib/model-names";
 import { versionLabel } from "../lib/design-frame";
 import { historyLine, picturesSentLines, promptChanges } from "../lib/lookbook-history";
 import { Stamp } from "./MessageRows";
@@ -43,7 +44,7 @@ export function LookbookHistoryItem(props: { row: LookbookHistoryRow }) {
           </Show>
           <Show when={item().designs?.length}>
             <ul class="lookbook-item-designs">
-              <For each={item().designs}>{(d) => <li>{`${d.label} · ${designDirectionLine(d)} · ${d.model}${d.noPictures ? " · reads no pictures, got descriptions" : ""}`}</li>}</For>
+              <For each={item().designs}>{(d) => <li>{`${d.label} · ${designDirectionLine(d)} · ${nameOr(d.model)}${d.noPictures ? " · reads no pictures, got descriptions" : ""}`}</li>}</For>
             </ul>
           </Show>
           <For each={sentPictures()}>{(line) => <p class="text-caption text-muted">{line}</p>}</For>

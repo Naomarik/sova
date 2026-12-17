@@ -443,6 +443,18 @@ fi
 if $app_entry; then row launcher 'sova command and app shortcut' "$(tilde "$launcher")"; else row launcher 'sova command' "$(tilde "$launcher")"; fi
 ! $extensions || row extensions 'pi extension links' "$(tilde "$agent/extensions")"
 [ "$service" != yes ] || row service 'Starts at login' "$service_kind"
+# Claude Code, from Anthropic's own installer, when none is here: on the list at a terminal, else only on --claude.
+claude_here() { has claude || [ -x "$HOME/.local/bin/claude" ]; }
+want_claude=false
+if ! $as_today && ! claude_here; then
+	case "$claude" in
+		yes) want_claude=true ;;
+		ask)
+			if $interactive || $yes_mode; then want_claude=true
+			else note "Claude Code isn't installed: run this again with --claude, or see https://claude.com/claude-code"; fi ;;
+	esac
+fi
+! $want_claude || row claude 'Claude Code' 'From Anthropic'
 
 if $interactive && ! $yes_mode; then
 	{
@@ -589,6 +601,7 @@ if $rebuild; then
 
 	step "cloning $repo at $ref" "Downloading Sova"
 	clone() {
+		export GIT_TERMINAL_PROMPT=0      # no keyboard here: a source that wants a login fails instead of waiting
 		git clone --quiet --depth 1 --branch "$ref" "$repo" "$staging/sova" 2>/dev/null ||
 			git clone --quiet "$repo" "$staging/sova"
 	}
@@ -652,6 +665,24 @@ else
 fi
 commit=$(git -C "$dir" rev-parse --short HEAD)
 promoted=true
+
+# Its installer is downloaded to a file and run with no keyboard; a failure is a line at the end, never the install's.
+get_claude() {
+	local f rc=0
+	f=$(mktemp "${TMPDIR:-/tmp}/claude-install.XXXXXX") || return 1
+	curl -fsSL --retry 2 -o "$f" https://claude.ai/install.sh && bash "$f" </dev/null || rc=1
+	rm -f "$f"
+	return "$rc"
+}
+if $want_claude; then
+	item claude now
+	step "installing Claude Code (https://claude.ai/install.sh)" "Installing Claude Code"
+	run_step get_claude
+	if [ "$step_rc" = 0 ] && claude_here; then item claude done; else
+		item claude failed
+		note "Claude Code didn't install. Anthropic's installer can be run by hand: curl -fsSL https://claude.ai/install.sh | bash"
+	fi
+fi
 
 # write_file <path> <mode>: stdin becomes <path>, only when it differs, so an unchanged file and
 # its directory are not touched at all. Sets `wrote`.
@@ -1277,7 +1308,7 @@ fi
 say "runtime: Bun $("$dir/.bun/bin/bun" --version 2>/dev/null || echo '?') in $dir/.bun (sova --node runs it on Node instead)"
 if $extensions; then
 	say "pi extensions: linked from $dir/pi-config/extensions into $agent/extensions${skipped:+ (skipped:$skipped)}"
-	command -v claude >/dev/null 2>&1 ||
+	claude_here ||
 		say "Claude Code's models need the claude CLI on PATH, logged in: https://claude.com/claude-code"
 fi
 if [ -n "$service_note" ]; then

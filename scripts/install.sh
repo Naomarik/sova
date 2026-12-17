@@ -455,6 +455,13 @@ if ! $as_today && ! claude_here; then
 	esac
 fi
 ! $want_claude || row claude 'Claude Code' 'From Anthropic'
+# Start it and wait until it answers, then open it: at a terminal or with --yes; never in an upgrade, which
+# restarts only its service and waits for the answer itself.
+if $as_today; then start=no open=no; fi
+[ "$start" != ask ] || { start=no; ! $interactive && ! $yes_mode || start=yes; }
+[ "$open" != ask ] || { open=no; ! $interactive && ! $yes_mode || open=yes; }
+[ "$start" = yes ] || open=no
+[ "$start" != yes ] || row start 'Local server' "Port $port"
 
 if $interactive && ! $yes_mode; then
 	{
@@ -1144,13 +1151,13 @@ fi
 
 # ---- the login service ----
 
-service_note=
+service_note= service_runs=false
+port_busy() {          # something accepts on the port: curl's 7 is "couldn't connect"
+	local rc=0
+	curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" </dev/null 2>/dev/null || rc=$?
+	[ "$rc" -ne 7 ]
+}
 if [ "$service" = yes ]; then
-	port_busy() {          # something accepts on the port: curl's 7 is "couldn't connect"
-		local rc=0
-		curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/" </dev/null 2>/dev/null || rc=$?
-		[ "$rc" -ne 7 ]
-	}
 
 	if [ "$service_kind" = launchd ]; then
 		xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
@@ -1203,18 +1210,18 @@ PLIST
 				launchctl bootout "$domain/$label" 2>/dev/null || true
 				for i in 1 2 3 4 5 6 7 8 9 10; do loaded || break; sleep 1; done
 				bootstrap
-				service_note="updated and reloaded the launchd agent $label"
+				service_note="updated and reloaded the launchd agent $label"; service_runs=true
 			elif $rebuild; then
 				launchctl kickstart -k "$domain/$label"
-				service_note="restarted the launchd agent $label on the new build"
+				service_note="restarted the launchd agent $label on the new build"; service_runs=true
 			else
-				service_note="the launchd agent $label is unchanged and running"
+				service_note="the launchd agent $label is unchanged and running"; service_runs=true
 			fi
 		elif port_busy; then
 			service_note="installed the launchd agent $label but did not start it: something already listens on port $port (a sova started by hand?). Stop it, then: launchctl bootstrap $domain '$service_file'"
 		else
 			bootstrap
-			service_note="started the launchd agent $label (logs: ~/Library/Logs/sova.log)"
+			service_note="started the launchd agent $label (logs: ~/Library/Logs/sova.log)"; service_runs=true
 		fi
 	else
 		sd() {       # systemd's quoting: backslash and double quote escaped, % and $ doubled
@@ -1253,15 +1260,15 @@ UNIT
 			if systemctl --user is-active --quiet sova.service; then
 				if $wrote || $rebuild; then
 					systemctl --user restart sova.service
-					service_note="restarted sova.service"
+					service_note="restarted sova.service"; service_runs=true
 				else
-					service_note="sova.service is unchanged and running"
+					service_note="sova.service is unchanged and running"; service_runs=true
 				fi
 			elif port_busy; then
 				service_note="installed sova.service but did not start it: something already listens on port $port (a sova started by hand?). Stop it, then: systemctl --user start sova.service"
 			else
 				systemctl --user start sova.service
-				service_note="started sova.service (logs: journalctl --user -u sova.service; it stops at logout unless lingering is on: loginctl enable-linger)"
+				service_note="started sova.service (logs: journalctl --user -u sova.service; it stops at logout unless lingering is on: loginctl enable-linger)"; service_runs=true
 			fi
 		fi
 	fi
@@ -1290,6 +1297,47 @@ if [ "$entry_kind" = bundle ] && [ -n "$app_browser" ] && [ -f "$dir/scripts/mac
 	esac
 fi
 
+# ---- start, wait until this commit answers, open ----
+
+health_head() { curl -fsS -m 2 "http://127.0.0.1:$port/api/health" 2>/dev/null </dev/null | sed -n 's/.*"head":"\([0-9a-f]*\)".*/\1/p'; }
+running=false
+if [ "$start" = yes ]; then
+	item start now
+	step "" "Starting Sova"
+	full=$(git -C "$dir" rev-parse HEAD)
+	server_log=$agent/sova/app-server.log
+	[ "$service_kind" != systemd ] || ! $service_runs || server_log="journalctl --user -u sova.service"
+	[ "$service_kind" != launchd ] || ! $service_runs || server_log=~/Library/Logs/sova.log
+	busy=false
+	if ! $service_runs && port_busy; then
+		busy=true
+		[ "$(health_head)" = "$full" ] ||
+			note "Something already answers on port $port (a Sova started earlier?): stop it, then start this one with: $launcher"
+	elif ! $service_runs; then
+		# The launcher's own way to start in the background, in a process group of its own: no Ctrl-C here reaches it.
+		mkdir -p "$agent/sova"
+		set -m
+		PATH=$PATH:$service_path nohup "$launcher" >"$agent/sova/app-server.log" 2>&1 </dev/null &
+		set +m
+	fi
+	until=$((SECONDS + 30))
+	while [ "$SECONDS" -lt "$until" ]; do
+		[ "$(health_head)" != "$full" ] || { running=true; break; }
+		! $busy || break
+		tick
+		sleep 0.5
+	done
+	if $running; then item start done; elif ! $busy; then
+		item start failed
+		die "Sova is installed, but it didn't answer on port $port within 30 seconds; see $server_log"
+	fi
+fi
+open_app() { "$launcher" app >/dev/null 2>&1; }
+if $running && [ "$open" = yes ] && { [ "$os" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
+	run_step open_app
+	[ "$step_rc" = 0 ] || note "Couldn't open a window: run sova open."
+fi
+
 say ""
 if $rebuild; then
 	say "installed $ref ($commit) in $dir"
@@ -1314,10 +1362,12 @@ fi
 if [ -n "$service_note" ]; then
 	say "service: $service_note"
 else
-	case ":$PATH:" in
-		*:"$bindir":*) say "run: sova" ;;
-		*) say "$bindir is not on your PATH; run: $launcher" ;;
-	esac
+	if ! $running; then
+		case ":$PATH:" in
+			*:"$bindir":*) say "run: sova" ;;
+			*) say "$bindir is not on your PATH; run: $launcher" ;;
+		esac
+	fi
 	[ "$service_kind" = none ] || say "to run it as a login service instead, run this again with --service"
 fi
 say ""
@@ -1330,9 +1380,10 @@ say "setting HOST=0.0.0.0."
 say ""
 say "It reads the agent directory the pi TUI does: $agent"
 say "Sessions already on the machine are listed and readable straight away. To chat from the page"
-say "with a pi provider you need its credentials in auth.json there — run 'pi' and '/login' once"
-say "if you have not. A session open in a TUI is shown live and read-only."
+say "you need an AI account that works: add one in Settings → Accounts (the page leads you there)."
+say "A session open in a TUI is shown live and read-only."
 [ -z "$notes" ] || printf '\n%s' "$notes"
+! $running || printf '\nSova is running: http://127.0.0.1:%s\n' "$port"
 }
 
 main "$@"

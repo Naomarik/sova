@@ -182,6 +182,7 @@ import { HostSendNotice } from "./HostStateNotices";
 import { ConnectAccountCard } from "./ConnectAccountCard";
 import { openSettings } from "../lib/settings-nav";
 import { accountBlock, followAccountSetup, SEND_BLOCK_WORDS } from "../lib/account-setup";
+import { modelPickBlock, type SendHold } from "../lib/model-panel";
 import { OverseerMemoryMenu, projectOverseerMemory } from "./OverseerMemoryMenu";
 import { type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
 import { ArchivedBar, ARCHIVED_WORDS } from "./ArchivedBar";
@@ -2052,7 +2053,7 @@ export function ChatView(props: {
   };
   /** The chat has a conversation: a message or reply on screen, or one under way. */
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
-  const blocked = (): ComposerReason | null => {
+  const blocked = (): SendHold | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
     // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
     if (archivedPane()) return { icon: "archive", text: ARCHIVED_WORDS };
@@ -2077,11 +2078,11 @@ export function ChatView(props: {
     if (compacting() || pending().compact > 0) return { icon: "clock", text: COMPACTING_REASON };
     // A chat on Antigravity while its switch is off (this computer's chats only): it stays readable, and says how
     // to send again. The model picker stays open for it (modelControl), since another model is one way on.
-    if (antigravityOff()) return { icon: "attention", text: started() ? ANTIGRAVITY_SWITCHED_OFF_KEPT : ANTIGRAVITY_SWITCHED_OFF };
+    if (antigravityOff()) return { icon: "attention", text: started() ? ANTIGRAVITY_SWITCHED_OFF_KEPT : ANTIGRAVITY_SWITCHED_OFF, kind: "antigravity-off" };
     // Nothing here can answer (lib/account-setup): said before the message is spent, and the text stays in the box.
     const account = unanswerable();
-    if (account === "no-account") return { icon: "attention", text: SEND_BLOCK_WORDS[account] };
-    if (account) return { icon: "attention", text: SEND_BLOCK_WORDS[account], action: { label: "Open Accounts", run: () => openSettings("accounts", null, { account: "claude" }) } };
+    if (account === "no-account") return { icon: "attention", text: SEND_BLOCK_WORDS[account], kind: account };
+    if (account) return { icon: "attention", text: SEND_BLOCK_WORDS[account], kind: account, action: { label: "Open Accounts", run: () => openSettings("accounts", null, { account: "claude" }) } };
     return null;
   };
 
@@ -2295,8 +2296,7 @@ export function ChatView(props: {
       // An Antigravity chat with messages keeps its model (shared/antigravity.ts): a switch would need a replay.
       if (modelLocked(model(), started())) return { title: ANTIGRAVITY_SWITCH_REASON };
       if (live.running) return { title: "Model changes wait until this turn finishes.", body: "Stop or wait, then pick one." };
-      const reason = blocked();
-      return reason && !pendingModel() && reason.text !== ANTIGRAVITY_SWITCHED_OFF && reason.text !== ANTIGRAVITY_SWITCHED_OFF_KEPT && reason.text !== SEND_BLOCK_WORDS[unanswerable() ?? "no-account"] ? { title: reason.text } : null;
+      return modelPickBlock(blocked(), !!pendingModel());
     },
     choose: chooseModel,
     offers: (ref) => canSwitchModel(model(), ref, started()),

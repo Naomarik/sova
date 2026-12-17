@@ -223,6 +223,15 @@
     ],
     "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
   },
+  "§design.copy-deck/mode-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "efd25766893204adfb24de297054e35ca8f7305054b1c1d029f96614eb4da180",
+    "wordsSha256": "a492f5c7e72089da6b5972655d8b739203bf4fba575427e8e8cfe5e8d0bdb84d",
+    "files": [],
+    "note": "Read and compared at f1b62996c. Compared the changed rows with the strings in ModeMenu.tsx, mode-menu.ts and profile-switch.ts. Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-switch.test.ts (16). Unchanged rows were not compared."
+  },
   "§design.copy-deck/new-session-dialog": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -238,6 +247,46 @@
       }
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: Create Session's title in NewSessionDialog.tsx. Master's scratch and extension-tab wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: New Session's hover text."
+  },
+  "§design.copy-deck/profiles": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "5dd02e606e875561bc7692bcc9b6d14230b650e24daee729e468100d0d62443d",
+    "wordsSha256": "685c47db53edbfb15511075e9e2c6332e37826c6ccc7223cec5f25c3ab79dc3c",
+    "files": [
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042",
+        "oid": "8a6b15a31bc2829ca45b79542799fc7ec527ca7c"
+      },
+      {
+        "path": "src/components/ProfilePicker.tsx",
+        "state": "present",
+        "sha256": "b2a6a60ca86b07fef61e8447bb5627669717594be908e50c157d86cf5778449b",
+        "oid": "ef054f09dadebc4fb5539a8848cc2619f9b991b6"
+      },
+      {
+        "path": "src/components/ProfileSwitchLine.tsx",
+        "state": "present",
+        "sha256": "06276ea9976a86a8d79b56e3f6623662085e9a89beebafb2aabc1697a1678d36",
+        "oid": "db4e646bd95455c2d573744fc18aaf521e7545b0"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1",
+        "oid": "d971630f122678a5bebc52b46d84382fbc0f6254"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c",
+        "oid": "96fff27495fe91e844e65ed8bb8f38b2914e8e34"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Compared the changed rows (update button, edited built-in, new chat line) with the strings in ModeMenu.tsx, profiles-settings.ts and profile-switch.ts. Run by me at f1b62996c, passing: profiles-settings.test.ts (18), profile-switch.test.ts (16). Unchanged rows were not compared."
   },
   "§design.copy-deck/project-setup": {
     "by": "the user (Land)",

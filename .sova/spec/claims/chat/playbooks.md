@@ -690,6 +690,11 @@ changed since it was drawn is refused and drawn again.
   chat) is refused before anything changes. Start never changes the chat's model or effort.
   When the send itself is refused (the model has no sign-in), the mode the playbook switched to
   is put back; a chat that followed the default mode then keeps that mode pinned.
+- **The modes of a new chat it starts.** A new chat made for a run starts on this computer's default
+  profile like any new chat, its modes held also when its model can't be used
+  (§chat.profiles/default). One made with the playbook's own powers takes none of that profile's
+  modes: it starts in this computer's starting modes (§chat.mode-menu/starting-modes). Either way, the
+  mode and minor modes the playbook names win.
 - **What Start writes.** In the run's folder, in the conducting chat's shared folder: the plan,
   with each team's goal and your note for the team, and each required member's brief, notes page,
   your note for it, its whole model list and its "only these" mark; your choices fill the goals'

@@ -164,6 +164,81 @@
     ],
     "note": "Compress switch removed from Chats group (ChatStorageSetting.tsx); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
   },
+  "§app.settings-dialog/profile-editor": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "33b9f03f4c942fa3a753c5a1a0cc3e39b3ea9ebac4152c1c1534bfe7e03f076c",
+    "wordsSha256": "6fff4ade10246eb6f4f742f3401d242d9b9621ef5014fb9beef8cf8d4004ddbb",
+    "files": [
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/profiles-store.ts",
+        "state": "present",
+        "sha256": "c673fcc91302c93bc5c97692ff916abde2c10dc2802ae99f68518f997899cf67"
+      },
+      {
+        "path": "server/session-profile-routes.ts",
+        "state": "present",
+        "sha256": "6d563cb441d17a625687a7bc6f8b26a9e86c6db26ce6bdec37194ee9d7d3860c"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+      },
+      {
+        "path": "src/components/SubagentProfilesSettings.css",
+        "state": "present",
+        "sha256": "e199cd4a87105e80b72ca14470010421797f5acea91b9c6568524128d97a8dc4"
+      },
+      {
+        "path": "src/components/SubagentProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+      },
+      {
+        "path": "src/lib/profiles-draft.ts",
+        "state": "present",
+        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+      },
+      {
+        "path": "src/lib/profiles-settings.test.ts",
+        "state": "present",
+        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.ts",
+        "state": "present",
+        "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Compared only the edited built-in's line (yoursFromBuiltinLine) and the Reset to Defaults button. Run by me at f1b62996c, passing: profiles-settings.test.ts (18). Reset in Settings, then Save Changes: by the team in a browser on 4c59b0096. The rest was not checked again."
+  },
   "§app.settings-dialog/save-bar": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",

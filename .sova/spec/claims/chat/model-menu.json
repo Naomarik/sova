@@ -93,7 +93,9 @@
       "server/test-wait.ts",
       "server/web-defaults.ts",
       "server/default-start.ts",
-      "server/harness/pi/session-golden.test.ts"
+      "server/harness/pi/session-golden.test.ts",
+      "server/default-profile.ts",
+      "server/default-profile-modes.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

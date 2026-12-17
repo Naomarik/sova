@@ -243,7 +243,8 @@ It never auto-dismisses, because it's the only record of the failure.
 A new chat starts on the model and thinking level of this computer's default profile
 (§chat.profiles/default). Where that profile sets none (Off, or a profile with no This chat row), it
 starts on the saved new-session model and level (`defaults.json` in Sova's state directory, kept
-written when a default is chosen; a model since turned off in Settings → Models is skipped), as a new
+written when a default is chosen, and cleared of what the old default saved there,
+§chat.profiles/default; a model since turned off in Settings → Models is skipped), as a new
 session starts when no profile sets one. **A pick in the composer never becomes a default**: an
 explicit pick in a brand-new session's composer becomes that session's own, like any other, even
 while its branch has no message from the user yet. After the first message, as before, a pick is

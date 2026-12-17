@@ -1,4 +1,159 @@
 {
+  "§app.project-overseer/coding-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "cc9167d0c95604d06224b3059452ad455aed41961fa9fe1df5d5922ba3dd26ab",
+    "wordsSha256": "eefa8f1ec3005b4ee2ac421ca9289ff33874f142aefeb0694f285aee103d1cf4",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+      },
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/coding-default-profile.ts",
+        "state": "present",
+        "sha256": "64c50614ec67a74f57d7e0324616d489c7a90bae0be084cc08660310ea11f7da"
+      },
+      {
+        "path": "server/coding-mode-default.test.ts",
+        "state": "present",
+        "sha256": "968505d6d436c8d7c41073070950c6bb139d82b41772e3140a7398f14f2afec5"
+      },
+      {
+        "path": "server/default-profile-accounts.test.ts",
+        "state": "present",
+        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+      },
+      {
+        "path": "server/mode-state.ts",
+        "state": "present",
+        "sha256": "ae9270220a1d0d42ef2aff53cca76877a8934c56b4bb675dd987a23b1ff0df93"
+      },
+      {
+        "path": "server/overseer-org-tools.test.ts",
+        "state": "present",
+        "sha256": "964dbf44d96d4b6ec1080e3c7f0a8ddecf0848e65925aa4aab125d7a006237be"
+      },
+      {
+        "path": "server/overseer-org-tools.ts",
+        "state": "present",
+        "sha256": "9d3d2232ccf68655591c3f166362fe0ad964c68271e5b5d0de04b800c3c89387"
+      },
+      {
+        "path": "server/overseer-org-view.ts",
+        "state": "present",
+        "sha256": "50e5436f1e519b8024211728b476eaf189e936eafcc5959e0d029d2d91c6a3da"
+      },
+      {
+        "path": "server/overseer-prompt.md",
+        "state": "present",
+        "sha256": "674ec14c00387c1f35eb47bfa669467e23767cd25dfc39827f67654c8c202826"
+      },
+      {
+        "path": "server/overseer-runtime.test.ts",
+        "state": "present",
+        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+      },
+      {
+        "path": "server/project-coding-mode.test.ts",
+        "state": "present",
+        "sha256": "a1286d38c6b4c0094b136c80798053f1e1583d45385aa629230e6e7c08842d20"
+      },
+      {
+        "path": "server/project-coding-mode.ts",
+        "state": "present",
+        "sha256": "b790420173c80a742e0daedd41feb7c849d40172fffd2ce82fec9aba52c849f5"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+      },
+      {
+        "path": "server/project-overseer-prompt.md",
+        "state": "present",
+        "sha256": "fccb2bb91ade77a04e00348e9ee2a93f70872ec91edba2b9879c3fce1d2e9b00"
+      },
+      {
+        "path": "server/project-overseer-routes.ts",
+        "state": "present",
+        "sha256": "0c72b859a04fe44b22b58f97e83457a5723d4214c94ac62bc2791d6fd3a50de1"
+      },
+      {
+        "path": "server/project-overseer-store.ts",
+        "state": "present",
+        "sha256": "ce4725de5233ecb4c68a754186d3ee0ff56f52c761812a3c10fbcc88127c09ae"
+      },
+      {
+        "path": "server/project-overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "a43b32abeb431a150bdca51db34b7c50f0b8e564b59d582b665ec8a1cfd40ddc"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+      },
+      {
+        "path": "server/project-overseer.test.ts",
+        "state": "present",
+        "sha256": "18c2112e743f398a56f902db2227b764b5d68065bb83eb7c3d019376b0093d10"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "shared/project-overseer-coding-line.test.ts",
+        "state": "present",
+        "sha256": "8b3b5cac51dc9d3783d4ff435b7428682a83fe21c2e68a2efa58b61a23c3c9ae"
+      },
+      {
+        "path": "shared/project-overseer.ts",
+        "state": "present",
+        "sha256": "55f0b498083be4dd2b2ab7673867307c390de96d46376d432e92fff12b4c8030"
+      },
+      {
+        "path": "src/components/ProjectOverseerPanel.tsx",
+        "state": "present",
+        "sha256": "65e1c6b534e632fffd93a956471c1108bcb822c35cf7168e0fac28cabdeced5c"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+      },
+      {
+        "path": "src/lib/coding-worktrees.test.ts",
+        "state": "present",
+        "sha256": "3574dcb8e9529413e32917bca5a701e7f4a1ee17cfad40da490849a9f0e34c9e"
+      },
+      {
+        "path": "src/lib/coding-worktrees.ts",
+        "state": "present",
+        "sha256": "0e3586bd340f6a4f03976bca543fcbbdfdd190e35762b591d84e06d8798ff3a2"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read hostDefaultMode and withProfileModes; the modes do not depend on the default's model. Run by me at f1b62996c, passing: coding-mode-default.test.ts (1, every way the default's modes are saved), project-coding-mode.test.ts (11). By the team in a browser on cc9d1389d: the project starts. Refusals, sova_send and the alignment rules were not checked again. Not verified: macOS, real logins, linked computers."
+  },
   "§app.project-overseer/new-coding-session": {
     "by": "the user (Land)",
     "at": "2026-12-16T13:07:46.999Z",

@@ -1,0 +1,637 @@
+{
+  "§chat.subagent-profiles/builtins": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "15a1c408d688e14ea1ebedd2b3acfb9ca175e9928ec7abed3d856af77231f9b2",
+    "wordsSha256": "3b5a5e6a0950b51fb882f0d239f4b87113186e4e9434644254cad46690e77018",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/accounts.ts",
+        "state": "present",
+        "sha256": "48897473950667261601b73bd226449cb7bec15f6196c5cd64e1ed709ea08809"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/login-reservations.ts",
+        "state": "present",
+        "sha256": "56d037ba2098a7ab30e1b22b640e04ce42333eca5fa82d6432208b8f8dba9117"
+      },
+      {
+        "path": "pi-config/extensions/subagents/builtin-profiles.ts",
+        "state": "present",
+        "sha256": "9af5dfbb32fa65349ae8dd4af64e4d9fe43c48052d3cf88df2ab51a643a5f2f3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "ffe2607f5e600b054a9db01171f6df167149c31a2d353bde882d537962c53747"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+      },
+      {
+        "path": "server/default-profile-accounts.test.ts",
+        "state": "present",
+        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+      },
+      {
+        "path": "server/joined-profiles.test.ts",
+        "state": "present",
+        "sha256": "5e820b7ff748d3230346ba57365f0ac06b8feb8a001be84d35735b84945db0ab"
+      },
+      {
+        "path": "server/joined-profiles.ts",
+        "state": "present",
+        "sha256": "67e7df94f6a78d477fbe13f39d5eb5f74b4fb7f9a1fe5ca6c867be944917e09e"
+      },
+      {
+        "path": "server/plain-node.integration.test.ts",
+        "state": "present",
+        "sha256": "26dd758c4ccd8ebf4edb431643345162ab02ce8aa222e25d060560e0af095900"
+      },
+      {
+        "path": "server/profile-sources.ts",
+        "state": "present",
+        "sha256": "83a2d37ab97007509d68e644cf750ca8d276455b18e249cfb9f5b0609e7f0b5d"
+      },
+      {
+        "path": "server/subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "0a9f9426a4f2e47d898ec0767600781916d9764c3005e5810daeae43eb288e83"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read builtinHelpers, claudeFableKnown, lendable, includesFable and readPlanFile against each bullet. Run by me at f1b62996c, passing: subagent-profiles.test.ts (26, with a table of plans and logins, and macOS by a stand-in platform), default-profile-accounts.test.ts (5), plain-node.integration.test.ts (1). By the team on a running server, cc9d1389d: 24 of 24 login cases, and 3,015 setups where no chat on Pro would plan on Fable. The two known gaps in the text are the team's findings, not reproduced by me. Not verified: macOS, real logins, linked computers. That a premium Team seat is told by its 5x tier rests on third-party evidence."
+  },
+  "§chat.subagent-profiles/edited-builtin": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "51ec4bd8db4c65ff83ed0286ab50914387410e7bc40407c01686a5634dc53e31",
+    "wordsSha256": "9418562fd2026bf68d0d65b6e78a6626b475a5139119d9a25b9956e1199507ba",
+    "files": [
+      {
+        "path": "server/default-profile.ts",
+        "state": "present",
+        "sha256": "146dd58b0726f26ae6ab170f8252bf77cb0b112e62ee3b97ef5f226023ca913f"
+      },
+      {
+        "path": "server/default-start-builtin-update.test.ts",
+        "state": "present",
+        "sha256": "00301bcac60a0278323b7c213ce287acf986d43df60a6bc1da51836f32911e6a"
+      },
+      {
+        "path": "server/profile-editor-routes.test.ts",
+        "state": "present",
+        "sha256": "f6e28aee150ca67a0218b48f8ccfa397a6b1908796350a634eb079238cbf60d3"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/profile-editor.test.ts",
+        "state": "present",
+        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/profile-reset-modes.test.ts",
+        "state": "present",
+        "sha256": "6098389d9dda0fb26a89ac38449829fd518bbd2e64fa28280c29d789321edd28"
+      },
+      {
+        "path": "server/web-defaults.ts",
+        "state": "present",
+        "sha256": "26b40231ca8f1f3d8c27cc6ad6a799a2516e8fa12b75a26e57887845ed2ec208"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/components/ProfileGrid.tsx",
+        "state": "present",
+        "sha256": "058f3d486068b35f147dbaa17808ede408ee5e11ed0881b9e960bbb971895ae2"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+      },
+      {
+        "path": "src/lib/profile-joined-cards.test.ts",
+        "state": "present",
+        "sha256": "9231981dc0cd56068848d760c10d22d6ee64b9e34065c405097eba80987314e1"
+      },
+      {
+        "path": "src/lib/profile-switch.test.ts",
+        "state": "present",
+        "sha256": "fcabc9de56d951557635051e88dd853ae3ad6a28a321c8e29bcb576f7e07bfb3"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      },
+      {
+        "path": "src/lib/profiles-draft.ts",
+        "state": "present",
+        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+      },
+      {
+        "path": "src/lib/profiles-settings.test.ts",
+        "state": "present",
+        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+      },
+      {
+        "path": "src/lib/profiles.ts",
+        "state": "present",
+        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read saveBuiltinAsYours, saveMine, resetToBuiltin, deleteHalves and resetDefaultTo; corrected one word, the default file holds the id. Run by me at f1b62996c, passing: profile-reset-modes.test.ts (16, with shipped values that change after the save), profile-editor.test.ts (34), profile-editor-routes.test.ts (6), joined-profiles.test.ts (11), profiles-settings.test.ts (18). By the team on a running server, cc9d1389d: 38 Reset checks. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.subagent-profiles/menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "276ae2b399239afc53984a13036f81e6304c67b2df8b1a817ab3a66265efce54",
+    "wordsSha256": "71f141efbe67f0b79966fe11d0d4c5896f4294e048931f1ef07ed593a23762e7",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/default-start-builtin-update.test.ts",
+        "state": "present",
+        "sha256": "00301bcac60a0278323b7c213ce287acf986d43df60a6bc1da51836f32911e6a"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "server/profile-editor.test.ts",
+        "state": "present",
+        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/profile-menu-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5473e54905a9f5d94b8a79b8f7511c53cdac71b523a43f69ef9c7e7dfcfbffc"
+      },
+      {
+        "path": "server/profile-switch.ts",
+        "state": "present",
+        "sha256": "54ae95111e527c0e235c70839cce72feb6fa618b067a5022a645a31bd7b4adc5"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/components/SubagentProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "746f04df0efdfc5a9dc2c3833618f6331f2da4306b49b6827e4dea8e56d77311"
+      },
+      {
+        "path": "src/lib/mode-menu.test.ts",
+        "state": "present",
+        "sha256": "29fc703d430d778e3c1dd776f8366f215851ff1bc3b40c0a20413e86d5b2fceb"
+      },
+      {
+        "path": "src/lib/mode-menu.ts",
+        "state": "present",
+        "sha256": "b87becb311b9541e0379a446a5003d218d418052bae49eb40623f93e5885991f"
+      },
+      {
+        "path": "src/lib/profile-switch.test.ts",
+        "state": "present",
+        "sha256": "fcabc9de56d951557635051e88dd853ae3ad6a28a321c8e29bcb576f7e07bfb3"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read the changed parts: the Yours chip, updateOffered and Reset to Defaults beside Update. Run by me at f1b62996c, passing: profile-switch.test.ts (16), mode-menu.test.ts (23), profile-menu-browser.integration.test.ts (4). By the team in a browser with faked logins on cc9d1389d: press Update, Saved, five starts, Reset, five starts, for Claude Max, OpenAI and Ollama Cloud logins (Claude Pro new user on e7140ba23). The picker and the gears were not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.subagent-profiles/no-helper-profile": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "32ee94be91a583425a19895bb4fce093340752f72c1289f97cfb792c01eeb1b3",
+    "wordsSha256": "a7e1b4bfba6635cc4cb7efb98f2fcd8c517018c1f0d9d04a64d6961d36e221c4",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "98fdb5dce3fc924262383bff55ededce4a2b56c6c34c68a29e55374541f59f46"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "c41895d33a0c0718efd732c78f0b0947d828cde9cf308a0ac9c6d796f3bdf771"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "485b802de9a3f16c1f6e7de579e082d110c493209651075cb232aa827a358357"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/default-profile-accounts.test.ts",
+        "state": "present",
+        "sha256": "c1b59e581e6ff4bd7fde4a4592b7465d4b3dfc6f9d744ac6934109541e0b6d9c"
+      },
+      {
+        "path": "server/default-start-builtin.test.ts",
+        "state": "present",
+        "sha256": "4d90825e290e197044316099f402dc10510d7d2cfcf719d5e0faaa35ece6c090"
+      },
+      {
+        "path": "server/harness/pi/modes.ts",
+        "state": "present",
+        "sha256": "887801e4303f083e50f6a7055a7ea2339c9b75d3c6d4cf3057e62b15987fe207"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "f51df32deadb82bf204f94ad507e7b00c11bdcf29f70df72352a86f186732e89"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "bd15795abced1e6fc8038d3f8bd01c038900b15453f3265ca0377f5a8c228d05"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "30c54c66c197ae8187e22d30f5f6865fe01f826e355aa3a8fff760f5b6a875dd"
+      },
+      {
+        "path": "server/playbook-runs/env.ts",
+        "state": "present",
+        "sha256": "db1bacb911ca8b87e664474e621b41eda1dc727b68ee60bdfb29c2b1903d3c36"
+      },
+      {
+        "path": "server/profile-editor-routes.ts",
+        "state": "present",
+        "sha256": "cdf4d08d25a2859e7d67354a84ed3294029e5bf0c5b96b7892698dc7d26a04ac"
+      },
+      {
+        "path": "src/components/ModeMenu.tsx",
+        "state": "present",
+        "sha256": "8cd1c933a7450c24fc15eedce3821d29af73071f3a38982efb1b35b196d0c042"
+      },
+      {
+        "path": "src/components/ProfilePicker.tsx",
+        "state": "present",
+        "sha256": "b2a6a60ca86b07fef61e8447bb5627669717594be908e50c157d86cf5778449b"
+      },
+      {
+        "path": "src/lib/profile-switch.ts",
+        "state": "present",
+        "sha256": "d7871c9bebc437b81cb5117f62de948e9b01a6b5029ce3369cee6fe3e7d6a9b7"
+      },
+      {
+        "path": "src/lib/profiles.ts",
+        "state": "present",
+        "sha256": "f98a4a3b01295d1f57dcca49368c53b95d00ab6e9db8cd70d153426f24c75232"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Read DELEGATE_OFF_KINDS and TEAM_KINDS_OFF in mode/prompt.ts, and modelCatalog and claudeOffered in subagents/index.ts. Run by me at f1b62996c, passing: subagents/index.test.ts (192), default-profile-accounts.test.ts (5). mode/modes.test.ts passes 55 of 55 with plain node --test; pnpm test refuses 3 of its cases, which start the spec tools, unrelated to this promise. By the team on f358ec4aa: a real worker ran on the chat's own model. What a model does with the text was not tested. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.subagent-profiles/resolution": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "361d7b5ce5d54ac8f6fc883a454af33a295dc1047820e140328afa932146cc13",
+    "wordsSha256": "aefd6a496b59a8259cddbeaf8f7953e3eabb3c98e4abb3d1799325010c3b8595",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-settings.ts",
+        "state": "present",
+        "sha256": "901c8e87c8be7041b10c5511102c4727830767e1ebd6c28f74b376b43497db14"
+      },
+      {
+        "path": "pi-config/extensions/subagents/builtin-profiles.ts",
+        "state": "present",
+        "sha256": "9af5dfbb32fa65349ae8dd4af64e4d9fe43c48052d3cf88df2ab51a643a5f2f3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "c41895d33a0c0718efd732c78f0b0947d828cde9cf308a0ac9c6d796f3bdf771"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "485b802de9a3f16c1f6e7de579e082d110c493209651075cb232aa827a358357"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.test.ts",
+        "state": "present",
+        "sha256": "ffe2607f5e600b054a9db01171f6df167149c31a2d353bde882d537962c53747"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+      },
+      {
+        "path": "pi-config/extensions/subagents/teams.ts",
+        "state": "present",
+        "sha256": "cb785dc6b65b6e2074fd3fa0b7c5fc3dcfbf2589b244254c6369880208537606"
+      },
+      {
+        "path": "server/align-settings.ts",
+        "state": "present",
+        "sha256": "71cf0765076f84a97ee3485fc681afd7ad810712a798acfeccdf94b0ac28fbaa"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8626a90aab9058d8aa9f28c61b5c04f3a27c23256caf79c4b6ac5e7372953348"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "44998677292634df021fc59165fb3af2e5ec774d321537378d026b5c68c25a28"
+      },
+      {
+        "path": "server/delegate.ts",
+        "state": "present",
+        "sha256": "f2d6c5b5a9ef17c15e5827811840359d83125a63f7ae004f093b1c2d8fc7a2ec"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "df3b3ecb6da5c4197d6874d662582ec192b024b437f104c6e01d1381d41342b1"
+      },
+      {
+        "path": "server/modes/engine-rules.test.ts",
+        "state": "present",
+        "sha256": "bd15795abced1e6fc8038d3f8bd01c038900b15453f3265ca0377f5a8c228d05"
+      },
+      {
+        "path": "server/modes/engine.ts",
+        "state": "present",
+        "sha256": "30c54c66c197ae8187e22d30f5f6865fe01f826e355aa3a8fff760f5b6a875dd"
+      },
+      {
+        "path": "server/sessions-configure.ts",
+        "state": "present",
+        "sha256": "c1514f28d61d60db023dbc6e0f2cb5366272cb9be00140f9918a6953cff54d97"
+      },
+      {
+        "path": "server/spec-settings.ts",
+        "state": "present",
+        "sha256": "3d0f22d94ee9791ebb74b9d726e3cacaa58c8009991f7f451c783b35fc43329c"
+      },
+      {
+        "path": "server/team-defaults.ts",
+        "state": "present",
+        "sha256": "97bc652c7089034aa49733aec0f8df52a0744f3f3b0a27763404848e23e04d76"
+      },
+      {
+        "path": "shared/mesh-links.ts",
+        "state": "present",
+        "sha256": "522f102f25b0f7d52d2e025c3396ea3edb8bad330bbc045d2bd909d43a611a76"
+      },
+      {
+        "path": "shared/team-defaults.ts",
+        "state": "present",
+        "sha256": "2366679078b826fb2e9c8edb80d8ff04027cf4a39114d4351f5159beaa6c255f"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Compared only the changed sentence: saveMine calls writeOlderDefaults for the chosen default, from Settings and from Update. Run by me at f1b62996c, passing: profile-editor.test.ts (34), subagent-profiles.test.ts (26). The rest was not checked again."
+  },
+  "§chat.subagent-profiles/settings": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "0dde0f0fc81c162dd8d10db9fc6cabc10f3128df24984dace9011f8a2d0a9472",
+    "wordsSha256": "08c0fe21b894d4f519fc0df78fd3f4ca04558fd1b368e12d58cc27e8503116a6",
+    "files": [
+      {
+        "path": "server/settings-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d67f16feeb1afaabb505e4af89634515c06822669032ea0a44b70ad8e7d96154"
+      },
+      {
+        "path": "server/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "27af9eab5a021677e2a4b293ac3654eeee69234a35cc7e76e773a8ddeace636c"
+      },
+      {
+        "path": "shared/subagent-limits.ts",
+        "state": "present",
+        "sha256": "b72b0eff80bf376eb08933b45623103d8654d7275199b2ae77d51716e7fcb035"
+      },
+      {
+        "path": "shared/subagent-profile-checks.ts",
+        "state": "present",
+        "sha256": "cb01306a60a48ee00a1a914ebb55921b0b75124deb642ddc2486adb9cef06041"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/components/SubagentProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+      },
+      {
+        "path": "src/components/WorkerSlotRow.tsx",
+        "state": "present",
+        "sha256": "d87087809eb7f2dc600f2b52c07ac63e201b100b73d66e02fed2ae23df5ae32c"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/profiles-draft.ts",
+        "state": "present",
+        "sha256": "f59db7ad07570a2c8680fd308f6f90ef6fd173646ee1d8b7c630334761d6438c"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "ad839ea89caef45ab23d09e897bebb30e0078aaf9fffe223c5dc480c0911ea91"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      },
+      {
+        "path": "src/lib/subagent-editor.test.ts",
+        "state": "present",
+        "sha256": "4fdef32bba920eeceadf25219cc12d41b24c5d3ce72a69ea8927247f36ec0152"
+      },
+      {
+        "path": "src/lib/subagent-editor.ts",
+        "state": "present",
+        "sha256": "8eb795bb30858e95b0aa075ccf730a7116f1404ea66ecb82bf7efd25526cc361"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.test.ts",
+        "state": "present",
+        "sha256": "8f74da6d877481f8f1a023b0d89b7822601dcb18637bd0fb06ec3b780283906b"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.ts",
+        "state": "present",
+        "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Only the button's name changed; ProfilesSettings.tsx reads Reset to Defaults. Run by me at f1b62996c, passing: profiles-settings.test.ts (18). The rest was not checked again."
+  },
+  "§chat.subagent-profiles/shadowing": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:03:18.624Z",
+    "commit": "029cc811a75620406a5ba6bf538d7634d57282ac",
+    "recordSha": "a0be954c56526532a89fd5bfd80831e702fa70a25a83c51b7f6143c794ca27ab",
+    "wordsSha256": "5c0184cc22f0ee808d21327404ac66d8849e971d8387219a479ef052c0366080",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/builtin-profiles.ts",
+        "state": "present",
+        "sha256": "9af5dfbb32fa65349ae8dd4af64e4d9fe43c48052d3cf88df2ab51a643a5f2f3"
+      },
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "51526527878550b92a6d214ee830cef39854b918aca5c6dc9208a7c982396857"
+      },
+      {
+        "path": "server/joined-profiles.test.ts",
+        "state": "present",
+        "sha256": "5e820b7ff748d3230346ba57365f0ac06b8feb8a001be84d35735b84945db0ab"
+      },
+      {
+        "path": "server/joined-profiles.ts",
+        "state": "present",
+        "sha256": "67e7df94f6a78d477fbe13f39d5eb5f74b4fb7f9a1fe5ca6c867be944917e09e"
+      },
+      {
+        "path": "server/profile-editor.test.ts",
+        "state": "present",
+        "sha256": "77e847691f186cccd13ec7f0d3fa5c734f2518b78e2b5756bebca32bbced09b3"
+      },
+      {
+        "path": "server/profile-editor.ts",
+        "state": "present",
+        "sha256": "95a1af02d51c70024aad3edc38aafb7aa19c754837d759a158c27cbf3bc8779d"
+      },
+      {
+        "path": "server/session-profile-cards.test.ts",
+        "state": "present",
+        "sha256": "846a6b30d356f1b4f06792564f8d7e6d3e75ebdee7fd567ce76ada09c4e2e7d5"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "5a0e761106be8a5aaad08148d6b2fff7d75983511b3291a88376239c9da8d0f1"
+      },
+      {
+        "path": "src/lib/profiles-settings.test.ts",
+        "state": "present",
+        "sha256": "45167712410d9f8630797411abf933e774dd94fb2ce190a469f673e6fd8aa1a4"
+      },
+      {
+        "path": "src/lib/profiles-settings.ts",
+        "state": "present",
+        "sha256": "413926d4b48e71c9d86741a667148d10869e0cff745d26774938c7e892dbe65c"
+      }
+    ],
+    "note": "Read and compared at f1b62996c. Only the button's name changed; read deleteHalves, which deletes a library half only when it is the profile's own. Run by me at f1b62996c, passing: profile-editor.test.ts (34), joined-profiles.test.ts (11). The rest was not checked again."
+  }
+}

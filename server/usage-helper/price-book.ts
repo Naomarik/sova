@@ -173,6 +173,9 @@ export function createPriceBook(opts: PriceBookOptions): PriceBook {
         pulled = true;
         error = null;
         replace(table);
+        // A provider a pull may lack (aliases.json `optional`) never fails it: said here, or its prices would go stale unseen.
+        for (const { to, optional } of Object.values(aliases.providers))
+          if (to && optional && !Object.keys(fetched).some((key) => key.startsWith(`${to}/`))) log(`models.dev lists no prices for ${to}: keeping the ones known`);
         if (report.changed.length) log(`prices changed for ${report.changed.join(", ")}`);
         return true;
       } catch (err) {

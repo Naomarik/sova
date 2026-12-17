@@ -1507,7 +1507,17 @@ hashes are not on master; they are listed only to map old references.
     output and was repeated without tuning. Unlike the final dev run, the held-out run preceded
     the fix that lets `where` find test names recorded only in check data.
 
+### 2026-12-16
+
+**feat/spec-signoff (not on master yet).** Changed: Spec tracks the work at activation and takes an explicit `spec_review` finish. Independent review, not writer history, checks this chat's and its workers' directly changed accepted promises before Ready. Current writer evidence is required. Delivery checks the actual combined selection. Separate automatic drift checks cover up to 10 more promises per session. Align and chat answers need a matching user source; failed checks remain open. Goals 4–5. § §app.spec-lookup/spec-tool, §tools.spec/mode-reading, §app.subagents-pane/spec-tab. Numbers: one writer `updated` outcome supplies zero independent verdicts, before and after. A missing starting point triggers zero project sweeps instead of one; ending a turn starts zero jobs. See `server/spec-session-scope.test.ts` for session isolation. See `server/spec-review.test.ts` and `server/spec-decisions.test.ts`.
+
+Capture (§app.spec-signoff/snapshot) lists unmapped private files and symlinks without reading their contents. A mapped one still blocks review. Capture and accounting use `core/layout.mjs` for both record layouts (§tools.spec/record-layout).
+
+**feat/spec-signoff (not on master yet).** Changed: keep home and private trees out of review and its watches. A default alone no longer activates an ordinary folder. Explicit Spec work still needs no Git or setup. Goal 4. § §app.spec-signoff/baseline, §app.spec-signoff/shared-work, §app.spec-signoff/snapshot. Numbers: the same 5 private directories yielded 4 files before, 0 after (`server/spec-capture.test.ts`). See also `server/spec-review-boot.integration.test.ts`.
+
 ## UPGRADING another project
+
+- 2026-12-16: update the entire tools folder and `WRITING.md` together. Reload Sova chats to get finish and the independent reviewer. For older work without a saved starting copy, record intent on exact draft changes if coverage is unknown.
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
 

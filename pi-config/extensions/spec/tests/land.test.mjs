@@ -99,7 +99,7 @@ const pendingOf = (root, name) => { const d = run(root, "drafts").drafts.find((x
 for (const layout of [1, 2]) {
   const L = `layout ${layout}:`;
 
-  test(`${L} evidence --note records the chat's note with no binding to code, and is not evidence for a manual promote`, () => {
+  test(`${L} evidence --note binds the implementation but is not evidence for a manual promote`, () => {
     const { root } = project(layout, ["feat"]);
     const id = featureDraft(root, layout, "feat", { withNote: false });
     const before = tree(root, { official: true });
@@ -107,6 +107,7 @@ for (const layout of [1, 2]) {
     assert.equal(j.written, true);
     const e = draftJson(root, "feat").evidence.at(-1);
     assert.equal(e.mode, "note");
+    assert.match(e.ids[0].implementationSha, /^[a-f0-9]{64}$/);
     assert.equal(e.verification, "ran it by hand");
     assert.equal(e.commit, undefined, "no commit");
     assert.deepEqual(e.inputs ?? [], [], "no inputs");
@@ -182,7 +183,7 @@ for (const layout of [1, 2]) {
     assert.deepEqual(tree(root), after, "a re-run is a no-op");
   });
 
-  test(`${L} a draft of proposals only (authority candidate) is left; a candidate sharing a claim file with a landing record is a finding`, () => {
+  test(`${L} a draft of proposals only (authority candidate) is left; a separable candidate sharing a claim file is left too`, () => {
     const { root } = project(layout, ["feat"]);
     const id = featureDraft(root, layout, "feat");
     assert.equal(run(root, "new", "idea", "--write").exit, 0);
@@ -196,19 +197,30 @@ for (const layout of [1, 2]) {
     assert.ok(!w.paths.some((p) => p.includes("claims/c/")), "nothing of the proposal is written");
     assert.ok(w.paths.some((p) => p.endsWith(`claims/${areaPathOf(id)}.md`)), "the feature's claim is");
 
-    // A candidate in the same claim file as a landing record (§b.mix/maybe lives in b/mix.md beside §b/mix): files
-    // move whole, so it can't land half.
+    // Select the accepted declaration, not its proposed child.
     const p2 = project(layout, ["mix"]);
     featureDraft(p2.root, layout, "mix", { withNote: false });
     setRecord(p2.root, "mix", layout, "§b.mix/maybe", { kind: "behavior", authority: "candidate", requires: [] }, "# §b/mix\n\nThe mix feature does its one thing.\n\n## §b.mix/maybe\n\nMaybe.\n");
     assert.equal(areaPathOf("§b.mix/maybe"), areaPathOf("§b/mix"), "the fixture puts both in one claim file");
+    const missing = land(p2.root, "HEAD");
+    assert.deepEqual(missing.findings.filter((f) => f.code === 'verification-missing').map((f) => f.id), ['§b/mix']);
     note(p2.root, "mix", "§b/mix");
     git(p2.root, "add", "-A"); git(p2.root, "commit", "-q", "--allow-empty", "-m", "code");
-    const before = tree(p2.root);
     const r = land(p2.root, "HEAD", "--write");
-    assert.equal(r.exit, 1);
-    assert.ok(r.findings.some((f) => f.id === "§b.mix/maybe" && ["selection-incomplete", "candidate-label"].includes(f.code)), `the candidate in the landing record's file is a finding: ${JSON.stringify(r.findings)}`);
-    assert.deepEqual(tree(p2.root), before, "nothing written");
+    assert.equal(r.exit, 0, JSON.stringify(r.findings));
+    assert.deepEqual(r.left, [{ draft: 'mix', why: 'proposals', ids: ['§b.mix/maybe'] }]);
+    assert.doesNotMatch(read(p2.root, '.sova/spec/claims/b/mix.md'), /Maybe/);
+    assert.deepEqual(land(p2.root, 'HEAD').drafts, [], 'already-current record needs no new note');
+  });
+
+  test(`${L} a code-only change expires a writer note until reconfirmed`, () => {
+    const { root } = project(layout, ['feat']);
+    const id = featureDraft(root, layout, 'feat');
+    put(root, 'lib/feat.txt', 'feat v2\n');
+    git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'fix');
+    assert.ok(land(root, 'HEAD').findings.some((f) => f.code === 'verification-stale' && f.id === id));
+    note(root, 'feat', id);
+    assert.equal(land(root, 'HEAD').exit, 0);
   });
 
   test(`${L} verification-missing and verification-stale: a record needs the chat's note on its record and prose as they are now`, () => {
@@ -323,8 +335,8 @@ for (const layout of [1, 2]) {
     assert.equal(land(root, "HEAD").nothingToLand, true, "unchanged since it landed: nothing to land");
 
     put(join(root, D("feat")), `claims/${areaPathOf(id)}.md`, `# ${id}\n\nThe feat feature now does two things.\n`);
-    note(root, "feat", id, "checked the second thing");
     put(root, "lib/feat.txt", "feat v2\n");
+    note(root, "feat", id, "checked the second thing");
     git(root, "add", "-A"); git(root, "commit", "-q", "-m", "feat: a second thing");
     const w = land(root, "HEAD", "--write");
     assert.equal(w.exit, 0, JSON.stringify(w.findings));
@@ -358,8 +370,8 @@ for (const layout of [1, 2]) {
     assert.equal(again.nothingToLand, true, `unchanged since it landed: nothing to land: ${JSON.stringify(again)}`);
 
     setRecord(root, "feat", layout, id, rec("lib/feat.txt"), `# ${id}\n\nThe feat feature now does two things.\n`);
-    note(root, "feat", id, "checked the second thing");
     put(root, "lib/feat.txt", "feat v2\n");
+    note(root, "feat", id, "checked the second thing");
     git(root, "add", "-A"); git(root, "commit", "-q", "-m", "feat: a second thing");
     const w = land(root, "HEAD", "--write");
     assert.equal(w.exit, 0, JSON.stringify(w.findings));

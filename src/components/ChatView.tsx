@@ -294,6 +294,7 @@ export function ChatView(props: {
   /** Opens the session pane's Timeline tab: a bare "/timeline" unfiltered; a bare "/tree" and
       the status row's inputs trigger with `inputsOnly`, on your own messages. */
   onShowTimeline?(inputsOnly?: boolean): void;
+  onShowSpec?(): void;
   /** Hands the Timeline this chat's rewind (sent over this socket); null when this view goes away. */
   onRewindControl?(control: RewindControl | null): void;
   /** A rewind landed on this chat: the Timeline must re-read the branch, or it keeps offering the
@@ -3068,6 +3069,8 @@ export function ChatView(props: {
         onShowWorkers={props.onShowWorkers}
         workersOpen={props.workersOpen}
         inputsOpen={props.inputsOpen}
+        onShowSpec={props.onShowSpec}
+        specActivity={props.summary?.()?.lastActiveAt}
         paneTab={props.paneTab}
         onNewSession={props.overseer ? undefined : props.onNewSession}
         onClear={props.overseer?.onClear ?? props.projectOverseer?.onClear}

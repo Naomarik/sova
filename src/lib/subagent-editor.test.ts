@@ -39,6 +39,14 @@ function profile(over: Partial<SubagentProfile> = {}): SubagentProfile {
   };
 }
 
+test("a missing effort or repeated fallback holds only Spec review, independently of the writer and Align", () => {
+  for (const fallback of [claude("opus", ""), claude("sonnet"), claude("opus"), null]) {
+    const specReviewer = { primary: claude("sonnet"), fallback };
+    const valid = !fallback || (fallback.model === "opus" && fallback.effort);
+    assert.deepEqual([...sectionProblems(profile({ specReviewer }))], valid ? [] : ["spec-reviewer"]);
+  }
+});
+
 test("each closed section's summary says what is inside", () => {
   assert.equal(delegateSummary(profile()), "Fable 5.1 · Opus 5.5 · 1 fallback");
   const none = profile();

@@ -543,6 +543,7 @@ export class ChatRuntimeHost {
         bundleFor: (sessionId, hint) => this.ask("playbook.bundleFor", { sessionId, hint: hint ?? null }) as never,
         reprime: (ctx) => this.ask("playbook.reprime", { sessionId: ctx.sessionId, leafId: this.chat?.leafId() ?? null }),
       },
+      specWork: (root, decision, writer) => this.waitAsk("spec.work", { root, decision, writer }),
       instanceNote: (ctx) => this.ask("project.note", { cwd: ctx.cwd, sessionId: ctx.sessionId, leafId: this.chat?.leafId() ?? null }),
       offerNote: (sessionId) => this.ask("offers.note", { sessionId }),
       playbookCardNote: (sessionId) => this.ask("playbook.cardNote", { sessionId }),

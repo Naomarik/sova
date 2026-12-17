@@ -226,10 +226,10 @@ test("a committed draft: set aside, made official by the merge, no draft path on
 
 		// Edit the kept draft where it is (no commit), commit a code change, merge again.
 		assert.ok((await f.call(c, { action: "attach", path: t })).ok);
-		editKept(t, "kept", "The kept feature now does two things.");
-		assert.equal(status(t), "", "an edit to a kept draft is never an uncommitted file");
 		put(t, "lib/kept.txt", "kept v2\n");
 		sh(t, "commit", "-q", "-am", "kept: a second thing");
+		editKept(t, "kept", "The kept feature now does two things.");
+		assert.equal(status(t), "", "an edit to a kept draft is never an uncommitted file");
 		const mid = sh(r.main, "rev-parse", "master");
 		const second = await f.call(c, { action: "merge", path: t });
 		assert.ok(second.ok, second.text);

@@ -100,6 +100,20 @@ const FITS: DocsPreview = { drafts: ["alpha", "beta"], added: ["§x/new"], chang
   });
 }
 
+test('a missing independent review holds both Ready and Done despite the mark and fitting docs', async () => {
+  for (const served of [true, false]) {
+    const s = setUp({ served: async () => served, reviewHold: () => 'Spec review: missing proof' });
+    try {
+      const t = await s.read();
+      assert.equal(t?.mark?.commit, HEAD);
+      assert.equal(t?.landing, undefined);
+      assert.equal(t?.done, undefined);
+      assert.equal(t?.markHeld?.why, 'Spec review: missing proof');
+      assert.deepEqual(s.sent, []);
+    } finally { r.resetReadiness(); }
+  }
+});
+
 test("the control: the same branch whose drafts wouldn't land reads Landing specs, and the session hears what doesn't fit once per head", async () => {
   const noNote = "§x/new (draft alpha): §x/new has no verification note from its chat";
   const s = setUp({ docsPreview: () => ({ ...FITS, problems: [noNote] }) });

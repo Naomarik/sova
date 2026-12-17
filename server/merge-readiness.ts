@@ -17,6 +17,7 @@ import { removeGate } from "./cleanup-switch";
 import { type AncestorCheck, draftProofVia, type DraftsHash, draftsHash, draftsLeft } from "./spec-drafts-state";
 import { queueReadingAt } from "./nothing-left";
 import { specFreshnessOf, type SpecFreshness } from "./spec-freshness";
+import type { branchReview } from "./spec-worktree-gate";
 import { previewDocs, previewOf } from "./docs-preview";
 import { SETUP_UNREADABLE as UNREADABLE_SETUP, TRIAL_UNREADABLE as UNREADABLE_DRY_RUN } from "./merge-queue/setup-branch";
 export { previewOf };
@@ -209,7 +210,7 @@ function treeState(t: TreeFacts, s: SessionFacts): { state: ReadinessState; why?
 
 /** The reason line of a marked branch something real still holds (al_1 q2), wherever a reason is written: "Marked done ·
     can't land yet: 2 uncommitted files", "Marked done · checking its docs"; never In progress or Not marked done. */
-export const markHeldReason = (h: NonNullable<WorktreeReadiness["markHeld"]>): string => (h.kind === "docs" ? "Marked done · checking its docs" : `Marked done · can't land yet: ${h.why}`);
+export const markHeldReason = (h: NonNullable<WorktreeReadiness["markHeld"]>): string => (h.kind === "docs" && !h.why.startsWith('Spec review') ? "Marked done · checking its docs" : `Marked done · can't land yet: ${h.why}`);
 
 /** A merged tree whose drafts aren't official: never plain Merged (§chat.worktrees/readiness). */
 export const lostDraftsReason = (n: number): string => `Code landed · ${n} spec draft${n === 1 ? "" : "s"} not landed`;
@@ -669,6 +670,7 @@ export interface ReadinessDeps {
   /** The promises a branch's changed files carry, as Land's confirm says them (§chat.composer/land-confirm): those a
       kept check no longer covers, and those with no kept check at all. Absent: read from the spec (server/spec-freshness). */
   specFreshness?: (dir: string, head: string, base?: string) => Promise<SpecFreshness | undefined>;
+  reviewHold?: typeof branchReview;
   /** A served tree's setup branch: its dry run state at `head` (never an older commit's), with Fix on a failure;
       null when it isn't a setup branch (server/merge-queue/queue.ts dryRunOf). */
   dryRunAt?: (dir: string, branch: string, head: string, session?: string) => Promise<import("../shared/merge-queue").BranchDryRun | null>;
@@ -1179,20 +1181,23 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     if (tf.merged && tf.readable && writes) deps.settleDrafts?.(t.path);
     // Drafts that aren't official: a landing's, or a merged tree's that didn't make it (§chat.worktrees/readiness).
     const unofficial = tf.readable && (landingOn || tf.merged) ? await deps.drafts(t.path) : undefined;
-    if (servedHere) {
+    const reviewHold = marked && holds ? (deps.reviewHold ?? (await import('./spec-worktree-gate')).branchReview)(t.path, tf.branch, s.id) : undefined;
+    let docs: LandingDocs | undefined;
+    if (servedHere || (marked && !tf.merged && !!unofficial?.length)) {
       const drafts = tf.merged ? undefined : unofficial;
       // Drafts land with the branch (§chat.worktrees/ready-to-land): Sova tries them once per head and set of drafts,
       // as soon as the branch's own facts hold, so the answer is there when its chat marks it.
-      let docs: LandingDocs | undefined;
       if (drafts?.length && tf.head && holds) {
         const hashed = deps.draftsHash?.(t.path);
         const preview = deps.docsPreview ? deps.docsPreview(t.path, tf.head, hashed?.hash ?? "", () => requeue(s.path)) : ({ drafts, added: [], changed: [], problems: [] } as DocsPreview);
         docs = { drafts, preview };
         docsState = preview === "pending" ? "pending" : preview.problems.length ? "unfit" : undefined;
       }
+    }
+    if (servedHere) {
       // The chat's own reason it can't land its drafts: its Can't answer to Sova's drafts request at this head.
       const specsWhy = tf.head ? deps.landing.cantWhy(s.id, t.path, tf.head) : undefined;
-      landing = landingOf(tf, tsf, marked, docs, specsWhy);
+      landing = landingOf(tf, tsf, marked, docs, specsWhy, reviewHold);
       // A setup branch reads Ready to land with no passing dry run: Land runs it first (§app.project-setup/land-gate).
       // Only when Sova can't tell whether it is one does Land wait (fail closed).
       const untried = tf.head && holds && deps.setupUntried ? await deps.setupUntried(t.path, tf.head).catch(() => UNREADABLE_SETUP) : null;
@@ -1217,12 +1222,12 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       }
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).
-    const done = landingOn && !servedHere && marked && holds;
+    const done = landingOn && !servedHere && marked && holds && !reviewHold && !docsState;
     collect?.set(t.path, { served: servedHere, ...(caution ? { caution } : {}), ...(blockers ? { blockers } : {}), ...(tf.head ? { head: tf.head } : {}), ...(tf.conflicts ? { conflicts: { base: tf.base ?? "its base", files: tf.conflicts } } : {}) });
     if (done && writes && tf.branch && tf.head) deps.finishedAt?.({ path: t.path, branch: tf.branch, commit: tf.head });
-    const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
+    const notReady = landing?.state === "ready" || done || !blockers || !landingOn ? undefined : reviewHold ?? notReadyWords(blockers, { marked, ...(docsState ? { docs: docsState } : {}), setup: setupWaits });
     // A marked branch something real still holds: one word of its own, never In progress or Not marked done (al_1 q2).
-    const markHeld: WorktreeReadiness["markHeld"] = marked && !landing && !done && notReady ? { kind: blockers?.[0] && blockers[0].kind !== "trial" ? blockers[0].kind : docsState === "pending" ? "docs" : "setup", why: notReady } : undefined;
+    const markHeld: WorktreeReadiness["markHeld"] = marked && !landing && !done && notReady ? { kind: blockers?.[0] && blockers[0].kind !== "trial" ? blockers[0].kind : reviewHold || docsState ? "docs" : "setup", why: notReady } : undefined;
     const reason = landing ? landingReason(landing, tf.ahead) : done ? doneReason(tf.ahead, r.why) : markHeld ? markHeldReason(markHeld) : r.state === "merged" && unofficial?.length ? lostDraftsReason(unofficial.length) : r.reason;
     const markHere = mark && marked ? { commit: mark.commit, at: mark.at, ...(mark.unchecked ? { unchecked: mark.unchecked } : {}), ...(carried ? { carried: true as const } : {}) } : undefined;
     trees.push({
@@ -1358,7 +1363,9 @@ export async function markBranch(s: SessionSummary | undefined, req: { action: "
     undo();
     return refuse(409, `${req.branch} has ${temp.text}: a mark is for finished work. ${temp.fix[0]!.toUpperCase()}${temp.fix.slice(1)}, then call worktree done again. ${nothing}`);
   }
-  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(t.notReady ? { notReady: t.notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
+  const hold = await (await import('./spec-worktree-gate')).finishBranchReview(s, tree.path, req.branch, tree.baseBranch).catch(() => "Spec review is unavailable. Retry from Spec.");
+  const notReady = hold ?? t.notReady;
+  const answer = markAnswerText({ branch: req.branch, commit: head, served: weighed.served, ...(!hold && t.landing ? { landing: t.landing } : {}), blockers: weighed.blockers, ...(notReady ? { notReady } : {}), ...(req.unchecked ? { unchecked: req.unchecked } : {}), ...(weighed.caution ? { caution: weighed.caution } : {}) });
   requeue(s.path);
   return { status: 200, body: { ok: true, ...answer } };
 }

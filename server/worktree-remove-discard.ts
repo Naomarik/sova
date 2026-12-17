@@ -271,6 +271,13 @@ export async function discardBranch(req: DiscardRequest, digest: string, d: Disc
       const filesSame = !!r.left && now.split("-")[0] === digest.split("-")[0];
       throw new DiscardRefused("changed", filesSame ? DISCARD_WORDS.chatsChanged : DISCARD_WORDS.changed);
     }
+    // Read before removing the folder; only the successful branch CAS confirms discard.
+    // A damaged proof store must not prevent a user's discard (nor be overwritten).
+    let retire: (() => void) | undefined;
+    if (r.folder) {
+      try { retire = (await import('./spec-proof')).discardSpecAfterRemoval(req.root, r.folder, req.branch); }
+      catch (error) { console.warn('[spec] Could not identify discarded work:', error); }
+    }
     const steps: DiscardBranchStep[] = [];
     // Decided now, so a stop never names a chat there is none of.
     // The chats archived with it: the branch's chat first, then the others working in the folder.
@@ -318,6 +325,7 @@ export async function discardBranch(req: DiscardRequest, digest: string, d: Disc
       steps.push({ step: "branch", state: "failed", detail: `Git kept the branch: ${firstLine(del.stderr || del.stdout)}` });
       return stop(["chat"]);
     }
+    try { retire?.(); } catch (error) { console.warn('[spec] Could not retire discarded work:', error); }
     // `update-ref -d` leaves the branch's config; a later branch of this name mustn't inherit it.
     await d.git([...NO_BACKGROUND_CLEANUP, "config", "--remove-section", `branch.${req.branch}`], req.root).catch(() => undefined);
     steps.push({ step: "branch", state: "done" });

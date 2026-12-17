@@ -69,7 +69,7 @@ import { workerModePaths } from "./harness/pi/own-code";
 import { modesBridgeExtension, type ModesHandle } from "./harness/pi/modes";
 import { isAlreadyProcessing } from "./harness/pi/session";
 import { isCompactionInProgress } from "./harness/pi/history-ops";
-import { ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
+import { ALIGN_DOC, ALIGN_LAUNCH, type AlignLaunchData, BATON_SENT, FANOUT_MEMBER, LINK_MEMBER, LOADOUT, MCP_NOTE, MEMORY, MODE, CHAT_PROFILE, OVERSEER, OVERSEER_DIALOG_ANSWER, OVERSEER_SENT, PROFILE, SESSION_SENT, MEMBER_SENT, SHELL_CLOSED, SHELL_RUN, SPEC_HISTORY, SUBAGENT_PROFILE, TOPIC_DELIVERED, stateKindOf } from "./harness/state-kinds";
 import { ChatShell } from "./chat-shell";
 import { piPrepare, toolCtx, toPiTool } from "./harness/pi/tools";
 import { forgetSpecial, specialLoadout, specialWriter } from "./chat-special";
@@ -127,6 +127,7 @@ import { projectEngine } from "./project-services/routes";
 import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsSlim, slimSessionVerbs } from "./project-services/tools";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
 import { specToolExtension } from "./spec-tools";
+import { setSpecActivation } from "./modes/engine";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
 import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
@@ -226,6 +227,7 @@ export function setServedTools(decls: readonly ServerToolDecl[] | null): void {
     playbook host and the instance note's render. Unset, this server's own. */
 export interface ChatHosts {
   playbook?: PlaybookHost;
+  specWork?: (root?: string, decision?: boolean, writer?: { callId: string; effort?: string }) => Promise<string>;
   instanceNote?: (ctx: HookCtx) => Promise<string | null>;
   /** The offer tool's note of a run button's outcome (§chat.offers/card). */
   offerNote?: (sessionId: string) => Promise<string | null>;
@@ -242,6 +244,7 @@ export interface ChatHosts {
 }
 let chatHosts: ChatHosts = {};
 export function setChatHosts(h: ChatHosts): void {
+  setSpecActivation(h.specWork);
   chatHosts = h;
 }
 
@@ -2349,6 +2352,32 @@ class ChatSession {
       if (event.type === "message.end" && this.senderMarks.length && event.role === "user") {
         this.markSend(event.text!);
       }
+      if (chatHosts.specWork && event.type === "tool.end" && event.callId && !event.nested &&
+          ["write", "edit", "spec_review"].includes(event.name ?? "") && harness.state.branch().latest(SPEC_HISTORY)?.data.callId === event.callId) {
+        void chatHosts.specWork(undefined, false, { callId: event.callId, effort: harness.thinking() }).catch(e => console.warn("[spec] Writer attribution unavailable:", e));
+      }
+      // Persist a decision's source when it is made. No finishing work (or
+      // inference from the end of a reply) is allowed here.
+      if (!this.workerSpec && !this.special && chatHosts.specWork && event.type === "message.end" &&
+        (event.role === "other" || (event.role === "user" && /Spec [a-f0-9]{16}: |^al_\d+: /m.test(event.text ?? "")))) {
+        queueMicrotask(() => {
+          if (this.disposed) return;
+          const last = this.harness.branch().at(-1);
+          if (event.role === "other" && !(last?.kind === "tool-result" && last.tool === "align" && !last.isError)) return;
+          void chatHosts.specWork?.(undefined, true).then(async links => {
+            if (!links || event.role !== "user") return;
+            const { closeLinkedCards } = await import("./spec-decision-proof");
+            if (this.disposed || this.harness !== harness) return;
+            for (const details of closeLinkedCards(JSON.parse(links), harness.branch(), new Date().toISOString())) {
+              if (!details.doc) continue;
+              const id = harness.state.append(ALIGN_DOC, details);
+              this.modesHandle?.engine.acceptSpecAnswer(details.doc);
+              const entry = harness.entry(id);
+              if (entry) this.broadcast({ type: "append", items: rowsOfEntry(entry) });
+            }
+          }).catch(e => console.warn("[spec] Decision capture unavailable:", e));
+        });
+      }
       if (event.type === "message.end" && this.topicMarks.length && event.role === "user") {
         this.markTopic(event.text!);
       }
@@ -3163,6 +3192,10 @@ class ChatSession {
       // extension-command path gives a handler; internal-ish API: re-check on SDK upgrades), never through a command.
       const ctx = this.harness.commandContext();
       const handle = this.modesHandle!;
+      if (state.minorModes.includes("spec") && !this.modeState.minorModes.includes("spec") && !targetOfCwd(this.harness.cwd)) {
+        if (chatHosts.specWork) await chatHosts.specWork();
+        else await (await import("./spec-lifecycle")).openSpecWork(this.path, undefined, true);
+      }
       const minor = async (m: (typeof MINOR_MODES)[number], on: boolean) => handle.setMinor(m, on, ctx);
       const project = async (id: string, on: boolean) => handle.setProject(id, on, ctx);
       const major = (mode: ModeState["mode"]) => handle.setMode(mode, ctx);
@@ -5368,7 +5401,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // Spec lookup and session review: stable declarations whatever the chat's modes.
-              specToolExtension(),
+              specToolExtension(undefined, false, root => chatHosts.specWork?.(root) ?? import("./spec-lifecycle").then(m => m.askSpecWork(path, root))),
             ],
             ...overrides,
           },

@@ -7,13 +7,14 @@ import type { ScanFacts } from "../../shared/merge-queue";
  * Moving the target, the only place the queue writes the project's repository outside its merge copy.
  *
  * Land: the target fast-forwards to exactly the tested tip, never anything else. Where the target is checked out (the
- * project's main folder, normally), that checkout is fast-forwarded with it (`merge --ff-only`), and only when it has no
- * uncommitted tracked change and no merge in progress: a dirty folder is never forced, the queue pauses and says so.
- * Where no checkout holds the target, the ref moves by compare-and-swap (`update-ref <to> <from>`).
+ * project's main folder, normally), preflight the two-tree checkout before the same compare-and-swap as a bare ref.
+ * Never let `merge --ff-only` pick a different old target after the last check.
  */
 
 export type LandResult =
   | { kind: "landed" }
+  /** Our ref update succeeded. Never report this as a refusal to move or retry the move. */
+  | { kind: "checkout-failed"; why: string }
   /** The checkout holding the target has uncommitted edits (or the ff was refused there): nothing moved. */
   | { kind: "dirty"; why: string; checkout: string }
   /** The target isn't where the run started: nothing moved by us. */
@@ -48,19 +49,24 @@ export async function canLand(git: Git, root: string, target: string, from: stri
   return null;
 }
 
-/** Fast-forward `target` from `from` to `to`. The caller wrote the landing intent first. */
+/** Fast-forward `target` from `from` to `to`. Only a tested branch has a landing intent. */
 export async function landTip(git: Git, root: string, target: string, from: string, to: string): Promise<LandResult> {
   const pre = await canLand(git, root, target, from);
   if (pre) return pre;
   if (!(await isAncestor(git, root, from, to))) return { kind: "moved", head: from };
   const co = await checkoutOf(git, root, target);
+  const checkout = ["read-tree", "-u", "-m", from, to];
   if (co) {
-    const r = await git([...NO_BACKGROUND_CLEANUP, "merge", "--ff-only", "--no-edit", to], co);
-    if (r.code !== 0) {
-      const head = await revParse(git, root, `refs/heads/${target}`);
-      if (head === to) return { kind: "landed" };
-      if (head !== from) return { kind: "moved", head };
-      return { kind: "dirty", why: `the fast-forward of ${co} was refused: ${(r.stderr || r.stdout).trim().split("\n").slice(0, 2).join(" ")}`, checkout: co };
+    const dry = await git(["read-tree", "--dry-run", "-u", "-m", from, to], co);
+    if (dry.code !== 0) return { kind: "dirty", why: `the fast-forward of ${co} was refused: ${(dry.stderr || dry.stdout).trim().split("\n")[0]}`, checkout: co };
+  }
+  const r = await git(["update-ref", "-m", "merge queue: land", `refs/heads/${target}`, to, from], root);
+  if (r.code !== 0) return { kind: "moved", head: await revParse(git, root, `refs/heads/${target}`) };
+  if (co) {
+    // If the checkout changed after preflight, never reset it. Report the move even without a journal.
+    if ((await git(["symbolic-ref", "--quiet", "HEAD"], co)).stdout.trim() !== `refs/heads/${target}` ||
+        (await git(checkout, co)).code !== 0) {
+      return { kind: "checkout-failed", why: `${target} moved to ${to.slice(0, 7)}, but its checkout at ${co} could not follow. Check the folder and reconcile it with ${target}.` };
     }
     // Its submodules follow (§app.merge-queue/project-shapes): the checkout was clean, so each stood at the commit `from`
     // records; left behind, the next landing would find the folder changed. Never forced: one the update can't move
@@ -68,12 +74,21 @@ export async function landTip(git: Git, root: string, target: string, from: stri
     if ((await git(["cat-file", "-e", `${to}:.gitmodules`], co)).code === 0) {
       await git([...NO_BACKGROUND_CLEANUP, "submodule", "update", "--init", "--recursive"], co, { timeoutMs: 600_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
     }
-  } else {
-    const r = await git(["update-ref", "-m", "merge queue: land", `refs/heads/${target}`, to, from], root);
-    if (r.code !== 0) return { kind: "moved", head: await revParse(git, root, `refs/heads/${target}`) };
   }
   const head = await revParse(git, root, `refs/heads/${target}`);
   return head === to ? { kind: "landed" } : { kind: "moved", head };
+}
+
+/** A crash between the ref CAS and the checkout update leaves the old index behind. Only complete a provably
+ * untouched old checkout; an edit or partial update is a recovery hold, never a reset. */
+export async function recoverCheckout(git: Git, root: string, target: string, from: string, to: string): Promise<boolean> {
+  const co = await checkoutOf(git, root, target);
+  if (!co || !await dirtyWhy(git, co)) return true;
+  for (const args of [["diff-index", "--cached", "--quiet", from, "--"], ["diff-files", "--quiet", "--"]]) {
+    if ((await git(args, co)).code !== 0) return false;
+  }
+  if (await revParse(git, co, "HEAD") !== to || (await git(["symbolic-ref", "--quiet", "HEAD"], co)).stdout.trim() !== `refs/heads/${target}`) return false;
+  return (await git(["read-tree", "-u", "-m", from, to], co)).code === 0 && !await dirtyWhy(git, co);
 }
 
 /** The first-parent commits `from..to` (what one landing adds to the target's line). */

@@ -172,6 +172,8 @@ export function makeKit(o: { repo?: Repo; deps?: Partial<QueueDeps>; threadAnswe
   const queues = new MergeQueues({
     base: join(repo.state, "merge-queue"),
     runMerge: run.run,
+    // Synthetic drafts here test selection, not the independent reviewer. Gate tests supply their own reviewer.
+    specGate: async () => ({ required: false, ready: true, rows: [] }),
     checksOf: () => o.checks ?? "declared",
     definitionAt: async () => ({ def: DEF, error: null }),
     // "approved" raises the chat's card (cards.test.ts); the notices here are what reaches the chat after it.

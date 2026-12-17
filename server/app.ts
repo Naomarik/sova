@@ -1190,6 +1190,18 @@ export function buildApp(deps: AppDeps) {
     const textless = MARK_TEXT_FIELDS.find((k) => typeof body[k] !== "string");
     if (textless) return bad(`${textless} must be text.`);
     if (body.unchecked !== undefined && typeof body.unchecked !== "string") return bad("unchecked must be text.");
+    if (body.action === "spec-gate") {
+      const caller = callerKeys.callerOf(c.req.header(CALLER_HEADER));
+      if (!caller.startsWith("chat:")) return c.json({ ok: false, error: "Spec needs this chat’s key." }, 403);
+      const { listedSession } = await import("./sessions-index");
+      const { worktreeGate } = await import("./spec-worktree-gate");
+      try {
+        const text = await worktreeGate(await listedSession(caller.slice(5)), body);
+        return c.json({ ok: true, state: "cleared", text });
+      } catch (err) {
+        return c.json({ ok: false, error: err instanceof Error ? err.message : "Spec review unavailable. Retry from Spec." }, 409);
+      }
+    }
     if (body.action !== "done" && body.action !== "undone") return bad("action must be done or undone.");
     if (typeof body.path !== "string" || !body.path.startsWith("/")) return bad("path must be the worktree's folder, an absolute path.");
     if (typeof body.branch !== "string" || !body.branch) return bad("branch must be the branch's name.");

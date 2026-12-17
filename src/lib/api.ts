@@ -140,7 +140,7 @@ import { MAX_USAGE_SESSIONS, type PricesInfo, type UsageCosts, type UsageSession
 import type { ProjectRuntimeView, VerbsChatOpened, VerbsChatStatus } from "../../shared/project-runtime";
 import type { ArchiveCopies, ProjectIconInfo, ProjectList, ProjectRegistered, ProjectSummary } from "../../shared/projects";
 import type { SpecDetailAnswer, SpecMetric, SpecView } from "../../shared/spec-view";
-import type { SessionSpecDetail, SessionSpecView } from "../../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecView, SpecReviewStatus } from "../../shared/session-spec";
 import type { CodingStartInput, CodingStartResult, ItemCodeInput, ItemCodeResult, ItemSendInput, ItemSendResult, ProjectOverseerInfo, ProjectOverseerPatch, ProjectWorktrees } from "../../shared/project-overseer";
 import type { HostBrowserAccessChange, HostBrowserAccessResult, HostRename, HostRenameResult, MeshDetails } from "../../shared/mesh-details";
 import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resync";
@@ -1777,6 +1777,11 @@ export const getProjectSpecPromise = (projectId: string, id: string, period: { s
 const sessionSpecPath = (path: string) => `/api/sessions/spec?path=${encodeURIComponent(path)}`;
 export const getSessionSpec = (path: string, signal: AbortSignal) =>
   request<SessionSpecView>(sessionSpecPath(path), { cache: "no-store", signal });
+const reviewPath = "/api/sessions/spec/review";
+export const getSpecReview = (path: string, signal: AbortSignal, summary = false) =>
+  request<SpecReviewStatus>(`${reviewPath}?path=${encodeURIComponent(path)}${summary ? "&summary=1" : ""}`, { cache: "no-store", signal });
+export const startSpecReview = (path: string, action: "start" | "retry") =>
+  request<SpecReviewStatus>(reviewPath, jsonInit("POST", { path, action }));
 export const getSessionSpecDetail = (path: string, key: string, signal: AbortSignal) =>
   request<SessionSpecDetail>(`${sessionSpecPath(path)}&detail=${encodeURIComponent(key)}`, { cache: "no-store", signal });
 /** Files people sent the project (§app.organizations/files-card). */

@@ -9,7 +9,7 @@ import { claudeModelName } from "./format";
  * and Use Default Model map onto the stored `teams` shape.
  */
 
-export type EditorSection = "delegate" | "teams" | "spec" | "reviewer" | "alignment";
+export type EditorSection = "delegate" | "teams" | "spec" | "spec-reviewer" | "reviewer" | "alignment";
 
 /**
  * A model's shortest readable form, the footprint's own rule (`shortModel` in
@@ -136,6 +136,7 @@ function only(p: SubagentProfile, section: EditorSection): SubagentProfile {
   if (section !== "delegate") for (const k of Object.keys(x.delegate) as (keyof SubagentProfile["delegate"])[]) x.delegate[k] = { primary: ok, fallback: null };
   if (section !== "teams") x.teams = null;
   if (section !== "spec") x.specWriter = null;
+  if (section !== "spec-reviewer") delete x.specReviewer;
   if (section !== "reviewer") delete x.reviewer;
   if (section !== "alignment") delete x.alignment;
   x.name = "x";
@@ -148,6 +149,6 @@ function only(p: SubagentProfile, section: EditorSection): SubagentProfile {
  */
 export function sectionProblems(p: SubagentProfile): Set<EditorSection> {
   const out = new Set<EditorSection>();
-  for (const s of ["delegate", "teams", "spec", "reviewer", "alignment"] as const) if (profilesProblem({ version: 1, default: "off", profiles: [only(p, s)] })) out.add(s);
+  for (const s of ["delegate", "teams", "spec", "spec-reviewer", "reviewer", "alignment"] as const) if (profilesProblem({ version: 1, default: "off", profiles: [only(p, s)] })) out.add(s);
   return out;
 }

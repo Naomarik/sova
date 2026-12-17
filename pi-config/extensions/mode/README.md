@@ -712,6 +712,8 @@ the align mode's Eagerness, writing style and Visuals; Sova's Settings → Align
 
 ## Spec writer
 
+Sova also keeps a separate independent reviewer route. In a local chat with Spec on, `spec_review` records writer intent and comparison history. Only the owning chat can request `outcome: "finish"`, for its direct accepted draft changes in that root, including linked workers. This starts independent review, not delivery. Sova never substitutes a project sweep for missing history. Up to 10 additional drift checks per session are separate and don't hold Ready. The owning chat gets routine corrections; Align and chat carry the same unresolved choices. Neither a go-ahead nor a model-only decision counts as a user answer. Turning Spec off, switching to Delegate, a worker ending and an ordinary reply never discharge pending checks.
+
 `~/.pi/agent/mode-spec.json` (`spec.ts`) names the worker that writes the spec
 while the `spec` minor mode is on — in **either** major mode, since spec is
 independent of Delegate:

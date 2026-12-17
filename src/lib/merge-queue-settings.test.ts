@@ -144,11 +144,15 @@ test("staged project-file edits hold Settings' close, never join Save Changes, a
 });
 
 test("a refusal reads the server's words, whichever envelope", async () => {
-  const { refusalWords } = await import("./merge-queue-settings");
+  const { refusalWords, saveFailureWords } = await import("./merge-queue-settings");
   const api = (body: unknown) => Object.assign(new Error("409 Conflict"), { body });
   assert.equal(refusalWords(api({ error: { code: "dirty", message: "Commit or discard the edit in the project folder first" } })), "Commit or discard the edit in the project folder first");
   assert.equal(refusalWords(api({ error: "No project prj_x." })), "No project prj_x.");
   assert.equal(refusalWords(api(undefined)), "409 Conflict");
+  assert.equal(saveFailureWords(api({ error: { code: "dirty", message: "Commit the edit first." } }), "main"), "Commit the edit first. Nothing changed on main.");
+  const moved = "main moved to abc1234, but its checkout could not follow.";
+  assert.equal(saveFailureWords(api({ error: { code: "busy", message: moved } }), "main"), moved);
+  assert.doesNotMatch(saveFailureWords(api(undefined), "main"), /nothing changed/i);
 });
 
 test("the merge thread's Instructions caption shows only when the project folder's playbook differs from the target", async () => {

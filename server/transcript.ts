@@ -506,7 +506,7 @@ function btwRow(id: string, h: HEntry, data: unknown): TranscriptItem[] {
 const ALIGN_DOC = "align-doc";
 
 function isAlignDoc(h: HEntry): boolean {
-  return h.kind === "state" && h.key === ALIGN_DOC;
+  return h.kind === "state" && h.key === ALIGN_DOC && !alignResultOf(rawOf(h));
 }
 
 /** The mode extension's align document: data {version: 1, doc: AlignDoc | null}, a full snapshot
@@ -892,7 +892,10 @@ function entryRows(h: HEntry, fallbackId: string, state?: { model?: string; stop
 function stateRows(id: string, h: StateEntry): TranscriptItem[] {
   if (h.key === "mode") return modeMarker(h, id);
   if (h.key === "btw-thread-entry") return btwRow(id, h, h.data);
-  if (h.key === ALIGN_DOC) return alignRow(id, h);
+  if (h.key === ALIGN_DOC) {
+    const align = alignResultOf(rawOf(h));
+    return align?.doc ? [{ ...item(id, "align", h), align }] : alignRow(id, h);
+  }
   if (h.key === EXPLAIN_DOC) return explainRow(id, h);
   if (h.key === HANDOFF_RUN) return handoffRunRow(id, h);
   if (h.key === OVERSEER_SENT_ENTRY) return overseerSentRow(id, h);

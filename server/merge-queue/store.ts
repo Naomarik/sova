@@ -56,7 +56,7 @@ export interface QueueFile {
   target: string;
   /** Open entries in line order first is not implied: order by `seq`. Truly final ones kept: the newest 60 (the rest
    *  live in the history only); a sent-back entry still waiting on its chat is always kept. */
-  entries: (MergeEntry & { seq: number })[];
+  entries: (MergeEntry & { seq: number; specRequired?: true })[];
   paused?: PauseInfo;
   /** What each queued entry was last recorded waiting behind (a `waiting` event is recorded only when it changes). */
   waitingSaid?: Record<string, string>;

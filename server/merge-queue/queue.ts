@@ -71,7 +71,7 @@ import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent
 import { branchRows, branchTips, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
 import { gitRefsStamp, type GitRunner } from "../worktrees";
-import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
+import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip, recoverCheckout } from "./land";
 import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
 import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { type GitEnvRun, type SetAside, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
@@ -117,6 +117,7 @@ import { dropScratch, isScratchCopy, makeScratchCopy, pinResolution, REVIEW_FIX_
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { commitResolution } from "./resolve-content";
 import { dropRunDrafts } from "./run-logs";
+import { confirmDelivery, deliveryWork, prepareDelivery, queueSpecGate, specWaitKey, verifyPublishedTree, type QueueSpecGate } from "./spec-gate";
 import { isTestCheck } from "./checks";
 import { checkKindOf } from "../ready-to-land";
 import { changedServices, dryRunMergeChecks, dryRunReasons, dryRunWhyLine, isSetupChange, requiredServices, SETUP_UNREADABLE, setupChangeOf, stoppedByWords, trialEndedText, trialOf, trialReleaseChecks, untriedWhy } from "./setup-branch";
@@ -256,6 +257,7 @@ interface RowFacts {
 }
 
 export interface QueueDeps {
+  specGate?: QueueSpecGate;
   /** The records' folder (`<state>/merge-queue`). */
   base: string;
   runMerge: RunMerge;
@@ -422,6 +424,8 @@ export interface AddRequest {
 
 /** A Land checked and ready to record (prepareAdd → finishAdd). */
 interface PreparedAdd {
+  specHold?: string;
+  specRequired?: true;
   req: AddRequest;
   branch: string;
   commit: string;
@@ -541,6 +545,19 @@ export class ProjectQueue {
   private landing = false;
   private publishTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private readonly specControllers = new WeakMap<MergeApproval, AbortController>();
+  // Forget refusals on restart. A matching hint can only defer a timer retry, never authorize one.
+  private readonly specWait = new WeakMap<MergeApproval, string>();
+
+  /** Abort before waiting behind a serial action that may itself be waiting for the reviewer.
+   * Only the approval owns that job: another session may already use the same path and branch. */
+  private cancelEntryReview(e: Entry) {
+    this.specControllers.get(e.approval)?.abort();
+  }
+
+  private cancelling(e: Entry) {
+    return this.stopped || this.specControllers.get(e.approval)?.signal.aborted;
+  }
   private checksCache: { head: string; def: ProjectDef | null; checks: ChecksDeclared; review: boolean; invalid?: string } | null = null;
   /** Entries that may have a scratch copy or a pinned resolution (scratch.ts): each is removed once the entry is final. */
   private scratchIds = new Set<string>();
@@ -1663,16 +1680,7 @@ export class ProjectQueue {
       const c = await this.git(["commit-tree", tree, "-p", head, "-m", message], this.root, { env: { ...process.env, ...ident } });
       if (c.code !== 0) throw new MergeFailure("busy", `git commit-tree failed: ${c.stderr.trim()}`);
       const commit = c.stdout.trim();
-      this.landing = true;
-      try {
-        const r = await landTip(this.git, this.root, this.q.target, head, commit);
-        if (r.kind !== "landed") throw new MergeFailure(r.kind === "dirty" ? "invalid-request" : "busy", r.kind === "dirty" ? `${r.why}: commit or put them away first (nothing is forced)` : `${this.q.target} moved meanwhile: try again`);
-      } finally {
-        this.landing = false;
-      }
-      this.q.landed.push(commit);
-      this.q.knownTarget = commit;
-      this.checksCache = null;
+      await this.landProjectFile(head, commit, "settings");
       // Not pushed on its own: it goes out with the next landing; the view says so meanwhile.
       const origin = await this.originFacts();
       if (origin.has) {
@@ -1687,6 +1695,26 @@ export class ProjectQueue {
     } finally {
       rmSync(`${tmp}.json`, { force: true });
       rmSync(`${tmp}.index`, { force: true });
+    }
+  }
+
+  /** Settings and setup have no branch intent. Once the ref moves, own that commit even if its
+   * checkout needs attention. Reporting a refused save would invite a second commit. */
+  private async landProjectFile(head: string, commit: string, source: "settings" | "setup"): Promise<void> {
+    this.landing = true;
+    try {
+      const r = await landTip(this.git, this.root, this.q.target, head, commit);
+      if (r.kind === "moved") throw new MergeFailure("busy", `${this.q.target} moved meanwhile: try again`);
+      if (r.kind === "dirty") {
+        if (source === "settings") throw new MergeFailure("invalid-request", `${r.why}: commit or put them away first (nothing is forced)`);
+        throw new MergeFailure("busy", r.why);
+      }
+      this.q.landed.push(commit);
+      this.q.knownTarget = commit;
+      this.checksCache = null;
+      if (r.kind === "checkout-failed") this.pauseNow("recovery", r.why);
+    } finally {
+      this.landing = false;
     }
   }
 
@@ -1999,7 +2027,8 @@ export class ProjectQueue {
 
   private async addNow(req: AddRequest): Promise<{ entry: MergeEntry; changed: boolean }> {
     const p = await this.prepareAdd(req);
-    const s = await this.setAsideFor(p);
+    p.specHold = await this.preflightSpec(p);
+    const s = p.specHold ? null : await this.setAsideFor(p);
     if (s) throw new MergeFailure("busy", s);
     return this.finishAdd(p);
   }
@@ -2093,6 +2122,55 @@ export class ProjectQueue {
     }
   }
 
+  private async preflightSpec(p: PreparedAdd): Promise<string | undefined> {
+    const drafts = p.wt && !p.approval.withoutSpecs ? await this.branchDrafts(p.wt, p.commit) : undefined;
+    if (drafts) p.approval.drafts = drafts;
+    const candidate = { ...p, worktree: p.wt, session: p.req.session };
+    const why = await this.specHold(candidate, p.head);
+    if (candidate.specRequired) p.specRequired = true;
+    return why;
+  }
+
+  private async specHold(e: Pick<Entry, "branch" | "commit" | "approval" | "session" | "worktree" | "specRequired">, base: string, run?: MergeRun, start = true, owner = e.approval): Promise<string | undefined> {
+    try {
+      if (e.commit !== e.approval.commit || (run && (!run.tip || run.commit !== e.commit || run.branch !== e.branch))) return "The tested work no longer matches its approval. Check the branch again.";
+      const work = deliveryWork(this.root, this.q.target, e, base, run?.tip);
+      if (e.specRequired) work.required = true;
+      const controller = this.specControllers.get(owner) ?? new AbortController();
+      this.specControllers.set(owner, controller);
+      work.signal = controller.signal;
+      work.automatic = true;
+      if (controller.signal.aborted || this.stopped) return "Spec review stopped.";
+      this.specWait.delete(owner);
+      const proof = await (this.deps.specGate ?? queueSpecGate)(work, start);
+      if (controller.signal.aborted || this.stopped) return "Spec review stopped.";
+      if (proof.required) e.specRequired = true;
+      if (!proof.ready) {
+        const key = specWaitKey(work);
+        if (key) this.specWait.set(owner, key);
+        return `Spec review: ${proof.reason || "waiting for an independent check"}`;
+      }
+      if (proof.required && e.approval.drafts) {
+        const now = e.worktree && await this.branchDrafts(e.worktree, e.commit);
+        if (!now || now.hash !== e.approval.drafts.hash) return "The approved drafts changed. Check the branch again.";
+      }
+      if (run && (proof.required || existsSync(join(this.store.runDir(run.id), "docs-landed.json")))) {
+        await prepareDelivery(this.git, this.root, this.store.runDir(run.id), e, run, proof);
+      }
+    } catch (err) {
+      return `Spec review could not verify this version. Check Spec and retry. ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+
+  private holdForSpec(e: Entry, why: string) {
+    e.state = "with-chat";
+    e.reason = why;
+    e.approval.blocked = true;
+    this.setPhase(e, { phase: "waiting-fix", why });
+    this.save();
+    this.armFixTimer();
+  }
+
   /** The set-aside's busy tests, read only (addSet asks every folder before setting any aside): why, else null. */
   private async folderBusy(p: PreparedAdd): Promise<string | null> {
     if (!p.wt || p.commit !== p.tip || !existsSync(join(p.wt, ".sova/spec"))) return null;
@@ -2128,8 +2206,7 @@ export class ProjectQueue {
   private async finishAdd(p: PreparedAdd): Promise<{ entry: MergeEntry; changed: boolean }> {
     const { req, branch, commit, wt, head, target, approval, dryRunFirst } = p;
     {
-      const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
-      if (drafts) approval.drafts = { hash: drafts.hash, names: drafts.names };
+      // Keep the approval's preflight pins, not a second selection after a potentially long review.
       // Land Again on a branch whose request is published or waiting to be (al_3 b1): the same entry goes back in line,
       // its request kept, so the new work is added on top of what origin has.
       const onHost = this.q.entries.find((e) => e.branch === branch && (e.state === "requested" || e.state === "request-review" || e.state === "closed") && e.request);
@@ -2138,6 +2215,7 @@ export class ProjectQueue {
         if (p.set) approval.set = p.set;
         approval.rank = ++this.q.seq;
         onHost.approval = approval;
+        if (p.specRequired) onHost.specRequired = true;
         if (req.session) onHost.session = req.session;
         if (wt) onHost.worktree = wt;
         onHost.state = "queued";
@@ -2147,7 +2225,8 @@ export class ProjectQueue {
         onHost.updatedAt = this.iso();
         if (!this.current && !this.q.entries.some((x) => x.state === "queued" || x.state === "checking")) this.q.knownTarget = head;
         this.save();
-        this.wake("queued", onHost);
+        if (p.specHold) this.holdForSpec(onHost, p.specHold);
+        else this.wake("queued", onHost);
         this.deps.notify?.("approved", this.withPosition(onHost), { root: this.root, press: onHost.approval.at });
         this.kickSoon();
         return { entry: this.withPosition(onHost), changed: true };
@@ -2155,12 +2234,13 @@ export class ProjectQueue {
       const open = this.q.entries.find((e) => e.branch === branch && ENTRY_OPEN.includes(e.state));
       if (open) {
         const same = open.commit === commit && !!open.approval.withoutReview === !!req.withoutReview && !!open.approval.withoutSpecs === !!req.withoutSpecs && open.approval.drafts?.hash === approval.drafts?.hash && open.approval.how === approval.how && open.approval.via === approval.via;
-        if (same && (open.state === "queued" || open.state === "checking")) return { entry: this.withPosition(open), changed: false };
+        if (!p.specHold && same && (open.state === "queued" || open.state === "checking")) return { entry: this.withPosition(open), changed: false };
         if (open.state === "queued") {
           open.commit = commit;
           // A new approval of a waiting entry keeps its place in line and its approval rank, and a strict one its order.
           inheritApproval(open.approval, approval, p.set);
           open.approval = approval;
+          if (p.specRequired) open.specRequired = true;
           if (dryRunFirst) {
             open.standing = { phase: "dry-run", ...(this.trying?.trial?.commit === commit ? { run: this.trying.trial.run } : {}) };
             this.supersedeTrials(branch, commit);
@@ -2170,7 +2250,8 @@ export class ProjectQueue {
           open.updatedAt = this.iso();
           delete open.reason;
           this.save();
-          this.wake("queued", open);
+          if (p.specHold) this.holdForSpec(open, p.specHold);
+          else this.wake("queued", open);
           this.deps.notify?.("approved", this.withPosition(open), { root: this.root, press: open.approval.at });
           return { entry: this.withPosition(open), changed: true };
         }
@@ -2200,6 +2281,7 @@ export class ProjectQueue {
         branch,
         ...(wt ? { worktree: wt } : {}),
         ...(req.session ? { session: req.session } : {}),
+        ...(p.specRequired ? { specRequired: true as const } : {}),
         commit,
         approval,
         state: "queued",
@@ -2214,7 +2296,7 @@ export class ProjectQueue {
       // Land on a finished branch blocked only for what its chat can fix (uncommitted files, its failing check where the
       // queue's checks run no tests, drafts that don't fit): Approved · waiting for a fix. It joins the line by itself
       // once nothing blocks it (al_3 q7).
-      const blocked = approval.standing && wt ? await this.fixBlocked(e, commit, approval.drafts, false) : null;
+      const blocked = p.specHold ?? (approval.standing && wt ? await this.fixBlocked(e, commit, approval.drafts, false) : null);
       // Already conflicting at the Land: it goes in line for the merge thread to judge, and sending it back for that
       // conflict counts no try (it is the wait Land on a blocked branch is, not a failed try).
       // A conflict confined to the files the target regenerates settles itself in the run (regenerate.ts): not one.
@@ -2232,7 +2314,7 @@ export class ProjectQueue {
       this.save();
       if (blocked) {
         this.deps.notify?.("approved", this.withPosition(e), { root: this.root, press: e.approval.at });
-        this.tellBlocked(e, blocked);
+        if (!p.specHold) this.tellBlocked(e, blocked);
         this.armFixTimer();
         return { entry: this.withPosition(e), changed: true };
       }
@@ -2269,6 +2351,10 @@ export class ProjectQueue {
       // Every folder at rest before any branch's drafts are set aside: a refused set changes no branch.
       for (const p of preps) {
         const why = await this.folderBusy(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
+      for (const p of preps) {
+        const why = await this.preflightSpec(p);
         if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
       }
       for (const p of preps) {
@@ -2400,6 +2486,8 @@ export class ProjectQueue {
   }
 
   cancel(entryId: string, note?: string): Promise<MergeEntry> {
+    const pending = this.entry(entryId);
+    if (pending && !isFinal(pending)) this.cancelEntryReview(pending);
     return this.serial(async () => {
       const e = this.mustEntry(entryId);
       // A Clean Run asked on this entry goes with it.
@@ -2472,6 +2560,7 @@ export class ProjectQueue {
    * once (the `switched-off` notice). A release's entries are never here: the switch is refused while one is open.
    */
   switchOff(): Promise<MergeEntry[]> {
+    for (const e of this.q.entries) if (!isFinal(e)) this.cancelEntryReview(e);
     return this.serial(async () => {
       const out: Entry[] = [];
       // A dry run (or a setup run) stops too, and one waiting for the copy won't start: none runs for an off project.
@@ -2548,6 +2637,8 @@ export class ProjectQueue {
       if (!p) return;
       delete this.q.paused;
       this.record({ kind: "resumed", by: "user", why: `Resumed after: ${p.why.split("\n")[0]!.slice(0, 200)}` });
+      // A moved target is never landed a second time. Use the same checks as at startup.
+      if (this.q.intent && (!await this.recoverLanding([]) || this.q.paused)) return;
       this.q.knownTarget = (await this.targetHead()) ?? this.q.knownTarget;
       this.q.machineTries = {};
       this.holdUntil = 0;
@@ -3958,9 +4049,17 @@ export class ProjectQueue {
    */
   /** `press`: the user's Land on a decision put it back (its time), else an automatic re-queue of a checked fix. */
   /** `front`: first in line (Check Again), not at the end. */
-  private async requeueFix(e: Entry, commit: string, request?: string, press?: string, front = false): Promise<void> {
+  private async requeueFix(e: Entry, commit: string, request?: string, press?: string, front = false, start = true): Promise<void> {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
+    const base = await this.targetHead();
+    // The proposed pins are temporary; the standing approval still owns the review.
+    const proposed = { ...e, commit, approval: { ...e.approval, commit, drafts } };
+    const waiting = !start && this.specWait.get(e.approval);
+    if (waiting && base && waiting === specWaitKey(deliveryWork(this.root, this.q.target, proposed, base))) return;
+    const hold = base ? await this.specHold(proposed, base, undefined, start, e.approval) : "The target is unavailable. Check it before retrying.";
+    if (proposed.specRequired) e.specRequired = true;
+    if (hold) return this.holdForSpec(e, hold);
     const blocked = await this.fixBlocked(e, commit, drafts);
     if (blocked) {
       e.state = "with-chat";
@@ -4221,7 +4320,7 @@ export class ProjectQueue {
         const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered.commit) : undefined;
         if ((drafts?.hash ?? null) !== (covered.drafts?.hash ?? null)) continue;
         const blocked = await this.fixBlocked(e, covered.commit, drafts);
-        if (!blocked) await this.requeueFix(e, covered.commit, covered.request);
+        if (!blocked) await this.requeueFix(e, covered.commit, covered.request, undefined, false, false);
         else if (blocked !== e.reason) {
           this.setPhase(e, { phase: "waiting-fix", why: blocked });
           e.reason = blocked;
@@ -4259,6 +4358,7 @@ export class ProjectQueue {
    */
   retry(entryId?: string, note?: string): Promise<void> {
     return this.serial(async () => {
+      if (this.q.intent) throw new MergeFailure("busy", `A landing needs recovery. Check ${this.q.target} and resume the queue.`);
       if (entryId) {
         const e = this.mustEntry(entryId);
         if (e.state !== "with-chat" && e.state !== "queued") {
@@ -4438,16 +4538,7 @@ export class ProjectQueue {
         const c = await this.git(["commit-tree", tree, "-p", head, "-m", `Merge queue: set up checks (${label})${exists ? "" : "; new .sova/project.json"}`], this.root, { env: { ...process.env, ...ident } });
         if (c.code !== 0) throw new MergeFailure("busy", `git commit-tree failed: ${c.stderr.trim()}`);
         const commit = c.stdout.trim();
-        this.landing = true;
-        try {
-          const r = await landTip(this.git, this.root, this.q.target, head, commit);
-          if (r.kind !== "landed") throw new MergeFailure("busy", r.kind === "dirty" ? r.why : `${this.q.target} moved meanwhile: try again`);
-        } finally {
-          this.landing = false;
-        }
-        this.q.landed.push(commit);
-        this.q.knownTarget = commit;
-        this.checksCache = null;
+        await this.landProjectFile(head, commit, "setup");
         // The setup commit isn't pushed on its own: it goes out with the next landing. The view says so meanwhile,
         // from the sha origin had (its remote-tracking ref), unless a push is already held for its own reason.
         if (await this.hasRemote()) {
@@ -5148,6 +5239,12 @@ export class ProjectQueue {
           return;
         }
         base = f.sha;
+      }
+      const hold = await this.specHold(e, base);
+      if (hold) {
+        this.holdForSpec(e, hold);
+        if (isStrict(e)) return;
+        continue;
       }
       // A setup branch with no passing dry run of its commit: its dry run runs at its turn, then (on a pass) its landing.
       if (!e.release && e.approval.dryRunWaived !== e.commit) {
@@ -6026,6 +6123,8 @@ export class ProjectQueue {
     // request or landed and pushed alike.
     const hits = openHits(run.steps, allowFileOf(this.store.dir));
     if (hits.length) return this.holdForNames(e, run, hits);
+    const hold = await this.specHold(e, run.base, run);
+    if (hold) return this.holdForSpec(e, hold);
     if (publishes(approvalHow(e.approval))) return this.landByRequest(e, run);
     const tip = run.tip!;
     const d = await this.declared();
@@ -6048,12 +6147,18 @@ export class ProjectQueue {
         return;
       }
       const parents = await firstParents(this.git, this.root, run.base, tip);
+      if (this.cancelling(e)) return;
       this.q.intent = { run: run.id, entry: e.id, from: run.base, to: tip, at: this.iso() };
       this.save();
       const r = await landTip(this.git, this.root, this.q.target, run.base, tip);
       if (r.kind === "landed") {
         await this.markLanded(e, run, parents, d.def);
         return;
+      }
+      if (r.kind === "checkout-failed") {
+        e.reason = r.why;
+        this.pauseNow("recovery", r.why, run.id);
+        return; // Keep the intent for recovery, including the delivery confirmation.
       }
       delete this.q.intent;
       if (r.kind === "dirty") {
@@ -6163,6 +6268,17 @@ export class ProjectQueue {
     });
   }
 
+  private async guardedPublish(e: Entry, run: MergeRun, how: RequestHow) {
+    const ctx = await this.publishCtx(how);
+    ctx.verify = async (head, pushed) => {
+      const why = await this.specHold(e, run.base, run, false);
+      if (why) return why;
+      if (!existsSync(join(this.store.runDir(run.id), "spec-delivery.json"))) return null;
+      return verifyPublishedTree(this.git, this.root, ctx.remote ?? "origin", this.q.target, run, head, pushed);
+    };
+    return ctx;
+  }
+
   /** Publish an approved entry now (serial): the docs commit, the scanned push, the request; each step's intent first. */
   private async publishNow(e: Entry): Promise<void> {
     const waiting = this.q.awaitingPublish ?? {};
@@ -6181,7 +6297,13 @@ export class ProjectQueue {
       return;
     }
     const how = e.request.how;
-    const ctx = await this.publishCtx(how);
+    const hold = await this.specHold(e, run.base, run);
+    if (hold) {
+      drop();
+      this.holdForSpec(e, hold);
+      return;
+    }
+    const ctx = await this.guardedPublish(e, run, how);
     const session = e.session;
     const out = await publishEntry(
       ctx,
@@ -6322,6 +6444,14 @@ export class ProjectQueue {
         }
         e.updatedAt = this.iso();
         if (r.kind === "merged") {
+          if (e.specRequired || (run && existsSync(join(this.store.runDir(run.id), "spec-delivery.json")))) {
+            const confirmed = run && r.onTarget && await confirmDelivery(this.git, this.root, this.q.target, this.store.runDir(run.id), e, run, r.sha).catch(() => false);
+            if (!confirmed) {
+              e.reason = "Merged on the host, but the official version is unconfirmed. Check the merge commit on the host.";
+              this.save();
+              continue;
+            }
+          }
           for (const c of r.parents) if (!this.q.landed.includes(c)) this.q.landed.push(c);
           this.keepHostPin(e.branch, e.commit);
           // What the host merged is the head Sova pushed (the approved commit, its drafts set aside, plus the spec docs
@@ -6371,6 +6501,7 @@ export class ProjectQueue {
         this.settingsChanged();
         this.log(`local ${this.q.target} updated to origin's ${r.to.slice(0, 7)}`);
         this.kickSoon();
+        if (r.checkoutFailure) throw new MergeFailure("busy", r.checkoutFailure);
         return { kind: "updated" as const, head: r.to };
       } finally {
         this.landing = false;
@@ -6429,6 +6560,12 @@ export class ProjectQueue {
   /** The target is at the tip: record the landing, clear the intent, tell the branch, push. Recovery calls it too. */
   async markLanded(e: Entry, run: MergeRun, parents: string[], def: ProjectDef | null): Promise<void> {
     const tip = run.tip!;
+    const dir = this.store.runDir(run.id);
+    if ((e.specRequired || existsSync(join(dir, "spec-delivery.json"))) && !await confirmDelivery(this.git, this.root, this.q.target, dir, e, run, tip).catch(() => false)) {
+      e.reason = "The target moved but the official version is unconfirmed. Check the landing record.";
+      this.pauseNow("recovery", e.reason, run.id);
+      return;
+    }
     run.verdict = "passed";
     this.store.writeRun(run);
     for (const c of parents.length ? parents : [tip]) if (!this.q.landed.includes(c)) this.q.landed.push(c);
@@ -6923,16 +7060,31 @@ export class ProjectQueue {
       this.liftHold();
       did.push("lifted the merge thread's hold");
     }
+    if (!await this.recoverLanding(did)) return did;
+    return this.recoverRuns(did);
+  }
+
+  private async recoverLanding(did: string[]): Promise<boolean> {
     const head = await this.targetHead();
     const intent = this.q.intent;
     if (intent) {
       const e = this.entry(intent.entry);
       const run = this.store.readRun(intent.run);
       if (head === intent.to && e && run) {
+        if (run.base !== intent.from || (run.tip && run.tip !== intent.to) || !await recoverCheckout(this.git, this.root, this.q.target, intent.from, intent.to)) {
+          const why = `The target moved, but the tested tip or checkout could not be verified. Check ${this.q.target} before resuming.`;
+          this.pauseNow("recovery", why, run.id);
+          did.push(why);
+          return false;
+        }
         run.tip = intent.to;
         const parents = await firstParents(this.git, this.root, intent.from, intent.to);
         const d = await this.declared();
         await this.markLanded(e, run, parents, d.def);
+        if (this.q.intent) {
+          did.push(`could not confirm ${e.branch}'s official version`);
+          return false;
+        }
         did.push(`finished the landing of ${e.branch} at ${intent.to.slice(0, 7)} (Sova stopped after the target moved)`);
       } else {
         delete this.q.intent;
@@ -6948,6 +7100,10 @@ export class ProjectQueue {
         this.save();
       }
     }
+    return true;
+  }
+
+  private async recoverRuns(did: string[]): Promise<string[]> {
     for (const e of this.q.entries) {
       if (e.state !== "checking") continue;
       if (this.q.paused?.kind === "main-checkout-dirty" && this.q.paused.run === e.run) continue;
@@ -6976,8 +7132,12 @@ export class ProjectQueue {
     if (pub) {
       const e = this.entry(pub.entry);
       const run = this.store.readRun(pub.run);
-      if (e && e.state === "request-review" && e.request) {
-        const out = await reconcilePublish(await this.publishCtx(pub.how), { how: pub.how, branch: pub.branch, head: pub.head, text: e.request.text ? { title: e.request.text.title, body: e.request.text.body } : undefined }).catch((err: unknown) => ({ kind: "wait" as const, why: err instanceof Error ? err.message : String(err) }));
+      if (e && e.state === "request-review" && e.request && run?.tip) {
+        const out = await reconcilePublish(await this.guardedPublish(e, run, pub.how), {
+          how: pub.how, branch: pub.branch, head: pub.head, uncertain: pub.step === "create",
+          beforeCreate: () => { pub.step = "create"; this.save(); },
+          text: e.request.text ? { title: e.request.text.title, body: e.request.text.body } : undefined,
+        }).catch((err: unknown) => ({ kind: "refused" as const, blame: "setup" as const, why: err instanceof Error ? err.message : String(err) }));
         await this.afterPublish(e, out, run);
         this.recordPublish(e, out.kind === "refused" && out.blame === "branch" ? { ...out, blame: "setup" } : out, run);
         did.push(`settled the publication of ${e.branch} Sova stopped in: ${e.state}`);
@@ -7016,6 +7176,7 @@ export class ProjectQueue {
   /** Stop: abort the run (it is rerun from the start at the next load), drop timers. */
   async stop(): Promise<void> {
     this.stopped = true;
+    for (const e of this.q.entries) if (!isFinal(e)) this.cancelEntryReview(e);
     for (const t of this.timers) clearTimeout(t);
     if (this.pollTimer) clearTimeout(this.pollTimer);
     for (const t of this.conflictTimers.values()) clearTimeout(t);

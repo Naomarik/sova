@@ -325,6 +325,7 @@ const VALIDATE_ONLY: Record<string, string> = {
   "design.remove": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.restore": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "session.send": "starts a chat process for the turn",
+  "session.spec.review": "starts independent reviewer sessions and can spend model time",
   "settings.search.get": "probes the container engines (docker, podman), programs; server/web/search-settings-routes.test.ts covers it",
   "settings.search.set": "turning the local search service on or off runs the container engine; server/web/search-settings-routes.test.ts covers it",
   "settings.search.local.start": "starts the local search service's container; server/web/search-settings-routes.test.ts covers it",

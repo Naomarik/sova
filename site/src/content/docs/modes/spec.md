@@ -89,16 +89,30 @@ if the lists it covered change.
 A promise can name tests in its record's `tests` list. Those names and any saved with the check
 appear together, once per exact test name. A name without a result reads *missing*, not *passing*.
 
-When you confirm an alignment, that go-ahead is also your agreement to the promises it decides.
-Before it builds anything, the agent writes each decision that changes behavior as a promise in a
-draft and stamps it with who agreed and when, marked *agreed, not built*; the promises become official
-when the branch lands. If the agent hasn't been given the writing procedure yet, it comes with that
-go-ahead. The build then updates those same promises. If a later change edits the
-numbers or names in a promise you agreed to without a new agreement, promotion points it out.
+An Align go-ahead starts work; it doesn't record your agreement to a promise. With Spec on, Align
+hands the agent the recorded decisions but doesn't write the draft. Before building, the agent
+records the decisions that change behavior in the draft. It marks a promise as agreed only if you
+made a decision that still applies to that exact change, through your own reply after the question
+or a verified choice. A delegated or model-made choice, a go-ahead, and Land don't count as your
+answer. Neither an agreement nor a landing verification note counts as a review.
+
+If the agent hasn't been given the writing procedure yet, it comes with the go-ahead. The build
+updates those same promises, and they become official when the branch lands. If a later change
+edits the numbers or names in a promise you agreed to without a new agreement, promotion points it out.
 
 ## Finishing
 
-Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These reviews neither promote a draft nor block landing.
+Before landing, the chat or its spec writer compares the affected promises with the implementation. It updates approved wording, asks before correcting a pre-existing discrepancy, and flags any shortfall against agreed behavior for your decision. **Session detail → Spec** shows the author's reason when given, and the review separately. **No wording change needed** means someone checked, not just that the words stayed the same. An edit to the promise or its implementation means it needs checking again. These writer checks are separate from independent review.
+
+### Finish Spec work
+
+The chat can finish its Spec work explicitly. Marking a branch done, approving a landing or starting review in **Session detail → Spec** also starts missing checks. Finishing a reply or opening the tab does not. Independent review uses the reviewer settings in your profile and can incur model charges. Only accepted promises this chat or its linked workers directly added, edited or removed count toward Ready. Sharing a folder, reading a promise or touching a file it lists doesn't add it. If a starting version is missing, Sova uses direct edit records. If it can't establish which changes belong to the chat, coverage is unknown. The writer can record intent for the exact draft changes and retry. Switching Spec off does not cancel pending checks.
+
+In **Spec**, see which checks carried over from earlier work in the project and which need fresh review. A change to an implementation can invalidate the writer's verification note as well as the independent check. The old note stays in history. The writer gets routine corrections and missing notes. Sova reuses applicable answers from Align and brings unresolved choices together in Align or chat. Switching modes keeps the same questions. A go-ahead or a model's choice is not your answer. Retry after corrections.
+
+Ready applies to the reviewed version only and is not permission to land. Sova checks all accepted changes included in the final combination, even if you skip optional queue review. Proposals stay separate.
+
+Additional checks for possible drift are separate from Ready. Sova can automatically check up to 10 other promises per session, rotating through outstanding work. Retrying or landing doesn't reset that allowance. You can also request a manual check. One promise can require several model calls.
 
 Once the agent stops editing, its next tool call carries one more line, the
 **unread** line. It names the claims the agent's own changed files land in that the agent hasn't read

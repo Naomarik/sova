@@ -114,6 +114,7 @@ function helperChoices(h: Helpers): WorkerChoice[] {
   for (const k of ["planning", "investigation", "routine", "complex"] as const) if (h.delegate[k]) out.push(h.delegate[k].primary);
   if (h.teams) out.push(h.teams.coordinator.primary as WorkerChoice, h.teams.monitor.primary as WorkerChoice);
   if (h.specWriter) out.push(h.specWriter.primary);
+  if (h.specReviewer) out.push(h.specReviewer.primary);
   if (h.reviewer) out.push(h.reviewer.primary);
   return out;
 }
@@ -347,6 +348,7 @@ export function setAllTo(d: ProfilesDraft, key: string, pick: { backend: Delegat
       to(h.teams.monitor.primary as WorkerChoice);
     }
     if (h.specWriter) to(h.specWriter.primary);
+    if (h.specReviewer) to(h.specReviewer.primary);
     if (h.reviewer) to(h.reviewer.primary);
   }
   return next;

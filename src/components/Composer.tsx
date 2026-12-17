@@ -62,6 +62,7 @@ import { paneScopedId, usePaneAnnounce, usePaneScope, usePaneUnannounce } from "
 import { inputsText } from "../lib/input-count";
 import { createWaiting, WaitingBadge, type WaitingSource } from "./WaitingBadge";
 import { runStatusEnd } from "../lib/run-status";
+import { reviewSummary } from "../lib/spec-review-live";
 import { openSettings } from "../lib/settings-nav";
 import { showInputsOnTimelineLabel } from "../lib/timeline";
 import { teamNote, type WorkerTally, type WorkingSplit, workersRunningLabel, workersTrigger } from "../lib/workers";
@@ -192,6 +193,8 @@ export function Composer(props: {
   /** Opens the session pane's Timeline tab: a bare "/timeline" unfiltered; a bare "/tree" and
       the run-status row's "N inputs" trigger with `inputsOnly`, on your own messages. */
   onShowTimeline?: (inputsOnly?: boolean) => void;
+  onShowSpec?: () => void;
+  specActivity?: string;
   /** What in this chat waits for the user (§chat.composer/waiting-badge): its open alignments and
       option cards, shown as the badge inside the message box, which opens the Waiting on you dialog. */
   waiting?: WaitingSource;
@@ -540,6 +543,7 @@ export function Composer(props: {
   /** The inputs trigger is coming: its count arrives with the hello, and until then its box holds
       the row at its height, so the transcript above doesn't move when it lands. */
   const inputsHeld = () => !inputsRow() && !!props.inputsPending && !!props.onShowTimeline;
+  const specRow = props.onShowSpec ? reviewSummary(props.path, () => props.specActivity) : () => undefined;
 
   const runningRow = () => (props.autonomy && props.autonomy.running > 0 ? props.autonomy : null);
   const worktreesRow = () => (props.worktrees && props.worktrees.length > 0 ? props.worktrees : null);
@@ -551,10 +555,30 @@ export function Composer(props: {
   /** The row's right-hand cluster, in order; its parts as strings, so a chip keeps its node (and
       its open menu) while the others come and go. */
   const endItems = createMemo(() =>
-    runStatusEnd({ running: !!runningRow(), worktrees: !!worktreesRow(), inputs: !!inputsRow(), inputsHeld: inputsHeld() }),
+    runStatusEnd({ running: !!runningRow(), worktrees: !!worktreesRow(), spec: !!specRow(), inputs: !!inputsRow(), inputsHeld: inputsHeld() }),
   );
   const endParts = createMemo(() => endItems().map((p) => p.part), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
   const leadClass = (part: string) => (endItems()[0]?.part === part ? " run-status-lead" : "");
+
+  const inputsControl = () => (
+    <Show when={inputsRow()} fallback={
+      <Show when={inputsHeld()}>
+        <span class={`run-status-link run-status-inputs${leadClass("inputs-held")}`} aria-hidden="true" style={{ visibility: "hidden" }}>
+          {inputsText(1)}
+          <Icon name="chevron-right" small />
+        </span>
+      </Show>
+    }>
+      {(row) => (
+        <button type="button" class={`run-status-link run-status-inputs${leadClass("inputs")}`}
+          title={row().label} aria-label={row().label} aria-expanded={props.inputsOpen ? "true" : "false"}
+          aria-controls={PANE_ID} onClick={() => props.onShowTimeline?.(true)}>
+          {row().text}
+          <Icon name="chevron-right" small />
+        </button>
+      )}
+    </Show>
+  );
 
   // ---- Slash-command autocomplete (combobox: focus stays in the textarea) ----------------
   const slashMatches = createMemo(() => {
@@ -1016,7 +1040,7 @@ export function Composer(props: {
     <>
         {/* One row, whichever of the three has something to say (they can coexist: the inputs
             trigger sits at its right end while a turn streams, and alone when nothing runs). */}
-        <Show when={controls().status || props.memory || workersRow() || inputsRow() || inputsHeld() || runningRow() || worktreesRow()}>
+        <Show when={controls().status || props.memory || workersRow() || inputsRow() || inputsHeld() || runningRow() || worktreesRow() || specRow()}>
           <p class="run-status">
             {/* One dot leads the row while anything works — the turn, a stop, a rare state, a
                 compaction or a subagent — and nothing else in the row pulses. */}
@@ -1115,26 +1139,25 @@ export function Composer(props: {
                   <Match when={part === "worktrees" && worktreesRow()}>
                     {(rows) => <WorktreesControl rows={rows()} title={props.worktreesTitle ?? "This chat"} class={leadClass(part).trim() || undefined} onChanged={props.onWorktreesChanged} sessionPath={props.path} cwd={props.worktreesCwd} />}
                   </Match>
-                  <Match when={part === "inputs" && inputsRow()}>
-                    {(row) => (
-                      <button
-                        type="button"
-                        class={`run-status-link run-status-inputs${leadClass(part)}`}
-                        title={row().label} aria-label={row().label}
-                        aria-expanded={props.inputsOpen ? "true" : "false"}
-                        aria-controls={PANE_ID}
-                        onClick={() => props.onShowTimeline?.(true)}
-                      >
-                        {row().text}
-                        <Icon name="chevron-right" small />
-                      </button>
-                    )}
+                  <Match when={part === "spec" && specRow()}>
+                    {(row) => {
+                      const label = () => [row().text === "Spec done" ? "Spec done for the checked version" : row().text, row().changes].filter(Boolean).join(" · ");
+                      return (
+                        <span class={`run-status-review${leadClass(part)}`}>
+                          <button type="button" class="run-status-link run-status-spec text-num"
+                            data-tone={row().tone} title={label()} aria-label={`${label()} — open Spec details`}
+                            aria-expanded={props.paneTab === "spec"} aria-controls={PANE_ID} onClick={() => props.onShowSpec?.()}>
+                            <span>{row().text}</span>
+                            <Show when={row().changes}><span class="run-status-changes">· {row().changes}</span></Show>
+                            <Icon name="chevron-right" small />
+                          </button>
+                          {inputsControl()}
+                        </span>
+                      );
+                    }}
                   </Match>
-                  <Match when={part === "inputs-held"}>
-                    <span class={`run-status-link run-status-inputs${leadClass(part)}`} aria-hidden="true" style={{ visibility: "hidden" }}>
-                      {inputsText(1)}
-                      <Icon name="chevron-right" small />
-                    </span>
+                  <Match when={!specRow() && (part === "inputs" || part === "inputs-held")}>
+                    {inputsControl()}
                   </Match>
                 </Switch>
               )}

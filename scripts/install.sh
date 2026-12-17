@@ -166,8 +166,15 @@ sheet_able() {
 		*:*256color* | *:xterm-kitty | *:xterm-ghostty | *:wezterm) colors=256 ;;
 		*) return 1 ;;
 	esac
-	front=$(ps -o pgid=,tpgid= -p $$ 2>/dev/null) || return 1
-	set -- $front
+	# In the background, touching the terminal's settings would stop the run: only in front (Linux's /proc, else ps).
+	if [ -r "/proc/$$/stat" ]; then
+		front=$(cat "/proc/$$/stat") || return 1
+		set -- ${front##*) }
+		set -- "${3:-}" "${6:-}"
+	else
+		front=$(ps -o pgid=,tpgid= -p $$ 2>/dev/null) || return 1
+		set -- $front
+	fi
 	[ "${1:-x}" = "${2:-y}" ] && measure
 }
 sheet_start() {
@@ -257,7 +264,7 @@ show_picture() {
 	printf '\0338'
 }
 compose() {
-	local width=56 i=0 n=${#row_ids[@]} done_n=0 mark hue look value name title teeth fold
+	local width=56 i=0 n=${#row_ids[@]} done_n=0 mark hue style value name title teeth fold
 	[ "$cols" -lt 70 ] || width=64
 	margin=$(((cols - width) / 2))
 	[ "$margin" -le 14 ] || margin=14
@@ -284,16 +291,16 @@ compose() {
 	pair "$bold" "$title" "$hue" "$done_n of $n"
 	i=0
 	while [ "$i" -lt "$n" ]; do
-		mark=· hue=$muted look=$bright value=${row_values[i]} name=${row_names[i]}
+		mark=· hue=$muted style=$bright value=${row_values[i]} name=${row_names[i]}
 		case "${marks[i]:-}:$phase" in
 			now:fail) mark=× hue=$red value=stopped ;;
-			now:*) mark=› hue=$accent look=$bold value="$((SECONDS - since))s" ;;
+			now:*) mark=› hue=$accent style=$bold value="$((SECONDS - since))s" ;;
 			done:*) mark=✓ hue=$good ;;
 			failed:*) mark=× hue=$red value='not all added' ;;
 		esac
 		[ $((${#name} + ${#value} + 5)) -le "$inner" ] || name=${name:0:$((inner - ${#value} - 6))}…
 		put "$hue" "$mark  "
-		put "$look" "$name"
+		put "$style" "$name"
 		pad $((inner - used - ${#value}))
 		case "$mark" in › | ×) put "$hue" "$value" ;; *) put "$muted" "$value" ;; esac
 		endl

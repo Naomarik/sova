@@ -139,8 +139,10 @@ export async function installFireworks(runtime: Runtime, o: {
   } = {}): Promise<InstalledFireworks | null> {
   const base = runtime.getProvider(FIREWORKS_PROVIDER) as Provider | undefined;
   if (!base) return null;
-  /** Keys that name a variable ("$NAME"), and what pi last made of each. */
+  /** Keys that name a variable ("$NAME"), and what pi made of each once it had loaded the file it is written in. */
   const expanded = new Map<string, string>();
+  /** models.json's key as pi last loaded it. */
+  let loadedKey: string | undefined;
   /** The key in use at this moment, read and not remembered, so nothing is ever offered for the one before it: its
       fingerprint, or null for none and for a command key; `any` when pi has some key to send with. */
   const keyNow = (): { fp: string | null; any: boolean } => {
@@ -204,9 +206,10 @@ export async function installFireworks(runtime: Runtime, o: {
     // pi goes on with a key it loaded from models.json until its next refresh: the one written now is the key in use.
     const now = keyWritten();
     if (now.kind === "none") throw new Error(FIREWORKS_NO_KEY);
-    const key = now.kind === "key" && !now.raw.includes("$") ? now.raw : options.apiKey;
+    // Until pi has said what a name written there stands for, what it hands over may be what the last one did.
+    const key = now.kind !== "key" ? options.apiKey : now.raw.includes("$") ? expanded.get(now.raw) : now.raw;
     const file = readFireworksFile();
-    if (!file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
+    if (!key || !file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
     return [{ ...model, baseUrl: fireworksBaseUrl(file.host, model.api) }, { ...options, apiKey: key }];
   };
 
@@ -267,6 +270,7 @@ export async function installFireworks(runtime: Runtime, o: {
     if (now.kind !== "key") return null;
     // As written, which is what pi sends once it has loaded the file again; only a name it stands for is pi's to say.
     if (!now.raw.includes("$")) return now.raw;
+    if (handWritten().apiKey !== loadedKey) await refresh();
     const value = (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
     if (value) expanded.set(now.raw, value);
     return value;
@@ -275,9 +279,10 @@ export async function installFireworks(runtime: Runtime, o: {
   const refresh = async () => {
     // pi would load a half-written models.json as empty. The rest of that write is a change, and brings us back here.
     if (!handWrittenWhole()) return;
-    const before = handWritten().models;
+    const { models: before, apiKey } = handWritten();
     laid = new Map([...laid, ...before]);
     await runtime.refresh({ allowNetwork: false, providers: [FIREWORKS_PROVIDER] });
+    loadedKey = apiKey;
     laid = new Map([...before, ...handWritten().models]);
   };
   let chain: Promise<unknown> = Promise.resolve();

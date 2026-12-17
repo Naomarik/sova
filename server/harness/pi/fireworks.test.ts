@@ -337,6 +337,27 @@ describe("models.json", () => {
     }
   });
 
+  test("a key named by a variable there is never taken for the one the name before it stood for", async (t) => {
+    const names = ["FW_TEST_OLD", "FW_TEST_NEW"];
+    t.after(() => names.forEach((n) => delete process.env[n]));
+    process.env.FW_TEST_OLD = stub.account("old");
+    const next = (process.env.FW_TEST_NEW = stub.account("new"));
+    write.rewritten!({ apiKey: "$FW_TEST_OLD" });
+    symlinkSync(real, file("models.json"));
+    const p = await start(t), quiet = await start(t);
+    await p.checker.checkNow();
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+    assert.equal((await say(session)).text, replyText(FLASH, "standard", "old"));
+    const sent = chats().length;
+    write.rewritten!({ apiKey: "$FW_TEST_NEW" });
+    assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, "before pi has loaded the file again");
+    assert.equal(chats().length, sent);
+    assert.equal(await quiet.fw.key(), next, "asked for before anything was synced");
+    await p.checker.keyChanged();
+    await p.checker.checkNow();
+    assert.equal((await say(session)).text, replyText(FLASH, "standard", "new"));
+  });
+
   test("an edit that leaves the key in use alone checks nothing, and its hand-written models take effect", async (t) => {
     for (const where of ["models.json", "auth.json"]) {
       const key = stub.account("a");

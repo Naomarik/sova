@@ -64,11 +64,21 @@
 # until the promotion is complete and restored if it fails. A service is reloaded only when its
 # definition changed, restarted when the code changed, and never started twice.
 #
-# Flags: --dir <path> install directory · --bin <path> directory for the launcher ·
-# --service / --no-service install the login service or not, without asking · --port <n> the
-# service's port (default 4800) · --no-extensions link no pi extensions · --no-app-entry write
-# no app-launcher entry · --reinstall rebuild even when the install is already at the requested
-# commit.
+# At a terminal it shows one list of what it adds and asks one yes; every question has a switch, and
+# a run with nobody there never waits: what it would ask stays as the default (nothing added, no
+# service, nothing started), and when something Sova needs is missing it stops with exit 3 and
+# names the switch to add. `curl ... | bash -s -- --yes` says yes to everything recommended.
+#
+# Switches: --yes · --no-input (ask nothing, even at a terminal) · --system-packages /
+# --no-system-packages (add the programs Sova needs, with the administrator password) · --extras
+# everyday|none (the everyday helpers: safety sandbox, PDF reader, YouTube transcripts, GitHub's
+# tool) · --claude / --no-claude (install Claude Code) · --start / --no-start (start Sova and wait
+# until it answers) · --open / --no-open (open it in a window) · --dir <path> install directory · --bin <path> directory for the launcher · --service /
+# --no-service the login service · --port <n> the service's port (default 4800) · --no-extensions
+# link no pi extensions · --no-app-entry write no app-launcher entry · --reinstall rebuild even when
+# the install is already at the requested commit · --plain plain lines, no drawing.
+# Exit codes: 0 done · 1 a step failed (the previous install untouched) · 2 a bad switch · 3 an
+# answer or a right is missing · 130 stopped (Ctrl-C).
 # Env: SOVA_REF (tag, branch or commit to install; a name that is none of them stops the install),
 # SOVA_NO_APP_ENTRY=1 (as --no-app-entry), SOVA_REPO (clone source, for testing),
 # SOVA_KEEP_PREVIOUS=<path> (move the install this run replaces to <path> instead of deleting it:
@@ -99,8 +109,8 @@ service_marker="sova-service v1"
 entry_marker="X-Sova-Launcher=v1"
 label=io.github.naomarik.sova
 
-# Exit codes: 0 done, 1 a step failed (the previous install untouched), 3 an answer or a right is missing.
 die() { printf 'sova install: %s\n' "$1" >&2; exit 1; }
+bad() { printf 'sova install: %s\n' "$1" >&2; exit 2; }
 needs() { printf 'sova install: %s\n' "$1" >&2; exit 3; }
 # A terminal to talk to: $tty opens, and when it is a device, it is a terminal. /dev/null opens too,
 # and an upgrade from Settings hands it over (SOVA_TTY, server/updates/runner.ts): that run has no
@@ -118,25 +128,43 @@ step() { [ -z "$1" ] || say "$1"; }
 item() { :; }
 tick() { :; }
 
+yes_mode=false no_input=false plain=false sys_answer=ask extras=ask claude=ask start=ask open=ask
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--dir) [ $# -ge 2 ] || die "--dir needs a path"; dir=$2; shift 2 ;;
-		--bin) [ $# -ge 2 ] || die "--bin needs a path"; bindir=$2; shift 2 ;;
-		--port) [ $# -ge 2 ] || die "--port needs a number"; port=$2; shift 2 ;;
+		--dir) [ $# -ge 2 ] || bad "--dir needs a path"; dir=$2; shift 2 ;;
+		--bin) [ $# -ge 2 ] || bad "--bin needs a path"; bindir=$2; shift 2 ;;
+		--port) [ $# -ge 2 ] || bad "--port needs a number"; port=$2; shift 2 ;;
+		--yes) yes_mode=true; shift ;;
+		--no-input) no_input=true; shift ;;
+		--system-packages) sys_answer=yes; shift ;;
+		--no-system-packages) sys_answer=no; shift ;;
+		--extras)
+			case "${2:-}" in everyday | none) extras=$2 ;; *) bad "--extras takes everyday or none" ;; esac
+			shift 2 ;;
+		--claude) claude=yes; shift ;;
+		--no-claude) claude=no; shift ;;
+		--start) start=yes; shift ;;
+		--no-start) start=no; shift ;;
+		--open) open=yes; shift ;;
+		--no-open) open=no; shift ;;
+		--plain) plain=true; shift ;;
 		--service) service=yes; shift ;;
 		--no-service) service=no; shift ;;
 		--no-extensions) extensions=false; shift ;;
 		--no-app-entry) app_entry=false; shift ;;
 		--reinstall) reinstall=true; shift ;;
 		-h|--help)
-			say "usage: install.sh [--dir <install dir>] [--bin <launcher dir>] [--service | --no-service]"
-			say "                  [--port <n>] [--no-extensions] [--no-app-entry] [--reinstall]"
+			say "usage: install.sh [--yes] [--no-input] [--system-packages | --no-system-packages]"
+			say "                  [--extras everyday|none] [--service | --no-service] [--port <n>]"
+			say "                  [--dir <install dir>] [--bin <launcher dir>] [--no-extensions]"
+			say "                  [--claude | --no-claude] [--start | --no-start] [--open | --no-open]"
+			say "                  [--no-app-entry] [--reinstall] [--plain]"
 			say "installs Sova into ${dir} and a launcher into ${bindir}/sova"
 			exit 0 ;;
-		*) die "unknown argument: $1 (try --help)" ;;
+		*) bad "unknown argument: $1 (try --help)" ;;
 	esac
 done
-case "$port" in '' | *[!0-9]*) die "--port needs a number, got '$port'" ;; esac
+case "$port" in '' | *[!0-9]*) bad "--port needs a number, got '$port'" ;; esac
 
 # An upgrade from Settings (SOVA_KEEP_PREVIOUS), or a run handed /dev/null for a terminal, installs as it
 # always has: it asks nothing, uses no administrator rights, adds no program and starts nothing beyond the
@@ -144,8 +172,7 @@ case "$port" in '' | *[!0-9]*) die "--port needs a number, got '$port'" ;; esac
 as_today=false
 { [ -n "$keep_previous" ] || [ "$tty" = /dev/null ]; } && as_today=true
 interactive=false
-! $as_today && has_terminal && interactive=true
-yes_mode=false sys_answer=ask extras=ask
+! $as_today && ! $no_input && has_terminal && interactive=true
 
 # ---- what this computer has. Nothing below this block writes anything. ----
 
@@ -297,7 +324,7 @@ if [ "$service" = ask ]; then
 		service=yes        # installed by this script before: keep it, and keep it current
 	elif [ "$service_kind" = none ]; then
 		service=no
-	elif $interactive && { [ "$service_kind" = launchd ] || systemctl --user show-environment >/dev/null 2>&1; }; then
+	elif { $interactive || $yes_mode; } && ! $as_today && { [ "$service_kind" = launchd ] || systemctl --user show-environment >/dev/null 2>&1; }; then
 		service=yes        # on the list, under the one yes; a systemd with no user manager runs none
 	else
 		service=no

@@ -22,7 +22,7 @@ const MISSING_EXIT = 3; // case 3: unattended, something missing, no switch
 const SETUP = { path: "/api/settings/accounts/setup", ok: (j) => j?.connected === "no" };
 // Sova's first start tells a new user by what is in the agent dir (server/first-start.ts) and records it in mode-first.json
 // before it writes anything. What was there then (the installer's and `sova app`'s files) must be only these; extension
-// links are links, not files. The installer here starts Sova itself, so the files after mode-first.json are the server's.
+// links are links, not files. The installer here starts Sova itself, so the files changed after mode-first.json are the server's (by change time: a copy keeps its old mtime, never its ctime).
 const BEFORE_FIRST_START = ["./settings.json", "./sova/app-server.log", "./sova/auth-token"];
 
 const SYSTEMS = {
@@ -205,7 +205,7 @@ async function afterInstall(name, log) {
   if (!h.ok) fails.push(`/api/health head ${h.head}, want ${sha.slice(0, 12)}`);
   // `sova app` as a person runs it next (no browser in here: it opens nothing), then what the first start saw.
   await as(name, "timeout 20 ~/.local/bin/sova app >/dev/null 2>&1 </dev/null; true", { limit: 60_000 });
-  const agent = await as(name, "cd ~/.pi/agent && cat mode-first.json; echo; echo ---; find . -type f ! -newer mode-first.json ! -name mode-first.json | sort; echo ---; find . -type f | sort");
+  const agent = await as(name, "cd ~/.pi/agent && cat mode-first.json; echo; echo ---; find . -type f ! -cnewer mode-first.json ! -name mode-first.json | sort; echo ---; find . -type f | sort");
   const [first, before = "", all = ""] = agent.out.split(/^---$/m);
   log(`agent dir: mode-first.json ${first.trim()}\nthere at the first start:\n${before.trim()}\nnow:\n${all.trim()}`);
   if (json(first)?.newUser !== true) fails.push(`first start did not read a new user: mode-first.json ${first.trim().slice(0, 120)}`);

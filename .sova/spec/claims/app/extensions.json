@@ -161,6 +161,129 @@
       "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
     }
   },
+  "§app.extensions/list-top": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.extensions/offers",
+      "§app.extensions/serving",
+      "§app.extensions/page",
+      "§app.extensions/list-top-controls",
+      "§app.extensions/list-top-filter",
+      "§app.extensions/list-top-view",
+      "§app.session-list/extension-filter"
+    ],
+    "code": [
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "server/extensions.ts",
+      "src/lib/list-top.ts",
+      "src/lib/list-top-page.ts",
+      "src/components/ListTop.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/lib/extensions-settings.ts",
+      "docs/customization.md",
+      "src/lib/list-top-page.browser.test.ts",
+      "src/lib/list-top.test.ts",
+      "src/lib/list-top-sample.test.ts",
+      "src/App.tsx",
+      "server/list-top-browser.integration.test.ts",
+      "src/lib/list-top-door.ts",
+      "src/lib/list-top-door.browser.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_60cc823c-d142-4dab-9d79-2671f36d5579",
+        "ask": "Should an extension also be able to draw its own area there, or only use ready-made controls?",
+        "recommendation": "Both: controls first, own drawing next",
+        "rationale": "The controls give your company everything it needs, on every device. The drawing then removes the limit without changing what was built before.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:32:38.517Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "As much freedom as it wants: ready-made controls and an area the extension draws itself"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-16T10:51Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#91cff40d"
+    }
+  },
+  "§app.extensions/list-top-controls": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.extensions/list-top-filter",
+      "§app.commands/extension-commands"
+    ],
+    "code": [
+      "src/lib/list-top.ts",
+      "src/lib/list-top-page.ts",
+      "src/lib/list-top-words.ts",
+      "src/lib/list-top-words.test.ts",
+      "src/components/ListTop.tsx",
+      "src/components/ListPlace.tsx",
+      "src/lib/list-place.ts",
+      "src/list-top.css",
+      "src/lib/list-top.test.ts",
+      "src/lib/list-top-page.browser.test.ts",
+      "src/lib/menu-place.ts",
+      "src/lib/list-place-rule.test.ts"
+    ]
+  },
+  "§app.extensions/list-top-filter": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.extensions/list-top-controls"
+    ],
+    "code": [
+      "src/lib/list-top-filter.ts",
+      "src/lib/list-top.ts",
+      "src/lib/labels-ask.ts",
+      "server/session-labels.ts",
+      "src/lib/list-top-filter.test.ts",
+      "src/lib/labels-ask.test.ts",
+      "src/lib/api.ts",
+      "shared/session-labels.ts",
+      "server/session-labels.test.ts",
+      "src/lib/list-top-page.ts"
+    ]
+  },
+  "§app.extensions/list-top-view": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§chat.transcript-cards/sealed-box",
+      "§app.extensions/list-top-controls",
+      "§app.extensions/page"
+    ],
+    "code": [
+      "src/components/ListTopView.tsx",
+      "src/lib/list-top-view.ts",
+      "src/lib/card-box.ts",
+      "src/lib/card-box-host.ts",
+      "src/components/ExtensionView.tsx",
+      "src/list-top-view.css",
+      "src/card-toolkit/list-top.ts",
+      "src/lib/list-top-refusal.ts",
+      "server/card-views.ts",
+      "server/transcript-cards-routes.ts",
+      "server/transcript-cards.ts",
+      "server/extension-loader.ts",
+      "server/page-only.ts",
+      "src/lib/list-top-view.test.ts",
+      "server/list-top-view.integration.test.ts",
+      "server/card-box.integration.test.ts",
+      "server/your-click.test.ts",
+      "server/list-top-view-browser.integration.test.ts"
+    ]
+  },
   "§app.extensions/loader": {
     "kind": "behavior",
     "authority": "accepted",

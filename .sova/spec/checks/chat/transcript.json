@@ -39,6 +39,121 @@
     ],
     "note": "typecheck, build, pnpm test 18662 pass; compass icon swap a6ce7af67; no browser check of the new icon"
   },
+  "§chat.transcript/landing-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "1daf56d7747105557da5fe75d17618e08aadd56893c5e30cebe6f2b912715713",
+    "wordsSha256": "d0a28d2bb3df522cd6ab3e977b09255a0172619755f6b62b6b1e0413ba521708",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+      },
+      {
+        "path": "src/components/ExplanationsView.tsx",
+        "state": "present",
+        "sha256": "3ffb1325caab611ca53174417107f49c7d6b00bcabf334e7d2a2f5df272fe5ad"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+      },
+      {
+        "path": "src/components/HomeSessionsCard.tsx",
+        "state": "present",
+        "sha256": "0b891ce6ef733b4993c366f96c6cba6211dee7e3f96f2c2e8afdaec8d84f6088"
+      },
+      {
+        "path": "src/components/MeshView.tsx",
+        "state": "present",
+        "sha256": "2050c2c20ff75e4b95a579d7d7a351c11a13cc827cc89fa495fb031effe6045b"
+      },
+      {
+        "path": "src/components/OverviewActions.tsx",
+        "state": "present",
+        "sha256": "13d1057921a47bc1b8e97fa185c4864575652ef8855dd1c38564b2ccab0f5dbf"
+      },
+      {
+        "path": "src/components/OverviewOrgsCard.tsx",
+        "state": "present",
+        "sha256": "3718accd28c898a852222ca6f3013c458098e971156bea5f4f5cd07e77593a35"
+      },
+      {
+        "path": "src/components/OverviewProjects.tsx",
+        "state": "present",
+        "sha256": "7418137f85d569357bc4b4ff5bd5c5d67aa463160c9823f75918fb458b982426"
+      },
+      {
+        "path": "src/components/OverviewSharesCard.tsx",
+        "state": "present",
+        "sha256": "aca122a2add596ca1cdde9b728715c00838c84ef9abaf309a65607c0f3de54a4"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "2b95b7610efb9422e809d9f968bd308b0b38b442c9bd8c080e0410eb185ed5a2"
+      },
+      {
+        "path": "src/home.css",
+        "state": "present",
+        "sha256": "8cc9dd0eacd82a6a4efa9c9222640148acb964f017c9f5ce36c513e2cff9a8be"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      },
+      {
+        "path": "src/lib/explanations.ts",
+        "state": "present",
+        "sha256": "a660980e0c3485d09b74c7bb106b477df4ae3c5774fec4bbbc26d1df77d88b88"
+      },
+      {
+        "path": "src/lib/home-sessions.test.ts",
+        "state": "present",
+        "sha256": "26ea6b50025ae2e99d75a6fa2cb802268658ac778d205a59e575922272dcdddb"
+      },
+      {
+        "path": "src/lib/home-sessions.ts",
+        "state": "present",
+        "sha256": "fd203e8932c67bf6909e21bd227ff46c9f30cbaf6a339db53aa04f86a1b97c8f"
+      },
+      {
+        "path": "src/lib/org-cards.ts",
+        "state": "present",
+        "sha256": "8e3a2a2928b0be8835198a032c42fed8b688074f9b7186aa431309fd25357b68"
+      },
+      {
+        "path": "src/lib/overview-orgs.test.ts",
+        "state": "present",
+        "sha256": "5a42d9e1245280722ab90c50921000dd1d98eff2d0496c412ae926f0da4e1a82"
+      },
+      {
+        "path": "src/lib/overview-orgs.ts",
+        "state": "present",
+        "sha256": "dfd9ff483b071153e78f8c053ee451060d7b98836371e48b3dc44b239ed192a0"
+      },
+      {
+        "path": "src/lib/session-shares.test.ts",
+        "state": "present",
+        "sha256": "cb69589c9daf49bcc934456e994518af193eb7cee0da6a97c190904c54a24fe5"
+      },
+      {
+        "path": "src/lib/session-shares.ts",
+        "state": "present",
+        "sha256": "74e09f34bc574c36466343a42a73d132bc9a41d8f970104cd9f9d4bf1000468a"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Read in src/App.tsx: the Sessions card gets the whole list and the digest. src/lib/home-sessions.test.ts passed in the run at b19e95fd9; no test puts a filter on beside it."
+  },
   "§chat.transcript/message-actions": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",

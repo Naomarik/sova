@@ -226,15 +226,20 @@
   },
   "§app.keyboard/navigation": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
-    "recordSha": "310c398bd40550b2a383ebe2a2a7f70ceb7921a99d4501d737c4df4cd5ab1187",
-    "wordsSha256": "449e5dc1ee6682ee41a665910ba4f8e2a11bc466ece5a69d67604986e01c9b2c",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "1076c71ba33506d2d7bb4bddd855af98cbe60f482244b5cea17c06734e8e3bb3",
+    "wordsSha256": "846f88e09a390c89e1696a3929addf6ba953cb1af169d25cdf2f38a265b9d6ce",
     "files": [
+      {
+        "path": "server/list-top-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5e6ba4debbee77611c096f5f659ae830bb644a868cc9c2f0a56a1789ad87d42"
+      },
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
       },
       {
         "path": "src/commands/app-keys.ts",
@@ -254,7 +259,7 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+        "sha256": "68dbb1b790ecd2e4fac40459ca3ae903d94786102acec69e98429bc2d8e6f56f"
       },
       {
         "path": "src/components/WorktreesControl.tsx",
@@ -272,7 +277,7 @@
         "sha256": "a726546fd92c889c4897f725b967761df7311d3ac35464d914f16bdf305fd06d"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: app-keys.ts bindings, Sidebar.tsx stepTo with session-step.ts, and pane-tabs.ts: the eight tabs in order, the seventh now Spec. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: Session details and its 8 tabs, sidebar keys, Alt+M opens Changes, Alt+W opens Worktrees. The report doesn't name the page sequences (Alt+G) or stepping between sessions, so those rest on reading and unit tests."
+    "note": "Compared with the code at b19e95fd9. Read in src/components/Sidebar.tsx: with the list not drawn, the keys walk the rows it would list (host filter, person menu, search, extension's filter). server/list-top-browser.integration.test.ts passed in the run at b19e95fd9: it presses Alt+Down and Alt+Up with the list folded and an extension's filter on. Seen by checker-2 in Chromium there, with 3,000 sessions and the list folded: only sessions the filter shows, also with a person chosen. Read only: the host filter, a search, the person menu in the foot, and a phone's other page. The promise's other keys are master's and weren't checked here. The change comes from the operator's decision of 2026-12-16 that these keys follow the list everywhere, passed on by the main chat. The agreement stamped on this promise (2026-12-16T01:51Z) is older and covers only the words before it, not the new ones."
   },
   "§app.keyboard/new-defaults": {
     "by": "the user (Land)",

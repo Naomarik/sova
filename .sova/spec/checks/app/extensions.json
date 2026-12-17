@@ -1,4 +1,369 @@
 {
+  "§app.extensions/list": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "7ae85c66c4039c4f8efa90f08905a541d7ac9f15d6cc25dcddadbdc1c1c317a2",
+    "wordsSha256": "329859580f0f41863ebbb39ffdb0a2323ed54e355b124702a5211bbf5962c8a2",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+      },
+      {
+        "path": "server/extension-loader.test.ts",
+        "state": "present",
+        "sha256": "a5d78fba7aeced023139990f3bb692ca342da07d1917bddf409c802e5b93c8f5"
+      },
+      {
+        "path": "server/extension-offers.integration.test.ts",
+        "state": "present",
+        "sha256": "2aa798345c628837eee9104ed10b7ae1f758db2824e1330fe7af3ff4b62a6d9f"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/extensions.integration.test.ts (a health check that times out is down and slow, a refused one only down)."
+  },
+  "§app.extensions/list-top": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "34eb640930364f81428e976805393130ce3b7ade2c401971ed8e42227911adc3",
+    "wordsSha256": "17af01e8cea26903219cfac28c1ab9d9a95dd6da0a1302958bd3739275a85195",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+      },
+      {
+        "path": "server/list-top-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d5e6ba4debbee77611c096f5f659ae830bb644a868cc9c2f0a56a1789ad87d42"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "21833d7bc9be7f649e0d07e728ac7bb4224eb011a97739826121b7969efbd5e8"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+      },
+      {
+        "path": "src/components/ListTop.tsx",
+        "state": "present",
+        "sha256": "b5568819dc5a497027f012b5715abf9a3e1e2e8f41c8b24645458eb965872090"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "9a0efb03334740df5c3f229345b58f58b91327f96a26a4339ede33a67522fdc4"
+      },
+      {
+        "path": "src/lib/list-top-door.browser.test.ts",
+        "state": "present",
+        "sha256": "3463aad8a61ef18c5819ac64dc13a4a8eb7869b350bc9b445e8b51a1bc2e2004"
+      },
+      {
+        "path": "src/lib/list-top-door.ts",
+        "state": "present",
+        "sha256": "027b6496c5a1cd22eecf4a0a581c688119e9a5d38991be7b97e1381902fc8fc5"
+      },
+      {
+        "path": "src/lib/list-top-page.browser.test.ts",
+        "state": "present",
+        "sha256": "745d1a190e4f729d523eefb94d67396b7427f71b0499c8eafc08bd997c1fb9f4"
+      },
+      {
+        "path": "src/lib/list-top-page.ts",
+        "state": "present",
+        "sha256": "42b3093bca1873c6ef84a868312b6540c7939052ae290c7b104238fc5dcf33c4"
+      },
+      {
+        "path": "src/lib/list-top-sample.test.ts",
+        "state": "present",
+        "sha256": "b75663734aeb4d84fd0b91c2e3b0a20e6f15dd55cb399a9bba689a9e8dc342df"
+      },
+      {
+        "path": "src/lib/list-top.test.ts",
+        "state": "present",
+        "sha256": "9d587116c26e42677fd2f40e13ba289c6d8fde6f065e87c3ae80a5e939ea9582"
+      },
+      {
+        "path": "src/lib/list-top.ts",
+        "state": "present",
+        "sha256": "63b53dacf700e230f471d32f0d37280a0e5bc7c26a67207f2004d251d2e51769"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: src/lib/list-top-page.browser.test.ts (asking, refresh, slow, malformed, gone, two places, remembered answer), list-top-door.browser.test.ts (nothing loaded without one, the 2 s wait, code that fails), list-top.test.ts, server/list-top-browser.integration.test.ts (reload never draws another chat, hidden on both pages: no node, no request). Among these: a silent extension doesn't hold back another's options, and an answer of only unknown kinds is nothing to show (list-top.test.ts). Read only: the half-window limit."
+  },
+  "§app.extensions/list-top-controls": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "d0792ab9748d1bea024fa410cf9e44b7d728a6a6ec91182bd71ec7a0b63eaf6c",
+    "wordsSha256": "a40b5a4dff8ec220ab060b5653d6f50c2d1457665614642f5afd71b4d399691f",
+    "files": [
+      {
+        "path": "src/components/ListPlace.tsx",
+        "state": "present",
+        "sha256": "e8637088940bc2074551b1e92fc366efd74d20501354860f12367d7223dfb839"
+      },
+      {
+        "path": "src/components/ListTop.tsx",
+        "state": "present",
+        "sha256": "b5568819dc5a497027f012b5715abf9a3e1e2e8f41c8b24645458eb965872090"
+      },
+      {
+        "path": "src/lib/list-place-rule.test.ts",
+        "state": "present",
+        "sha256": "5648e7fbc150bb515cb99ff42c42c076ec7fe40202e735fb83332b31d5b7d0f7"
+      },
+      {
+        "path": "src/lib/list-place.ts",
+        "state": "present",
+        "sha256": "6b46bc60861a4b38b13df90d07b0f3b913180c962baedf6c9e7f0125a094a264"
+      },
+      {
+        "path": "src/lib/list-top-page.browser.test.ts",
+        "state": "present",
+        "sha256": "745d1a190e4f729d523eefb94d67396b7427f71b0499c8eafc08bd997c1fb9f4"
+      },
+      {
+        "path": "src/lib/list-top-page.ts",
+        "state": "present",
+        "sha256": "42b3093bca1873c6ef84a868312b6540c7939052ae290c7b104238fc5dcf33c4"
+      },
+      {
+        "path": "src/lib/list-top-words.test.ts",
+        "state": "present",
+        "sha256": "94c59d07154ec2a7f1d3c5807716bb886977b53acc8c0f3cd1d0c314713b4296"
+      },
+      {
+        "path": "src/lib/list-top-words.ts",
+        "state": "present",
+        "sha256": "dcf8171f38da8e8d912146dfcae584214d69fa52d52a63dc71a838aed8ceda6d"
+      },
+      {
+        "path": "src/lib/list-top.test.ts",
+        "state": "present",
+        "sha256": "9d587116c26e42677fd2f40e13ba289c6d8fde6f065e87c3ae80a5e939ea9582"
+      },
+      {
+        "path": "src/lib/list-top.ts",
+        "state": "present",
+        "sha256": "63b53dacf700e230f471d32f0d37280a0e5bc7c26a67207f2004d251d2e51769"
+      },
+      {
+        "path": "src/lib/menu-place.ts",
+        "state": "present",
+        "sha256": "b986afd7bb3e77a1bd0224ea4f50db0222f7f29418147a9b77cd55c3e5de004f"
+      },
+      {
+        "path": "src/list-top.css",
+        "state": "present",
+        "sha256": "da2c7b714cbd5d678955893057aa9be651bb0442e3bd6dd446b604879f15127d"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: src/lib/list-top.test.ts (kinds, limits, default, when, two lines, person menu), list-top-page.browser.test.ts (choice kept, run), list-top-words.test.ts (arrow keys), server/list-top-browser.integration.test.ts at 1440 and 390 px (tabs, menu, person, question, waiting, failed run). Read only: the 44px targets, the 6 s end."
+  },
+  "§app.extensions/list-top-filter": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "0ffdf7e5a91771bc7ae6f264d17236492cca59840ca9a5b5772fd542e4a129e2",
+    "wordsSha256": "ee72a8e0611e8be2fb80263aca546f9145a62e5a3f710f736d7641125e121b2b",
+    "files": [
+      {
+        "path": "server/session-labels.test.ts",
+        "state": "present",
+        "sha256": "e4afa73a0a0baabeeddbdc555ae0766a4132557f87e1b4b740dcc959201f7779"
+      },
+      {
+        "path": "server/session-labels.ts",
+        "state": "present",
+        "sha256": "9b2d8b4d97bb89a31312f5b16fe5207cf20d66a6468979749741bb7a4e31bc59"
+      },
+      {
+        "path": "shared/session-labels.ts",
+        "state": "present",
+        "sha256": "b3bde502702dc15634f7b65a1c75eff01fab6c422de0b326c8744fe3cf1a870f"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      },
+      {
+        "path": "src/lib/labels-ask.test.ts",
+        "state": "present",
+        "sha256": "18e8299bf159a58c8e7c1bdb149cbf2f24de18374ef7e898e47a52c03a421f8d"
+      },
+      {
+        "path": "src/lib/labels-ask.ts",
+        "state": "present",
+        "sha256": "55ce2ba25dbc6618c69fbd27c32313e686e1e6b552489e6c1f25b8ad12221b39"
+      },
+      {
+        "path": "src/lib/list-top-filter.test.ts",
+        "state": "present",
+        "sha256": "78cdcdbeb4f9ff3d3dc7586f3d14ebcca4b5fff58e147aa7ad13152eeac63800"
+      },
+      {
+        "path": "src/lib/list-top-filter.ts",
+        "state": "present",
+        "sha256": "2d9a800e7ea9983e2cac4187167284d6b1a0de986393302488a6167eaa716bd2"
+      },
+      {
+        "path": "src/lib/list-top-page.ts",
+        "state": "present",
+        "sha256": "42b3093bca1873c6ef84a868312b6540c7939052ae290c7b104238fc5dcf33c4"
+      },
+      {
+        "path": "src/lib/list-top.ts",
+        "state": "present",
+        "sha256": "63b53dacf700e230f471d32f0d37280a0e5bc7c26a67207f2004d251d2e51769"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: src/lib/list-top-filter.test.ts (Mine, helpers, unlabelled, conditions together, labels not read yet), list-top.test.ts (bad options), labels-ask.test.ts and list-top-page.browser.test.ts (16 labels), server/session-labels.test.ts and server/mesh/labels-two-copies.integration.test.ts (labels on linked computers)."
+  },
+  "§app.extensions/list-top-view": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "1e9723ec1f2c1f832461f25f16ed9652effa06043d58567e98b96a22ec1a8361",
+    "wordsSha256": "be3fd5253168bbae41ce2c2081737e47efebe5e3d8044b5d6a3d782602d09b0a",
+    "files": [
+      {
+        "path": "server/card-box.integration.test.ts",
+        "state": "present",
+        "sha256": "2b4222050a8a82e33c41db1bf4f2ddc817c473f2b3994a28b0d09f709626389b"
+      },
+      {
+        "path": "server/card-views.ts",
+        "state": "present",
+        "sha256": "90125fb5d67c537552913eb6dad0c5b06672563ea5ae226ecc9fc48a2ff9b496"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "5f82124d3e7d1f331acffd55e12500ebff6d88b3eb53f944d70597285e01daf6"
+      },
+      {
+        "path": "server/list-top-view-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "4552db15b8d1fa8ec5cfb8e608ed1a10b58ce4abf8f603a53947236d01bd27ad"
+      },
+      {
+        "path": "server/list-top-view.integration.test.ts",
+        "state": "present",
+        "sha256": "113f4ba67a90cbe061b50f730885dd1f62daa36b81f92e6215e61367305fa433"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "ca5eba07643486c32585850705cd1e58d471013d4d84718e6322432a038f4b80"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "660ebb4262dfe84929022d722f6e21fa6dcc9b3f464c57abd518f8a944c96dc1"
+      },
+      {
+        "path": "server/your-click.test.ts",
+        "state": "present",
+        "sha256": "703cb643298663f8ab3c6552fc98fe158106bc2b5ec13aa1158b9fb3c05855c6"
+      },
+      {
+        "path": "src/card-toolkit/list-top.ts",
+        "state": "present",
+        "sha256": "ad17a96d904c5dc213bd339d52e7442e480a7d05318cfa0315fe01201413fab7"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+      },
+      {
+        "path": "src/components/ListTopView.tsx",
+        "state": "present",
+        "sha256": "d109628202de265474c34fc7abda364892af9708dec0d92f509e281de10b09c4"
+      },
+      {
+        "path": "src/lib/card-box-host.ts",
+        "state": "present",
+        "sha256": "fb969af254a2bff25fe75b8c6997090a6a01304e03eb008b0445e5b41706ef48"
+      },
+      {
+        "path": "src/lib/card-box.ts",
+        "state": "present",
+        "sha256": "6efce019d7b212e9a36f66e40738aab2a8382253465f76b4d6425e4b50419042"
+      },
+      {
+        "path": "src/lib/list-top-refusal.ts",
+        "state": "present",
+        "sha256": "e7a5410c2cbef35d5ebecabc0369c0ad74dfd0c277408a43e100a22e7bce77cf"
+      },
+      {
+        "path": "src/lib/list-top-view.test.ts",
+        "state": "present",
+        "sha256": "c448c9d84d54fc493e767d3be3ebdfac81d9e7c5324b3e128d87efa59910d817"
+      },
+      {
+        "path": "src/lib/list-top-view.ts",
+        "state": "present",
+        "sha256": "088da6f896d1cb9d41ec291ff4b3ff9e5fa3ed4f303d158cb4f8160815648d90"
+      },
+      {
+        "path": "src/list-top-view.css",
+        "state": "present",
+        "sha256": "6669f50ad617c29356b0d37fbab4a3b934dd92b417e9405e0a65403b99ec4a09"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-view.integration.test.ts (its folder only, changed code, own yes, gone with the extension), src/lib/list-top-view.test.ts, server/your-click.test.ts, server/list-top-browser.integration.test.ts (its code can't be loaded: one line, and the tabs still filter). server/list-top-view-browser.integration.test.ts (told, one press one action, asks once, hostile drawing, keyboard, flood, leaving, no box support, background) passed 20 of 20 fresh runs at b19e95fd9, run by box; it loads the page again once when the test tool loses a drawing the browser still has, and how often that happened in these runs isn't known. One limit: a press in the first 0.1 s of a drawing just made goes to Sova's page instead and does nothing; the next one works (measured by box in Chromium: 13 of 528 loads, pressing as fast as a program can, the latest after 108 ms). The browser does that, and the tests wait it out. Another limit, seen by checker-2: a drawing that fights for the keyboard after a press swallows letters typed elsewhere until it is taken away, 1 to 4 of 14 with 300 sessions, mostly 8 to 12 with 3,000 (up to 2.7 s); no key ran anything. Chromium only. Read only: a question whose button is not drawn, asked for a drawing (tested for a button); that there is no Reload when Sova's own code can't be loaded."
+  },
   "§app.extensions/login-reservations": {
     "by": "the user (Land)",
     "at": "2026-12-16T13:07:46.999Z",
@@ -164,22 +529,142 @@
     ],
     "note": "Changed sentence: the context message carries the contract this Sova speaks. NewSessionDialog.tsx sends EXTENSION_CONTRACT (24), unchanged since 6cda7e43c. Tests: new-session-tab-browser.integration.test.ts (10, a real Chrome), ns-ext-tab, ext-route, start-session and extension-offers tests. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed protocol.ts, App.tsx, ExtensionView.tsx, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
   },
+  "§app.extensions/offers": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "b5a6fec6f6010a510f3dfd0f05dda86c189f6a6e58b54ba85fecf48b53a97d41",
+    "wordsSha256": "3fc6f48167fa0a7d43573ac7d17d8df34b300fb4d7c19b689ad73edb93b23be9",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+      },
+      {
+        "path": "server/extension-offers-overseer.test.ts",
+        "state": "present",
+        "sha256": "305074af035dabf3f1c9dad2274c0243bbfdcfc1c68b8cdf738022a34806951a"
+      },
+      {
+        "path": "server/extension-offers.integration.test.ts",
+        "state": "present",
+        "sha256": "2aa798345c628837eee9104ed10b7ae1f758db2824e1330fe7af3ff4b62a6d9f"
+      },
+      {
+        "path": "server/extension-offers.test.ts",
+        "state": "present",
+        "sha256": "49a503f48294ed9d7f90c210e01f4b806c9cb8b8ecdb339dff83baaea11e21b0"
+      },
+      {
+        "path": "server/extension-views.ts",
+        "state": "present",
+        "sha256": "39a905cb0c0129c2e02ac5fa60804b35ad6f902b1f6ee603eca48749a48478a6"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+      },
+      {
+        "path": "shared/commands-ext.ts",
+        "state": "present",
+        "sha256": "b5e7186b61ca1eeb4c223a8ac7453f1bd35b2a60d0d437cdd423cf763ec4e0dc"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "21833d7bc9be7f649e0d07e728ac7bb4224eb011a97739826121b7969efbd5e8"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/extension-offers.test.ts (the places, in order; unknown names dropped)."
+  },
+  "§app.extensions/page": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "c9fa31ab2e37b973c12c1ac84938d0190c9c0ecfbd2eecb4d1acc6d1622e23fc",
+    "wordsSha256": "f32b74f316068e85bff2e730f406b7e074837c38f1d864a5a14822c56efedb9a",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "2b95b7610efb9422e809d9f968bd308b0b38b442c9bd8c080e0410eb185ed5a2"
+      },
+      {
+        "path": "src/lib/ext-route.test.ts",
+        "state": "present",
+        "sha256": "b4f66626bb7a869ec56b761e80fb851eec002ea0a798a30e9322593c55644959"
+      },
+      {
+        "path": "src/lib/ext-route.ts",
+        "state": "present",
+        "sha256": "76f308de021cefbfa69bee2005f58d5274faa6babca8b667ed63f1add058c17a"
+      },
+      {
+        "path": "src/lib/reply-place.ts",
+        "state": "present",
+        "sha256": "1ae3b91e1c11ac7cd9c786ffc14a99001cc0f96276152d44d46c9614898efc04"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (Hide and Show at Top of Session List, and what hiding does), list-top-view.integration.test.ts (the yes taken back). Read only: the Ask Again button, the line when two others have the place."
+  },
+  "§app.extensions/trust": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "0257f0ddaad599edc93c5ac5c616dae32737a5195e5a1096990d3774890eb5ae",
+    "wordsSha256": "d7326ae1ab633379d44622e8e736a135c2c6c50a2646d74a3ac28bfa568e1cc2",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+      },
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/card-box.integration.test.ts (nothing leaves the box), src/lib/list-top-view.test.ts (what a drawing may ask). server/list-top-view-browser.integration.test.ts (a hostile drawing, one that leaves the box) passed 20 of 20 runs there, run by box."
+  },
   "§app/extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
     "recordSha": "09a7278089539345a99dd6f3bb3affaa314eabc7c61816409b5351cdd5cce9d0",
-    "wordsSha256": "2293527c0467dfcb6549468a7ef02107b83a997990e0222ef84976cb19d7bccb",
+    "wordsSha256": "32e18e2df62d5d7ad53bf06e450d43a4ad590e7fae1e5ad035b5e341a1e8b4bf",
     "files": [
       {
         "path": "agents/extensions/overview.md",
         "state": "present",
-        "sha256": "2dbae0df705b6cfb336c8c7d6555b6b2ed7ec2096c78f0179ceebaeef4182d72"
+        "sha256": "0c67b3d71b01089889cd223c5f9205a21632b048c4f4bc3ff0ab52af59e4fe2b"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
       },
       {
         "path": "server/extension-keys.ts",
@@ -189,29 +674,29 @@
       {
         "path": "server/extension-loader.ts",
         "state": "present",
-        "sha256": "ea58f128c5ac0ba419a69d96f055630b0dad54693ac491f7ca6b4b5729b21968"
+        "sha256": "5f82124d3e7d1f331acffd55e12500ebff6d88b3eb53f944d70597285e01daf6"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
       },
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "baf40bb3e8b8f568ca3b0aea521b80cfb4b5eef818fd20d4267e3d124df6df92"
+        "sha256": "fcfa23217c546f3a7b9ad72f6558887ce616dc7f13b755258ad101cd510e40d6"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "a74f60050350dd0264107c8a459caf452c49ef7c63035f180c28483aeb4490dc"
+        "sha256": "21833d7bc9be7f649e0d07e728ac7bb4224eb011a97739826121b7969efbd5e8"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "262f47d68aeda07f6274735b9b3d175e515a0f241b4cf5cedb1f85a9f6e89453"
+        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
       }
     ],
-    "note": "Changed sentences: the contract is v1.24 and adds reserved logins only. Read extension-contract.ts (24), the guide's v1.24 section, and searched the product for mineTeam: none. Tests: commands-routes.test.ts, extension-openings.integration.test.ts, and login-reservations.test.ts 'off: no record…' (nothing recorded where nobody set them up). The earlier versions' sentences were not re-verified. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed ExtensionView.tsx, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/commands-routes.test.ts and server/extension-openings.integration.test.ts (the number is 25), src/lib/list-top-page.browser.test.ts (nothing happens without the place). The v1.24 words are the reserved-logins draft's, not checked here."
   }
 }

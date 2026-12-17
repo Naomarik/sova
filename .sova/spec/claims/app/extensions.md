@@ -6,7 +6,7 @@ any of a built UI (a folder with an `index.html`), a program that runs on this m
 adds to Sova's screens and chats. Sova shows it as a card on the landing page and as a page at
 `#/ext/<id>`, serves its UI and forwards its API and sockets from Sova's own
 origin, and knows nothing about what it does. The host is generic: no extension is named, special
-cased or shipped by Sova. The interface is `ext-contract-v1.24`; any change to it is a version bump
+cased or shipped by Sova. The interface is `ext-contract-v1.25`; any change to it is a version bump
 agreed with the extensions built on it. v1.15 added what an extension offers (§app.extensions/offers)
 and what it adds under replies (§app.commands/reply-slot). v1.16 added each backend's own key
 (§app.extensions/backend-key), a command's `menu` key (§app.extensions/session-menu), and the `row`
@@ -31,7 +31,9 @@ has Sova record who started each chat and typed each message only for an extensi
 messages it and the extension's page use to start a session (§app.extensions/new-session-tab), additions
 only: an extension that declares none of it sees no change. v1.24 added logins reserved for groups of
 computers (§app.extensions/login-reservations), additions only: a Sova where nobody set reservations up
-sees no change.
+sees no change. v1.25 added the top of the session list (§app.extensions/list-top) and `slow` in the list of
+extensions (§app.extensions/list), additions only: an extension that doesn't name `list-top` sees no change
+but `slow`.
 
 An extension is a guest with a name badge. It can hear what happens, show things, ask the user with a
 card and say things to a chat, always under its own name. It can never be the user.
@@ -147,7 +149,8 @@ The active manifest entries (§app.extensions/loader), in manifest order, as `Ex
 (`shared/protocol.ts`):
 `id`, `title`, `description?`, `icon?`, `status: "ok" | "down"`, `error?`, `offers?`
 (§app.extensions/offers). An entry with no page adds `page: false` and one that reads Changed adds
-`changed: true`; any other entry's item is byte for byte what it was. `dist` and `api` are never sent.
+`changed: true`; one whose health check only ran out of time adds `slow: true` to its `down`
+(§app.extensions/list-top tells slow from stopped by it); any other entry's item is byte for byte what it was. `dist` and `api` are never sent.
 An entry with no `api` is `ok`, and nothing is probed. Otherwise `status` comes from `GET <api>/api/health` with a 1.5 s limit: a 2xx is `ok`;
 anything else is `down` with the reason in `error`: `connection refused`, `no answer in 1.5 s`,
 `health check answered HTTP 503`, or the socket error's code. Each answer is cached for 10 s per id
@@ -167,8 +170,8 @@ that said they add to it.
   command line's and the Overseer's.
 - **`offers.screens`**: the places it adds to, from its `screens` list: only names Sova knows
   (today `reply`, §app.commands/reply-place; `row`, §app.extensions/row-chips; `card`,
-  §app.extensions/card-status; `list`, an extension's people on the session list; and `new-session`,
-  §app.extensions/new-session-tab), each once, the first 16 names read. An unknown name is
+  §app.extensions/card-status; `list`, an extension's people on the session list; `new-session`,
+  §app.extensions/new-session-tab; and `list-top`, §app.extensions/list-top), each once, the first 16 names read. An unknown name is
   left out, so a newer extension works on an older Sova.
 - **`offers.cards`** and **`offers.drawings`**: its valid card types and drawing kinds
   (§app.extensions/views), each as its checked declaration, by its namespaced name.
@@ -232,7 +235,9 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   `Show on Home Card`) the same way (§app.extensions/card-status). One that adds a tab to New Session
   has `Hide in New Session` (or `Show in New Session`), and while Sova has muted it there the meta line
   adds "Hidden in New Session until you reload: what it sent broke Sova's rules for it."
-  (§app.extensions/new-session-tab).
+  (§app.extensions/new-session-tab). One that adds to the top of the session list has `Hide at Top of Session
+  List` (or `Show at Top of Session List`), and the page says when two other extensions have the place, and,
+  with `Ask Again`, when its drawing there may run its actions (§app.extensions/list-top, §app.extensions/list-top-view).
 - **Under it, the iframe**: `src="/ext/<id>/"`, `title` = the extension's title, filling the rest of
   the pane. It is **not sandboxed**. The extension needs Sova's origin to mirror the theme and call
   Sova's API (§app.extensions/trust). An extension that is down still loads its UI; its own API
@@ -326,7 +331,8 @@ decision.
 Its card views and drawing kinds in a chat's transcript are the exception: they never run on Sova's
 origin, only in a sealed box walled off from Sova and the network, and they act through the view
 API only once the user has trusted that extension's cards (§chat.transcript-cards/sealed-box,
-§chat.transcript-cards/trust).
+§chat.transcript-cards/trust). The area it draws at the top of the session list runs in the same box, and
+reaches nothing of Sova's (§app.extensions/list-top-view).
 
 ## §app.extensions/backend-key — Each backend's own key
 
@@ -820,6 +826,169 @@ every row is exactly the row it was, and the pane asks nothing.
 - **The user's switch.** The page of an extension that adds to rows has `Hide on Session Rows`,
   which becomes `Show on Session Rows` while hidden. The choice is kept in this browser. While an
   extension is hidden, the pane asks it nothing and draws none of its chips.
+
+## §app.extensions/list-top — The top of the session list
+
+Between the search field and the list is one place that any extension can fill with what it wants (v1.25):
+tabs, a menu, a button, a line of status, Sova's person menu, and an area it draws itself. Sova knows
+nothing about what they are for: people sharing one Sova, client tabs, a build's status and tags are all
+made from the same parts. The extension chooses the words, the order and what each one does; Sova draws
+them, in its own style, and the area alone is the extension's drawing.
+
+- **Declaring and answering.** An extension names `list-top` in its `screens`. Sova then asks `GET
+  /ext/<id>/api/screens/list-top`, and reads at most 64 KB of JSON within 2 s: `{controls, refresh?}`, the
+  first 8 controls. A `204`, `null` or an empty `controls` means nothing to show now, and is no fault.
+- **When it asks.** When the list is there, when the extension appears, after the list changed (a label
+  written on a chat is a change) at most every 10 s, after one of its actions ran, when the window is looked
+  at again, and every `refresh` seconds (10 to 3600) while it is looked at. Without `refresh` there is no
+  timer.
+- **Room for two.** The first two extensions, in the list's order, that have something to show get the
+  place. A third draws nothing and filters nothing, and its page says "Not at the top of the session list: 2
+  other extensions are there."; hiding one of the two lets it in. Each gets at most two lines: tabs take a
+  line of their own, the rest stand two to a line, in its order. What doesn't fit isn't drawn. Its drawn
+  area comes below them. All of it together takes at most half the window, less in a low one, and scrolls in
+  itself past that, so the list keeps room and Sova's line about hidden sessions stays in sight.
+- **First draw.** This browser remembers each extension's last good answer and what you chose, so the next
+  page load draws and filters from its first rows instead of showing everyone and then shrinking. For that
+  the list may wait, at most 2 s, for Sova's own code for this place, never for the extension; if that code
+  can't be loaded, every session shows. An option whose label the list wasn't read with yet filters nothing
+  until it was: a session may show a moment too long, never be hidden by mistake.
+- **Slow.** The list never waits for an extension. With no answer in 2 s, no connection or an HTTP error,
+  its last controls and filter stay, and Sova asks again after 10 s, then ever later, up to 5 minutes apart.
+  After 3 misses its place also says "{title} isn't answering. This may be old." Sova never stops asking it
+  for being slow, and a health check that only times out counts as slow, not stopped.
+- **Wrong.** One bad control, option or field is left out alone, the rest is drawn, and the browser's
+  console says what and why. An unknown kind of control is left out the same way, so a newer extension works
+  on an older Sova. An answer whose controls are all of kinds this Sova doesn't know is nothing to show, like
+  an empty one: its controls and filter go at once, and the console still says what was left out. An answer
+  that can't be used at all leaves the last good one standing; after 3 in a row
+  its controls and its filter go until it sends a good one.
+- **Gone.** When the extension is stopped, turned off or removed, or has nothing to show, its controls and
+  its filter go as soon as the window hears of it, so what it hid shows again. One that reads Changed keeps
+  its controls, answered by the program you approved.
+- **Hiding it.** The extension's page has `Hide at Top of Session List`, which becomes `Show at Top of
+  Session List`, kept in this browser: while hidden Sova asks nothing, draws nothing and filters nothing.
+- **Nothing without it.** With no extension naming `list-top`, Sova loads nothing for it, asks nothing,
+  keeps no timer and works nothing out, and the list, its person menu in the foot and its owner marks are as
+  before. An older Sova ignores the name and keeps the rest of the extension, unless its description says it
+  needs `1.25`.
+
+What the list itself says and does while such a filter is on is §app.session-list/extension-filter. The
+rest, by part:
+
+- §app.extensions/list-top-controls — The controls at the top of the list
+- §app.extensions/list-top-filter — How an option filters the list
+- §app.extensions/list-top-view — The area an extension draws itself
+
+## §app.extensions/list-top-controls — The controls at the top of the list
+
+An extension's answer (§app.extensions/list-top) is a list of controls, drawn by Sova in the order given.
+Every text is drawn as plain text, never as markup, in any language.
+
+- **`tabs`** (2 to 5 options) **and `menu`** (2 to 32). Each has an `id`, a `label` (1 to 40 characters: its
+  name for a screen reader) and options `{id, label, show?}`, a label of 1 to 24 characters. An option's
+  `show` is what it filters by (§app.extensions/list-top-filter); one without it shows every session.
+  **Every tabs or menu control needs such an option**, or it is left out: it is what Show All chooses. Sova
+  adds each option's count; an extension can neither set it nor turn it off.
+- **Which option is chosen.** Your last choice in this browser, else the extension's `default`, else the
+  first option that shows everything. Your choice beats the default for good, Show All included. When a new
+  answer no longer has the option you chose, the first one that shows everything counts, never a filter you
+  didn't pick; yours counts again if it comes back.
+- **`button`**: a label of 1 to 20 characters, an optional icon from Sova's, and exactly one of `run`, one
+  of the extension's own declared commands, or `open`, a route of its own page. A `run` button's `confirm`
+  question (1 to 120 characters) is asked first, every time, with the button's own label and `Cancel`. `run`
+  sends an empty object to the command, as a reply chip's action does, and says what came of it: "Sent to
+  {title}.", "{title} answered HTTP {status}.", "{title} isn't answering.", or after 10 s "{title} hasn't
+  answered yet."; "Waiting for {title}…" stands from 2 s on. A good end goes by itself after 6 s; anything
+  else stays until you dismiss it. Whatever came of it, Sova asks for the controls again.
+- **`status`**: a text of 1 to 60 characters with an optional tone (`ok`, `warn`, `error`, `info`, `muted`),
+  and an optional `open`.
+- **`people`**: Sova's own person menu, moved up here from the foot. It brings no people: they are those the
+  same extension declares for the released `list` place. Without them, while another extension's are in use,
+  or with no room for it in the two lines, it draws nothing and the foot keeps the menu; while only its
+  `when` hides it, neither place has one. There is never more than one person menu. The choice is the same
+  one, so whoever was chosen below is chosen here. When the controls go, the person goes back to Everyone,
+  so no one is left filtered out by a menu that is no longer there.
+- **`view`**: the area the extension draws itself (§app.extensions/list-top-view).
+- **`when`.** Any control may stand only beside one option of an earlier tabs or menu control: `{control,
+  option}`. Mine / Team shows the person menu only in Team this way. **A control that isn't drawn filters
+  nothing**; what you chose in it is kept for when it comes back.
+- **Never Sova's own words.** A button, or an option that filters, can't be called Show All, and a status
+  can't say what Sova's line about hidden sessions says. Such a control or option is left out.
+- **A phone, the keyboard and screen readers.** The controls stand in the same place at every width. Tabs
+  are a tab list that the arrow keys move along, menus are Sova's own, every control is a 44px target on a
+  touch screen or a phone's width, and an option that can't be chosen says why in words.
+
+## §app.extensions/list-top-filter — How an option filters the list
+
+An option of a tabs or menu control filters by one label that extensions write on chats, on linked
+computers' chats too: `show: {label: {ext?, key}, is: [values], unlabelled?}`. It can't filter by what a
+chat says, its model or its date, and it decides nothing chat by chat: Sova works the filter out itself,
+asking the extension nothing per session.
+
+- **With a value**, a chat shows exactly when its value is one of `is` (at most 32). `ext` is the extension
+  whose label it is, its own when left out.
+- **With no value**, `unlabelled` decides: left out, the chat is hidden; `"here"`, it shows when it is on
+  the computer this Sova runs on, whoever started it; `"all"`, it shows wherever it is. `is` may be empty
+  only with `unlabelled`, so "No client" is an option too. A value that isn't in `is` never counts as having
+  none.
+- **A helper's session follows its parent.** With no label of its own it has its parent's, and that one's
+  parent's, at most 8 up; its own label wins. Where the page doesn't hold the parent, it has none.
+- **`"here"` is the extension's word, not Sova's.** Sova never assumes that this computer's unlabelled chats
+  are anyone's. A linked computer whose Sova is too old to send labels has only unlabelled chats, so
+  `"here"` hides them, and they are counted as hidden.
+- **Everything together.** The controls of one extension, the other extension's, the chosen person, the host
+  filter and the search all narrow the list together: a session shows only when it passes each one.
+- **At most 16 labels a page.** One page reads at most 16 different labels: the one that names chats' owners
+  first, then those of every control of the two extensions, drawn or not, so choosing a tab never reads the
+  list again. An option past that stays visible, can't be chosen, and says "Too many labels in use"; the
+  rest works. Several windows with different labels open at once don't take each other's away.
+- **Only good options.** An option whose `show` breaks a rule, or holds a key this Sova doesn't know, is
+  left out: it would show the wrong sessions.
+
+## §app.extensions/list-top-view — The area an extension draws itself
+
+Beside Sova's ready-made controls, an extension may draw one area of its own at the top of the list: a
+`view` control `{label, view, height, data?, when?}` (§app.extensions/list-top). `view` is a module in its
+`dist`, built as its card views are (§chat.transcript-cards/building), and never one it doesn't have
+approved. It runs in the sealed box of those cards (§chat.transcript-cards/sealed-box), walled off from
+Sova, the page and the network by the same wall.
+
+- **Its size.** 32 to 240 px as `height` says, and never more than a quarter of the window for all areas
+  together. Past that it scrolls inside. A drawing can't change its own height, so the list never moves
+  under your finger; only a new answer does.
+- **What it is told**: the `data` its answer gave (JSON, at most 16 KB), the option that counts in each of
+  its own tabs and menus drawn now, and the theme, each again when it changes. Sova never tells it a
+  session, a name, a count, how many are hidden, the search, the person chosen, or anything of another
+  extension.
+- **What it can do**: choose an option of its own controls drawn now, run one of its own declared commands,
+  or open its own page, and nothing else. Choosing there is choosing the control: the same filter, the same
+  line of Sova's, the same Show All. Sova's line stands outside it, so **a drawing can't hide a session
+  unnoticed**.
+- **One press, one action.** Each needs a real press inside the drawing, which Sova and the browser see for
+  themselves, and uses it up; the next press counts at once. A press made before your last one elsewhere in
+  Sova no longer counts, so a drawing can't save one up and undo your Show All. A screen reader's own press
+  command, which looks like one a program can make, counts only 6 s after any other press there; the
+  ready-made controls have no such wait. Keys count only where your own pointer or Tab led the keyboard.
+  While a command of its is still running another is refused, and a double click runs it once.
+- **Running something asks once.** The first time, Sova asks under the area: "Let {title} run its own
+  actions from its drawing?", "A press in the drawing can then start them without asking again. You can take
+  this back on {title}'s page." with `Allow` and `Not Now`. This Sova keeps the yes until you take it back
+  with `Ask Again` on the extension's page, which says "Its drawing may run its own actions.", or remove the
+  extension. It covers only this: trusting the extension's cards (§chat.transcript-cards/trust) is another
+  question, and neither gives the other. Only your own press on Sova's page gives it
+  (§app.access/your-click). Where its ready-made button for the same command has a `confirm` question, the
+  press asks that too, every time, also while that button isn't drawn (its yes then reads `Run`). What ran
+  is said by Sova, as for a button.
+- **When it can't be drawn.** In a browser without the box (not Chrome, Edge or their family) it takes no
+  room and says nothing: the controls beside it still show. If it fails to build, throws or
+  tries to leave its box, the area says "{title}'s drawing couldn't be shown."; if it floods Sova with
+  messages or keeps taking the keyboard, "{title}'s drawing was stopped." Both offer `Reload`. When Sova's
+  own code for the area can't be loaded, it says the first of these with no `Reload`, since only reloading
+  the page helps. The reason goes to the browser's console, and the controls beside it keep working. While the extension reads Changed it says "{title} changed, so its drawing
+  is off until you approve it." Losing the drawing changes no filter.
+- **It isn't kept running.** It is removed while the list is folded, the place is hidden, its `when` isn't
+  met or the window is in the background, and starts again after. What lasts is its `data` and the choices.
 
 ## §app.extensions/session-menu — Entries in a session's ⋯ menu
 

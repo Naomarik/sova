@@ -49,6 +49,26 @@
     ],
     "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
   },
+  "§site.docs/extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "be49030d5fbf062d7c91e318f49f4aaec64982106a93645e4ed04e1ba6c93387",
+    "wordsSha256": "61d54b299d08874162920b69522a17fceefa5f5c6ba715c2ccabbc0bfd33c4b3",
+    "files": [
+      {
+        "path": "site/src/content/docs/extending/extensions.md",
+        "state": "present",
+        "sha256": "a739fdbcc6b34ab2abc54cb89587d0e3624a67640c4812f2bdf8324788eb23bb"
+      },
+      {
+        "path": "site/src/data/docs.ts",
+        "state": "present",
+        "sha256": "e1b87d1294559395c3ccdb95fd29958d2bb13660ded252c47161a8308addd55e"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Read: the page's new section against the promises it names. `pnpm run build` passed at b19e95fd9; the site itself was not built here."
+  },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
     "at": "2026-12-16T08:34:39.495Z",

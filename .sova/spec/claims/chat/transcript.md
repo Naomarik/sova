@@ -1474,7 +1474,7 @@ card). On a phone it is `#/overview`, under the list's head row, and opening Sov
    server reports a web session busy; when the Needs-you region would list anything, a warn chip
    `Needs you · {n}`, a warn border and `Waiting on you: {title}, {title}[ and {k} more]` — the
    region's rows (§app.session-list/needs-you, from the attention digest the page already polls,
-   the same rows and the same proactivity rule; the first two, newest first, each a link to its
+   the same rows and the same proactivity rule, whatever filter an extension has put on the list; the first two, newest first, each a link to its
    session); and `Last active {title} · {relative time}` with a `Resume` button to it — Recent's
    first row (§app.session-list/recent). With no session at all: "Nothing yet: start one above."
    and no Resume. No server call of its own: the list and the digest the page already has.

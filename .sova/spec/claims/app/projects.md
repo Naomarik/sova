@@ -161,7 +161,8 @@ and a chat in any of them is one press away.
   its page, `#/projects/<pid>` (§app.organizations/project-page), with a chevron.
   - `Needs you` counts the Needs-you region's rows among the project's chats
     (§app.session-list/needs-you: the same rows and the same proactivity rule, so every card reads
-    `Nothing needs you` while the region would list nothing). A project's chats are the main
+    `Nothing needs you` while the region would list nothing; a filter an extension puts on the session list
+    changes the region alone, never the cards, §app.session-list/extension-filter). A project's chats are the main
     threads listed as its (`SessionSummary.project` naming its id, §app.projects/folder-sessions).
 - **Chats**, a caption with `{n} open` at its right, over two rows:
   - **Open chats**: the project's chats still open, neither archived nor done: the same count the

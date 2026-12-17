@@ -128,6 +128,30 @@ describe("where a key comes from", () => {
   });
 });
 
+test("a chat that is already open takes a new key's models the moment the server offers them, and so do its workers", async () => {
+  const stub = createFireworksStub();
+  const f = await startStubbedServer(stub);
+  try {
+    const open = await f.newChat("mock/m1");
+    await f.say(open);
+    // Several in a row: a process that only looks at the key now and then is behind for at least one of them.
+    for (const label of ["one", "two", "three", "four"]) {
+      await f.saveKey(stub.account(label, { us: true }));
+      await f.settled(`${label} checked`, (s) => s.checkedAt);
+      assert.ok((await f.offered()).includes(FLASH_US));
+      const taken = await f.call("POST", "/api/sessions/configure", { path: open.path, model: ref(FLASH_US) });
+      assert.equal(taken.status, 200, `${label}: ${taken.raw}`);
+      assert.equal((await f.say(open)).text, replyText(FLASH_US, "us", label));
+      await f.ok("POST", "/api/sessions/configure", { path: open.path, model: "mock/m1" });
+    }
+    await f.saveKey(stub.account("five", { us: true }));
+    await f.settled("five checked", (s) => s.checkedAt);
+    assert.equal((await f.worker(ref(FLASH_US), "say where you are", open)).text, replyText(FLASH_US, "us", "five"));
+  } finally {
+    await f.stop();
+  }
+});
+
 describe("no key left", () => {
   const stub = createFireworksStub();
   let f: StubbedServer;

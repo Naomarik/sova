@@ -153,9 +153,9 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
       await until("the turn to end", async () => !(await ok("GET", `/api/sessions/summary?id=${chat.id}`)).busy);
       return replies(chat.path).at(-1)!;
     },
-    /** A pi worker on `model`, started by a chat on the stand-in model: its first reply. */
-    async worker(model: string, task = "say where you are"): Promise<Turn> {
-      const parent = await api.newChat(STAND_IN_MODEL);
+    /** A pi worker on `model`, started by a chat on the stand-in model (a new one, or `by`): its first reply. */
+    async worker(model: string, task = "say where you are", by?: Chat): Promise<Turn> {
+      const parent = by ?? (await api.newChat(STAND_IN_MODEL));
       await ok("POST", "/api/sessions/prompt", { path: parent.path, text: `[[call:agent_ops ${JSON.stringify({ op: "spawn", prompt: task, model, backend: "pi" })}]]` });
       const file = await until(`a worker on ${model}`, () => workerFile(parent) ?? failedSpawn(parent.path));
       await until("the worker's reply", () => replies(file).length > 0);

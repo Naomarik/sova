@@ -109,9 +109,12 @@ service_marker="sova-service v1"
 entry_marker="X-Sova-Launcher=v1"
 label=io.github.naomarik.sova
 
-die() { printf 'sova install: %s\n' "$1" >&2; exit 1; }
-bad() { printf 'sova install: %s\n' "$1" >&2; exit 2; }
-needs() { printf 'sova install: %s\n' "$1" >&2; exit 3; }
+# fail <code> <line>: the line is said on the way out, last, after anything put back (cleanup).
+fail_code=0 fail_line=
+fail() { fail_code=$1 fail_line=$2; exit "$1"; }
+die() { fail 1 "$1"; }
+bad() { fail 2 "$1"; }
+needs() { fail 3 "$1"; }
 # A terminal to talk to: $tty opens, and when it is a device, it is a terminal. /dev/null opens too,
 # and an upgrade from Settings hands it over (SOVA_TTY, server/updates/runner.ts): that run has no
 # one at a terminal.
@@ -119,15 +122,275 @@ has_terminal() {
 	(: <"$tty") 2>/dev/null || return 1
 	[ ! -c "$tty" ] || (exec <"$tty" && [ -t 0 ]) 2>/dev/null
 }
-say() { printf '%s\n' "$1"; }
+say() { if [ "$look" = sheet ]; then printf '%s\n' "$1" >>"$log_file"; else printf '%s\n' "$1"; fi; }
 has() { command -v "$1" >/dev/null 2>&1; }
 tilde() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 # What the work is at: `step <line> <words>` says what runs now, `item <row id> now|done|failed` how a row of the
 # list stands, `tick` that time passes. Plain lines: the line, exactly as an upgrade from Settings reads it.
-step() { [ -z "$1" ] || say "$1"; }
-item() { :; }
-tick() { :; }
+step() {
+	[ -z "$1" ] || say "$1"
+	[ "$look" = sheet ] && [ -n "$2" ] || return 0
+	stub_work "$2"
+	draw_now
+}
+item() {
+	local i=0
+	[ "$look" = sheet ] || return 0
+	while [ "$i" -lt "${#row_ids[@]}" ]; do [ "${row_ids[i]}" != "$1" ] || marks[i]=$2; i=$((i + 1)); done
+	[ "$2" != now ] || since=$SECONDS
+	draw_now
+}
+tick() { [ "$look" = sheet ] && [ "$SECONDS" != "$last_tick" ] || return 0; last_tick=$SECONDS; draw_now; }
 
+# ---- the look: a receipt on a dark sheet, its items ticked off in place ----
+
+# Drawn only where it can be shown whole: stdout a terminal, in front, TERM not dumb, no CI or NO_COLOR, a UTF-8
+# locale, 256 colours or more, 60 columns and room for the whole sheet; never with --plain or in an upgrade. Anywhere
+# else, and from the moment it stops fitting, plain lines. Drawing goes through draw_now, which can't fail: a drawing
+# problem never fails an install. While the sheet is up, what steps say goes to the log, keys typed are neither shown
+# nor kept, and the terminal is put back as it was on every way out. The cursor rests on the line under the sheet.
+look=plain drawn=false phase=work rows=0 cols=0 colors=0 since=0 last_tick=-1 log_file= step_log= tty_saved=
+marks=() sheet=() was=() stub=() tones=()
+measure() {
+	local size
+	size=$(stty size <"$tty" 2>/dev/null) || return 1
+	rows=${size% *} cols=${size#* }
+	[ "$cols" -ge 60 ] && [ "$rows" -gt 0 ]
+}
+sheet_able() {
+	local probe='✓' front
+	! $plain && ! $as_today && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${CI:-}${NO_COLOR:-}" ] || return 1
+	[ "${#probe}" = 1 ] || return 1
+	case "${COLORTERM:-}:${TERM:-}" in
+		*truecolor*:* | *24bit*:*) colors=24 ;;
+		*:*256color* | *:xterm-kitty | *:xterm-ghostty | *:wezterm) colors=256 ;;
+		*) return 1 ;;
+	esac
+	front=$(ps -o pgid=,tpgid= -p $$ 2>/dev/null) || return 1
+	set -- $front
+	[ "${1:-x}" = "${2:-y}" ] && measure
+}
+sheet_start() {
+	sheet_able 2>/dev/null || return 0
+	log_file=${XDG_STATE_HOME:-$HOME/.local/state}/sova/install.log
+	{ mkdir -p "$(dirname "$log_file")" && (umask 077; : >"$log_file") && chmod 600 "$log_file"; } 2>/dev/null || { log_file=; return 0; }
+	tty_saved=$(stty -g <"$tty" 2>/dev/null) || tty_saved=
+	keys_off
+	reset=$'\033[0m' bold=$'\033[1m'
+	if [ "$colors" = 24 ]; then
+		paper=$'\033[48;2;52;52;73m' edge=$'\033[38;2;52;52;73m' bright=$'\033[38;2;242;242;246m' muted=$'\033[38;2;184;184;204m'
+		accent=$'\033[38;2;188;182;255m' good=$'\033[38;2;104;219;166m' red=$'\033[38;2;255;151;145m'
+	else
+		paper=$'\033[48;5;237m' edge=$'\033[38;5;237m' bright=$'\033[38;5;255m' muted=$'\033[38;5;251m'
+		accent=$'\033[38;5;147m' good=$'\033[38;5;121m' red=$'\033[38;5;210m'
+	fi
+	base=$reset$paper$bright
+	exec 4>&2 2>>"$log_file"
+	look=sheet step_log=$log_file
+}
+# Typed keys: echo off while it works (Ctrl-C still stops it), dropped before a question and at the end.
+keys_off() { [ -z "$tty_saved" ] || stty -echo <"$tty" 2>/dev/null || true; }
+keys_drop() { [ -z "$tty_saved" ] || { stty -icanon min 0 time 0 <"$tty" && cat <"$tty" >/dev/null; stty icanon <"$tty"; } 2>/dev/null || true; }
+keys_back() { [ -z "$tty_saved" ] || { keys_drop; stty "$tty_saved" <"$tty"; } 2>/dev/null || true; tty_saved=; }
+give_up() {            # plain lines from here on
+	[ "$look" = sheet ] || return 0
+	look=plain
+	printf '%s\033[?25h\n' "$reset" 2>/dev/null || true
+	exec 2>&4 4>&-
+	keys_back
+}
+draw_now() { [ "$look" = sheet ] || return 0; draw 2>/dev/null || give_up; }
+
+# One line of the sheet: pieces, each with its look, padded to the inner width.
+put() { line=$line$1$2$base; used=$((used + ${#2})); }
+pad() { local b; [ "$1" -le 0 ] || { printf -v b '%*s' "$1" ''; line=$line$b; used=$((used + $1)); }; }
+endl() { pad $((inner - used)); sheet[${#sheet[@]}]="$indent$base   $line   $reset"; line= used=0; }
+pair() { put "$1" "$2"; pad $((inner - used - ${#4})); put "$3" "$4"; endl; }
+# The stub below the fold: what runs now, the question, or the ending. stub_say wraps at spaces.
+say_stub() { stub[${#stub[@]}]=$2; tones[${#tones[@]}]=$1; }
+stub_say() {
+	local rest=$2 part
+	while [ "${#rest}" -gt 50 ]; do
+		part=${rest:0:51}
+		case "$part" in *' '*) part=${part% *} ;; *) part=${rest:0:50} ;; esac
+		say_stub "$1" "$part"
+		rest=${rest:${#part}} rest=${rest# }
+	done
+	say_stub "$1" "$rest"
+}
+stub_work() { stub=() tones=(); say_stub '' ''; stub_say "$bold" "$1"; say_stub '' ''; say_stub "$muted" "Log  $(tilde "$log_file")"; say_stub '' ''; }
+art() { :; }
+compose() {
+	local width=56 i=0 n=${#row_ids[@]} done_n=0 mark hue look value name title teeth fold
+	[ "$cols" -lt 70 ] || width=64
+	margin=$(((cols - width) / 2))
+	[ "$margin" -le 14 ] || margin=14
+	printf -v indent '%*s' "$margin" ''
+	inner=$((width - 6)) line= used=0 sheet=()
+	printf -v teeth '%*s' $((width / 2)) ''
+	printf -v fold '%*s' "$inner" ''
+	sheet[0]="$indent$edge${teeth// /▟▙}$reset"
+	title=$os
+	[ "$os" != Darwin ] || title=macOS
+	value=$ref
+	[ "${#value}" -le 14 ] || value=${value:0:12}…
+	pair "$bold" 'Sova  /  Install receipt' "$muted" "$title · $value"
+	put "$muted" 'Work with AI coding agents in your browser.'
+	endl
+	endl
+	while [ "$i" -lt "$n" ]; do [ "${marks[i]:-}" != done ] || done_n=$((done_n + 1)); i=$((i + 1)); done
+	case "$phase" in
+		ask) title='To install' hue=$muted ;;
+		work) title=Installing hue=$accent ;;
+		done) title=Installed hue=$good ;;
+		*) title=Stopped hue=$red ;;
+	esac
+	pair "$bold" "$title" "$hue" "$done_n of $n"
+	i=0
+	while [ "$i" -lt "$n" ]; do
+		mark=· hue=$muted look=$bright value=${row_values[i]} name=${row_names[i]}
+		case "${marks[i]:-}:$phase" in
+			now:fail) mark=× hue=$red value=stopped ;;
+			now:*) mark=› hue=$accent look=$bold value="$((SECONDS - since))s" ;;
+			done:*) mark=✓ hue=$good ;;
+			failed:*) mark=× hue=$red value='not all added' ;;
+		esac
+		[ $((${#name} + ${#value} + 5)) -le "$inner" ] || name=${name:0:$((inner - ${#value} - 6))}…
+		put "$hue" "$mark  "
+		put "$look" "$name"
+		pad $((inner - used - ${#value}))
+		case "$mark" in › | ×) put "$hue" "$value" ;; *) put "$muted" "$value" ;; esac
+		endl
+		i=$((i + 1))
+	done
+	endl
+	sheet[${#sheet[@]}]="$indent  $base $muted${fold// /┄} $reset  "
+	stub_at=${#sheet[@]}
+	i=0
+	while [ "$i" -lt "${#stub[@]}" ]; do put "${tones[i]}" "${stub[i]:0:inner}"; art "$i"; endl; i=$((i + 1)); done
+	sheet[${#sheet[@]}]="$indent$edge${teeth// /▜▛}$reset"
+}
+# The sheet as things are now: only lines that changed are written again, so ticks stay still and nothing flashes.
+# A resized window has moved what was drawn: a new sheet goes below. 1: it doesn't fit (any more).
+draw() {
+	local i=0 out= h=${#was[@]} r=$rows c=$cols
+	measure || return 1
+	compose
+	[ $((${#sheet[@]} + 1)) -le "$rows" ] || return 1
+	if $drawn && [ "$r:$c" != "$rows:$cols" ]; then out=$'\r\033[J\n' drawn=false; fi
+	if ! $drawn; then
+		out="$out"$'\n'
+		while [ "$i" -lt "${#sheet[@]}" ]; do out="$out${sheet[i]}"$'\n'; i=$((i + 1)); done
+	elif [ "$h" = "${#sheet[@]}" ]; then
+		while [ "$i" -lt "$h" ]; do
+			[ "${sheet[i]}" = "${was[i]}" ] || out="$out"$'\033['$((h - i))A$'\r'"${sheet[i]}"$'\r\033['$((h - i))B
+			i=$((i + 1))
+		done
+	else
+		out=$'\033['"$h"A$'\r\033[J'
+		while [ "$i" -lt "${#sheet[@]}" ]; do out="$out${sheet[i]}"$'\n'; i=$((i + 1)); done
+	fi
+	printf '\033[?25l%s' "$out" || return 1
+	drawn=true was=("${sheet[@]}")
+}
+# The list as the receipt, the question on it; the answer is typed after the question. 1: no sheet for it.
+sheet_ask() {
+	phase=ask stub=() tones=()
+	say_stub '' ''
+	[ -z "$add_needed$add_helpers" ] || [ "$(id -u)" = 0 ] || stub_say "$muted" 'Adding programs asks for your administrator password once.'
+	say_stub "$bold" 'Install Sova? [Y/n] '
+	say_stub '' ''
+	draw 2>/dev/null || return 1
+	keys_drop
+	printf '\0337\033[%dA\r\033[%dC%s\033[?25h' $((${#sheet[@]} - stub_at - ${#stub[@]} + 2)) $((margin + 23)) "$base$accent$bold"
+	stty echo <"$tty" 2>/dev/null || true
+	read -r answer <"$tty" || answer=__none
+	keys_off
+	printf '\0338%s' "$reset"
+	phase=work
+}
+# sudo asks in its own words under the sheet, in room kept for them; then that room is cleared.
+reserved=false
+sheet_password() {
+	local i=0
+	[ "$look" = sheet ] || return 0
+	stub_work 'Asking for your administrator password'
+	draw_now
+	if [ $((${#was[@]} + 11)) -le "$rows" ]; then
+		while [ "$i" -lt 10 ]; do printf '\n'; i=$((i + 1)); done
+		printf '\033[10A\0337'
+		reserved=true
+	else
+		drawn=false    # no room: a new sheet under what sudo says
+	fi
+	printf '%s\033[?25h' "$reset"
+}
+after_password() { [ "$look" = sheet ] || return 0; ! $reserved || printf '\0338\033[J'; reserved=false; keys_off; }
+# The end: the last sheet, then what is worth copying under it.
+sheet_done() {
+	phase=done stub=() tones=()
+	say_stub '' ''
+	if $running; then
+		say_stub "$bold" 'Sova is running'
+		say_stub "$muted" 'Open in your browser:'
+		say_stub "$accent$bold"$'\033[4m' "http://127.0.0.1:$port"
+	else
+		say_stub "$bold" 'Sova is installed'
+		say_stub "$muted" 'Start it with:'
+		say_stub "$bright" "$(tilde "$launcher")"
+	fi
+	say_stub '' ''
+	draw_now
+	sheet_leave
+}
+sheet_fail() {
+	phase=fail stub=() tones=()
+	say_stub '' ''
+	stub_say "$red$bold" "$(printf '%s' "${fail_line:0:1}" | tr '[:lower:]' '[:upper:]')${fail_line:1}"
+	say_stub '' ''
+	say_stub "$muted" "Log  $(tilde "$log_file")"
+	say_stub '' ''
+	if draw 2>/dev/null; then sheet_leave; else give_up; printf 'sova install: %s\n' "$fail_line"; fi
+	case "$fail_code" in 1 | 3) printf '\nRun it again:\n%s\n' "$(again)" ;; esac
+}
+sheet_leave() {
+	[ "$look" = sheet ] || return 0
+	look=plain
+	printf '%s\033[?25h' "$reset"
+	exec 2>&4 4>&-
+	keys_back
+}
+# again: the command that runs this again, with the switches it was given.
+again() { printf 'curl -fsSL https://raw.githubusercontent.com/Naomarik/sova/stable/scripts/install.sh | bash%s' "${given:+ -s --$given}"; }
+staging= backup= made_dirs=          # the build's staging, the install moved aside, directories this run created
+cleanup() {
+	local status=$? d
+	trap '' INT TERM HUP
+	[ -z "$staging" ] || rm -rf "$staging"
+	# A failure leaves no directory behind that this run created (rmdir: only while empty).
+	if [ "$status" -ne 0 ] && [ -n "$made_dirs" ]; then
+		while IFS= read -r d; do
+			[ -z "$d" ] || rmdir "$d" 2>/dev/null || true
+		done <<DIRS
+$made_dirs
+DIRS
+	fi
+	# A failure after the old install moved aside: put it back before leaving.
+	if [ -n "$backup" ] && [ -d "$backup" ] && [ ! -e "$dir" ]; then
+		mv "$backup" "$dir"
+		say "restored the previous install at $dir"
+	fi
+	[ "$status" = 0 ] || [ -n "$fail_line" ] || fail_line="a step failed unexpectedly (code $status)"
+	if [ "$look" = sheet ]; then
+		[ "$status" = 0 ] && sheet_leave || sheet_fail
+	elif [ -n "$fail_line" ]; then
+		printf 'sova install: %s\n' "$fail_line" >&2
+	fi
+}
+trap cleanup EXIT
+
+given=
+for a in "$@"; do given="$given $(printf '%q' "$a")"; done
 yes_mode=false no_input=false plain=false sys_answer=ask extras=ask claude=ask start=ask open=ask
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -463,7 +726,10 @@ if $as_today; then start=no open=no; fi
 [ "$start" = yes ] || open=no
 [ "$start" != yes ] || row start 'Local server' "Port $port"
 
-if $interactive && ! $yes_mode; then
+sheet_start
+answer=
+if $interactive && ! $yes_mode && ! { [ "$look" = sheet ] && sheet_ask 2>/dev/null; }; then
+	give_up
 	{
 		printf '\nSova installs into %s. This run adds:\n' "$(tilde "$dir")"
 		i=0
@@ -471,20 +737,21 @@ if $interactive && ! $yes_mode; then
 		[ -z "$add_needed$add_helpers" ] || [ "$(id -u)" = 0 ] || printf 'Adding programs asks for your administrator password once.\n'
 		printf 'Install Sova? [Y/n] '
 	} >>"$tty"
-	answer=
-	read -r answer <"$tty" || needs "the question had no answer; nothing was changed"
-	case "$answer" in '' | [Yy] | [Yy][Ee][Ss]) ;; *) say "Nothing was changed."; exit 0 ;; esac
+	read -r answer <"$tty" || answer=__none
 fi
+[ "$answer" != __none ] || needs "the question had no answer; nothing was changed"
+case "$answer" in '' | [Yy] | [Yy][Ee][Ss]) ;; *) give_up; say "Nothing was changed."; exit 0 ;; esac
+phase=work
 
 # ---- steps: each in a process group of its own, with no keyboard ----
 
 # run_step <command...>: its output to the log when there is one, else to stdout (an upgrade from Settings reads
 # it there); its exit status in step_rc. A stop (Ctrl-C, or TERM from Settings' time limit) ends the whole group.
-step_pid= step_rc=0 step_log= promoted=false
+step_pid= step_rc=0 promoted=false
 run_step() {
 	step_rc=0
 	set -m
-	if [ -n "$step_log" ]; then ( "$@" ) >>"$step_log" 2>&1 </dev/null & else ( "$@" ) </dev/null & fi
+	if [ -n "$step_log" ]; then ( "$@" ) >>"$step_log" 2>&1 </dev/null 4>&- & else ( "$@" ) </dev/null 4>&- & fi
 	step_pid=$!
 	set +m
 	while kill -0 "$step_pid" 2>/dev/null; do tick; sleep 0.2; done
@@ -503,8 +770,7 @@ stop_step() {
 stopped() {
 	trap '' INT TERM HUP
 	stop_step
-	if $promoted; then printf '\nsova install: stopped\n' >&2; else printf '\nsova install: stopped; nothing was changed\n' >&2; fi
-	exit 130
+	if $promoted; then fail 130 stopped; else fail 130 "stopped; nothing was changed"; fi
 }
 trap stopped INT TERM HUP
 
@@ -521,8 +787,10 @@ install_packages() {
 if [ -n "$add_needed$add_helpers" ]; then
 	if [ "$(id -u)" != 0 ]; then
 		if $interactive; then
+			sheet_password
 			sudo -p '[sudo] password for %u: ' -v <"$tty" ||
 				needs "sudo gave no administrator rights to add $(named $add_needed $add_helpers); nothing was changed"
+			after_password
 		elif ! sudo -n true 2>/dev/null </dev/null; then
 			[ -z "$add_needed" ] ||
 				needs "adding $(named $add_needed) needs administrator rights, and sudo wants a password with nobody here to type it; run this at a terminal, or install $(packages $add_needed) first; nothing was changed"
@@ -563,28 +831,6 @@ fi
 $picked || pick_commit
 
 # ---- build in staging ----
-
-staging=
-backup=
-made_dirs=             # directories this run created for staging, deepest first
-cleanup() {
-	local status=$? d
-	[ -z "$staging" ] || rm -rf "$staging"
-	# A failure leaves no directory behind that this run created (rmdir: only while empty).
-	if [ "$status" -ne 0 ] && [ -n "$made_dirs" ]; then
-		while IFS= read -r d; do
-			[ -z "$d" ] || rmdir "$d" 2>/dev/null || true
-		done <<DIRS
-$made_dirs
-DIRS
-	fi
-	# A failure after the old install moved aside: put it back before leaving.
-	if [ -n "$backup" ] && [ -d "$backup" ] && [ ! -e "$dir" ]; then
-		mv "$backup" "$dir"
-		say "restored the previous install at $dir"
-	fi
-}
-trap cleanup EXIT
 
 if $rebuild; then
 	parent=$(dirname "$dir")
@@ -677,7 +923,7 @@ promoted=true
 get_claude() {
 	local f rc=0
 	f=$(mktemp "${TMPDIR:-/tmp}/claude-install.XXXXXX") || return 1
-	curl -fsSL --retry 2 -o "$f" https://claude.ai/install.sh && bash "$f" </dev/null || rc=1
+	curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o "$f" https://claude.ai/install.sh && bash "$f" </dev/null || rc=1
 	rm -f "$f"
 	return "$rc"
 }
@@ -726,6 +972,8 @@ mise_shims=${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims
 [ -d "$mise_shims" ] && add_path "$mise_shims"
 for d in /opt/homebrew/bin /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do add_path "$d"; done
 
+item launcher now
+step "" "Adding the sova command and app shortcut"
 # The launcher: the install's paths and port first, then a body that takes them as they are.
 {
 cat <<LAUNCHER
@@ -1070,6 +1318,8 @@ esac
 app_browser=
 case "$os" in Linux | Darwin) app_browser=$("$launcher" app --print-browser 2>/dev/null || true) ;; esac
 
+item launcher done
+
 # ---- pi extensions: one link per extension, into the installed clone ----
 
 linked=0
@@ -1090,6 +1340,8 @@ other_sova_copy() { # <link target> <name>
 # processes), as pi-config/install.sh's not_linked says.
 not_linked=" mode state-file process-facts "
 if $extensions; then
+	item extensions now
+	step "" "Linking pi extensions"
 	ext_src=$dir/pi-config/extensions
 	ext_dst=$agent/extensions
 	mkdir -p "$ext_dst"
@@ -1148,6 +1400,8 @@ if $extensions; then
 		esac
 	done
 fi
+
+item extensions done
 
 # ---- the login service ----
 
@@ -1274,6 +1528,8 @@ UNIT
 	fi
 fi
 
+[ "$service" != yes ] || { if $service_runs; then item service done; else item service failed; fi; }
+
 # ---- macOS: Sova as an app of its own, in the app entry's browser (scripts/mac-app.ts) ----
 
 # After the service: the install needs the server answering on the port (`sova app --install`
@@ -1317,7 +1573,7 @@ if [ "$start" = yes ]; then
 		# The launcher's own way to start in the background, in a process group of its own: no Ctrl-C here reaches it.
 		mkdir -p "$agent/sova"
 		set -m
-		PATH=$PATH:$service_path nohup "$launcher" >"$agent/sova/app-server.log" 2>&1 </dev/null &
+		PATH=$PATH:$service_path nohup "$launcher" >"$agent/sova/app-server.log" 2>&1 </dev/null 4>&- &
 		set +m
 	fi
 	until=$((SECONDS + 30))
@@ -1332,10 +1588,11 @@ if [ "$start" = yes ]; then
 		die "Sova is installed, but it didn't answer on port $port within 30 seconds; see $server_log"
 	fi
 fi
-open_app() { "$launcher" app >/dev/null 2>&1; }
+# Never waited for: without a Chromium-family browser it ends in xdg-open, which may stay until the window closes.
 if $running && [ "$open" = yes ] && { [ "$os" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
-	run_step open_app
-	[ "$step_rc" = 0 ] || note "Couldn't open a window: run sova open."
+	set -m
+	"$launcher" app >/dev/null 2>&1 </dev/null 4>&- &
+	set +m
 fi
 
 say ""
@@ -1382,8 +1639,10 @@ say "It reads the agent directory the pi TUI does: $agent"
 say "Sessions already on the machine are listed and readable straight away. To chat from the page"
 say "you need an AI account that works: add one in Settings → Accounts (the page leads you there)."
 say "A session open in a TUI is shown live and read-only."
+[ "$look" != sheet ] || sheet_done
 [ -z "$notes" ] || printf '\n%s' "$notes"
-! $running || printf '\nSova is running: http://127.0.0.1:%s\n' "$port"
+if [ -n "$log_file" ]; then printf '\nLog: %s\n' "$(tilde "$log_file")"
+elif $running; then printf '\nSova is running: http://127.0.0.1:%s\n' "$port"; fi
 }
 
 main "$@"

@@ -130,6 +130,41 @@ describe("where a key comes from", () => {
   });
 });
 
+test("a key in all three places: auth.json's is used, then models.json's, then the environment's, for the check and for a chat alike", async () => {
+  const stub = createFireworksStub();
+  const f = await startStubbedServer(stub, {
+    savedKey: stub.account("auth", { us: true }),
+    providers: { fireworks: { apiKey: stub.account("models", { us: true }) } },
+    env: { FIREWORKS_API_KEY: stub.account("env", { us: true }) },
+  });
+  try {
+    await f.settled("checked", (s) => s.checkedAt);
+    const chat = await f.newChat(ref(FLASH_US));
+    const file = join(f.s.agentDir, "models.json");
+    const drop: Record<string, () => unknown> = {
+      auth: () => f.writeAuth(null),
+      models: () => {
+        const json = JSON.parse(readFileSync(file, "utf8"));
+        delete json.providers.fireworks;
+        writeFileSync(file, JSON.stringify(json));
+      },
+      env: () => undefined,
+    };
+    const asked = () => [...new Set(stub.requests.filter((r) => r.call === "check").map((r) => r.key))];
+    const order: string[] = [];
+    for (const label of ["auth", "models", "env"]) {
+      order.push(label);
+      await until(`an answer with the key of ${label}`, async () => (await f.say(chat)).text === replyText(FLASH_US, "us", label));
+      assert.deepEqual(asked(), order, "only the key in use is checked");
+      drop[label]!();
+    }
+    assert.deepEqual([...new Set(stub.requests.filter((r) => r.call === "chat").map((r) => r.key))], order);
+    f.assertKeyStayed([file]);
+  } finally {
+    await f.stop();
+  }
+});
+
 test("a chat that is already open takes a new key's models the moment the server offers them, and so do its workers", async () => {
   const stub = createFireworksStub();
   const f = await startStubbedServer(stub);

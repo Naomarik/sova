@@ -79,8 +79,6 @@ export function queueDeps(stateRoot: string, extra: Partial<QueueDeps> & { git?:
   const { reviewer, reviewTimeoutMs, ...rest } = extra;
   return {
     base: join(stateRoot, "merge-queue"),
-    // These historical docs-step fixtures predate signoff and use synthetic draft data.
-    specGate: async () => ({ required: false, ready: true, rows: [] }),
     runMerge: makeRunMerge({
       state: stateRoot,
       specCore: join(REPO_ROOT, "pi-config/extensions/spec/core"),

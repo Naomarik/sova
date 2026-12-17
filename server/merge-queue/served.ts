@@ -319,7 +319,7 @@ const sameRoots = (a: ServedData["roots"], b: ServedData["roots"]): boolean =>
 function readRoots(file: string): ServedData["roots"] | null {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<ServedData>;
-    return raw?.v === 2 && Array.isArray(raw.roots) ? raw.roots : null;
+    return raw?.v === 1 && Array.isArray(raw.roots) ? raw.roots : null;
   } catch {
     return null;
   }
@@ -331,8 +331,7 @@ export function writeServedFile(file: string, roots: ServedData["roots"], now: (
   const had = readRoots(file);
   if (had && sameRoots(had, sorted)) return false;
   mkdirSync(dirname(file), { recursive: true });
-  // v1 chats lack the plain-merge proof gate. Their unknown-version rule makes the queue target mandatory until reload.
-  const data: ServedData = { v: 2, at: new Date(now()).toISOString(), roots: sorted };
+  const data: ServedData = { v: 1, at: new Date(now()).toISOString(), roots: sorted };
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(data, null, 1)}\n`, { mode: 0o600 });
   renameSync(tmp, file);

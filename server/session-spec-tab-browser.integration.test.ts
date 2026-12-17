@@ -1,16 +1,15 @@
 // The session Spec tab in a real Chrome against a real Sova server (server/session-spec-tab-browser.test.helper.ts):
 // real session files, a real project spec, real drafts and real session state under a throwaway server's root.
-// Only the independent review exercise supplies staged job progress. GET /api/sessions/spec is the server's own
+// Nothing in the page's reads is answered from a fixture of the wire: GET /api/sessions/spec is the server's own
 // read of those files. Covers §app.subagents-pane/spec-tab: desktop and phone, expand and wording views, refresh,
 // grouping by project and worktree with independent histories, workers and gaps, review and landed facts, and the
 // edge states (empty, not-read, failed request, cleaned-up draft, outside a project). Chrome or Chromium must be
 // installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { readFileSync, renameSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import type { SessionSpecDetail, SessionSpecView, SpecReviewStatus } from "../shared/session-spec";
+import type { SessionSpecDetail, SessionSpecView } from "../shared/session-spec";
 import {
   C, P, appendSession, call, controlsTall, isoAgo, noSideScroll, result, seen, specHarness, until, wholeAnswer, words,
 } from "./session-spec-tab-browser.test.helper";
@@ -437,11 +436,7 @@ test("1440px: an empty session says no promises were used yet; a session outside
   assert.match(await seen(e.page.locator("#session-spec .empty-body")), /Promises this session or its workers read or change will show here\./);
   assert.equal(await e.page.locator("#session-spec article, #session-spec .spec-summary, #session-spec .banner").count(), 0);
   const emptyView = await h.api<SessionSpecView>(`/api/sessions/spec?path=${encodeURIComponent(h.fx.paths.empty)}`);
-  assert.equal(emptyView.read, "ok");
-  const { review, ...activity } = emptyView;
-  assert.deepEqual(activity, { read: "ok", groups: [], gaps: [], warnings: [] });
-  assert.equal(review?.state, "idle", "an unrelated chat is neither paused nor complete");
-  assert.equal(await e.page.locator(".spec-review, .run-status-spec").count(), 0);
+  assert.deepEqual(emptyView, { read: "ok", groups: [], gaps: [], warnings: [] });
   await h.close(e);
 
   // Outside a project: the known activity is shown, with no project and no promise link.
@@ -581,173 +576,12 @@ test("1440px: a session on another device is never requested and says Not read w
   });
   await h.openSpec(o);
   assert.deepEqual(o.specReads, [], "neither the local spec route nor the peer's was asked");
-  assert.deepEqual(o.requests.filter((r) => r.includes("/sessions/spec/review")), [], "no local review of remote work");
   assert.equal(await spec(o.page).getAttribute("data-spec-session-read"), "not-read");
   assert.equal(await o.page.locator("#session-spec .empty-title").innerText(), "Not read.");
   assert.match(await seen(o.page.locator("#session-spec .empty-body")), /This session's files are on another device\./);
   assert.equal(await o.page.locator('button[aria-label="Refresh Spec Use"]').count(), 0, "a remote session is not read on this host");
   assert.equal(await o.page.locator("#session-spec article").count(), 0);
   await h.close(o);
-});
-
-// Supply job transitions without paying for a model call. Keep the real transcript (no Spec
-// activity) deliberately different from the session's required checks. Even when the
-// reviewer verdicts pass, the writer can still owe a note.
-test("390px: Spec beside Inputs counts only required changes, keeps evidence and retries only on request", async () => {
-  const path = h.fx.paths.empty;
-  const old = new Date(Date.now() - 600_000);
-  utimesSync(path, old, old); // a chat, not the read-only view of a recently written file
-  const posts: unknown[] = [];
-  const advisory: SpecReviewStatus["advisory"] = { total: 2, passed: 1, rows: [
-    { id: "§cart/discount", title: "Rounding a discount", state: "blocked", reason: "The discount now rounds up." },
-    { id: "§cart/returns", state: "passed", reason: "The return period is unchanged.", reused: true },
-  ] };
-  let review: SpecReviewStatus = {
-    state: "reviewing", total: 3, passed: 1, added: 1, edited: 1, removed: 1, batches: { done: 1, total: 2 },
-    projectId: "shop", advisory, proposals: ["§cart/promo"],
-    rows: [
-      { id: "§cart/tax", state: "passed", change: "edited", reason: "The rate is applied before rounding.", reasons: ["Tax rule edited"], depth: "full", reused: false,
-        reviewer: "Pi · Sol", reviewedAt: isoAgo(2), writerActor: "Worker", writer: "Pi · glm-5.3", writerAt: isoAgo(4), evidence: ["cart.ts:31"],
-        note: "current", verification: [{ text: "Checked two rates.", at: isoAgo(3), current: true }] },
-      { id: `§cart/${"long".repeat(20)}`, state: "reviewing", change: "new", reason: "Checking line items." },
-      { id: "§cart/total", state: "pending", change: "removed", reason: "Not checked yet." },
-    ],
-  };
-  const o = await h.open(390, { path, setup: async (page) => {
-    await page.route((u) => u.pathname === "/api/sessions/spec/review", async (route) => {
-      const req = route.request();
-      if (req.method() === "POST") {
-        posts.push(req.postDataJSON());
-        review = { ...review, state: "capturing", rows: [], total: 0, passed: 0, incomplete: true, reason: undefined, issues: undefined };
-      }
-      const summary = new URL(req.url()).searchParams.has("summary");
-      await route.fulfill({ json: summary ? { ...review, rows: [], advisory: undefined } : review });
-    });
-    await page.route((u) => u.pathname === "/api/sessions/spec" && !u.searchParams.has("detail"), async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...await response.json(), review } });
-    });
-  } });
-  const { page } = o;
-  try {
-    await page.getByRole("button", { name: "Close session detail" }).click();
-    const trigger = page.locator(".run-status-spec");
-    const inputs = page.locator("button.run-status-inputs");
-    await inputs.waitFor();
-    await trigger.waitFor();
-    const [a, b] = await Promise.all([trigger.boundingBox(), inputs.boundingBox()]);
-    assert.ok(a && b && a.x >= 0 && a.x + a.width <= b.x + 1 && b.x + b.width <= 391, "Spec fits beside Inputs");
-    assert.match(await trigger.getAttribute("aria-label") ?? await words(trigger), /1\/3 reviewed.*1 new.*1 edited.*1 removed/);
-    await h.shot(page, "review-composer");
-    await trigger.click();
-    const panel = page.locator(".spec-review");
-    await panel.waitFor();
-    assert.equal(await page.locator("#session-tab-spec").getAttribute("aria-selected"), "true");
-    const required = panel.getByRole("status");
-    const extra = panel.getByRole("region", { name: "Additional checks" });
-    assert.equal(await seen(required), "1/3 reviewed");
-    assert.match(await seen(panel), /1 new.*1 edited.*1 removed.*1 fresh.*1\/2 batches/);
-    assert.match(await seen(extra), /1\/2 passed/);
-    assert.match(await extra.getByRole("link", { name: "Open Project Spec" }).getAttribute("href") ?? "", /\/shop\/spec$/);
-    await extra.locator("summary").filter({ hasText: "Rounding a discount" }).click();
-    assert.match(await seen(extra), /The discount now rounds up/);
-    assert.match(await extra.getByRole("link", { name: "Open Promise" }).getAttribute("href") ?? "", /\/shop\/spec\/%C2%A7cart%2Fdiscount$/);
-    await panel.locator("summary").filter({ hasText: "Proposals" }).click();
-    assert.match(await seen(panel), /§cart\/promo/);
-    await panel.locator("summary").filter({ hasText: "§cart/tax" }).click();
-    const tax = panel.locator('[data-review-promise="§cart/tax"]');
-    for (const fact of ["cart.ts:31", "Tax rule edited", "Full comparison", "Pi · Sol", "Worker", "Pi · glm-5.3", "Checked two rates."]) assert.ok((await seen(tax)).includes(fact), fact);
-    assert.deepEqual(await tax.locator("time").evaluateAll((times) => times.map((t) => t.getAttribute("datetime"))), [isoAgo(4), isoAgo(2), isoAgo(3)], "writer, reviewer and note have distinct times");
-    await controlsTall(page, "review");
-    await noSideScroll(page);
-    await h.shot(page, "review-progress");
-    review = { ...review, state: "blocked", passed: 3, reason: "Verification note missing.", issues: ["Confirm the updated tax rule."],
-      batches: { done: 2, total: 2 }, canStart: true,
-      rows: review.rows.map((r) => ({ ...r, state: "passed", note: r.change === "edited" ? "missing" : undefined,
-        verification: r.verification?.map(note => ({ ...note, current: false })) })) };
-    await h.refresh(o);
-    const retry = panel.getByRole("button", { name: "Retry Review" });
-    await retry.waitFor();
-    const blocked = await seen(panel);
-    assert.match(blocked, /note missing/i);
-    assert.match(await seen(tax), /Earlier note/);
-    assert.doesNotMatch(await seen(tax), /Writer verified/i);
-    assert.match(blocked, /Confirm the updated tax rule/);
-    assert.equal(await seen(required), "3/3 reviewed · Paused");
-    assert.deepEqual(posts, [], "opening, expanding and refreshing never start a job");
-    await page.setViewportSize({ width: 320, height: 740 });
-    assert.equal(await page.evaluate(() => innerWidth), 320);
-    await noSideScroll(page);
-    await h.shot(page, "review-missing-note");
-    await retry.click();
-    await until("retry accepted", async () => (await seen(required)) === "Finding changes");
-    assert.deepEqual(posts, [{ path, action: "retry" }]);
-    review = { state: "blocked", total: 1, passed: 1, rows: [], incomplete: true, reason: "Some files are unreadable." };
-    await h.refresh(o);
-    assert.match(await seen(panel), /unreadable/);
-    assert.equal(await seen(required), "Coverage unknown");
-    assert.doesNotMatch(await seen(panel), /1\/1/);
-    await until("unknown coverage beside Inputs", async () => (await words(trigger)).includes("Coverage unknown"));
-    await h.shot(page, "review-unknown");
-    review = { state: "ready", total: 1, passed: 1, advisory, rows: [{ id: "§cart/tax", state: "passed", reason: "Applied before rounding.", reused: true, depth: "focused" }] };
-    await h.refresh(o);
-    assert.match(await seen(panel), /carried over/i);
-    assert.equal(await seen(required), "Done", "an additional finding doesn't block required review");
-    assert.doesNotMatch(await seen(panel), /\blanded\b/i);
-    await until("completed beside Inputs", async () => (await words(trigger)).includes("Spec done"));
-    review = { state: "idle", canStart: true, total: 0, passed: 0, rows: [] };
-    await h.refresh(o);
-    const start = panel.getByRole("button", { name: "Start Review" });
-    await start.waitFor();
-    assert.equal(posts.length, 1, "no automatic start at idle");
-    await start.click();
-    await until("start requested", () => posts.length === 2);
-    assert.deepEqual(posts[1], { path, action: "start" });
-    assert.deepEqual(o.errors, []);
-  } finally { await h.close(o); }
-});
-
-test("Profiles: independent Spec reviewer, invalid fallback holds Save, a valid one saves without changing the writer", async () => {
-  const file = join(h.s.agentDir, "subagent-profiles.json");
-  const primary = { backend: "claude-code", model: "claude-opus-5-5", effort: "high" };
-  const route = { primary, fallback: null };
-  const delegate = { planning: route, investigation: route, routine: route, complex: route };
-  writeFileSync(file, JSON.stringify({ version: 1, profiles: [{ id: "shop", name: "Shop", delegate, teams: null, members: null, specWriter: null }] }));
-  const o = await h.open(390);
-  const { page } = o;
-  try {
-    await page.goto(`${h.s.base}/#/settings/profiles`);
-    assert.equal(await page.evaluate(() => innerWidth), 390);
-    await page.locator(".profiles-pick").filter({ hasText: "Shop" }).first().click();
-    const role = page.locator('[id$="-row-spec-reviewer"]');
-    await role.getByRole("button", { name: "Spec reviewer" }).click();
-    assert.match(await seen(role), /separate session/);
-    const toggle = role.getByRole("checkbox");
-    assert.equal(await toggle.isChecked(), false);
-    await role.locator("label.toggle").click();
-    await role.getByRole("button", { name: "Add Fallback" }).click();
-    const save = page.getByRole("button", { name: "Save Changes" });
-    const fallback = role.getByRole("group", { name: "Fallback" });
-    const effort = fallback.getByRole("combobox", { name: "Effort" });
-    await fallback.getByRole("combobox", { name: "Model" }).selectOption(primary.model);
-    await effort.selectOption(primary.effort);
-    assert.equal(await save.isDisabled(), true, "a duplicate isn't a fallback");
-    await effort.selectOption("medium");
-    await role.scrollIntoViewIfNeeded();
-    await h.shot(page, "review-settings");
-    assert.equal(await role.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true);
-    await save.click();
-    await page.locator("#settings-foot-status").getByText(/Saved Profiles/).waitFor();
-    await page.setViewportSize({ width: 1440, height: 960 });
-    assert.equal(await page.evaluate(() => innerWidth), 1440);
-    await page.emulateMedia({ colorScheme: "light" });
-    await role.scrollIntoViewIfNeeded();
-    await h.shot(page, "review-settings-wide");
-    const [saved] = JSON.parse(readFileSync(file, "utf8")).profiles;
-    assert.equal(saved.specWriter, null);
-    assert.deepEqual(saved.specReviewer, { primary, fallback: { ...primary, effort: "medium" } });
-    assert.deepEqual(o.errors, []);
-  } finally { await h.close(o); }
 });
 
 const lookup = (id: string, suffix = "") => [

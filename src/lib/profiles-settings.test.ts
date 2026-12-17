@@ -188,7 +188,6 @@ test("the footprint: distinct models, the chat's own first, at most 3 then +N; n
 
 test("Set All To: every model row to the pick on its own backend, This chat included; each effort kept where the model takes it", () => {
   const d = draftOf(WIRE, "user:claude");
-  d.library.c!.specReviewer = { primary: w("claude-code", "claude-opus-5-5", "medium"), fallback: w("pi", "a/b", "low") };
   const next = setAllTo(d, "user:claude", { backend: "pi", model: "openai/gpt-6.1-sol" }, {
     efforts: () => ["low", "medium", "high"],
     levels: () => ["off", "low", "medium"],
@@ -201,7 +200,6 @@ test("Set All To: every model row to the pick on its own backend, This chat incl
     ["pi", "openai/gpt-6.1-sol", ""],
   ], "xhigh isn't the new model's: left blank, so Save waits");
   assert.deepEqual(h.specWriter!.primary, w("pi", "openai/gpt-6.1-sol", "high"));
-  assert.deepEqual(h.specReviewer, { primary: w("pi", "openai/gpt-6.1-sol", "medium"), fallback: w("pi", "a/b", "low") });
   assert.deepEqual(h.delegate.routine.fallback, w("claude-code", "claude-opus-5-5", "low"), "fallbacks stay");
   assert.equal(h.teams, null, "a row holding no model (the roles on the default model) stays");
   assert.equal(h.members, null);

@@ -477,7 +477,6 @@
    "session.get": "scripts",
    "session.read": "scripts",
    "session.senders.get": "extensions",
-   "session.spec.review": "scripts",
    "session.create": "scripts",
    "session.scratch.create": "scripts",
    "session.scratch.delete": "scripts",

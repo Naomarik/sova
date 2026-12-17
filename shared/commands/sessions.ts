@@ -58,20 +58,6 @@ export const SESSION_ENTRIES: CommandEntry[] = [
     meshNeed: "sessions",
   },
   {
-    id: "session.spec.review",
-    label: "Start or Retry Spec Review",
-    summary: "Request independent review for the local session's current work. May spend model time; does not approve landing.",
-    effect: "changes",
-    params: {
-      session: session("body", "path"),
-      action: { type: "string", description: "Start review or retry a blocked review", in: "body", required: true, enum: ["start", "retry"] },
-    },
-    route: { method: "POST", path: "/api/sessions/spec/review" },
-    sessionKey: "path",
-    sessionFile: "never",
-    meshNeed: "sessions",
-  },
-  {
     id: "session.create",
     label: "New Session",
     summary: "A new empty session in a folder, optionally with a profile and a first message.",

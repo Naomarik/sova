@@ -97,8 +97,6 @@ export interface SubagentProfile {
 	members: WorkerChoice | null;
 	/** null: the session writes the spec itself. */
 	specWriter: SpecWriter | null;
-	/** Isolated Spec review. Absent or null follows this profile's complex route. */
-	specReviewer?: ReviewerRoute | null;
 	/**
 	 * The alignment reviewer (adversarial review, behind the mode extension's `adversarial-review`
 	 * flag): the same shape as the spec writer. null: None, no review. Absent: never set (an older
@@ -173,7 +171,7 @@ function parseProfile(at: string, raw: unknown, errors: string[]): SubagentProfi
 		errors.push(`${at}: must be an object`);
 		return undefined;
 	}
-	const known = ["id", "name", "delegate", "teams", "members", "specWriter", "specReviewer", "reviewer", "alignment"];
+	const known = ["id", "name", "delegate", "teams", "members", "specWriter", "reviewer", "alignment"];
 	for (const key of Object.keys(raw)) if (!known.includes(key)) errors.push(`${at}.${key}: unknown key`);
 	const before = errors.length;
 	if (!isProfileId(raw.id)) errors.push(`${at}.id: must be lowercase letters, digits and dashes (at most 48), and not "${OFF_PROFILE_ID}"`);
@@ -202,13 +200,6 @@ function parseProfile(at: string, raw: unknown, errors: string[]): SubagentProfi
 		if ("error" in parsed) errors.push(`${at}.specWriter: ${parsed.error}`);
 		else specWriter = parsed.writer;
 	}
-	let specReviewer: ReviewerRoute | null | undefined;
-	if (raw.specReviewer === null) specReviewer = null;
-	else if (raw.specReviewer !== undefined) {
-		const parsed = parseSpec({ version: 1, writer: raw.specReviewer });
-		if ("error" in parsed) errors.push(`${at}.specReviewer: ${parsed.error.replaceAll(SPEC_WRITER_LABEL, "Spec reviewer")}`);
-		else specReviewer = parsed.writer;
-	}
 	let reviewer: ReviewerRoute | null | undefined;
 	if (raw.reviewer === null) reviewer = null;
 	else if (raw.reviewer !== undefined) {
@@ -230,7 +221,6 @@ function parseProfile(at: string, raw: unknown, errors: string[]): SubagentProfi
 		teams,
 		members,
 		specWriter,
-		...(specReviewer === undefined ? {} : { specReviewer }),
 		...(reviewer === undefined ? {} : { reviewer }),
 		...(alignment === undefined ? {} : { alignment }),
 	};
@@ -446,7 +436,6 @@ export interface ResolvedSubagents {
 	/** Delegate's routing; null with no helper profile (the agent picks every worker). */
 	delegate: DelegateSettings | null;
 	spec: SpecSettings;
-	specReviewer?: ReviewerRoute;
 	/** The alignment reviewer; null: none (None, a profile without one, no helper profile, or the legacy files). */
 	reviewer: ReviewerRoute | null;
 	/** The profile's align override (Eagerness, writing style, Visuals); null: the host's mode-align.json (no override, no helper profile, legacy). */
@@ -472,7 +461,6 @@ function fromProfile(file: string, profile: SubagentProfile, source: "pick" | "d
 		name: profile.name,
 		delegate: { version: 1, profiles: clone(profile.delegate) },
 		spec: { version: 1, writer: profile.specWriter ? clone(profile.specWriter) : null },
-		...(profile.specReviewer ? { specReviewer: clone(profile.specReviewer) } : {}),
 		reviewer: profile.reviewer ? clone(profile.reviewer) : null,
 		alignment: profile.alignment ? { ...profile.alignment } : null,
 		teams: teamsState(file, profile.name, profile.teams),
@@ -656,8 +644,6 @@ export function profileSlots(profile: SubagentProfile): { label: string; choice:
 	}
 	push("Spec writer primary", profile.specWriter?.primary ?? null);
 	push("Spec writer fallback", profile.specWriter?.fallback ?? null);
-	push("Spec reviewer primary", profile.specReviewer?.primary ?? null);
-	push("Spec reviewer fallback", profile.specReviewer?.fallback ?? null);
 	push(`${REVIEWER_LABEL} primary`, profile.reviewer?.primary ?? null);
 	push(`${REVIEWER_LABEL} fallback`, profile.reviewer?.fallback ?? null);
 	return out;
@@ -668,7 +654,6 @@ export function profileWorkers(profile: SubagentProfile, fallbacks = true): Work
 	const primaries: WorkerChoice[] = DELEGATE_PROFILES.map((id) => profile.delegate[id].primary);
 	if (profile.teams) primaries.push(workerOf(profile.teams.coordinator.primary), workerOf(profile.teams.monitor.primary));
 	if (profile.specWriter) primaries.push(profile.specWriter.primary);
-	if (profile.specReviewer) primaries.push(profile.specReviewer.primary);
 	if (profile.reviewer) primaries.push(profile.reviewer.primary);
 	if (!fallbacks) return primaries;
 	const rest: WorkerChoice[] = [];
@@ -676,7 +661,6 @@ export function profileWorkers(profile: SubagentProfile, fallbacks = true): Work
 	if (profile.teams?.coordinator.fallback) rest.push(workerOf(profile.teams.coordinator.fallback));
 	if (profile.teams?.monitor.fallback) rest.push(workerOf(profile.teams.monitor.fallback));
 	if (profile.specWriter?.fallback) rest.push(profile.specWriter.fallback);
-	if (profile.specReviewer?.fallback) rest.push(profile.specReviewer.fallback);
 	if (profile.reviewer?.fallback) rest.push(profile.reviewer.fallback);
 	return [...primaries, ...rest];
 }

@@ -177,11 +177,6 @@ export interface SettleResult {
   continue: true;
 }
 
-// A hosted chat has one local modes engine. Typed commands bypass the web
-// switch and must register Spec before they publish a change to workers.
-let activateLocalSpec: (() => Promise<string>) | undefined;
-export function setSpecActivation(request?: () => Promise<string>) { activateLocalSpec = request; }
-
 export class ModeEngine {
   readonly stateFile: string;
   private readonly env: NodeJS.ProcessEnv;
@@ -817,7 +812,6 @@ export class ModeEngine {
     if (minorToggle && isMinorMode(minorToggle[1])) {
       const minor = minorToggle[1];
       const on = minorToggle[2] === undefined ? !hasMinor(this.active, minor) : minorToggle[2] === "on";
-      if (minor === "spec" && on && !this.workerRole && !hasMinor(this.active, minor) && this.remoteTarget === undefined) await activateLocalSpec?.();
       return this.setMinor(minor, on, ctx);
     }
     const projectToggle = /^(\S+)(?:\s+(on|off))?$/.exec(arg);
@@ -827,11 +821,6 @@ export class ModeEngine {
       return this.setProject(projectId, projectToggle[2] === undefined ? !isOn : projectToggle[2] === "on", ctx);
     }
     ctx.notify(`Unknown argument "${arg}". ${this.modeUsage()}`, "warning");
-  }
-
-  /** Keep the live tool and worker hand-off in step with a host-recorded answer. */
-  acceptSpecAnswer(doc: AlignDocument) {
-    this.alignHost.changed(doc);
   }
 
   /** Typed `/align on|off` (the terminal's viewer, status and export are gone). */

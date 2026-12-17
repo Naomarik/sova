@@ -234,7 +234,7 @@ async function readOpen(abs) {
     if (st.size > MAX_FILE_BYTES) return { state: "refused", why: `oversize (${st.size} > ${MAX_FILE_BYTES} bytes)` };
     const buf = await fh.readFile();
     if (buf.length > MAX_FILE_BYTES) return { state: "refused", why: "oversize" };
-    return { state: "present", buf, sha256: sha(buf), bytes: buf.length, executable: !!(st.mode & 0o111) };
+    return { state: "present", buf, sha256: sha(buf), bytes: buf.length };
   } finally { await fh.close(); }
 }
 // One file of a spec tree, through the safe reader.
@@ -1298,24 +1298,6 @@ async function cmdCheck(root, o) {
     drift: dr, evidenceNotAncestor, findings };
 }
 
-// This fingerprint is not manual promotion evidence. Bind both sides of a remap,
-// including tombstones, so a fix to the implementation requires a fresh writer note.
-async function implementationSha(root, a, c, inventory) {
-  const pins = [];
-  for (const path of uniqSorted([...c.code, ...(recOf(a.base, c.id)?.code ?? [])])) {
-    if (normRel(path) !== path) throw new Fail(1, "path-refused", `unsafe mapping for ${c.id}`);
-    if (inventory) {
-      const pin = Object.hasOwn(inventory, path) && inventory[path];
-      pins.push([path, pin.hash ?? null, !!(pin.mode & 0o111)]);
-      continue;
-    }
-    const f = await readFileSafe(root, path);
-    if (f.state === "refused") throw new Fail(1, "path-refused", `${c.id} maps ${path}: ${f.why}`);
-    pins.push([path, f.sha256 ?? null, !!f.executable]);
-  }
-  return sha(JSON.stringify(pins));
-}
-
 async function cmdEvidence(root, o) {
   const build = async () => {
     const a = await analyze(root, o.name), g = await gitInfo(root);
@@ -1324,7 +1306,7 @@ async function cmdEvidence(root, o) {
       if (!c) throw new Fail(1, "not-changed", `${id} is not changed by draft ${o.name}; evidence binds to a proposed change`);
       return c;
     });
-    for (const c of targets) c.binding.implementationSha = await implementationSha(root, a, c);
+    // The chat's own note on what it verified: bound to the record and prose as they are, no implementation.
     if (o.note) return { a, targets, inputs: [], commit: undefined, log: undefined };
     if (o["doc-only"]) {
       const bad = targets.filter((c) => docOnlyRefusal(c)), bundled = bad.filter((c) => docOnlyRefusal(c) === bundledOf(c));
@@ -1551,7 +1533,7 @@ const wholeRecovery = (branch) => `take ${branch}'s whole spec with \`git checko
 const IN_TREE_RECOVERY = "revert those declarations in the draft's spec/ to their base/ text and promote the rest, or start a new draft from current";
 
 async function plan(root, o) {
-  const a = o.frozen ?? await analyze(root, o.name), g = o.frozen ? { git: false } : await gitInfo(root);
+  const a = await analyze(root, o.name), g = await gitInfo(root);
   // land's own plan: the evidence it would record at the landing commit, held in memory; ids already current need none.
   if (o.landing?.entries?.length) a.d = { ...a.d, evidence: [...a.d.evidence, ...o.landing.entries] };
   const landed = (id) => !!o.landing?.current?.has(id);
@@ -1566,12 +1548,11 @@ async function plan(root, o) {
   if (unmerged.length) refuse("spec-merge-conflict", unmerged.every(isIndex)
     ? `${unmerged.join(", ")} ${lay === 2 && unmerged.length > 1 ? "are" : "is"} unmerged in Git's index: run merge-manifest, then --write, and stage it; if it refuses, ${mergeRecovery(branch, lay, unmerged)}`
     : `${unmerged.join(", ")} ${unmerged.length === 1 ? "is" : "are"} unmerged in Git's index: ${mergeRecovery(branch, lay, unmerged)}`);
-  const curJ = a.cur.exists ? await runCore(root, SPEC, o.frozen ? "review" : undefined) : null;
+  const curJ = a.cur.exists ? await runCore(root, SPEC) : null;
   const curDecls = new Map((curJ?.declarations ?? []).map((d) => [d.id, { ...d, file: d.file.startsWith(`${SPEC}/`) ? d.file.slice(SPEC.length + 1) : d.file }]));
   if (curJ?.exit === 2) refuse("current-invalid", `the current spec's graph does not load (exit 2: ${curJ.findings.filter((f) => f.severity === "error").slice(0, 3).map((f) => `${f.code} ${f.message}`).join("; ")}); if a Git merge left it so, ${mergeRecovery(branch, a.cur.exists ? a.cur.layout : 1, unmerged)}`);
   const undeclared = a.files.filter((f) => f.merge !== "unchanged" && !f.ids.length);
   const ids = new Set(o.all ? a.changed.keys() : o.id);
-  if (o.landing) for (const id of ids) if (recOf(a.prop, id)?.authority === "candidate") ids.delete(id);
   const fileSel = new Set(o.all ? undeclared.map((f) => f.path) : o.file);
   const bootstrap = !a.cur.exists;
   const metaSel = new Set(o.all || bootstrap ? a.meta.filter((m) => m.merge !== "unchanged").map((m) => m.key) : o.meta);
@@ -1581,25 +1562,7 @@ async function plan(root, o) {
 
   // Whole files move: every changed identifier in a promoted file must be selected too.
   const files = a.files.filter((f) => f.merge !== "unchanged" && (f.ids.some((id) => ids.has(id)) || fileSel.has(f.path)));
-  for (const f of files) {
-    const missing = f.ids.filter((id) => !ids.has(id));
-    if (!missing.length) continue;
-    // Landing may retain a proposal even beside a selected declaration. Replace
-    // only separable spans, never blindly take a mixed file. The candidate below
-    // must parse back to exactly these declarations.
-    const cut = o.landing && f.merge === "apply" && f.proposed && cutFile(a.prop.files.get(f.path).buf, a.pc.decls, f.path);
-    if (cut) {
-      const prior = f.current && cutFile(a.cur.files.get(f.path).buf, curDecls, f.path);
-      if (!f.current || prior) {
-        const spans = cut.spans.flatMap((s) => missing.includes(s.id) ? (prior ? prior.spans.filter((x) => x.id === s.id) : []) : [s]);
-        f.merge = "merge";
-        f.ids = f.ids.filter((id) => ids.has(id));
-        f.merged = { ids: new Map(spans.map((s) => [s.id, s.text])), buf: Buffer.from(cut.pre + spans.map((s) => s.text + s.gap).join("")) };
-        continue;
-      }
-    }
-    refuse("selection-incomplete", `${f.path} also carries unselected changes to ${missing.join(", ")}; separate them in the draft`);
-  }
+  for (const f of files) { const missing = f.ids.filter((id) => !ids.has(id)); if (missing.length) refuse("selection-incomplete", `${f.path} also carries unselected changes to ${missing.join(", ")}; files move whole, so select them too (with their evidence) or revert them in the draft`); }
   // refresh takes the draft's record or setting where both sides changed it (its prose gets a marked block instead).
   const mine = (u) => (o.refresh && u.merge === "conflict" ? { ...u, merge: "apply" } : u);
   const records = a.records.filter((r) => r.merge !== "unchanged" && ids.has(r.id)).map(mine);
@@ -1663,7 +1626,6 @@ async function plan(root, o) {
   }
   const evidence = [];
   for (const id of [...ids].filter((x) => a.changed.has(x) && !landed(x)).sort()) {
-    if (o.frozen) continue; // accounting validates the writer binding, not manual promotion evidence
     const ev = await evidenceState(root, a, g, a.changed.get(id));
     evidence.push({ id, ...ev });
     const gone = ev.reasons.find((r) => /is not an ancestor of HEAD|no longer exists/.test(r));
@@ -1697,7 +1659,7 @@ async function plan(root, o) {
     const tmp = await mkdtemp(join(tmpdir(), "sova-spec-draft-"));
     try {
       for (const [p, b] of cand) { await mkdir(join(tmp, SPEC, dirname(p)), { recursive: true }); await writeFile(join(tmp, SPEC, p), b); }
-      const cj = await runCore(tmp, SPEC, o.frozen ? "review" : undefined);
+      const cj = await runCore(tmp, SPEC);
       const nowDangling = curJ ? curJ.findings.filter((f) => f.code === "dangling-edge").map((f) => f.message) : [];
       const errors = cj.findings.filter((f) => f.severity === "error");
       const dangling = cj.findings.filter((f) => f.code === "dangling-edge" && !nowDangling.includes(f.message));
@@ -1722,7 +1684,7 @@ async function plan(root, o) {
   const bases = ownBases(root, g, o), own = ownPredicate(root, g, bases);
   const also = alsoChanges(a, [...ids].filter((x) => a.changed.has(x)), own);
   // Drift the draft carries, shown at promotion too (never a refusal): nobody has to have run `check`.
-  const dr = !o.frozen && a.bc.exit !== 2 && a.pc.exit !== 2 ? await drift(root, a, g, undefined) : null;
+  const dr = a.bc.exit !== 2 && a.pc.exit !== 2 ? await drift(root, a, g, undefined) : null;
   const driftWarnings = dr ? [...dr.removedElsewhere.map(removedText), ...dr.proseUnchanged.filter((r) => r.citedBy).map((r) => citedText(r, dr.base))] : [];
   return { a, g, bases, cand, targets, planSha, refusals, out: {
     name: o.name, ids: [...ids].sort(), alsoChanges: also.map((x) => x.id), alsoChangesDetail: also, driftWarnings, sizeWarnings, notes, meta: meta.map((m) => m.key), files: files.map((f) => ({ path: f.path, merge: f.merge, ids: f.ids })),
@@ -2008,55 +1970,6 @@ async function readLandJournal(root) {
   return { dir, files, startedAt: journal.startedAt ?? null };
 }
 
-async function eligibility(root, a, policy) {
-  const current = new Set(), proposals = [], ids = [];
-  const graph = a.cur.exists ? await declsOf(root, SPEC, policy) : null;
-  for (const id of [...a.changed.keys()].sort()) {
-    const c = a.changed.get(id);
-    const sameRecord = ["same", "unchanged"].includes(a.records.find((r) => r.id === id)?.merge);
-    const sameWords = (graph?.decls.get(id)?.textSha256 ?? null) === c.binding.textSha256;
-    if (sameRecord && sameWords && (c.text || c.record || c.files.every((p) => a.files.find((f) => f.path === p)?.merge === "same"))) current.add(id);
-    else if (recOf(a.prop, id)?.authority === "candidate") proposals.push(id);
-    else ids.push(id);
-  }
-  return { current, proposals, ids };
-}
-
-async function noteMatches(root, a, c, bound, inventory) {
-  return bound?.recordSha === c.binding.recordSha && bound.textSha256 === c.binding.textSha256 &&
-    bound.implementationSha === await implementationSha(root, a, c, inventory);
-}
-
-// Private, frozen projection. Use exactly the CLI's selection, conflict and
-// read-back checks, but never synthesize commit evidence or mutate a draft.
-export async function projectDraft(root, name, inventory) {
-  if (!NAME_RE.test(name)) throw new Fail(2, "draft-name", `Inspect and repair invalid draft ${name}`);
-  const a = await analyze(root, name, "review");
-  if (a.bc.exit === 2 || a.pc.exit === 2) throw new Fail(2, "draft-invalid", `Repair the graph for draft ${name}`);
-  const { current, proposals, ids } = await eligibility(root, a, "review");
-  const blockers = [];
-  const verification = Object.create(null);
-  const result = { ids, current: [...current], proposals, blockers, versions: new Map(), verification, issues: new Map() };
-  for (const id of ids) {
-    const c = a.changed.get(id);
-    result.versions.set(id, JSON.stringify(c.binding));
-    const notes = a.d.evidence.filter((x) => !x.landing && x.ids.some((y) => y.id === id));
-    const e = notes.at(-1);
-    const bound = e?.ids.find((y) => y.id === id);
-    const valid = !!e?.verification.trim() && await noteMatches(root, a, c, bound, inventory);
-    verification[id] = notes.map((n) => ({ text: n.verification, at: n.recordedAt, current: n === e && valid }));
-    if (!valid) result.issues.set(id, `${name}: record a current verification note for ${id} and its implementation`);
-  }
-  if (!ids.length) {
-    if (!proposals.length && a.meta.some((m) => ["apply", "conflict"].includes(m.merge))) blockers.push(`${name}: resolve the manifest-only change before landing`);
-    return result;
-  }
-  const p = await plan(root, { name, all: true, frozen: a, "own-base": [], landing: { current, accepted: new Set() } });
-  blockers.push(...p.refusals.map((r) => `${name}: ${r.message}`));
-  if (!p.refusals.length) result.candidate = p.cand;
-  return result;
-}
-
 async function cmdLand(root, o) {
   const g = await gitInfo(root);
   if (!g.git) throw new Fail(1, "not-git", "land binds evidence at a commit, and this is not a Git project: promote each draft by hand (PROMOTE.md)");
@@ -2076,18 +1989,22 @@ async function cmdLand(root, o) {
   // Everything one draft would land: its pending ids, the evidence it would record, and promote's own plan with it.
   const survey = async (name) => {
     const a = await analyze(root, name);
-    const { current, ids, proposals } = await eligibility(root, a);
-    if (!ids.length && proposals.length) return { name, ids: proposals, left: "proposals" };
+    const s = await statusOut(root, a);
+    const current = new Set(s.ids.filter((i) => i.current === "already-current").map((i) => i.id));
+    const ids = s.ids.filter((i) => !current.has(i.id)).map((i) => i.id);
     const meta = a.meta.some((m) => m.merge === "apply" || m.merge === "conflict"), files = a.files.some((f) => f.merge !== "unchanged" && f.merge !== "same" && !f.ids.length);
     if (!ids.length && !meta && !files) return { name, ids: [] };
+    const auth = (id) => recOf(a.prop, id)?.authority;
+    if (ids.length && ids.every((id) => !a.changed.get(id).deleted && auth(id) === "candidate")) return { name, ids, left: "proposals" };
     const problems = [], entries = [], checksWanted = [];
     for (const id of ids) {
       const c = a.changed.get(id);
+      if (!c.deleted && auth(id) === "candidate") continue; // a proposal never lands, so it needs no note (promote's candidate-label says why it holds)
       // The chat's own word on what it verified: the newest entry naming the id, a note or evidence recorded the old way.
       const e = [...a.d.evidence].reverse().find((x) => x.ids.some((y) => y.id === id) && typeof x.verification === "string" && x.verification.trim() && !x.landing);
       const bound = e?.ids.find((y) => y.id === id);
       if (!e) { problems.push({ code: "verification-missing", id, message: `${id} has no verification note from its chat` }); continue; }
-      if (!await noteMatches(root, a, c, bound)) { problems.push({ code: "verification-stale", id, message: `${id} or its implementation changed after verification (${e.recordedAt}); record a fresh note` }); continue; }
+      if (bound.recordSha !== c.binding.recordSha || bound.textSha256 !== c.binding.textSha256) { problems.push({ code: "verification-stale", id, message: `${id} changed in the draft after its verification note (${e.recordedAt})` }); continue; }
       const docOnly = !docOnlyRefusal(c);
       const inputs = [];
       if (!docOnly) {
@@ -2121,7 +2038,7 @@ async function cmdLand(root, o) {
       for (const id of rids) problems.push({ code: r.code, id, message: r.message });
     }
     const isNew = (id) => recOf(a.cur, id) === undefined && !a.changed.get(id).deleted;
-    return { name, ids, proposals, entries, checksWanted, problems, current, plan: p,
+    return { name, ids, entries, checksWanted, problems, current, plan: p,
       added: ids.filter(isNew), changed: ids.filter((id) => !isNew(id) && !a.changed.get(id).deleted), removed: ids.filter((id) => a.changed.get(id).deleted),
       units: [...p.out.files.filter((f) => f.merge !== "unchanged" && f.merge !== "same").map((f) => `file ${f.path}`), ...p.out.records.filter((r) => r.merge !== "unchanged" && r.merge !== "same").map((r) => `record ${r.id}`)] };
   };
@@ -2131,19 +2048,11 @@ async function cmdLand(root, o) {
       try { out.push(await survey(name)); }
       catch (e) { if (!(e instanceof Fail)) throw e; out.push({ name, ids: [], problems: [{ code: e.code, id: null, message: e.message }], unreadable: true }); }
     }
-    // Identical proposals carry all source pins but only one landing check.
-    // Never let a later draft overwrite a competing version of the same unit.
-    const seen = new Map(), checked = new Set();
-    for (const s of out) {
-      for (const u of s.units ?? []) {
-        const id = u.startsWith("record ") ? u.slice(7) : null;
-        const buf = !id && s.plan.cand.get(u.slice(5));
-        const version = id ? canon(recOf(s.plan.a.prop, id)) : buf ? sha(buf) : null;
-        const prior = seen.get(u);
-        if (prior && prior.version !== version) s.problems.push({ code: "drafts-overlap", id, message: `${u} is changed by drafts ${prior.name} and ${s.name}` });
-        else seen.set(u, { name: s.name, version });
-      }
-      if (s.checksWanted) s.checksWanted = s.checksWanted.filter(({ id }) => !checked.has(id) && checked.add(id));
+    // Two drafts landing the same unit would land one over the other: never silently.
+    const seen = new Map();
+    for (const s of out) for (const u of s.units ?? []) {
+      if (seen.has(u) && seen.get(u) !== s.name) s.problems.push({ code: "drafts-overlap", id: u.startsWith("record ") ? u.slice(7) : null, message: `${u} is changed by drafts ${seen.get(u)} and ${s.name}` });
+      else seen.set(u, s.name);
     }
     return out;
   };
@@ -2162,7 +2071,7 @@ async function cmdLand(root, o) {
     const sizeWarnings = landing.flatMap((s) => s.plan?.out?.sizeWarnings ?? []);
     // Each kept check it would write, named (§tools.spec/kept-check): "checked <date> by <who> at <sha7>".
     const checks = landing.flatMap((s) => (s.checksWanted ?? []).map((w) => ({ draft: s.name, id: w.id, checked: `checked ${at.slice(0, 10)} by ${o.by} at ${commit.slice(0, 7)}` })));
-    return { commit, drafts, left: all.filter((s) => s.left || s.proposals?.length).map((s) => ({ draft: s.name, why: s.left ?? "proposals", ids: s.left ? s.ids : s.proposals })), findings, counts, sizeWarnings, checks,
+    return { commit, drafts, left: all.filter((s) => s.left).map((s) => ({ draft: s.name, why: s.left, ids: s.ids })), findings, counts, sizeWarnings, checks,
       draftsHash: hashed?.hash ?? null, commitMessage: { subject, body } };
   };
   const first = await surveyAll(), hashed = await draftsHashOf(root, only);

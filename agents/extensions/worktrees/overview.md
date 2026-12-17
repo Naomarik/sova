@@ -70,12 +70,12 @@ and each merge becomes a card.
   and answers `{ok, state, text}` / `{ok: false, error}`, which the tool prints. The server imports `MARK_ROUTE`,
   `UNCHECKED_MAX`, `MarkRequest`, `MarkAnswer` and `parseMarkRequest` from here, so the route and both shapes are a
   contract with it: change them together. The result's `details.mark` (`{action, branch, commit, state, unchecked?}`)
-  is read too. The same route accepts `spec-gate` from hosted chats (`SpecGateRequest`): create and attach establish the Spec boundary, merge and request check the source, candidate checks the exact final tree and confirm rereads the moved target. `reviewed-merge.ts` makes the docs and merge in scratch for tracked work and moves the target by guarded ref comparison, without importing the server.
+  is read too.
 - `setup-rule.ts` (builtins only): what makes a branch a setup branch (the pipeline sections of `.sova/project.json`,
   a required service, the release playbook folder), its one home: `server/merge-queue/setup-branch.ts` re-exports it
   for the land gate and trials. Unserved, `merge` and `land` refuse a setup branch (merged only from its Setup card,
   after a passing trial), and refuse when Git can't tell.
-- `served.ts` (builtins only): `<state root>/merge-served.json`, which repos the merge queue serves (`{v: 2, at, roots:
+- `served.ts` (builtins only): `<state root>/merge-served.json`, which repos the merge queue serves (`{v: 1, at, roots:
   [{root, target}]}`), written by the server alone (`server/merge-queue/served.ts`, which imports its name and type from
   here) and read afresh by `merge` and `land`; every chat Sova starts has `SOVA_CHAT_STATE_ROOT` (server/chat-host.ts); neither that nor `SOVA_CHAT_SOCK` (a terminal): not served; the socket alone, or a file absent or damaged: served (fail closed).
 

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { MergeHistory } from "./merge-queue/history";
@@ -40,14 +39,7 @@ export function createLandingReader(state = stateRoot()) {
         const file = join(dir, "runs", run, LANDED_DRAFTS_FILE);
         if (!records.has(file)) records.set(file, receipt(file));
         const record = await records.get(file);
-        if (!record || record.drafts[event.draft]?.pins?.[event.id] !== event.pin) continue;
-        if (record.version === 2) {
-          const official = await readFile(join(dir, "runs", run, "spec-official.json"), "utf8").catch(error => { if (!missing(error)) throw error; });
-          if (!official) continue;
-          const o = JSON.parse(official);
-          if (o.version === 1 && o.actual === e.landed.sha && o.tree && o.pins?.[event.draft]?.[event.id] === event.pin &&
-              o.docs === createHash("sha256").update(await readFile(file)).digest("hex")) return "landed";
-        } else if (record.version === undefined && record.commit === e.landed.sha) return "landed";
+        if (record?.commit === e.landed.sha && record.drafts[event.draft]?.pins?.[event.id] === event.pin) return "landed";
       }
       return "unknown";
     } catch { return "unreadable"; }

@@ -944,8 +944,6 @@ export async function servedInstanceNote(path: string, w: { sessionId: string; c
 export async function answerChatAsk(path: string, method: ChatAskMethod, args: unknown): Promise<unknown> {
   const a = (args ?? {}) as Record<string, any>;
   switch (method) {
-    case "spec.work":
-      return (await import("./spec-lifecycle")).askSpecWork(path, a.root, a.decision === true, a.writer);
     case "project.note":
       return servedInstanceNote(path, { sessionId: a.sessionId, cwd: a.cwd, leafId: a.leafId ?? null });
     case "playbook.bundleFor":

@@ -7630,7 +7630,7 @@
       ]
     },
     "spec": {
-      "bytes": 2816,
+      "bytes": 2881,
       "tools": [
         {
           "name": "spec",
@@ -7706,7 +7706,7 @@
         {
           "name": "spec_review",
           "label": "Spec review",
-          "description": "With Spec on, record intent per changed draft §id and verification notes separately. Begin per §id to compare implementation, report version + outcome; ask before rewriting stale promises or weakening agreements. Writer checks are not verdicts. Main chat: finish (root only) starts independent review when all work is done, not after replies. This can cost money; it never approves landing.",
+          "description": "With Spec on, you or your spec writer must finish each affected promise before landing. Begin per §id (include draft if any), compare its words with the implementation, then send version + outcome. Update approved changes and restart after any edit. Record intent separately for each changed version. If already stale, ask before rewriting; if short of agreed behavior, surface disagreement for decision, never weaken it. Still record landing notes separately.",
           "parameters": {
             "type": "object",
             "properties": {
@@ -7727,8 +7727,7 @@
                   "unchanged",
                   "updated",
                   "stale",
-                  "disagreement",
-                  "finish"
+                  "disagreement"
                 ],
                 "description": "unchanged = no wording change needed"
               },
@@ -7754,6 +7753,7 @@
               }
             },
             "required": [
+              "id",
               "outcome"
             ],
             "additionalProperties": false

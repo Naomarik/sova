@@ -27,27 +27,6 @@ export const UNCHECKED_MAX = 300;
 /** How long the tool waits for the server's answer. */
 export const MARK_TIMEOUT_MS = 20_000;
 
-export interface SpecGateRequest {
-	action: 'spec-gate';
-	step: 'create' | 'attach' | 'request' | 'merge' | 'candidate' | 'confirm';
-	path: string;
-	branch: string;
-	commit: string;
-	target?: string;
-	base?: string;
-	tip?: string;
-	withoutDocs?: boolean;
-}
-export type SpecGate = (req: Omit<SpecGateRequest, 'action'>) => Promise<'tracked' | 'untracked' | 'verified'>;
-
-export const hostGate: SpecGate = async req => {
-	if (!process.env.SOVA_CHAT_SOCK && !process.env.SOVA_CHAT_STATE_ROOT && !process.env.SOVA_CALLER_KEY) return 'untracked'; // standalone
-	const answer = await postMark({ ...req, action: 'spec-gate' });
-	if (!answer.ok) throw new Error(answer.error);
-	if (answer.state !== 'cleared' || !['tracked', 'untracked', 'verified'].includes(answer.text)) throw new Error('No Spec authority. Reload this chat before continuing.');
-	return answer.text as 'tracked' | 'untracked' | 'verified';
-};
-
 export type MarkAction = "done" | "undone";
 
 export interface MarkRequest {
@@ -117,7 +96,7 @@ export const NOT_IN_SOVA = "Only Sova keeps a branch's done mark, and this chat 
  * Ask the server to mark (or unmark) a branch. → the server's answer; a refusal it gave comes back as `{ok: false}`
  * with its own words. A request that never got an answer is `{ok: false}` too, saying nothing is known to be marked.
  */
-export async function postMark(req: MarkRequest | SpecGateRequest, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Promise<MarkAnswer> {
+export async function postMark(req: MarkRequest, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Promise<MarkAnswer> {
 	const base = env.SOVA_URL?.trim();
 	const key = env.SOVA_CALLER_KEY?.trim();
 	if (!base || !key) return { ok: false, error: NOT_IN_SOVA };
@@ -128,7 +107,7 @@ export async function postMark(req: MarkRequest | SpecGateRequest, env: NodeJS.P
 			method: "POST",
 			headers: { "content-type": "application/json", "x-sova-caller": key, ...(token ? { "x-sova-token": token } : {}) },
 			body: JSON.stringify(req),
-			signal: AbortSignal.timeout(req.action === 'spec-gate' ? 300_000 : MARK_TIMEOUT_MS),
+			signal: AbortSignal.timeout(MARK_TIMEOUT_MS),
 		});
 	} catch (e) {
 		return { ok: false, error: `Sova's server didn't answer (${e instanceof Error ? e.message : String(e)}), so the mark wasn't changed as far as this chat knows. Try again once; if it fails again, say so to the user.` };

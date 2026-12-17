@@ -71,15 +71,6 @@ Each line carries a `cursor`; pass it back with `--since <cursor>` to resume.
 - Live: now.
 - Check: the message or card appears in the chat.
 
-## Request Spec review
-
-- Change: start or retry independent review in a local chat with Spec on or checks still required. This can spend model time and does not approve landing.
-- Lives: the command `session.spec.review`, with `--session <chat>` and `--action start` or `--action retry`.
-- Approves: the person asks for the review.
-- By: Screen or Terminal. In the chat's Spec tab, use Start Review or Retry Review.
-- Live: when Sova accepts the request.
-- Check: the Spec tab shows review progress or explains what's holding it.
-
 ## A project mode's commands
 
 - Change: nothing here. A project mode can declare programs that run by name, with no model involved: see `modes`.

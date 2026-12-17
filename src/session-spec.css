@@ -20,52 +20,6 @@
 .session-spec .banner { margin-top: var(--space-2); }
 .session-spec .spec-refresh { padding-inline: var(--space-2); color: var(--color-ink-2); }
 .spec-stack { display: flex; flex-direction: column; gap: var(--space-3); }
-.spec-review {
-  padding-block: var(--space-2);
-  margin-bottom: var(--space-4);
-  border-bottom: var(--stroke-thin) solid var(--color-border);
-}
-.spec-review .spread { flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
-.spec-review .spread > .button { margin-left: auto; }
-.spec-advisory {
-  border-block: var(--stroke-thin) solid var(--color-border);
-  padding-top: var(--space-3);
-  margin-top: var(--space-1);
-}
-.spec-review-list {
-  border: var(--stroke-thin) solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--r-lg);
-  overflow: auto;
-  max-height: min(44dvh, 360px);
-}
-.spec-review details + details { border-top: var(--stroke-thin) solid var(--color-border); }
-.spec-review summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-min);
-  padding: var(--space-2) var(--space-3);
-  font: var(--fw-medium) var(--fs-caption)/var(--lh-caption) var(--font-body);
-  cursor: pointer;
-}
-.spec-review summary::-webkit-details-marker { display: none; }
-.spec-review summary:hover { background: var(--color-sunken); }
-.spec-review summary:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.spec-review summary .spec-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.spec-review summary .spec-review-change::first-letter { text-transform: uppercase; }
-.spec-review details[open] summary { background: var(--color-sunken); }
-.spec-review details[open] > div { padding: var(--space-3); }
-.spec-review details code { color: var(--color-ink-2); }
-.spec-review details p { white-space: pre-wrap; }
-@container session-spec (max-width: 340px) {
-  .spec-review-list summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
-  .spec-review-list summary .spec-main { grid-column: 2 / -1; }
-  .spec-review-list summary .spec-review-change { grid-column: 2; }
-  .spec-review-list summary .spec-review-state { grid-column: 3; }
-}
-.spec-review details[open] .spec-chevron { transform: rotate(90deg); }
 .spec-summary { color: var(--color-ink-2); text-wrap: balance; }
 .spec-foot { display: flex; gap: var(--space-2); margin: var(--space-1); }
 .session-spec [data-project] + [data-project] {

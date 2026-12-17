@@ -275,7 +275,7 @@ export async function remoteBranch(git: Git, root: string, branch: string, remot
 
 export type UpdateMainResult =
   | { kind: "current"; head: string }
-  | { kind: "updated"; from: string; to: string; parents: string[]; checkoutFailure?: string }
+  | { kind: "updated"; from: string; to: string; parents: string[] }
   | { kind: "refused"; why: string };
 
 /**
@@ -295,9 +295,7 @@ export async function updateLocalMain(git: Git, root: string, target: string, re
   }
   const parents = await firstParents(git, root, local, f.sha);
   const r = await landTip(git, root, target, local, f.sha);
-  if (r.kind === "landed" || r.kind === "checkout-failed") {
-    return { kind: "updated", from: local, to: f.sha, parents, ...(r.kind === "checkout-failed" ? { checkoutFailure: r.why } : {}) };
-  }
+  if (r.kind === "landed") return { kind: "updated", from: local, to: f.sha, parents };
   if (r.kind === "dirty") return { kind: "refused", why: `${r.why}: commit or put them away, then Update Local Main again` };
   return { kind: "refused", why: `local ${target} moved meanwhile: try again` };
 }

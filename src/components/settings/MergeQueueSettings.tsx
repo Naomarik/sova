@@ -22,7 +22,6 @@ import {
   minutesRule,
   rebaseDraft,
   refusalWords,
-  saveFailureWords,
   pendingSaveTitle,
   saveResultWords,
   freshChatWords,
@@ -306,7 +305,7 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
       discardStaged();
       props.onChanged();
     } catch (err) {
-      const m = saveFailureWords(err, target());
+      const m = refusalWords(err);
       setError(m);
       announce(m);
     } finally {
@@ -562,7 +561,7 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
 
       <Show when={changes() || problem() || said() || error()}>
         <div class="mqs-save" role="region" aria-label="Save to the project file">
-          <Show when={error()}>{(e) => <Banner tone="error" title="Couldn't save the queue settings." body={e()} />}</Show>
+          <Show when={error()}>{(e) => <Banner tone="error" title="Couldn't save the queue settings." body={`${e().replace(/[.]$/, "")}. Nothing changed on ${target()}.`} />}</Show>
           <Show when={said() && !changes() && !problem()}>
             <p class="text-caption" role="status">
               {said()}

@@ -256,12 +256,12 @@ describe("drafts a queue landing made official", () => {
     const without = await rowOf(c.checkout, c.branch, base, fx.target);
     assert.equal(without?.state, "merged", JSON.stringify(without));
     assert.match(without?.reason ?? "", LOST);
-    // A mark alone does not cover the next version: its review is still owed, not the previous landing's docs.
+    // New work after the landing, marked done by its chat: Ready to land, and the landed drafts aren't offered again as docs.
     const next = fx.commitIn(a.checkout, { "src/later.txt": "later\n" }, "doc: after landing");
     const again = await rowOf(a.checkout, a.branch, base, fx.target, next);
-    assert.equal(again?.landing, undefined, JSON.stringify(again));
-    assert.match(again?.notReady ?? "", /Spec review/);
-    assert.equal(again?.mark?.commit, next);
+    assert.equal(again?.landing?.state, "ready", JSON.stringify(again));
+    assert.equal(again?.landing?.commit, next);
+    assert.equal(again?.landing?.docs, undefined);
   });
 
   test("a drafts lock another writer holds: the receipt isn't written and the lock is left alone; the backfill marks it after", async () => {

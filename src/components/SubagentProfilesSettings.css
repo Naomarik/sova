@@ -265,27 +265,6 @@ span.profile-model-label { padding-inline-start: calc(var(--icon-sm, 16px) + var
 .profile-model-line .select-caret { right: var(--space-2); }
 .profile-model-more { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 
-/* Configure Spec opens both roles. Keep each fallback action beside its toggle,
-   and the folded pick readable when a 3-column layout would hide the model. */
-.profile-spec-role .profile-model-toggle,
-.profile-spec-role .subagent-editor-route-action { min-height: var(--tap-min); }
-.profile-spec-role.is-open .profile-model-toggle { grid-column: 1 / -1; }
-.profile-spec-role .subagent-editor-switch-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.profile-spec-role .settings-team-enable { min-width: 0; overflow-wrap: anywhere; }
-.profile-spec-role .toggle:not(.toggle-switch) input:checked ~ .toggle-box::after {
-  content: "";
-  display: block;
-  width: 5px;
-  height: 10px;
-  margin: 1px auto;
-  border: solid var(--color-on-accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-@container profiles-editor (max-width: 22rem) {
-  .profile-spec-role { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
-}
-
 .profiles-starts { display: flex; flex-direction: column; gap: var(--space-4); }
 .profiles-starts-group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .profiles-starts-checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }

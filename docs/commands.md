@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 754 |
-| Routes a catalogue entry points at | 266 |
-| Catalogue entries | 344 |
+| Routes registered | 752 |
+| Routes a catalogue entry points at | 265 |
+| Catalogue entries | 343 |
 | Class: Peer protocol | 59 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -28,7 +28,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 296 |
-| Class: Page plumbing | 33 |
+| Class: Page plumbing | 32 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
@@ -45,7 +45,6 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.get` | Show Session | looks | `GET /api/sessions/summary` | sessions |
 | `session.read` | Read Transcript | looks | `GET /api/transcript` | sessions |
 | `session.senders.get` | Show Who Typed | looks | `GET /api/sessions/senders` | sessions |
-| `session.spec.review` | Start or Retry Spec Review | changes | `POST /api/sessions/spec/review` | sessions |
 | `session.create` | New Session | changes | `POST /api/sessions` | sessions |
 | `session.scratch.create` | Create Scratch Session | changes | `POST /api/sessions` | sessions |
 | `session.scratch.delete` | Delete Scratch Session | changes | `POST /api/sessions/delete` | sessions |
@@ -909,7 +908,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (33)
+### Page plumbing (32)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -942,7 +941,6 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/projects/:pid/spec/updates` | sessions |
 | `GET /api/sessions/dir` | sessions |
 | `GET /api/sessions/spec` | sessions |
-| `GET /api/sessions/spec/review` | sessions |
 | `GET /api/targets/:name/folders` | sessions |
 | `POST /api/time-spent/report` | sessions |
 | `GET /api/transcript/tool` | sessions |
@@ -1206,7 +1204,6 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/sessions/senders` | sessions | `session.senders.get` |
 | `GET /api/sessions/shell-output` | sessions | `session.shell.output` |
 | `POST /api/sessions/shorten-titles` | sessions | `session.title.shorten` |
-| `POST /api/sessions/spec/review` | sessions | `session.spec.review` |
 | `GET /api/sessions/summary` | sessions | `session.get` |
 | `POST /api/sessions/tags` | sessions | `session.tags.set` |
 | `POST /api/sessions/title` | sessions | `session.title.reset`, `session.title.set` |

@@ -22,7 +22,6 @@ export interface Hosting {
 }
 
 export interface PublishCtx {
-  verify?: (head: string, pushed: boolean) => Promise<string | null>;
   git: Git;
   root: string;
   target: string;
@@ -142,8 +141,6 @@ export async function publishEntry(ctx: PublishCtx, o: PublishInput, intent: (st
   const out = await pushedWithoutDrafts(ctx.git, ctx.root, { branch: o.branch, head: p.head, base: o.base, target: ctx.target });
   if ("why" in out) return { kind: "refused", why: out.why, blame: "branch" };
   const head = out.sha;
-  const denied = await ctx.verify?.(head, false);
-  if (denied) return { kind: "refused", why: denied, blame: "setup" };
   intent("push", head);
   const texts = o.text ? [{ label: "the request's title", text: o.text.title }, { label: "the request's description", text: o.text.body }] : undefined;
   const pushed = await pushBranch(ctx.git, ctx.root, { branch: o.branch, tip: head, base: o.base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), ...(texts ? { texts } : {}), ...(ctx.remote ? { remote: ctx.remote } : {}), ...(ctx.scan ? { scan: ctx.scan } : {}) });
@@ -153,21 +150,17 @@ export async function publishEntry(ctx: PublishCtx, o: PublishInput, intent: (st
     return { kind: "refused", why: pushed.why, blame: textHit ? "text" : branchHit ? "branch" : "setup", ...(pushed.hits ? { hits: pushed.hits } : {}), head };
   }
   if (o.how === "push-branch" || !ctx.host) return { kind: "pushed", head };
-  const changed = await ctx.verify?.(head, true);
-  if (changed) return { kind: "refused", why: changed, blame: "setup" };
   intent("create", head);
   return openOrFind(ctx.host, { head: o.branch, base: ctx.target, text: o.text, number: o.number, pushedHead: head });
 }
 
 /** The request from `head` into `base`: the one already open (found first, a17), else a new one. An unknown outcome
  *  of create is looked for again before it is called a failure. */
-async function openOrFind(h: Hosting, o: { head: string; base: string; text?: { title: string; body: string } | undefined; number?: number | undefined; pushedHead: string; uncertain?: boolean; beforeCreate?: () => void }): Promise<PublishOutcome> {
+async function openOrFind(h: Hosting, o: { head: string; base: string; text?: { title: string; body: string } | undefined; number?: number | undefined; pushedHead: string }): Promise<PublishOutcome> {
   const found = await h.adapter.find(h.repo, { head: o.head, base: o.base });
   if (!found.ok) return { kind: "refused", why: found.why, blame: "setup", head: o.pushedHead };
   if (found.request && (found.request.state === "open" || found.request.state === "draft")) return { kind: "requested", head: o.pushedHead, request: found.request, opened: false };
-  if (o.uncertain) return { kind: "refused", why: "The last request may already have been created. Check the host before publishing again.", blame: "setup", head: o.pushedHead };
   if (!o.text) return { kind: "refused", why: "the request has no title and description yet", blame: "text", head: o.pushedHead };
-  o.beforeCreate?.();
   const made = await h.adapter.create(h.repo, { head: o.head, base: o.base, title: o.text.title, body: o.text.body });
   if (made.ok) return { kind: "requested", head: o.pushedHead, request: made.request, opened: true };
   const again = await h.adapter.find(h.repo, { head: o.head, base: o.base });
@@ -180,15 +173,13 @@ async function openOrFind(h: Hosting, o: { head: string; base: string; text?: { 
  * branch at the head and a request open: requested; the branch there and no request: create may go (the caller still
  * has the text); else unknown, said and never retried blind.
  */
-export async function reconcilePublish(ctx: PublishCtx, o: { how: RequestHow; branch: string; head: string; uncertain?: boolean; beforeCreate?: () => void; text?: { title: string; body: string } | undefined }): Promise<PublishOutcome> {
+export async function reconcilePublish(ctx: PublishCtx, o: { how: RequestHow; branch: string; head: string; text?: { title: string; body: string } | undefined }): Promise<PublishOutcome> {
   const ls = await ctx.git(["ls-remote", ctx.remote ?? "origin", `refs/heads/${o.branch}`], ctx.root, { timeoutMs: 60_000 });
-  if (ls.code !== 0) return { kind: "refused", blame: "setup", why: "The publication could not be confirmed. Check the host before publishing again." };
+  if (ls.code !== 0) return { kind: "wait", why: "origin can't be read to finish the publication Sova stopped in" };
   const remote = ls.stdout.split(/\s/)[0] || null;
   if (remote !== o.head) return { kind: "refused", why: `Sova stopped while publishing ${o.branch}, and origin's ${o.branch} is ${remote ? `at ${remote.slice(0, 7)}` : "not there"}: publish again`, blame: "setup" };
-  const denied = await ctx.verify?.(o.head, true);
-  if (denied) return { kind: "refused", why: denied, blame: "setup" };
   if (o.how === "push-branch" || !ctx.host) return { kind: "pushed", head: o.head };
-  return openOrFind(ctx.host, { head: o.branch, base: ctx.target, text: o.text, pushedHead: o.head, ...(o.uncertain ? { uncertain: true } : {}), ...(o.beforeCreate ? { beforeCreate: o.beforeCreate } : {}) });
+  return openOrFind(ctx.host, { head: o.branch, base: ctx.target, text: o.text, pushedHead: o.head });
 }
 
 // ---- following the request on the host -----------------------------------------------------------
@@ -197,7 +188,7 @@ export type PollOutcome =
   | { kind: "open"; request: RequestFacts }
   /** Merged on the host: `sha` the host's commit on the target; `parents` origin's first-parent commits the queue
    *  records as its own (so the push guard and the master-moved rule never read them as a hand commit). */
-  | { kind: "merged"; request: RequestFacts; sha: string; parents: string[]; onTarget?: true }
+  | { kind: "merged"; request: RequestFacts; sha: string; parents: string[] }
   | { kind: "closed"; request: RequestFacts }
   | { kind: "unknown"; why: string };
 
@@ -214,8 +205,7 @@ export async function pollRequest(ctx: PublishCtx, o: { number: number; from: st
   const sha = r.mergeCommit ?? origin ?? "";
   const parents = origin && o.from && origin !== o.from && (await isAncestor(ctx.git, ctx.root, o.from, origin)) ? await firstParents(ctx.git, ctx.root, o.from, origin) : [];
   if (sha && !parents.includes(sha)) parents.push(sha);
-  const onTarget = origin && r.mergeCommit && (origin === sha || await isAncestor(ctx.git, ctx.root, sha, origin));
-  return { kind: "merged", request: r, sha, parents, ...(onTarget ? { onTarget: true as const } : {}) };
+  return { kind: "merged", request: r, sha, parents };
 }
 
 /** The entry's request record from the host's answer. */

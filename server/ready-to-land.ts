@@ -286,8 +286,8 @@ const docsOf = (p: DocsPreview, extra: Partial<WorktreeLandingDocs> = {}): Workt
  * (until then the head isn't Ready to land yet); drafts that wouldn't make it Landing specs. Drafts changed since the
  * user approved the branch are the merge queue's to catch. Pure.
  */
-export function landingOf(t: LandingTree, s: LandingSession, marked: boolean, docs?: LandingDocs, specsWhy?: string, reviewHold?: string): WorktreeLanding | undefined {
-  if (reviewHold || !marked || !factsHold(t, s)) return undefined;
+export function landingOf(t: LandingTree, s: LandingSession, marked: boolean, docs?: LandingDocs, specsWhy?: string): WorktreeLanding | undefined {
+  if (!marked || !factsHold(t, s)) return undefined;
   const commit = t.head!;
   if (!docs?.drafts.length) return { state: "ready", commit };
   const drafts = [...docs.drafts];

@@ -188,13 +188,6 @@ export function refusalWords(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Only an explicit pre-move refusal says nothing changed. A busy or missing answer may follow a ref update. */
-export function saveFailureWords(err: unknown, target: string): string {
-  const code = (err as { body?: { error?: { code?: string } } } | null)?.body?.error?.code;
-  const refused = ["dirty", "needs-confirm", "forbidden", "not-found", "unsupported", "invalid-request"].includes(code ?? "");
-  return `${refusalWords(err).replace(/[.]$/, "")}.${refused ? ` Nothing changed on ${target}.` : ""}`;
-}
-
 /** The merge thread's Instructions caption when it reads a project-folder copy that differs from the target, else null. Pure. */
 export function threadFolderCaption(s: Pick<MergeQueueSettings, "thread" | "landing">): string | null {
   return s.thread.playbooks.some((p) => p.differsFromFolder) ? `The merge thread reads the project folder's copy, which differs from ${s.landing.target}.` : null;

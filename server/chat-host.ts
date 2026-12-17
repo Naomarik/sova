@@ -611,7 +611,6 @@ export class ChatHostRouter {
   }
 
   private async sendOpen(link: Link, path: string, sessionId: string, force: boolean, kind: OpenKind, built?: SpecialSpec, worker?: WorkerSpec, withinMs = this.openWaitMs): Promise<ChatRuntimeMirror> {
-    if (worker || !kind || kind === "powers") await (await import("./spec-lifecycle")).openSpecWork(path, worker);
     const id = randomUUID();
     if (worker) {
       // A worker chat opens as its loadout says, served only project_verbs (a worker or team member, never a hidden chat).

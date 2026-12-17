@@ -49,23 +49,6 @@ function profile(id: string, name: string, over: Partial<SubagentProfile> = {}):
 }
 const file = (profiles: SubagentProfile[]): SubagentProfilesFile => ({ version: 1, profiles });
 
-test('Spec review is independent of the writer and alignment reviewer; malformed fallbacks are refused', () => {
-	const dir = tempDir();
-	try {
-		const route = { primary: pi('zai/glm-5.3'), fallback: claude('claude-opus-5-5') };
-		const one = profile('mine', 'Mine', { specReviewer: route, reviewer: null });
-		writeSubagentProfiles(dir, file([one]));
-		const actual = resolveSubagents(dir, 'mine');
-		assert.deepEqual(actual.specReviewer, route);
-		assert.equal(actual.spec.writer, null);
-		assert.equal(actual.reviewer, null);
-		assert.equal(profileSlots(one).filter(slot => slot.label.startsWith('Spec reviewer')).length, 2);
-		for (const fallback of [route.primary, { ...route.primary, model: '' }, 'bad']) {
-			assert.equal(parseSubagentProfiles({ version: 1, profiles: [{ ...one, specReviewer: { ...route, fallback } }] }).ok, false);
-		}
-	} finally { fs.rmSync(dir, { recursive: true, force: true }); }
-});
-
 test("subagent-profiles.ts imports only node built-ins and builtins-only siblings, so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./subagent-profiles.ts", import.meta.url)), "utf8");
 	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);

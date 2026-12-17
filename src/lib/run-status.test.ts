@@ -7,8 +7,14 @@ import { runStatusEnd } from "./run-status";
 const parts = (has: Parameters<typeof runStatusEnd>[0]) => runStatusEnd(has).map((p) => p.part);
 const leads = (has: Parameters<typeof runStatusEnd>[0]) => runStatusEnd(has).filter((p) => p.lead).map((p) => p.part);
 
+test("with every part present: running, then inputs last; one lead", () => {
+  const all = { running: true, inputs: true };
+  assert.deepEqual(parts(all), ["running", "inputs"]);
+  assert.deepEqual(leads(all), ["running"], "only the first part takes the auto margin: no gap in the middle");
+});
+
 test("every combination has at most one lead, it is the first part, and inputs is last", () => {
-  const keys = ["running", "worktrees", "spec", "inputs", "inputsHeld"] as const;
+  const keys = ["running", "worktrees", "inputs", "inputsHeld"] as const;
   for (let mask = 0; mask < 1 << keys.length; mask++) {
     const has = Object.fromEntries(keys.map((k, i) => [k, !!(mask & (1 << i))]));
     const items = runStatusEnd(has);
@@ -16,7 +22,6 @@ test("every combination has at most one lead, it is the first part, and inputs i
     if (items.length) assert.ok(items[0]!.lead, `mask ${mask}: the lead is first`);
     const inputs = items.findIndex((p) => p.part === "inputs" || p.part === "inputs-held");
     if (inputs >= 0) assert.equal(inputs, items.length - 1, `mask ${mask}: inputs last`);
-    if (has.spec) assert.equal(items.at(inputs >= 0 ? -2 : -1)?.part, "spec", `mask ${mask}: Spec immediately before Inputs`);
     assert.ok(items.filter((p) => p.part.startsWith("inputs")).length <= 1, `mask ${mask}: one inputs box`);
   }
 });
@@ -28,8 +33,7 @@ test("the row never carries an alignment or card part", () => {
   assert.deepEqual(runStatusEnd({ inputsHeld: true }), [{ part: "inputs-held", lead: true }]);
 });
 
-test("the worktrees control sits after running, before Spec and Inputs", () => {
-  assert.deepEqual(parts({ running: true, worktrees: true, spec: true, inputs: true }), ["running", "worktrees", "spec", "inputs"]);
+test("the worktrees control sits just left of the inputs trigger, after running", () => {
   assert.deepEqual(parts({ running: true, worktrees: true, inputs: true }), ["running", "worktrees", "inputs"]);
   assert.deepEqual(parts({ worktrees: true, inputsHeld: true }), ["worktrees", "inputs-held"]);
   assert.deepEqual(leads({ worktrees: true, inputs: true }), ["worktrees"]);

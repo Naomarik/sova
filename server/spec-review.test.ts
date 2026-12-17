@@ -10,22 +10,6 @@ import { stateView } from "./harness/state-view";
 import { comparePromise } from "./spec-comparison";
 
 const id = "§app/shell";
-test("only the owning chat can finish the whole checkout explicitly; no result or selected promise may be supplied", async () => {
-  const root = scratchRoot("review-explicit-");
-  const calls: string[] = [];
-  const ctx = { cwd: root, sessionId: "owner", state: () => stateView([]), branch: () => [], leafId: () => null };
-  const tool = (enabled: boolean, owner: boolean) => specReviewTool({ append() { throw new Error("finish must not append a review"); } }, () => enabled,
-    owner ? async folder => { calls.push(folder); return "Requested"; } : undefined);
-  const run = (enabled: boolean, owner: boolean, params: { root?: string; id?: string }) => tool(enabled, owner).execute("finish", { outcome: "finish", ...params }, undefined, undefined, ctx);
-  await assert.rejects(run(false, true, {}), /Spec mode/);
-  await assert.rejects(run(true, false, {}), /owning chat/);
-  await assert.rejects(run(true, true, { id }), /whole checkout/);
-  await assert.rejects(run(true, true, { root: ".." }), /outside/);
-  assert.equal(calls.length, 0);
-  await run(true, true, {});
-  assert.deepEqual(calls, [root]);
-  rmSync(root, { recursive: true, force: true });
-});
 test("a finishing outcome pins the actor, promise and implementation actually compared, not the files at submission", async () => {
   const root = scratchRoot("review-");
   const claim = join(root, ".sova/spec/claims/app/shell.md");

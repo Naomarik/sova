@@ -576,10 +576,6 @@ export class RemoteChatHandle extends ChatHandle {
       });
       return;
     }
-    if (msg.type === "abort") {
-      const sessionId = this.mirror.sessionId;
-      void import("./spec-readiness").then(({ cancelSpecSession }) => cancelSpecSession(sessionId));
-    }
     // A Stop while the link is down and messages wait on the gate goes behind them, so it hands them back too
     // (deliverClientMessage); with the link down it would reach no chat sooner anyway.
     if (msg.type === "abort" && this.gating > 0 && !this.link.isOpen) {

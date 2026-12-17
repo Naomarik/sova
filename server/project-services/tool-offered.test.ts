@@ -89,7 +89,7 @@ const offers: [string, () => HookCtx | Promise<HookCtx>][] = [
   ["a linked worktree whose own files have one", () => { const d = folder(); const t = linked(d); define(t); return ctxOf(t); }],
   ["a linked worktree, only the main folder has one", () => { const d = folder(); const t = linked(d); define(d); return ctxOf(t); }],
   ["a tracked worktree has one, the chat's folder doesn't", () => { const d = folder(); const t = linked(d); define(t); return ctxOf(d, { trees: [t] }); }],
-  ["the merge queue serves the project", () => { const d = folder(); writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 2, at: "2026-01-01T00:00:00Z", roots: [{ root: d, target: "master" }] })); return ctxOf(d); }],
+  ["the merge queue serves the project", () => { const d = folder(); writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 1, at: "2026-01-01T00:00:00Z", roots: [{ root: d, target: "master" }] })); return ctxOf(d); }],
   ["a copy is registered for the project", () => { const d = folder(); writeFileSync(join(sova, "project-services", "registry.json"), JSON.stringify({ version: 1, instances: [{ project: d }], shared: [] })); return ctxOf(d); }],
   ["a setup playbook on the branch", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook("proposes: pipeline\n"), ""))] }) ],
   ["a setup playbook with the user's own text after it", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook("proposes: definition\n"), "only the API"))] }) ],
@@ -104,7 +104,7 @@ const refuses: [string, () => HookCtx | Promise<HookCtx>][] = [
   ["a git folder with nothing", () => ctxOf(folder())],
   ["a plain folder with nothing", () => ctxOf(folder(false))],
   ["a definition in a parent of a plain folder", () => { const d = folder(false); define(d); mkdirSync(join(d, "sub")); return ctxOf(join(d, "sub")); }],
-  ["another project is the one served and registered", () => { const other = folder(); writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 2, at: "2026-01-01T00:00:00Z", roots: [{ root: other, target: "master" }] })); writeFileSync(join(sova, "project-services", "registry.json"), JSON.stringify({ version: 1, instances: [{ project: other }], shared: [] })); return ctxOf(folder()); }],
+  ["another project is the one served and registered", () => { const other = folder(); writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 1, at: "2026-01-01T00:00:00Z", roots: [{ root: other, target: "master" }] })); writeFileSync(join(sova, "project-services", "registry.json"), JSON.stringify({ version: 1, instances: [{ project: other }], shared: [] })); return ctxOf(folder()); }],
   ["a playbook that proposes nothing", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook(""), ""))] })],
   ["a playbook whose proposes: isn't a known one", () => ctxOf(folder(), { branch: [user(playbookTurnText(playbook("proposes: everything\n"), ""))] })],
   ["a message that only mentions a setup playbook's folder", () => ctxOf(folder(), { branch: [user(`Playbook: T — ${playbook("proposes: pipeline\n").dir}`)] })],
@@ -119,7 +119,7 @@ const refuses: [string, () => HookCtx | Promise<HookCtx>][] = [
     mkdirSync(remote, { recursive: true });
     define(remote);
     writeFileSync(join(sova, "project-services", "registry.json"), JSON.stringify({ version: 1, instances: [{ project: remote }], shared: [] }));
-    writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 2, at: "2026-01-01T00:00:00Z", roots: [{ root: remote, target: "master" }] }));
+    writeFileSync(join(sova, "merge-served.json"), JSON.stringify({ v: 1, at: "2026-01-01T00:00:00Z", roots: [{ root: remote, target: "master" }] }));
     return ctxOf(remote);
   }],
 ];

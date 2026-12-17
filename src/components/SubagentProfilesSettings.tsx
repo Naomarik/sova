@@ -9,7 +9,6 @@ import { effortSelectOptions, fallbackFor, modelSelectOptions, slotIssue, withMo
 import { claudeListIsLastKnown, LAST_KNOWN_LIST_LINE } from "../lib/claude-catalog";
 import { claudeModelName } from "../lib/format";
 import { CLAUDE_PROVIDER } from "../lib/profiles-settings";
-import { cloneProfiles } from "../lib/subagent-profiles-draft";
 import { sectionProblems, withAlignment, withChosenModels, withDefaultModel, ALIGN_STYLE_NAMES, ALIGN_EAGERNESS_NAMES } from "../lib/subagent-editor";
 import { Icon } from "./ui";
 import { WorkerSlotRow } from "./WorkerSlotRow";
@@ -79,7 +78,7 @@ export function ProfileModelsPart(props: {
   models: ModelInfo[] | null;
   /** What Choose Models gives the team roles. */
   teamsSeed: TeamsSetting | null;
-  /** Open the writer and reviewer together (Configure Spec or Spec → Model Settings). */
+  /** Bring the Spec writer's row into view, open (the mode menu's Configure Spec). */
   focusSpec?: boolean;
   onSpecFocused?(): void;
 }) {
@@ -112,7 +111,6 @@ export function ProfileModelsPart(props: {
       if (!["coordinator", "monitor"].some((k) => out.has(k))) out.add("coordinator");
     }
     if (routeBad(x.specWriter)) out.add("spec");
-    if (routeBad(x.specReviewer)) out.add("spec-reviewer");
     if (routeBad(x.reviewer)) out.add("reviewer");
     return out;
   };
@@ -132,13 +130,10 @@ export function ProfileModelsPart(props: {
     else el.scrollIntoView({ block: "start" });
     el.focus({ preventScroll: true });
   };
-  // Bring the two Spec roles into view together once they render.
+  // Configure Spec: the Spec writer's row open, and in view once it renders.
   createEffect(() => {
     if (!props.focusSpec || !p()) return;
-    untrack(() => {
-      setOpen("spec", true);
-      setOpen("spec-reviewer", true);
-    });
+    untrack(() => setOpen("spec", true));
     props.onSpecFocused?.();
     requestAnimationFrame(() => {
       const el = document.getElementById(`${props.idPrefix}-row-spec`);
@@ -285,7 +280,7 @@ export function ProfileModelsPart(props: {
 
   /** One role: its label (a button that expands it), its compact model and effort, and in place, open, the rest. */
   const row = (key: string, label: string, line: () => JSX.Element, more?: () => JSX.Element) => (
-    <div class="profile-model-row" classList={{ "is-open": !!more && isOpen(key), "profile-spec-role": key === "spec" || key === "spec-reviewer" }} id={`${props.idPrefix}-row-${key}`}>
+    <div class="profile-model-row" classList={{ "is-open": !!more && isOpen(key) }} id={`${props.idPrefix}-row-${key}`}>
       <Show
         when={more}
         fallback={
@@ -632,32 +627,6 @@ export function ProfileModelsPart(props: {
                           <div class="subagent-editor-flush">{pair("spec", w, (c) => change((y) => (y.specWriter = c)))}</div>
                         </>
                       )}
-                    </Show>
-                  </>
-                ),
-              )}
-              {row(
-                "spec-reviewer",
-                "Spec reviewer",
-                () => compact("Spec reviewer", "spec-reviewer", () => x().specReviewer?.primary ?? null, (c) => change((y) => (y.specReviewer!.primary = c)), "Uses the Complex model"),
-                () => (
-                  <>
-                    <div class="subagent-editor-switch-line">
-                      <Toggle
-                        class="settings-team-enable"
-                        label="Choose a model for Spec review"
-                        checked={!!x().specReviewer}
-                        disabled={off()}
-                        onChange={(v) => change((y) => (y.specReviewer = v ? cloneProfiles(y.delegate.complex) : null))}
-                      />
-                      <Show when={x().specReviewer}>{(r) => fallbackAction(r, (c) => change((y) => (y.specReviewer = c)))}</Show>
-                    </div>
-                    <p class="field-hint settings-delegate-desc">
-                      <Show when={!x().specReviewer}>Uses Delegate’s Complex model, effort, and fallback. </Show>
-                      The reviewer always works in a separate session. If no model can run, review pauses.
-                    </p>
-                    <Show when={x().specReviewer}>
-                      {(r) => <div class="subagent-editor-flush">{pair("spec-reviewer", r, (c) => change((y) => (y.specReviewer = c)))}</div>}
                     </Show>
                   </>
                 ),

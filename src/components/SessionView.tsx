@@ -558,7 +558,6 @@ export function SessionView(props: {
                       inputsOpen={props.paneOn(path, "timeline") && props.inputsOnly() === path}
                       paneTab={props.subagentsPath() === path ? activeTab(path) : null}
                       onShowTimeline={(only) => props.showTimeline(path, only)}
-                      onShowSpec={() => props.openPane(path, "spec")}
                       onRefused={onRefused}
                       onStarted={props.onRefresh}
                       onArchiveChanged={props.onArchiveChanged}

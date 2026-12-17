@@ -522,16 +522,10 @@ export interface PromoteOutcome {
  * like every draft). One that promoted nothing is removed.
  */
 export async function promoteEdit(root: string, edit: SpecEdit, verification: (id: string) => string, now = new Date(), opts: { proseOnly?: boolean } = {}): Promise<PromoteOutcome> {
-  // Reconciler-only projects need no Spec mode. A chat's existing obligation, even after
-  // it switched Spec off, follows this folder into a direct, non-queue promotion too.
-  const { hasSpecMarker } = await import('./spec-readiness');
-  const tracked = hasSpecMarker({ root });
   ensureLocalOnlyIgnore(root);
   const name = `${BATCH_PREFIX}${now.toISOString().replace(/[^0-9]/g, "").slice(0, 17)}`;
   removeOwnDraft(root, name);
   let promoted = false;
-  let generation: string | undefined;
-  const work = { root, required: true, promotion: name };
   try {
     await must(root, ["new", name, "--purpose", "Promote reconciled decisions", "--write"]);
     const changed = applyToSpecDir(draftSpecDir(root, name), edit, opts);
@@ -541,28 +535,8 @@ export async function promoteEdit(root: string, edit: SpecEdit, verification: (i
     const preview = await must(root, ["promote", name, ...ids]);
     const plan = typeof preview.json.plan === "string" ? preview.json.plan : null;
     if (!plan) throw new SpecToolError("promote printed no plan");
-    if (tracked || hasSpecMarker({ root })) {
-      const { ensureSpec, checkSpec } = await import('./spec-readiness');
-      const reviewed = await ensureSpec(work);
-      const status = reviewed.ready ? await checkSpec(work) : reviewed;
-      if (!status.ready || status.snapshot !== reviewed.snapshot || !status.snapshot || changed.some(id => !status.rows.some(row => row.id === id && row.passed))) {
-        throw new SpecToolError(status.reason || 'Spec review must cover the exact changes before promotion. Retry from Spec.');
-      }
-      generation = status.generation;
-    }
     await must(root, ["promote", name, ...ids, "--plan", plan, "--write"]);
     promoted = true;
-    if (tracked || hasSpecMarker({ root })) {
-      const { draftOfficial } = await import('../pi-config/extensions/spec/core/official.mjs');
-      const dir = join(draftsDir(root), name);
-      const meta = JSON.parse(readFileSync(join(dir, 'draft.json'), 'utf8'));
-      const recorded = meta.promotions?.find((p: { plan?: string }) => p.plan === plan);
-      const current = draftOfficial(specDirOf(root), dir, draftsDir(root));
-      if (!current?.official || !recorded || !Array.isArray(recorded.ids) || recorded.ids.length !== changed.length || changed.some(id => !recorded.ids.includes(id))) {
-        throw new SpecToolError('Promotion was written but could not be confirmed. Inspect the official versions before continuing.');
-      }
-      await (await import('./spec-readiness')).completeSpec(work, generation);
-    }
     return { promoted: changed, plan, draft: name };
   } finally {
     if (!promoted)

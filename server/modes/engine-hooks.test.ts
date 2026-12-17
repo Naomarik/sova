@@ -335,7 +335,7 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   assert.doesNotMatch(both.later, /Use JSON|Agree step|Writing procedure/);
   assert.doesNotMatch(both.unchanged, /--from-align/);
   assert.ok(!both.again.includes(rows[0].decision.id), "a later alignment never offers that answer again");
-  assert.match(both.text, /A go-ahead starts work; it is not the Agree step\. .*personal reply after that question.*sova-spec-draft\.mjs" agree <draft> --id '<§id>'/);
+  assert.match(both.text, /Spec mode is on too, so this go-ahead is the Agree step\. .*sova-spec-draft\.mjs" agree <draft> --id '<§id>'/);
   const handover = both.text.search(/Writing procedure \(once; also at [^)]*\/pi-config\/extensions\/spec\/WRITING\.md\):/);
   assert.ok(handover > both.text.indexOf("the Agree step"), "this copy's writing procedure follows the Agree step");
   assert.doesNotMatch(both.again, /Writing procedure \(once/, "handed over once");

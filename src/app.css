@@ -1712,18 +1712,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* The control sits just left of "N inputs", in the same quiet link style; its dot says ready (success),
    needs you (warn) or needs a fix (error), and the words say it too. */
 .run-status-worktrees + .run-status-inputs { margin-left: 0; }
-/* Spec and Inputs share the last line even when a live turn crowds them out.
-   Each 20px line carries a 44px tap area: leave room for both between lines. */
-.run-status:has(.run-status-review) { flex-wrap: wrap; height: auto; row-gap: var(--space-5); }
-.run-status-review { display: inline-flex; min-width: 0; max-width: 100%; margin-left: auto; }
-.run-status-review > .run-status-link { margin-left: 0; padding-inline: var(--run-status-pad); gap: var(--run-status-part-gap); }
-.run-status-review > .run-status-inputs { flex: none; }
-.run-status-spec { color: var(--color-ink-2); font-weight: var(--fw-medium); }
-.run-status-spec[data-tone="warn"] { color: var(--status-warn); }
-.run-status-spec[data-tone="success"] { color: var(--status-success); }
-.run-status-spec > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.run-status-changes { color: var(--color-ink-muted); }
-@container composer (max-width: 619.98px) { .run-status-changes { display: none; } }
 .run-status > .run-status-worktrees { font-size: var(--fs-caption); color: var(--color-ink-2); }
 .wt-dot { width: 6px; height: 6px; border-radius: var(--r-full); flex: none; background: var(--color-ink-muted); }
 .wt-dot-ok { background: var(--status-success); }

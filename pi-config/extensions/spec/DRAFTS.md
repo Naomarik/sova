@@ -157,17 +157,16 @@ The machine can't tell which label is correct.
    current commit, or merge master in instead.
 5. **Or let the landing do 3 and 4** (the usual path in a Git project). The chat records only its
    note on what it verified: `evidence NAME --id '§x'… --by WHO --verification TEXT --note --write`
-   binds the note to this record, prose and mapped implementation (including removed mappings), and is never
+   binds the text to the record and prose as the draft has them, with no implementation, and is never
    evidence a manual `promote` accepts. At the landing, `land --commit REV --by WHO --verification TEXT
    [--draft NAME]... [--write]` takes every draft of the project (with `--draft`, only the drafts it
    names: a landing passes the branch's own, so a draft already on the default branch is never read)
    and every record each changes that current doesn't say
    yet (pending, in conflict, or promoted before and said differently now), and:
-   - leaves each `authority: "candidate"` record as a proposal (`left`, `why: "proposals"`), even in a
-     mixed draft. A proposal needs no note. Separate declarations the tool cannot safely split; a
-     dangling dependency on a proposal holds the landing;
+   - leaves a draft whose every such record is `authority: "candidate"` (`left`, `why: "proposals"`);
+     a proposal mixed into a landing draft holds it (`candidate-label`) and needs no note;
    - needs each other record's note from its chat, the newest entry naming it with a verification
-     text bound to the current record, prose and implementation. Reconfirm notes made before implementation binding
+     text (a note, or evidence recorded the old way) bound to its record and prose as they are now
      (`verification-missing`, `verification-stale`);
    - records evidence at REV for each, one entry per record (`landing: true`, the landing's
      verification then the chat's note): `doc-only` where doc-only evidence applies, else `commit`
@@ -232,7 +231,7 @@ again **per declaration** (see "Per-declaration merge" below); only what that fi
 | `agree-source-unresolved` / `agreed-source-unresolved` | A `pi-session:<session id>#<entry id>` source doesn't resolve: no session file in a Sova chat home's `sessions/` (under `$SOVA_CHAT_HOMES_ROOT`, else the homes root Sova uses) or under `$PI_CODING_AGENT_DIR/sessions` (else `~/.pi/agent/sessions`) is named `…_<session id>.jsonl` or carries that id in its header, or the entry isn't there, or it isn't a `message` by the `user` (exit 1, nothing stamped; at promotion, a hand-written stamp). Pass the reference of the user message that holds the go-ahead, or report the records ready to agree. Only `pi-session:` is resolved: any other scheme (a URL, `chat:…`) is checked for its form alone, for projects whose go-ahead lives outside pi. |
 | `agree-source-not-given` | The process is a worker (its runtime set `SPEC_AGREE_GIVEN`) that was given no reference, and `--source` names one (exit 1, nothing stamped). A worker can't name the go-ahead itself: report the records ready to agree. |
 | `conflict-markers` | A declaration in the draft still holds the block `refresh` wrote around a change both sides made. Rewrite it as one text and delete the marker lines. |
-| `verification-missing` / `verification-stale` | (`land`) A record the landing would make official has no note from its chat, or the promise or its mapped implementation changed after it. Record one: `evidence NAME --id '§x' --by WHO --verification TEXT --note --write`. |
+| `verification-missing` / `verification-stale` | (`land`) A record the landing would make official has no note from its chat, or changed in the draft after it. Record one: `evidence NAME --id '§x' --by WHO --verification TEXT --note --write`. |
 | `drafts-overlap` | (`land`) Two drafts change the same claim file or record. Move one draft's change into the other, or delete it. |
 | `base-untrusted` | The draft's baseline graph doesn't load in the core (exit 2), so changes can't be attributed to IDs. Start a new draft from a fixed current. |
 | `draft-invalid` | The draft's own graph doesn't load (exit 2). Run `check NAME` and fix it. |

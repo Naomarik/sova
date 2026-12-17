@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { SETTINGS_DIRTY_WORDS } from "../../shared/merge-queue-settings";
@@ -135,55 +135,6 @@ describe("the merge thread's playbook", () => {
     } finally {
       await k.done();
     }
-  });
-});
-
-describe("the target moved but its checkout could not follow", () => {
-  for (const action of ["settings", "setup", "update", "branch"] as const) test(action, async () => {
-    const k = makeKit({ deps: { git: async (args, cwd, opts) => {
-      // Preflight passes, then a user edits the very file the checkout must update.
-      if (args[0] === "read-tree" && args[1] === "-u") writeFileSync(file, "later edit");
-      return realGit(args, cwd, opts);
-    } } });
-    const { repo } = k;
-    const file = join(repo.root, action === "settings" || action === "setup" ? ".sova/project.json" : "a.txt");
-    try {
-      if (action === "settings" || action === "setup") repo.commitOn(repo.root, { ".sova/project.json": '{"version":1,"merge":{"push":true}}' });
-      else repo.branch("topic", { "a.txt": "new version" });
-      const before = repo.head();
-      const q = await k.q();
-      if (action === "update") {
-        sh(repo.root, "push", "-q", "origin", "topic:master");
-        await assert.rejects(q.updateLocalMain(), /master moved to .*checkout.*could not follow/);
-        assert.ok(!q.file.paused);
-      } else {
-        if (action === "branch") await q.add({ branch: "topic", by: "land-button" });
-        else if (action === "settings") assert.equal((await q.saveSettings({ push: false })).state, "saved");
-        else assert.equal((await q.setup({ none: true })).commit, repo.head());
-        const pause = await until(() => q.file.paused, "checkout recovery");
-        assert.equal(pause.kind, "recovery");
-        assert.match(pause.why, /master moved to .*checkout.*could not follow/);
-      }
-      const moved = repo.head();
-      assert.notEqual(moved, before);
-      assert.equal(readFileSync(file, "utf8"), "later edit");
-      if (action === "branch") {
-        await assert.rejects(q.retry(), /needs recovery/);
-        await q.resume();
-        assert.equal(q.file.paused?.kind, "recovery");
-        assert.equal(readFileSync(file, "utf8"), "later edit");
-        assert.equal(q.file.intent?.to, moved);
-        assert.ok(!q.file.landed.includes(moved));
-        assert.equal(sh(repo.origin, "rev-parse", "master"), before);
-        sh(repo.root, "restore", "--source=HEAD", "--staged", "--worktree", "a.txt");
-        await q.resume();
-        assert.equal(sh(repo.origin, "rev-parse", "master"), moved);
-        assert.equal(k.run.inputs.length, 1);
-      }
-      assert.equal(q.file.intent, undefined);
-      assert.equal(q.file.knownTarget, moved);
-      assert.deepEqual(q.file.landed.filter(c => c === moved), [moved]);
-    } finally { await k.done(); }
   });
 });
 

@@ -1,10 +1,7 @@
 // Discard Branch… at its edges, real git in a scratch repository (server/worktree-remove-discard.ts): what lies outside the
 // worktree never goes with it, and a branch git still ties to another folder (a second checkout, a stale registration)
 // is settled before anything is deleted, never left as a partial stop that took a folder for nothing.
-import { dropScratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readIndex } from "./spec-proof";
-import { activateSpec } from "./spec-readiness";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +52,6 @@ before(() => {
   write(join(outside, "dir", "deep.txt"), "deep\n");
 });
 after(() => rmSync(root, { recursive: true, force: true }));
-after(dropScratchAgentDir);
 
 /** Real git, real listing and digest, real lock; no chat, no queue, no processes. */
 function deps(): DiscardDeps {
@@ -96,32 +92,6 @@ async function discard(b: { branch: string; commit: string }) {
     throw err;
   }
 }
-
-test("Only verified discard retires both Spec markers, and only for that checkout", async () => {
-  const sibling = branch("kept");
-  const sessionId = "discard-owner";
-  const kept = await activateSpec({ root: sibling.folder, sessionId, late: true });
-  assert.ok(kept.epoch);
-  for (const fail of [false, true]) {
-    const b = branch(fail ? "refused-delete" : "gone");
-    const work = { root: b.folder, sessionId, late: true };
-    const session = await activateSpec(work);
-    const delivery = await activateSpec({ ...work, candidate: { root: main, head: b.commit, source: b.commit, base: git(main, "rev-parse", "HEAD"), drafts: [] } });
-    assert.ok(session.epoch && delivery.epoch);
-    const req = { root: main, branch: b.branch, commit: b.commit };
-    const d = deps();
-    if (fail) d.git = (args, cwd) => args.includes("update-ref") ? Promise.resolve({ code: 1, stdout: "", stderr: "ref refused" }) : runGit(args, cwd);
-    const preview = await previewDiscard(req, d);
-    const active = () => readIndex().active.filter(m => m.sessionId === sessionId).map(m => m.epoch);
-    const expected: string[] = [kept.epoch, session.epoch, delivery.epoch];
-    assert.deepEqual(active(), expected);
-    const result = await discardBranch(req, preview.digest, d);
-    assert.equal(result.outcome, fail ? "partial" : "discarded");
-    assert.equal(existsSync(b.folder), false);
-    assert.equal(branchExists(b.branch), fail);
-    assert.deepEqual(active(), fail ? expected : [kept.epoch]);
-  }
-});
 
 describe("Discard Branch…: nothing outside the worktree goes with it", () => {
   test("symlinks to a file and a folder outside are removed as links; what they point at stays", async () => {

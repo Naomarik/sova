@@ -1488,11 +1488,7 @@ type EntryLike = { type?: unknown; customType?: unknown; data?: unknown; message
 
 /** The align tool result of a session entry, when it is one: its details, normalized, else undefined. */
 export function alignResultOf(entry: unknown): AlignDetails | undefined {
-	if (!isRecord(entry)) return undefined;
-	// A personal answer recorded by the host while the Align tool is off.
-	// Legacy {version:1,doc} snapshots still take the legacy path below.
-	if (entry.type === "custom" && entry.customType === ALIGN_ENTRY_TYPE) return normalizeAlignDetails(entry.data);
-	if (entry.type !== "message") return undefined;
+	if (!isRecord(entry) || entry.type !== "message") return undefined;
 	const m = entry.message;
 	if (!isRecord(m) || m.role !== "toolResult" || m.toolName !== ALIGN_TOOL || m.isError === true) return undefined;
 	return normalizeAlignDetails(m.details);

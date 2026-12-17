@@ -46,7 +46,7 @@ import { checkLine, newRefs } from "../lib/model-check";
 import { keptNote, newFireworksRefs } from "../lib/fireworks-check";
 import type { ModelInfo } from "../../shared/protocol";
 import { createFireworksStatus } from "../lib/fireworks-status";
-import { listNames, matchesWords, ofName } from "../lib/model-names";
+import { listNames, matchesWords } from "../lib/model-names";
 import { FIREWORKS_PROVIDER, providerWord } from "../../shared/fireworks";
 import { FireworksCheckRow, FireworksUnoffered, fireworksUnoffered } from "./FireworksModels";
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
@@ -901,7 +901,7 @@ function ModelsPanel() {
                               label={`Requests at once for ${providerWord(group.provider)}`}
                               hideLabel
                               rule={LIMIT_RULE}
-                              ruleLabel={`${ofName(providerWord(group.provider))} At once`}
+                              ruleLabel={`${providerWord(group.provider)}'s At once`}
                               inputClass="model-policy-limit"
                               placeholder="No limit"
                               title={loweredNote(group.provider) ?? `How many ${providerWord(group.provider)} requests may run at once on this device (${LIMIT_RULE.min}–${LIMIT_RULE.max}); empty for no limit`}

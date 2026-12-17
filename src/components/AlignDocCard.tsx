@@ -210,7 +210,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
             <span>
               Plan review in progress — the alignment may change; it shows once the review finishes.
               <Show when={props.doc.review?.plan?.model}>
-                {(m) => <span class="align-review-model" title={m()}> · {namedIn(m())}</span>}
+                {(m) => <span class="align-review-model" title={namedIn(m()) !== m() ? m() : undefined}> · {namedIn(m())}</span>}
               </Show>
             </span>
           </p>
@@ -559,7 +559,7 @@ function AlignReviewLines(props: { doc: AlignDocInfo }) {
               <span class="align-review-text">
                 {l.text}
                 <Show when={l.model}>
-                  <span class="align-review-model" title={l.model}> · {namedIn(l.model!)}</span>
+                  <span class="align-review-model" title={namedIn(l.model!) !== l.model ? l.model : undefined}> · {namedIn(l.model!)}</span>
                 </Show>
               </span>
               <Show when={l.open.length > 0}>

@@ -35,7 +35,7 @@ const places: [string, (ref: string) => string | null, fireworks: string, other:
   ["design: asked for, in a provider you hid", (ref) => hiddenAskedLine([ref]), `${NAME} is in a provider you hid.`, "zai/glm-5.3 is in a provider you hid."],
   ["design: another Creative Director", (ref) => coordinatorChangeLine({ models: [designer(ref)] }, "a/b"), `This starts a new Creative Director on ${NAME}; it keeps the notes, not the conversation.`, "This starts a new Creative Director on zai/glm-5.3; it keeps the notes, not the conversation."],
   ["a model select: the provider is off", (ref) => summarizerDenial({ ...EMPTY_POLICY, disabledProviders: [ref.split("/")[0]!] }, { backend: "pi", model: ref } as never), "Fireworks is turned off in Settings → Models", "zai is turned off in Settings → Models"],
-  ["At once: not a number", (ref) => limitsProblem({ [ref.split("/")[0]!]: "0" })?.split(" must")[0] ?? null, "Fireworks' At once", "zai's At once"],
+  ["At once: not a number", (ref) => limitsProblem({ [ref.split("/")[0]!]: "0" })?.split(" must")[0] ?? null, "Fireworks's At once", "zai's At once"],
   ["Mesh: a login on this device", (ref) => loginName({ key: "", store: "pi", provider: ref.split("/")[0]!, kind: "api_key" } as never), "Fireworks API key", "zai API key"],
   ["Mesh: a login switched off", (ref) => loginSaved(ref.split("/")[0]!, false, "Laptop"), "Fireworks no longer goes to Laptop.", "zai no longer goes to Laptop."],
 ];
@@ -45,3 +45,7 @@ for (const [place, say, fireworks, other] of places)
     assert.equal(say(US), fireworks);
     assert.equal(say("zai/glm-5.3"), other);
   });
+
+test("At once: a provider whose id ends in s reads as it did, and as the server says it", () => {
+  assert.match(limitsProblem({ cerebras: "0" }) ?? "", /^cerebras's At once must/);
+});

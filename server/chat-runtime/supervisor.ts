@@ -10,6 +10,7 @@ import { stateRoot } from "../state-root";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts";
 import { gitCleanupConfigPath } from "../git-no-background";
+import { writeChatNode } from "./chat-node";
 import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
 import { REAL_TREE, sliceTree } from "../agent-slices";
@@ -235,7 +236,8 @@ export function scrubChatProcessEnv(env: NodeJS.ProcessEnv = process.env): strin
  * The environment a chat process starts with (design §1.2): the server's (in-process chats see it
  * whole today), minus DENY and CHAT_PROCESS_ENV; PATH with Sova's Bun first and the Claude program's directory next (so the
  * chat finds the same `claude` the server resolved, whatever its cwd's mise config says), then the
- * server's PATH; HOME; PI_CODING_AGENT_DIR; Bun's GC timer off (server/chat-runtime/gc-timer.ts);
+ * server's PATH, and last the folder of Sova's stand-in `node` (chat-node.ts; left out when it can't be written), so a
+ * computer's own `node` is always found first; HOME; PI_CODING_AGENT_DIR; Bun's GC timer off (server/chat-runtime/gc-timer.ts);
  * GIT_CONFIG_SYSTEM naming Sova's git system config (gitCleanupConfigPath, written here with the
  * sandbox's own writer; left out when it can't be), so nothing a chat runs starts a background
  * cleanup that a stop or a reload of its unit would cut off. `extra`
@@ -245,7 +247,8 @@ export function chatEnv(o: { serverEnv: NodeJS.ProcessEnv; bun: string; claude?:
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(o.serverEnv)) if (v !== undefined && !DENY.has(k) && !(CHAT_PROCESS_ENV as readonly string[]).includes(k)) env[k] = v;
   const path: string[] = [];
-  for (const d of [dirname(o.bun), ...(o.claude ? [dirname(o.claude)] : []), ...(o.serverEnv.PATH ?? "").split(":")]) if (d.startsWith("/") && !path.includes(d)) path.push(d);
+  const node = writeChatNode(o.agentDir, o.bun);
+  for (const d of [dirname(o.bun), ...(o.claude ? [dirname(o.claude)] : []), ...(o.serverEnv.PATH ?? "").split(":"), ...(node ? [dirname(node)] : [])]) if (d.startsWith("/") && !path.includes(d)) path.push(d);
   env.PATH = path.join(":");
   env.HOME = o.home;
   env.PI_CODING_AGENT_DIR = o.agentDir;

@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MergeApproval, MergeRun } from "../../shared/merge-queue";
+import { reviewRootAllowed } from "../../pi-config/extensions/spec/core/capture.mjs";
 import { checkSpec, completeSpec, ensureSpec, finishSpec, type SpecWork, type SpecStatus } from "../spec-readiness";
+import { locate, readIndex } from "../spec-proof";
 import { writeJsonStore } from "../state-file";
 import { type Git, revParse } from "./guard";
 import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./landed-drafts";
@@ -19,6 +21,34 @@ export const queueSpecGate: QueueSpecGate = async (work, start) => {
   // Starting or joining a job is not a receipt, even if a prior generation was ready.
   return { ...requested, ready: false };
 };
+// The approved commit is immutable. Draft pins cover their spec files but not writer
+// notes, locks or malformed entries. Notice those repairs without reading any files.
+function draftHint(root: string) {
+  const stamp = (path: string) => lstatSync(path, { throwIfNoEntry: false, bigint: true });
+  const dir = join(root, ".sova/spec/drafts");
+  for (const path of [join(root, ".sova"), join(root, ".sova/spec"), dir]) {
+    if (!stamp(path)?.isDirectory()) return;
+  }
+  return readdirSync(dir, { withFileTypes: true }).map(entry => {
+    const path = join(dir, entry.name);
+    const note = entry.isDirectory() && reviewRootAllowed(path) && stamp(join(path, "draft.json"));
+    return [entry.name, String(stamp(path)?.ctimeNs), note && String(note.ctimeNs)];
+  });
+}
+
+// Only a reason to keep waiting, never a pass. A delivery can finish in the background,
+// or a separate session may supply the missing checks via the project's proof book.
+export function specWaitKey(work: SpecWork): string | undefined {
+  try {
+    const { marker, project } = locate(work);
+    if (!marker || marker.status.ready) return;
+    const { active, books } = readIndex();
+    const receipts = active.filter(m => m.root === marker.root && m.receipt).map(m => m.receipt);
+    const c = work.candidate;
+    return digest(JSON.stringify([c?.source, c?.base, c?.approval, marker.epoch, marker.status.state, books[project], receipts, draftHint(marker.root)]));
+  } catch { return; } // a missing or restored checkout must be checked again
+}
+
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const binding = (e: Source) => digest(JSON.stringify([e.branch, e.commit, e.approval.at, e.approval.drafts?.hash, e.approval.drafts?.names, !!e.approval.withoutSpecs, !!e.approval.withoutReview]));
 

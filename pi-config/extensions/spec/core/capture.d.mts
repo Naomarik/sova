@@ -10,6 +10,7 @@ export interface Snapshot extends Baseline {
 }
 export interface CaptureOptions {root:string; store:string; target?:string}
 export interface CaptureCandidate {root?:string; tip:string; target:string; head:string; draftsDir?:string}
+export function reviewRootAllowed(path:string):boolean;
 export function captureBaseline(options:CaptureOptions):Promise<Baseline>;
 export function captureSnapshot(options:CaptureOptions & {baseline?:Baseline|null; candidate?:CaptureCandidate}):Promise<Snapshot>;
 export function readBlob(store:string,pin:BlobPin):Buffer;

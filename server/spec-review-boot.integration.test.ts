@@ -3,7 +3,7 @@ import { digest } from '../pi-config/extensions/spec/core/readiness-receipt.mjs'
 import { captureBaseline } from '../pi-config/extensions/spec/core/capture.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 
@@ -17,7 +17,7 @@ const { sessionReview } = await import('./spec-review-status');
 const { proofDir, publish, readIndex, saveEntry } = await import('./spec-proof');
 const { addWebSession } = await import('./web-sessions');
 
-function chat(id: string, enabled: boolean, detached?: string, tracked: string[] = []) {
+function chat(id: string, enabled?: boolean, detached?: string, tracked: string[] = []) {
   const root = join(home, id);
   mkdirSync(root);
   const path = join(folder, `2026-10-17T00-00-00-000Z_${id}.jsonl`);
@@ -28,7 +28,7 @@ function chat(id: string, enabled: boolean, detached?: string, tracked: string[]
       { type: 'custom', customType: 'mode', data: { mode: 'normal', active: { version: 1, mode: 'normal', strict: false, minorModes: ['spec'] } } },
       { type: 'custom', customType: 'worktrees', data: { version: 1, trees: [{ path: detached, branch: 'topic', base: 'abc123', status: 'dropped', session: id, how: 'attached', at: 1 }] } },
     ] : []),
-    { type: 'custom', customType: 'mode', data: { mode: 'normal', active: { version: 1, mode: 'normal', strict: false, minorModes: enabled ? ['spec'] : [] } } },
+    ...(enabled === undefined ? [] : [{ type: 'custom', customType: 'mode', data: { mode: 'normal', active: { version: 1, mode: 'normal', strict: false, minorModes: enabled ? ['spec'] : [] } } }]),
     ...(tracked.length ? [{ type: 'custom', customType: 'worktrees', data: { version: 1, trees: tracked.map(branch => ({
       path: join(home, branch), branch, base: 'abc123', status: 'active', session: id, how: 'created', at: 1,
     })) } }] : []),
@@ -63,9 +63,19 @@ test('only boot migrates open Spec work; history alone gives neither accepted ch
   }
   assert.equal((await sessionReview(off.path)).canStart, false);
   assert.equal(existsSync(proofDir()), false);
-  await recoverSessionReviews();
+  const plain = chat('ambient');
+  const { writeMode } = await import('./mode-state');
+  writeMode({ minorModes: ['spec'] });
+  try {
+    await recoverSessionReviews();
+    const { openSpecWork, askSpecWork } = await import('./spec-lifecycle');
+    await openSpecWork(plain.path);
+    assert.equal(readIndex().active.some(m => m.root === plain.root), false, 'an ambient default cannot adopt a plain folder');
+    await askSpecWork(plain.path);
+    assert.ok(readIndex().active.some(m => m.root === plain.root), 'explicit Spec activation needs neither Git nor setup');
+  } finally { writeMode({ minorModes: [] }); }
   const index = readIndex();
-  assert.deepEqual(index.active.map(marker => marker.root).sort(), [on.root, detached].sort());
+  assert.deepEqual(index.active.map(marker => marker.root).sort(), [on.root, detached, plain.root].sort());
   assert.equal(index.active.find(marker => marker.root === detached)?.status.ready, false);
   const marker = index.active.find(marker => marker.root === on.root)!;
   assert.equal(marker.baseline, undefined);
@@ -76,6 +86,18 @@ test('only boot migrates open Spec work; history alone gives neither accepted ch
   rmSync(on.path);
   await recoverSessionReviews();
   assert.equal(readIndex().active.find(m => m.root === on.root)?.epoch, marker.epoch, 'missing chat cannot clear its obligation');
+});
+
+test('even explicit or late activation cannot claim the home folder or a private subtree', async () => {
+  const { activateSpec } = await import('./spec-readiness');
+  const privateRoot = join(home, '.claude', 'project');
+  mkdirSync(privateRoot, { recursive: true });
+  for (const root of [homedir(), privateRoot]) {
+    const state = await activateSpec({ root, sessionId: 'unsafe', late: true });
+    assert.equal(state.ready, false);
+    assert.equal(state.epoch, undefined);
+    assert.ok(!readIndex().active.some(m => m.root === root));
+  }
 });
 
 test('a legacy session resumes its unchanged checkout, never its replacement even with a recycled inode', async () => {

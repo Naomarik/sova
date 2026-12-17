@@ -13,6 +13,8 @@ import type { ScanFacts } from "../../shared/merge-queue";
 
 export type LandResult =
   | { kind: "landed" }
+  /** Our ref update succeeded. Never report this as a refusal to move or retry the move. */
+  | { kind: "checkout-failed"; why: string }
   /** The checkout holding the target has uncommitted edits (or the ff was refused there): nothing moved. */
   | { kind: "dirty"; why: string; checkout: string }
   /** The target isn't where the run started: nothing moved by us. */
@@ -47,7 +49,7 @@ export async function canLand(git: Git, root: string, target: string, from: stri
   return null;
 }
 
-/** Fast-forward `target` from `from` to `to`. The caller wrote the landing intent first. */
+/** Fast-forward `target` from `from` to `to`. Only a tested branch has a landing intent. */
 export async function landTip(git: Git, root: string, target: string, from: string, to: string): Promise<LandResult> {
   const pre = await canLand(git, root, target, from);
   if (pre) return pre;
@@ -61,9 +63,11 @@ export async function landTip(git: Git, root: string, target: string, from: stri
   const r = await git(["update-ref", "-m", "merge queue: land", `refs/heads/${target}`, to, from], root);
   if (r.code !== 0) return { kind: "moved", head: await revParse(git, root, `refs/heads/${target}`) };
   if (co) {
-    // If the checkout changed after preflight, never reset it. Leave the journal at 'to' for recovery.
+    // If the checkout changed after preflight, never reset it. Report the move even without a journal.
     if ((await git(["symbolic-ref", "--quiet", "HEAD"], co)).stdout.trim() !== `refs/heads/${target}` ||
-        (await git(checkout, co)).code !== 0) throw new Error(`The target moved to ${to}, but ${co} could not follow. Check the checkout before resuming.`);
+        (await git(checkout, co)).code !== 0) {
+      return { kind: "checkout-failed", why: `${target} moved to ${to.slice(0, 7)}, but its checkout at ${co} could not follow. Check the folder and reconcile it with ${target}.` };
+    }
     // Its submodules follow (§app.merge-queue/project-shapes): the checkout was clean, so each stood at the commit `from`
     // records; left behind, the next landing would find the folder changed. Never forced: one the update can't move
     // stays as it is, and the next landing says so.

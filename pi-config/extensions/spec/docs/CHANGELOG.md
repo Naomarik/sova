@@ -1513,6 +1513,8 @@ hashes are not on master; they are listed only to map old references.
 
 Capture (§app.spec-signoff/snapshot) lists unmapped private files and symlinks without reading their contents. A mapped one still blocks review. Capture and accounting use `core/layout.mjs` for both record layouts (§tools.spec/record-layout).
 
+**feat/spec-signoff (not on master yet).** Changed: keep home and private trees out of review and its watches. A default alone no longer activates an ordinary folder. Explicit Spec work still needs no Git or setup. Goal 4. § §app.spec-signoff/baseline, §app.spec-signoff/shared-work, §app.spec-signoff/snapshot. Numbers: the same 5 private directories yielded 4 files before, 0 after (`server/spec-capture.test.ts`). See also `server/spec-review-boot.integration.test.ts`.
+
 ## UPGRADING another project
 
 - 2026-12-16: update the entire tools folder and `WRITING.md` together. Reload Sova chats to get finish and the independent reviewer. For older work without a saved starting copy, record intent on exact draft changes if coverage is unknown.

@@ -23,7 +23,7 @@ test("even every review passing doesn't establish completion or a landing", () =
   for (const total of [0, 1, 530]) {
     const complete = status({ state: "ready", total, passed: total });
     assert.equal(reviewTrigger(complete)?.text, "Spec done");
-    for (const state of ["requested", "capturing", "blocked", "reviewing", "verified"] as const)
+    for (const state of ["idle", "requested", "capturing", "blocked", "reviewing"] as const)
       assert.doesNotMatch(reviewHeadline({ ...complete, state }), /Done|Landed/);
     for (const obstruction of [{ needsDecision: true }, { incomplete: true }, { issues: ["Note missing"] }, { passed: total - 1 }])
       assert.doesNotMatch(reviewHeadline({ ...complete, ...obstruction }), /Done|Landed/);

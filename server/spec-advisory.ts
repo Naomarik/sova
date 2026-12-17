@@ -75,7 +75,7 @@ export function cancelAdvisory({ sessionId }: Pick<SpecWork, 'sessionId'>): bool
 // absence of a baseline doesn't turn the whole inventory into touched files.
 function candidates({ marker, scope, store, snapshot }: Request, book: Project) {
   const required = new Set(scope.ids.map(item => item.id));
-  const touched = new Set(snapshot.deltas.filter(d => d.kind !== 'full').map(d => d.path));
+  const touched = new Set(snapshot.deltas.filter(d => d.kind !== 'target-change').map(d => d.path));
   const checks = readChecks(marker.root);
   return advisory({ store, snapshot }).flatMap(item => {
     const { id, after, files } = item;

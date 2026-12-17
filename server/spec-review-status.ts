@@ -4,7 +4,7 @@ import type { SessionSummary } from '../shared/protocol';
 import type { SpecReviewItem, SpecReviewStatus } from '../shared/session-spec';
 import { WORKTREES } from './harness/state-kinds';
 import { stateView } from './harness/state-view';
-import { chatModeOf } from './mode-state';
+import { sessionSpecEnabled } from './spec-lifecycle';
 import { listedSessionAt } from './sessions-index';
 import { readSessionRecord } from './spec-activity';
 import { specRootFor } from './spec-coding-tool';
@@ -77,8 +77,8 @@ export async function sessionReviewRoots(session: SessionSummary, fresh = false)
   const { header, branch, torn } = await readSessionRecord(path);
   if (!header || torn || header.id !== sessionId || header.cwd !== cwd) throw new Error('Unreadable session');
   const view = stateView(branch);
-  const enabled = chatModeOf(view).minorModes.includes('spec');
   const trees = activeTrees(view.latest(WORKTREES)?.data);
+  const enabled = await sessionSpecEnabled(cwd, view, !!trees.length);
   const roots: SpecWork[] = trees.length ? trees.map(tree => ({
     root: specRootFor({ cwd, state: () => view }, tree.path), branch: tree.branch,
     target: tree.baseBranch, sessionId,

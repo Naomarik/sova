@@ -48,7 +48,7 @@ export interface SpecLookupWarning {
   count: number;
 }
 type NotRead = { read: 'not-read'; why: string };
-/** GET /api/sessions/spec?path=… */
+
 export interface SpecReviewItem {
   id: string;
   title?: string;
@@ -73,7 +73,7 @@ export interface SpecReviewItem {
  * A local snapshot for display, never a receipt. Counts and rows are only required, direct changes.
  * Summary omits detail by returning rows: [] and no advisory. */
 export interface SpecReviewStatus {
-  state: 'idle' | 'requested' | 'capturing' | 'reviewing' | 'blocked' | 'verified' | 'ready';
+  state: 'idle' | 'requested' | 'capturing' | 'reviewing' | 'blocked' | 'ready';
   generation?: string;
   total: number;
   passed: number;
@@ -98,6 +98,7 @@ export interface SpecReviewStatus {
   };
 }
 
+/** GET /api/sessions/spec?path=… */
 export type SessionSpecView = { read: 'ok'; groups: SessionSpecGroup[]; gaps: string[]; warnings?: SpecLookupWarning[]; review?: SpecReviewStatus } | NotRead;
 /** Same endpoint with &detail=<row.key> */
 export type SessionSpecDetail = { read: 'ok'; events: SpecActivity[]; drafts: SpecDraft[] } | NotRead;

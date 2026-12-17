@@ -117,7 +117,7 @@ import { dropScratch, isScratchCopy, makeScratchCopy, pinResolution, REVIEW_FIX_
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { commitResolution } from "./resolve-content";
 import { dropRunDrafts } from "./run-logs";
-import { confirmDelivery, deliveryWork, prepareDelivery, queueSpecGate, verifyPublishedTree, type QueueSpecGate } from "./spec-gate";
+import { confirmDelivery, deliveryWork, prepareDelivery, queueSpecGate, specWaitKey, verifyPublishedTree, type QueueSpecGate } from "./spec-gate";
 import { isTestCheck } from "./checks";
 import { checkKindOf } from "../ready-to-land";
 import { changedServices, dryRunMergeChecks, dryRunReasons, dryRunWhyLine, isSetupChange, requiredServices, SETUP_UNREADABLE, setupChangeOf, stoppedByWords, trialEndedText, trialOf, trialReleaseChecks, untriedWhy } from "./setup-branch";
@@ -546,6 +546,8 @@ export class ProjectQueue {
   private publishTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private readonly specControllers = new WeakMap<MergeApproval, AbortController>();
+  // Forget refusals on restart. A matching hint can only defer a timer retry, never authorize one.
+  private readonly specWait = new WeakMap<MergeApproval, string>();
 
   /** Abort before waiting behind a serial action that may itself be waiting for the reviewer.
    * Only the approval owns that job: another session may already use the same path and branch. */
@@ -1678,16 +1680,7 @@ export class ProjectQueue {
       const c = await this.git(["commit-tree", tree, "-p", head, "-m", message], this.root, { env: { ...process.env, ...ident } });
       if (c.code !== 0) throw new MergeFailure("busy", `git commit-tree failed: ${c.stderr.trim()}`);
       const commit = c.stdout.trim();
-      this.landing = true;
-      try {
-        const r = await landTip(this.git, this.root, this.q.target, head, commit);
-        if (r.kind !== "landed") throw new MergeFailure(r.kind === "dirty" ? "invalid-request" : "busy", r.kind === "dirty" ? `${r.why}: commit or put them away first (nothing is forced)` : `${this.q.target} moved meanwhile: try again`);
-      } finally {
-        this.landing = false;
-      }
-      this.q.landed.push(commit);
-      this.q.knownTarget = commit;
-      this.checksCache = null;
+      await this.landProjectFile(head, commit, "settings");
       // Not pushed on its own: it goes out with the next landing; the view says so meanwhile.
       const origin = await this.originFacts();
       if (origin.has) {
@@ -1702,6 +1695,26 @@ export class ProjectQueue {
     } finally {
       rmSync(`${tmp}.json`, { force: true });
       rmSync(`${tmp}.index`, { force: true });
+    }
+  }
+
+  /** Settings and setup have no branch intent. Once the ref moves, own that commit even if its
+   * checkout needs attention. Reporting a refused save would invite a second commit. */
+  private async landProjectFile(head: string, commit: string, source: "settings" | "setup"): Promise<void> {
+    this.landing = true;
+    try {
+      const r = await landTip(this.git, this.root, this.q.target, head, commit);
+      if (r.kind === "moved") throw new MergeFailure("busy", `${this.q.target} moved meanwhile: try again`);
+      if (r.kind === "dirty") {
+        if (source === "settings") throw new MergeFailure("invalid-request", `${r.why}: commit or put them away first (nothing is forced)`);
+        throw new MergeFailure("busy", r.why);
+      }
+      this.q.landed.push(commit);
+      this.q.knownTarget = commit;
+      this.checksCache = null;
+      if (r.kind === "checkout-failed") this.pauseNow("recovery", r.why);
+    } finally {
+      this.landing = false;
     }
   }
 
@@ -2128,10 +2141,15 @@ export class ProjectQueue {
       work.signal = controller.signal;
       work.automatic = true;
       if (controller.signal.aborted || this.stopped) return "Spec review stopped.";
+      this.specWait.delete(owner);
       const proof = await (this.deps.specGate ?? queueSpecGate)(work, start);
       if (controller.signal.aborted || this.stopped) return "Spec review stopped.";
       if (proof.required) e.specRequired = true;
-      if (!proof.ready) return `Spec review: ${proof.reason || "waiting for an independent check"}`;
+      if (!proof.ready) {
+        const key = specWaitKey(work);
+        if (key) this.specWait.set(owner, key);
+        return `Spec review: ${proof.reason || "waiting for an independent check"}`;
+      }
       if (proof.required && e.approval.drafts) {
         const now = e.worktree && await this.branchDrafts(e.worktree, e.commit);
         if (!now || now.hash !== e.approval.drafts.hash) return "The approved drafts changed. Check the branch again.";
@@ -2619,6 +2637,8 @@ export class ProjectQueue {
       if (!p) return;
       delete this.q.paused;
       this.record({ kind: "resumed", by: "user", why: `Resumed after: ${p.why.split("\n")[0]!.slice(0, 200)}` });
+      // A moved target is never landed a second time. Use the same checks as at startup.
+      if (this.q.intent && (!await this.recoverLanding([]) || this.q.paused)) return;
       this.q.knownTarget = (await this.targetHead()) ?? this.q.knownTarget;
       this.q.machineTries = {};
       this.holdUntil = 0;
@@ -4034,7 +4054,11 @@ export class ProjectQueue {
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
     const base = await this.targetHead();
     // The proposed pins are temporary; the standing approval still owns the review.
-    const hold = base ? await this.specHold({ ...e, commit, approval: { ...e.approval, commit, drafts } }, base, undefined, start, e.approval) : "The target is unavailable. Check it before retrying.";
+    const proposed = { ...e, commit, approval: { ...e.approval, commit, drafts } };
+    const waiting = !start && this.specWait.get(e.approval);
+    if (waiting && base && waiting === specWaitKey(deliveryWork(this.root, this.q.target, proposed, base))) return;
+    const hold = base ? await this.specHold(proposed, base, undefined, start, e.approval) : "The target is unavailable. Check it before retrying.";
+    if (proposed.specRequired) e.specRequired = true;
     if (hold) return this.holdForSpec(e, hold);
     const blocked = await this.fixBlocked(e, commit, drafts);
     if (blocked) {
@@ -4296,7 +4320,7 @@ export class ProjectQueue {
         const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered.commit) : undefined;
         if ((drafts?.hash ?? null) !== (covered.drafts?.hash ?? null)) continue;
         const blocked = await this.fixBlocked(e, covered.commit, drafts);
-        if (!blocked) await this.requeueFix(e, covered.commit, covered.request, undefined, false, !e.specRequired);
+        if (!blocked) await this.requeueFix(e, covered.commit, covered.request, undefined, false, false);
         else if (blocked !== e.reason) {
           this.setPhase(e, { phase: "waiting-fix", why: blocked });
           e.reason = blocked;
@@ -4334,6 +4358,7 @@ export class ProjectQueue {
    */
   retry(entryId?: string, note?: string): Promise<void> {
     return this.serial(async () => {
+      if (this.q.intent) throw new MergeFailure("busy", `A landing needs recovery. Check ${this.q.target} and resume the queue.`);
       if (entryId) {
         const e = this.mustEntry(entryId);
         if (e.state !== "with-chat" && e.state !== "queued") {
@@ -4513,16 +4538,7 @@ export class ProjectQueue {
         const c = await this.git(["commit-tree", tree, "-p", head, "-m", `Merge queue: set up checks (${label})${exists ? "" : "; new .sova/project.json"}`], this.root, { env: { ...process.env, ...ident } });
         if (c.code !== 0) throw new MergeFailure("busy", `git commit-tree failed: ${c.stderr.trim()}`);
         const commit = c.stdout.trim();
-        this.landing = true;
-        try {
-          const r = await landTip(this.git, this.root, this.q.target, head, commit);
-          if (r.kind !== "landed") throw new MergeFailure("busy", r.kind === "dirty" ? r.why : `${this.q.target} moved meanwhile: try again`);
-        } finally {
-          this.landing = false;
-        }
-        this.q.landed.push(commit);
-        this.q.knownTarget = commit;
-        this.checksCache = null;
+        await this.landProjectFile(head, commit, "setup");
         // The setup commit isn't pushed on its own: it goes out with the next landing. The view says so meanwhile,
         // from the sha origin had (its remote-tracking ref), unless a push is already held for its own reason.
         if (await this.hasRemote()) {
@@ -6139,6 +6155,11 @@ export class ProjectQueue {
         await this.markLanded(e, run, parents, d.def);
         return;
       }
+      if (r.kind === "checkout-failed") {
+        e.reason = r.why;
+        this.pauseNow("recovery", r.why, run.id);
+        return; // Keep the intent for recovery, including the delivery confirmation.
+      }
       delete this.q.intent;
       if (r.kind === "dirty") {
         e.reason = `tested; waiting to land: ${r.why}`;
@@ -6480,6 +6501,7 @@ export class ProjectQueue {
         this.settingsChanged();
         this.log(`local ${this.q.target} updated to origin's ${r.to.slice(0, 7)}`);
         this.kickSoon();
+        if (r.checkoutFailure) throw new MergeFailure("busy", r.checkoutFailure);
         return { kind: "updated" as const, head: r.to };
       } finally {
         this.landing = false;
@@ -7038,6 +7060,11 @@ export class ProjectQueue {
       this.liftHold();
       did.push("lifted the merge thread's hold");
     }
+    if (!await this.recoverLanding(did)) return did;
+    return this.recoverRuns(did);
+  }
+
+  private async recoverLanding(did: string[]): Promise<boolean> {
     const head = await this.targetHead();
     const intent = this.q.intent;
     if (intent) {
@@ -7045,15 +7072,19 @@ export class ProjectQueue {
       const run = this.store.readRun(intent.run);
       if (head === intent.to && e && run) {
         if (run.base !== intent.from || (run.tip && run.tip !== intent.to) || !await recoverCheckout(this.git, this.root, this.q.target, intent.from, intent.to)) {
-          const why = `The target moved while Sova was stopped, but the tested tip or checkout could not be verified. Check ${this.q.target} before resuming.`;
+          const why = `The target moved, but the tested tip or checkout could not be verified. Check ${this.q.target} before resuming.`;
           this.pauseNow("recovery", why, run.id);
-          return [...did, why];
+          did.push(why);
+          return false;
         }
         run.tip = intent.to;
         const parents = await firstParents(this.git, this.root, intent.from, intent.to);
         const d = await this.declared();
         await this.markLanded(e, run, parents, d.def);
-        if (this.q.intent) return [...did, `could not confirm ${e.branch}'s official version`];
+        if (this.q.intent) {
+          did.push(`could not confirm ${e.branch}'s official version`);
+          return false;
+        }
         did.push(`finished the landing of ${e.branch} at ${intent.to.slice(0, 7)} (Sova stopped after the target moved)`);
       } else {
         delete this.q.intent;
@@ -7069,6 +7100,10 @@ export class ProjectQueue {
         this.save();
       }
     }
+    return true;
+  }
+
+  private async recoverRuns(did: string[]): Promise<string[]> {
     for (const e of this.q.entries) {
       if (e.state !== "checking") continue;
       if (this.q.paused?.kind === "main-checkout-dirty" && this.q.paused.run === e.run) continue;

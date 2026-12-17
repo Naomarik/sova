@@ -2,7 +2,7 @@ import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { MergeRun } from "../../shared/merge-queue";
-import { locate, proofDir, readIndex } from "../spec-proof";
+import { locate, proofDir, readEntry, readIndex } from "../spec-proof";
 import { activateSpec, checkSpec } from "../spec-readiness";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -35,6 +35,48 @@ test("Every approval option waits without a receipt, leaving committed drafts, t
       assert.equal(k.run.inputs.length, 0);
     } finally { await k.done(); }
   }
+});
+
+test("The fix timer leaves a Spec hold idle, then checks the approval afresh before requeueing it", async () => {
+  const starts: boolean[] = [];
+  const k = makeKit({ deps: { specGate: async (work, start) => {
+    starts.push(start);
+    return checkSpec(work); // same verifier, no paid reviewer
+  } } });
+  try {
+    const branch = "waiting";
+    const b = k.repo.branch(branch, { "a.txt": "approved" });
+    writeFileSync(join(k.repo.root, ".git/info/exclude"), ".sova/spec/drafts/\n");
+    const dir = join(b.path, ".sova/spec/drafts");
+    const lock = () => {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, ".lock"), "active");
+    };
+    lock();
+    const q = await k.q();
+    await q.pause("inspect the line before scheduling");
+    const { entry } = await q.add({ branch, by: "land-button", withoutSpecs: true });
+    assert.equal(entry.state, "with-chat");
+    const head = readIndex().head;
+    await q.recheckNow();
+    await q.recheckNow();
+    assert.deepEqual(starts, [true], "unchanged holds don't capture again");
+    assert.equal(readIndex().head, head, "no new journal entries while waiting");
+    const work = deliveryWork(k.repo.root, k.repo.target, entry, k.repo.head());
+    for (const stale of [true, false]) {
+      rmSync(dir, { recursive: true });
+      if (stale) {
+        const proof = await checkSpec(work);
+        assert.ok(proof.ready, proof.reason);
+        lock();
+      } // second repair: no explicit recheck or new proof event
+      await q.recheckNow();
+      assert.equal(q.entry(entry.id)?.state, stale ? "with-chat" : "queued");
+    }
+    assert.deepEqual(starts, [true, false, false], "a timer may verify, never start review");
+    assert.equal(q.entry(entry.id)?.approval.at, entry.approval.at);
+    assert.equal(q.entry(entry.id)?.commit, b.head);
+  } finally { await k.done(); }
 });
 
 test("Production ingress: malformed committed draft stays intact when both optional steps are skipped", async () => {
@@ -118,6 +160,11 @@ test("Queue confirmation retires the included session only, never an unfinished 
       const work = deliveryWork(r.root, r.target, e, base, run.tip);
       const proof = await checkSpec(work);
       assert.ok(proof.ready && proof.epoch, proof.reason);
+      type Event = { previous?: string; event: string; detail: { snapshot: string; source: string } };
+      let event = readEntry<Event>(readIndex().head!);
+      while (event.event !== "snapshot" && event.previous) event = readEntry<Event>(event.previous);
+      assert.equal(event.detail.snapshot, proof.snapshot);
+      assert.match(event.detail.source, /^[a-f0-9]{64}$/, "journal only the source digest, not another inventory");
       await prepareDelivery(realGit, r.root, r.state, e, run, proof);
       const active = () => readIndex().active.filter(m => m.root === root).map(m => m.epoch);
       const before = [saved.epoch, other.epoch, proof.epoch];

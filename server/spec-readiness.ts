@@ -37,7 +37,7 @@ export type SpecRow = {
 export type SpecStatus = {
   required: boolean; ready: boolean; state: 'none'|'requested'|'capturing'|'reviewing'|'blocked'|'ready';
   reason?: string; epoch?: string; generation?: string; snapshot?: string; rows: SpecRow[]; issues: string[];
-  batches: number; completed: number; full?: boolean; needsDecision?: boolean;
+  batches: number; completed: number; needsDecision?: boolean;
   proposals?: string[]; incomplete?: boolean;
 };
 const empty = (): SpecStatus => ({ required: false, ready: true, state: 'none', rows: [], issues: [], batches: 0, completed: 0 });
@@ -267,7 +267,7 @@ async function review(work: SpecWork, marker: Marker, signal: AbortSignal, runne
     const view = await freeze(work, marker, store);
     live();
     const { snapshot } = view;
-    state({ snapshot: snapshot.digest }, 'snapshot', { snapshot, source: view.source, candidate: work.candidate });
+    state({ snapshot: snapshot.digest }, 'snapshot', { snapshot: snapshot.digest, source: view.source?.digest, candidate: marker.candidate });
     const { scope, decisions, generation, premises, epoch } = await scopeFor(work, marker, store, view);
     const premise = (id: string) => premises.find(p => p.id === id)!.premise;
     const confirm = async () => {
@@ -304,7 +304,7 @@ async function review(work: SpecWork, marker: Marker, signal: AbortSignal, runne
         }, current.proofs);
         delete marker.paused;
         marker.receipt = receipt;
-        if (!marker.delivery) trackSpecHint(marker.root, marker.epoch);
+        if (!marker.delivery) trackSpecHint(marker.root, marker.epoch, Object.keys(snapshot.files));
         const ready = state({ rows: current.rows, state: 'ready', ready: true, reason: undefined }, 'ready', receipt);
         if (runner === runReview && work.sessionId && !marker.delivery) {
           try { void scheduleAdvisory({ work, marker, scope, runner, control, snapshot, store })?.catch(error => console.warn('[spec] Additional checks unavailable:', message(error))); }

@@ -206,6 +206,20 @@ test('No Git: a skipped file cannot pass as absent for an old or a new mapping',
   await assert.rejects(captureSnapshot({...f,baseline:skipped}),/Unsafe.*src/);
 });
 
+test('Private folders stop traversal at their name even inside an explicit no-Git project', async t => {
+  const f = setup(t);
+  const dirs = ['.claude', '.codex', '.local', '.pi', '.ssh'];
+  for (const dir of dirs) f.write(`${dir}/agent/private`, 'not for review');
+  f.write('.claude.json', 'not for review');
+  f.write('project', 'public');
+  const baseline = await captureBaseline(f);
+  assert.deepEqual(baseline.skipped, [...dirs, '.claude.json'].sort());
+  assert.deepEqual(Object.keys(baseline.files), ['project']);
+  await assert.rejects(captureBaseline({ ...f, root: join(f.root, '.pi/agent') }), /Unsafe/);
+  f.write('.sova/spec/claims/a.json', JSON.stringify({ a: { code: ['.claude/rules'] } }));
+  await assert.rejects(captureSnapshot({ ...f, baseline }), /Unsafe.*\.claude/);
+});
+
 test('Private files and links are listed but never copied; mappings cannot rely on skipped inputs', async t => {
   const f = setup(t);
   f.git('init','-q','-b','main');

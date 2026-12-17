@@ -418,10 +418,10 @@ test("queueServes: a terminal chat merges plainly; a chat Sova started and missi
 	}
 });
 
-/** Runs `fn` as a chat Sova started with state root `root` (undefined: a chat Sova didn't start), restoring the env after. */
 // These fake hosted chats exercise queue policy in repositories without Spec.
 const specGate = async () => "untracked" as const;
 
+/** Runs `fn` as a chat Sova started with state root `root` (undefined: a chat Sova didn't start), restoring the env after. */
 async function asChat<T>(root: string | undefined, fn: () => Promise<T>): Promise<T> {
 	const was = process.env.SOVA_CHAT_STATE_ROOT;
 	if (root === undefined) delete process.env.SOVA_CHAT_STATE_ROOT;

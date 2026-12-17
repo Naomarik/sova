@@ -31,12 +31,13 @@ function fixture(count: number) {
   return { root, sessionId: randomUUID(), late: true };
 }
 type Work = ReturnType<typeof fixture>;
-async function prepare(work: Work, required: string[] = [], baseline?: Baseline) {
+async function prepare(work: Work, required: string[] = [], baseline?: Baseline, targetDeletes: string[] = []) {
   await activateSpec(work);
   const marker = locate(work).marker!;
   const store = join(scratch, randomUUID());
   mkdirSync(store);
   const snapshot = await captureSnapshot({ root: work.root, store, baseline });
+  for (const path of targetDeletes) snapshot.deltas.push({ kind: 'target-change', path, before: snapshot.old[path]!, after: null });
   const scope = { ids: advisory({ store, snapshot, ids: required }), drafts: [], blockers: [] };
   const control = { signal: new AbortController().signal, remaining: 2, bytes: 30000, assignments: 10 };
   return (runner: typeof runReview) => scheduleAdvisory({ work, marker, store, snapshot, scope, control, runner });
@@ -69,16 +70,17 @@ test('even without a baseline: ten additional IDs for the session, not ten more 
   assert.ok(later.every(id => !selected.includes(id)));
 });
 
-test('a mapped implementation edited since activation takes precedence over unrelated unchecked promises', async () => {
+test('local edits take precedence over unchecked promises, but target-only changes do not', async () => {
   const work = fixture(14);
   const store = join(scratch, randomUUID());
   mkdirSync(store);
   const baseline = await captureBaseline({ root: work.root, store });
   writeFileSync(join(work.root, 'src/f13'), 'return 3;\n');
   const seen: string[] = [];
-  await (await prepare(work, [], baseline))(reviewer(seen));
+  await (await prepare(work, [], baseline, ['src/f12', 'src/f13']))(reviewer(seen));
   assert.equal(seen.length, 10);
   assert.ok(seen.includes(id(13)));
+  assert.ok(!seen.includes(id(12)));
 });
 
 test('other sessions skip in-flight checks, reuse exact results and recheck only changed implementation', async () => {

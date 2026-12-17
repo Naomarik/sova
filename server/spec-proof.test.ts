@@ -56,8 +56,9 @@ test('an external edit invalidates a checked snapshot hint without starting anot
   const file = join(root, 'src', 'main');
   mkdirSync(join(root, 'src'), { recursive: true });
   writeFileSync(file, 'before');
-  trackSpecHint(root);
+  trackSpecHint(root, root, ['src/main']);
   try {
+    assert.ok(visibleSpecHint(root));
     writeFileSync(file, 'change');
     for (let n = 0; n < 100 && visibleSpecHint(root); n++) await new Promise(resolve => setTimeout(resolve, 10));
     assert.equal(visibleSpecHint(root), false);

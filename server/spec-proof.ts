@@ -3,7 +3,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, readdirSync, statSync, watch, type FSWatcher } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { digest } from '../pi-config/extensions/spec/core/readiness-receipt.mjs';
-import type { Baseline, Inventory } from '../pi-config/extensions/spec/core/capture.mjs';
+import { reviewRootAllowed, type Baseline, type Inventory } from '../pi-config/extensions/spec/core/capture.mjs';
 import type { ReviewResult } from './spec-independent-review';
 import type { SpecStatus, SpecWork } from './spec-readiness';
 import { readStore, writeJsonStore } from './state-file';
@@ -157,7 +157,7 @@ function sameScope(marker: Marker, sessionId?: string, delivery = false) {
 function reconcileLegacy(index: Index, head: string) {
   const pending = new Map<string, { marker: Marker; checkout: string; project: string; born: bigint }>();
   for (const marker of index.active) {
-    if (!/^\d+:\d+$/.test(marker.checkout)) continue;
+    if (!/^\d+:\d+$/.test(marker.checkout) || !reviewRootAllowed(marker.root)) continue;
     try {
       const dir = identity(marker.root);
       if (dir.legacy !== marker.checkout || canonical(marker.root) !== marker.root) continue;
@@ -217,8 +217,11 @@ export function statusMarker(work: SpecWork) {
 }
 
 function lookup(work: SpecWork, optional: boolean) {
-  const active = readIndex().active;
   const root = canonical(work.root);
+  if (!reviewRootAllowed(work.root) || (root !== work.root && !reviewRootAllowed(root))) {
+    throw new Error('Spec needs a project folder. Choose one outside private folders, not the home folder or its parents.');
+  }
+  const active = readIndex().active;
   const { project, current } = repository(root, work.project);
   const branch = work.branch ?? current;
   const unrelated = (checkout?: string) => optional && !active.some(item =>
@@ -256,22 +259,33 @@ function lookup(work: SpecWork, optional: boolean) {
 }
 // A watcher is a display hint, never evidence. It has no persistence or write path.
 // A restart, missing watch or error leaves only the historical checked snapshot.
-const visible = new Map<string, FSWatcher>();
-export function expireSpecHint(root: string) {
-  const previous = visible.get(root);
-  visible.delete(root);
-  previous?.close();
+const visible = new Map<string, FSWatcher[]>();
+export function expireSpecHint(key: string) {
+  const previous = visible.get(key);
+  visible.delete(key);
+  for (const watcher of previous ?? []) watcher.close();
 }
-export function trackSpecHint(root: string, key = root) {
+export function trackSpecHint(root: string, key: string, files: string[]) {
   expireSpecHint(key);
+  // Recursive watch enumerates skipped private directories too. Only install
+  // watches on ancestors of captured files, never through a replaced link.
+  const dirs = new Set([root]);
+  for (const file of files) {
+    for (let dir = dirname(join(root, file)); !dirs.has(dir); dir = dirname(dir)) dirs.add(dir);
+  }
+  const watchers: FSWatcher[] = [];
+  visible.set(key, watchers);
+  const expire = () => { if (visible.get(key) === watchers) expireSpecHint(key); };
   try {
-    const watcher = watch(root, { persistent: false, recursive: true });
-    visible.set(key, watcher);
-    const expire = () => { if (visible.get(key) === watcher) expireSpecHint(key); };
-    watcher.once('change', expire);
-    watcher.once('error', expire);
-    watcher.once('close', () => { if (visible.get(key) === watcher) visible.delete(key); });
-  } catch { /* read only as an earlier snapshot */ }
+    for (const dir of dirs) {
+      if (realpathSync(dir) !== dir) return expire();
+      const watcher = watch(dir, { persistent: false });
+      watchers.push(watcher);
+      watcher.once('change', expire);
+      watcher.once('error', expire);
+      watcher.once('close', expire);
+    }
+  } catch { expire(); }
 }
 export const visibleSpecHint = (root: string) => visible.has(root);
 

@@ -32,7 +32,7 @@ for (const layout of [1, 2]) test(`layout ${layout}: only direct edits, with sel
   const path = join(root, '.sova/spec/claims/a/p.md');
   writeFileSync(path, '# §a/p\n\nChanged outside a draft.\n');
   const first = await snapshot();
-  const compare = s => account({ store, snapshot: { ...s, old: before.files }, named: ['§a/r'], added: { '§a/r': ['p'] } });
+  const compare = s => account({ store, snapshot: { ...s, old: before.files } });
   const scope = await compare(first);
   assert.deepEqual(scope.ids.map(i => i.id), ['§a/p']);
   assert.ok(scope.blockers.some(issue => issue.includes('§a/p') && issue.includes('verification note')));

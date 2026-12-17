@@ -2,6 +2,7 @@
 // temporary store (including cleanup on crash). A baseline holds hashes only.
 import { createHash } from 'node:crypto';
 import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { setImmediate as yieldToHost } from 'node:timers/promises';
 import { blobs, commit, common, currentBranch, inGit, list } from './capture-git.mjs';
@@ -16,7 +17,16 @@ const below = (path, parent) => path === parent || path.startsWith(`${parent}/`)
 const busy = () => new Error('The project changed during capture. Wait for writes to finish and retry.');
 const unsafe = path => new Error(`Unsafe review input: ${path}. Use readable regular files, without links or credentials.`);
 const secrets = /^(?:\.env(?:\..*)?|\.envrc|auth\.json|credentials(?:\.json)?|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.htpasswd|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|secrets?(?:(?:[.-][a-z0-9_-]+)*\.(?:json|ya?ml|toml|ini|conf|cfg|env|txt|properties|xml|enc|age|asc))?|.*\.(?:pem|key|p12|pfx|jks|keystore|kdbx|gpg))$/i;
-const privatePath = path => path.split('/').some(x => secrets.test(x) || /^\.(ssh|gnupg|aws|azure|kube|docker)$/i.test(x));
+const privatePath = path => path.split('/').some(x => secrets.test(x) || /^\.(ssh|gnupg|aws|azure|kube|docker|pi|claude|claude\.json|codex|local)$/i.test(x));
+
+// A chat folder can be the user's home. Even explicit activation is not
+// authorization to inventory that tree, its ancestors or credential stores.
+export function reviewRootAllowed(path) {
+  if (!isAbsolute(path)) return false;
+  const root = resolve(path), home = resolve(homedir());
+  if (dirname(root) === root || privatePath(root) || below(home,root)) return false;
+  try { return !below(realpathSync(home),root); } catch { return false; }
+}
 function checkPath(path) {
   const parts = path.split('/');
   if (/[\\\x00-\x1f\x7f]/.test(path) || parts.some(x => !x || x === '.' || x === '..' || /^\.(git|hg|svn)$/i.test(x))) throw unsafe(path);
@@ -224,6 +234,7 @@ async function capture({root,store,baseline:b,target,candidate:c}, starting) {
   root = directory(root);
   if (b && (b.root !== root || b.digest !== baselineDigest(b))) throw new Error('The starting inventory is damaged or belongs to another checkout. Recover it before review.');
   const repo = c?.root ? directory(c.root) : root;
+  if (!reviewRootAllowed(root) || (repo !== root && !reviewRootAllowed(repo))) throw unsafe('project folder');
   if (!starting) {
     if (!isAbsolute(store) || below(resolve(store),root) || below(resolve(store),repo)) throw unsafe('private review storage');
     mkdirSync(store,{recursive:true,mode:0o700});

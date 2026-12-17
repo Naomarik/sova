@@ -1,8 +1,14 @@
 // Host only. Chat processes ask the host rather than keeping a second journal.
+import { existsSync } from "node:fs";
+import { real } from "./mcp/folder";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import type { WorkerSpec } from "../shared/chat-runtime";
+import { reviewRootAllowed } from "../pi-config/extensions/spec/core/capture.mjs";
 import { parseMinorFlag } from "../pi-config/extensions/mode/minor.ts";
 import { activeTrees } from "../pi-config/extensions/worktrees/state.ts";
-import { WORKTREES } from "./harness/state-kinds";
+import { MODE, WORKTREES } from "./harness/state-kinds";
+import { inProjectHere, skillDescentAllowed } from "./skill-descent";
 import { stateView } from "./harness/state-view";
 import { branchOf, readPi } from "./harness/pi/reader";
 import { chatModeOf } from "./mode-state";
@@ -13,6 +19,16 @@ import { targetOfCwd } from "./targets";
 // The worker host supplies this identity before the first tool runs (including
 // on resume). Never accept an owner supplied in a model's tool arguments.
 const supervisors = new Map<string, string>();
+
+// A new default isn't a request to inventory every ordinary folder an old
+// chat used. A session pin, unlike the default, also covers a new plain project.
+export async function sessionSpecEnabled(cwd: string, state: ReturnType<typeof stateView>, tracked = false) {
+  if (!chatModeOf(state).minorModes.includes("spec")) return false;
+  if (state.latest(MODE) || tracked) return true;
+  if (!reviewRootAllowed(cwd) || !reviewRootAllowed(real(cwd))) return false;
+  return existsSync(join(cwd, ".sova/spec")) || existsSync(join(cwd, ".sova/project.json")) ||
+    skillDescentAllowed(cwd, { home: homedir(), inProject: await inProjectHere(cwd) });
+}
 
 async function activate(work: SpecWork, explicit = false) {
   const status = await (await import("./spec-readiness")).activateSpec(work);
@@ -35,11 +51,13 @@ export async function openSpecWork(path: string, worker?: WorkerSpec, activating
   const file = await readPi(path);
   const branch = branchOf(file.entries);
   const state = stateView(branch);
-  if (!activating && !chatModeOf(state).minorModes.includes("spec")) return;
   const cwd = file.header?.cwd;
   if (!cwd || targetOfCwd(cwd)) return;
+  const trees = activeTrees(state.latest(WORKTREES)?.data);
+  if (!activating && !await sessionSpecEnabled(cwd, state, !!trees.length)) return;
   const late = branch.some(h => h.kind === "user");
-  const roots = new Set([cwd, ...activeTrees(state.latest(WORKTREES)?.data).map(t => t.path)]);
+  const includeCwd = activating || !trees.length || await sessionSpecEnabled(cwd, state);
+  const roots = new Set([...(includeCwd ? [cwd] : []), ...trees.map(t => t.path)]);
   for (const root of roots) await activate({ root, sessionId: file.header?.id, late }, activating);
 }
 

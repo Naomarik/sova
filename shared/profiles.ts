@@ -352,6 +352,12 @@ export interface ProfileEntryData {
   by?: "overseer" | "start";
   /** With a profile: what the session had before its first profile pick, which picking My settings puts back. */
   mine?: ProfileMine;
+  /** With a `custom` profile: the one the chat was on before its first board edit, whole as its entry held it (null: none
+   *  of its own), which the board returns to once it changes nothing any more. Absent on an older build's entry. */
+  base?: SnapshotProfile | null;
+  /** How the person last switched Workers & teams on the board (nextBoard), also back on the profile's own board; absent:
+   *  they never did. A card pick writes an entry without it. */
+  workers?: WorkersSwitch;
 }
 
 /** What a session had by hand before its first profile pick (§chat.profiles/applying): its mode and
@@ -441,9 +447,36 @@ export function normalizeCaps(remove: readonly string[], grant: readonly string[
   return { remove: REMOVABLE.filter((x) => r.has(x)), grant: GRANTABLE.filter((x) => g.has(x)) };
 }
 
+/** Any of the five tools that take Workers & teams with them (all but MCP Servers) is off. */
+const takesWorkersOff = (remove: readonly string[]): boolean => remove.some((r) => r !== "workers" && takesWorkers(r as Removable));
+
+/** How the person last switched Workers & teams on the Custom… board. */
+export type WorkersSwitch = "on" | "off";
+
+/**
+ * The Custom… board after one switch moved: the one rule for Workers & teams, for the page that shows it and the server
+ * that writes it. They are off while any of the five tools is off, which is never a choice; with all five on they are as
+ * the person last switched them in this chat (`workers`), else as `profile`, the one the chat was on before its first
+ * edit, has them: off only where it has all five on and them off. Their switch is locked while one of the five is off,
+ * so a board with none off before and after that moved them is the person's own switch.
+ */
+export function nextBoard(
+  was: { remove: readonly string[]; workers?: WorkersSwitch },
+  asked: { remove: readonly string[]; grant: readonly string[] },
+  profile: { remove: readonly string[] } | null | undefined,
+): { remove: Removable[]; grant: Grantable[]; workers?: WorkersSwitch } {
+  const free = !takesWorkersOff(was.remove) && !takesWorkersOff(asked.remove);
+  const off = asked.remove.includes("workers");
+  const workers = free && off !== was.remove.includes("workers") ? (off ? "off" : "on") : was.workers;
+  const own = profile && !takesWorkersOff(profile.remove) && profile.remove.includes("workers") ? "off" : "on";
+  const rest = asked.remove.filter((r) => r !== "workers");
+  // (With one of the five off, normalizeCaps takes them off whatever this says.)
+  return { ...normalizeCaps([...rest, ...((free ? off : (workers ?? own) === "off") ? ["workers"] : [])], asked.grant), ...(workers ? { workers } : {}) };
+}
+
 /** Why a toggle on the board can't change now, or null. */
 export function lockedReason(cap: Removable | Grantable, remove: readonly Removable[]): string | null {
-  if (cap === "workers" && remove.some((r) => r !== "workers" && takesWorkers(r))) return "Workers would get every tool back, so removing anything removes them too.";
+  if (cap === "workers" && takesWorkersOff(remove)) return "Workers would get every tool back, so removing anything removes them too.";
   return null;
 }
 
@@ -603,7 +636,7 @@ export function profileSentence(p: Pick<Profile, "label" | "remove" | "grant">, 
         : "reads sessions in its project"
       : "";
   // Workers go unsaid only where another removal took them: MCP Servers doesn't, so they were switched off by hand.
-  const took = p.remove.some((r) => r !== "workers" && takesWorkers(r));
+  const took = takesWorkersOff(p.remove);
   const off = p.remove.filter((r) => r !== "workers" || !took).map((r) => CAPABILITY_LABEL[r]);
   const tools = kept !== undefined && total !== undefined ? `keeps ${kept} of ${total} tools` : "";
   const withOff = off.length ? ` with ${off.join(", ")} off` : "";

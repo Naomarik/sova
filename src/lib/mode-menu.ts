@@ -23,6 +23,9 @@ export interface ShownMode {
     follows it), and new sessions start from the default profile. */
 export const FOOT_NOTE = "A switch here is this chat's own. New chats start from the default profile.";
 
+/** Its half that holds whatever new chats start from: all there is to say while that isn't known. */
+export const SWITCH_NOTE = "A switch here is this chat's own.";
+
 /** The foot's sentence in Create: no default holds it, so the button saves the chat's last other
     mode, and says which. */
 export const CREATE_FOOT_NOTE = "Create is chosen in each chat, so no profile starts in it.";
@@ -53,6 +56,25 @@ export interface FootFacts {
   saved: string | null;
   /** This chat is a scratch session: the foot says what scratch sessions start without, and nothing else. */
   scratch?: boolean;
+  /** The built-in profile a press here just reset, until the next switch; else null. */
+  reset?: string | null;
+  /** What this chat has on that no profile holds. */
+  perChat?: PerChatOn;
+}
+
+/** The modes only a chat turns on: memory, this project's own modes, and yours. */
+export interface PerChatOn {
+  memory: boolean;
+  project: boolean;
+  yours: boolean;
+}
+
+/** Why there is no Update {name} when only these are on, or null when none is. */
+export function perChatLine(on: PerChatOn): string | null {
+  const parts = [...(on.memory ? ["memory"] : []), ...(on.project ? ["project modes"] : []), ...(on.yours ? ["your modes"] : [])];
+  if (!parts.length) return null;
+  const list = parts.length === 3 ? `${parts[0]}, ${parts[1]}, and ${parts[2]}` : parts.join(" and ");
+  return `${list[0]!.toUpperCase()}${list.slice(1)} ${list === "memory" ? "is" : "are"} chosen in each chat.`;
 }
 
 const startsLine = (n: { mode: string; minorModes: readonly string[] }) => [n.mode, ...n.minorModes].join(" · ");
@@ -63,21 +85,33 @@ const startsLine = (n: { mode: string; minorModes: readonly string[] }) => [n.mo
  * chats still start from {default}." when this chat's profile isn't the default). In Create: what Update {name} would
  * save. Then the first that applies: this chat's profile isn't the default (it names the default and where it is
  * chosen); this chat differs (what new chats start with now); else the general sentence, naming the default. A scratch
- * session's foot is its own sentence before all of these.
+ * session's foot is its own sentence before all of these. After Reset to Defaults: what new chats start in now, which
+ * wins over the offer to update (this chat keeps its modes, so it differs again). With nothing to save but memory or a
+ * project's modes on: why there is no button. With no default profile (`newChats.name` ""), no line names one: each
+ * says the modes new chats start in. With what they start in not known, nothing is said of it, but where there is a default.
  */
 export function footNote(m: ShownMode | null, profile: string | null = null, f?: FootFacts): string {
-  if (f?.scratch) return SCRATCH_FOOT_NOTE;
+  if (f?.scratch) return f.reset ? `${f.reset} reset. ${SCRATCH_FOOT_NOTE}` : SCRATCH_FOOT_NOTE;
   const n = f?.newChats ?? null;
-  const name = n?.name.trim() ? n.name : "the default profile";
-  if (f?.saved && n) return f.onDefault === false ? `Saved to ${f.saved}. New chats still start from ${name}.` : `Saved. New chats start in ${startsLine(n)}.`;
+  const name = n?.name.trim() ?? "";
+  const from = !n ? "" : name ? `New chats start from ${name}.` : `New chats start in ${startsLine(n)}.`;
+  const offDefault = f?.onDefault === false && !!name;
+  const on = f?.modelLine ? `, on ${f.modelLine}` : "";
+  if (f?.reset) {
+    if (!n) return f.onDefault === null ? `${f.reset} reset.` : `${f.reset} reset. New chats start from the default profile.`;
+    return offDefault ? `${f.reset} reset. New chats still start from ${name}.` : `${f.reset} reset. New chats start in ${startsLine(n)}${on}.`;
+  }
+  if (f?.saved && n) return offDefault ? `Saved to ${f.saved}. New chats still start from ${name}.` : `Saved. New chats start in ${startsLine(n)}.`;
   if (m?.mode === "create") {
     const s = savableMode(m);
     return profile ? `${CREATE_FOOT_NOTE} Update ${profile} saves ${[s.mode, ...s.minorModes].join(" · ")}.` : CREATE_FOOT_NOTE;
   }
-  if (!n) return FOOT_NOTE;
-  if (f?.onDefault === false && n.name.trim()) return `New chats start from ${n.name}. ${CHOOSE_DEFAULT_NOTE}`;
-  if (f?.differs) return `New chats start in ${startsLine(n)}${f.modelLine ? `, on ${f.modelLine}` : ""}.`;
-  return `A switch here is this chat's own. New chats start from ${name}.`;
+  if (!n) return (f?.onDefault ?? null) === null ? SWITCH_NOTE : FOOT_NOTE;
+  const perChat = f?.perChat && !f.differs ? perChatLine(f.perChat) : null;
+  if (perChat) return `${perChat} ${from}`;
+  if (offDefault) return `${from} ${CHOOSE_DEFAULT_NOTE}`;
+  if (f?.differs) return `New chats start in ${startsLine(n)}${on}.`;
+  return `${SWITCH_NOTE} ${from}`;
 }
 
 /** The major modes a chat's menu offers, from the global list: those a default can hold, then those

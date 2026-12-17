@@ -395,6 +395,10 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
       SOVA_UPDATES_CHECK: "off",
       SOVA_GIT_MAINTENANCE: "off",
       SOVA_AGENT_CPU: "off",
+      // Its agent dir is always a fresh one: new chats start in normal, not in a new user's modes. A test of those
+      // passes "on" in `env` and removes the two subagent profile files writeAgentDir seeds in `prepare`, which mark
+      // an existing user (server/first-start.ts).
+      SOVA_NEW_USER_MODES: "off",
       // Its own test data (server/worktree-retire-gate.ts): what `sova_archive` may remove worktrees from.
       SOVA_TEST_DATA: scratch,
       // Its chats' shared folders (pi-config/extensions/sandbox/shared-folder.ts): in the scratch root, never the

@@ -379,7 +379,7 @@ function startServer(variant, runId) {
     cwd: SERVER_ROOT,
     // SOVA_AGENT_CPU=off: a server from a tree with server/agent-cpu.ts would otherwise set CPUWeight
     // (and a ceiling) on the machine's real sova.slice at start; an experiment never changes it.
-    env: { ...process.env, PORT: String(PORT), PI_CODING_AGENT_DIR: AGENT, SOVA_PRICES_FETCH: "off", SOVA_AGENT_CPU: "off", ...hermetic },
+    env: { ...process.env, PORT: String(PORT), PI_CODING_AGENT_DIR: AGENT, SOVA_PRICES_FETCH: "off", SOVA_AGENT_CPU: "off", SOVA_NEW_USER_MODES: "off", ...hermetic },
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
   });

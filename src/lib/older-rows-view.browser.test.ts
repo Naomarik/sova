@@ -131,6 +131,34 @@ test("a hello after a row the list doesn't hold leaves the list alone and reads 
   v.dispose();
 });
 
+test("a list that reached the top and was never sent a row in between: the next hello counts one more, and the file's rows fill it", async () => {
+  // An entry written while the chat was open and never pushed (a held-back thinking entry before a mode switch) is
+  // missing in the middle, where no read of the rows above the list would find it: the list must be whole again.
+  for (const missing of [["u2"], ["a1:0", "u2"]]) {
+    const asked = serve({ items: branch, older: 0, olderSummary: summarize([]) });
+    const v = fresh();
+    v.rows.paint(fileRows(1));
+    v.rows.hello({ items: branch.slice(1).filter((it) => !missing.includes(it.id)), older: 1, olderSummary: summarize(branch.slice(0, 1)), after: "u1" });
+    assert.equal(v.rows.whole(), true);
+    const summary = { inputs: ["u1"], messages: 0, replies: false };
+    v.rows.hello({ items: [], older: 4, olderSummary: summary, after: "a2:0" });
+    assert.equal(v.rows.whole(), true, "nothing on screen goes while the file is read");
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(asked.length, 1);
+    assert.deepEqual([v.items()!.map((it) => it.id), v.rows.whole()], [["u1", "a1:0", "u2", "a2:0"], true], `missing ${missing.join()}`);
+    v.dispose();
+  }
+});
+
+test("rows really above the list, as the last hello said, are no gap: nothing is read", () => {
+  const asked = serve({ items: branch, older: 0, olderSummary: summarize([]) });
+  const v = fresh();
+  v.rows.hello({ items: branch.slice(2), older: 2, olderSummary: summarize(branch.slice(0, 2)) });
+  v.rows.hello({ items: [], older: 4, olderSummary: summarize(branch), after: "a2:0" });
+  assert.deepEqual([asked.length, v.rows.older()!.left], [0, 2]);
+  v.dispose();
+});
+
 // §chat.timeline/jumping: a load asked before any hello (rows kept in the tab, the chat still
 // starting or failing to) never waits on the chat.
 function keptView() {

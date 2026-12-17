@@ -38,8 +38,13 @@ type ExecOptions = { timeout: number; maxBuffer: number };
 export type KeychainExec = (file: string, args: string[], options: ExecOptions) => Promise<string>;
 /** A failed `security` run: its exit status and whether it timed out, never its output. */
 export class KeychainExecError extends Error {
-	constructor(readonly exitCode?: number, readonly timedOut = false) {
+	readonly exitCode: number | undefined;
+	readonly timedOut: boolean;
+	// Ordinary fields, no parameter properties: plain Node loads this file too, stripping types only.
+	constructor(exitCode?: number, timedOut = false) {
 		super("keychain read failed");
+		this.exitCode = exitCode;
+		this.timedOut = timedOut;
 		this.name = "KeychainExecError";
 	}
 }

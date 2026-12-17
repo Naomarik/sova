@@ -932,7 +932,7 @@ export const switchProfile = (path: string, profile: string, host?: string | nul
 /** Update {name}: this chat's model, effort, mode and add-on modes into its profile (the server takes
     the chat's); a built-in profile's first update makes it yours. Answers the fresh listing; refused for Off, a project's file or one that can't be read. */
 export const updateProfileFromChat = (path: string, cwd?: string | null) =>
-  request<ProfilesListing>("/api/profiles/update-from-chat", { method: "POST", body: JSON.stringify({ path, ...(cwd ? { cwd } : {}) }) });
+  request<ProfileWriteAnswer & { warnings?: string[] }>("/api/profiles/update-from-chat", { method: "POST", body: JSON.stringify({ path, ...(cwd ? { cwd } : {}) }) });
 /** Cancel Switch: drop the switch waiting for the reply to end. */
 export const cancelProfileSwitch = (path: string, host?: string | null) =>
   request<{ cancelled: boolean; state: ChatProfileState }>(hostUrl(host, `/api/sessions/profile-switch?path=${encodeURIComponent(path)}`), { method: "DELETE" });
@@ -949,9 +949,9 @@ export const saveMyProfile = (body: ProfileSaveRequest) =>
 /** Delete one of yours; refused for the default, and a library half another profile links stays. */
 export const deleteMyProfile = (key: string, cwd?: string | null) =>
   request<ProfileWriteAnswer>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...(cwd ? { cwd } : {}) }) });
-/** Reset to Built-in: delete the profile of yours taking a built-in one's place (the default too), so the built-in is back. */
+/** Reset to Defaults: delete the profile of yours taking a built-in one's place (the default too), so the built-in is back. */
 export const resetMyProfile = (key: string, cwd?: string | null) =>
-  request<ProfileWriteAnswer>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, reset: true, ...(cwd ? { cwd } : {}) }) });
+  request<ProfileWriteAnswer & { warnings?: string[] }>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, reset: true, ...(cwd ? { cwd } : {}) }) });
 /** A new session in `cwd` with a profile picked; nothing is sent (the chip's Run Again). */
 /** `where`: a folder, or a new scratch session's own (Run Again from a scratch session). */
 export const startProfileSession = (where: { cwd: string } | { scratch: true }, profile: ProfilePickRef) =>

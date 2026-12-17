@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PROFILE_MINOR_MODES, startsFrom, type ChatStarts, type Profile } from "../../shared/profiles";
-import { isEditedBuiltin, namesProfile, menuPick, startsOfRow, updateOffered, editedName, limitLine, limitOffers, newChatLine, pickDoesSomething, pickerNewChatLine, pickerRows, rowDisabledReason, switchedLine, switchRefused, switchWaitingLine, type SwitchRow } from "./profile-switch";
+import { isEditedBuiltin, startsModel, resetAsk, resetOffered, namesProfile, menuPick, startsOfRow, updateOffered, editedName, limitLine, limitOffers, newChatLine, pickDoesSomething, pickerNewChatLine, pickerRows, rowDisabledReason, switchedLine, switchRefused, switchWaitingLine, type SwitchRow } from "./profile-switch";
 
 const row = (key: string, providers: string[], extra: Partial<SwitchRow> = {}): SwitchRow => ({ key, id: key, kind: "pair", group: "yours", name: key.toUpperCase(), providers, setsModel: providers.length > 0, ...extra });
 const OFF = row("off", [], { kind: "off", group: "builtin", name: "Off" });
@@ -67,10 +67,13 @@ test("the new chat line", () => {
 });
 
 test("the picker's new chat line is hidden when there is no default or it couldn't be applied", () => {
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: "sova" }), "New chat in sova. The default is already picked.");
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: null, defaultNotApplied: undefined }), "New chat. The default is already picked.");
-  assert.equal(pickerNewChatLine({ hasDefault: false, project: "sova" }), null);
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: "sova", defaultNotApplied: { profile: "Reviewer", reason: "it is not approved" } }), null);
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: true, project: "sova" }), "New chat in sova. The default is already picked.");
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: true, project: null, defaultNotApplied: undefined }), "New chat. The default is already picked.");
+  assert.equal(pickerNewChatLine({ hasDefault: false, onDefault: false, project: "sova" }), null);
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: "sova", defaultNotApplied: { profile: "Reviewer", reason: "it is not approved" } }), null);
+  // Another card picked, or the default edited: the rest of the line stays.
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: "sova" }), "New chat in sova.");
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: null }), "New chat.");
 });
 
 // Update {name} is offered exactly when pressing it would change what a new chat on the chat's profile starts with
@@ -159,4 +162,30 @@ test("a chat names a profile unless it has none (no account, none of yours) or a
   assert.equal(namesProfile({ id: "off", key: "sova:default", name: "Off" }), false);
   assert.equal(namesProfile({ id: "x", name: "" }), false);
   assert.equal(namesProfile(null), false);
+});
+
+test("Reset to Defaults: offered for every built-in one you changed, whatever the chat is on, and only on this computer", () => {
+  for (const [id, name] of [["claude", "Claude"], ["openai", "OpenAI"], ["deepseek", "DeepSeek"]] as const) {
+    const edited = { group: "yours", replaces: `sova:${id}` };
+    assert.equal(resetOffered(edited, false), true, name);
+    assert.equal(resetOffered(edited, true), false, "a linked computer's profile is reset there");
+    assert.equal(resetOffered({ group: "builtin" }, false), false, `${name} as shipped`);
+  }
+  assert.equal(resetOffered({ group: "yours" }, false), false);
+  assert.equal(resetOffered({ group: "project" }, false), false);
+  assert.equal(resetOffered(undefined, false), false);
+  assert.equal(resetAsk("Claude"), "Claude goes back to what Sova ships now, models and modes included. Your version is deleted.");
+});
+
+test("the model and effort the foot names are what new chats start on, never this chat's own in a gap", () => {
+  const chat = { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" };
+  const starts = { mode: "normal", minorModes: [] as [] };
+  assert.deepEqual(startsModel({ ...starts, model: "openai-codex/gpt-6.2-sol", thinking: "high" }, chat), { model: "openai-codex/gpt-6.2-sol", thinking: "high" });
+  assert.deepEqual(startsModel({ ...starts, model: chat.model, thinking: "high" }, chat), { model: chat.model, thinking: "high" }, "only the effort differs");
+  assert.equal(startsModel({ ...starts, ...chat }, chat), null, "the same: nothing to name");
+  // A default that sets no model or no effort, and none saved for new chats: what isn't known isn't said.
+  assert.deepEqual(startsModel({ ...starts, model: "openai-codex/gpt-6.2-sol" }, chat), { model: "openai-codex/gpt-6.2-sol" });
+  assert.equal(startsModel({ ...starts, thinking: "high" }, chat), null);
+  assert.equal(startsModel(starts, chat), null);
+  assert.equal(startsModel(null, chat), null);
 });

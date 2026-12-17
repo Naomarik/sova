@@ -9,12 +9,14 @@ import {
   REMOVABLE,
   toolRemoved,
   keyOf,
+  nextBoard,
   type Grantable,
   type JoinedProfile,
   type ListedProfile,
   type Profile,
   type ProfilesListing,
   type Removable,
+  type WorkersSwitch,
 } from "../../shared/profiles";
 import type { ChatProfileInfo } from "../../shared/protocol";
 import { compactModel, modelLabel } from "./format";
@@ -104,14 +106,19 @@ function modeParts(p: Pick<Profile, "mode" | "minorModes">): string[] {
 /** A removal that takes Workers & teams with it (shared/profiles normalizeCaps): any tool, but not MCP Servers. */
 const takesWorkersAway = (cap: Removable): boolean => cap !== "workers" && cap !== "mcp";
 
-/** A capability's switch on the board: the list it leaves. Workers went with the last removal that
-    took them (§chat.profiles/enforcement), so they come back with it. MCP Servers takes nothing and
-    brings nothing back: Workers switched off by hand beside it stay off. */
-export function flippedRemove(remove: readonly string[], cap: Removable, on: boolean): string[] {
-  if (!on) return [...remove, cap];
-  const next = remove.filter((r) => r !== cap);
-  const took = cap !== "workers" && cap !== "mcp";
-  return took && !next.some((r) => takesWorkersAway(r as Removable)) ? next.filter((r) => r !== "workers") : next;
+/** The Custom… board after the person flipped `cap`'s switch: nextBoard's rule for Workers & teams, as the server writes
+    it. `profile`: what the chat was on before its first edit. Switching Read other sessions off takes the powers that need it. */
+export function flippedBoard(
+  was: { remove: readonly string[]; grant: readonly string[]; workers?: WorkersSwitch },
+  cap: Removable | Grantable,
+  on: boolean,
+  profile: Parameters<typeof nextBoard>[2],
+): ReturnType<typeof nextBoard> {
+  const isGrant = (GRANTABLE as readonly string[]).includes(cap);
+  const flip = (list: readonly string[], add: boolean) => (add ? [...list, cap] : list.filter((x) => x !== cap));
+  const remove = isGrant ? was.remove : flip(was.remove, !on);
+  const grant = !isGrant ? was.grant : flip(was.grant, on).filter((g) => on || cap !== "sessions.read" || (g !== "sessions.message" && g !== "sessions.all"));
+  return nextBoard(was, { remove, grant }, profile);
 }
 
 /** One row of "What changes vs My settings". */
@@ -243,13 +250,22 @@ export function mySettingsCaptionParts(s: MySettingsState | null | undefined): C
   return parts.length ? { kind: "glyphs", label, parts } : { kind: "words", text: label };
 }
 
+/** What a profile sets for a chat, or a chat is on: any mode, also one no profile holds. */
+interface ProfileSettings {
+  model?: string;
+  thinking?: string;
+  subagents?: string;
+  mode?: string;
+  minorModes?: readonly string[];
+}
+
 /**
  * The picked profile's settings in full words (§chat.profiles/picker), the first line of its
  * details: "Model: Opus 5.5 · Effort: high · Helpers: Claude subs (Opus 5.5, glm-5.3) · Main mode:
  * delegate · Add-on modes: align, spec", what it leaves unset left out; null when it sets none.
  */
 export function profileSettingsLine(
-  p: Pick<Profile, "model" | "thinking" | "subagents" | "mode" | "minorModes">,
+  p: ProfileSettings,
   subagents: readonly { id: string; name: string; footprint: string }[] = [],
 ): string | null {
   const parts: string[] = [];
@@ -262,6 +278,42 @@ export function profileSettingsLine(
   if (p.mode) parts.push(`Main mode: ${p.mode}`);
   if (p.minorModes) parts.push(`Add-on modes: ${p.minorModes.length ? p.minorModes.join(", ") : "none"}`);
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** What the chat runs on now, as its own messages say. */
+export interface ChatDetailsLive {
+  model?: string | null;
+  thinking?: string | null;
+  /** The id of the helpers in effect; absent from an older server. */
+  helpers?: string | null;
+  mode?: string | null;
+  /** Every one on, memory and project modes too. */
+  minorModes?: readonly string[] | null;
+}
+
+/**
+ * The details line of a chat's profile: the parts the profile sets (profileSettingsLine), each as the chat is really on,
+ * changed by hand or not. A Custom edit moves tools only, so its line is that of the profile it was made from (`base`);
+ * one made with no profile picked has none, as before it. What isn't known is left out, never filled from the profile.
+ */
+export function chatDetailsLine(
+  p: ProfileSettings & { custom?: boolean },
+  base: ProfileSettings | null | undefined,
+  live: ChatDetailsLive,
+  subagents: readonly { id: string; name: string; footprint: string }[] = [],
+): string | null {
+  const sets = p.custom ? base : p;
+  if (!sets) return null;
+  return profileSettingsLine(
+    {
+      ...(sets.model && live.model ? { model: live.model } : {}),
+      ...(sets.thinking && live.thinking ? { thinking: live.thinking } : {}),
+      ...(sets.subagents && live.helpers ? { subagents: live.helpers } : {}),
+      ...(sets.mode && live.mode ? { mode: live.mode } : {}),
+      ...(sets.minorModes && live.minorModes ? { minorModes: live.minorModes } : {}),
+    },
+    subagents,
+  );
 }
 
 /** Why a card can't be picked on this host now (the listing's sentence), or null. */
@@ -335,7 +387,8 @@ export function inEffectCard(
   if (picked) {
     if (picked.custom) return null;
     const k = keyOf(picked);
-    return all.find((p) => p.key === k || p.joined?.key === k) ?? null;
+    // A built-in one it picked that you have changed since: your version's card, in its place.
+    return all.find((p) => p.key === k || p.joined?.key === k) ?? all.find((p) => p.joined?.replaces === k) ?? null;
   }
   if (!chat || chat.id === "off" || chat.key === "sova:default") return null;
   const byKey = chat.key ? all.find((p) => p.key === chat.key || p.joined?.key === chat.key || p.joined?.replaces === chat.key) : undefined;
@@ -344,6 +397,22 @@ export function inEffectCard(
   const lib = chat.libraryId;
   const byLib = lib ? (all.find((p) => p.joined?.kind === "library" && p.joined.libraryId === lib) ?? all.find((p) => p.joined?.libraryId === lib)) : undefined;
   return byLib ?? all.find((p) => p.joined?.id === chat.id) ?? null;
+}
+
+/**
+ * The card the Custom… board started from: before an edit the card in effect; after one, the card of the profile the
+ * server says it was made from (`base`; null: the one the chat's helpers name), else null where it has no card here
+ * any more. Only an edit an older server made (`base` undefined) is found by its name.
+ */
+export function boardOrigin(
+  g: ReturnType<typeof pickerProfiles>,
+  current: ({ label: string } & NonNullable<Parameters<typeof inEffectCard>[1]>) | null | undefined,
+  base: Parameters<typeof inEffectCard>[1] | null,
+  chat: Parameters<typeof inEffectCard>[2],
+): JoinedCard | null {
+  if (!current?.custom) return inEffectCard(g, current, chat);
+  if (base === undefined) return pickerCards(g).find((p) => current.label === editedLabel(p.label)) ?? null;
+  return inEffectCard(g, base, chat);
 }
 
 /** Whether this computer has a default profile: none with no profile at all (no account connected and
@@ -366,6 +435,22 @@ export const isDefaultProfile = (l: DefaultListing | undefined, ownKey: string, 
   if (!d) return false;
   return row ? row.key === d.key : ownKey === d.key;
 };
+
+/**
+ * Whether a new chat is on this computer's default, picked and not edited: matched as the ticked card is (inEffectCard),
+ * over every row, so a default hidden from the picker still counts. Not known yet: no.
+ */
+export function onDefaultProfile(l: DefaultListing | undefined, picked: Parameters<typeof inEffectCard>[1], chat: Parameters<typeof inEffectCard>[2]): boolean {
+  if (picked?.custom) return false;
+  const key = picked ? keyOf(picked) : chat?.key;
+  if (!key) return false;
+  const rows = l?.joined ?? [];
+  const lib = picked ? undefined : chat?.libraryId;
+  const row = rows.find((r) => r.key === key || r.session?.key === key) ?? rows.find((r) => r.replaces === key) ?? (lib ? rows.find((r) => r.libraryId === lib) : undefined);
+  // No pick of its own, so on helpers alone: the default whole only where the default sets nothing else.
+  if (!picked && row?.session) return false;
+  return isDefaultProfile(l, key, row);
+}
 
 /** Whether a card is this computer's default (§chat.profiles/default): its Default chip. */
 export const isDefaultCard = (l: DefaultListing | undefined, p: Pick<ListedProfile, "key">): boolean => isDefaultProfile(l, p.key, (p as JoinedCard).joined);

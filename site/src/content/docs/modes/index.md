@@ -77,14 +77,17 @@ Press it to open the menu. It has these groups:
   holds in every project. One with the same id as a project's mode replaces it in that chat, and its
   row says so.
 - **Profile**: one row, **Profile · {name}**, that opens the picker for this chat's
-  [profile](/docs/subagent-profiles/).
+  [profile](/docs/subagent-profiles/). A built-in one you changed has a **Yours** chip.
 
 The menu's foot reads `strict: off` (or `on`), then what new chats start with. When this chat's
 profile isn't the default, it says "New chats start from {default}. Choose the default in Settings →
 Profiles." While this chat's modes, model or effort differ from what a new chat on its profile would
 start with, it says what new chats start with now ("New chats start in normal.") and offers **Update
-{name}**, which saves them into this chat's profile. Otherwise it reads "A switch here is this chat's
-own. New chats start from {default}." In a scratch session it always reads "Scratch sessions start
+{name}**, which saves them into this chat's profile. When only memory or project modes are on, there is nothing
+a profile can save, so it says "Memory is chosen in each chat." (or "Project modes are chosen in each
+chat.") in the button's place. Otherwise it reads "A switch here is this chat's
+own. New chats start from {default}." With no default profile, as with only
+another provider's key, these lines name the modes instead: "New chats start in normal." In a scratch session it always reads "Scratch sessions start
 without Delegate, align and spec." and offers no Update button: a scratch session starts in normal
 with align and spec off, whatever its profile sets.
 
@@ -124,20 +127,41 @@ switched follows that default; its first switch pins that chat to its own modes 
 only when you ask for exactly that: **Update {name}** in the menu saves this chat's mode, its add-on
 modes (align, spec and vis), its model and its effort into this chat's profile, and new chats on that
 profile start with them. A new chat takes each one its profile sets, and the rest from `mode.json`
-(else normal, with no add-ons). The button shows whenever pressing it would change what a new chat
+(else [what you started with](#if-youre-new-to-sova)). The button shows whenever pressing it would change what a new chat
 on this chat's profile starts with: memory and project modes never count, since a profile can't hold
 them, and neither does Create: in a Create chat it saves the chat's last normal or Delegate choice. A
 built-in profile is updated too: its first update makes it yours, in its place (see
 [Profiles](/docs/subagent-profiles/)).
 
-After the press the foot says what new chats now start with: "Saved. New chats start in delegate ·
+After the press the button reads **Saved** for a moment, the Profile row says **Yours** if the profile
+is a built-in one, and the foot says what new chats now start with: "Saved. New chats start in delegate ·
 align · spec." When this chat's profile isn't the default, it says "Saved to {name}. New chats still
 start from {default}." Which profile is the default is chosen in Settings → Profiles, with **Make
 Default**.
 
+On a built-in profile you changed, the foot also has **Reset to Defaults**. It asks first, then
+deletes your version, so new chats on it start with what
+[Sova ships now](/docs/subagent-profiles/#changing-a-built-in-profile), and the foot says what that is:
+"Claude reset. New chats start in normal.", or "… in delegate · align · vis." if you were
+[new to Sova](#if-youre-new-to-sova) on this computer. Modes you saved another way since stay. This chat
+keeps its own modes.
+
 A saved default reaches new sessions from their next start. It also
 reaches any session that has never switched, the next time it starts or reopens. Chats that have
 switched keep their own modes.
+
+### If you're new to Sova
+
+On a computer where Sova runs for the first time, new chats start in **delegate** with **align** and
+**vis** on, until you choose otherwise. If you change only one of these, the others stay as they are:
+save normal as your main mode, and new chats still have align and vis.
+
+If you used Sova on that computer before, nothing changes: your chats start in the modes they always
+did, which is normal with no add-ons if you never chose any. Sova decides this once, at its first start,
+and remembers it on that computer only. Modes you never chose aren't copied to your other computers.
+
+[Automations](/docs/extending/automation-files/) and scheduled playbooks that name no modes start in the
+modes you saved yourself, or else in normal with no add-ons. Nobody is there to answer align's questions.
 
 ## Typed in a chat
 

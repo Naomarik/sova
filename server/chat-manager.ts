@@ -2494,6 +2494,8 @@ class ChatSession {
     return {
       type: "profile",
       profile: data?.profile ?? null,
+      ...(data?.profile?.custom && data.base !== undefined ? { base: data.base } : {}),
+      ...(data?.workers ? { workers: data.workers } : {}),
       ...(data?.by ? { by: data.by } : {}),
       locked: !this.isPristine(),
       pickable: !this.special && !live,
@@ -2881,6 +2883,7 @@ class ChatSession {
     // helpers alone is named by the helpers it runs, so its label follows.
     if (entry) this.harness.state.append(SUBAGENT_PROFILE, entry.data);
     markOwned(this.path);
+    if (entry) this.broadcastChatProfile();
     return { ...this.subagentProfileInfo(), applies: this.harness.isRunning() ? "after-turn" as const : "now" as const };
   }
 
@@ -2930,6 +2933,7 @@ class ChatSession {
   chatProfileState(): ChatProfileState {
     const on = this.chatProfileOn();
     const model = this.harness.model()?.ref;
+    const helpers = this.hasModeOwner() ? this.subagentProfileInfo().current.id : null;
     const p = this.pendingSwitch;
     return {
       current: {
@@ -2940,6 +2944,7 @@ class ChatSession {
         ...(model ? { model } : {}),
         ...(on.model ? { profileModel: on.model } : {}),
         ...("libraryId" in on && on.libraryId ? { libraryId: on.libraryId } : {}),
+        ...(helpers && helpers !== "off" ? { helpers } : {}),
       },
       ...(p ? { pending: { id: p.id, ...(p.key ? { key: p.key } : {}), name: p.name, helpers: p.helpers, setsModel: !!p.model } } : {}),
       ...this.switchOutcome,

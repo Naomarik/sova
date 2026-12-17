@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { delegateDefaults } from "../mode/delegate.ts";
 import { ALIGN_STYLES } from "../mode/align-settings.ts";
 import { defaultTeamDefaults, writeTeamDefaults } from "./team-defaults.ts";
@@ -38,7 +39,7 @@ import {
 	type SubagentProfile,
 	type SubagentProfilesFile,
 } from "./subagent-profiles.ts";
-import { builtinHelpers, builtinsFor, builtinDefaultFor, readAccountsAt, accountPaths, BUILTIN_PROFILE_IDS, type ConnectedAccounts } from "./builtin-profiles.ts";
+import { builtinHelpers, builtinsFor, builtinDefaultFor, readAccountsAt, readConnectedAccounts, accountPaths, BUILTIN_PROFILE_IDS, type ConnectedAccounts } from "./builtin-profiles.ts";
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagent-profiles-"));
 const claude = (model: string, effort = "low") => ({ backend: "claude-code" as const, model, effort });
@@ -52,7 +53,7 @@ const file = (profiles: SubagentProfile[]): SubagentProfilesFile => ({ version: 
 test("subagent-profiles.ts imports only node built-ins and builtins-only siblings, so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./subagent-profiles.ts", import.meta.url)), "utf8");
 	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
-	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "../state-file/state-file.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
+	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/accounts.ts", "../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "../state-file/state-file.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
 });
 
 test("parse: a valid file round-trips; every error is collected, not the first", () => {
@@ -343,6 +344,236 @@ test("the built-in default by connected accounts (b2): Claude, then OpenAI, then
 	fs.rmSync(paths.claudeJson);
 	fs.writeFileSync(paths.claudeCreds, JSON.stringify({ claudeAiOauth: { accessToken: "t" } }));
 	assert.equal(read().claude, true);
+});
+
+// ── Planning by the connected plans ──────────────────────────────────────────
+
+/** A sign-in as Claude Code's `.claude.json` describes it (`oauthAccount`), or a file saying nothing of the plan. */
+type Account = { organizationType?: string; organizationRateLimitTier?: string; userRateLimitTier?: string | null } | null;
+const PRO: Account = { organizationType: "claude_pro", organizationRateLimitTier: "default_claude_ai" };
+const MAX_5X: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_5x" };
+/** Ultra: Claude Code stores the old Max 20x's values for it. */
+const ULTRA: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_20x" };
+const FABLE = { primary: { backend: "claude-code", model: "claude-fable-5-2", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" } };
+const OPUS = { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null };
+
+/** A computer with its own agent dir and Claude directory; CLAUDE_CONFIG_DIR names it while `run` runs. */
+function claudeComputer() {
+	const root = tempDir();
+	const agentDir = path.join(root, "agent");
+	const own = path.join(root, "claude");
+	fs.mkdirSync(agentDir);
+	fs.mkdirSync(own);
+	const write = (f: string, value: unknown) => {
+		fs.mkdirSync(path.dirname(f), { recursive: true });
+		fs.writeFileSync(f, typeof value === "string" ? value : JSON.stringify(value));
+	};
+	const signIn = (dir: string, account: Account | undefined) => {
+		write(path.join(dir, ".credentials.json"), { claudeAiOauth: { accessToken: "t" } });
+		if (account !== undefined) write(path.join(dir, ".claude.json"), account ? { oauthAccount: { emailAddress: "a@example.com", ...account } } : {});
+	};
+	type Added = { id: string; account?: Account; enabled?: boolean; device?: string | null; identity?: Record<string, string> | null };
+	const registry = path.join(agentDir, "claude-accounts.json");
+	return {
+		agentDir,
+		own: (account?: Account) => signIn(own, account),
+		/** Added logins: the registry's row (`identity`) and, with `account`, the login's own sign-in. */
+		added: (logins: Added[], devices: Record<string, unknown> = {}) => {
+			for (const l of logins) if (l.account !== undefined) signIn(path.join(agentDir, "claude-accounts", l.id), l.account);
+			write(registry, { version: 1, devices, logins: logins.map((l, i) => ({ id: l.id, addedAt: i + 1, enabled: l.enabled !== false, device: l.device === undefined ? "local" : l.device, identity: l.identity ?? null })) });
+		},
+		/** Signed out: the credentials file stays, its token empty. */
+		signOut: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "", refreshToken: "" } }),
+		signInAgain: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "t" } }),
+		write: (name: string, value: unknown) => write(path.join(agentDir, name), value),
+		/** Linked computers on: `logins` as the pool's own file lists them (absent: no file), the pool agent's heartbeat `beatAge` old. */
+		linked: (logins?: Record<string, { plan?: string; enabled?: boolean; removed?: boolean }> | string, beatAge = 0) => {
+			const reg = <T>(value: T) => ({ value, at: 1, by: "desk" });
+			write(path.join(agentDir, "sova", "peers.json"), { self: { id: "laptop" }, peers: [{ id: "desk" }] });
+			write(path.join(agentDir, "claude-pool", "agent.json"), { v: 1, pid: process.pid, at: Date.now() - beatAge, device: "laptop" });
+			if (logins === undefined) return;
+			write(path.join(agentDir, "sova", "claude-pool.json"), typeof logins === "string" ? logins : {
+				version: 1, keeper: reg("desk"), order: reg(Object.keys(logins)),
+				logins: Object.fromEntries(Object.entries(logins).map(([id, l]) => [id, {
+					addedAt: 1, identity: l.plan ? { plan: l.plan } : null, enabled: reg(l.enabled !== false), removed: reg(l.removed === true), holder: { device: "desk", free: true, seq: 1, at: 1 },
+				}])),
+			});
+		},
+		/** Reserves logins for groups: `reserved` (login id → group), the groups listed with their callers. */
+		reserve: (reserved: Record<string, string>, groups: Record<string, string[]> = { g: ["peer:x"] }, on = true) =>
+			write(path.join(agentDir, "login-reservations.json"), { version: 1, on, groups: Object.entries(groups).map(([id, callers]) => ({ id, label: id, callers })), reserved: { claude: reserved } }),
+		planning: () => {
+			const held = process.env.CLAUDE_CONFIG_DIR;
+			process.env.CLAUDE_CONFIG_DIR = own;
+			try {
+				return resolveSubagents(agentDir, "claude").delegate?.profiles.planning;
+			} finally {
+				if (held === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+				else process.env.CLAUDE_CONFIG_DIR = held;
+			}
+		},
+	};
+}
+const A = "l-0000000a";
+const B = "l-0000000b";
+
+test("the Claude profile plans on Fable only when every enabled Claude login is known to include it, else on Opus", () => {
+	type Computer = ReturnType<typeof claudeComputer>;
+	const cases: [string, (c: Computer) => void, unknown][] = [
+		["no login", () => {}, OPUS],
+		["Pro", (c) => c.own(PRO), OPUS],
+		["Max 5x", (c) => c.own(MAX_5X), FABLE],
+		["Ultra (Max 20x)", (c) => c.own(ULTRA), FABLE],
+		["Max, no tier named", (c) => c.own({ organizationType: "claude_max" }), FABLE],
+		["plain Team", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_raven" }), OPUS],
+		["Team, no tier named", (c) => c.own({ organizationType: "claude_team" }), OPUS],
+		["a Team premium seat: its own tier, beside the organization's", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_raven", userRateLimitTier: "default_claude_max_5x" }), FABLE],
+		["a standard Team seat whose organization names the premium tier", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x", userRateLimitTier: null }), OPUS],
+		["a Team login whose file names no seat", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["a Team login only the registry describes: its one tier may be the organization's", (c) => c.added([{ id: A, account: null, identity: { plan: "team", rateLimitTier: "default_claude_max_5x" } }]), OPUS],
+		["Enterprise, whose seat nothing here tells", (c) => c.own({ organizationType: "claude_enterprise", organizationRateLimitTier: "default_claude_max_5x", userRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["Free", (c) => c.own({ organizationType: "claude_free" }), OPUS],
+		["a plan this Sova doesn't know", (c) => c.own({ organizationType: "claude_nova", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["a tier without a plan", (c) => c.own({ organizationRateLimitTier: "default_claude_max_20x" }), OPUS],
+		["a plan and tier that disagree", (c) => c.own({ organizationType: "claude_max", organizationRateLimitTier: "default_claude_pro" }), OPUS],
+		["signed in, the account's file names no account", (c) => c.own(null), OPUS],
+		["signed in, no account file", (c) => c.own(), OPUS],
+		["Pro + Max", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }]); }, OPUS],
+		["Max + Max", (c) => { c.own(MAX_5X); c.added([{ id: A, account: ULTRA }]); }, FABLE],
+		["Max with an unknown one", (c) => { c.own(MAX_5X); c.added([{ id: A, account: null }]); }, OPUS],
+		["Max with a disabled Pro", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO, enabled: false }]); }, FABLE],
+		["an added Max, Claude Code's own signed out", (c) => c.added([{ id: A, account: MAX_5X }]), FABLE],
+		["an added Max, Claude Code's own Pro off here", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); }, FABLE],
+		["every login off", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X, enabled: false }], { local: { order: [A], defaultEnabled: false } }); }, OPUS],
+		["the registry names the plan, the login's files don't", (c) => c.added([{ id: A, account: null, identity: { plan: "max" } }]), FABLE],
+		["the login's own file is newer than the registry (moved to Pro)", (c) => c.added([{ id: A, account: PRO, identity: { plan: "max", rateLimitTier: "default_claude_max_5x" } }]), OPUS],
+		["Max with a Pro that is on but signed out", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.signOut(A); }, FABLE],
+		["an unreadable registry", (c) => { c.own(MAX_5X); c.write("claude-accounts.json", "{ nope"); }, OPUS],
+		["another device's Pro, no linked computers", (c) => { c.own(MAX_5X); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, FABLE],
+		// Linked computers: the pool's file lists what one may lend here, which the registry never does before the borrow.
+		["a Pro a linked computer may lend here", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro" } }); }, OPUS],
+		["a Max a linked computer may lend here", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "max" } }); }, FABLE],
+		["a lendable login of no known plan", (c) => { c.own(MAX_5X); c.linked({ [A]: {} }); }, OPUS],
+		["the pool's Pro is switched off", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro", enabled: false } }); }, FABLE],
+		["the pool's Pro was removed", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro", removed: true } }); }, FABLE],
+		["the pool's Pro is also a registry row held elsewhere", (c) => { c.own(MAX_5X); c.linked({}); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, OPUS],
+		["a Max held here, whose pool entry is older", (c) => { c.linked({ [A]: { plan: "pro" } }); c.added([{ id: A, account: MAX_5X, device: "laptop" }]); }, FABLE],
+		["the pool's list can't be read", (c) => { c.own(MAX_5X); c.linked("{ nope"); }, OPUS],
+		["the pool's list is of a kind this Sova doesn't know", (c) => { c.own(MAX_5X); c.linked(JSON.stringify({ version: 2, logins: {} })); }, OPUS],
+		["the pool's list is out of date: its agent stopped", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "max" } }, 60_000); }, OPUS],
+		["no list while the agent runs: an empty pool", (c) => { c.own(MAX_5X); c.linked(); }, FABLE],
+		["no list and no agent running", (c) => { c.own(MAX_5X); c.linked(undefined, 60_000); }, OPUS],
+		["linked computers off: an old list doesn't matter", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro" } }, 60_000); c.write("sova/peers.json", { self: { id: "laptop" }, peers: [] }); }, FABLE],
+		// Reserved logins: one no chat can use doesn't count; one a group's chats may use counts for everyone.
+		["a Pro reserved for a group here", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, { g: ["operator"] }); }, OPUS],
+		["a Pro reserved for another group", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a Pro reserved, reservations off: nobody uses it", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, undefined, false); }, FABLE],
+		["a Pro reserved for a group that was removed", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "gone" }); }, FABLE],
+		["a Pro reserved for a group that lists nobody", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, { g: [] }); }, FABLE],
+		["a Pro, the reservations unreadable", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.write("login-reservations.json", "{ nope"); }, OPUS],
+		["Max everywhere, the reservations unreadable", (c) => { c.own(MAX_5X); c.added([{ id: A, account: ULTRA }]); c.write("login-reservations.json", "{ nope"); }, FABLE],
+		["a Max reserved for a group beside this computer's own Pro", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a Max reserved for a group beside this computer's own Max", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, FABLE],
+		// With nothing unreserved on, a chat here falls back to a login that is off: those count then.
+		["a reserved Max, this computer's own Pro off", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); c.reserve({ [A]: "g" }); }, OPUS],
+		["the same with reservations off", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); c.reserve({ [A]: "g" }, undefined, false); }, OPUS],
+		["a reserved Max, an added Pro off, this computer's own signed out", (c) => { c.added([{ id: A, account: MAX_5X }, { id: B, account: PRO, enabled: false }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a reserved Max and no other signed-in login", (c) => { c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, FABLE],
+		["a reserved Max, an unreserved Max, a Pro off", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X }, { id: B, account: PRO, enabled: false }]); c.reserve({ [A]: "g" }); }, FABLE],
+	];
+	const wrong: string[] = [];
+	for (const [label, setUp, want] of cases) {
+		const c = claudeComputer();
+		setUp(c);
+		const got = c.planning();
+		if (!isDeepStrictEqual(got, want)) wrong.push(`${label}: ${got?.primary.model}`);
+	}
+	assert.deepEqual(wrong, []);
+});
+
+test("the planning route follows a login added, removed, switched off or on, or a plan that changed, in the same process", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	assert.deepEqual(c.planning(), FABLE);
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(c.planning(), OPUS, "a Pro login added");
+	c.added([{ id: A, account: PRO, enabled: false }]);
+	assert.deepEqual(c.planning(), FABLE, "switched off");
+	c.added([{ id: A, account: PRO }, { id: B, account: MAX_5X }]);
+	assert.deepEqual(c.planning(), OPUS, "switched on again");
+	c.signOut(A);
+	assert.deepEqual(c.planning(), FABLE, "signed out: only its credentials file changed");
+	c.signInAgain(A);
+	assert.deepEqual(c.planning(), OPUS, "signed in again");
+	c.added([{ id: A, account: ULTRA }, { id: B, account: MAX_5X }]);
+	assert.deepEqual(c.planning(), FABLE, "its account upgraded: only the login's own file changed");
+	c.own(PRO);
+	assert.deepEqual(c.planning(), OPUS, "Claude Code's own login changed plan");
+	c.added([]);
+	assert.deepEqual(c.planning(), OPUS);
+	c.own(MAX_5X);
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(c.planning(), OPUS);
+	c.reserve({ [A]: "g" }, undefined, false);
+	assert.deepEqual(c.planning(), FABLE, "reserved, with reservations off: only the reservations file changed");
+	c.reserve({ [A]: "g" });
+	assert.deepEqual(c.planning(), OPUS, "reservations switched on");
+	c.added([]);
+	c.linked({ [B]: { plan: "max" } });
+	assert.deepEqual(c.planning(), FABLE, "a linked computer's Max");
+	c.linked({ [B]: { plan: "pro" } });
+	assert.deepEqual(c.planning(), OPUS, "a linked computer added a Pro: only the pool's list changed");
+	c.linked({ [B]: { plan: "max" } });
+	assert.deepEqual(c.planning(), FABLE);
+	c.linked(undefined, 60_000);
+	assert.deepEqual(c.planning(), OPUS, "the pool agent stopped: only its heartbeat aged");
+});
+
+test("a plan moves only the Claude profile's planning route, and never a profile that took its place", () => {
+	const c = claudeComputer();
+	c.own(PRO);
+	const rest = ({ planning: _planning, ...others }: SubagentProfile["delegate"]) => others;
+	const onPro = builtinHelpers("claude");
+	const onMax = builtinHelpers("claude", { claudeFable: true });
+	assert.deepEqual(onPro.delegate.planning, OPUS);
+	assert.deepEqual(onMax.delegate.planning, FABLE);
+	assert.deepEqual({ ...onMax, delegate: rest(onMax.delegate) }, { ...onPro, delegate: rest(onPro.delegate) });
+	for (const id of ["openai", "deepseek"] as const) assert.deepEqual(builtinHelpers(id, { claudeFable: true }), builtinHelpers(id), id);
+	// Overridden while Fable was shipped for everyone: a copy under the built-in's id keeps its planner on a Pro login…
+	const kept = { primary: { backend: "claude-code" as const, model: "claude-fable-5-2", effort: "high" }, fallback: null };
+	writeSubagentProfiles(c.agentDir, file([{ ...onPro, delegate: { ...onPro.delegate, planning: kept } }]));
+	const bytes = fs.readFileSync(subagentProfilesPath(c.agentDir), "utf8");
+	assert.deepEqual(c.planning(), kept);
+	// …and one frozen on Opus keeps it on a Max login.
+	writeSubagentProfiles(c.agentDir, file([onPro]));
+	c.own(ULTRA);
+	assert.deepEqual(c.planning(), OPUS);
+	writeSubagentProfiles(c.agentDir, JSON.parse(bytes));
+	assert.deepEqual(c.planning(), kept);
+	assert.equal(fs.readFileSync(subagentProfilesPath(c.agentDir), "utf8"), bytes, "nothing rewrote it");
+	// Reset (the copy gone): what Sova ships for this login.
+	writeSubagentProfiles(c.agentDir, file([]));
+	assert.deepEqual(c.planning(), FABLE);
+});
+
+test("on macOS a login with no credentials file counts, since its token may be in the keychain; elsewhere it is signed out", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	c.added([{ id: A, identity: { plan: "pro" } }]);
+	const paths = accountPaths(c.agentDir, { CLAUDE_CONFIG_DIR: path.join(path.dirname(c.agentDir), "claude") });
+	assert.deepEqual([readAccountsAt(paths, "linux").claudeFable, readAccountsAt(paths, "darwin").claudeFable], [true, undefined]);
+});
+
+test("the accounts are read again only when a file of theirs changed", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	c.added([{ id: A, account: ULTRA }]);
+	const env = { CLAUDE_CONFIG_DIR: path.join(path.dirname(c.agentDir), "claude") };
+	const first = readConnectedAccounts(c.agentDir, env);
+	assert.deepEqual(first, { claude: true, openai: false, ollamaCloud: false, claudeFable: true });
+	assert.equal(readConnectedAccounts(c.agentDir, env), first, "the same answer, not read again");
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(readConnectedAccounts(c.agentDir, env), { claude: true, openai: false, ollamaCloud: false });
 });
 
 test("a profile's teams resolve in team-defaults' own shape; null is absent", () => {

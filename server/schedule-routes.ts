@@ -21,7 +21,7 @@ import { sessionFeed } from "./session-feed";
 import { readinessCovers, readinessIdle, readinessReading } from "./merge-readiness";
 import type { HEntry } from "../shared/harness";
 import { readBranch } from "./harness/pi/reader";
-import { configureAutomationSession, createAutomationSession } from "./automation-session";
+import { configureAutomationSession, createAutomationSession, createScheduledSession } from "./automation-session";
 import { hostFile, hostIdentity } from "./org-holder";
 import { playbookPayload } from "./playbook-payload";
 import { getSessionSummary } from "./sessions-index";
@@ -131,15 +131,7 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
       const r = await promptSession(path, text);
       return r.ok ? { ok: true } : { ok: false, error: r.error };
     },
-    async create(root, profile, text, title) {
-      // The start a profile gets from the list (§chat.profiles/applying): created in the project's
-      // root with the profile, then its first message; unapproved and One at a time refuse there.
-      const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: root, profile, prompt: text }) });
-      const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
-      if (res.status !== 201 || !json?.id || !json.path) return { ok: false, error: json?.error ?? `HTTP ${res.status}` };
-      titleNewChat(json.id, title);
-      return { ok: true, id: json.id, path: json.path };
-    },
+    create: (root, profile, text, title) => createScheduledSession(request, root, profile, text, title),
     seenAt: (id) => readSeen()[id] ?? 0,
     logins: loginsNow,
     loginName: (id) => loginName(id),

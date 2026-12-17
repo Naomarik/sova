@@ -34,17 +34,39 @@ Teams and their snapshots are a contract Sova parses: coordinate before changing
   and reads as no pick), newest on the branch wins. It is an id reference, not a snapshot: editing a profile reaches
   every chat on it from its next turn or team action.
 
-`builtin-profiles.ts` (builtins and type imports only; the server imports it too) holds the built-in Claude, OpenAI
+`builtin-profiles.ts` (builtins, type imports and `claude-code/accounts.ts` only; the server imports it too, and
+Sova's scripts load it in plain Node, so nothing it reaches may need more than type stripping) holds the built-in Claude, OpenAI
 and DeepSeek helper profiles (never stored), which accounts are connected here (a Claude sign-in, pi's own OpenAI
-sign-in, an Ollama Cloud key; read from their files, stat-cached), and which profile of the user's takes a
+sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keychain), and which profile of the user's takes a
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
+One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
+Claude login a chat here may run on is known to include Fable (`ConnectedAccounts.claudeFable`, from
+`accounts.ts` `includesFable`: Max and Ultra, and a Team seat whose own `userRateLimitTier` is Max 5x's, never the
+organization's tier), else Opus 5.5 with no fallback. Anything that can't be told counts as not included. One answer
+holds for every chat here, so where it would differ per chat it is Opus. Which logins count (`claudeFableKnown`):
+- Every login that is on and signed in here, Claude Code's own included.
+- With linked computers, every login one of them may lend here, read from the pool's own list
+  (`<agent dir>/sova/claude-pool.json`; the registry names one only once it was borrowed). A list that can't be read, or
+  whose pool agent isn't running (`poolAgentAlive`, at most 30 s), means Opus, so while the server restarts too. Known
+  gap: a login another computer has just added may be missing from the list for about a minute.
+- A login reserved for a group ([claude-code](../claude-code/overview.md)), for everyone, while that group is listed with
+  a caller and reservations are on; also while the record can't be read. One no chat can use doesn't count.
+- A login that is off, only when no unreserved one is on and signed in: `selectId` then falls back to it. It also does
+  when every login that is on is limited or leaving, which the planner doesn't see: known gap, to be fixed in `selectId`.
+
+It is worked out at each resolution, so a login added, removed or switched
+off, or a changed plan, reaches a chat at its next turn; a profile of the user's in Claude's place never moves.
+A change to how a login is chosen (`walk`, `selectId`, `acquire`) is checked against this list.
+`helperProfileOf` takes the accounts as its third argument: pass them wherever the agent dir isn't this process's own.
 
 The module holds the shapes, the strict parses, the atomic writers and the pick entries (`restorePick`,
 `pickEntryFor`). Nothing is seeded: an absent library reads as an empty one, written by nobody. One resolver,
 `resolveSubagents`, goes pick → this device's default → the fallback: the built-in profile the connected accounts
-give (Claude, then OpenAI, then DeepSeek; Claude with none), or no helper profile for Sova's own chats (the
+give (Claude, then OpenAI, then DeepSeek), or no helper profile with none connected and for Sova's own chats (the
 `no-helper-profile` launch flag, which the engine and this extension both register and read; a playbook card's
-run; `SOVA_NO_HELPER_PROFILE=1`). A dangling or `"off"` pick falls to
+run; `SOVA_NO_HELPER_PROFILE=1`). With no helper profile, Delegate's prompt has the agent start workers on the
+chat's own model (what a spawn naming no backend or model gets) and choose only their effort. Whatever the profile, `agent_models` lists no
+Claude model while no Claude login is connected, unless the chat itself runs on one. A dangling or `"off"` pick falls to
 the default; a missing, `"off"`, malformed or dangling default reads as the fallback; only a malformed library
 falls to the legacy files.
 - Written by the mode menu, Settings → Profiles, `/mode subagents <id|name>` ("off" answers with the profiles

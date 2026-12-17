@@ -4292,6 +4292,14 @@ a.group-picker-tile[aria-disabled="true"] { cursor: default; color: var(--color-
   gap: var(--space-2);
 }
 .mode-menu-foot-line { margin: 0; }
+/* A press landed: the line at full strength, with a tick (its words say it too). */
+.mode-menu-foot-done { color: var(--color-ink); }
+.mode-menu-foot-done .icon { color: var(--status-success); vertical-align: -3px; }
+/* "Saved", for a moment where Update {name} was: a fact to read, not a control that is off. */
+.mode-menu-update[data-saved][aria-disabled="true"] { opacity: 1; cursor: default; color: var(--color-ink); background: transparent; }
+/* Reset to Defaults asks in place, in the buttons' stead. */
+.mode-menu-reset { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.mode-menu-reset > p { margin: 0; color: var(--color-ink); }
 /* Anchored above. Under 768px the .model-menu sheet rules own the position. */
 @media (min-width: 768px) {
   .mode-menu { top: auto; bottom: var(--menu-bottom, 72px); }

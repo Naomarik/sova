@@ -6,14 +6,15 @@ import { MEMORY_CODING_REFUSAL } from "../shared/memory";
 import { createNotNamed, type CreateNamer } from "../shared/profiles";
 import type { SubagentProfilesInfo } from "../shared/subagent-profiles";
 import { requireSubagentProfile, subagentProfilesInfo } from "./subagent-profiles";
-import { codingDefaultProfile, namedCodingProfile, type CodingTakes } from "./coding-default-profile";
+import { codingDefaultProfile, codingTakesOf, namedCodingProfile, type CodingTakes } from "./coding-default-profile";
 
 /**
  * The mode a project's coding sessions run in (§app.project-overseer/coding-mode). A project has no
  * mode of its own:
  *
- * - Unnamed, a coding session starts in this computer's default mode (mode.json, read at start time,
- *   `hostDefaultMode`) with no subagent profile picked, and is pinned there.
+ * - Unnamed, a coding session starts in the modes a new chat starts in, read at start time (`hostDefaultMode`: the
+ *   default profile's, and the saved default modes for what it doesn't set) with no subagent profile picked, and is
+ *   pinned there.
  * - Both Overseers may name any mode but Create, any minor modes (spec among them) and any subagent profile, on a
  *   start or on a running session: there is no other ceiling. Only unknown names and Create are refused
  *   (`codingModeChoice`, `codingModeSwitch`; a profile is checked against this computer's library by the caller).
@@ -43,11 +44,18 @@ function checkNames(mode: unknown, minors: unknown, by: CreateNamer): { mode?: P
   return out;
 }
 
-/** This computer's default mode now (mode.json, the default every new session starts from), less memory
-    (coding sessions never get it, §chat.memory/where). */
+/** The modes a new chat starts in on this computer now: the default profile's, field by field, over the saved default
+    modes (`file`: mode.json), less memory (coding sessions never get it). */
 export function hostDefaultMode(file?: string): ProjectCodingMode {
   const s = file ? readMode(file) : readMode();
-  return { mode: defaultModeOf(s), minorModes: s.minorModes.filter((m) => m !== "memory") };
+  const base: ProjectCodingMode = { mode: defaultModeOf(s), minorModes: s.minorModes.filter((m) => m !== "memory") };
+  let takes: CodingTakes;
+  try {
+    takes = codingTakesOf(codingDefaultProfile());
+  } catch {
+    return base; // the profiles can't be read: the saved default modes
+  }
+  return withProfileModes(base, takes, {});
 }
 
 /** An Overseer's request (the tools' `mode` / `minor_modes` / `subagent_profile`), validated by name only. */

@@ -470,7 +470,7 @@ describe("from a chat", () => {
   });
 });
 
-describe("Reset to Built-in", () => {
+describe("Reset to Defaults", () => {
   test("deletes the copy of yours taking a built-in's place, and the built-in one is back", async () => {
     assert.ok((await updateFromChat("sova:claude", { mode: "delegate" }, deps)).ok);
     const r = await resetToBuiltin("user:claude", deps);

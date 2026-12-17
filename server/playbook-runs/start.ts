@@ -139,8 +139,9 @@ async function setUpChat(chat: StartChat, spec: PlaybookSpec): Promise<boolean> 
   return false;
 }
 
-async function newChat(request: AppRequest, cwd: string): Promise<{ id: string; path: string }> {
-  const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) });
+/** `ownProfile`: the run gives the chat its own permissions next, so a default that can't be applied leaves nothing on it. */
+async function newChat(request: AppRequest, cwd: string, ownProfile: boolean): Promise<{ id: string; path: string }> {
+  const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd, ...(ownProfile ? { ownProfile } : {}) }) });
   const made = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (res.status !== 201 || !made?.id || !made.path) throw new Error(`The run's chat couldn't be made: ${made?.error ?? `HTTP ${res.status}`}`);
   return { id: made.id, path: made.path };
@@ -214,7 +215,7 @@ export async function startRun(runId: string, revision: number, deps: StartDeps)
     let chat: { id: string; path: string };
     if (toNew) {
       // A chat an earlier Start made and then failed in is used again, never a second one.
-      chat = made ?? (await newChat(deps.request, r.cwd));
+      chat = made ?? (await newChat(deps.request, r.cwd, !!spec.run.permissions));
       if (!made) {
         made = chat;
         changeRun(r.id, (x) => {

@@ -30,10 +30,11 @@ export function subagentProfilesInfo(pick?: string, dir = agentRoot()): Subagent
   const library = state.state === "ok" ? state.value.profiles : [];
   const warnings: string[] = [];
   if (d.note) warnings.push(d.note);
-  const listed = state.state === "malformed" ? [] : pickableHelpers(library, readConnectedAccounts(dir));
-  const helpers = listed.map((c) => helperProfileOf(c.id, library)!).filter(Boolean);
+  const accounts = readConnectedAccounts(dir);
+  const listed = state.state === "malformed" ? [] : pickableHelpers(library, accounts);
+  const helpers = listed.map((c) => helperProfileOf(c.id, library, accounts)!).filter(Boolean);
   // New Profile's helpers start from the default's (the built-in Claude's when there is none).
-  const { id: _id, name: _name, ...from } = helperProfileOf(defaultId, library) ?? helperProfileOf(fallback ?? "claude", library)!;
+  const { id: _id, name: _name, ...from } = helperProfileOf(defaultId, library, accounts) ?? helperProfileOf(fallback ?? "claude", library, accounts)!;
   return {
     settings: state.state === "ok" ? state.value : { version: 1, profiles: [] },
     default: defaultId,

@@ -235,6 +235,14 @@ environment every runner starts in, and the hermetic dev server.
   links or lists. It never turns off the remap to Sova's own copy nor the mode engine. Nothing outside the
   runner sets it, so a live server's chats never have it; `own-extensions.test.ts` runs without it.
 
+- **New chats start in normal in tests**: a test's agent dir is always fresh, which a real first start takes for a
+  new user's (server/first-start.ts: Delegate, align and vis). `testEnv`, `startHermeticServer`, `dev:hermetic`
+  and the scripts that start throwaway servers set `SOVA_NEW_USER_MODES=off`, which skips that decision. To drive
+  a new user's computer, pass `env: {SOVA_NEW_USER_MODES: "on"}` to `startHermeticServer` and remove the
+  `subagent-profiles.json` and `subagent-profiles-default.json` it seeds in `prepare` (they mark an existing
+  user), or run `SOVA_NEW_USER_MODES=on pnpm run dev:hermetic` on an `.agent` no server ran on yet. A
+  `mode-first.json` a test writes itself counts whatever the switch says.
+
 - Every test runner starts in a throwaway home (`hermetic-env.mjs`: `pnpm test` loads it with
   `--import`, the extension runners import it first). A session that itself runs on an added Claude
   login passes that login's directory down as `CLAUDE_CONFIG_DIR`, and tests falling back to the host's

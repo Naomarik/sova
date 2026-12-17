@@ -10,7 +10,8 @@ order: 2
 
 [Create](/docs/modes/create/) does everything on this page and shares these settings.
 
-Delegate is a major mode: pick **delegate** in the chat's mode menu (see [Modes](/docs/modes/)).
+Delegate is a major mode: pick **delegate** in the chat's mode menu (see [Modes](/docs/modes/)). If you're
+[new to Sova](/docs/modes/#if-youre-new-to-sova), your chats already start in it.
 From the chat's next message, the agent plans and routes the work to subagents (workers) instead of
 doing it all itself. Delegate routes 4 kinds of work:
 
@@ -24,7 +25,8 @@ doing it all itself. Delegate routes 4 kinds of work:
 Each kind has a **route**: a worker described by its backend (`pi` or `Claude Code`), its model and
 its effort, plus an optional **fallback**. The routes come from the chat's
 [profile](/docs/subagent-profiles/), so two chats can route the same kind of work to
-different models.
+different models. With no helper profile, workers run on the chat's own model unless you name another
+or the work needs something that model lacks, such as reading images.
 
 ## When a route can't run
 
@@ -60,12 +62,12 @@ runs gets no notice: the route's warning in Settings is where you see it. If you
 model for a task, the agent searches the models you allow with your own words: with exactly one
 match it starts on it and tells you which, otherwise it asks you, listing only allowed models.
 
-Sova's [built-in profiles](/docs/subagent-profiles/#built-in) route the 4 kinds like this, each with
-no fallback:
+Sova's [built-in profiles](/docs/subagent-profiles/#built-in) route the 4 kinds like this. Only Claude's
+planning has a fallback, Opus 5.5, and only while it runs on Fable.
 
 | Work kind | Claude (Claude Code) | OpenAI | DeepSeek (Ollama Cloud) |
 |---|---|---|---|
-| Planning & specs | Fable 5.2 · high | GPT-6.2 Sol · xhigh | DeepSeek V4.1 Flash · max |
+| Planning & specs | Fable 5.2 · high where [your plan includes it](/docs/subagent-profiles/#planning-on-fable), else Opus 5.5 · high | GPT-6.2 Sol · xhigh | DeepSeek V4.1 Flash · max |
 | Investigation | Opus 5.5 · medium | GPT-6.2 Sol · low | DeepSeek V4.1 Flash · low |
 | Routine implementation | Opus 5.5 · medium | GPT-6.2 Sol · medium | DeepSeek V4.1 Flash · high |
 | Complex implementation | Opus 5.5 · high | GPT-6.2 Sol · high | DeepSeek V4.1 Flash · high |

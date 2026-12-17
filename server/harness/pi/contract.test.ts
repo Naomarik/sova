@@ -1648,14 +1648,15 @@ describe("pi contract", () => {
 
     // A provider that says it is set up with no key to give: the request still reaches it, carrying none.
     writeFileSync(join(at, "auth.json"), "{}");
-    const bare = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
-    const own1 = bare.getProvider("fireworks") as any;
+    const unkeyed = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
+    const builtin = unkeyed.getProvider("fireworks") as any;
     const keys: unknown[] = [];
-    bare.registerNativeProvider({ ...own1, auth: { apiKey: { name: "none", check: async () => ({ type: "api_key", source: "none" }), resolve: async () => ({ auth: {}, source: "none" }) } }, streamSimple: (_m: any, _c: unknown, options: any) => (keys.push(options.apiKey), (() => { throw new Error("heard"); })()) });
-    await bare.refresh({ allowNetwork: false, providers: ["fireworks"] });
-    assert.ok(bare.hasConfiguredAuth("fireworks"), "so pi sends the message on, and restores a chat's model");
-    await bare.completeSimple(bare.getModels("fireworks")[0]!, { messages: [] } as never);
+    unkeyed.registerNativeProvider({ ...builtin, auth: { apiKey: { name: "none", check: async () => ({ type: "api_key", source: "none" }), resolve: async () => ({ auth: {}, source: "none" }) } }, streamSimple: (_m: any, _c: unknown, options: any) => (keys.push(options.apiKey), (() => { throw new Error("heard"); })()) });
+    await unkeyed.refresh({ allowNetwork: false, providers: ["fireworks"] });
+    assert.ok(unkeyed.hasConfiguredAuth("fireworks"), "so pi sends the message on, and restores a chat's model");
+    await unkeyed.completeSimple(unkeyed.getModels("fireworks")[0]!, { messages: [] } as never);
     assert.deepEqual(keys, [undefined]);
+    writeFileSync(join(at, "auth.json"), JSON.stringify({ fireworks: { type: "api_key", key: "key-1" } }));
 
     const entries = [{ id: "bare" }, { id: "a", name: "Mine" }];
     const laid = await over(entries, first);

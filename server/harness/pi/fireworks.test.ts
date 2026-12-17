@@ -42,8 +42,8 @@ async function start(t: { after(fn: () => void): void }) {
   t.after(() => fw.stop());
   const checker = createFireworksChecker({ installed: async () => fw, enabled: true, request: (u, i) => stub.fetch(u, i) });
   const offered = async () => (await runtime.getAvailable()).filter((m) => m.provider === "fireworks").map((m) => m.id);
-  const open = async (manager: ReturnType<typeof SessionManager.inMemory>, id?: string) => {
-    const opened = await createAgentSession({ cwd: scratchAgentDir, agentDir: scratchAgentDir, modelRuntime: runtime, sessionManager: manager, settingsManager: SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } } as never), noTools: "all", ...(id ? { model: runtime.getModel("fireworks", id) } : {}) });
+  const open = async (manager: ReturnType<typeof SessionManager.inMemory>, on?: string | Awaited<ReturnType<typeof fw.hold>>) => {
+    const opened = await createAgentSession({ cwd: scratchAgentDir, agentDir: scratchAgentDir, modelRuntime: runtime, sessionManager: manager, settingsManager: SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } } as never), noTools: "all", ...(on ? { model: (typeof on === "string" ? runtime.getModel("fireworks", on) : on) as never } : {}) });
     fw.follow(opened.session);
     return opened.session;
   };
@@ -141,8 +141,8 @@ describe("a chat", () => {
     await say(await p.open(manager, FAST));
     const reopen = async (why: string) => {
       const q = await start(t);
-      await q.fw.hold(FAST); // as openPiSession does for the model the file records
-      const session = await q.open(SessionManager.open(manager.getSessionFile()!));
+      // As openPiSession opens it: on the model its file records, handed to pi.
+      const session = await q.open(SessionManager.open(manager.getSessionFile()!), await q.fw.hold(FAST));
       assert.equal(session.model?.id, FAST, why);
       assert.ok(!(await q.offered()).includes(FAST), `${why}: not offered`);
       return session;
@@ -182,10 +182,15 @@ describe("a chat", () => {
     stub.account("a", {});
     await p.checker.checkNow();
     assert.ok((await p.offered()).includes(FLASH) && !(await p.offered()).includes(FLASH_US));
+    // Read while pi refreshes beside it, when pi answers with its list not yet filtered.
+    const beside = p.runtime.refresh({ allowNetwork: false });
+    assert.ok(!(await p.offered()).includes(FLASH_US), "not for a moment");
+    await beside;
     assert.equal((await say(session)).text, replyText(FLASH_US, "standard", "a"));
     const q = await start(t);
-    await q.fw.hold(FLASH_US);
-    assert.ok(q.runtime.getModel("fireworks", FLASH_US) && !(await q.offered()).includes(FLASH_US));
+    const again = await q.open(SessionManager.inMemory(scratchAgentDir), await q.fw.hold(FLASH_US));
+    assert.equal((await say(again)).text, replyText(FLASH_US, "standard", "a"));
+    assert.ok(!(await q.offered()).includes(FLASH_US));
   });
 });
 
@@ -217,12 +222,16 @@ describe("models.json", () => {
     assert.deepEqual(stub.strays.map((s) => s.host), ["proxy.example.invalid"]);
   });
 
-  test("a provider address there moves no checked model: its key still goes only to Fireworks", async (t) => {
+  test("a provider address there moves no checked model: its key still goes only to Fireworks, or nowhere", async (t) => {
     modelsJson({ baseUrl: PROXY });
     save(stub.account("a"));
     const p = await start(t);
     await p.checker.checkNow();
-    assert.equal((await say(await p.open(SessionManager.inMemory(scratchAgentDir), FAST))).text, replyText(FAST, "standard", "a"));
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FAST);
+    assert.equal((await say(session)).text, replyText(FAST, "standard", "a"));
+    save(stub.account("b"));
+    await p.fw.sync();
+    assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, "with no model of its API left in the list");
     assert.deepEqual(stub.strays, []);
   });
 

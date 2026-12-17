@@ -43,8 +43,7 @@ import { isSkillOff, loadoutOnBranch } from "../../session-loadout";
 import { offeredSkills } from "../../subfolder-skills";
 import { steerTicket } from "./steer-ticket";
 import { antigravityPickRefusal, stopAntigravityTurn } from "./antigravity";
-import { holdFireworksTwin } from "./fireworks";
-import { FIREWORKS_PROVIDER } from "../../../shared/fireworks";
+import { fireworksTwin } from "./fireworks";
 import { ANTIGRAVITY_SWITCH_REASON, canSwitchModel, isRetiredGoogleProvider, providerOfRef, RETIRED_GOOGLE_REFUSAL } from "../../../shared/antigravity";
 import { watchUserMessages } from "./turns";
 import { v1Frame, writtenEntryId } from "./wire";
@@ -420,8 +419,7 @@ export class PiHarnessSession implements HarnessSession {
     if (!canSwitchModel(current, ref, this.s.messages.some((m) => m.role === "user"))) return { ok: false, error: ANTIGRAVITY_SWITCH_REASON };
     const models = this.runtime.services.modelRuntime;
     // A US Fireworks model hidden by its standard one still works: a chat on it, and the workers it starts, keep it.
-    const twin = await holdFireworksTwin(ref);
-    const found = (await models.getAvailable()).find((m) => `${m.provider}/${m.id}` === ref) ?? (twin ? models.getModel(FIREWORKS_PROVIDER, ref.slice(FIREWORKS_PROVIDER.length + 1)) : undefined);
+    const found = (await models.getAvailable()).find((m) => `${m.provider}/${m.id}` === ref) ?? (await fireworksTwin(ref));
     if (!found) {
       const known = models.getModel(ref.split("/")[0] ?? "", ref.slice(ref.indexOf("/") + 1));
       return { ok: false, error: known ? `No credentials configured for ${ref}` : `Unknown model: ${ref || "(empty ref)"}` };

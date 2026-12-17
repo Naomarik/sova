@@ -24,7 +24,7 @@ type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "re
 
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
-/** offered: usable with the key in use. held: a chat here is on it. standin: what a models.json entry inherits from. */
+/** offered: usable with the key in use. held: not offered, and a chat here is on it. standin: what a models.json entry inherits from. */
 type Ours = "offered" | "held" | "standin";
 const oursOf = (m: unknown): Ours | undefined => (m as { [OURS]?: Ours } | undefined)?.[OURS];
 /** A checked model's address until a request picks one: nothing is there, so a request that skipped the choice fails. */
@@ -51,12 +51,14 @@ interface HandWritten {
   models: Map<string, string | undefined>;
   /** The provider's key is a command (`!…`). */
   commandKey: boolean;
+  /** The file says anything about the provider, so pi lays it over Sova's. */
+  any: boolean;
 }
 let handRead: { stamp: string; value: HandWritten } | null = null;
 /** The Fireworks models the user wrote into models.json. Read only, again only when the file changed. */
 function handWritten(): HandWritten {
   const file = join(agentRoot(), "models.json");
-  const none: HandWritten = { models: new Map(), commandKey: false };
+  const none: HandWritten = { models: new Map(), commandKey: false, any: false };
   let stamp: string;
   try {
     const s = statSync(file);
@@ -72,6 +74,7 @@ function handWritten(): HandWritten {
     value = {
       models: new Map((provider?.models ?? []).flatMap((m) => (text(m?.id) ? [[m.id as string, text(m.api) ?? text(provider?.api)]] : []))),
       commandKey: text(provider?.apiKey)?.startsWith("!") === true,
+      any: provider !== undefined,
     };
   } catch {
     // pi can't read it either, and then has no entry to keep
@@ -95,9 +98,9 @@ export interface InstalledFireworks {
   key(): Promise<string | null>;
   /** Take the key and the saved list as they are now; whether the key is another than at the last call. */
   sync(): Promise<boolean>;
-  /** Keep `id` registered, offered or not: a chat here is on it. */
-  hold(id: string): Promise<void>;
-  /** A session whose current model stays registered for as long as it is on it. */
+  /** The model `id` for a chat here that is on it, offered or not: handed to pi as the session's own, never listed. */
+  hold(id: string): Promise<PiModel>;
+  /** A session opened here: the provider minds which Fireworks model it is on. */
   follow(session: { readonly model?: { provider: string; id: string } | undefined }): void;
   /** pi's own Fireworks models, to ask about and to copy settings from. */
   pi(): PiFireworksModel[];
@@ -131,13 +134,18 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
     return ids;
   };
 
+  /** A model not offered, as the last check or pi's own list describes it. */
+  const heldModel = (id: string): PiModel => toPi(id, fireworksEntry(readFireworksFile(), id)?.meta ?? metaOf(id, new Map(ownPi().map((m) => [m.id, m])), new Map(), new Map()), "held");
+
   /** The models as pi gets them, models.json's entries still to be laid over them by pi. */
   const models = (): PiModel[] => {
     const hand = handWritten().models;
     const file = readFireworksFile();
     const out = new Map<string, PiModel>();
     if (file && fp && file.fp === fp) for (const m of file.models) if (m.state === "usable" && !m.twin && !hand.has(m.id)) out.set(m.id, toPi(m.id, m.meta, "offered"));
-    for (const id of inUse()) if (!out.has(id) && !hand.has(id)) out.set(id, toPi(id, fireworksEntry(file, id)?.meta ?? metaOf(id, new Map(ownPi().map((m) => [m.id, m])), new Map(), new Map()), "held"));
+    // pi sends a request on through its own clients, at no address, when models.json says anything about the provider
+    // and no model listed is of the request's API: only then is a chat's unoffered model listed too, to be filtered out.
+    if (handWritten().any) for (const id of inUse()) if (!out.has(id) && !hand.has(id)) out.set(id, heldModel(id));
     // pi fills an entry's missing `api` and `baseUrl` from the list below it, and drops every entry when there is
     // nothing to fill them from: each gets what pi's own list would have given it.
     const own = base.getModels();
@@ -226,9 +234,11 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
     key,
     sync,
     async hold(id) {
-      if (held.has(id)) return;
-      held.add(id);
-      await refresh();
+      if (!held.has(id)) {
+        held.add(id);
+        await refresh();
+      }
+      return (runtime.getModel(FIREWORKS_PROVIDER, id) as PiModel | undefined) ?? heldModel(id);
     },
     follow: (session) => void sessions.add(new WeakRef(session)),
     pi: ownPi,
@@ -264,13 +274,11 @@ async function here(): Promise<InstalledFireworks | null> {
  * or without a key. Handed to pi as the session's model, since pi restores a recorded one only while its provider
  * has a key, and otherwise moves the chat, its history with it, to another provider's without a word.
  */
-export async function recordedFireworksModel(runtime: Pick<ModelRuntime, "getModel">, recorded: { provider?: string; modelId?: string } | null | undefined): Promise<ReturnType<ModelRuntime["getModel"]>> {
-  if (recorded?.provider !== FIREWORKS_PROVIDER || !recorded.modelId) return undefined;
-  await installed?.hold(recorded.modelId);
-  return runtime.getModel(FIREWORKS_PROVIDER, recorded.modelId);
+export async function recordedFireworksModel(recorded: { provider?: string; modelId?: string } | null | undefined): Promise<PiModel | undefined> {
+  return recorded?.provider === FIREWORKS_PROVIDER && recorded.modelId ? installed?.hold(recorded.modelId) : undefined;
 }
 
-/** A session opened here: its model stays registered while it is on it. */
+/** A session opened here (InstalledFireworks.follow). */
 export function followFireworksSession(session: Parameters<InstalledFireworks["follow"]>[0]): void {
   installed?.follow(session);
 }
@@ -290,14 +298,13 @@ export async function fireworksKeyKind(): Promise<"key" | "command" | "none"> {
   return (await (await here())?.key()) ? "key" : "none";
 }
 
-/** Keep `ref` registered when it is a US version hidden only by its usable standard one (a worker started from a chat
-    that is on it); false for any other ref. */
-export async function holdFireworksTwin(ref: string): Promise<boolean> {
-  if (!ref.startsWith(`${FIREWORKS_PROVIDER}/`)) return false;
+/** The model for `ref` when it is a US version hidden only by its usable standard one (a worker started from a chat
+    that is on it); undefined for any other ref. */
+export async function fireworksTwin(ref: string): Promise<PiModel | undefined> {
+  if (!ref.startsWith(`${FIREWORKS_PROVIDER}/`)) return undefined;
   const id = ref.slice(FIREWORKS_PROVIDER.length + 1);
-  if (!fireworksEntry(await fireworksList(), id)?.twin) return false;
-  await installed?.hold(id);
-  return true;
+  if (!fireworksEntry(await fireworksList(), id)?.twin) return undefined;
+  return installed?.hold(id);
 }
 
 // -- the server's check --------------------------------------------------------------------------------------

@@ -517,7 +517,7 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       const recorded = sessionManager.buildSessionContext();
       if (recorded.messages.length > 0) keepRecordedAntigravityModel(modelRuntime, recorded.model);
       // A chat on a Fireworks model stays on it, whatever the key in use may call (§app.fireworks-provider/refused-in-chat).
-      const fireworks = await recordedFireworksModel(modelRuntime, recorded.model);
+      const fireworks = await recordedFireworksModel(recorded.model);
       let defaultModel: Awaited<ReturnType<typeof modelRuntime.getAvailable>>[number] | undefined;
       const opening = plan.opening();
       if (opening?.model) defaultModel = (await modelRuntime.getAvailable().catch(() => [])).find((m) => `${m.provider}/${m.id}` === opening.model);

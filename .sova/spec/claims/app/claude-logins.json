@@ -28,17 +28,36 @@
       "pi-config/extensions/subagents/builtin-profiles.ts",
       "server/claude-pool/agent.ts",
       "server/claude-pool/agent.test.ts",
-      "server/claude-pool/doc.ts"
+      "server/claude-pool/doc.ts",
+      "src/lib/take-back.ts",
+      "src/lib/take-back.test.ts",
+      "server/forms-accounts-take-back-browser.integration.test.ts"
     ],
     "requires": [
       "§app.claude-logins/add-remove",
-      "§app.claude-logins/device-order"
+      "§app.claude-logins/device-order",
+      "§app.claude-logins/move-to-linked"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T20:16Z",
-      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
-    }
+      "at": "2026-12-16T20:12Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#aa1725d5"
+    },
+    "decisions": [
+      {
+        "id": "dec_dbcbbd43-6ac4-46ec-9b85-185f1962d6b6",
+        "ask": "Should Sova's own Settings show the logins you moved to another Sova, with a Take Back button?",
+        "chosenOption": "Add it next",
+        "recommendation": "Add it next",
+        "rationale": "Sova can send a login away, so Sova itself should be able to bring it back.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T20:09:36.825Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Add it next"
+      }
+    ]
   },
   "§app.claude-logins/active-login": {
     "kind": "behavior",
@@ -399,8 +418,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-15T23:37Z",
-      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
+      "at": "2026-12-16T20:14Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#aa1725d5"
     },
     "decisions": [
       {
@@ -653,7 +672,27 @@
       "server/login-reservations.ts",
       "server/login-reservations.test.ts",
       "server/login-reservations-off-io.test.ts"
-    ]
+    ],
+    "decisions": [
+      {
+        "id": "dec_0e2a0f6d-60c5-479d-923f-69c7feaeae4e",
+        "ask": "Should a shared Sova accept more than 64 groups?",
+        "chosenOption": "Raise it to 512",
+        "recommendation": "Raise it to 512",
+        "rationale": "The limit is arbitrary and the change is tiny.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T20:09:36.825Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Raise it to 512"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-16T20:13Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#aa1725d5"
+    }
   },
   "§app.claude-logins/reserved-routes": {
     "kind": "behavior",

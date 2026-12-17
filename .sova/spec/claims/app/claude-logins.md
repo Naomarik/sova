@@ -522,6 +522,14 @@ reason when Claude Code refused a code, as the Code field's one sentence under i
 plan, whether it shares an account already here, and **Done**); failed (the reason, "Nothing was
 added.", **Close** and **Try Again**). Closing Settings cancels a flow still waiting for its code.
 No Claude login's token or credential is ever shown or sent to the browser.
+While this computer has logins it moved to a linked Sova (§app.claude-logins/move-to-linked), a list
+under its logins names each and the Sova it is on, with **Take Back**. The row shows progress while
+that waits (up to 3 minutes, also once Settings is closed and opened again), then any refusal. When
+that Sova is no longer linked, the row says so, has no **Take Back**, and says linking this same
+computer to it again lets you take the login back. A login back here whose copy there is still to be
+deleted says so, and **Take Back** then only asks for that again, saying when it still isn't
+confirmed; not linked, the row says that copy stays unused and linking again finishes it, with no
+button.
 Under the logins, one plain line says whether the Claude Code CLI was found
 (§app.claude-logins/cli-status). Whether Claude is connected for the built-in Claude profile
 (§chat.subagent-profiles/builtins) is this tab's reading too: Claude Code's own login or any added
@@ -542,20 +550,17 @@ on request or, away from the keeper, after 30 minutes idle unless a chat there p
 keeper does, or that nobody can borrow while it is offline); then every login of the pool in the
 pool's order, as one block per account like the mesh-off list (§app.claude-logins/device-order):
 the head with the account's email, organization, plan, "{n} logins share one quota" and the
-account's latest published usage ("5h 42% · weekly 18%", its logins sharing one quota): the
-newest reading published for any of its logins, less each window that has reset since it was
-read — its 5-hour or weekly figure goes once that window's published reset has passed, or, with
-no reset published, once the reading is older than the window (5 hours, 7 days). An older reading
-never stands in, and with nothing current left the head shows no usage; the head re-reads this
-every minute while the tab is open, so a figure goes when its window resets, without a reload; and **Up**
-/ **Down** for the whole account; each login a compact row with its name and "added {date}" (renamed
+account's usage ("5h 42% · weekly 18%"): the newest reading published for any of its logins, its
+5-hour or weekly figure going once that window's published reset has passed, or, with none
+published, once the reading is older than the window (5 hours, 7 days). With nothing current left
+the head shows no usage, never an older reading; it re-reads this every minute while the tab is open;
+and **Up** / **Down** for the whole account; each login a compact row with its name and "added {date}" (renamed
 in place the same way; the label is the pool's, so every device shows it and the device holding the
 login writes it into its registry), a move under way ("Leaving this device (hit its limit):
 waiting for its Claude processes to finish", "Returning after the current turn" while a Return
 asked of its holder stands, "{device} couldn't return it: {reason}" when the holder published why
-it can't, until a newer Return is asked, which reads "Returning after the current turn" again
-("{device} couldn't hand it over: {reason}" for a login free at a keeper Mac, kept for a pin or a
-pull, until a newer pin of it, when the keeper tries again),
+it can't, until a newer Return is asked ("{device} couldn't hand it over: {reason}" for a login
+free at a keeper Mac, kept for a pin or a pull, until a newer pin of it, when the keeper tries again),
 "{device} didn't return it"
 once a request was dropped after 20 minutes, §app.claude-logins/borrow-return, …), a holder chip
 (**This device**, the holding device's name, **Free**, **Stuck on** a device, or "{device} · not
@@ -566,10 +571,10 @@ dropped request), **Sign In Again** (stuck, not shared, or needing sign-in), Up 
 every device). A login this device holds shows this device's own standing when it has one, the one
 its spawns obey and the Usage page shows (a sign-in mark here lasts until its credentials change or
 it is cleared, §app.claude-logins/failover), so **Sign In Again** and **Clear** are offered whenever
-it needs sign-in here; when this device records it ready, it still shows a limit the pool knows for
-another login of the same Claude account (they share one quota), so it never reads **Ready** while
+it needs sign-in here; recorded ready here, it still shows a limit the pool knows for another login
+of the same Claude account, so it never reads **Ready** while
 the Usage page says **Limited**. Every other login shows the pool's standing. A **Sign in again**
-chip's hover gives the reason the sign-in failed when one was recorded, as in the mesh-off list.
+chip's hover gives any recorded reason the sign-in failed, as in the mesh-off list.
 A login held by a device that doesn't share logins with this one (§app.claude-logins/pool) reads
 "This device doesn't share logins with {device}, so it can't ask for this login." with **Open
 Mesh** (the Mesh page, where that device's Logins switch is), or, when that device refuses logins
@@ -582,18 +587,16 @@ new login starts on this device and joins the pool. The Mesh page names, on each
 login it holds ("Claude: {email}", "+N" for more) or "No Claude login", as a link that opens this
 tab.
 
-REST, reachable like the other settings routes: `GET /api/claude/accounts`,
-`POST /api/claude/accounts/flow` (start), `POST /api/claude/accounts/flow/code` `{code}`,
-`DELETE /api/claude/accounts/flow`, `PUT /api/claude/accounts/order` `{order}`,
+REST, like the other settings routes: `GET /api/claude/accounts`,
+`POST` (start) and `DELETE /api/claude/accounts/flow`,
+`POST /api/claude/accounts/flow/code` `{code}`, `PUT /api/claude/accounts/order` `{order}`,
 `PATCH /api/claude/accounts/:id` `{enabled?, label?}`, `POST /api/claude/accounts/:id/clear` and
 `DELETE /api/claude/accounts/:id`; while the mesh is on, also `PUT /api/claude/pool/keeper`
 `{device}`, `PUT /api/claude/pool/order` `{order}`, `PATCH /api/claude/pool/:id` `{pin}` and
 `POST /api/claude/pool/:id/return` (409 while the mesh is off; a Return, or a pin naming this
-device, of a login whose holder doesn't share logins with it also answers 409: "This device
-doesn't share logins with {device}, so it can't ask for this login.", or, when that device
-refuses them, "{device} doesn't share logins with this device, so it can't ask for this login."),
-and `GET /api/claude/accounts`
-carries the pool (`pool`). A malformed registry answers 409 to every change.
+device, of a login whose holder and this device don't share logins also answers 409, with the
+sentence that login's row shows), and `GET /api/claude/accounts` carries the pool (`pool`).
+A malformed registry answers 409 to every change.
 
 ## §app.claude-logins/pool — One pool of logins across the mesh
 
@@ -870,7 +873,8 @@ computer that moved it here takes it back (§app.claude-logins/move-to-linked).
 - **Where it shows.** On or off, `GET /api/claude/accounts` marks each reserved row `reservedFor:
   {group, label}`, and this Sova's Settings → Accounts says "Reserved for {label}" on its row, in the
   pool's list too; once its group is removed, plain words say so wherever {label} would show, in a
-  chat too, never the group's id. While the mesh is on, a reserved login the pool doesn't list yet
+  chat too (or "another group" in one going by the copy it was handed, §app.claude-logins/reserved-chats),
+  never the group's id. While the mesh is on, a reserved login the pool doesn't list yet
   (signed in reserved, or moved here from a linked Sova) is listed under the pool's blocks until this
   Sova's next start puts it in the pool's list. Either way it is never lent, borrowed, freed for a
   borrow or taken by name. Held on a device that isn't the pool's keeper, it never leaves that device:
@@ -911,7 +915,7 @@ step by whoever runs the groups.
   which linked computer moved a login here (§app.claude-logins/move-to-linked). The server, the pool
   agent and every chat process read it.
 - **Groups.** A group is an id (`[A-Za-z0-9_.-]`, at most 64 characters), a label (at most 80) and its
-  callers (a write is refused over 64 groups, or over 512 callers: "At most 512 callers in all groups
+  callers (a write is refused over 512 groups, or over 512 callers: "At most 512 callers in all groups
   together. Nothing was changed."), each in the form Sova records who started a chat
   (§app.extensions/login-reservations): `peer:<node id>` for a linked computer, `operator` for this
   Sova's own page, `ext:<id>` for an extension. A caller is in one group at most: a write that would
@@ -980,17 +984,18 @@ Just after this Sova restarts, a request with a chat's key waits until the chats
 found, up to 20 seconds; if they aren't, nothing is made, with the same answer.
 
 Each time a chat's process starts (its first answer, a restart, a reload) the server hands it that
-starter, and of its last good record only what that starter's rules need (no other caller, nor who
-moved a login here), with the project login's context, on or off, so a chat started while reservations
-are off is bound at its next model call once they are on. A process that started before the first
-record existed is bound after its next restart, if its starter was recorded; a chat with no recorded
-starter is never bound. One whose starter can't be read as its process starts (the who-started record
-is there but can't be opened, and the server's copy of it in memory doesn't name the chat) is not
-taken for one with none: on or off, its Claude turns are refused with "Login reservations on this Sova
-can't be read right now." until it starts again and it can be read; while it can't, that chat can make
-no session or copy. A worker, helper or team member follows the chat at the top of its chain. No
-extension needs to be running for any of this. While reservations are off, every chat keeps this
-device's order with every reserved login left out; while they are on:
+starter, and of its last good record only what that starter's rules need (its own group and no
+other, no other caller, nor who moved a login here), with the project login's context, on or off, so
+a chat started while reservations are off is bound at its next model call once they are on. While it
+goes by that copy, any other group's {label} reads "another group". A process that started before
+the first record existed is bound after its next restart, if its starter was recorded; a chat with
+no recorded starter is never bound. One whose starter can't be read as its process starts (the
+who-started record is there but can't be opened, and the server's copy of it in memory doesn't name
+the chat) is not taken for one with none: on or off, its Claude turns are refused with "Login
+reservations on this Sova can't be read right now." until it starts again and it can be read; while
+it can't, that chat can make no session or copy. A worker, helper or team member follows the chat at
+the top of its chain. No extension needs to be running for any of this. While reservations are off,
+every chat keeps this device's order with every reserved login left out; while they are on:
 
 - **In a group.** A chat whose starter is one of a group's callers, of any kind (`peer:`, `operator`,
   `ext:<id>`: an extension listed in a group binds all its chats to it), runs only on that group's
@@ -1025,7 +1030,7 @@ device's order with every reserved login left out; while they are on:
 A computer can move one of its Claude logins to a linked Sova that reserves logins, as the pool
 moves a login to another device (§app.claude-logins/borrow-return), but only along this path, and never
 between two Sovas that share logins: with each granting the other Sync logins (§mesh.peers/grants) they
-are one pool already. Both sides are on every Sova.
+are one pool already. Every Sova has both sides.
 
 - **Move.** `POST /api/claude/accounts/:id/hand-over` `{peer, group}` (this host's page or an
   extension's key) takes a login this device holds. It first asks the linked Sova whether it would
@@ -1033,51 +1038,56 @@ are one pool already. Both sides are on every Sova.
   finish, for up to 2 minutes, and stop (§app.claude-logins/drain), and sends its identity and
   credentials to `peer` over the peer listener only. The receiving Sova takes it only while
   reservations are on there, only for a group it lists, only from a linked computer that is one of
-  that group's callers, and only while the two don't share logins; otherwise it refuses and stores and
-  logs nothing. Its peer routes (`/api/peer/claude-handover/*`) go with the sessions grant
+  that group's callers, and only while the two don't share logins; otherwise it refuses and stores
+  and logs nothing. Its peer routes (`/api/peer/claude-handover/*`) go with the sessions grant
   (§mesh.peers/grants), which every linked computer that starts sessions there has: the gate is the
   group for moving a login in, and who moved it for replacing it or taking it back. A login whose id
-  is already there is replaced only by the computer that moved it in; from any other it is `refused`.
-  It writes the reservation before it registers the login. Once stored there, this computer deletes
-  its own copy as plain files (never `claude auth logout`) and drops it from its logins and its pool,
-  keeping a note: `GET /api/claude/accounts` lists it under `handedOver` (its email, plan, label, the
-  peer, the group, when). A refusal keeps the login where it was and answers 409 with a `code`:
-  `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,
-  `shares-logins` (it names that Sova and says to turn off Sync logins for it on the Mesh page first)
-  or `refused`; messages name the peer by its label ("{Sova} can't be reached", "{Sova} needs an
-  update", "{Sova} refused it"). If the two start sharing logins after the move, or a third Sova
-  shares logins with both, the login stays where it is: what the pool it left says of it as gone never
-  deletes the copy that moved. A later Remove, or signing it in again on another device, still does.
-- **Take back.** `POST /api/claude/accounts/:id/take-back` asks the linked Sova for it, which hands it
-  only to the computer that moved it there, even when its group is gone or no longer lists that
-  computer, with reservations on or off there. Another computer its listed group lists can use it but
-  not take it, and is refused with `not-mover`, "Only the computer that moved this login to {Sova} can
-  take it back."; anyone else with `not-handed`. Nobody can take back a login that was signed in
-  there. It isn't handed over once someone there unreserved it, nor while the record there can't be
-  read and no good copy is known, nor while that Sova's own pool has it on another device (refused
-  naming that device, with nothing changed, until it is back on that Sova). Its chats there stop on it
-  first: taking back waits for them as long as the linked Sova does, up to 2 minutes, then a reply
-  still running is stopped, so the credentials never leave while in use; meanwhile the pool there
-  neither lends nor moves it. This computer adds it back, held here, and the linked Sova then deletes
-  its copy and its reservation. If taking back fails, this computer calls it off and the login works
-  on the linked Sova again; if this computer disappeared before the files were sent, it works there
-  again by itself within about 30 seconds. Once the files were sent and this computer can't confirm it
-  holds nothing of them (a crash, a link that stays down), the copy there stays unused until the login
-  is taken back again, so taking back never leaves it live in two places. Credentials are taken back
-  only for a login this computer moved, only from the Sova it went to (`not-handed` otherwise). A
-  computer is known by its mesh identity. Unlinking it and linking it again keeps that; a new tailnet
-  node id, a regenerated LAN key, a change between LAN and tailnet, or a wiped or lost computer's
-  replacement is another computer, which can't take back what the first one moved. Its chats there can
-  still use the login once the group lists the new identity; to replace it, sign in afresh on the new
-  computer, move that login, and remove the old one in the linked Sova's Settings → Accounts. Neither
-  side ever logs or answers a credential. Until the linked Sova confirms it dropped its copy, or
-  answers that it holds none given back to this computer, the note stays (pending) and the next
-  take-back asks only for that. Known gap: if the linked Sova stores a moved login but its answer
-  never arrives, both keep a copy and this computer has no note of the move, so taking it back is
-  refused (`not-handed`); moving it there again repairs it. Known limit: a linked Sova on macOS gives
-  back the login's credentials file and neither reads nor deletes its keychain item
-  (§app.claude-logins/macos-keychain), so a login with only the item is refused and goes on working
-  there, and a sign-in renewed only in the item isn't what comes back.
+  is already there is replaced only by the computer that moved it in; from any other it is
+  `refused`. It writes the reservation before it registers the login. Once stored there, this
+  computer deletes its own copy as plain files (never `claude auth logout`) and drops it from its
+  logins and its pool, keeping a note: `GET /api/claude/accounts` lists it under `handedOver` (its
+  email, plan, label, the peer, the group, when, and `unlinked` while that Sova isn't linked), as
+  does Settings → Accounts (§app.claude-logins/accounts-tab). A refusal keeps the login where it was
+  and answers 409 with a `code`: `not-held`, `busy`, `peer-offline`, `needs-update`,
+  `reservations-off`, `not-in-group`, `shares-logins` (it says to turn off Sync logins for that Sova
+  on the Mesh page first) or `refused`; messages name the peer by its label ("{Sova} can't be
+  reached", "{Sova} needs an update", "{Sova} refused it"). If the two start sharing logins after
+  the move, or a third Sova shares logins with both, the login stays where it is: what the pool it
+  left says of it as gone never deletes the copy that moved. A later Remove, or signing it in again
+  on another device, still does.
+- **Take back.** `POST /api/claude/accounts/:id/take-back` asks the linked Sova for it, which hands
+  it only to the computer that moved it there, even when its group is gone or no longer lists that
+  computer, with reservations on or off there. Another computer its listed group lists can use it
+  but not take it, and is refused with `not-mover`, "Only the computer that moved this login to
+  {Sova} can take it back."; anyone else with `not-handed`. Nobody can take back a login that was
+  signed in there. It isn't handed over once someone there unreserved it, nor while the record there
+  can't be read and no good copy is known, nor while that Sova's own pool has it on another device
+  (refused naming that device, nothing changed, until it is back). Its chats there stop on it first:
+  taking back waits up to 2 minutes for them, then a reply still running is stopped, so the
+  credentials never leave while in use; meanwhile the pool there neither lends nor moves it. This
+  computer adds it back, held here, and the linked Sova then deletes its copy and its reservation.
+  If taking back fails, this computer calls it off and the login works on the linked Sova again; if
+  this computer disappeared before the files were sent, it works there again within about
+  30 seconds. Once the files were sent and this computer can't confirm it holds nothing of them (a
+  crash, a link that stays down), the copy there stays unused until the login is taken back again,
+  so taking back never leaves it live in two places. Credentials are taken back only for a login
+  this computer moved, only from the Sova it went to (`not-handed` otherwise), found by node
+  identity, else by peer id. While that Sova isn't linked, a login still there is refused with
+  `peer-offline`: link this computer to it again first. A computer is known by its mesh
+  identity, which unlinking and linking again keeps; a new tailnet node id, a regenerated LAN key, a
+  change between LAN and tailnet, or a wiped or lost computer's replacement is another computer,
+  which can't take back what the first one moved. Its chats there can still use the login once the
+  group lists the new identity; to replace it, sign in afresh on the new computer, move that login,
+  and remove the old one in the linked Sova's Settings → Accounts. Neither side ever logs or answers
+  a credential. Until the linked Sova confirms it dropped its copy, or answers that it holds none
+  given back to this computer (another computer under its peer id doesn't count), the note stays, it
+  and the answer carry `releasePending`, and the next take-back asks only for that. Known gap: if
+  the linked Sova stores a moved login but its answer never arrives, both keep a copy and this
+  computer has no note of it, so taking it back is refused (`not-handed`); moving it there again
+  repairs it. Known limit: a linked Sova on macOS gives back the login's credentials file and
+  neither reads nor deletes its keychain item (§app.claude-logins/macos-keychain), so a login with
+  only the item is refused and goes on working there, and a sign-in renewed only in the item isn't
+  what comes back.
 - **Sign in again** on the linked Sova is its own flow for that login, which keeps the reservation.
   Known limit: once the login's files were sent back, a new sign-in there isn't kept: it goes with
   that copy when it is released.

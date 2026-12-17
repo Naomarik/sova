@@ -212,6 +212,8 @@ async function afterInstall(name, log) {
   return fails;
 }
 
+/** The installer's own start (a by-hand or --yes run): its last line says Sova runs. */
+const started = (r) => (/Sova is running: http/.test(r.text) ? [] : ["the installer did not say Sova is running"]);
 const oneLiner = (file, args = "") => `curl -fsSL file:///src/${file} | bash -s --${args ? ` ${args}` : ""}`;
 
 async function runCase(s, c, log) {
@@ -222,14 +224,17 @@ async function runCase(s, c, log) {
       const r = await type(name, oneLiner("install.sh"), { tty: true, env });
       log(`exit ${r.code}${r.hung ? " (hung)" : ""} in ${r.seconds}s; answers: ${r.answers.join(" | ")}\n--- terminal ---\n${r.text}`);
       if (r.code !== 0) return [`install exited ${r.code}${r.hung ? " (hung at its limit)" : ""}`];
-      return afterInstall(name, log);
+      // One list, one yes, one password: any other question answered is a failure, not a pass.
+      const n = (w) => r.answers.filter((a) => a.startsWith(w)).length;
+      const asked = n("Enter at:") || n("y at:") > 1 || n("password") > 1 ? [`asked more than one yes and one password: ${r.answers.join(" | ")}`] : [];
+      return [...asked, ...started(r), ...(await afterInstall(name, log))];
     }
     if (c === 2) {
       await root(name, `echo '${USER} ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/zz-nopasswd`);
       const r = await type(name, oneLiner("install.sh", UNATTENDED.join(" ")), { env });
       log(`exit ${r.code}${r.hung ? " (hung)" : ""} in ${r.seconds}s\n--- output ---\n${r.text}`);
       if (r.code !== 0) return [`install exited ${r.code}${r.hung ? " (hung at its limit)" : ""}`];
-      return afterInstall(name, log);
+      return [...started(r), ...(await afterInstall(name, log))];
     }
     if (c === 3) {
       const r = await type(name, oneLiner("install.sh"), { env, limit: 300_000 });
@@ -255,9 +260,20 @@ async function runCase(s, c, log) {
     const apply = await get(name, "/api/updates/apply", { method: "POST", headers, body: { target: sha, confirm: true } });
     log(`apply: ${apply.status} ${apply.body.slice(0, 600)}`);
     if (apply.status >= 300) return [`apply: ${apply.status} ${apply.body.slice(0, 160)}`];
-    const after = await health(name, sha, 1_500_000);
-    log(`job log:\n${(await as(name, "tail -n 60 \"$(ls -td ~/.pi/agent/sova/updates/jobs/*/ | head -1)log.txt\"")).text}`);
-    return after.ok ? [] : [`after the upgrade /api/health head ${after.head}, want ${sha.slice(0, 12)}`];
+    // The job, as Settings shows it: every step logged, the case over as soon as it ends (30 min at most).
+    const job = "$(ls -td ~/.pi/agent/sova/updates/jobs/*/ | head -1)";
+    let state = null, seen = "";
+    for (const end = Date.now() + 1_800_000; Date.now() < end && (!state || state.state === "running"); await sleep(3000)) {
+      state = json((await as(name, `cat "${job}state.json"`)).out);
+      const now = `${state?.state} ${state?.step ?? ""}`;
+      if (now !== seen) log(`job: ${(seen = now)} ${state?.detail ?? ""}`);
+    }
+    const jobLog = (await as(name, `tail -n 80 "${job}log.txt"`)).text;
+    log(`job log:\n${jobLog}`);
+    const after = await health(name, sha, 120_000);
+    return [...(state?.state === "succeeded" ? [] : [`the job: ${state?.state ?? "no state"} ${state?.detail ?? ""}`]),
+      ...(/^\S*\s*(\[sudo\]|sudo:)/m.test(jobLog) ? ["the upgrade called sudo"] : []),
+      ...(after.ok ? [] : [`after the upgrade /api/health head ${after.head}, want ${sha.slice(0, 12)}`])];
   } finally {
     await call(["rm", "-f", name], { limit: 300_000 }).catch((e) => log(`(${name} not removed: ${e.message.split("\n")[0]})`));
   }

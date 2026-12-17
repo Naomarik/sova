@@ -28,6 +28,12 @@
           "state": "passing",
           "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
           "day": "2026-12-17"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
         }
       ]
     },
@@ -58,6 +64,12 @@
           "test": "server/design/coordinator.test.ts",
           "state": "passing",
           "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
           "day": "2026-12-17"
         }
       ]

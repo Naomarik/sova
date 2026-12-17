@@ -521,6 +521,15 @@
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Overseer button's title in Sidebar.tsx, which adds its key in brackets through withKey. Master's scratch-session wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar hover text."
   },
+  "§design.copy-deck/timeline-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T13:29:14.379Z",
+    "commit": "a16258977649648b4d64df7da7522789874bc82d",
+    "recordSha": "9f9b30a0143d487877576380c73a77d3ea23b49d20ef70b842520170c7bb3ec2",
+    "wordsSha256": "e861693ee9d9c8c1a6a0209d0dd479d4d0f3c6ecaba7bd677d3455e843d1f966",
+    "files": [],
+    "note": "At 016da34cf. Compared each changed string with timeline.ts and timeline-workers.ts and with the titles, lines, spoken text and tooltips the tests assert, the names in full for a start of 30 workers included. Timeline, timeline-workers, timeline-idle and worker-history tests: 84 pass. Rows of the table this change didn't touch were not rechecked. Not looked at in a browser."
+  },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",
     "at": "2026-12-17T12:14:08.637Z",

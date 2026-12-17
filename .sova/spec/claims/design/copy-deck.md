@@ -1196,12 +1196,14 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Off: watching, or no chat open here | Only a chat open in Sova can rewind. |
 | Refused: not on the branch | That input is not on this chat's current branch anymore. |
 | Density line | `{n} replies · {n} tools · {duration}` — e.g. `3 replies · 14 tools · 6m`; 1: `1 reply` / `1 tool`; a clause at 0 is dropped, and the row with it |
-| Idle gap | `idle {duration}` — e.g. `idle 38m` (`duration()` in `src/lib/format.ts`, the one the density line uses) |
+| Idle gap | `idle {duration}` — e.g. `idle 38m` (`duration()` in `src/lib/format.ts`, the one the density line uses) · the time neither the chat's agent nor any of its workers did anything (filter on: the time between two of your messages) |
 | Chapter fallback | `summary time` (after the topic, in the row's meta; the clock dims with it) |
-| Marker run (2+ identical in a row) | `{copy} ×{n}` — e.g. `coordinator finished ×31` · under it: `{from}–{to}` — e.g. `2:37–3:00 PM`, across noon `11:50 AM–12:10 PM`, same minute: one time · spoken: `{copy}, {n} times, {from} to {to}` (button: after `Jump to this message: `) · clock `title`: `{oldest absolute} to {newest absolute} · {relative}` |
+| Marker run (2+ identical in a row, never rows for several workers) | `{copy} ×{n}` — e.g. `coordinator reported ×31` · under it: `{from}–{to}` — e.g. `2:37–3:00 PM`, across noon `11:50 AM–12:10 PM`, same minute: one time · a run whose newest row has a line under it (a worker's reports): `{from}–{to} · {first line of the latest}` · spoken: `{copy}, {n} times, {from} to {to}`, then `. {first line of the latest}` where it shows one (button: after `Jump to this message: `) · clock `title`: `{oldest absolute} to {newest absolute} · {relative}` |
 | Marker: compaction | `Compacted · {n} tokens summarized` |
 | Marker: rewind | `Rewound to an earlier message` |
-| Marker: subagent | `{name} started` · `{name} finished` · `{name} stopped` (errored or killed) |
+| Marker: subagent | `{name} started` · `{name} reported` (its turn ended, it is waiting; under it: the first line of its update, or of the error when the turn failed) · `{name} finished` (it ended on its own) · `{name} stopped` (it is gone: it failed or was stopped; under either: the first line of its last report, or of the error or reason, when it sent one) · `title`: the line under it |
+| Marker: several subagents at once | `{n} workers started` · `{n} workers stopped` · under it: their names, those that are known · `title`: the names in full · never folded into a run |
+| Marker: subagent, no name known | `A subagent started` · `A subagent reported` · `A subagent finished` · `A subagent stopped` |
 | Marker: settings | `Model → {model}` · `Thinking → {level}` · `Mode → {mode}` |
 | Marker: alignment | `Alignment {al_N} started · {title}` · `… implementing · {title}` · `… done · {title}` · `… dropped · {title}` · `… reopened · {title}` · `title`: the drop reason (dropped), else the alignment's one-line summary |
 | Marker: past summary | `Goal · {now}` (no `now`: the first line of `overall`) · `title`: the snapshot's `overall` · the newest snapshot gets no row |

@@ -5,11 +5,11 @@ The session pane (§app/subagents-pane) has a **Timeline** tab: the whole sessio
 topics are chapter markers, each message sent to the session is a row — yours, and one another
 session, the Overseer or a teammate sent, under a line naming who sent it — and what the agent did
 between two messages is a single line of counts under the row it belongs to — "3 replies · 14 tools ·
-6m". Notable moments (a compaction, a rewind, a subagent spawning or retiring, a model, thinking
-or mode change, an alignment starting, moving to implementing, done, dropped or reopened, an
+6m". Notable moments (a compaction, a rewind, a subagent starting, reporting, finishing or stopping,
+a model, thinking or mode change, an alignment starting, moving to implementing, done, dropped or reopened, an
 earlier summary of the session) get their own marker rows (a run of identical
-ones shares one), and a stretch with
-nothing in it gets a dotless "idle 38m".
+ones shares one), and a stretch in which
+neither the chat's agent nor its workers did anything gets a dotless "idle 38m".
 
 It answers a question the transcript doesn't: *what shape did this session have?* The transcript
 is every row in order. The timeline is the session at arm's length — where the topics turned,
@@ -172,7 +172,7 @@ the kinds are the whole vocabulary — `input`, `chapter`, `marker`, `density`, 
 | `chapter` | An outline topic, at its anchored message's time (`.timeline-chapter`, one line, ellipsized; `.outline-hash` for a `manual` topic) | Hollow, larger | Yes | The anchored message | — |
 | `marker` | A notable moment, in regular weight ink-2 | Hollow, small | Yes | The entry it happened on, if any; else it is text | — |
 | `density` | What the agent did after the input directly above it — an input and its density line stay together, input on top | — | — | — | — |
-| `gap` | A stretch over the idle threshold, between the two rows it separates: the later one above it, the earlier one below | — | — | — | — |
+| `gap` | A stretch over the idle threshold in which neither the chat's agent nor any of its workers did anything, between the two rows it separates: the later one above it, the earlier one below | — | — | — | — |
 
 **Newest first.** The pane opens at the top, and the top is now the live end: in a session being
 watched, new rows arrive where you are already looking, and in a long one the freshest thing is
@@ -219,6 +219,19 @@ fixed rhythm is also the only version that stays readable in a 520px pane, where
 column and not a canvas. The gap line keeps the information the spacing would have carried, in
 a form you can read out loud.
 
+**Idle means nobody worked.** A gap line shows only where neither the chat's agent nor any of its
+workers did anything for longer than the threshold, and its duration is that silent stretch, not the
+time between the two rows around it. Work that has no row of its own still breaks the silence: a
+reply, from the message or result it answers, its thinking included; a tool call, until it ends; a
+worker's own turn. A past summary's row doesn't: the summarizer is neither the agent nor a worker. Two
+rows have at most one gap line between them, for the longest silent stretch. Inputs Only measures
+something else, the time between your own messages (§chat.timeline/inputs-only).
+
+**What isn't known is never called idle.** Where nothing records when a worker worked, the time it may
+have worked in gets no gap line: from its start, or its last report, to its next report, and on from a
+start no report followed. A tool call cut off with no result may have run up to the next row, and the
+stretch just before a rewind may have held the turns the rewind took away: both count as work.
+
 The threshold is a minute count, not a fraction of the session, so the same wall-clock silence
 always reads the same way. It reuses the duration formatter (`duration()` in
 `src/lib/format.ts`, "40s" · "42m" · "2h 17m" · "3d 4h"), so an idle line and a density line
@@ -263,13 +276,44 @@ One row each; identical runs fold into one (§chat.timeline/marker-runs):
 |---|---|
 | Compaction | `Compacted · {n} tokens summarized` |
 | Rewind | `Rewound to an earlier message` |
-| Subagent spawned | `{name} started` |
-| Subagent retired | `{name} finished` (`{name} stopped` when it errored or was killed) |
+| Subagent started | `{name} started` · several in one call: `{n} workers started`, their names under it |
+| Subagent reported: its turn ended, well or in an error, and it is waiting | `{name} reported`, the first line of its update (or of the error) under it |
+| Subagent ended on its own | `{name} finished` |
+| Subagent gone because it failed or was stopped | `{name} stopped` · several by one command: `{n} workers stopped`, their names under it |
 | Model change | `Model → {model}` |
 | Thinking change | `Thinking → {level}` |
 | Mode change | `Mode → {mode}` |
 | Alignment | `Alignment {al_N} {started \| implementing \| done \| dropped \| reopened} · {title}` |
 | Past summary | `Goal · {now}` |
+
+**Workers.** "Finished" and "stopped" are said only of a worker that is gone.
+
+- **A pause is a report.** A worker whose turn ended and that now waits for more work "reported",
+  however often it does. The line under the row (`.timeline-meta`) is the first line of what it said;
+  an update with no text has no such line. It stays on one line, cut with an ellipsis where the row
+  ends, and the row's tooltip has the whole of it. A worker whose turn failed but that is still there,
+  waiting, "reported" too, never "stopped": the line under its row is the first line of the error,
+  when there is one.
+- **An end is said once.** A worker that ends on its own "finished"; one that is gone because it
+  failed or was stopped "stopped". Every stop gets exactly one row, also when the worker was only
+  waiting, and also when stopping a busy one makes it send a last report. A worker brought back and
+  stopped again has a row for each stop. One command that stops several workers is one row,
+  `{n} workers stopped`, with their names under it and in the row's tooltip; a worker that was already
+  over when its whole run was stopped isn't named there, as its own end has its row.
+- **Where an end sits.** One worker that sent a last report is at that report: the row jumps to it and
+  shows its first line, or the error's or the reason's when it was stopped. Otherwise a stop is at what
+  stopped it, and jumps there: the command, or the handover's note for a team member a handover retired
+  (one row each, `{name} stopped`). Workers stopped with nothing in the chat to say so (from the pane)
+  within 3 seconds of one another share one row, which is text, as is any end with neither a report
+  nor a command behind it.
+- **A start says who.** One worker is `{name} started`. Several started in one call are one row,
+  `{n} workers started`, with their names under it and in full in the row's tooltip. A start that was
+  refused, a worker's or a team's, or whose call never ran, gets no row and adds to no count; where only
+  some of a call's workers started, the row counts and names those.
+- **No name known**: "A subagent started", "A subagent reported", "A subagent finished",
+  "A subagent stopped".
+
+A team's milestone reports and its questions get no row.
 
 **Alignments.** Each lifecycle change an `align` call makes to a document (§chat.alignment/tool) is
 one marker row at the call's time: the alignment started, moved to implementing, done, dropped, or
@@ -305,8 +349,8 @@ not goals) nor the strip (the latest only) can say.
   one: nothing is doubled, and one summary briefly has no row.
 
 **A marker with no single message behind it is text, not a button.** The rewind marker, the
-past summary and the model/thinking/mode change markers are the cases that exist today: their
-entries render as nothing in the transcript (§chat.transcript/transcript-items), and the message
+past summary, the model/thinking/mode change markers and a subagent's end the transcript has no row for
+are the cases that exist today. The first three's entries render as nothing in the transcript (§chat.transcript/transcript-items), and the message
 a rewind names is the one it took away, off the active branch by construction — so a button
 there would only ever reach "That message isn't in the transcript on screen." The row keeps its
 clock, its dot and its copy and drops the button: `span.timeline-body.timeline-body-static`, no
@@ -315,7 +359,8 @@ and gap rows already set — nothing to land on, so nothing to press — and it 
 the one way that matters: it happened at a time, on the axis, so it keeps the clock and the dot
 they don't have.
 
-Every marker that names a single entry jumps to it (a subagent's, an alignment's), and a row whose message is gone from the
+Every marker that names a single entry jumps to it (a subagent's, where the transcript has one, an
+alignment's), and a row whose message is gone from the
 transcript — a chapter whose anchor was compacted away — still has a button and still says so
 when it can't land. That is a jump that failed, not a row with nowhere to go.
 
@@ -347,38 +392,43 @@ An empty state leads with a live fact and states the absence second (§design/gr
   <span class="timeline-dot" aria-hidden="true"></span>
   <button type="button" class="timeline-body">
     <span class="visually-hidden">Jump to this message: </span>
-    <span class="timeline-title" aria-hidden="true">coordinator finished ×31</span>
-    <span class="timeline-meta" aria-hidden="true">2:37–3:00 PM</span>
-    <span class="visually-hidden">coordinator finished, 31 times, 2:37 PM to 3:00 PM</span>
+    <span class="timeline-title" aria-hidden="true">coordinator reported ×31</span>
+    <span class="timeline-meta" aria-hidden="true">2:37–3:00 PM · Both reviewers are done; 2 findings left.</span>
+    <span class="visually-hidden">coordinator reported, 31 times, 2:37 PM to 3:00 PM. Both reviewers are done; 2 findings left.</span>
   </button>
 </li>
 ```
 
-**Two or more consecutive markers of the same kind with the same copy are one row.** A session
-that retires a worker thirty-one times in twenty minutes would otherwise spend thirty-one rows
+**Two or more consecutive markers of the same kind with the same copy are one row**, except rows for
+several workers (below). A session whose worker reports thirty-one times in twenty minutes would otherwise spend thirty-one rows
 saying one sentence, and push everything else off the pane. The row stays a `marker` row — the
 five kinds are still the whole vocabulary — and reads:
 
-- **Title**: the shared copy and the count, `{copy} ×{n}` ("coordinator finished ×31").
+- **Title**: the shared copy and the count, `{copy} ×{n}` ("coordinator reported ×31").
 - **The line under it** (`.timeline-meta`): the time range from the oldest member to the newest,
   "2:37–3:00 PM"; "11:50 AM–12:10 PM" when the two ends fall either side of noon or midnight; a
-  single time ("3:00 PM") when both ends show the same minute.
+  single time ("3:00 PM") when both ends show the same minute. A run whose newest member has a line of
+  its own adds ` · ` and that line. For a worker's reports it is the first line of the latest one: "2:37–3:00 PM · Both reviewers are done; 2 findings
+  left." When the latest one's turn failed, that line is its error's. A latest report with no text
+  leaves the time range alone.
 - **Clock**: the newest member's time, so the row sits where its latest moment does. The clock's
   `title` carries both absolute times and the newest's relative one: "{oldest} to {newest} ·
   {relative}".
 - **Tooltip**: the newest member's, when the marker has one.
 
-**It never opens.** There is no disclosure and no list of the members: the exact moments are not
-shown anywhere on the axis. The count and the span are what the run is for; each moment is still
-in the transcript, one jump away.
+**It never opens.** There is no disclosure and no list of the members: the exact moments, and the
+updates before the latest, are not shown anywhere on the axis. The count, the span and the latest
+update are what the run is for; each moment is still in the transcript, one jump away.
 
 **It jumps like a single marker**, to the newest member's entry. A run of markers with no entry
-behind them (a rewind, a model/thinking/mode change) is static text, as each of them is alone.
+behind them (a rewind, a model/thinking/mode change, a subagent's end with none) is static text, as each of them is alone.
 
 **Anything between splits a run.** Runs are only of rows that are next to each other in time: a
 different marker, an input, a chapter or a gap (idle) line between two identical markers leaves
-two rows, or two runs. "coordinator finished" and "coordinator stopped" differ in copy, so they
-never share a row. Only markers fold: inputs, chapters, density and gap lines are never grouped,
+two rows, or two runs. "coordinator reported" and "coordinator stopped" differ in copy, so they
+never share a row; the update under a report is not part of its copy, so reports that say different
+things still fold. A row for several workers (`{n} workers started`, `{n} workers stopped`) never
+folds, not even with one that reads the same: each keeps its own names. Only markers fold: inputs, chapters, density and gap lines are never grouped,
 however alike. Runs are found in the chronological order, a display step over `timelineRows()`'s
 output (`groupRuns()`), before the axis turns over; `timelineRows()` itself is unchanged. A run
 keeps its oldest member's key, so a member arriving while you watch grows the row without
@@ -394,8 +444,8 @@ before the words, so the state has a shape and never rests on colour (§design/g
 **On, the axis is what you typed and the time between it.** Every `input` row of a message you
 typed renders, each with its own density line under it (replies · tools · duration) and its
 Rewind; the `gap` rows are measured again between the rows that remain, so "idle 43m" is the
-silence between two of your messages. Every other row goes: chapters, compactions, rewind markers,
-subagents started and finished, model/thinking/mode changes, alignment rows and past summaries, and the input rows
+silence between two of your messages, whatever the agent and its workers did in it. Every other row goes: chapters, compactions, rewind markers,
+every subagent row (started, reported, finished, stopped), model/thinking/mode changes, alignment rows and past summaries, and the input rows
 you didn't type, with their density lines — a message another session sent, one the Overseer sent
 (its briefs included), one a teammate sent in a shared session, a turn the merge queue started
 ("From the merge queue", §chat.merge-queue/chat-turns), and a fired wake nudge. The rows a
@@ -562,8 +612,8 @@ body lands on that message exactly as it would unfiltered, and the filter stays 
   single marker would; a run with no entry behind it is text.
 - **Density and gap rows aren't buttons.** They describe a stretch, and a stretch has no one
   message to land on. The input above the density line is the landing, and it is one row away.
-  The rewind, past-summary and model/thinking/mode change markers aren't buttons either, for the
-  same reason and with their clock and dot kept (above, "Markers").
+  The rewind, past-summary and model/thinking/mode change markers, and a subagent's end with no row in
+  the transcript, aren't buttons either, for the same reason and with their clock and dot kept (above, "Markers").
 
 ## §chat.timeline/watch-mode — Watch mode
 
@@ -614,11 +664,11 @@ refetch or an armed Rewind never remounts the row under focus.
 - **The abandoned rows** carry a visually hidden "Left behind by the rewind.", because muted ink
   and a missing button say nothing out loud.
 - **A run reads in words.** The visible `{copy} ×{n}` and the range under it are `aria-hidden`,
-  and a visually hidden twin says them out loud: "coordinator finished, 31 times, 2:37 PM to 3:00
-  PM" (one time when both ends show the same minute), after the jump prefix on a button, alone on
-  a static run. "×31" and an en dash read badly; the words don't.
+  and a visually hidden twin says them out loud: "coordinator reported, 31 times, 2:37 PM to 3:00
+  PM" (one time when both ends show the same minute), then the latest update's first line where the
+  row shows one, after the jump prefix on a button, alone on a static run. "×31" and an en dash read badly; the words don't.
 - **A row that can't be jumped to isn't a button.** The rewind, past-summary and
-  model/thinking/mode change markers are `span`s, so a screen reader reads them as the lines of
+  model/thinking/mode change markers, and a subagent's end with no row in the transcript, are `span`s, so a screen reader reads them as the lines of
   text they are and they never appear in the tab order — a control that could only fail is worse
   announced than absent.
 - **Times are paired.** The visible clock is the 12-hour mono form (§chat/transcript timestamps); the `title`
@@ -627,7 +677,7 @@ refetch or an armed Rewind never remounts the row under focus.
   follows, which inverts the ground rule for lists.
 - **A session that spans days** doesn't widen the clock column — a mixed-width column stops the
   digits lining up, which is the only reason the column is mono. The date lives in the `title`,
-  and a day boundary is already visible as the gap row that crosses it ("idle 9h 12m").
+  and a night in which nobody worked shows as the gap row that crosses it ("idle 9h 12m").
 - **The flagged chapter says it in text**, not only in dimmed ink: "summary time" is in the row's
   words, so the fallback survives being read aloud (§design/ground-rules: no color-only state).
 - **The dots are `aria-hidden`.** They are the rail, and the rail is `data-kind`'s job in text.
@@ -681,7 +731,7 @@ refetch or an armed Rewind never remounts the row under focus.
 | The list | `ol.timeline` (named by `aria-label`) · `li.timeline-row[data-kind="input\|chapter\|marker\|density\|gap"]` (+ `.timeline-row-flagged`; input rows `[data-input="<entry id>"]`, + `.input-row-boundary` / `.input-row-abandoned`) |
 | Rail | `.timeline-dot` (`aria-hidden`); the line itself is `.timeline-row::before`, trimmed at the first and last row |
 | Time | `.timeline-time` (mono, right-aligned) `.timeline-time-flagged` |
-| Row body | `button.timeline-body` (the whole hit area and the jump) · `span.timeline-body.timeline-body-static` (a marker with nothing to land on) `.timeline-title` (2-line clamp) `.timeline-chapter` (+ `.outline-hash`) `.timeline-meta` (also a marker run's time range; the run's title and range are `aria-hidden` beside a `.visually-hidden` spoken twin) |
+| Row body | `button.timeline-body` (the whole hit area and the jump) · `span.timeline-body.timeline-body-static` (a marker with nothing to land on) `.timeline-title` (2-line clamp) `.timeline-chapter` (+ `.outline-hash`) `.timeline-meta` (on a marker row one line, ellipsized; also a report's first line, the names of several workers started or stopped at once, and a marker run's time range with its latest report's first line; the run's title and that line are `aria-hidden` beside a `.visually-hidden` spoken twin) |
 | Input row | a third-column wrapper · `.input-row-line` · `button.timeline-body.input-row-body` · `.timeline-title.input-row-title` · `.input-row-actions` (Rewind; armed: `.button-destructive` Rewind Here + ghost Cancel) · `.input-row-note` (confirm, boundary, `.text-error` refusal) |
 | Between rows | `.timeline-gap` |
 | Sender line | `p.session-sender.timeline-sender` (the transcript's sender header, `.timeline-sender` resets its margins for the row) · an `.icon` (`network`, `eye` or `chat`) · the session link |

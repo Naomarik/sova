@@ -21,7 +21,7 @@ after(() => {
   dropScratchAgentDir();
 });
 const { createFireworksChecker, FIREWORKS_NO_KEY, FIREWORKS_NOT_CHECKED, installFireworks, plainJson } = await import("./fireworks");
-const { ModelRuntime, createAgentSession, SessionManager, SettingsManager } = (await loadPi()).agent;
+const { ModelRegistry, ModelRuntime, createAgentSession, SessionManager, SettingsManager } = (await loadPi()).agent;
 
 const FLASH = model("glm-5p3-flash"), FLASH_US = router("glm-5p3-flash-us"), FAST = router("glm-5p3-fast"), KIMI = model("kimi-k3");
 const file = (name: string) => join(scratchAgentDir, name);
@@ -105,6 +105,63 @@ describe("what is offered", () => {
     await p.checker.keyChanged();
     await p.checker.checkNow();
     assert.deepEqual([await p.fw.key(), await p.offered(), stub.requests.length], [null, [], asked]);
+  });
+});
+
+describe("at once", () => {
+  test("every way pi answers what is available goes by the key and the check of that moment, with nothing synced", async (t) => {
+    const a = stub.account("a"), b = stub.account("b", { us: true });
+    save(a);
+    const server = await start(t);
+    await server.checker.checkNow();
+    // Another process, open since before: no watch has fired and nobody has told it anything.
+    const chat = await start(t);
+    const registry = new ModelRegistry(chat.runtime);
+    const ways = async () => {
+      const of = (l: readonly { provider: string; id: string }[]) => l.filter((m) => m.provider === "fireworks").map((m) => m.id);
+      return [of(registry.getAvailable()), of(chat.runtime.getAvailableSnapshot()), of(await chat.runtime.getAvailable()), of(await chat.runtime.getAvailable("fireworks"))];
+    };
+    const all = async (want: (l: string[]) => boolean, when: string) => {
+      for (const [n, list] of (await ways()).entries()) assert.ok(want(list), `${when}, way ${n}: ${list}`);
+    };
+    for (let n = 0; n < 5; n++) {
+      save(b);
+      await all((l) => l.length === 0, "b saved, not checked");
+      await server.checker.keyChanged();
+      await server.checker.checkNow();
+      await all((l) => l.includes(FLASH_US) && !l.includes(FLASH), "b checked");
+      save(a);
+      await all((l) => l.length === 0, "a saved, b's list still in the file");
+      await server.checker.keyChanged();
+      await server.checker.checkNow();
+      await all((l) => l.includes(FLASH) && !l.includes(FLASH_US), "a checked");
+    }
+    save(null);
+    await all((l) => l.length === 0, "no key");
+  });
+
+  test("auth.json caught half-written is read as it last was, not as no key", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const before = p.runtime.getAvailableSnapshot().length;
+    const whole = readFileSync(file("auth.json"), "utf8");
+    for (const part of ["", whole.slice(0, 20)]) {
+      writeFileSync(file("auth.json"), part);
+      assert.equal(p.runtime.getAvailableSnapshot().length, before);
+    }
+    writeFileSync(file("auth.json"), "{}");
+    assert.deepEqual(p.runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks"), []);
+  });
+
+  test("a key that names a variable is the key it stands for", async (t) => {
+    t.after(() => delete process.env.FW_TEST_NAMED);
+    process.env.FW_TEST_NAMED = stub.account("a");
+    save("$FW_TEST_NAMED");
+    const p = await start(t);
+    await p.checker.checkNow();
+    assert.equal(readFireworksFile()!.fp, keyFingerprint("fw-stub-a"));
+    assert.ok((await p.offered()).includes(FLASH));
   });
 });
 
@@ -232,6 +289,7 @@ describe("models.json", () => {
     save(stub.account("b"));
     await p.fw.sync();
     assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED, "with no model of its API left in the list");
+    assert.ok(!p.runtime.getAvailableSnapshot().some((m) => m.provider === "fireworks"), "though pi has that model in its own list then");
     assert.deepEqual(stub.strays, []);
   });
 

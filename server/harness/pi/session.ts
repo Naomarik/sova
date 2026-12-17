@@ -44,6 +44,7 @@ import { offeredSkills } from "../../subfolder-skills";
 import { steerTicket } from "./steer-ticket";
 import { antigravityPickRefusal, stopAntigravityTurn } from "./antigravity";
 import { fireworksTwin } from "./fireworks";
+import { FIREWORKS_PROVIDER, fireworksModelName } from "../../../shared/fireworks";
 import { ANTIGRAVITY_SWITCH_REASON, canSwitchModel, isRetiredGoogleProvider, providerOfRef, RETIRED_GOOGLE_REFUSAL } from "../../../shared/antigravity";
 import { watchUserMessages } from "./turns";
 import { v1Frame, writtenEntryId } from "./wire";
@@ -421,6 +422,8 @@ export class PiHarnessSession implements HarnessSession {
     // A US Fireworks model hidden by its standard one still works: a chat on it, and the workers it starts, keep it.
     const found = (await models.getAvailable()).find((m) => `${m.provider}/${m.id}` === ref) ?? (await fireworksTwin(ref));
     if (!found) {
+      const fireworks = fireworksModelName(ref);
+      if (fireworks && ref.startsWith(`${FIREWORKS_PROVIDER}/`)) return { ok: false, error: `${fireworks} isn't available with the Fireworks key in use here. Settings → Models lists the ones that are.` };
       const known = models.getModel(ref.split("/")[0] ?? "", ref.slice(ref.indexOf("/") + 1));
       return { ok: false, error: known ? `No credentials configured for ${ref}` : `Unknown model: ${ref || "(empty ref)"}` };
     }

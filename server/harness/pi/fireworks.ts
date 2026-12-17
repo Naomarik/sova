@@ -9,6 +9,7 @@ import type { Provider } from "@earendil-works/pi-ai";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { type CheckRecord, modelFetchEnabled } from "../../../pi-config/extensions/model-levels/core.ts";
 import { FIREWORKS_NAME, FIREWORKS_PROVIDER, fireworksModelName } from "../../../shared/fireworks";
+import type { StoredProviderKey } from "../../../shared/harness";
 import { metaOf, type PiFireworksModel, type Request } from "../../fireworks/candidates";
 import { checkFireworks, cleanReason } from "../../fireworks/check";
 import { fireworksBaseUrl } from "../../fireworks/hosts";
@@ -20,7 +21,7 @@ import { storedKeyOf } from "./sign-in";
 
 type PiModel = ReturnType<Provider["getModels"]>[number];
 type StreamArgs = Parameters<Provider["streamSimple"]>;
-type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel">;
+type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel" | "getModels" | "getAvailable" | "getAvailableSnapshot">;
 
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
@@ -49,8 +50,8 @@ export function plainJson(text: string): unknown {
 interface HandWritten {
   /** Each entry's id, and the API it or its provider names. */
   models: Map<string, string | undefined>;
-  /** The provider's key is a command (`!…`). */
-  commandKey: boolean;
+  /** The provider's key, as written. */
+  apiKey?: string;
   /** The file says anything about the provider, so pi lays it over Sova's. */
   any: boolean;
 }
@@ -58,7 +59,7 @@ let handRead: { stamp: string; value: HandWritten } | null = null;
 /** The Fireworks models the user wrote into models.json. Read only, again only when the file changed. */
 function handWritten(): HandWritten {
   const file = join(agentRoot(), "models.json");
-  const none: HandWritten = { models: new Map(), commandKey: false, any: false };
+  const none: HandWritten = { models: new Map(), any: false };
   let stamp: string;
   try {
     const s = statSync(file);
@@ -73,7 +74,7 @@ function handWritten(): HandWritten {
     const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
     value = {
       models: new Map((provider?.models ?? []).flatMap((m) => (text(m?.id) ? [[m.id as string, text(m.api) ?? text(provider?.api)]] : []))),
-      commandKey: text(provider?.apiKey)?.startsWith("!") === true,
+      ...(text(provider?.apiKey) ? { apiKey: provider!.apiKey as string } : {}),
       any: provider !== undefined,
     };
   } catch {
@@ -83,21 +84,39 @@ function handWritten(): HandWritten {
   return value;
 }
 
-/** Whether pi's key here could be read at all: Sova never asks for a command key's value, wherever it is written (pi
-    runs one saved in auth.json itself whenever it lists models), and a sign-in of another kind is no key. "key" may
-    still turn out to be none (nothing saved, nothing in the environment). */
-function keySource(): "key" | "command" | "other" {
-  const stored = storedKeyOf(FIREWORKS_PROVIDER, join(agentRoot(), "auth.json")).kind;
-  if (stored === "command" || (stored === "none" && handWritten().commandKey)) return "command";
-  return stored === "other" ? "other" : "key";
+let storedLast: { file: string; value: StoredProviderKey } | null = null;
+/** What auth.json holds now. pi rewrites that file in place, so one caught half-written keeps what it last held. */
+function storedKey(): StoredProviderKey {
+  const file = join(agentRoot(), "auth.json");
+  let value = storedKeyOf(FIREWORKS_PROVIDER, file);
+  if (value.kind === "none" && storedLast?.file === file) {
+    try {
+      JSON.parse(readFileSync(file, "utf8"));
+    } catch (err) {
+      if ((err as { code?: string }).code !== "ENOENT") value = storedLast.value;
+    }
+  }
+  storedLast = { file, value };
+  return value;
+}
+
+/** The key as it is written where pi would take it from: auth.json, else models.json, else the environment. Sova never
+    asks for a command key's value (pi runs one saved in auth.json itself whenever it lists models), and a sign-in of
+    another kind is no key. */
+function keyWritten(): { kind: "key"; raw: string } | { kind: "command" | "none" } {
+  const stored = storedKey();
+  if (stored.kind === "key") return { kind: "key", raw: stored.key };
+  if (stored.kind !== "none") return { kind: stored.kind === "command" ? "command" : "none" };
+  const raw = handWritten().apiKey ?? process.env.FIREWORKS_API_KEY;
+  return !raw ? { kind: "none" } : raw.startsWith("!") && handWritten().apiKey ? { kind: "command" } : { kind: "key", raw };
 }
 
 /** One process's Fireworks provider. `stop` is a test's: a process keeps its own for its life. */
 export interface InstalledFireworks {
   /** The key pi would send here now, or null (none, a command key, another kind of sign-in). */
   key(): Promise<string | null>;
-  /** Take the key and the saved list as they are now; whether the key is another than at the last call. */
-  sync(): Promise<boolean>;
+  /** Have pi's own record of what is set up here follow the key and the saved list. */
+  sync(): Promise<void>;
   /** The model `id` for a chat here that is on it, offered or not: handed to pi as the session's own, never listed. */
   hold(id: string): Promise<PiModel>;
   /** A session opened here: the provider minds which Fireworks model it is on. */
@@ -111,8 +130,16 @@ export interface InstalledFireworks {
 export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () => void } = {}): Promise<InstalledFireworks | null> {
   const base = runtime.getProvider(FIREWORKS_PROVIDER) as Provider | undefined;
   if (!base) return null;
-  /** The fingerprint of the key in use; null with none. */
-  let fp: string | null = null;
+  /** Keys that name a variable ("$NAME"), and what pi last made of each. */
+  const expanded = new Map<string, string>();
+  /** The key in use at this moment, read and not remembered, so nothing is ever offered for the one before it: its
+      fingerprint, or null for none and for a command key; `any` when pi has some key to send with. */
+  const keyNow = (): { fp: string | null; any: boolean } => {
+    const now = keyWritten();
+    if (now.kind !== "key") return { fp: null, any: now.kind === "command" };
+    const key = now.raw.includes("$") ? expanded.get(now.raw) : now.raw;
+    return { fp: key ? keyFingerprint(key) : null, any: true };
+  };
   const held = new Set<string>();
   const sessions = new Set<WeakRef<{ readonly model?: { provider: string; id: string } | undefined }>>();
 
@@ -141,6 +168,7 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
   const models = (): PiModel[] => {
     const hand = handWritten().models;
     const file = readFireworksFile();
+    const { fp } = keyNow();
     const out = new Map<string, PiModel>();
     if (file && fp && file.fp === fp) for (const m of file.models) if (m.state === "usable" && !m.twin && !hand.has(m.id)) out.set(m.id, toPi(m.id, m.meta, "offered"));
     // pi sends a request on through its own clients, at no address, when models.json says anything about the provider
@@ -155,7 +183,7 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
     }
     return [...out.values()];
   };
-  const offered = <T>(list: readonly T[]): T[] => (keyless ? [] : list.filter((m) => (oursOf(m) ?? "offered") === "offered"));
+  const offered = <T>(list: readonly T[]): T[] => (keyNow().any ? list.filter((m) => (oursOf(m) ?? "offered") === "offered") : []);
 
   /** Where this request goes: the address settled for the very key it carries, or a refusal with nothing sent. */
   const settled = (model: StreamArgs[0], key: string | undefined): StreamArgs[0] => {
@@ -169,7 +197,6 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
 
   /** With no key, pi refuses a message before it reaches the provider, with its terminal's advice and no reply in the
       chat. While a chat here is on a Fireworks model the provider says it is set up, so `settled` refuses it instead. */
-  let keyless = false;
   const keyAuth = base.auth.apiKey;
   const auth: Provider["auth"] = keyAuth
     ? {
@@ -178,7 +205,6 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
           ...keyAuth,
           async check(input) {
             const own = keyAuth.check ? await keyAuth.check(input) : await keyAuth.resolve(input).then((r) => (r ? { type: "api_key" as const, source: r.source } : undefined));
-            keyless = !own;
             return own ?? (inUse().size ? { type: "api_key", source: "no key" } : undefined);
           },
           resolve: async (input) => (await keyAuth.resolve(input)) ?? (inUse().size ? { auth: {}, source: "no key" } : undefined),
@@ -198,21 +224,37 @@ export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () 
     streamSimple: (model, context, options) => base.streamSimple(settled(model, options?.apiKey), context, options),
   } as Provider);
 
-  const key = async (): Promise<string | null> => {
-    if (keySource() !== "key") return null;
-    return (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
+  // What pi answers as available is a list it made earlier, and for a moment at each refresh one it hasn't filtered.
+  // Its Fireworks part is made when it is asked for instead, so a pick, an agent's model list and a new chat go by the
+  // key and the check of that moment, in a chat open since before either (P56).
+  const withCurrent = <T extends { provider: string }>(list: readonly T[]): T[] => {
+    const at = list.findIndex((m) => m.provider === FIREWORKS_PROVIDER);
+    const rest = list.filter((m) => m.provider !== FIREWORKS_PROVIDER);
+    rest.splice(at < 0 ? rest.length : at, 0, ...(offered(runtime.getModels(FIREWORKS_PROVIDER)) as unknown as T[]));
+    return rest;
   };
-  // pi keeps a list of what is available beside the provider's own: it follows only a refresh.
+  const available = runtime.getAvailable.bind(runtime);
+  const snapshot = runtime.getAvailableSnapshot.bind(runtime);
+  runtime.getAvailable = async (provider, options) => {
+    const list = await available(provider, options);
+    return provider === undefined || provider === FIREWORKS_PROVIDER ? withCurrent(list) : list;
+  };
+  runtime.getAvailableSnapshot = () => withCurrent(snapshot());
+
+  const key = async (): Promise<string | null> => {
+    const now = keyWritten();
+    if (now.kind !== "key") return null;
+    const value = (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
+    if (value && now.raw.includes("$")) expanded.set(now.raw, value);
+    return value;
+  };
+  // pi's own record of which providers have a key follows only a refresh.
   const refresh = async () => void (await runtime.refresh({ allowNetwork: false, providers: [FIREWORKS_PROVIDER] }));
   let chain: Promise<unknown> = Promise.resolve();
-  const sync = (): Promise<boolean> => {
+  const sync = (): Promise<void> => {
     const run = chain.then(async () => {
-      const now = await key();
-      const next = now ? keyFingerprint(now) : null;
-      const changed = next !== fp;
-      fp = next;
+      await key();
       await refresh();
-      return changed;
     });
     chain = run.catch(() => undefined);
     return run;
@@ -294,7 +336,7 @@ export async function fireworksList(): Promise<FireworksListFile | null> {
 
 /** What kind of key is in use: a command key (`!…`) is one, though nothing is ever checked with it. */
 export async function fireworksKeyKind(): Promise<"key" | "command" | "none"> {
-  if (keySource() === "command") return "command";
+  if (keyWritten().kind === "command") return "command";
   return (await (await here())?.key()) ? "key" : "none";
 }
 

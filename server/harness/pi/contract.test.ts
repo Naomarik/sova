@@ -1667,6 +1667,22 @@ describe("pi contract", () => {
     assert.match(dropped.runtime.getError() ?? "", /no "api" specified/);
   });
 
+  test("P56 available-list-wrap: getAvailableSnapshot keeps an earlier key's models after the key in auth.json changed, ModelRegistry.getAvailable looks that method up on its runtime at each call, and an own property put in its place answers both", async () => {
+    const at = join(dir, "p56");
+    mkdirSync(at, { recursive: true });
+    const save = (auth: object) => writeFileSync(join(at, "auth.json"), JSON.stringify(auth));
+    save({ fireworks: { type: "api_key", key: "key-1" } });
+    const runtime = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
+    const registry = new ModelRegistry(runtime);
+    const listed = (l: readonly { provider: string }[]) => l.some((m) => m.provider === "fireworks");
+    assert.ok(listed(registry.getAvailable()));
+    save({});
+    assert.ok(listed(runtime.getAvailableSnapshot()), "fixed?: pi's list follows auth.json by itself; the wrap may go");
+    const snapshot = runtime.getAvailableSnapshot.bind(runtime);
+    runtime.getAvailableSnapshot = () => snapshot().filter((m) => m.provider !== "fireworks");
+    assert.ok(!listed(registry.getAvailable()), "the registry made before asks the runtime anew");
+  });
+
   test("P49 session-id-in-file-name: create, an id minted in memory, and forkFrom name the file <timestamp>_<id>.jsonl in the folder given, the id being the header's, and touch no other folder", () => {
     const home = join(dir, "p49-home", "sessions");
     const id = SessionManager.inMemory(dir).getSessionId();

@@ -1,0 +1,9 @@
+# The pnpm builds scripts/fetch-pnpm.sh may install (for scripts/install.sh): each one's sha256 as pnpm's GitHub
+# release gives it, under <release tag>/<asset>. The version fetched is the one package.json's packageManager pins:
+# when that pin moves, add the new release's lines, else fetch-pnpm.sh refuses ("no checksum for …").
+1030f38e14fa2e6c87fe6ab0313a3bf3b794a961504f4439bad2ca2110d3583e  v12.6.0/pnpm-darwin-arm64.tar.gz
+baee033929fd76bdf0193ea35aad6efa7ac2931b96f2780328d244c70174306a  v12.6.0/pnpm-darwin-x64.tar.gz
+973af2b3eb9509416cf889a7336705062c936407d5fda07298814e7532f5dea1  v12.6.0/pnpm-linux-arm64.tar.gz
+61e5a2b9aa8c1ebb73ea22203021531f88b8aff9499b68be03f695d9377928c1  v12.6.0/pnpm-linux-arm64-musl.tar.gz
+3f4c66f668d0e84219679982d095b30da68325e1fac9284e7f5dc1584bd3d13e  v12.6.0/pnpm-linux-x64.tar.gz
+bf23d242a6c7a4d42b21bf1d93bff9d6a473cf8b6a7a990c6ed3094228513048  v12.6.0/pnpm-linux-x64-musl.tar.gz

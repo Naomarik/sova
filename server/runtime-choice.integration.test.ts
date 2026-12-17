@@ -47,7 +47,7 @@ function checkout(withBun?: string): string {
 }
 
 describe("scripts/start-server.sh", () => {
-  function run(env: Record<string, string>, args: string[] = [], root = checkout()): { status: number; out: string; err: string } {
+  function run(env: Record<string, string | undefined>, args: string[] = [], root = checkout()): { status: number; out: string; err: string } {
     const r = spawnSync(join(root, "scripts", "start-server.sh"), args, { env: { PATH: "/usr/bin:/bin", HOME: tmp, ...env }, encoding: "utf8" });
     return { status: r.status ?? -1, out: r.stdout.trim(), err: r.stderr.trim() };
   }

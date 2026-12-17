@@ -219,7 +219,43 @@ stub_say() {
 	say_stub "$1" "$rest"
 }
 stub_work() { stub=() tones=(); say_stub '' ''; stub_say "$bold" "$1"; say_stub '' ''; say_stub "$muted" "Log  $(tilde "$log_file")"; say_stub '' ''; }
-art() { :; }
+# The app icon on the last sheet, 5 rows at the stub's right: a picture where the terminal is known by name to show
+# one (Kitty, Ghostty, WezTerm; never asked, never inside tmux or screen), else drawn with quarter blocks (truecolor)
+# or the letter's shape (256 colours).
+icon=() iconw=12 picture=false
+art() {
+	[ "$phase" = done ] && [ "$1" -lt "${#icon[@]}" ] || return 0
+	pad $((inner - iconw - used))
+	line=$line$accent${icon[$1]}$base used=$inner
+}
+icon_pick() {
+	case "${TMUX:-}${STY:-}:${TERM:-}:${TERM_PROGRAM:-}:${KITTY_WINDOW_ID:-}" in
+		:*:*:?* | :xterm-kitty:* | :xterm-ghostty:* | :*:ghostty:* | :*:WezTerm:*) picture=true ;;
+	esac
+	if $picture; then icon=('            ' '            ' '            ' '            ' '            ')
+	elif [ "$colors" = 24 ]; then icon=(
+		$'\033[38;2;61;58;141;48;2;52;52;73m▗\033[38;2;56;55;103;48;2;69;62;200m▀\033[38;2;62;58;152;48;2;67;60;196m▀\033[38;2;63;58;159;48;2;65;59;191m▀\033[38;2;61;57;155;48;2;63;57;185m▀\033[38;2;60;55;151;48;2;61;55;180m▀\033[38;2;58;54;148;48;2;59;53;174m▀\033[38;2;57;53;144;48;2;57;51;169m▀\033[38;2;56;52;140;48;2;55;50;163m▀\033[38;2;54;51;129;48;2;53;48;158m▀\033[38;2;52;51;92;48;2;51;46;151m▀\033[38;2;51;48;111;48;2;52;52;73m▖'
+		$'\033[38;2;56;54;104;48;2;67;60;196m▌\033[38;2;214;211;248;48;2;91;85;201m▝\033[38;2;221;218;250;48;2;220;217;252m▀\033[38;2;87;81;194;48;2;210;207;247m▝\033[38;2;70;64;179;48;2;60;54;176m▖\033[38;2;217;216;238;48;2;69;63;176m▗\033[38;2;228;227;244;48;2;251;251;253m▘\033[38;2;214;211;250;48;2;246;246;251m▗\033[38;2;63;58;163;48;2;173;168;235m▝\033[38;2;48;43;143;48;2;52;46;150m▗\033[38;2;49;44;146;48;2;47;42;139m▀\033[38;2;46;41;138;48;2;50;49;89m▌'
+		$'\033[38;2;55;53;104;48;2;62;56;183m▌\033[38;2;62;56;182;48;2;60;54;175m▀\033[38;2;58;52;171;48;2;163;158;227m▖\033[38;2;210;206;251;48;2;199;195;249m▀\033[38;2;60;54;167;48;2;192;189;239m▝\033[38;2;193;191;226;48;2;255;255;255m▘\033[38;2;190;189;220;48;2;255;255;255m▗\033[38;2;53;48;147;48;2;191;188;236m▖\033[38;2;199;195;249;48;2;210;206;251m▀\033[38;2;46;41;137;48;2;159;154;216m▝\033[38;2;44;39;133;48;2;42;37;126m▀\033[38;2;42;37;125;48;2;49;48;87m▌'
+		$'\033[38;2;54;52;98;48;2;58;52;170m▌\033[38;2;57;51;169;48;2;55;49;162m▀\033[38;2;57;51;164;48;2;53;47;157m▀\033[38;2;62;57;160;48;2;173;168;235m▖\033[38;2;214;211;250;48;2;246;245;250m▘\033[38;2;226;226;239;48;2;251;251;253m▗\033[38;2;215;215;233;48;2;57;52;143m▘\033[38;2;57;52;142;48;2;44;39;132m▝\033[38;2;69;65;144;48;2;208;205;242m▖\033[38;2;220;217;252;48;2;219;216;246m▀\033[38;2;211;208;239;48;2;69;64;138m▖\033[38;2;37;33;112;48;2;48;47;83m▌'
+		$'\033[38;2;53;50;118;48;2;52;52;73m▝\033[38;2;53;47;155;48;2;52;50;90m▀\033[38;2;51;45;150;48;2;50;47;117m▀\033[38;2;49;43;145;48;2;48;45;119m▀\033[38;2;47;42;139;48;2;47;43;115m▀\033[38;2;45;40;134;48;2;46;42;111m▀\033[38;2;43;38;128;48;2;44;41;108m▀\033[38;2;41;36;123;48;2;43;40;104m▀\033[38;2;39;34;117;48;2;41;38;100m▀\033[38;2;37;33;112;48;2;42;39;94m▀\033[38;2;35;31;106;48;2;48;47;80m▀\033[38;2;43;41;89;48;2;52;52;73m▘'
+	)
+	else iconw=16 icon=(' ▀██▄   ███▄    ' '  ███  █████    ' '   ███▄██▀███   ' '    █████  ███  ' '    ▀███   ▀██▄ ')
+	fi
+}
+# Kitty's picture protocol, in chunks: placed over the blank the sheet keeps for it, and the cursor put back.
+show_picture() {
+	local data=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 chunk='a=T,f=100,c=12,r=5,C=1,q=2,' more
+	$picture && [ "$look" = sheet ] || return 0
+	printf '\0337\r\033[%dA\033[%dC' $((${#sheet[@]} - stub_at)) $((margin + 3 + inner - 12))
+	while [ -n "$data" ]; do
+		more=1
+		[ "${#data}" -gt 4096 ] || more=0
+		printf '\033_G%sm=%d;%s\033\\' "$chunk" "$more" "${data:0:4096}"
+		data=${data:4096} chunk=
+	done
+	printf '\0338'
+}
 compose() {
 	local width=56 i=0 n=${#row_ids[@]} done_n=0 mark hue look value name title teeth fold
 	[ "$cols" -lt 70 ] || width=64
@@ -340,7 +376,9 @@ sheet_done() {
 		say_stub "$bright" "$(tilde "$launcher")"
 	fi
 	say_stub '' ''
+	icon_pick
 	draw_now
+	show_picture 2>/dev/null || true
 	sheet_leave
 }
 sheet_fail() {

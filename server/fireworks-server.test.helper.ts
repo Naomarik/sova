@@ -43,6 +43,10 @@ export interface StubbedServerOptions {
   savedKey?: string;
   /** A saved list from before, as fireworks-models.json. */
   savedList?: unknown;
+  /** pi-config extensions the chats load beside `subagents`. */
+  extensions?: string[];
+  /** Request limits already saved at the first start, by provider. */
+  limits?: Record<string, number>;
   /** More of models.json's providers (a hand-written Fireworks model). */
   providers?: Record<string, unknown>;
 }
@@ -53,7 +57,7 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
   const authFile = () => join(s.agentDir, "auth.json");
   try {
     s = await startHermeticServer({
-      extensions: ["subagents"],
+      extensions: ["subagents", ...(opts.extensions ?? [])],
       env: { ...served.env, SOVA_MODELS_FETCH: "on", ...opts.env },
       prepare: ({ agentDir }) => {
         // A refused turn ends at once, in Fireworks' words, instead of being tried again.
@@ -61,6 +65,7 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
         writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), retry: { enabled: false } }));
         if (opts.savedKey) writeFileSync(join(agentDir, "auth.json"), JSON.stringify({ fireworks: { type: "api_key", key: opts.savedKey } }), { mode: 0o600 });
         if (opts.savedList) writeFileSync(join(agentDir, "sova", "fireworks-models.json"), JSON.stringify(opts.savedList), { mode: 0o600 });
+        if (opts.limits) writeFileSync(join(agentDir, "provider-limits.json"), JSON.stringify({ version: 1, limits: opts.limits }));
         if (opts.providers) {
           const file = join(agentDir, "models.json");
           const json = JSON.parse(readFileSync(file, "utf8"));

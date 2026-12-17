@@ -18,7 +18,8 @@ Forked from `npm:pi-btw` 0.4.1 (github.com/dbachelder/pi-btw, MIT). Diverges fro
   counted like any chat's. A reload of the main session leaves it running; the
   reopened session reattaches it and records an answer it finished meanwhile, once
   (by the answer's entry id). `/btw:summarize` writes its summary in a second hidden
-  chat with no tools. Without Sova's host (the pi TUI) `/btw` says it needs Sova's
+  chat with no tools. Its notices name a Fireworks model, whose ref is a long path, by
+  the name pi holds for it (its ref when pi holds none). Without Sova's host (the pi TUI) `/btw` says it needs Sova's
   chat runtime.
 
 `index.ts` is what pi loads (a subdirectory extension needs one).

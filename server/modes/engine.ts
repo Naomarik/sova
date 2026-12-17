@@ -124,10 +124,15 @@ type ModeMarker = SwitchMarker & { active?: ModeActive; head?: MinorMode[]; proj
 
 /** "A", "A and B", "A, B and C". */
 const choiceList = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "none") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-/** Why a reviewer can't run, as the card says it: the route's own reason, a Fireworks model and its provider by
-    their names. The agent's copy (agentSlotReason) keeps the ids. */
-const cardReason = ({ choice, reason }: ChoiceStatus): string | undefined =>
+/** Why a worker can't run, as a person reads it (the reviewer's card, the routing notices): the route's own reason, a
+    Fireworks model and its provider by their names. The agent's copy (agentSlotReason) keeps the ids. */
+const shownReason = ({ choice, reason }: ChoiceStatus): string | undefined =>
   reason?.replaceAll(choice.model, () => namedModel(choice.model)).replace(`Provider ${FIREWORKS_PROVIDER} is `, `Provider ${providerWord(FIREWORKS_PROVIDER)} is `);
+/** A route as the notices about it read, its models by name. For words only: what runs, and what the agent reads, is the route itself. */
+const shownRoute = <R extends SlotRoute>(route: R): R => {
+  const shown = (status: ChoiceStatus): ChoiceStatus => ({ ...status, reason: shownReason(status) });
+  return { ...route, use: route.use && { ...route.use, model: namedModel(route.use.model) }, primary: shown(route.primary), fallback: route.fallback && shown(route.fallback) };
+};
 const refsKey = (refs: readonly ProjectModeRef[]): string => refs.map((ref) => `${ref.id}@${ref.sha}`).join(",");
 
 /** The listing with one mode's fresh read in place of what it had for that id (index.ts withListed). */
@@ -559,9 +564,9 @@ export class ModeEngine {
       this.recomputeRoutes();
       this.syncHostSection();
       if (!run.notify) return;
-      const notices = orchestrates(this.active.mode) ? this.routes.map(routeNotice).filter((line): line is string => line !== undefined) : [];
+      const notices = orchestrates(this.active.mode) ? this.routes.map((route) => routeNotice(shownRoute(route))).filter((line): line is string => line !== undefined) : [];
       if (notices.length > 0) ctx.notify(`Delegate routing:\n${notices.join("\n")}`, "warning");
-      const writerNotice = this.writerRoute ? slotNotice(SPEC_WRITER_LABEL, this.writerRoute, "the agent") : undefined;
+      const writerNotice = this.writerRoute ? slotNotice(SPEC_WRITER_LABEL, shownRoute(this.writerRoute), "the agent") : undefined;
       if (writerNotice) ctx.notify(writerNotice, "warning");
     })();
     this.inflight = run;
@@ -587,8 +592,8 @@ export class ModeEngine {
     const reviewer = this.subagents().reviewer;
     if (!reviewer) return null;
     const route = routeWriter({ version: 1, writer: reviewer }, this.discoveries, this.port.denial())!;
-    const primary = cardReason(route.primary);
-    const why = [primary, route.fallback ? cardReason(route.fallback) : undefined].filter(Boolean).join("; ");
+    const primary = shownReason(route.primary);
+    const why = [primary, route.fallback ? shownReason(route.fallback) : undefined].filter(Boolean).join("; ");
     return {
       use: route.use,
       via: route.via,

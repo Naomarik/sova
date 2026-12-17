@@ -605,6 +605,49 @@ test("a thread switch, /btw:new, /btw:clear and a model change stop the chat and
 	assert.equal(readdirSync(join(h.root, ".runs")).length, 0);
 });
 
+test("/btw's notices name a Fireworks model as pi does; any other model, and one without a name, by its ref", async () => {
+	const US = { provider: "fireworks", id: "accounts/fireworks/routers/glm-5p3-flash-us", api: "openai-completions", name: "GLM 5.3 Flash (US)" };
+	const OTHER = { provider: "zai", id: "glm-5.3", api: "openai-completions", name: "GLM 5.3" };
+	const on = (model: any, keyless: any[] = []) => {
+		const h = harness();
+		h.ctx.model = model;
+		h.ctx.modelRegistry.find = (provider: string, id: string) => [US, OTHER].find((m) => m.provider === provider && m.id === id);
+		h.ctx.modelRegistry.getApiKeyAndHeaders = async (m: any) => ({ ok: true, ...(keyless.includes(m) ? {} : { apiKey: "key" }) });
+		return h;
+	};
+	const said = async (h: ReturnType<typeof harness>, name: string, args?: string) => {
+		await h.run(name, args);
+		return h.notices.at(-1)!.message;
+	};
+	const ref = `${US.provider}/${US.id}`;
+
+	assert.equal(await said(on(US), "btw:model"), "BTW model: GLM 5.3 Flash (US) (openai-completions) (inherits main thread).");
+	const set = on(OTHER);
+	assert.equal(await said(set, "btw:model", `${US.provider} ${US.id} ${US.api}`), "BTW model override set to GLM 5.3 Flash (US) (openai-completions). BTW model: GLM 5.3 Flash (US) (openai-completions) (override).");
+	assert.deepEqual([set.entries.at(-1).data.provider, set.entries.at(-1).data.id], [US.provider, US.id], "the saved override keeps the ref");
+	await set.run("btw", "q");
+	assert.equal(set.sessions[0]!.spec.model, ref, "and the side chat runs on it");
+
+	// No key: the override falls back, and a question with nothing to fall back to is refused.
+	const fell = on(OTHER, [US]);
+	const fallback = "Configured BTW model GLM 5.3 Flash (US) (openai-completions) has no credentials. Falling back to main model zai/glm-5.3 (openai-completions).";
+	assert.ok((await said(fell, "btw:model", `${US.provider} ${US.id} ${US.api}`)).endsWith(fallback), fell.notices.at(-1)!.message);
+	assert.equal(await said(on(US, [US]), "btw", "q"), "No credentials available for GLM 5.3 Flash (US).");
+	const summary = on(US, [US]);
+	summary.entries.push(noteEntry(details("q")));
+	await summary.start();
+	assert.equal(await said(summary, "btw:summarize"), "No credentials available for GLM 5.3 Flash (US).");
+
+	// As before: another provider whatever pi calls its model, and a Fireworks model pi has no name for.
+	assert.equal(await said(on(OTHER), "btw:model"), "BTW model: zai/glm-5.3 (openai-completions) (inherits main thread).");
+	assert.equal(await said(on(OTHER, [OTHER]), "btw", "q"), "No credentials available for zai/glm-5.3.");
+	for (const name of [undefined, "", US.id]) {
+		const unnamed = { ...US, name };
+		assert.equal(await said(on(unnamed), "btw:model"), `BTW model: ${ref} (openai-completions) (inherits main thread).`);
+		assert.equal(await said(on(unnamed, [unnamed]), "btw", "q"), `No credentials available for ${ref}.`);
+	}
+});
+
 test("without Sova's worker host /btw says it needs the chat runtime, and records nothing", async () => {
 	const h = harness({ host: null });
 	await h.run("btw", "anyone there?");

@@ -314,6 +314,54 @@ test("b1: turned-off Planning models — the instructions never name them, the u
   assert.match(notice, new RegExp(`Planning & specs: fallback claude-code · ${OFF} · high \\(${PRIMARY} is disabled everywhere by user settings\\.`), JSON.stringify(p.notes));
 });
 
+// The notices are the user's, so they name a Fireworks model readably; the instructions are the agent's and keep the
+// refs it spawns on. Both come from the same routes. Another provider's notice doesn't change.
+test("the Delegate and spec writer notices name a Fireworks model readably; the agent's instructions keep its ref", async () => {
+  const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
+  const FAST = "fireworks/accounts/fireworks/models/glm-5p3-fast";
+  const OWN = "fireworks/my-own";
+  const ZAI = "zai/glm-5.3";
+  const model = (ref: string) => ({ provider: ref.slice(0, ref.indexOf("/")), id: ref.slice(ref.indexOf("/") + 1), name: "Named By Pi", reasoning: true });
+  const on = (ref: string) => ({ backend: "pi", model: ref, effort: "high" });
+  const notices = async (primary: string, fallback: string | null, offered: string[], off: { disabledProviders?: string[]; disabledModels?: string[] } = {}) => {
+    const route = { primary: on(primary), fallback: fallback ? on(fallback) : null };
+    writeSetting("mode-delegate.json", { ...ROUTING, profiles: { ...ROUTING.profiles, planning: route } });
+    writeSetting("mode-spec.json", { version: 1, writer: route });
+    writeSetting("model-policy.json", { version: 1, disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [], ...off });
+    const p = fakePi([], { claudeModels: claude([{ id: "claude-fable-5-2", efforts: EFFORTS }, { id: "claude-opus-5-5", efforts: EFFORTS }]), models: offered.map(model) });
+    await p.start();
+    await p.mode("spec on");
+    await p.mode("delegate");
+    await p.probed();
+    await flush();
+    const prompt = (await p.turn()) ?? "";
+    const line = (start: string) => p.notes.flatMap((n) => n.text.split("\n")).filter((l) => l.startsWith(start)).at(-1) ?? "";
+    return { delegate: line("Planning & specs: "), writer: line("Spec writer: "), prompt };
+  };
+
+  const moved = await notices(US, FAST, [FAST]);
+  assert.equal(moved.delegate, "Planning & specs: fallback pi · GLM 5.3 Fast · high (GLM 5.3 Flash (US) is not offered by pi)");
+  assert.equal(moved.writer, "Spec writer: fallback pi · GLM 5.3 Fast · high (GLM 5.3 Flash (US) is not offered by pi)");
+  const told = `→ backend "pi", model "${FAST}", effort "high". This is the configured FALLBACK: the primary (backend "pi", model "${US}", effort "high") is unavailable — ${US} is not offered by pi.`;
+  assert.equal(moved.prompt.split(told).length, 3, "the agent reads the refs, for both");
+  assert.doesNotMatch(moved.prompt, /GLM 5\.3/);
+
+  const nobody = await notices(US, FAST, [US, FAST], { disabledModels: [US], disabledProviders: [] });
+  assert.match(nobody.delegate, /^Planning & specs: fallback pi · GLM 5\.3 Fast · high \(GLM 5\.3 Flash \(US\) is disabled everywhere by user settings\./);
+  const off = await notices(US, FAST, [US, FAST], { disabledProviders: ["fireworks"] });
+  for (const text of [off.delegate, off.writer]) {
+    assert.match(text, /no available worker — Provider Fireworks is disabled everywhere by user settings\..*; Provider Fireworks is disabled/);
+    assert.doesNotMatch(text, /Provider fireworks/);
+  }
+
+  // No name for the id, and another provider whatever pi calls its models: as before.
+  const own = await notices(OWN, ZAI, [ZAI]);
+  assert.equal(own.delegate, `Planning & specs: fallback pi · ${ZAI} · high (${OWN} is not offered by pi)`);
+  assert.equal(own.writer, `Spec writer: fallback pi · ${ZAI} · high (${OWN} is not offered by pi)`);
+  const zai = await notices(ZAI, null, [ZAI], { disabledProviders: ["zai"] });
+  assert.match(zai.delegate, /^Planning & specs: no available worker — Provider zai is disabled everywhere/);
+});
+
 test("Delegate routing: a turn during the entry probe joins it, and the entry's fallback notice is still delivered", async () => {
   let calls = 0;
   let release!: () => void;

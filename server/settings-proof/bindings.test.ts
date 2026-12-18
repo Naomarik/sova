@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { isPending, nonePlaces, pendingPlaces, type Bound } from "./engine.test.helper";
+import { followersOf, isPending, nonePlaces, ownModules, pendingPlaces, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
@@ -34,4 +34,15 @@ test("every place with nothing that outlives a save is a reviewed entry of setti
   const none = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : nonePlaces(id, b)));
   assert.deepEqual(none.filter((n) => !reviewedNone.includes(n)), [], "a {none} not reviewed: list it in settings-proof/none.json, or drive its handle, or make it {pending}");
   assert.deepEqual(reviewedNone.filter((n) => !none.includes(n)), [], "listed, and no longer a {none}: take it off settings-proof/none.json");
+});
+
+test("every follower of every declaration, bound or not, names a module of its own, so a proof can be told to be its", () => {
+  // The rule the engine holds a binding to (a module no other follower of the same declaration and context lists),
+  // checked at declaring, not only once someone binds it.
+  const bad = settingsList().flatMap((d) =>
+    followersOf(d)
+      .filter((f, _i, all) => !f.by?.length || !ownModules(f, all).length)
+      .map((f) => `${d.id} × ${f.context} (${(f.by ?? []).join(", ")})`),
+  );
+  assert.deepEqual(bad, [], "these followers share every module with another follower in the same place: put each one's call site first");
 });

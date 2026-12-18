@@ -172,7 +172,6 @@
     "themes.code-font × page × opened",
     "themes.text-size × page × opened",
     "keyboard.sets × page × opened",
-    "keyboard.set × page × opened",
-    "keyboard.sets × confirm"
+    "keyboard.set × page × opened"
   ]
 }

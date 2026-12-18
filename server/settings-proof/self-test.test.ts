@@ -177,6 +177,25 @@ test("two followers of one place at different moments each judge their own path:
   assert.ok(follows.some((f) => /src\/lib\/next-page\.ts prepaint\): one made before saving true should keep false, got true/.test(f)), JSON.stringify(follows));
 });
 
+test("a question a function builds is asked in exactly its words, case by case; a changed sentence, a seam not naming the function, or no words built, is red", async () => {
+  // The keys' declaration (its question built by src/lib/keyboard-edits.ts recordingQuestion), on a stand-in place.
+  const d = S["keyboard.sets"];
+  let now: unknown = d.default;
+  const place = { seam: "src/lib/keyboard-sets.ts stand-in", observe: async () => now, expect: (v: unknown) => v, opened: { none: "a stand-in" } };
+  const QUESTION = "Alt+Y is New Chat's key. Use it here, and New Chat loses its key.";
+  const step = (asked: string, built: string | null) => async (answer: boolean) => (answer && (now = ["recorded"]), { asked, sent: answer, built });
+  const bound = (confirm: Binding["confirm"]): Binding => ({ values: [["one"], ["two"]], save: async (v) => ((now = v), new Response("{}")), places: { page: place }, confirm });
+  const seam = "src/lib/keyboard-edits.ts recordingQuestion";
+  // Two cases, each accepted saves its own key: the next starts from the last good value again.
+  assert.deepEqual(await proveSetting(d, bound({ seam, cases: [{ what: "a clash", step: step(QUESTION, QUESTION) }, { what: "a warning", step: step("Alt+D moves to the address bar.", "Alt+D moves to the address bar.") }] }), env), []);
+  const changed = await proveSetting(d, bound({ seam, cases: [{ what: "a clash", step: step(`${QUESTION} Sure?`, QUESTION) }] }), env);
+  assert.ok(changed.some((f) => /a clash\): asked .* not the words recordingQuestion built/.test(f)), JSON.stringify(changed));
+  const elsewhere = await proveSetting(d, bound({ seam: "src/components/KeyboardSettings.tsx dialog", cases: [{ what: "a clash", step: step(QUESTION, QUESTION) }] }), env);
+  assert.ok(elsewhere.some((f) => /built by src\/lib\/keyboard-edits\.ts recordingQuestion, and the confirmation's seam doesn't name that module/.test(f)), JSON.stringify(elsewhere));
+  const unbuilt = await proveSetting(d, bound({ seam, cases: [{ what: "a clash", step: step(QUESTION, null) }] }), env);
+  assert.ok(unbuilt.some((f) => /recordingQuestion built no question for this case/.test(f)), JSON.stringify(unbuilt));
+});
+
 test("a setting kept in the browser is saved by the page's own call: no generated malformed value is sent", async () => {
   const pageOnly = setting<boolean>({ id: "experimental.page-only", kind: "switch", label: "Page only", default: false, store: "browser-show-summaries", key: "", save: "immediate", followers: [{ context: "page", when: "at-once", by: ["src/lib/page-only.ts"] }] });
   let saved = false;

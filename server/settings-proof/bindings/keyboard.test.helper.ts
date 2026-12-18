@@ -64,6 +64,34 @@ async function inForce(env: ProofEnv): Promise<{ fires: string | null; remembere
 }
 const OTHER_PAGE = { pending: "another open page, which puts the keys in force when it comes back: the page's modules load once per process here" } as const;
 
+/**
+ * Recording a key for New Session in the set in force, as Settings → Keyboard does: the key judged (judgeRecording),
+ * the question it asks built from that judgement (recordingQuestion, which the screen shows), and on yes the key saved
+ * there (Use It Here: the others lose it), on no nothing sent. `kind`: a key another action has (its default), or a key
+ * the browser keeps or one that moves the caret, that no action has (the first such key of a fixed list, as the
+ * judging finds it on this system).
+ */
+async function recordStep(answer: boolean, env: ProofEnv, kind: "clash" | "warning"): Promise<{ asked: string | null; sent: boolean; built: string | null }> {
+  const p = await loaded(env);
+  const edits = await import("../../../src/lib/keyboard-edits");
+  const doc = p.sets.keyboardSets()!;
+  const inForce = p.sets.activeSet(doc);
+  const current = p.sets.chordIn(inForce, p.keys.keyRow(ROW));
+  const other = p.sets.REBINDABLE.find((r) => r.id !== ROW && p.sets.chordIn(inForce, r));
+  const tries = kind === "clash" ? [p.sets.chordIn(inForce, other!)!] : ["Alt+D", "Alt+ArrowLeft", "Alt+ArrowRight", "Ctrl+ArrowLeft", "Ctrl+ArrowRight"];
+  for (const chord of tries) {
+    const rec = edits.judgeRecording(inForce, ROW, chord);
+    if (kind === "clash" ? rec.kind !== "clash" : rec.kind !== "ok" || !rec.warn) continue;
+    const built = edits.recordingQuestion(rec, inForce, current);
+    // The screen shows the question it built, above its buttons.
+    const asked = built;
+    if (!answer) return { asked, sent: false, built };
+    await p.sets.saveKeyboardSets(edits.setKey(doc, inForce.id, ROW, chord));
+    return { asked, sent: true, built };
+  }
+  throw new Error(`no ${kind} key found to record`);
+}
+
 const TWO = [set("default", "Default"), set("laptop", "Laptop", { [ROW]: "Alt+Y" })];
 
 export const KEYBOARD_BINDINGS = {
@@ -88,7 +116,13 @@ export const KEYBOARD_BINDINGS = {
         opened: OTHER_PAGE,
       },
     },
-    confirm: { pending: "its question is src/lib/keyboard-edits.ts recordingQuestion's for a clash key and a warning key: the engine compares a confirmation with a pattern of the declared words, and these are built" },
+    confirm: {
+      seam: "src/lib/keyboard-edits.ts judgeRecording → recordingQuestion: what Settings → Keyboard asks before saving a judged key",
+      cases: [
+        { what: "a key another action has", step: (answer, env) => recordStep(answer, env, "clash") },
+        { what: "a key the browser keeps", step: (answer, env) => recordStep(answer, env, "warning") },
+      ],
+    },
   },
   "keyboard.set": {
     // Two sets, Laptop's New Session on Alt+Y: which one this browser picks decides.

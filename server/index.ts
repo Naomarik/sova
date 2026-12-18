@@ -74,7 +74,6 @@ import { startTrustedListeners, stopTrustedListeners } from "./networks/listener
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
-import { sliceTree } from "./agent-slices";
 import { agentCpu } from "./agent-cpu";
 import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
@@ -95,7 +94,7 @@ import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { attentionSignalsDeps, mergeFollowUpDeps } from "./attention-signals-wiring";
 import { meshAuthNames } from "./auth-hosts-wiring";
-import { applyAgentCpuAtStart } from "./agent-cpu-wiring";
+import { applyAgentCpuAtStart, monitorChecksSlice } from "./agent-cpu-wiring";
 import { MessageLabeller } from "./message-labeller";
 import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
@@ -347,19 +346,8 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
-// The merge queue's checks run in the agents' tree's checks slice (`sova-checks.slice`) only while the agents' CPU
-// limit is on and can apply here: only then does the monitor measure that slice (its "Merge queue checks" group). Off
-// asks nothing (Linux only).
-let checksApply: boolean | null = null;
-const checksSlice = (): string | null => {
-  // The setting as this server knows it (no file read per tick).
-  if (process.platform !== "linux" || agentCpu().savedKnown() === null) return null;
-  if (checksApply === null) {
-    checksApply = false;
-    void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});
-  }
-  return checksApply ? sliceTree().checks : null;
-};
+// The slice the monitor measures as its "Merge queue checks" group, or none (server/agent-cpu-wiring.ts).
+const checksSlice = monitorChecksSlice();
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
   checksSlice,

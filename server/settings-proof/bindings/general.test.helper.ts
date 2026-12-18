@@ -338,6 +338,14 @@ const agentsExpect = (v: number | null) => agentsSaid(v === null ? null : heldCo
 const noteOf = async () => (await import("../../ws")).slowStartNote.hold();
 const noteSaid = (h: { cores: number; max: number } | null) => (h ? `the note: the agents held to ${h.cores} of ${h.max} cores` : "no note");
 const noteExpect = (v: number | null) => noteSaid(v === null ? null : { cores: heldCores(v), max: v });
+/**
+ * The slice the resource monitor measures as its "Merge queue checks" group, as the one function a server makes at its
+ * start (server/agent-cpu-wiring.ts monitorChecksSlice) answers at a tick; made and asked once in the binding's prepare,
+ * before every save, as the server's own is. The first tick that finds the limit on asks once whether it can apply on
+ * this computer, answering no group until that answer comes.
+ */
+let monitorSlice: () => string | null = () => null;
+const monitorSaid = (slice: string | null) => (slice === null ? "no Merge queue checks group" : `the Merge queue checks group measured on ${slice}`);
 /** A step running since before the save, while the limit is on (one for the save, whichever place takes it first); off, nothing open. */
 const acrossTheSave = <O>(observe: () => Promise<O>) => ({
   take: async (): Promise<unknown> => {
@@ -491,7 +499,11 @@ export const GENERAL_BINDINGS = {
       slices.clear();
       saves = 0;
       lastRan = "no step yet";
-      (await import("../../agent-cpu")).setAgentCpuForTest(await installedCpu());
+      const cpu = await import("../../agent-cpu");
+      cpu.setAgentCpuForTest(await installedCpu());
+      monitorSlice = (await import("../../agent-cpu-wiring")).monitorChecksSlice();
+      monitorSlice();
+      await cpu.agentCpu().obstacle();
     },
     // Off, saved as the section's Off saves it.
     values: [null],
@@ -504,6 +516,15 @@ export const GENERAL_BINDINGS = {
           expect: (v: number | null) => v,
           opened: { none: "the ceiling is one property of sova.slice that each save sets in systemd; the chats, jobs and services running in it are held by it at once, and nothing keeps a copy of it" },
         },
+        {
+          seam: "server/agent-cpu-wiring.ts monitorChecksSlice (server/index.ts gives it to startResourceMonitor as checksSlice, asked at each tick): the slice the monitor measures as its \"Merge queue checks\" group, from its next tick (the first after a server's first save turning the limit on asks whether it can apply here, so from the tick after)",
+          // Two ticks: the first that finds the limit on, on a server that hasn't looked yet, asks once whether it can apply here.
+          observe: async () => (monitorSlice(), await (await import("../../agent-cpu")).agentCpu().obstacle(), monitorSaid(monitorSlice())),
+          expect: (v: number | null) => monitorSaid(v === null ? null : "sova-checks.slice"),
+          opened: { none: "at each tick the monitor asks the one function its server made at the start; this place asks that very function, made before every save" },
+        },
+        // server/index.ts's other read: at the start, macOS only.
+        { pending: "macOS only: at Sova's start with the limit saved on, what a server before it left paused under the limit runs again (server/agent-cpu-mac/ resumeLeftover); this proof's AgentCpu is Linux's", by: "server/index.ts" },
         {
           seam: "server/agent-cpu-wiring.ts applyAgentCpuAtStart (server/index.ts at Sova's start) on a server made now (its own AgentCpu), with systemd holding sova.slice to another ceiling: the one it holds after",
           // A server of its own on a systemd of its own, so the running server's steps and hold are left as they are.

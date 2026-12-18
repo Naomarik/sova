@@ -52,6 +52,7 @@
     "general.compress-work × page × src/components/Thread.tsx",
     "general.summary-line × page × opened",
     "general.hover-details × page × opened",
+    "general.agent-cpu × server × server/index.ts",
     "general.update-source",
     "general.auto-check",
     "general.auto-upgrade",

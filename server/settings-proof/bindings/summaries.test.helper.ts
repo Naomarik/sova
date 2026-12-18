@@ -41,7 +41,21 @@ async function recordCompletions(): Promise<void> {
     const answer = JSON.stringify(ctx).includes("business owner") ? { summary: "The header is smaller." } : { title: "Proof Titled Session" };
     return { content: [{ type: "text", text: JSON.stringify(answer) }], stopReason: "stop", usage: { input: 1, output: 1 } };
   };
+  // Each run the app's title sweep starts, kept so the proof can wait for the sweep itself to end.
+  const { AutoTitleSweep } = await import("../../session-autotitle");
+  const run = AutoTitleSweep.prototype.run;
+  AutoTitleSweep.prototype.run = function (this: InstanceType<typeof AutoTitleSweep>) {
+    const p = run.call(this);
+    sweeps.push(p);
+    return p;
+  };
   recording = true;
+}
+/** The sweep's runs started and not yet waited for. */
+const sweeps: Promise<number>[] = [];
+/** Until every run the sweep started has ended (one may start another meanwhile). */
+async function sweepsEnded(): Promise<void> {
+  while (sweeps.length) await Promise.allSettled(sweeps.splice(0));
 }
 
 let made = 0;
@@ -80,17 +94,15 @@ async function listedAfresh(): Promise<void> {
 /** Whether the sweep, run as a titles save runs it, asks its title model about the session at `path`. */
 async function sweptAfterSave(env: ProofEnv, path: string): Promise<boolean> {
   await recordCompletions();
-  await settled(SETTLE_MS);
+  await sweepsEnded();
   await listedAfresh();
   // The screen saving its settings unchanged re-arms the sweep, which runs at once while it is on.
   const info = (await (await env.request("/api/settings/session-titles")).json()) as { settings: SessionTitleSettings };
   await env.request("/api/settings/session-titles", json("PUT", info.settings));
-  await settled(SETTLE_MS);
+  await sweepsEnded();
   dropMade();
   return prompts.some((p) => p.includes(wordsOf.get(path) ?? "\u0000"));
 }
-/** How long the title model must have been asked nothing new for a sweep to count as ended. */
-const SETTLE_MS = 60;
 /** Each session's own words, by its path. */
 const wordsOf = new Map<string, string>();
 /** Sessions made and not yet let go. */
@@ -103,15 +115,6 @@ function dropMade(): void {
   for (const p of made_.splice(0)) rmSync(p, { force: true });
 }
 
-/** Until the title model has been asked nothing new for `ms`. */
-async function settled(ms: number): Promise<void> {
-  let seen = asked.length;
-  for (let still = 0; still < ms; ) {
-    await new Promise((r) => setTimeout(r, 15));
-    still = asked.length === seen ? still + 15 : 0;
-    seen = asked.length;
-  }
-}
 /** The model and effort last asked with a prompt holding `marker`, or null when none was. */
 function askedWith(marker: string, since = 0): { model: string; effort: string } | null {
   for (let i = prompts.length - 1; i >= since; i--) if (prompts[i]!.includes(marker)) return { model: asked[i]!, effort: efforts[i]! };
@@ -253,14 +256,14 @@ async function quietOnesNamed(env: ProofEnv, mark: string): Promise<number[]> {
   await listedAfresh();
   const info = (await (await env.request("/api/settings/session-titles")).json()) as { settings: SessionTitleSettings };
   await env.request("/api/settings/session-titles", json("PUT", info.settings));
-  await settled(SETTLE_MS);
+  await sweepsEnded();
   dropMade();
   return QUIET_AGES.filter((age) => prompts.some((p) => p.includes(`${mark}-${age}m`)));
 }
 /** A fresh set, after the sweep the save itself started has ended (a run started meanwhile joins it). */
 async function freshSetNamed(env: ProofEnv): Promise<number[]> {
   await recordCompletions();
-  await settled(SETTLE_MS);
+  await sweepsEnded();
   return quietOnesNamed(env, quietSet(env));
 }
 

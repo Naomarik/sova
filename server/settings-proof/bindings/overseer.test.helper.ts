@@ -62,6 +62,8 @@ async function aHost(env: ProofEnv) {
   const dir = join(env.agentDir, "proof-host", String(++made));
   mkdirSync(dir, { recursive: true });
   const asked: string[] = [];
+  /** Resumes the host scheduled (its crash rule let them through). */
+  const scheduled = { n: 0 };
   let ended: (() => void) | null = null;
   const router = new ChatHostRouter(1000 + made, "proof", {
     driver: new FakeDriver(),
@@ -70,7 +72,8 @@ async function aHost(env: ProofEnv) {
     }) as never,
     supervisor: { registryDir: () => join(dir, "registry"), deathsFile: () => join(dir, "deaths.jsonl"), socketPath: (id: string, suffix?: string) => join(dir, `${id}${suffix ?? ""}.sock`), isChatProcess: () => false },
     bun: () => null,
-    resumeCrashed: (path, since, _before, done) =>
+    resumeCrashed: (path, since, _before, done) => {
+      scheduled.n++;
       resumeCrashedChat(
         path,
         since,
@@ -79,10 +82,11 @@ async function aHost(env: ProofEnv) {
           throw new Error("stopped by the settings proof before the send");
         },
         () => (done?.(), ended?.()),
-      ),
+      );
+    },
   });
   hosts.push(router);
-  return { router, asked, whenEnded: () => new Promise<void>((r) => (ended = r)) };
+  return { router, asked, scheduled, whenEnded: () => new Promise<void>((r) => (ended = r)) };
 }
 const hosts: { detach(): void }[] = [];
 /** Every host the proof made lets its (fake) chats go when the test file ends. */
@@ -97,6 +101,7 @@ async function chatResumed(host: Awaited<ReturnType<typeof aHost>>, env: ProofEn
   mkdirSync(inflightDir(), { recursive: true });
   writeFileSync(join(inflightDir(), `${encodeURIComponent(id)}.json`), JSON.stringify({ v: 1, path, since: Date.now() - 1000 }));
   const before = host.asked.length;
+  const resumesBefore = host.scheduled.n;
   const ended = host.whenEnded();
   const outer = clock.on;
   const t0 = Date.now();
@@ -106,7 +111,7 @@ async function chatResumed(host: Awaited<ReturnType<typeof aHost>>, env: ProofEn
     const at = new Date().toISOString();
     (host.router as unknown as { died(d: unknown): void }).died({ chatId: id, sessionPath: path, exit: 1, signal: null, logTail: [], at, endedAt: at });
     mock.timers.tick(RESUME_DELAY_MS);
-    scheduled = true;
+    scheduled = host.scheduled.n > resumesBefore;
   } finally {
     // Back to the caller's clock as it was, with real timers: the sessions it counts as running stand for ones
     // that run on, so the delay mustn't age them out of their first seconds.

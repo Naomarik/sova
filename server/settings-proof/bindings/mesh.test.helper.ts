@@ -259,14 +259,19 @@ export const MESH_BINDINGS = {
           opened: { none: "each link listed names its members' hosts anew at each listing, from the mesh read then" },
         },
         {
-          seam: "server/mesh/resync.ts ResyncService's selfOf (GET /api/mesh/resync, the Mesh page's Update hosts sheet): the name the sheet gives this host, whose build the others are compared with",
+          seam: "server/mesh/resync.ts ResyncService's selfOf (GET /api/mesh/resync, the Mesh page's Update hosts sheet) and its start's selfName (POST /api/mesh/resync/b with a build this host doesn't run, as the sheet's Update sends it): the name the sheet gives this host, whose build the others are compared with, and the host the start's refusal says runs another build",
           observe: async (env) => {
             const res = await env.request("/api/mesh/resync");
             if (!res.ok) throw new Error(`the resync sheet answered ${res.status}`);
-            return ((await res.json()) as { self: { label: string } }).self.label;
+            const sheet = ((await res.json()) as { self: { label: string } }).self.label;
+            const start = await env.request(`/api/mesh/resync/${B.id}`, json("POST", { commit: "0".repeat(40) }));
+            if (start.status !== 409) throw new Error(`the resync start answered ${start.status}`);
+            const { error } = (await start.json()) as { error: string };
+            return { sheet, start: error };
           },
-          expect: (v: string | null) => v ?? hostId,
-          opened: { none: "the sheet is built anew at each ask, from the mesh read then" },
+          // Nothing runs: this world runs no build, so the start is refused before any recipe or host is asked.
+          expect: (v: string | null) => ({ sheet: v ?? hostId, start: `${v ?? hostId} runs no commit, not ${"0".repeat(12)}: reopen the menu to see its build` }),
+          opened: { none: "the sheet is built anew at each ask, and each start names this host anew, from the mesh read then" },
         },
       ],
       accounts: [

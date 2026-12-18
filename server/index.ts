@@ -95,6 +95,7 @@ import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { attentionSignalsDeps, mergeFollowUpDeps } from "./attention-signals-wiring";
 import { meshAuthNames } from "./auth-hosts-wiring";
+import { applyAgentCpuAtStart } from "./agent-cpu-wiring";
 import { MessageLabeller } from "./message-labeller";
 import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
@@ -311,7 +312,7 @@ if (process.platform === "darwin" && agentCpu().saved() !== null) macCpu().resum
 // connect waits for that (bounded) rather than open a chat its process still holds (§app/chat-processes).
 startChatHost();
 // The agents' slice (sova.slice) below the server's side in CPU weight, and the user's optional ceiling on it (server/agent-cpu.ts).
-void agentCpu().applyAtStart();
+void applyAgentCpuAtStart();
 // An archived chat's workers stop with it (§app.chat-processes/workers).
 onSessionArchived((sessionId) => void stopWorkersOf(sessionId, "its parent was archived").catch(() => {}));
 // A scratch session's Delete stops its workers and waits for them before its home goes.

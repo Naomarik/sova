@@ -103,6 +103,7 @@ export const MOMENTS = {
   "next-turn": "from its next turn",
   "next-message": "from its next message",
   "next-new-chat": "new chats only",
+  "first-message": "chats that haven't sent their first message",
   "next-session": "new sessions only",
   "next-worker": "workers started after",
   "next-process": "when its Claude process starts",

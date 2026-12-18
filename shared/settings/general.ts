@@ -89,7 +89,7 @@ export const GENERAL = screen("general", {
     key: "allowWithoutAsking",
     save: "immediate",
     followers: [
-      { context: "new-chats", when: "next-new-chat", note: "chats that haven't sent their first message: their context files and skills load, or ask first", by: ["server/chat-manager.ts", "server/projects/folder-rule.ts", "server/approvals.ts"] },
+      { context: "new-chats", when: "first-message", note: "their context files and skills load, or ask first; one opened before the save follows it at its first message", by: ["server/chat-manager.ts", "server/projects/folder-rule.ts", "server/approvals.ts"] },
       { context: "project-sessions", when: "next-session", note: "a project folder's own files", by: ["server/projects/folder-rule.ts", "server/project-settings.ts"] },
     ],
   }),
@@ -111,7 +111,7 @@ export const GENERAL = screen("general", {
     followers: [
       { context: "server", when: "at-once", note: "the ceiling on agents together, their background jobs and project services", by: ["server/agent-cpu.ts", "server/chat-host.ts", "server/resource-monitor.ts"] },
       { context: "merge-queue", when: "at-once", note: "while the queue checks a branch, its checks go first", by: ["server/merge-queue/cpu-limit.ts", "server/merge-queue/queue.ts"] },
-      { context: "server", when: "after-restart", note: "the saved ceiling applied again when Sova starts", by: ["server/index.ts"] },
+      { context: "server", when: "after-restart", note: "the saved ceiling applied again when Sova starts", by: ["server/index.ts", "server/agent-cpu-wiring.ts"] },
       { context: "open-chats", when: "at-once", note: "a chat's slow-start note says the agents are held", by: ["server/ws.ts"] },
     ],
   }),

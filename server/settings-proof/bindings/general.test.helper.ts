@@ -454,11 +454,12 @@ export const GENERAL_BINDINGS = {
           opened: { none: "the ceiling is one property of sova.slice that each save sets in systemd; the chats, jobs and services running in it are held by it at once, and nothing keeps a copy of it" },
         },
         {
-          seam: "server/index.ts at Sova's start: agentCpu().applyAtStart() (server/agent-cpu.ts) on a server made now, with systemd holding sova.slice to another ceiling: the one it holds after",
+          seam: "server/agent-cpu-wiring.ts applyAgentCpuAtStart (server/index.ts at Sova's start) on a server made now (its own AgentCpu), with systemd holding sova.slice to another ceiling: the one it holds after",
           observe: async () => {
             const tree = await TREE_OF();
             sliceOf(tree.ceiling).quota = `${STALE_CORES}s`;
-            await (await installedCpu()).applyAtStart();
+            (await import("../../agent-cpu")).setAgentCpuForTest(await installedCpu());
+            await (await import("../../agent-cpu-wiring")).applyAgentCpuAtStart();
             return coresOn(tree.ceiling);
           },
           expect: (v: number | null) => v,

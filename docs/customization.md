@@ -621,7 +621,9 @@ once per row. Answer within 2 seconds, with at most 64 KB of JSON:
 - `key` is one of your own label keys (1 to 32 of `a-z 0-9 -`, starting with a letter or digit). It is
   always your extension's: you can't show another extension's labels. `name` is 1 to 16 plain
   characters, the label's name in the head and in hover text; one of Sova's own row words (`TUI`,
-  `Draft`, `restart pending` and the rest, as for row chips) is refused. `on` is `row`, `head` or both;
+  `Draft`, `restart pending` and the rest, as for row chips) or the name of one of Sova's own facts on
+  a row's details card or in the head (`Context`, `Open questions`, `Topics`, `Worktree`, `Worktrees`,
+  `Model`, `Profile`, `Folder`, `Computer`, `Last active`, `Host`; case ignored) is refused. `on` is `row`, `head` or both;
   a word Sova doesn't know is ignored, so a later place can be added. At most 4 entries are read. A bad
   entry, or a second one for the same key, is left out alone, and the answer then counts as a bad one,
   as one with more than 4 entries does. Answer `204` (or `null`) when you show nothing: that is no fault.

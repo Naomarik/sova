@@ -247,11 +247,11 @@ async function userMessage(c: Conversation): Promise<void> {
   await (specialHostOf("overseer") as unknown as { runEvent(p: string, e: unknown): Promise<void> | void }).runEvent(c.path, { type: "user.entered" });
 }
 /** One tool call as the chat's process delivers it: its refusal's words, or "ok". */
-async function toolCall(c: Conversation, name: string, params: unknown): Promise<string> {
+async function toolCall(c: Conversation, name: string, params: unknown, clicked?: { card: string; branch: unknown[] }): Promise<string> {
   const { deliverServerToolCall } = await import("../../chat-handle");
   const n = ++calls;
   const chat = {
-    branch: () => [],
+    branch: () => clicked?.branch ?? [],
     entries: () => [],
     append: async () => "e",
     tool: (t: string) =>
@@ -259,7 +259,7 @@ async function toolCall(c: Conversation, name: string, params: unknown): Promise
         ? { execute: async (_id: string, p: { backend: unknown; model: unknown; effort: unknown }) => (c.spawns.push({ backend: p.backend, model: p.model, effort: p.effort }), { content: [{ type: "text", text: "not started (settings proof)" }], details: {} }) }
         : undefined,
   };
-  const r = await deliverServerToolCall({ effectId: `proof-${n}`, chatId: c.path, toolCallId: `proof-${n}`, name, params, attended: true, own: true, card: null } as never, { signal: undefined, onUpdate: undefined, ctx: undefined, chat } as never);
+  const r = await deliverServerToolCall({ effectId: `proof-${n}`, chatId: c.path, toolCallId: `proof-${n}`, name, params, attended: true, own: true, card: clicked?.card ?? null } as never, { signal: undefined, onUpdate: undefined, ctx: undefined, chat } as never);
   return r.ok ? "ok" : String((r as { error: { message: string } }).error.message);
 }
 
@@ -284,7 +284,48 @@ const ACTS = {
   },
   link: (c: Conversation) => toolCall(c, "sova_link", { members: [{ session: "a" }, { host: "peer-x", session: "b" }] }),
   org: (c: Conversation) => toolCall(c, "sova_org", { op: "create", name: `Proof Org ${++made}` }),
+  // A gathering session started with a person, approved by the person's click on the confirm card that names them.
+  gather: async (c: Conversation) => {
+    const w = await gatherWorld();
+    return toolCall(c, "sova_gather", { op: "start", org: w.orgId, project: w.projectId, to: w.personId, public_title: "Proof", goal: "Prove the limit", question: "Anything?", why: "The settings proof." }, w.clicked);
+  },
+  // An installed extension's command marked for the Overseer (no program: its health needs no request); its run is
+  // sent through the Overseer's request port, which the proof's dispatch answers and nothing runs.
+  ext: async (c: Conversation) => (await anExtension(), toolCall(c, "sova_ext", { op: "run", command: "ext.proof-ext.ping" })),
 };
+let extWritten = false;
+async function anExtension(): Promise<void> {
+  if (extWritten) return;
+  const { extensionsFile } = await import("../../extensions");
+  const dist = join(dirname(extensionsFile()), "proof-ext", "dist");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(extensionsFile(), JSON.stringify({ version: 1, extensions: [{ id: "proof-ext", title: "Proof Ext", dist, commands: [{ name: "ping", label: "Ping", overseer: true }] }] }));
+  extWritten = true;
+}
+/** An organization with a project and an active person, and a run opened by a click on a confirm card naming both. */
+let gathering: Promise<{ orgId: string; projectId: string; personId: string; clicked: { card: string; branch: unknown[] } }> | undefined;
+function gatherWorld() {
+  gathering ??= (async () => {
+    const orgs = await import("../../orgs");
+    const { scratchRoot } = await import("../../test-scratch");
+    const root = scratchRoot("sova-proof-gather-");
+    const org = await orgs.createOrg({ name: "Gather Proof", dir: join(root, "ws") });
+    mkdirSync(join(root, "proj"), { recursive: true });
+    const project = await orgs.addProject(org.id, { name: "Gather Proof", root: join(root, "proj") });
+    const person = await orgs.addPerson(org.id, { name: "Gil Proof", role: "Data" });
+    const { applyCardCall } = await import("../../../shared/overseer-card");
+    const { historyOf } = await import("../../harness/pi/reader");
+    const items = [
+      { kind: "project", id: project.id, orgId: org.id, name: project.name, orgName: org.name },
+      { kind: "person", id: person.id, orgId: org.id, name: person.name, orgName: org.name, status: "active" },
+    ];
+    const created = applyCardCall([], { ops: [{ op: "create", title: "Start?", options: [{ label: "Start", reply: "Start it." }, { label: "Cancel" }] }] }, { now: new Date().toISOString(), prepared: { items, hrefs: [], clickOnly: true } } as never).details;
+    const user = (text: string) => ({ type: "message", message: { role: "user", content: [{ type: "text", text }] } });
+    const result = { type: "message", message: { role: "toolResult", toolCallId: "k1", toolName: "sova_card", details: created } };
+    return { orgId: org.id, projectId: project.id, personId: person.id, clicked: { card: "c_1", branch: historyOf([user("start one with Gil"), result, user("c_1 a: Start it.")] as never) as unknown[] } };
+  })();
+  return gathering;
+}
 const targets = new Map<string, string>();
 /** A session the Overseer may message, beside its conversation. */
 async function aTarget(c: Conversation): Promise<string> {
@@ -678,6 +719,8 @@ export const OVERSEER_BINDINGS = {
   "overseer.ideas-explored": capBinding("explorePerTurn", ACTS.explore, "sova_idea explore"),
   "overseer.links-made": capBinding("linksPerTurn", ACTS.link, "sova_link"),
   "overseer.organization-changes": capBinding("orgWritesPerTurn", ACTS.org, "sova_org create"),
+  "overseer.gatherings-started": capBinding("gatherPerTurn", ACTS.gather, "sova_gather start"),
+  "overseer.extension-commands": capBinding("extRunsPerTurn", ACTS.ext, "sova_ext run"),
   "overseer.running-at-once": {
     values: [2, 3],
     save: (v, env) => saveForm(env, (s) => (s.caps.concurrentSessions = v)),

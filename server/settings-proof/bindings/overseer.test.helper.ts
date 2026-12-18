@@ -98,7 +98,9 @@ async function chatResumed(host: Awaited<ReturnType<typeof aHost>>, env: ProofEn
   writeFileSync(join(inflightDir(), `${encodeURIComponent(id)}.json`), JSON.stringify({ v: 1, path, since: Date.now() - 1000 }));
   const before = host.asked.length;
   const ended = host.whenEnded();
-  mock.timers.enable({ apis: ["setTimeout"] });
+  const outer = clock.on;
+  const t0 = Date.now();
+  clockOn(["setTimeout", "Date"], t0);
   let scheduled = false;
   try {
     const at = new Date().toISOString();
@@ -106,11 +108,52 @@ async function chatResumed(host: Awaited<ReturnType<typeof aHost>>, env: ProofEn
     mock.timers.tick(RESUME_DELAY_MS);
     scheduled = true;
   } finally {
-    mock.timers.reset();
+    // Back to the caller's clock as it was, with real timers: the sessions it counts as running stand for ones
+    // that run on, so the delay mustn't age them out of their first seconds.
+    if (outer) clockOn(["Date"], t0);
+    else clockOff();
   }
   // Refused by the crash rule: nothing was scheduled, so nothing ends; else wait for the resume to end.
   if (scheduled) await Promise.race([ended, new Promise((r) => setTimeout(r, 200))]);
   return host.asked.length > before;
+}
+
+/** The proof's clock: node:test's mock timers, on for a step at a time. */
+const clock = { on: false };
+function clockOn(apis: ("Date" | "setTimeout")[], now: number): void {
+  if (clock.on) mock.timers.reset();
+  mock.timers.enable({ apis, now });
+  clock.on = true;
+}
+function clockOff(): void {
+  if (clock.on) mock.timers.reset();
+  clock.on = false;
+}
+let lastEnd = 0;
+/**
+ * With `running` sessions the Overseer started already counted as running (each as a schedule's start
+ * counts it, server/overseer.ts countStarted: running for its first seconds), one more at a time: how many
+ * are running when `allowed` first says no, up to MOST. On a clock of its own, moved on afterwards past
+ * those first seconds, so they count for nothing after it (and are let go, as the server lets them go).
+ */
+async function runningWhenRefused(env: ProofEnv, allowed: () => Promise<boolean>): Promise<number> {
+  const ov = await import("../../overseer");
+  const { STARTING_GRACE_MS } = ov;
+  clockOn(["Date"], Math.max(Date.now(), lastEnd) + STARTING_GRACE_MS + 1000);
+  try {
+    let n = 0;
+    for (; n < MOST; n++) {
+      if (!(await allowed())) break;
+      ov.countStarted(join(env.agentDir, "proof-running", `s${++made}.jsonl`));
+    }
+    return n;
+  } finally {
+    lastEnd = Date.now();
+    clockOn(["Date"], lastEnd + STARTING_GRACE_MS + 1000);
+    ov.freeRunSlots();
+    lastEnd = Date.now();
+    clockOff();
+  }
 }
 
 /** Fake worker processes: each start a handle that records its calls; nothing is spawned. */
@@ -318,23 +361,31 @@ export const OVERSEER_BINDINGS = {
   "overseer.ideas-explored": capBinding("explorePerTurn", ACTS.explore, "sova_idea explore"),
   "overseer.links-made": capBinding("linksPerTurn", ACTS.link, "sova_link"),
   "overseer.running-at-once": {
-    values: [2],
+    values: [2, 3],
     save: (v, env) => saveForm(env, (s) => (s.caps.concurrentSessions = v)),
     places: {
-      // A start needs a free slot: with none (0), the first new session is refused; any other limit lets the
-      // starts through to the per-message limit (nothing it starts here gets to run).
+      // A new session needs a free slot: with N running, the next start is refused.
       overseer: {
-        seam: "server/overseer.ts its host's caps() → server/overseer-tools.ts TurnLimits.reserveRun, in sova_create_session",
-        observe: async (env) => actsBeforeLimit(await aConversation(env), ACTS.create),
-        expect: (v: number) => (v === 0 ? 0 : MOST),
-        opened: { take: aConversation, observe: (h) => actsBeforeLimit(h as Conversation, ACTS.create) },
+        seam: "server/overseer.ts its host's caps() and runningStarted() → server/overseer-tools.ts TurnLimits.reserveRun, in sova_create_session",
+        observe: async (env) => {
+          const c = await aConversation(env);
+          return runningWhenRefused(env, async () => (await userMessage(c), !/at once/.test(await ACTS.create(c))));
+        },
+        expect: (v: number) => Math.min(v, MOST),
+        opened: {
+          take: aConversation,
+          observe: (h, env) => runningWhenRefused(env, async () => (await userMessage(h as Conversation), !/at once/.test(await ACTS.create(h as Conversation)))),
+        },
       },
-      // A chat whose process died resumes only into a free slot.
+      // A chat whose process died resumes only into a free slot: with N running it waits.
       "open-chats": {
         seam: "server/chat-host.ts ChatHostRouter.died → server/overseer.ts resumeCrashedChat (its free slots) → server/auto-resume.ts resumeInterrupted",
-        observe: async (env) => chatResumed(await aHost(env), env),
-        expect: (v: number) => v > 0,
-        opened: { take: aHost, observe: (h, env) => chatResumed(h as Awaited<ReturnType<typeof aHost>>, env) },
+        observe: async (env) => {
+          const host = await aHost(env);
+          return runningWhenRefused(env, () => chatResumed(host, env));
+        },
+        expect: (v: number) => Math.min(v, MOST),
+        opened: { take: aHost, observe: (h, env) => runningWhenRefused(env, () => chatResumed(h as Awaited<ReturnType<typeof aHost>>, env)) },
       },
     },
   },

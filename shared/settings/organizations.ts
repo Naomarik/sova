@@ -80,7 +80,8 @@ export const ORGANIZATIONS = screen("organizations", {
     key: "photos.perConversation",
     save: "staged",
     enabledWhen: photosOn,
-    followers: PHOTO_PLACES,
+    // The Project Assistant has no total: only the size, the per-message limit and the request limits.
+    followers: [PHOTO_PLACES[0]],
   }),
   "organizations.file-mb": setting<number>({
     id: "organizations.file-mb",
@@ -105,7 +106,14 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "assistant",
     save: "staged",
-    followers: [{ context: "project-assistant", when: "next-session", note: "every organization that doesn't pick its own", by: ["server/project-assistant-store.ts"] }],
+    followers: [
+      {
+        context: "project-assistant",
+        when: "next-message",
+        note: "every organization that doesn't pick its own: read again at each message, an open chat switched to it",
+        by: ["server/project-assistant.ts", "server/project-assistant-store.ts"],
+      },
+    ],
   }),
   "organizations.assistant-price": fact({ id: "organizations.assistant-price", label: "Default model's price", source: "baton" }),
 });

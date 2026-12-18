@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { DECLARED_SCREENS, RETIRED, SCREENS, declOf, isAction, isSetting, settingsList, type Screen } from "./index";
 import { WAYS, wayOf } from "./ways";
-import { ACTION_PARTS, LOCAL_PARTS, isActionPart } from "./action-parts.test.helper";
+import { ACTION_PARTS, LOCAL_PARTS, PARTS_OF_ACTIONS, isActionPart, isPartOfAction } from "./action-parts.test.helper";
 
 interface Item {
   kind: string;
@@ -210,16 +210,19 @@ test("each item reviewed as two controls is a control mapped to a setting, holdi
   assert.ok(!holds(control("themes.light"), "themes.dark", "THM-007"));
 });
 
-test("a button that does something on a setting's part is its binding's to prove, unless reviewed as only the page's", () => {
+test("a button that does something on a setting's or an action's part is its binding's to prove, unless reviewed as only the page's", () => {
   // Each reviewed one is such a button, with why, read in a file that is there.
   const bad = Object.entries(LOCAL_PARTS).flatMap(([id, why]) => {
     const file = why.split(":")[0]!;
-    return isActionPart(parity.items[id]) && why.trim() && existsSync(join(import.meta.dirname, "..", "..", file)) ? [] : [`${id}: ${why.slice(0, 60)}`];
+    return (isActionPart(parity.items[id]) || isPartOfAction(parity.items[id])) && why.trim() && existsSync(join(import.meta.dirname, "..", "..", file)) ? [] : [`${id}: ${why.slice(0, 60)}`];
   });
   assert.deepEqual(bad, []);
   // The rest are the parts the bindings must name (server/settings-proof: a binding's parts), each a declared setting's.
   assert.ok(ACTION_PARTS.length > 0);
   for (const p of ACTION_PARTS) assert.ok(Object.values(parity.items).some((i) => i.to === p && isActionPart(i)), p);
+  // And the steps of an action that do something are its binding's to name the same way.
+  assert.ok(PARTS_OF_ACTIONS.length > 0);
+  for (const p of PARTS_OF_ACTIONS) assert.ok(Object.values(parity.items).some((i) => i.to === p && isPartOfAction(i)), p);
 });
 
 test("every way into Settings listed is one today's inventory shows", () => {

@@ -419,7 +419,83 @@ function partBinding(part: Part, save: (v: string, env: ProofEnv) => Promise<Res
   };
 }
 
+// ---- proactivity: Brief Me, and the Needs you list ------------------------------------------------------
+
+/** A session whose last turn ended in an error, never looked at: something that needs you (an act item). */
+function aBlocker(env: ProofEnv): void {
+  const dir = join(env.agentDir, "sessions", "--proof-blockers--");
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-blocker-${++made}`;
+  const at = new Date().toISOString();
+  const lines = [
+    { type: "session", version: 3, id, timestamp: at, cwd: dir },
+    { type: "message", id: "u1", parentId: null, timestamp: at, message: { role: "user", timestamp: Date.now(), content: [{ type: "text", text: "build it" }] } },
+    {
+      type: "message",
+      id: "a1",
+      parentId: "u1",
+      timestamp: at,
+      message: { role: "assistant", content: [], api: "openai-completions", provider: "proof-pi", model: "thinker", stopReason: "error", errorMessage: "the provider stopped", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, timestamp: Date.now() },
+    },
+  ];
+  writeFileSync(join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+}
+/**
+ * What the server sends the Overseer's chat during `run`: its handle's send is the port to the chat's
+ * process, replaced for that long (on the handle's class: the server may take the handle afresh), so
+ * nothing reaches a model.
+ */
+const briefs: string[] = [];
+async function withChatSendsRecorded<T>(run: () => Promise<T>): Promise<T> {
+  const { acquireChatHandle } = await import("../../chat-handle");
+  const h = await acquireChatHandle(await currentConversation());
+  const proto = Object.getPrototypeOf(h) as { send: (m: { text: string }) => Promise<unknown> };
+  const real = proto.send;
+  proto.send = async (m) => (briefs.push(m.text), { queued: false, turnId: null });
+  try {
+    return await run();
+  } finally {
+    proto.send = real;
+  }
+}
+/** The server's next check after something new needs you (its loop's tick): was the Overseer briefed? */
+async function briefedAtNextCheck(env: ProofEnv): Promise<boolean> {
+  const { tickNowForTest } = await import("../../overseer");
+  return withChatSendsRecorded(async () => {
+    await tickNowForTest({ ignoreGap: true });
+    const before = briefs.length;
+    aBlocker(env);
+    // As a session's turn ending tells the server: the list and what needs you are read again.
+    (await import("../../list-generation")).sessionsChanged();
+    (await import("../../attention-memo")).attentionChanged();
+    await tickNowForTest({ ignoreGap: true });
+    return briefs.length > before;
+  });
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.proactivity": {
+    save: (v, env) => saveForm(env, (s) => (s.proactivity = v)),
+    places: {
+      overseer: {
+        seam: "server/overseer.ts tick (its loop's check) → briefDecision → the Overseer chat's send",
+        observe: briefedAtNextCheck,
+        expect: (v: string) => v === "brief",
+        // The loop runs for the server's life; it goes by the switch at each check.
+        opened: { take: async () => null, observe: (_h, env) => briefedAtNextCheck(env) },
+      },
+      "session-list": {
+        seam: "server/overseer.ts overseerInfo (GET /api/overseer) → src/components/Sidebar.tsx's rule, src/lib/needs-you.ts needsYouShown",
+        observe: async (env) => {
+          const info = (await (await env.request("/api/overseer")).json()) as { proactivity?: OverseerSettings["proactivity"] };
+          const { needsYouShown } = await import("../../../src/lib/needs-you");
+          return needsYouShown(info.proactivity, 1);
+        },
+        expect: (v: string) => v !== "off",
+        opened: { none: "the page asks GET /api/overseer at each read and the server keeps no copy: nothing made before a save answers after it" },
+      },
+    },
+  },
   "overseer.extra-instructions": partBinding(
     EXTRA_PART,
     (v, env) => saveForm(env, (s) => (s.extraSystemPrompt = v)),

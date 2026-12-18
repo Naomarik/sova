@@ -1,4 +1,6 @@
 {
   "//": "Places with nothing that outlives a save (opened: {none}), each with its reason, reviewed (settings-proof/bindings.test.ts). Only where nothing made before a save acts after it; a thing that does but isn't driven yet is {pending}.",
-  "none": []
+  "none": [
+    "overseer.proactivity × session-list: the page asks GET /api/overseer at each read and the server keeps no copy: nothing made before a save answers after it"
+  ]
 }

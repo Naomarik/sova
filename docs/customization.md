@@ -540,7 +540,8 @@ GET /api/sessions/labels                   → { "sessions": { "<session id>": {
 - On the session list a chat carries `labels` (`{ "<extension id>": { "<key>": "<value>" } }`) only for a
   request that names the pairs it reads: `labels=<extension id>:<key>,…` (at most 16) on `GET /api/sessions`,
   `GET /api/sessions/summary`, `GET /api/sessions/by-id/<id>`, the list's feed socket and
-  `GET /api/mesh/sessions`, which asks each linked computer for the same pairs. Only those pairs come back,
+  `GET /api/mesh/sessions`, which asks each linked computer for the same pairs (and a project's coding
+  sessions on `GET /api/projects/<id>/overseer`, this computer's labels only). Only those pairs come back,
   and a chat with none of them has no field. A request that names none, or names them wrongly, gets
   exactly the list it always got, and so does a linked computer that names none: a Sova with no
   extension sees no change from a server whose extension labels its chats. Sova's own page names a pair

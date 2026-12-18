@@ -122,6 +122,7 @@ export const MOMENTS = {
   "next-approval": "from the next approval",
   "once-merged": "once the change is merged on the host",
   "next-reload": "after the page reloads",
+  "next-page-read": "when an open page next re-reads it",
   "after-restart": "after Sova restarts",
 } as const;
 export type Moment = keyof typeof MOMENTS;

@@ -23,7 +23,7 @@ export const EXTENSIONS = screen("extensions", {
     save: "immediate",
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "the cards a chat started after can use; an open chat keeps the ones it started with", by: ["server/transcript-cards.ts"] },
-      { context: "open-chats", when: "at-once", note: "an earlier card of an extension that's off says it's turned off, and of one that's gone that it's no longer installed", by: ["server/transcript-cards-routes.ts"] },
+      { context: "open-chats", when: "next-page-read", note: "an earlier card of an extension that's off says it's turned off, and of one that's gone that it's no longer installed: the server answers so at once, an open chat page shows it when it next re-reads its cards (every 20 s while it has any)", by: ["server/transcript-cards-routes.ts"] },
       {
         context: "extensions",
         when: "at-once",
@@ -90,7 +90,7 @@ export const EXTENSIONS = screen("extensions", {
     store: "extensions",
     effects: [
       { context: "extensions", when: "at-once", note: "its program stops, its key stops working, its approval and link trust go; its data too when asked", by: ["server/extension-loader.ts"] },
-      { context: "open-chats", when: "at-once", note: "its old cards say it's no longer installed", by: ["server/transcript-cards-routes.ts"] },
+      { context: "open-chats", when: "next-page-read", note: "its old cards say it's no longer installed: the server answers so at once, an open chat page shows it when it next re-reads its cards (every 20 s while it has any)", by: ["server/transcript-cards-routes.ts"] },
     ],
   }),
 });

@@ -20,6 +20,7 @@ import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
 import { PROOF_PI_MODEL, json } from "../harness.test.helper";
+import { SHARE_PORT_DEFAULT } from "../../../shared/public-links";
 
 // ---- the world: the Free default allowed, no address pinned, tunnels in-process --------------------------------
 
@@ -145,6 +146,28 @@ const SETUP_OPENED = {
 } as const;
 /** The integration file of this screen: the places that bind a socket (settings-proof/public-links.integration.test.ts). */
 const INTEGRATION = "server/settings-proof/public-links.integration.test.ts";
+
+/**
+ * Which of the ingress port's edges (1, 65535) and its default a preview of a port is refused as Sova's own, checked as
+ * the operator's mint checks it (server/preview-links-routes.ts: sovaPorts, then resolvePreview); only the project's
+ * worktrees and the port's listener stand in, and nothing is minted.
+ */
+async function previewRefusedPorts(): Promise<number[]> {
+  const { resolvePreview, sovaPorts } = await import("../../project-previews");
+  const { PreviewRefused } = await import("../../preview-links");
+  const out: number[] = [];
+  for (const port of [1, SHARE_PORT_DEFAULT, 65535]) {
+    const ports = sovaPorts();
+    try {
+      await resolvePreview({ projectId: "proof-project", port, createdBy: "operator", requireOwner: false }, { sovaPorts: ports, trees: [], owner: () => "none" });
+    } catch (e) {
+      if (!(e instanceof PreviewRefused)) throw e;
+      if (e.code === "forbidden-port") out.push(port);
+      else if (e.code !== "sensitive") throw e;
+    }
+  }
+  return out;
+}
 
 const atEachMint = { none: "each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it" } as const;
 
@@ -520,7 +543,13 @@ export const PUBLIC_LINKS_BINDINGS = {
     places: {
       "public-links": { provenIn: INTEGRATION, by: "server/share/ingress.ts" },
       mesh: { pending: "the port a routed host's snapshot tells its gateway (server/share/registry-push.ts snapshotOf): needs a gateway among the peers taking pushes", by: "server/share/registry-push.ts" },
-      "project-sessions": { pending: "the ports a preview never takes (server/project-previews.ts): next", by: "server/project-previews.ts" },
+      "project-sessions": {
+        seam: "server/project-previews.ts sovaPorts (the ports a preview never takes, gathered at each mint as POST /api/previews gathers them, then its resolvePreview): which of the ingress port's edges and its default a preview is refused as Sova's own",
+        observe: previewRefusedPorts,
+        // The default is always Sova's own (shared/public-links.ts FORBIDDEN_PREVIEW_PORTS); the saved one is too.
+        expect: (v: number | null) => [...new Set([SHARE_PORT_DEFAULT, v ?? SHARE_PORT_DEFAULT])].sort((a, b) => a - b),
+        opened: { none: "each preview gathers Sova's ports as it is asked for; none is gathered before the save" },
+      },
     },
   },
   "public-links.forward-ip": {

@@ -61,8 +61,6 @@
     "general.restart",
     "general.upgrade",
     "general.check-now",
-    "accounts.add-login",
-    "accounts.sign-in-again",
     "accounts.return-login",
     "accounts.take-back",
     "accounts.test-key",

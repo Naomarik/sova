@@ -99,8 +99,6 @@ export const SERVER_BINDINGS: Table = {
   "general.restart": pending("a button: its effect and refusal"),
   "general.upgrade": pending("a button: its effect and refusal"),
   "general.check-now": pending("a button: its effect and refusal"),
-  "accounts.add-login": pending("a button: its effect and refusal"),
-  "accounts.sign-in-again": pending("a button: its effect and refusal"),
   "accounts.return-login": pending("a button: its effect and refusal"),
   "accounts.take-back": pending("a button: its effect and refusal"),
   "accounts.test-key": pending("a button: its effect and refusal"),

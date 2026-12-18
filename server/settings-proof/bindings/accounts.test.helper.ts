@@ -6,11 +6,12 @@
  * server's one model runtime): the provider's models are offered while a key serves them. Product modules are
  * imported when a place first acts, after the test file set the scratch agent dir.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
 import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.helper";
+import { bAsks, meshWorld } from "./mesh-peer.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -358,4 +359,98 @@ const REMOVE_LOGIN: ActionBinding = {
   confirm: { pending: "its question is asked by the row's own step: the confirms batch" },
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN };
+/**
+ * A sign-in as the Add Login and Sign In Again panels run it (src/lib/api.ts): POST /api/claude/accounts/flow (with
+ * `{ login }` for Sign In Again, nothing for Add Login), which runs `claude auth login` and answers once its URL is out,
+ * then the code the sign-in page shows, POST /api/claude/accounts/flow/code. Its `claude` is the integration tier's
+ * stand-in (scripts/fake-claude.mjs), which takes a code `ok-<name>#<state>` as a sign-in to `<name>@example.com`.
+ */
+async function signIn(env: ProofEnv, login: string | null, name: string): Promise<Response> {
+  const started = await env.request("/api/claude/accounts/flow", { method: "POST", ...(login ? { body: JSON.stringify({ login }) } : {}) });
+  if (!started.ok) return started;
+  return env.request("/api/claude/accounts/flow/code", json("POST", { code: `ok-${name}#proof` }));
+}
+/** A login of Settings → Accounts' list (GET /api/claude/accounts) by its account's email: whether it is listed signed in. */
+async function listedSignedIn(env: ProofEnv, email: string): Promise<boolean> {
+  const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { identity: { email?: string } | null; signedIn: boolean }[] };
+  return !!list.logins?.some((l) => l.identity?.email === email && l.signedIn);
+}
+const CLAUDE_SIGN_IN = "server/settings-proof/claude-sign-in.integration.test.ts";
+
+/**
+ * Add Login, each sign-in to an account of its own (`adding`, made fresh by each place's arrange): its press is the panel's
+ * sign-in, so a place sees the account it arranged. Proven in CLAUDE_SIGN_IN, as its sign-in runs `claude`.
+ */
+let adding = "";
+let added = 0;
+export const ADD_LOGIN_PLACES = {
+  accounts: {
+    seam: "POST /api/claude/accounts/flow, then …/flow/code → server/claude-accounts.ts startFlow, submitCode and flowExited: whether Settings → Accounts lists a login of the account signed in to, signed in (GET /api/claude/accounts)",
+    arrange: async () => (adding = `proof-add-${++added}`),
+    observe: async (name, env) => listedSignedIn(env, `${name as string}@example.com`),
+    before: false,
+    after: true,
+  },
+  mesh: {
+    seam: "POST /api/claude/accounts/flow, then …/flow/code → server/claude-pool/agent.ts PoolAgent's addedHere, as b pulls the pool (GET /api/peer/claude-pool/doc, its agent's syncWith): a login of the account signed in to, held by this host",
+    arrange: async (env) => {
+      await meshWorld(env);
+      return (adding = `proof-pooled-${++added}`);
+    },
+    observe: async (name, env) => {
+      const r = await bAsks(env, "GET", "/api/peer/claude-pool/doc");
+      if (r.status !== 200) throw new Error(`b's pull of the pool answered ${r.status}`);
+      const here = (await import("../../mesh/index")).meshSelf().id;
+      const logins = Object.values((r.body as { logins?: Record<string, { identity: { email?: string } | null; holder: { device: string }; removed?: { value: boolean } }> }).logins ?? {});
+      return logins.some((l) => l.identity?.email === `${name as string}@example.com` && l.holder.device === here && l.removed?.value !== true);
+    },
+    before: false,
+    after: true,
+  },
+} satisfies Record<string, EffectProof>;
+const ADD_LOGIN: ActionBinding = {
+  press: (env) => signIn(env, null, adding),
+  places: { accounts: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" }, mesh: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-pool/agent.ts" } },
+  refusals: [
+    {
+      what: "a second sign-in while one waits for its code",
+      send: async (env) => {
+        const first = await env.request("/api/claude/accounts/flow", { method: "POST" });
+        if (!first.ok) return first;
+        const second = await env.request("/api/claude/accounts/flow", { method: "POST" });
+        await env.request("/api/claude/accounts/flow", { method: "DELETE" });
+        return second;
+      },
+      error: "A sign-in is already in progress; finish or cancel it first",
+    },
+  ],
+};
+
+/**
+ * Sign In Again on B's row (POST /api/claude/accounts/flow `{ login }`, then its code): B, held here, its sign-in gone (as
+ * a login stuck signed out is), is signed in again to its account. Proven in CLAUDE_SIGN_IN, as its sign-in runs `claude`.
+ */
+export const SIGN_IN_AGAIN_PLACE: EffectProof = {
+  seam: "POST /api/claude/accounts/flow { login }, then …/flow/code → server/claude-accounts.ts signedInAgain: B's row in Settings → Accounts (GET /api/claude/accounts), signed in and to which account",
+  arrange: async (env) => {
+    const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+    const logins = [LOGIN_A, LOGIN_B].map((id) => ({ id, addedAt: ADDED_AT[id]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null }));
+    writeFileSync(join(env.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins, devices: {} }));
+    addedLogins(env, true);
+    rmSync(join(env.agentDir, "claude-accounts", LOGIN_B, ".credentials.json"), { force: true });
+  },
+  observe: async (_h, env) => {
+    const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { id: string; identity: { email?: string } | null; signedIn: boolean }[] };
+    const b = list.logins?.find((l) => l.id === LOGIN_B);
+    return b ? { signedIn: b.signedIn, email: b.identity?.email ?? null } : "not listed";
+  },
+  before: { signedIn: false, email: null },
+  after: { signedIn: true, email: "proof-again@example.com" },
+};
+const SIGN_IN_AGAIN: ActionBinding = {
+  press: (env) => signIn(env, LOGIN_B, "proof-again"),
+  places: { accounts: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" } },
+  refusals: [{ what: "signing in again a login no device has", send: (env) => env.request("/api/claude/accounts/flow", json("POST", { login: "l-00000fff" })), error: "No such login" }],
+};
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN };

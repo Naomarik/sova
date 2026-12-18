@@ -54,6 +54,9 @@
     "mesh.host-name × server: the Transport agent's dependencies, made once before any save as at Sova's start, name the device anew at each sentence",
     "mesh.subscriptions × mesh: every borrow is a new pass of this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each borrow and each pinned take",
     "mesh.host-name × mesh: each of b's calls is refused anew, naming the host read from the mesh at that call",
-    "mesh.host-name × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call"
+    "mesh.host-name × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.host-name × mesh: each details answer is built anew at b's ask, from the mesh read then",
+    "mesh.host-name × mesh: the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save",
+    "mesh.host-name × mesh: the sheet is built anew at each ask, from the mesh read then"
   ]
 }

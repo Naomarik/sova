@@ -9,10 +9,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MeshInfoView } from "../../../shared/mesh-access";
-import type { ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
+import type { ClaudeAccountsInfo, ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
-import { B, docExchange, extensionExchange, loginExchange, meshWorld, newerPeerRefused, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
+import { B, docExchange, extensionExchange, fromBPeer, loginExchange, meshWorld, newerPeerRefused, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -100,6 +100,12 @@ const toldSync = (category: string) => ({
 /** A peer on a newer host-to-host number, refused in shared/wire-areas.ts peerRefusal's words, naming this host. */
 const newerPeerRefusal = (host: string) => `${sentenceStart(host)} needs an update before it can take this.`;
 const PEER_REFUSAL_AFRESH = "each of b's calls is refused anew, naming the host read from the mesh at that call";
+/** Settings → Accounts' Claude logins, as the page loads them. */
+async function claudeAccounts(env: ProofEnv): Promise<ClaudeAccountsInfo> {
+  const res = await env.request("/api/claude/accounts");
+  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+  return (await res.json()) as ClaudeAccountsInfo;
+}
 /** This host's id: the name with none saved. */
 let hostId = "";
 /** A name as a sentence starts with it (shared/wire-areas.ts writes it so). */
@@ -228,6 +234,46 @@ export const MESH_BINDINGS = {
           ],
           expect: (v: string | null) => Array(3).fill(newerPeerRefusal(v ?? hostId)),
           opened: { none: PEER_REFUSAL_AFRESH },
+        },
+        {
+          seam: "server/mesh/details.ts mountDetails's ownDetails (GET /api/peer/details, b asking this host's details through the peer listener's gate, as a peer's Mesh page fills its row): the name this host's details give",
+          observe: async (env) => (await fromBPeer<{ label: string }>(env, "GET", "/api/peer/details")).label,
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "each details answer is built anew at b's ask, from the mesh read then" },
+        },
+        {
+          seam: "server/mesh/front-door.ts frontDoorOrder (GET /api/mesh/front-door, the Mesh page's Front door card's failover order): the name this host is listed by",
+          observe: async (env) => {
+            const res = await env.request("/api/mesh/front-door");
+            if (!res.ok) throw new Error(`the front door answered ${res.status}`);
+            return ((await res.json()) as { order: { id: string; label: string }[] }).order.find((h) => h.id === hostId)?.label ?? null;
+          },
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save" },
+        },
+        {
+          seam: "server/mesh/resync.ts ResyncService's selfOf (GET /api/mesh/resync, the Mesh page's Update hosts sheet): the name the sheet gives this host, whose build the others are compared with",
+          observe: async (env) => {
+            const res = await env.request("/api/mesh/resync");
+            if (!res.ok) throw new Error(`the resync sheet answered ${res.status}`);
+            return ((await res.json()) as { self: { label: string } }).self.label;
+          },
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "the sheet is built anew at each ask, from the mesh read then" },
+        },
+      ],
+      accounts: [
+        {
+          seam: "server/claude-accounts.ts ClaudeAccountsService.info's deviceLabel (GET /api/claude/accounts, as Settings → Accounts loads its Claude logins): the name it gives this device",
+          observe: async (env) => (await claudeAccounts(env)).device.label,
+          expect: (v: string | null) => v ?? hostId,
+          opened: ACCOUNTS_OPEN,
+        },
+        {
+          seam: "server/claude-pool/index.ts mountClaudePool's selfLabel (the pool agent's view in GET /api/claude/accounts, Settings → Accounts' pool and its devices): the name the pool gives this device",
+          observe: async (env) => (await claudeAccounts(env)).pool?.devices.find((d) => d.self)?.label ?? null,
+          expect: (v: string | null) => v ?? hostId,
+          opened: ACCOUNTS_OPEN,
         },
       ],
       "open-chats": [

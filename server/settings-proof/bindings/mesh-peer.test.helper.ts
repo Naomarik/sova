@@ -107,6 +107,9 @@ export async function newerPeerRefused(env: ProofEnv, method: string, path: stri
   return (JSON.parse(res.body) as { error: string }).error;
 }
 
+/** b's call to this host as a peer's own client sends it, for a place that answers b (a JSON answer, or a throw). */
+export const fromBPeer = <T>(env: ProofEnv, method: string, path: string, body?: unknown): Promise<T> => fromB<T>(env, method, path, body);
+
 let fresh = 0;
 /** A folder of b's own, new for each exchange. */
 const bDir = (): string => {

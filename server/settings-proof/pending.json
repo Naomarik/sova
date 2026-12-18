@@ -143,6 +143,7 @@
     "mesh.sync-logins × accounts × opened",
     "mesh.subscriptions × accounts × opened",
     "mesh.front-door × page × opened",
-    "mesh.subscriptions × page × opened"
+    "mesh.subscriptions × page × opened",
+    "mesh.host-name × accounts × opened"
   ]
 }

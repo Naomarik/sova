@@ -2,8 +2,8 @@
   "//": "Declarations whose proof is not bound yet (settings-proof/bindings.test.ts): only ever shrinks.",
   "pending": [
     "decisions.jev-key",
-    "decisions.save-key",
     "decisions.remove-key",
+    "decisions.save-key",
     "decisions.test",
     "decisions.attention",
     "decisions.reconcile",

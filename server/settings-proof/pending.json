@@ -58,7 +58,6 @@
     "voice.download-model",
     "extensions.installed × open-chats",
     "extensions.installed × overseer",
-    "extensions.installed × mesh",
     "extensions.remove × open-chats",
     "accounts.api-keys × open-chats",
     "accounts.api-keys × workers",

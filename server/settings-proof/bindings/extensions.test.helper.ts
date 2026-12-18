@@ -7,11 +7,12 @@
  * is the extension's own page at /ext/<id>/ (server/app.ts): served while it is on as approved, "Unknown extension"
  * otherwise. Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scratchRoot } from "../../test-scratch";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
+import { fromBPeer, meshWorld } from "./mesh-peer.test.helper";
 
 const ID = "proof-ext";
 const TITLE = "Proof Extension";
@@ -130,7 +131,21 @@ const INSTALLED = {
       },
       "open-chats": { pending: "an earlier card of an extension that's off says it's no longer installed (server/transcript-cards-routes.ts)" },
       overseer: { pending: "the extension commands the Overseer may call (server/overseer-ext-tools.ts)" },
-      mesh: { pending: "linked computers list this computer's extensions (server/sync/extensions.ts)" },
+      mesh: {
+        seam: "server/sync/extensions.ts ExtensionSync's published list (GET /api/peer/sync/extensions, a linked computer, b, asking through the peer listener's gate): whether it names this extension",
+        observe: async (env) => (await fromBPeer<{ entries: { id: string }[] }>(env, "GET", "/api/peer/sync/extensions")).entries.some((e) => e.id === ID),
+        expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
+        opened: { none: "a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save" },
+      },
+    },
+    // b listed in peers.json, as the Mesh page lists a peer: this host answers b's asks. The mesh world, built once, puts an
+    // extension of its own on this host's list: the list is put back as it was.
+    prepare: async (env) => {
+      const { extensionsFile } = await import("../../extensions");
+      const was = existsSync(extensionsFile()) ? readFileSync(extensionsFile(), "utf8") : null;
+      await meshWorld(env);
+      if (was === null) rmSync(extensionsFile(), { force: true });
+      else writeFileSync(extensionsFile(), was);
     },
   },
 } satisfies Record<string, SettingBinding>;

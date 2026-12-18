@@ -19,8 +19,6 @@
     "memory.size-zoomable",
     "memory.new-chats-type",
     "overseer.proactivity",
-    "overseer.model",
-    "overseer.thinking",
     "overseer.organization-changes",
     "overseer.gatherings-started",
     "overseer.extension-commands",

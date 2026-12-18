@@ -29,8 +29,6 @@ export const SERVER_BINDINGS: Table = {
   "decisions.never-send-tui": pending("maySend through the attention pass: next"),
   "decisions.exclusions": pending("maySend through the attention pass: next"),
   "overseer.proactivity": pending("the Overseer's settings: next"),
-  "overseer.model": pending("the Overseer's settings: next"),
-  "overseer.thinking": pending("the Overseer's settings: next"),
   "overseer.organization-changes": pending("the Overseer's settings: next"),
   "overseer.gatherings-started": pending("the Overseer's settings: next"),
   "overseer.extension-commands": pending("the Overseer's settings: next"),

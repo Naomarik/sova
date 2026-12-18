@@ -259,7 +259,59 @@ function capBinding(key: keyof OverseerSettings["caps"], act: (c: Conversation) 
   };
 }
 
+/**
+ * The Overseer's current conversation, made as its state names one (server/overseer-store.ts), without
+ * opening its chat: ensureOverseer would open it in this process.
+ */
+let current: string | null = null;
+async function currentConversation(env: ProofEnv): Promise<string> {
+  if (current) return current;
+  const store = await import("../../overseer-store");
+  const id = "proof-overseer-current";
+  const dir = join(env.agentDir, "sessions", "--proof-overseer--");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd: env.agentDir })}\n`);
+  store.writeOverseerState(store.rotateState(store.readOverseerState(), id).state);
+  return (current = path);
+}
+
+/**
+ * What the Overseer's conversation opens with (its special host's spec(), server/overseer.ts): the model and
+ * thinking a new conversation runs on, and a conversation with nothing sent yet, which a save reopens.
+ */
+async function opensWith(env: ProofEnv): Promise<{ model: unknown; thinking: unknown }> {
+  const { specialHostOf } = await import("../../chat-handle");
+  const path = await currentConversation(env);
+  const spec = await (specialHostOf("overseer") as unknown as { spec(p: string): Promise<{ model: unknown; thinking: unknown }> }).spec(path);
+  void env;
+  return { model: spec.model ?? null, thinking: spec.thinking ?? null };
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.model": {
+    values: [PROOF_PI_MODEL, null],
+    save: (v, env) => saveForm(env, (s) => (s.model = v)),
+    places: {
+      overseer: {
+        seam: "server/overseer.ts its special host's spec() (the conversation's opening loadout)",
+        observe: async (env) => (await opensWith(env)).model,
+        expect: (v: string | null) => v,
+        opened: { none: "a held conversation's switch while idle (applySettingsNow → setModel) needs the Overseer's chat open in-process: not driven here" },
+      },
+    },
+  },
+  "overseer.thinking": {
+    save: (v, env) => saveForm(env, (s) => (s.thinking = v)),
+    places: {
+      overseer: {
+        seam: "server/overseer.ts its special host's spec() (the conversation's opening loadout)",
+        observe: async (env) => (await opensWith(env)).thinking,
+        expect: (v: string | null) => v,
+        opened: { none: "a held conversation's switch while idle (applySettingsNow → setThinking) needs the Overseer's chat open in-process: not driven here" },
+      },
+    },
+  },
   "overseer.sessions-created": capBinding("createPerTurn", ACTS.create, "sova_create_session"),
   "overseer.prompts-sent": capBinding("promptsPerTurn", ACTS.prompt, "sova_send"),
   "overseer.sessions-archived": capBinding("archivesPerTurn", ACTS.archive, "sova_archive"),

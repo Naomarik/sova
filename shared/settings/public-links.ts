@@ -8,15 +8,21 @@
  * - Visitor logging (visitor-logging.json): its two switches, read whole (one unusable value and both are off).
  */
 import { SHARE_PORT_DEFAULT } from "../public-links";
+import { INGRESS_PORT_RULE } from "../public-links-limits";
 import { action, screen, setting, type Follower } from "./declare";
 
-/** A link's address and what carries it, read from the effective setting at each use: the share listener, the tunnels, the ingress. */
-const ADDRESS: Follower = {
-  context: "public-links",
-  when: "at-once",
-  note: "a link's address and what carries it: the share listener, the Cloudflare tunnel, the ingress",
-  by: ["server/share/listener.ts", "server/share/share-state.ts", "server/share/ingress.ts", "server/share/tunnel/wiring.ts", "server/share/tunnel/manager.ts", "server/share/tunnel/routes.ts", "server/share/tunnel/account-token.ts"],
-};
+/** Where a link minted here points, read from the effective setting at each mint. */
+const LINKS: Follower = { context: "public-links", when: "at-once", note: "where a link minted here points", by: ["server/share/share-state.ts"] };
+/** The share listener: bound on 127.0.0.1:<sharePort> while this host is the gateway (or a tunnel asks for it), rebound on a save; the addresses its Host gate admits. */
+const LISTENER: Follower = { context: "public-links", when: "at-once", note: "the share listener binds while this host is the gateway, at its port, and admits the address in force", by: ["server/share/listener.ts"] };
+/** A routed host's ingress: bound while routed through a gateway among its peers, followed on a save and on a write by hand. */
+const INGRESS: Follower = { context: "public-links", when: "at-once", note: "a routed host's ingress binds while routed through a gateway among its peers", by: ["server/share/ingress.ts"] };
+/** The share tunnel: Account's starts on the save, leaving Free and Account stops it. */
+const TUNNEL: Follower = { context: "public-links", when: "at-once", note: "the share tunnel starts on Account and stops when the route leaves Free and Account", by: ["server/share/tunnel/wiring.ts"] };
+/** Try Again (and Turn On's start, Copy Link's note) acts only under Free or Account, read at each press. */
+const TRY_AGAIN: Follower = { context: "public-links", when: "at-once", note: "Try Again starts the share tunnel only under Free (after Turn On) or Account", by: ["server/share/tunnel/routes.ts"] };
+/** The Account tunnel runs for the Account's address (the tunnel manager's Account dep). */
+const ACCOUNT_TUNNEL: Follower = { context: "public-links", when: "at-once", note: "the Account tunnel runs for the Account's address", by: ["server/share/tunnel/account-token.ts"] };
 /** Off picked turns sharing off: only the route says it. */
 const SHARING_OFF: Follower = { context: "public-links", when: "at-once", note: "Share buttons and agents' sharing are refused while sharing is off", by: ["server/share/sharing-off.ts"] };
 /** This host as a gateway (route and gateway), or routed through one (route). */
@@ -39,7 +45,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "route",
     save: "staged",
-    followers: [ADDRESS, SHARING_OFF, MESH, PREVIEWS],
+    followers: [LINKS, LISTENER, INGRESS, TUNNEL, TRY_AGAIN, SHARING_OFF, MESH, PREVIEWS],
   }),
   "public-links.gateway": setting<Record<string, unknown> | null>({
     id: "public-links.gateway",
@@ -52,7 +58,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "gateway",
     save: "staged",
-    followers: [ADDRESS, MESH, PREVIEWS, SETUP],
+    followers: [LINKS, LISTENER, MESH, PREVIEWS, SETUP],
   }),
   "public-links.account": setting<Record<string, unknown> | null>({
     id: "public-links.account",
@@ -64,14 +70,15 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "account",
     save: "staged",
-    followers: [ADDRESS, PREVIEWS, SETUP],
+    followers: [LINKS, LISTENER, ACCOUNT_TUNNEL, PREVIEWS, SETUP],
   }),
   "public-links.ingress-port": setting<number>({
     id: "public-links.ingress-port",
     kind: "number",
     label: "Ingress port",
     words: ["Through another computer", "port", "tailnet"],
-    rule: { kind: "whole", label: "Ingress port", min: 1, max: 65535 },
+    // The form's own rule (PublicLinksSettings.tsx), the one the PUT refuses in.
+    rule: INGRESS_PORT_RULE,
     default: SHARE_PORT_DEFAULT,
     ownerParse: true,
     store: "public-links",

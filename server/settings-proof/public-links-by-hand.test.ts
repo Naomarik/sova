@@ -4,7 +4,8 @@
 // that reads the file at each use (settings-proof/bindings/public-links.test.helper.ts: where a link points, the
 // sharing-off refusal, this host as a gateway, a preview's address) follows it as it follows a save; the file is
 // written here before any product module loads. The share listener's bind, the tunnel wiring and the ingress follow a
-// change event and a folder watch: share-ingress.integration.test.ts and the integration tier.
+// change event, the ingress also a folder watch: settings-proof/public-links.integration.test.ts proves each, the
+// ingress by hand and at boot too.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -20,7 +21,8 @@ writeRouteByHand(stateDir, "self");
 after(dropScratchAgentDir);
 
 const binding = PUBLIC_LINKS_BINDINGS["public-links.route"];
-const paths = Object.entries(binding.places).flatMap(([c, e]) => (Array.isArray(e) ? e : [e]).map((p) => [c, p as PlaceProof<string>] as const));
+// The places proven here (the integration file's, each binding a socket, are its own: the ingress by hand there).
+const paths = Object.entries(binding.places).flatMap(([c, e]) => (Array.isArray(e) ? e : [e]).filter((p) => "observe" in p).map((p) => [c, p as PlaceProof<string>] as const));
 async function followed(v: string): Promise<string[]> {
   const fails: string[] = [];
   for (const [c, p] of paths) {

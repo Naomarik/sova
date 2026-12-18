@@ -130,8 +130,6 @@ export const SERVER_BINDINGS: Table = {
   "mesh.sync-logins": pending("Mesh: a sync category's documents with peers: next"),
   "mesh.subscriptions": pending("Mesh: which logins this host sends and takes: next"),
   "mesh.front-door": pending("Mesh: the front door's configuration: next"),
-  "public-links.ingress-port": pending("Public links: a link's address and what carries it: next"),
-  "public-links.forward-ip": pending("Public links: the preview proxy's forwarded address: next"),
   "public-links.download": pending("a button: its effect and refusal"),
   "public-links.verify": pending("a button: its effect and refusal"),
   "public-links.resync": pending("a button: its effect and refusal"),

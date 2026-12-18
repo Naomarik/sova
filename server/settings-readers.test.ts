@@ -189,6 +189,10 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
     why: "Settings → Experimental's GET and PUT: reads the team briefing's and the plan hand-off's own files for the screen",
     only: ["const read = readTeamBriefing(agentDir);", "alignWorkerCardOn(agentRoot())"],
   },
+  "server/share/tunnel/manager.ts": {
+    why: "reads only Turn On's consent (quickTunnelAllowed: its own file and SOVA_QUICK_TUNNEL), the place of public-links.turn-on's effect; the route reaches it through the wiring's shareMode, declared",
+    only: ["quickAllowed: () => quickTunnelAllowed(env),"],
+  },
   "server/push-routes.ts": { why: "Settings → Notifications' own GET", only: ["settings: readPushSettings(),"] },
   "server/provider-limits.ts": { why: "Settings → Models' At once GET and PUT", only: ["const stored = readProviderLimits(agentDir);"] },
   "server/testing/overseer-memory.ts": { why: "a test server's seam that turns the Overseer's memory off, writing the file as its switch does" },

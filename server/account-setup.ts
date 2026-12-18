@@ -63,7 +63,8 @@ const attempt = <T>(fn: () => T, otherwise: T): T => {
   }
 };
 
-const sources: AccountSetupSources = {
+/** The sources the server answers from; exported for the settings proof, which stands in for the outer ones. */
+export const accountSetupSources: AccountSetupSources = {
   providers: offeredProviders,
   program: () => attempt<string | null>(() => claudeExecutable(), null),
   login: () => claudeLoginHere(),
@@ -80,7 +81,7 @@ const sources: AccountSetupSources = {
  * is looked up now, so one installed meanwhile counts with no restart. Claude Code is asked only when no login's files
  * say it is signed in.
  */
-export async function accountSetup(from: AccountSetupSources = sources): Promise<AccountSetup> {
+export async function accountSetup(from: AccountSetupSources = accountSetupSources): Promise<AccountSetup> {
   const program = from.program();
   const signedIn = async (): Promise<boolean | null> => {
     const here = attempt(() => from.login(), false);

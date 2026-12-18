@@ -69,7 +69,10 @@ export const MESH = screen("mesh", {
     followers: [
       { context: "mesh", when: "at-once", note: "subscription sign-ins sent to and taken by this host, or API keys only", by: ["server/sync/logins.ts", "server/sync/index.ts"] },
       { context: "accounts", when: "at-once", note: "a keys-only host keeps its ChatGPT sign-in to itself", by: ["server/openai-login.ts"] },
-      { context: "mesh", when: "at-once", note: "a keys-only host never borrows or keeps a pooled Claude login", by: ["server/claude-pool/index.ts"] },
+      { context: "mesh", when: "at-once", note: "a keys-only host never keeps a pooled Claude login given back to it", by: ["server/claude-pool/index.ts"] },
+      { context: "mesh", when: "at-once", note: "a keys-only host never borrows a pooled Claude login, nor takes one pinned to it", by: ["server/claude-pool/agent.ts"] },
+      { context: "accounts", when: "at-once", note: "account setup counts a pooled Claude login this host can borrow as signed in, never on a keys-only host", by: ["server/account-setup.ts"] },
+      { context: "page", when: "at-once", note: "the Claude pool's banner in Settings → Accounts that this host syncs API keys only", by: ["src/components/AccountsSettings.tsx", "src/lib/claude-pool.ts"] },
     ],
   }),
   "mesh.front-door": setting<string | null>({

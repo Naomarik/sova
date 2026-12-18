@@ -210,3 +210,58 @@ export async function poolReturn(env: ProofEnv): Promise<"taken" | "refused"> {
   if (r.refused === "this device holds no subscription login") return "refused";
   throw new Error(`the give-back was refused otherwise: ${r.refused}`);
 }
+
+/** The pool's logins as Settings → Accounts lists them (GET /api/claude/accounts, its `pool`). */
+async function poolView(env: ProofEnv): Promise<import("../../../shared/protocol").ClaudePoolInfo> {
+  const res = await env.request("/api/claude/accounts");
+  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+  const pool = ((await res.json()) as { pool?: import("../../../shared/protocol").ClaudePoolInfo }).pool;
+  if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
+  return pool;
+}
+
+/**
+ * One pass of this host's pool agent that is ours: wait for a pass already running (the agent's own timer, or a route
+ * that started one) to end, then run one, so what it did is done when this returns. `ticking` is read only to wait.
+ */
+async function ownTick(): Promise<void> {
+  const agent = (await import("../../claude-pool")).poolAgent();
+  if (!agent) throw new Error("the mesh's pool agent isn't running");
+  const busy = agent as unknown as { ticking: boolean };
+  while (busy.ticking) await new Promise((r) => setTimeout(r, 5));
+  await agent.tick();
+}
+
+/**
+ * This host as the pool's keeper borrows for itself, as its Claude processes and its pins ask it to (server/claude-pool/
+ * agent.ts borrow, takePinned). b gives two logins new to the pool back first (kept here free while this host may hold
+ * one), then: (1) a Claude process here asks for one of the free logins by name, writing its want as
+ * pi-config/extensions/claude-code/accounts.ts writes one (its `only` names it, so a login held here from before doesn't
+ * answer it), and one pass of the agent serves the wants; (2) another free login is pinned to this host as Settings →
+ * Accounts pins it (PATCH /api/claude/pool/:id {pin}), one pass takes what is pinned here, and the pin is cleared after.
+ * Whether each ended up held here.
+ */
+export async function poolBorrows(env: ProofEnv): Promise<{ wantServed: boolean; pinTaken: boolean }> {
+  await poolReturn(env);
+  await poolReturn(env);
+  const self = (await import("../../mesh/index")).meshSelf().id;
+  const free = (await poolView(env)).logins.filter((l) => l.enabled && l.holder.free && l.holder.device === self && !l.pin).map((l) => l.id);
+  if (free.length < 2) throw new Error(`the keeper keeps ${free.length} free logins, and the proof needs two`);
+  const [wanted, pinned] = free as [string, string];
+  const heldHere = async (id: string) => (await poolView(env)).logins.some((l) => l.id === id && !l.holder.free && l.holder.device === self);
+
+  const { wantsDir } = await import("../../../pi-config/extensions/claude-code/accounts");
+  const dir = wantsDir(env.agentDir);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${process.pid}-proof${++returned}.json`), JSON.stringify({ v: 1, at: Date.now(), pid: process.pid, only: wanted }));
+  await ownTick();
+  const wantServed = await heldHere(wanted);
+
+  const pin = await env.request(`/api/claude/pool/${pinned}`, json("PATCH", { pin: self }));
+  if (!pin.ok) throw new Error(`pinning ${pinned} here answered ${pin.status}: ${await pin.text()}`);
+  await ownTick();
+  const pinTaken = await heldHere(pinned);
+  const unpin = await env.request(`/api/claude/pool/${pinned}`, json("PATCH", { pin: null }));
+  if (!unpin.ok) throw new Error(`clearing the pin answered ${unpin.status}: ${await unpin.text()}`);
+  return { wantServed, pinTaken };
+}

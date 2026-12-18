@@ -17,7 +17,7 @@ import {
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
 import { accountSetup, addLoginWords, followAccountSetup, readAccountSetup } from "../lib/account-setup";
-import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
+import { accountUsage, holderChip, keysOnlyNote, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
 import { closeSettings } from "../lib/settings-nav";
 import { movedLoginRow, takeBackError, takeBackLogin, takeBacksEnded, takingBack } from "../lib/take-back";
@@ -359,8 +359,8 @@ function PoolLogins(props: LoginActions & {
           </Show>
         </p>
       </div>
-      <Show when={props.pool.apiKeysOnly}>
-        <Banner tone="info" title="This device syncs API keys only, so it never borrows or keeps a Claude login." body="Its Claude processes use Claude Code's own login here." />
+      <Show when={keysOnlyNote(props.pool)}>
+        {(n) => <Banner tone="info" title={n().title} body={n().body} />}
       </Show>
       <Show
         when={props.pool.logins.length > 0}

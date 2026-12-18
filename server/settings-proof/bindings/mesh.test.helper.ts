@@ -9,10 +9,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MeshInfoView } from "../../../shared/mesh-access";
-import type { OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
+import type { ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
-import { B, docExchange, extensionExchange, loginExchange, meshWorld, poolReturn } from "./mesh-peer.test.helper";
+import { B, docExchange, extensionExchange, loginExchange, meshWorld, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -29,6 +29,19 @@ const saveSync = (category: string) => (v: boolean, env: ProofEnv) => env.reques
 const ASKED_AFRESH = "a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through";
 const both = (v: boolean) => ({ sent: v, taken: v });
 /** The Claude pool's one agent, made at the mesh's start before any save, asks whether this host may hold a login at each step. */
+/** Each pass of the pool agent asks whether this host may hold a login, at each borrow and each pinned take. */
+const POOL_BORROWS_AFRESH = "every borrow is a new pass of this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each borrow and each pinned take";
+/**
+ * Account setup as the server answers it (server/account-setup.ts accountSetup), the pool's part real: only the
+ * outer sources stand in (no login's files here, a Claude program that says it is signed out, no provider, no
+ * Antigravity), so nothing is spawned and only a login of the pool this host can borrow can sign Claude in.
+ */
+async function claudeSetup(): Promise<{ signedIn: boolean | null; connected: string }> {
+  const { accountSetup, accountSetupSources } = await import("../../account-setup");
+  const r = await accountSetup({ ...accountSetupSources, providers: async () => [], program: () => "/proof/claude", login: () => false, asked: async () => false, antigravity: () => false });
+  return { signedIn: r.claude.signedIn, connected: r.connected };
+}
+const SETUP_OPEN = { pending: "a page already open keeps the account setup it last read until Settings closes, its tab is shown again or its poll asks: the page's modules load once per process here" } as const;
 const POOL_ASKS_AFRESH = "every give-back is b's own call, answered by this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each one";
 /** Settings → Accounts' ChatGPT row, as the page asks for it: whether a sign-out here reaches the computers sharing
     sign-ins, and whether this host keeps its sign-in to itself (API keys only). */
@@ -280,7 +293,13 @@ export const MESH_BINDINGS = {
   },
   "mesh.subscriptions": {
     values: ["all", "api-keys"],
-    prepare: async (env) => void (await meshWorld(env)),
+    prepare: async (env) => {
+      await meshWorld(env);
+      // Two logins kept free at this host as the keeper before any save, so a borrow has something to take even
+      // when the first value tried is API keys only (which refuses every give-back after it).
+      await poolReturn(env);
+      await poolReturn(env);
+    },
     save: (v: string, env) => env.request("/api/mesh/settings", json("PUT", { loginKinds: v })),
     places: {
       mesh: [
@@ -296,11 +315,38 @@ export const MESH_BINDINGS = {
           expect: (v: string) => (v === "api-keys" ? "refused" : "taken"),
           opened: { none: POOL_ASKS_AFRESH },
         },
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's borrow and takePinned (asking mountClaudePool's canHold; one pass of the pool agent, tick, serving a want a Claude process here wrote, and a pin Settings → Accounts set): a pooled Claude login borrowed by this host as the keeper, or taken as pinned to it",
+          observe: poolBorrows,
+          expect: (v: string) => ({ wantServed: v !== "api-keys", pinTaken: v !== "api-keys" }),
+          opened: { none: POOL_BORROWS_AFRESH },
+        },
       ],
-      accounts: {
-        seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): a keys-only host's sign-in kept to itself",
-        observe: chatGptRow,
-        expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys", toldShared: v !== "api-keys", toldKeptHere: v === "api-keys" }),
+      accounts: [
+        {
+          seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): a keys-only host's sign-in kept to itself",
+          observe: chatGptRow,
+          expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys", toldShared: v !== "api-keys", toldKeptHere: v === "api-keys" }),
+          opened: ACCOUNTS_OPEN,
+        },
+        {
+          seam: "server/account-setup.ts accountSetup over accountSetupSources' borrowable (the pool agent's view, as GET /api/settings/accounts/setup answers; only the outer sources stand in: no login's files here, a Claude program that says it is signed out, no provider and no Antigravity): whether Claude counts as signed in through a login of the pool this host can borrow",
+          observe: claudeSetup,
+          expect: (v: string) => ({ signedIn: v !== "api-keys", connected: v === "api-keys" ? "no" : "yes" }),
+          opened: SETUP_OPEN,
+        },
+      ],
+      page: {
+        seam: "src/components/AccountsSettings.tsx the Claude pool's banner (src/lib/claude-pool.ts keysOnlyNote over GET /api/claude/accounts's pool, as Settings → Accounts loads it): that this device syncs API keys only, so it never borrows or keeps a Claude login",
+        observe: async (env) => {
+          const res = await env.request("/api/claude/accounts");
+          if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+          const pool = ((await res.json()) as { pool?: ClaudePoolInfo }).pool;
+          if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
+          const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
+          return keysOnlyNote(pool)?.title ?? null;
+        },
+        expect: (v: string) => (v === "api-keys" ? "This device syncs API keys only, so it never borrows or keeps a Claude login." : null),
         opened: ACCOUNTS_OPEN,
       },
     },

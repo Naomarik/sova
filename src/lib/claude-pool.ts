@@ -185,3 +185,9 @@ export function deviceLoginChip(pool: ClaudePoolInfo, device: string): { text: s
     title: `Holds ${held.map(name).join(", ")}.`,
   };
 }
+
+/** The pool's banner on a device that syncs API keys only (Settings → Accounts): none on one that may hold a login. */
+export function keysOnlyNote(pool: Pick<ClaudePoolInfo, "apiKeysOnly">): { title: string; body: string } | null {
+  if (!pool.apiKeysOnly) return null;
+  return { title: "This device syncs API keys only, so it never borrows or keeps a Claude login.", body: "Its Claude processes use Claude Code's own login here." };
+}

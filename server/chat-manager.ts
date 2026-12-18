@@ -3056,7 +3056,11 @@ class ChatSession {
     const pick = this.switchPickOf(t);
     // Helpers it already runs: its own pick, or the default's it follows (pinning them would change nothing now).
     const samePick = pick === undefined || pick === this.subagentPick || (this.subagentPick === undefined && pick === this.subagentProfileInfo().current.id);
-    return on.id === t.id && !edited && samePick;
+    // On it by its helpers alone (no switch or start named it whole: a chat made while no default was chosen): its
+    // model and effort are still the chat's own, so a target that sets others changes them.
+    const helpersOnly = on.libraryId !== undefined && on.model === undefined;
+    const ownModels = helpersOnly && ((!!t.model && t.model !== ref) || (!!t.thinking && t.thinking !== this.harness.thinking()));
+    return on.id === t.id && !edited && samePick && !ownModels;
   }
 
   private async applyProfileSwitch(t: ProfileSwitchTarget, model: HarnessModel | undefined): Promise<{ ok: true } | { ok: false; status: 409; error: string }> {

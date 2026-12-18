@@ -14,7 +14,6 @@
     "models.check-fireworks",
     "profiles.helpers × workers × opened",
     "profiles.helpers × teams",
-    "profiles.default × open-chats × opened",
     "merge-queue.on × merge-queue × server/project-services/release-wire.ts",
     "merge-queue.squash × merge-queue × server/merge-queue/settings-routes.ts",
     "merge-queue.scan × merge-queue × server/merge-queue/settings-routes.ts",

@@ -417,10 +417,10 @@ export const PROFILES_BINDINGS = {
           observe: async (env) => pickedNone(env, await newChat(env, { ownProfile: true })),
           // No default: the chat stays on none, on pi's own model.
           expect: (v: Id | null) => (v ? { profile: `user:${v}`, model: PROFILES[v].model, thinking: PROFILES[v].thinking } : { profile: null, model: NONE.model, thinking: NONE.thinking }),
-          // Between turns a chat open before the save should switch to the default as it is now; one made while no default
-          // was chosen, following the default's helpers alone, counts as already on it (chat-manager.ts
-          // switchChangesNothing compares ids) and keeps its model: asked.
-          opened: { pending: "a chat open since no default was chosen keeps its model when it picks no profile: asked whether that is the switch's own-profile rule" },
+          // A chat open before the save, between turns, switches to the default as it is now. The first save's chat was
+          // made while no default was chosen: it follows the default's helpers alone, and picking no profile still gives
+          // it the default's model and effort (server/chat-manager.ts switchChangesNothing).
+          opened: { take: async (env) => heldChat(env, { ownProfile: true }), observe: (h, env) => pickedNone(env, h as string) },
         },
       ],
       "project-sessions": [

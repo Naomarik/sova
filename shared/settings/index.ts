@@ -18,6 +18,7 @@ import { MERGE_QUEUE } from "./merge-queue";
 import { MODELS } from "./models";
 import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
+import { OUTREACH } from "./outreach";
 import { OVERSEER } from "./overseer";
 import { PROFILES } from "./profiles";
 import { PUBLIC_LINKS } from "./public-links";
@@ -39,6 +40,7 @@ const BY_SCREEN = {
   extensions: EXTENSIONS,
   mesh: MESH,
   "public-links": PUBLIC_LINKS,
+  outreach: OUTREACH,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

@@ -174,6 +174,9 @@ export const STORES = {
   "share-account-token": s({ file: "~s/tunnels/account-token.env", place: "host", owner: "server/share/tunnel/account-token.ts", single: true }),
   // The two visitor switches, read whole: one unusable value and both are off.
   "visitor-logging": s({ file: "~s/visitor-logging.json", place: "host", owner: "server/visitor-logging.ts", internal: ["version"], requires: { version: 1 } }),
+  // How this host sends gathering links on WhatsApp: read strictly (one problem and nothing is sent). The local sender's
+  // own auth folder, when set by hand, is the person's; the one it reports is Sova's record.
+  outreach: s({ file: "~s/outreach.json", place: "host", owner: "server/outreach/settings.ts", internal: ["version", "senderAuthDir"], foreign: ["authDir"] }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

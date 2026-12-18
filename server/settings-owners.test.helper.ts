@@ -61,6 +61,7 @@ import { readSavedMode } from "./mode-state";
 import { defaultSelfId, readPeers } from "./mesh/peers";
 import { effectivePublicLinks, readStoredPublicLinks } from "./public-links";
 import { readVisitorLogging } from "./visitor-logging";
+import { readOutreachState } from "./outreach/settings";
 import { utimesSync } from "node:fs";
 import { SHARE_PORT_DEFAULT } from "../shared/public-links";
 import { loadDefaults } from "./web-defaults";
@@ -206,6 +207,8 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "public-links": { read: (doc) => publicLinksOf(doc).file, base: { version: 1, route: "quick" } },
   // The two switches read whole; each write gets a time of its own, as the owner re-reads by size and time.
   "visitor-logging": { read: (doc) => inStateStamped("visitor-logging.json", doc, readVisitorLogging), base: { version: 1, logVisitors: false, forwardIp: false } },
+  // The file as every send reads it, strictly: one it can't use is off.
+  outreach: { read: (doc) => outreachOf(doc).file, base: { version: 1, sender: "off", acceptFrom: [], paused: false } },
   "web-defaults": { read: viaFile((file) => loadDefaults(file)), base: { version: 1, model: "prov/model", thinking: "high" } },
   "subagent-profiles-default": {
     read: (doc) => {
@@ -275,6 +278,13 @@ const visitors = (key: "logVisitors" | "forwardIp") => (_raw: unknown, doc: unkn
   const v = doc as Record<string, unknown> | null;
   const usable = !!v && typeof v === "object" && v.version === 1 && typeof v.logVisitors === "boolean" && typeof v.forwardIp === "boolean" && Object.keys(v).length === 3;
   return usable ? inStateStamped("visitor-logging.json", doc, readVisitorLogging)[key] : undefined;
+};
+/** The outreach file as its owner reads it from its place under the scratch state dir. */
+const outreachOf = (doc: unknown) => inState("outreach.json", doc, readOutreachState);
+/** One value of the outreach file, or undefined while its owner ignores the file (no file, or a problem). */
+const outreached = (pick: (f: ReturnType<typeof outreachOf>["file"]) => unknown) => (_raw: unknown, doc: unknown) => {
+  const r = outreachOf(doc);
+  return doc !== undefined && !r.problem ? pick(r.file) : undefined;
 };
 /** The MCP list read from a file holding `doc`, as its owner reads it. */
 function mcpListOf(doc: unknown) {
@@ -649,6 +659,12 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "public-links.ingress-port": { store: "public-links", pick: (s) => s.ingressPort ?? SHARE_PORT_DEFAULT, parse: linked((f) => f.ingressPort ?? SHARE_PORT_DEFAULT) },
   "public-links.log-visitors": { store: "visitor-logging", pick: (s) => s.logVisitors, parse: visitors("logVisitors") },
   "public-links.forward-ip": { store: "visitor-logging", pick: (s) => s.forwardIp, parse: visitors("forwardIp") },
+  "outreach.sender": { store: "outreach", pick: (s) => s.sender, samples: [{ local: {} }, "nope"], parse: outreached((f) => f.sender) },
+  "outreach.numbers": { store: "outreach", pick: (s) => s.numbers ?? [], samples: [[{ id: "office", socket: "/run/office.sock" }], [{ id: "-bad", socket: "/x" }]], parse: outreached((f) => f.numbers ?? []) },
+  "outreach.labels": { store: "outreach", pick: (s) => s.labels ?? {}, samples: [{ local: "Office" }, { local: 5 }], parse: outreached((f) => f.labels ?? {}) },
+  "outreach.accept-from": { store: "outreach", pick: (s) => s.acceptFrom, samples: ["all", ["peer-a"], "some"], parse: outreached((f) => f.acceptFrom) },
+  "outreach.paused": { store: "outreach", pick: (s) => s.paused, parse: outreached((f) => f.paused) },
+  "outreach.org-senders": { store: "outreach", pick: (s) => s.orgs ?? {}, samples: [{ nOrg1: "local" }, { nOrg1: 5 }], parse: outreached((f) => f.orgs ?? {}) },
   "mcp-servers.servers": {
     store: "mcp-list",
     pick: (s) => s.mcpServers,

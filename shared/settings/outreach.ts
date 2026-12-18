@@ -1,0 +1,89 @@
+/**
+ * Settings → Outreach: how this host sends a person their gathering link on WhatsApp, in Sova's outreach.json, read
+ * strictly at each send (an unknown key or a wrong type and the file is ignored: nothing is sent). The default sender
+ * and this host's other numbers, their labels and who may send through them save with the form; the host's pause saves
+ * at once. Each organization's own sender is picked on its page. The sender itself (a separate program) is linked,
+ * paused, started and reconnected by the buttons; its WhatsApp keys are its own.
+ */
+import { action, screen, setting, type Followers } from "./declare";
+
+/** Every send reads the file whole: where it goes from, through which number, and whether it may go at all. */
+const SENDS: Followers = [
+  { context: "outreach", when: "next-send", note: "a gathering link's send: the sender it goes from, the number, and whether it may go", by: ["server/outreach/core.ts", "server/outreach/targets.ts", "server/outreach/senders.ts"] },
+  { context: "outreach", when: "next-send", note: "a peer's send through this host's sender", by: ["server/outreach/relay.ts"] },
+  { context: "overseer", when: "at-once", note: "the Overseer's WhatsApp sends, and the sender's files hidden from its file tools", by: ["server/overseer-whatsapp.ts", "server/outreach/protected-paths.ts"] },
+];
+const outreach = (id: string, label: string, key: string, words: readonly string[], defaultValue: unknown, save: "staged" | "immediate" = "staged") =>
+  setting<unknown>({ id, kind: "composite", label, words, default: defaultValue, ownerParse: true, store: "outreach", key, save, followers: SENDS });
+
+export const OUTREACH = screen("outreach", {
+  // No file, or one it ignores: off.
+  "outreach.sender": outreach("outreach.sender", "Sender", "sender", ["default sender", "This host", "Off", "Socket", "WhatsApp"], "off"),
+  "outreach.numbers": outreach("outreach.numbers", "Add a Number", "numbers", ["Name", "Socket", "another number", "Remove Number"], []),
+  "outreach.labels": outreach("outreach.labels", "Label", "labels", ["a short name for this number", "Office"], {}),
+  "outreach.accept-from": outreach("outreach.accept-from", "Accept sends from", "acceptFrom", ["No other host", "All peers", "peers"], []),
+  "outreach.paused": setting<boolean>({
+    id: "outreach.paused",
+    kind: "switch",
+    label: "Pause all sending from this host",
+    words: ["pause", "stop sending"],
+    default: false,
+    ownerParse: true,
+    store: "outreach",
+    key: "paused",
+    save: "immediate",
+    followers: SENDS,
+  }),
+  "outreach.org-senders": setting<Record<string, string>>({
+    id: "outreach.org-senders",
+    kind: "composite",
+    label: "An organization's sender",
+    words: ["organization", "sender"],
+    // Absent: each organization sends from the default.
+    default: {},
+    ownerParse: true,
+    store: "outreach",
+    key: "orgs",
+    save: "immediate",
+    setElsewhere: { where: "an organization's page, its own sender", by: ["server/outreach/routes.ts"] },
+    followers: SENDS,
+  }),
+  "outreach.reconnect": action({
+    id: "outreach.reconnect",
+    label: "Reconnect Now",
+    words: ["Reconnect Anyway", "blocked", "Down", "Replaced"],
+    confirm: "WhatsApp blocked this account.",
+    effects: [{ context: "outreach", when: "at-once", note: "the sender tries once to connect again", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
+  }),
+  "outreach.pause-sender": action({
+    id: "outreach.pause-sender",
+    label: "Pause Sender",
+    words: ["Resume Sender", "Paused"],
+    effects: [{ context: "outreach", when: "at-once", note: "the sender refuses every host's sends, its connection kept, until resumed", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
+  }),
+  "outreach.start-sender": action({
+    id: "outreach.start-sender",
+    label: "Start Sender",
+    words: ["Starting", "unit"],
+    effects: [{ context: "outreach", when: "at-once", note: "the sender's installed unit is started once; never stopped or restarted", by: ["server/outreach/unit.ts"] }],
+  }),
+  "outreach.check": action({
+    id: "outreach.check",
+    label: "Check Again",
+    words: ["standing", "senders"],
+    effects: [{ context: "outreach", when: "at-once", note: "asks this host and its peers for their senders and standing again", by: ["server/outreach/health.ts"] }],
+  }),
+  "outreach.link-phone": action({
+    id: "outreach.link-phone",
+    label: "Link a Phone",
+    words: ["QR code", "Use a Pairing Code Instead", "Get Pairing Code", "Linked devices", "Try Again"],
+    effects: [{ context: "outreach", when: "at-once", note: "the sender links the phone's number; sends can go once it connects", by: ["server/outreach/link.ts"] }],
+  }),
+  "outreach.unlink": action({
+    id: "outreach.unlink",
+    label: "Unlink Number",
+    words: ["Unlink This Number", "UNLINK", "logs this device out of WhatsApp"],
+    confirm: "Unlinking logs this device out of WhatsApp and deletes its keys on this host.",
+    effects: [{ context: "outreach", when: "at-once", note: "the sender logs out and deletes its keys: nothing is sent until linked again", by: ["server/outreach/link.ts"] }],
+  }),
+});

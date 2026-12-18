@@ -139,6 +139,18 @@
     "public-links.remove-token",
     "public-links.setup-chat",
     "public-links.verify",
-    "public-links.resync"
+    "public-links.resync",
+    "outreach.sender",
+    "outreach.numbers",
+    "outreach.labels",
+    "outreach.accept-from",
+    "outreach.paused",
+    "outreach.org-senders",
+    "outreach.reconnect",
+    "outreach.pause-sender",
+    "outreach.start-sender",
+    "outreach.check",
+    "outreach.link-phone",
+    "outreach.unlink"
   ]
 }

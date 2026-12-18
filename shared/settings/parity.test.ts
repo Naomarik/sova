@@ -69,6 +69,12 @@ function orderable(to: string): boolean {
   const d = declOf(id!);
   return part === ORDER && !!d && isSetting(d) && (d.save === "staged" || d.save === "immediate") && d.kind === "list";
 }
+/**
+ * A control that keeps nothing and only feeds a button (Outreach's pairing phone number, the typed UNLINK): mapped to
+ * `<action id>#input`, allowed only where its wording says it saves by that action. Any other control is a setting.
+ */
+const INPUT = "input";
+const feedsAction = (item: Item): boolean => /saves: action; kept: /.test(item.text);
 /** Whether an item holds the setting `id`: a control mapped to it, or a button that chooses it or sets its order. */
 const holds = (t: Item, id: string): boolean =>
   (t.kind === "control" && t.to === id) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to))));
@@ -95,7 +101,8 @@ function targetProblem(item: Item, to: string): string | null {
   const d = declOf(id!);
   if (!d) return `${id} isn't declared`;
   if (part !== undefined && !/^[a-z][a-z0-9-]*$/.test(part)) return `bad part "${part}"`;
-  if (item.kind === "control" && (part !== undefined || !isSetting(d))) return "a control maps to a setting itself";
+  if (item.kind === "control" && part === INPUT && isAction(d) && feedsAction(item)) return null;
+  if (item.kind === "control" && (part !== undefined || !isSetting(d))) return "a control maps to a setting itself, or to `<action>#input` when it only feeds that button";
   if (item.kind === "button" && part === undefined && !isAction(d)) return "a button maps to an action, or to a part of a setting";
   if (item.kind === "button" && part === CHOOSE && !choosable(to)) return `a button chooses only a staged or immediate ${CHOOSE_KINDS.join(", ")} setting`;
   if (item.kind === "button" && part === ORDER && !orderable(to)) return "a button sets the order only of a staged or immediate list setting";
@@ -179,6 +186,15 @@ test("the check itself: a button holds a list only by setting its order", () => 
   assert.ok(!holds(button("accounts.claude-order#order"), "accounts.claude-order"));
   assert.ok(targetProblem(button("accounts.pool-keeper#order"), "accounts.pool-keeper#order"));
   assert.ok(targetProblem({ kind: "control", text: "x", to: "accounts.pool-order#order" }, "accounts.pool-order#order"));
+});
+
+test("the check itself: a control feeds a button only as its input, and only when it saves by the action", () => {
+  const control = (text: string): Item => ({ kind: "control", text, to: "outreach.unlink#input" });
+  assert.equal(targetProblem(control("Type UNLINK — saves: action; kept: host; x.tsx:1"), "outreach.unlink#input"), null);
+  assert.ok(targetProblem(control("Type UNLINK — saves: footer; kept: host; x.tsx:1"), "outreach.unlink#input"));
+  assert.ok(targetProblem(control("Type UNLINK — saves: action; kept: host; x.tsx:1"), "outreach.sender#input"), "a setting's part is no input");
+  assert.ok(targetProblem(control("Type UNLINK — saves: action; kept: host; x.tsx:1"), "outreach.unlink#other"));
+  assert.ok(!holds(control("x — saves: action; kept: host"), "outreach.unlink"));
 });
 
 test("the check itself: a scope that says it is kept is a setting, unless reviewed", () => {

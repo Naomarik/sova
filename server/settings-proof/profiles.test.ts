@@ -4,4 +4,7 @@
 // chosen through Make Default's own route, then new chats started and read, compared exactly with the promise.
 import "../testing/scratch-agent-dir";
 
+// An automation's session is sent its first message: no model request leaves this process (it fails after its send).
+globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+
 await (await import("./screen-proof.test.helper")).proveScreen("profiles");

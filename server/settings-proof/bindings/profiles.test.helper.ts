@@ -7,7 +7,13 @@
  * - new-chats × default-start.ts: a new chat with no profile named (POST /api/sessions {cwd}) starts on the default:
  *   its model, effort and modes;
  * - new-chats × modes/engine.ts and × chat-manager.ts: a chat nothing names a profile or modes for (a link member
- *   session, which never starts on the default) opens in mode.json's modes and on defaults.json's model and effort.
+ *   session, which never starts on the default) opens in mode.json's modes and on defaults.json's model and effort;
+ * - new-chats × automation-session.ts: an automation's session that names no modes, started as the schedule keeper
+ *   starts it (createAutomationSession), while a new user's starting modes are in force: mode.json's saved modes, never
+ *   the new user's (written only for that start, so no other place sees them);
+ * - merge-queue × merge-queue/models.ts: with no model picked for the project, the merge thread opens on defaults.json's
+ *   model and effort (startingModel at its own start: thread.ts), and the reviewer says it ran on them (reviewerModel);
+ * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -74,13 +80,61 @@ async function newChat(env: ProofEnv, body: Record<string, unknown> = {}): Promi
 }
 /** A chat made before a save and kept open, as a page keeps the chat it shows (a client attached), so it is the same chat after. */
 async function heldChat(env: ProofEnv, body: Record<string, unknown> = {}): Promise<string> {
-  const path = await newChat(env, body);
+  return hold(await newChat(env, body));
+}
+/** Keep the chat at `path` open, as a page showing it does. */
+async function hold(path: string): Promise<string> {
   const { acquireChat } = await import("../../chat-manager");
   (await acquireChat(path)).attach({ send: () => {} } as never);
   return path;
 }
 /** A chat nothing names a profile or modes for: a link member session (the Overseer's link create), never started on the default. */
 const unnamedChat = (env: ProofEnv) => newChat(env, { link: true });
+
+/** An automation that names no model, effort or modes, as its file would (shared/automations.ts). */
+const AUTOMATION = {
+  id: "proof-nightly", label: "Proof nightly", when: "every 6h", triggers: [], playbook: "nightly", session: "long-running", settings: {},
+  permissions: { remove: [], grant: [], oneAtATime: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false },
+} as const;
+/**
+ * An automation's session, as the schedule keeper starts one (schedule-routes.ts createForAutomation), while a new
+ * user's starting modes are in force (mode-first.json, there only for this start). Its first message is sent (the
+ * test file keeps every model request in the process).
+ */
+async function automationChat(env: ProofEnv): Promise<string> {
+  const first = join(env.agentDir, "mode-first.json");
+  writeFileSync(first, JSON.stringify({ version: 1, newUser: true, mode: "delegate", minorModes: ["align", "vis"] }));
+  try {
+    const { createAutomationSession } = await import("../../automation-session");
+    const r = await createAutomationSession(env.request, cwdOf(env), AUTOMATION as never, "Go.", "Proof nightly (automation)");
+    if (!r.ok) throw new Error(`the automation's session: ${r.error}`);
+    return r.path;
+  } finally {
+    rmSync(first, { force: true });
+  }
+}
+const modesOf = async (path: string) => (({ mode, minorModes }) => ({ mode, minorModes }))(await chatState(path));
+
+/**
+ * The merge queue's chats with no model picked for the project: the merge thread as thread.ts starts it (createChat with
+ * startingModel's opening), what it opens on, and what the reviewer says it ran on (reviewerModel, no kit model).
+ */
+async function queueChats(env: ProofEnv): Promise<{ path: string; review: unknown }> {
+  const [{ createChat, THREAD_PROFILE }, { startingModel }, { reviewerModel }] = await Promise.all([import("../../merge-queue/thread"), import("../../merge-queue/models"), import("../../merge-queue/reviewer")]);
+  const made = await createChat(env.request, cwdOf(env), THREAD_PROFILE, "", "Merge thread · proof", await startingModel(cwdOf(env), "thread"));
+  if (!made.ok) throw new Error(`the merge thread: ${made.error}`);
+  return { path: made.path, review: (await reviewerModel(cwdOf(env), undefined)).ran };
+}
+const queueOutcome = async (q: { path: string; review: unknown }) => (({ model, thinking }) => ({ thread: { model, thinking }, review: q.review }))(await chatState(q.path));
+
+/** Picking no profile in the chat at `path` (the page sends OFF_KEY): the profile it is then on, and its model and effort. */
+async function pickedNone(env: ProofEnv, path: string): Promise<unknown> {
+  const { OFF_KEY } = await import("../../../shared/profiles");
+  const res = await env.request(`/api/sessions/profile-switch?path=${encodeURIComponent(path)}`, json("POST", { profile: OFF_KEY }));
+  if (!res.ok) return { refused: ((await res.json()) as { error?: string }).error };
+  const { profile, model, thinking } = await startedOn(path);
+  return { profile, model, thinking };
+}
 
 const onDefault = (v: Id | null) => (v ? { ...PROFILES[v], minorModes: [...PROFILES[v].minorModes].sort() } : NONE);
 
@@ -120,13 +174,33 @@ export const PROFILES_BINDINGS = {
           expect: (v: Id | null) => ({ model: onDefault(v).model, thinking: onDefault(v).thinking }),
           opened: { take: (env) => heldChat(env, { link: true }), observe: async (h) => (({ model, thinking }) => ({ model, thinking }))(await chatState(h as string)) },
         },
-        { pending: "an automation's session nobody sits at: the saved modes", by: "server/automation-session.ts" },
+        {
+          seam: "server/automation-session.ts createAutomationSession (mode.json's saved modes, a new user's in force) → the modes an automation's session that names none runs in",
+          observe: async (env) => modesOf(await automationChat(env)),
+          expect: (v: Id | null) => ({ mode: onDefault(v).mode, minorModes: onDefault(v).minorModes }),
+          opened: { take: async (env) => hold(await automationChat(env)), observe: async (h) => modesOf(h as string) },
+        },
       ],
       "gathering-sessions": { pending: "the model a gathering session with none of its own opens on, and its photos' check" },
-      "merge-queue": { pending: "the review's and merge thread's fallback model" },
+      "merge-queue": {
+        seam: "server/merge-queue/models.ts startingModel and reviewerModel (no pick: defaults.json, written to match) → the model the merge thread opens on and the reviewer says it ran on",
+        observe: async (env) => queueOutcome(await queueChats(env)),
+        expect: (v: Id | null) => ({ thread: { model: onDefault(v).model, thinking: onDefault(v).thinking }, review: v ? { model: PROFILES[v].model, thinking: PROFILES[v].thinking } : {} }),
+        // A merge thread started before the save keeps what it opened on (and its reviewer what it ran on).
+        opened: { take: async (env) => (async (q) => (await hold(q.path), q))(await queueChats(env)), observe: async (h) => queueOutcome(h as { path: string; review: unknown }) },
+      },
       "open-chats": [
         { pending: "the alignment overrides of a chat with no helper pick (subagent-profiles-default.json)", by: "server/align-settings.ts" },
-        { pending: "picking no profile picks the default", by: "server/profile-switch.ts" },
+        {
+          seam: "server/profile-switch.ts switchTargetOf (POST /api/sessions/profile-switch with no profile) → the profile a chat on none is then on, its model and effort",
+          observe: async (env) => pickedNone(env, await newChat(env, { ownProfile: true })),
+          // No default: the chat stays on none, on pi's own model.
+          expect: (v: Id | null) => (v ? { profile: `user:${v}`, model: PROFILES[v].model, thinking: PROFILES[v].thinking } : { profile: null, model: NONE.model, thinking: NONE.thinking }),
+          // Between turns a chat open before the save should switch to the default as it is now; one made while no default
+          // was chosen, following the default's helpers alone, counts as already on it (chat-manager.ts
+          // switchChangesNothing compares ids) and keeps its model: asked.
+          opened: { pending: "a chat open since no default was chosen keeps its model when it picks no profile: asked whether that is the switch's own-profile rule" },
+        },
       ],
       "project-sessions": { pending: "a project's coding session and a playbook run's chat" },
       overseer: { pending: "a project's coding session the Overseer starts, and the default's name in its report" },

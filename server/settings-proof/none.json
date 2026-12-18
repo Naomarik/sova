@@ -41,6 +41,8 @@
     "mesh.sync-themes × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
     "mesh.sync-extensions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
     "mesh.sync-logins × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
-    "mesh.subscriptions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through"
+    "mesh.subscriptions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
+    "mesh.sync-logins × accounts: Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask",
+    "mesh.subscriptions × accounts: Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask"
   ]
 }

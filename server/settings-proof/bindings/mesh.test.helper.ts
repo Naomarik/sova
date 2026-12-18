@@ -23,6 +23,14 @@ const saveSync = (category: string) => (v: boolean, env: ProofEnv) => env.reques
 /** Every exchange is b's, new each time, answered by this host's one sync runtime, made when the mesh started. */
 const ASKED_AFRESH = "a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through";
 const both = (v: boolean) => ({ sent: v, taken: v });
+/** Settings → Accounts' ChatGPT row, as the page asks for it: whether a sign-out here reaches the computers sharing
+    sign-ins, and whether this host keeps its sign-in to itself (API keys only). */
+async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keysOnly: boolean }> {
+  const res = await env.request("/api/settings/accounts/openai");
+  if (!res.ok) throw new Error(`the ChatGPT row answered ${res.status}`);
+  const row = (await res.json()) as { meshSharesLogins: boolean; apiKeysOnly: boolean };
+  return { sharesSignIns: row.meshSharesLogins, keysOnly: row.apiKeysOnly };
+}
 
 /** This host's id: the name with none saved. */
 let hostId = "";
@@ -97,7 +105,12 @@ export const MESH_BINDINGS = {
         expect: (v: boolean) => ({ keys: both(v), subscriptions: both(v) }),
         opened: { none: ASKED_AFRESH },
       },
-      accounts: { pending: "whether a key or sign-in saved here is shared with the computers that get logins (server/openai-login.ts): next", by: "server/openai-login.ts" },
+      accounts: {
+        seam: "server/openai-login.ts OpenAiLoginService.info over defaultMeshSharesLogins (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row): whether signing out here reaches the computers that share sign-ins",
+        observe: chatGptRow,
+        expect: (v: boolean) => ({ sharesSignIns: v, keysOnly: false }),
+        opened: { none: "Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask" },
+      },
     },
   },
   "mesh.subscriptions": {
@@ -114,7 +127,12 @@ export const MESH_BINDINGS = {
         },
         { pending: "a keys-only host never borrows or keeps a pooled Claude login (server/claude-pool/index.ts): next", by: "server/claude-pool/index.ts" },
       ],
-      accounts: { pending: "a keys-only host keeps its ChatGPT sign-in to itself (server/openai-login.ts): next", by: "server/openai-login.ts" },
+      accounts: {
+        seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row): a keys-only host's sign-in kept to itself",
+        observe: chatGptRow,
+        expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys" }),
+        opened: { none: "Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask" },
+      },
     },
   },
 } satisfies Record<string, SettingBinding>;

@@ -143,8 +143,6 @@
     "public-links.download × public-links × server/share/tunnel/download.ts",
     "public-links.resync × mesh × server/mesh/build-id.ts",
     "public-links.verify#cancel",
-    "mesh.sync-logins × accounts × server/openai-login.ts",
-    "mesh.subscriptions × mesh × server/claude-pool/index.ts",
-    "mesh.subscriptions × accounts × server/openai-login.ts"
+    "mesh.subscriptions × mesh × server/claude-pool/index.ts"
   ]
 }

@@ -171,11 +171,5 @@ export const SERVER_BINDINGS: Table = {
   "voice.cancel-setup": pending("a button: its effect and refusal"),
   "voice.repair": pending("a button: its effect and refusal"),
   "voice.uninstall": pending("a button: effect, refusal and confirmation"),
-  "voice.test-mic": pending("a button: its effect and refusal"),
   "voice.download-model": pending("a button: its effect and refusal"),
-  "voice.delete-model": pending("a button: effect, refusal and confirmation"),
-  "voice.calibrate": pending("a button: its effect and refusal"),
-  "voice.find-best": pending("a button: its effect and refusal"),
-  "voice.delete-clips": pending("a button: effect, refusal and confirmation"),
-  "voice.forget-device": pending("a button: effect, refusal and confirmation"),
 };

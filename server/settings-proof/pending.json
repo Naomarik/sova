@@ -144,13 +144,7 @@
     "voice.cancel-setup",
     "voice.repair",
     "voice.uninstall",
-    "voice.test-mic",
     "voice.download-model",
-    "voice.delete-model",
-    "voice.calibrate",
-    "voice.find-best",
-    "voice.delete-clips",
-    "voice.forget-device",
     "extensions.installed × open-chats",
     "extensions.installed × overseer",
     "extensions.installed × mesh",
@@ -174,6 +168,10 @@
     "keyboard.sets × page × opened",
     "keyboard.set × page × opened",
     "voice.model × voice × server/voice/install.ts",
-    "voice.device-settings × voice × opened"
+    "voice.device-settings × voice × opened",
+    "voice.delete-model × confirm",
+    "voice.forget-device × confirm",
+    "voice.delete-clips × confirm",
+    "voice.find-best#stop"
   ]
 }

@@ -4,6 +4,7 @@ import { NUMBER_NAME_RULE, SENDER_LABEL_RULE, SOCKET_RULE } from "../../shared/o
 import { problemOf } from "../../shared/form-rules";
 import { Choice, Radio, TextField, Toggle } from "./form";
 import {
+  BLOCKED_RECONNECT_QUESTION,
   acceptOutreachInfo,
   entryChoice,
   entryPicked,
@@ -351,8 +352,8 @@ export function OutreachSettingsSection() {
             <Show when={confirmBlocked()}>
               <Banner
                 tone="warn"
-                title="WhatsApp blocked this account."
-                body="Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too."
+                title={BLOCKED_RECONNECT_QUESTION.title}
+                body={BLOCKED_RECONNECT_QUESTION.body}
                 action={
                   <span class="outreach-actions">
                     <button type="button" class="button button-sm button-destructive" disabled={busy() !== null} onClick={() => void control("reconnect", () => reconnectSender(selected() ?? undefined), "Reconnecting the sender.")}>

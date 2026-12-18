@@ -77,7 +77,6 @@
     "voice.device-settings × voice × opened",
     "voice.find-best#stop",
     "outreach.reconnect × confirm",
-    "outreach.unlink × confirm",
     "mcp-servers.remove-server × confirm",
     "mcp-servers.remove-server × open-chats",
     "mcp-servers.approve × confirm",

@@ -62,6 +62,19 @@ export const numberWords = (n: { label?: string; me?: string }): string => [n.la
 /** The phone number a pairing code is for: digits only, country code first. */
 export const PHONE_DIGITS = /^\d{7,15}$/;
 
+/** Unlink This Number asks first (src/components/SenderLink.tsx's banner), then wants this word typed before Unlink Number. */
+export const UNLINK_QUESTION = {
+  title: "Unlinking logs this device out of WhatsApp and deletes its keys on this host.",
+  body: "Sending from this number stops until you link a phone again; the chats on the phone stay.",
+} as const;
+export const UNLINK_WORD = "UNLINK";
+
+/** Reconnect Now on a sender WhatsApp blocked asks first (src/components/OutreachSettings.tsx's banner), above Reconnect Anyway. */
+export const BLOCKED_RECONNECT_QUESTION = {
+  title: "WhatsApp blocked this account.",
+  body: "Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
+} as const;
+
 /** The senders this host can use (§app.outreach/sender-list). */
 export const getSenders = () => call<SenderList>("/api/outreach/senders", { cache: "no-store" }).then((l) => l.senders);
 

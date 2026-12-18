@@ -85,7 +85,7 @@ export const OUTREACH = screen("outreach", {
     id: "outreach.unlink",
     label: "Unlink Number",
     words: ["Unlink This Number", "UNLINK", "logs this device out of WhatsApp"],
-    confirm: "Unlinking logs this device out of WhatsApp and deletes its keys on this host.",
+    confirm: "Unlinking logs this device out of WhatsApp and deletes its keys on this host. Sending from this number stops until you link a phone again; the chats on the phone stay.",
     effects: [{ context: "outreach", when: "at-once", note: "the sender logs out and deletes its keys: nothing is sent until linked again", by: ["server/outreach/link.ts"] }],
   }),
 });

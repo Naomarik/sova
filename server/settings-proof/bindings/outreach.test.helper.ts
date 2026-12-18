@@ -449,7 +449,7 @@ const PAUSE_SENDER: ActionBinding = {
 
 const RECONNECT: ActionBinding = {
   press: (env) => post(env, "reconnect"),
-  confirm: { pending: "Reconnect Anyway's warning, asked only while WhatsApp has blocked the account, is built in src/components/OutreachSettings.tsx: no src/lib step builds it" },
+  confirm: { pending: "asked only while WhatsApp has blocked the account (src/lib/outreach.ts senderActions' reconnect \"blocked\"; its words BLOCKED_RECONNECT_QUESTION): this place stands a sender replaced (440), where Reconnect Now asks nothing, and a blocked sender (403) also pauses sending, so a declined press can't be told from the block at a send" },
   parts: { anyway: { by: "press", route: "POST /api/outreach/sender/reconnect", note: "Reconnect Anyway, past the blocked warning, sends Reconnect Now's own route" } },
   refusals: [{ what: "Reconnect Now on a sender that is connected (office's)", send: (env) => post(env, "reconnect", { sender: "local:office" }), error: "Already connected." }],
   places: {
@@ -488,7 +488,16 @@ const START_SENDER: ActionBinding = {
 
 const UNLINK: ActionBinding = {
   press: (env) => post(env, "unlink", { confirm: "UNLINK" }),
-  confirm: { pending: "its question (type UNLINK) is asked in src/components/SenderLink.tsx: no src/lib step builds it; the route's own confirm word is proven as a refusal" },
+  // The screen's step: Unlink This Number shows src/lib/outreach.ts's question with a field for its word; Unlink Number,
+  // enabled once the word is typed, sends it (the route refuses a press without it: the refusal below).
+  confirm: {
+    seam: "src/lib/outreach.ts UNLINK_QUESTION and UNLINK_WORD (src/components/SenderLink.tsx's banner) → POST /api/outreach/sender/unlink { confirm: UNLINK } on Unlink Number",
+    step: async (answer, env) => {
+      const { UNLINK_QUESTION, UNLINK_WORD } = await import("../../../src/lib/outreach");
+      if (answer) await ok(await post(env, "unlink", { confirm: UNLINK_WORD }), "unlinking");
+      return { asked: `${UNLINK_QUESTION.title} ${UNLINK_QUESTION.body}`, sent: answer };
+    },
+  },
   refusals: [{ what: "an unlink without its confirm word", send: (env) => post(env, "unlink", {}), error: /Body must be \{ confirm: \\"UNLINK\\", sender\? \}/ }],
   places: {
     outreach: {

@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import type { OutreachInfo, SenderLinkView } from "../../shared/outreach";
 import { encodeQr } from "../lib/qr";
-import { cancelLink, getLink, PHONE_DIGITS, startLink, unlinkSender } from "../lib/outreach";
+import { cancelLink, getLink, PHONE_DIGITS, startLink, UNLINK_QUESTION, UNLINK_WORD, unlinkSender } from "../lib/outreach";
 import { announce } from "../lib/ui-state";
 import { Banner } from "./ui";
 import { TextField } from "./form";
@@ -253,16 +253,16 @@ export function SenderLink(props: { sender?: string; link: boolean; unlink: bool
         >
           <Banner
             tone="warn"
-            title="Unlinking logs this device out of WhatsApp and deletes its keys on this host."
+            title={UNLINK_QUESTION.title}
             body={
               <span class="stack stack-2">
-                <span>Sending from this number stops until you link a phone again; the chats on the phone stay.</span>
-                <TextField id="sender-unlink-confirm" label="Type UNLINK to confirm" inputClass="input-mono" autocomplete="off" value={typed()} onInput={setTyped} />
+                <span>{UNLINK_QUESTION.body}</span>
+                <TextField id="sender-unlink-confirm" label={`Type ${UNLINK_WORD} to confirm`} inputClass="input-mono" autocomplete="off" value={typed()} onInput={setTyped} />
               </span>
             }
             action={
               <span class="outreach-actions">
-                <button type="button" class="button button-sm button-destructive" disabled={busy() || typed() !== "UNLINK"} onClick={() => void unlink()}>
+                <button type="button" class="button button-sm button-destructive" disabled={busy() || typed() !== UNLINK_WORD} onClick={() => void unlink()}>
                   {busy() ? "Unlinking…" : "Unlink Number"}
                 </button>
                 <button type="button" class="button button-sm button-ghost" onClick={() => (setConfirming(false), setTyped(""))}>

@@ -316,12 +316,14 @@ export function latestLanded<R extends Pick<BoardRow, "session" | "branches">>(g
  * Where a session belongs, the row's third line: its project ("Sova"), with an organization before it
  * ("Acme · Website"), and who started it when it isn't you ("Sova · started by the overseer", "Sova · overseer" for
  * the overseer's own conversation, "Sova · Project verbs playbook run"); an org session no project claims, its org
- * alone; else "No project · ~/folder". `folder` makes a path readable (home as ~).
+ * alone; else "No project · ~/folder", or the folder alone on a row that shows an extension's labels (`labels`), whose
+ * own project would read beside Sova's "No project" as a contradiction. `folder` says where the session runs as the
+ * head does (home as ~, a remote one as target:folder).
  */
-export function whereLine(s: Pick<SessionSummary, "project" | "org" | "folderOrg" | "cwd">, folder: (path: string) => string): string {
+export function whereLine<S extends Pick<SessionSummary, "project" | "org" | "folderOrg" | "cwd">>(s: S, folder: (s: S) => string, labels = false): string {
   const org = s.org ?? s.folderOrg;
   const project = s.project?.projectName ?? org?.projectName;
-  if (!project && !org) return `No project · ${folder(s.cwd)}`;
+  if (!project && !org) return labels ? folder(s) : `No project · ${folder(s)}`;
   const name = org && project ? `${org.orgName} · ${project}` : (project ?? org!.orgName);
   const p = s.project;
   if (p?.kind === "overseer" || (!p && s.org?.kind === "overseer")) return `${name} · overseer`;

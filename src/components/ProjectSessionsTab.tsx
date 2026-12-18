@@ -485,7 +485,7 @@ export function SessionsTab(props: {
         }
         activityTitle={quiet() ? QUIET_TITLE : undefined}
         activity={<SessionActivity rate={null} quiet={quiet()} landed={landed()} lastActive={v().facts.lastActive} createdAt={row().createdAt} now={now()} />}
-        branches={<BranchLines state={list} id={row().sessionId} branches={v().branches} now={now()} />}
+        branches={<BranchLines state={list} id={row().sessionId} branches={v().branches} now={now()} quietEmpty={labels().length > 0} />}
         actions={
           <>
             {landing.Button()}

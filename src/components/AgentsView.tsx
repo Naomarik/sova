@@ -29,7 +29,8 @@ import {
   worktreePathsKey,
 } from "../lib/agents-board";
 import { landedFoldWords } from "../lib/project-sessions";
-import { relativeTime, tildePath } from "../lib/format";
+import { relativeTime } from "../lib/format";
+import { cwdLabel } from "../lib/remote-session";
 import { browserZone, costsHref, type CostsQuery, DEFAULT_COSTS_QUERY } from "../lib/cost-history";
 import { agentsHref, teamKey } from "../lib/insights";
 import { activeHostFilter, chooseHostFilter, hostFilterLabel, hostFilterShown, hostOf, SELF_FILTER, selfLabel } from "../lib/mesh";
@@ -328,8 +329,8 @@ export function AgentsView(props: {
     },
   };
 
-  /** Where a session belongs, its row's third line. */
-  const where = (s: SessionSummary) => whereLine(s, (p) => tildePath(p, home()));
+  /** Where a session belongs, its row's third line; the row says whether it shows an extension's labels. */
+  const where = (s: SessionSummary) => (labels: boolean) => whereLine(s, (x) => cwdLabel(x, home()), labels);
 
   /** The host the host filter narrows the board (and the session list) to, by name; null for All. */
   const narrowedTo = createMemo(() => {

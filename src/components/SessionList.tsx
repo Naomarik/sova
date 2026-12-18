@@ -260,7 +260,8 @@ export function SessionActivity(props: { rate: RateCell | null; quiet: boolean; 
 
 /**
  * A row's branches in words: each branch's landing state over its name, up to 3, then "+N more" / "Show fewer"; "No
- * branch" when it has none. Where the chat that tracks a branch is known (`path`, and `tracked` says it holds that
+ * branch" when it has none, or nothing on a row that shows an extension's labels (`quietEmpty`), whose own branch
+ * would read beside Sova's "No branch" as a contradiction. Where the chat that tracks a branch is known (`path`, and `tracked` says it holds that
  * branch), a ready branch's name is the button that opens its summary (BranchPopover).
  */
 export function BranchLines(props: {
@@ -275,6 +276,8 @@ export function BranchLines(props: {
   tracked?: (branch: string) => boolean;
   /** Something in a summary card changed the queue (Land, Remove from Queue). */
   onChanged?: () => void;
+  /** No branch is said by an empty cell: the row shows an extension's labels. */
+  quietEmpty?: boolean;
 }) {
   const st = () => props.state;
   const open = () => st().branchesOpen(props.id);
@@ -320,7 +323,7 @@ export function BranchLines(props: {
     );
   };
   return (
-    <Show when={props.branches.length} fallback={<span class="psess-nobranch">No branch</span>}>
+    <Show when={props.branches.length} fallback={props.quietEmpty ? null : <span class="psess-nobranch">No branch</span>}>
       {/* Keyed by its branch: every refresh of the list makes each line a new object, and a line rebuilt for that
           would take its open summary with it. */}
       <ForKey each={column().lines} by={(l) => l.b.branch}>

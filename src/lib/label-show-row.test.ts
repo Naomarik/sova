@@ -20,6 +20,7 @@ const { HeadLabels, RowLabels, sameLabelItems } = await importSsr(new URL("../co
 const mesh = await import("./mesh");
 const { LabelShowContext, NO_LABEL_SHOW } = await import("./label-show-page");
 const { PLACE_WORDS } = await import("./extensions-settings");
+const { whereLine } = await import("./agents-board");
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type LabelItem = import("./label-show").LabelItem;
 type LabelShow = import("./label-show-page").LabelShow;
@@ -139,8 +140,9 @@ test("the extension page's switch reads Hide Labels on Sessions, Show Labels on 
 
 // ---- another list of session rows: the Agents board's (and a project's Sessions tab, the same row) ----------------
 
-const boardRow = (s: SessionSummary) => ({ session: s, agent: null, state: "idle", reason: null, word: "Idle", live: false, working: 0, total: 0, teams: [], lastActive: NOW, branches: [] });
-const drawBoard = (s: SessionSummary, show?: LabelShow): string =>
+type BranchState = import("./project-sessions").BranchState;
+const boardRow = (s: SessionSummary, branches: BranchState[]) => ({ session: s, agent: null, state: "idle", reason: null, word: "Idle", live: false, working: 0, total: 0, teams: [], lastActive: NOW, branches });
+const drawBoard = (s: SessionSummary, show?: LabelShow, branches: BranchState[] = []): string =>
   clean(
     renderToString(() => {
       const ctx = {
@@ -158,7 +160,7 @@ const drawBoard = (s: SessionSummary, show?: LabelShow): string =>
         onRefresh() {},
         onArchiveChanged() {},
       };
-      const row = () => solid.createComponent(SessionBoardRow as never, { row: boardRow(s), ctx, group: "idle", whereLine: "sova" } as never);
+      const row = () => solid.createComponent(SessionBoardRow as never, { row: boardRow(s, branches), ctx, group: "idle", whereLine: (labels: boolean) => whereLine(s, (x) => x.cwd, labels) } as never);
       return (show ? solid.createComponent(LabelShowContext.Provider, { value: show, get children() { return row() as never; } }) : row()) as never;
     }),
   );
@@ -172,6 +174,21 @@ test("the Agents board's row: the same line under its where line, the labels in 
   assert.match(labelled, /class="psess-title psess-link"[^>]*title="Fix the build\nProject web-shop · Branch fix-rounding · From Boxes"/);
   const peer = drawBoard(session({ id: "s-p", path: "/peer/sessions/labelled.jsonl" }), showing([PROJECT]));
   assert.match(peer, /<div class="list-line shown-labels shown-labels-row" title="Project web-shop · From Boxes">/, "another host's row too");
+});
+
+test("a board row says \"No project\" and \"No branch\" exactly when it shows no labels line and has no project or branch", () => {
+  const SOVA = { projectId: "p", projectName: "Sova", kind: "folder" as const };
+  const BR: BranchState = { branch: "feat/hero", stage: "other", word: "In progress", tone: "muted" };
+  for (const labels of [[], [PROJECT, BRANCH]])
+    for (const project of [undefined, SOVA])
+      for (const branches of [[], [BR]]) {
+        const html = drawBoard(session({ cwd: "/work/web-shop", ...(project ? { project } : {}) }), showing(labels), branches);
+        const what = JSON.stringify({ labels: labels.length, project: !!project, branches: branches.length });
+        const where = html.match(/class="[^"]*board-where[^"]*"[^>]*>([^<]*)</)?.[1];
+        assert.equal(where, project ? "Sova" : labels.length ? "/work/web-shop" : "No project · /work/web-shop", `the where line keeps its folder: ${what}`);
+        assert.equal(html.includes("No branch"), !labels.length && !branches.length, `No branch: ${what}`);
+        assert.equal(html.includes("shown-labels-row"), labels.length > 0, what);
+      }
 });
 
 // ---- the rule: one component draws each line, and only through it are the values drawn --------------------------

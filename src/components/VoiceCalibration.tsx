@@ -5,7 +5,7 @@ import { relativeTime, shortDate } from "../lib/format";
 import { announce } from "../lib/ui-state";
 import { captureSupported, startCapture, type Recorder } from "../lib/voice/capture";
 import { voiceDeviceId, voiceDeviceInfo } from "../lib/voice/device";
-import { BACKEND_LABEL, clock, etaSentence, micErrorSentence, modelName, percentWer, perClip, roughTime, settingsWords, unsupportedReason, wordDiff } from "../lib/voice/format";
+import { BACKEND_LABEL, clock, deleteClipsQuestion, etaSentence, forgetDeviceQuestion, micErrorSentence, modelName, percentWer, perClip, roughTime, settingsWords, unsupportedReason, wordDiff } from "../lib/voice/format";
 import { adoptVoice } from "../lib/voice/status";
 import { SPEECH_RMS } from "../lib/voice/wav";
 import { Banner, Chip, Icon } from "./ui";
@@ -574,8 +574,8 @@ export function VoiceCalibration(props: { st: VoiceStatus; busy: boolean; act: A
           return x.kind === "clips" ? (
             <Banner
               tone="warn"
-              title="Delete this device's clips?"
-              body={`Its ${clips()} recorded ${clips() === 1 ? "sentence" : "sentences"} and their results go. Its saved settings stay.`}
+              title={deleteClipsQuestion(clips()).title}
+              body={deleteClipsQuestion(clips()).body}
               action={
                 <span class="cluster">
                   <button type="button" class="button button-sm button-ghost" onClick={() => setConfirm(null)}>
@@ -594,8 +594,8 @@ export function VoiceCalibration(props: { st: VoiceStatus; busy: boolean; act: A
           ) : (
             <Banner
               tone="warn"
-              title={`Forget ${x.label}?`}
-              body="Its settings and calibration clips go. It dictates with the defaults until it's calibrated again."
+              title={forgetDeviceQuestion(x.label).title}
+              body={forgetDeviceQuestion(x.label).body}
               action={
                 <span class="cluster">
                   <button type="button" class="button button-sm button-ghost" onClick={() => setConfirm(null)}>

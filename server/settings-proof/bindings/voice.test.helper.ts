@@ -291,7 +291,24 @@ async function switchTo(id: string, env: Env): Promise<string> {
   return "switches to it";
 }
 const errorOf = async (res: Response): Promise<string> => (res.ok ? "accepted" : ((await res.json()) as { error: string }).error);
-const QUESTION_IN_COMPONENT = (where: string): { pending: string } => ({ pending: `its question is built in ${where}: move it into src/lib to prove it` });
+/**
+ * A banner's question as the screen shows it (src/lib/voice/format.ts: its title, then its body), for what GET /api/voice
+ * says now; accepted, the press is sent.
+ */
+function askFirst(seam: string, question: (s: VoiceStatus) => Promise<{ title: string; body: string }>, press: (env: ProofEnv) => Promise<Response>): ActionBinding["confirm"] {
+  return {
+    seam,
+    step: async (answer, env) => {
+      const q = await question((await (await env.request(`/api/voice?device=${DEVICE.id}`)).json()) as VoiceStatus);
+      if (answer) {
+        const res = await press(env);
+        if (!res.ok) throw new Error(`the press after the question: ${res.status} ${await res.text()}`);
+      }
+      return { asked: `${q.title} ${q.body}`, sent: answer };
+    },
+  };
+}
+const format = () => import("../../../src/lib/voice/format");
 
 const DELETE_MODEL: ActionBinding = {
   prepare: async () => void (await voiceHost()),
@@ -310,7 +327,11 @@ const DELETE_MODEL: ActionBinding = {
       after: notDownloaded(ANOTHER_MODEL),
     },
   },
-  confirm: QUESTION_IN_COMPONENT("src/components/VoiceModels.tsx"),
+  confirm: askFirst(
+    "src/lib/voice/format.ts deleteModelQuestion (src/components/VoiceModels.tsx's banner, for the model's row) → DELETE /api/voice/models/:id on Delete",
+    async (st) => (await format()).deleteModelQuestion(st.models.find((m) => m.id === ANOTHER_MODEL)!),
+    (env) => env.request(`/api/voice/models/${ANOTHER_MODEL}`, { method: "DELETE" }),
+  ),
 };
 
 const deviceQuery = `device=${DEVICE.id}&label=${encodeURIComponent(DEVICE.label)}`;
@@ -351,7 +372,15 @@ const FORGET_DEVICE: ActionBinding = {
       after: FIELDS.default,
     },
   },
-  confirm: QUESTION_IN_COMPONENT("src/components/VoiceCalibration.tsx"),
+  confirm: askFirst(
+    "src/lib/voice/format.ts forgetDeviceQuestion (src/components/VoiceCalibration.tsx's banner, for the device's row: its label, \" (app)\" for the app) → DELETE /api/voice/devices/:id on Forget",
+    async (st) => {
+      const d = st.devices.find((x) => x.id === DEVICE.id);
+      if (!d) throw new Error("the device isn't listed");
+      return (await format()).forgetDeviceQuestion(d.label + (d.app ? " (app)" : ""));
+    },
+    (env) => env.request(`/api/voice/devices/${DEVICE.id}`, { method: "DELETE" }),
+  ),
 };
 
 const DELETE_CLIPS: ActionBinding = {
@@ -370,7 +399,11 @@ const DELETE_CLIPS: ActionBinding = {
       after: "Calibration needs at least 4 clips; this device has 0.",
     },
   },
-  confirm: QUESTION_IN_COMPONENT("src/components/VoiceCalibration.tsx"),
+  confirm: askFirst(
+    "src/lib/voice/format.ts deleteClipsQuestion (src/components/VoiceCalibration.tsx's banner, with the device's clips counted) → DELETE /api/voice/calibration/clips on Delete Clips",
+    async (st) => (await format()).deleteClipsQuestion(st.calibration?.clips.length ?? 0),
+    (env) => env.request(`/api/voice/calibration/clips?${deviceQuery}`, { method: "DELETE" }),
+  ),
 };
 
 /** Record Sentence's upload of the fourth sentence, the one a calibration still needs. */

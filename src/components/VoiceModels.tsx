@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import type { VoiceModelState, VoiceStatus } from "../../shared/protocol";
 import { cancelVoiceModelDownload, deleteVoiceModel, downloadVoiceModel, useVoiceModel } from "../lib/api";
 import { announce } from "../lib/ui-state";
-import { diskSize, ENGINE_LABEL, languagesWord, modelName } from "../lib/voice/format";
+import { deleteModelQuestion, diskSize, ENGINE_LABEL, languagesWord, modelName } from "../lib/voice/format";
 import { Banner, Chip, Icon } from "./ui";
 
 type Act = (fn: () => Promise<VoiceStatus | { freed: number }>, said?: string) => Promise<void>;
@@ -209,8 +209,8 @@ export function VoiceModels(props: { st: VoiceStatus; busy: boolean; act: Act })
         {(m) => (
           <Banner
             tone="warn"
-            title={`Delete ${modelName(m())}?`}
-            body={`Its ${diskSize(m().bytes)} file goes away. Its calibration results stay, in case you download it again.`}
+            title={deleteModelQuestion(m()).title}
+            body={deleteModelQuestion(m()).body}
             action={
               <span class="cluster">
                 <button type="button" class="button button-sm button-ghost" onClick={() => setConfirmDelete(null)}>

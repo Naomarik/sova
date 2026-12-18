@@ -157,7 +157,8 @@ export function isExcluded(settings: Pick<DecisionSettings, "exclusions">, cwd: 
   });
 }
 
-export type DecisionFeature = "attention" | "tags" | "messageLabels";
+/** The features that send a session's text out. Not `tags`: automatic tags are retired, and a stored value gates nothing. */
+export type DecisionFeature = "attention" | "messageLabels";
 
 /**
  * A terminal session, for `neverSendTui`: open in a TUI right now, OR started outside Sova

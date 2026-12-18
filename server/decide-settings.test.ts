@@ -85,7 +85,7 @@ describe("the send gate", () => {
     assert.equal(terminalSession({ live: null, origin: "web" }), false);
   });
   test("feature off, excluded, TUI — each refuses with its reason", () => {
-    assert.deepEqual(maySend(s, "tags", { cwd: "/w", terminal: false }), { ok: false, reason: "feature-off" });
+    assert.deepEqual(maySend({ ...s, features: { ...s.features, messageLabels: false } }, "messageLabels", { cwd: "/w", terminal: false }), { ok: false, reason: "feature-off" });
     assert.deepEqual(maySend(s, "attention", { cwd: "/work/secret/x", terminal: false }), { ok: false, reason: "excluded" });
     assert.deepEqual(maySend(s, "attention", { cwd: "/w", terminal: true }), { ok: false, reason: "tui" });
     assert.deepEqual(maySend({ ...s, neverSendTui: false }, "attention", { cwd: "/w", terminal: true }), { ok: true });

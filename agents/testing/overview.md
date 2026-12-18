@@ -116,7 +116,11 @@ environment every runner starts in, and the hermetic dev server.
   whose triggers the change touches. The data-file rule is `--changed` only; `--landing` keeps the
   whole everyday set. `pnpm test:all` runs both tiers. Named files run whatever their tier.
 - **Slow groups** (`scripts/test-groups.mjs`, one list for landing and `--changed`): **Chat
-  processes** (`trial`, `server/chat-runtime/trial-*.integration.test.ts`) and **Tours** (`tours`,
+  processes** (`trial`, `server/chat-runtime/trial-*.integration.test.ts`, and the Settings proof's two
+  real-process checks, `server/settings-proof/project-session-modes.integration.test.ts` and
+  `team-role-fallback.integration.test.ts`, also triggered by the Profiles declarations, the default profile,
+  mode.json's store, a coding session's mode, a verb run's start, the profile editor, provider-limits and the
+  team events' words) and **Tours** (`tours`,
   the `server/tours/*.integration.test.ts` files that drive Chrome), **Merge queue** (`merge-queue`) and
   **Forms in a browser** (`forms`, `server/settings-browser.integration.test.ts` and one
   forms-<area>-browser integration file per later area, helpers in `server/forms-browser.test.helper.ts`:

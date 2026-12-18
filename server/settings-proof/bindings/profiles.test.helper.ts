@@ -16,7 +16,9 @@
  * - gathering-sessions × baton-loadout.ts and baton-images.ts: a gathering session with no model of its own opens on
  *   defaults.json's model and effort, and its writing link may send photos only while that model sees images;
  * - new-chats × align-settings.ts: a chat with no helper pick starts with the default helper profile's Visuals;
- * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default.
+ * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default;
+ * - open-chats × modes/engine.ts: a chat with no helper pick, align on, is told the default helper profile's Eagerness
+ *   and writing style: a new chat in its first turn's align block, one open before the save by the next turn's note.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -25,13 +27,18 @@ import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { Conversation } from "./overseer.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 
-/** The two profiles of yours the default moves between: each sets a model (A's sees images), an effort and modes of its own. */
+/**
+ * The two profiles of yours the default moves between: each sets a model (A's sees images), an effort and modes of its
+ * own, and helpers whose alignment sets Visuals, an Eagerness and a writing style (each style other than the host's).
+ */
 const PROFILES = {
-  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_SEER, thinking: "high", mode: "delegate", minorModes: [] as string[], visuals: true },
-  "proof-default-b": { name: "Proof Default B", model: PROOF_PI_OTHER, thinking: "low", mode: "normal", minorModes: ["align"], visuals: false },
+  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_SEER, thinking: "high", mode: "delegate", minorModes: [] as string[], visuals: true, eagerness: "careful", style: "simplified" },
+  "proof-default-b": { name: "Proof Default B", model: PROOF_PI_OTHER, thinking: "low", mode: "normal", minorModes: ["align"], visuals: false, eagerness: "eager", style: "default" },
 } as const;
 /** Visuals with no helper profile to override them: mode-align.json's, absent (alignSettingsDefaults). */
 const VISUALS_NONE = false;
+/** The Eagerness and style with no helper profile to override them: mode-align.json's, absent (Project manager, Eager). */
+const ALIGN_NONE = { eagerness: "eager", style: "pm" };
 type Id = keyof typeof PROFILES;
 /** What a chat opens on with no default and nothing saved for new chats: pi's own default (settings.json). */
 const NONE = { model: PROOF_PI_BASE, thinking: "off", mode: "normal", minorModes: [] as string[] };
@@ -53,7 +60,7 @@ async function profilesHere(env: ProofEnv): Promise<void> {
     const { id: _id, name: _name, ...template } = (await import("../../subagent-profiles")).subagentProfilesInfo(undefined, env.agentDir).template;
     const res = await env.request(
       "/api/profiles/mine",
-      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking, helpers: { ...template, alignment: { visuals: p.visuals } } }),
+      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking, helpers: { ...template, alignment: { visuals: p.visuals, eagerness: p.eagerness, style: p.style } } }),
     );
     const out = (await res.json()) as { savedKey?: string; error?: string };
     if (out.savedKey !== `user:${id}`) throw new Error(`making ${p.name}: ${res.status} ${out.error ?? out.savedKey}`);
@@ -245,7 +252,62 @@ async function pickedNone(env: ProofEnv, path: string): Promise<unknown> {
   return { profile, model, thinking };
 }
 
-const onDefault = (v: Id | null) => (v ? (({ visuals: _v, ...p }) => ({ ...p, minorModes: [...p.minorModes].sort() }))(PROFILES[v]) : NONE);
+const onDefault = (v: Id | null) => (v ? (({ visuals: _v, eagerness: _e, style: _s, ...p }) => ({ ...p, minorModes: [...p.minorModes].sort() }))(PROFILES[v]) : NONE);
+
+/**
+ * The Eagerness and writing style the model was told by the request a turn sends, read in order (system prompt, then
+ * each message, the engine's hidden notes among them): the last trigger paragraph and the last style paragraph or
+ * change note given win; an align block with no style paragraph after it is Technical's (it has none).
+ */
+async function toldAlign(body: string): Promise<{ eagerness: string; style: string } | string> {
+  const [{ ALIGN_TRIGGER_PARAGRAPHS, ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD }, { ALIGN_STYLE_LABELS }] = await Promise.all([import("../../../pi-config/extensions/mode/minor.ts"), import("../../../pi-config/extensions/mode/align-settings.ts")]);
+  const parsed = JSON.parse(body) as { messages?: { content?: unknown }[] };
+  const text = (parsed.messages ?? []).map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+  if (!text.includes(ALIGN_TRIGGER_LEAD)) return "(no align block)";
+  const last = <K extends string>(markers: Record<K, string>): K | undefined => {
+    const at = (Object.entries(markers) as [K, string][]).map(([k, m]) => [k, Math.max(text.lastIndexOf(m), text.lastIndexOf(JSON.stringify(m).slice(1, -1)))] as const);
+    const best = at.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return best[1] >= 0 ? best[0] : undefined;
+  };
+  const styleMarkers = Object.fromEntries(Object.entries(ALIGN_STYLE_PARAGRAPHS).map(([k, p]) => [k, p ?? `set the align writing style to ${ALIGN_STYLE_LABELS[k as keyof typeof ALIGN_STYLE_LABELS]}.`])) as Record<string, string>;
+  return { eagerness: last(ALIGN_TRIGGER_PARAGRAPHS) ?? "(no trigger paragraph)", style: last(styleMarkers) ?? "default" };
+}
+
+/**
+ * One turn of the chat at `path` (a message sent as POST /api/sessions/prompt sends it): the request its model is sent,
+ * caught at the stand-in provider's address (no request leaves the process), and the turn waited out.
+ */
+async function aTurn(env: ProofEnv, path: string): Promise<string> {
+  const [{ acquireChatHandle }, { until }] = await Promise.all([import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
+  const was = globalThis.fetch;
+  let body: string | undefined;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("http://127.0.0.1:9/") && body === undefined) body = typeof init?.body === "string" ? init.body : await new Request(input, init).text();
+    return was(input, init);
+  }) as typeof fetch;
+  try {
+    const res = await env.request("/api/sessions/prompt", json("POST", { path, text: "Go on." }));
+    if (!res.ok) throw new Error(`a message: ${res.status} ${await res.text()}`);
+    await until(() => body, "the turn's model request");
+    const h = await acquireChatHandle(path);
+    await until(() => !h.mirror.running, "the turn's end");
+    return body!;
+  } finally {
+    globalThis.fetch = was;
+  }
+}
+/**
+ * A chat with no helper pick, in normal with align on as its mode menu turns it on: one nothing names a profile for (a
+ * link member session). A chat started on the default is on it whole, its helpers its own pick, and keeps them.
+ */
+async function alignChat(env: ProofEnv): Promise<string> {
+  const path = await unnamedChat(env);
+  const res = await env.request(`/api/mode?path=${encodeURIComponent(path)}`, json("POST", { mode: "normal", minorModes: ["align"] }));
+  if (!res.ok) throw new Error(`align on: ${res.status} ${await res.text()}`);
+  return path;
+}
+const alignOf = (v: Id | null) => (v ? { eagerness: PROFILES[v].eagerness, style: PROFILES[v].style } : ALIGN_NONE);
 /** The Visuals a chat started with (its launch values, which decide its vis tools), as the chat holds them. */
 async function launchVisuals(path: string): Promise<unknown> {
   const { acquireChat } = await import("../../chat-manager");
@@ -329,7 +391,20 @@ export const PROFILES_BINDINGS = {
         opened: { take: async (env) => (async (q) => (await hold(q.path), q))(await queueChats(env)), observe: async (h) => queueOutcome(h as { path: string; review: unknown }) },
       },
       "open-chats": [
-        { pending: "the Eagerness and style a chat with no helper pick runs each turn with (the engine's turn options)", by: "server/modes/engine.ts" },
+        {
+          seam: "server/modes/engine.ts alignNow (the default helper profile, subagent-profiles-default.json written to match) → the Eagerness and writing style a turn's model request tells a chat with no helper pick, align on",
+          observe: async (env) => toldAlign(await aTurn(env, await alignChat(env))),
+          expect: alignOf,
+          // A chat open before the save, with a turn told the earlier ones: its next turn is told the new ones (the engine's note).
+          opened: {
+            take: async (env) => {
+              const path = await hold(await alignChat(env));
+              await aTurn(env, path);
+              return path;
+            },
+            observe: async (h, env) => toldAlign(await aTurn(env, h as string)),
+          },
+        },
         {
           seam: "server/profile-switch.ts switchTargetOf (POST /api/sessions/profile-switch with no profile) → the profile a chat on none is then on, its model and effort",
           observe: async (env) => pickedNone(env, await newChat(env, { ownProfile: true })),

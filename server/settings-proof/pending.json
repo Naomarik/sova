@@ -104,7 +104,6 @@
     "accounts.openai-sign-out × open-chats",
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
     "accounts.return-login × mesh × server/claude-pool/agent.ts",
-    "extensions.installed × mesh × server/extension-link-trust.ts",
-    "accounts.remove-login × accounts × server/account-setup.ts"
+    "extensions.installed × mesh × server/extension-link-trust.ts"
   ]
 }

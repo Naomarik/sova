@@ -66,3 +66,9 @@ test("Add Login with the mesh on puts the new login in the pool, held by this ho
   const fails = await proveOneEffect(SETTINGS["accounts.add-login"], "mesh", "server/claude-pool/agent.ts", bound("accounts.add-login"), ADD_LOGIN_PLACES.mesh, env);
   assert.deepEqual(fails, []);
 });
+
+// The mesh on (as the test above leaves it): the card counts a pooled login this device can borrow, and no longer once
+// the last such login leaves the pool.
+test("Remove Login of the last pooled login this device could borrow leaves Claude unconnected at the card", async () => {
+  assert.deepEqual(await proveOneEffect(SETTINGS["accounts.remove-login"], "accounts", "server/account-setup.ts", bound("accounts.remove-login"), REMOVE_LAST_PLACES.pooled, env), []);
+});

@@ -511,7 +511,6 @@ const REMOVE_LOGIN: ActionBinding = {
     { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" },
     // The last login signed in, signed out: Claude no longer reads as connected, whatever the Use switches (in CLAUDE_SIGN_IN).
     { provenIn: CLAUDE_SIGN_IN, by: "server/account-setup.ts" },
-    { pending: "the pooled half: the card counts a pooled login this device can borrow (account-setup.ts borrowable), and reading it with none here asks the `claude` program, which the unit tier's mesh world can't run", by: "server/account-setup.ts" },
   ],
     "new-chats": { provenIn: CLAUDE_SIGN_IN, by: "pi-config/extensions/subagents/builtin-profiles.ts" },
     mesh: [{
@@ -950,6 +949,24 @@ async function onlyBSignedIn(env: ProofEnv): Promise<void> {
 export const REMOVE_LAST_PLACES = {
   connected: { seam: `DELETE /api/claude/accounts/:id, the last login signed in → ${CARD_SEAM}`, arrange: onlyBSignedIn, observe: async (_h, env) => withUseOff(env, () => cardSignedIn(env)), before: SIGNED_IN, after: NOBODY },
   profile: { seam: `DELETE /api/claude/accounts/:id, the last login signed in → ${PROFILE_SEAM}`, arrange: onlyBSignedIn, observe: async (_h, env) => withUseOff(env, () => claudeProfileOffered(env)), before: SIGNED_IN, after: NOBODY },
+  // With the mesh on: every login of this host's removed first (Remove Login, as the screen presses it), then one b
+  // holds, new to the pool, is the only one this device could borrow.
+  pooled: {
+    seam: "DELETE /api/claude/accounts/:id, the last pooled login this device could borrow, nothing signed in here → server/account-setup.ts borrowable, as the Connect an account card reads it (GET /api/settings/accounts/setup claude.signedIn)",
+    arrange: async (env) => {
+      await meshWorld(env);
+      const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { id: string }[] };
+      for (const l of list.logins ?? []) {
+        if (l.id === OWN) continue;
+        const res = await env.request(`/api/claude/accounts/${l.id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`removing ${l.id} first answered ${res.status}: ${await res.text()}`);
+      }
+      removing = await heldByB(env);
+    },
+    observe: async (_h, env) => cardSignedIn(env),
+    before: true,
+    after: false,
+  },
 } satisfies Record<string, EffectProof>;
 
 export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.test-key": TEST_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };

@@ -1,13 +1,14 @@
 /**
  * Settings → Merge Queue, proven (shared/settings/merge-queue.ts) on one served Git project with an origin: the server's
- * own queue (server/merge-queue/wire.ts startMergeQueue, as server/index.ts starts it) and its real runs, on a project
- * whose definition declares no checks, so a landing runs only Git (merge copy, merge, docs, the private names and
- * secrets scan, the push) in this process. Each value is saved as its control saves it: the project file's through its
- * own confirm (Save to <target>: POST …/settings {changes, confirm: true}) or its own Save to Project File (PUT …/scan,
- * where "project"), which commit it to the target; this computer's through its row's route. The place is the next
- * landing, Landed as the page lands a branch (POST /api/project-services/merge.add): what it did to the target, its
- * commits and its run's steps. Product modules are imported when a place first acts, after the test file set the
- * scratch agent dir. Test code only.
+ * own queue (server/merge-queue/wire.ts startMergeQueue, as server/index.ts starts it), on a project whose definition
+ * declares no checks. Each value is saved as its control saves it: the project file's through its own confirm (Save to
+ * <target>: POST …/settings {changes, confirm: true}) or its own Save to Project File (PUT …/scan, where "project"), which
+ * commit it to the target; this computer's through its row's route. A landing's choices are observed where the queue
+ * plans them, from the target's project file as the queue reads it (the seam list's merge-queue row): one commit per
+ * branch (run.ts squashes), the scan and the push (names-step.ts scanPlanned over scan-level.ts); the switch at the Land
+ * press (POST /api/project-services/merge.add) with the queue paused, so nothing runs; the cleanup at its own step. One
+ * real landing (the test file's last test) shows a run doing what its plan says. Product modules are imported when a
+ * place first acts, after the test file set the scratch agent dir. Test code only.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,8 +25,12 @@ interface World {
   repo: Repo;
   /** The project's id on the Projects list. */
   id: string;
+  /** A branch with work of its own, Landed by each press the switch's proof makes (taken out of line after). */
+  branch: string;
 }
 let world: Promise<World> | null = null;
+/** The proof's world as the screen's proof made it, for the real landing. */
+let worldEnv: ProofEnv | null = null;
 /** The project's id once the world is made, for the routes the parts name. */
 let projectId = "<project>";
 const mq = (tail: string) => `/api/merge-queue/projects/${projectId}${tail}`;
@@ -36,6 +41,7 @@ const mq = (tail: string) => `/api/merge-queue/projects/${projectId}${tail}`;
  * the proof's own, so "same as new chats" opens on a known model. Its folder and key are what the stores need.
  */
 export async function mergeQueueWorld(env: ProofEnv): Promise<Partial<StoreFiles>> {
+  worldEnv = env;
   world ??= (async () => {
     const { makeRepo, sh } = await import("../../merge-queue/testing/queue-kit");
     const repo = makeRepo({ prefix: "sova-proof-mq-" });
@@ -53,7 +59,9 @@ export async function mergeQueueWorld(env: ProofEnv): Promise<Partial<StoreFiles
     (await import("../../merge-queue/thread")).setMergeThread({ notify: () => undefined, isThreadChat: () => false, record: () => undefined, history: () => [] } as never);
     await (await import("../../merge-queue/wire")).startMergeQueue();
     projectId = id;
-    return { repo, id };
+    const branch = "proof/work";
+    repo.branch(branch, { "work.txt": "one\n" });
+    return { repo, id, branch };
   })();
   const w = await world;
   const { projectKey } = await import("../../merge-queue/store");
@@ -83,7 +91,8 @@ async function fresh(env: ProofEnv, def: unknown = BASE_DEF): Promise<void> {
   if (sh(w.repo.root, "status", "--porcelain", "--", ".sova/project.json")) w.repo.commitOn(w.repo.root, {}, "Proof: the project file as the setting starts");
   sh(w.repo.root, "push", "-q", "origin", w.repo.target);
   await env.request(mq("/switch"), json("POST", { on: true }));
-  // A commit made outside the queue pauses it until it is resumed, as the operator resumes it.
+  // A commit made outside the queue holds its next save until the operator pauses and resumes it, which accepts the move.
+  await verb(env, "merge.pause", { why: "proof" });
   await verb(env, "merge.resume");
   await env.request(mq("/land-how/override"), { method: "DELETE" });
   await env.request(mq("/scan/override"), { method: "DELETE" });
@@ -92,7 +101,7 @@ async function fresh(env: ProofEnv, def: unknown = BASE_DEF): Promise<void> {
 
 /** What a landing did, as the target, its commits and its run show it. */
 export interface Landing {
-  /** The entry's state once it settled; or the Land press's refusal. */
+  /** The entry's state once it settled. */
   state: string;
   /** Landed as one commit (the target's new commit has one parent). */
   oneCommit?: boolean;
@@ -101,54 +110,90 @@ export interface Landing {
   /** The target pushed to origin after the landing. */
   pushed?: boolean;
 }
-
-let landings = 0;
 const SETTLED = ["landed", "cancelled", "needs-fix", "pushed", "closed", "requested", "behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "request-review", "needs-user"];
-/** A branch of two commits, Landed as the page lands one, and what its landing did. */
+/** The world's branch, given one more commit and Landed as the page lands one, and what its landing did (a real run). */
 async function landing(env: ProofEnv): Promise<Landing> {
-  return (await landed(env)).landing;
-}
-/** As `landing`, with the branch and its worktree. */
-async function landed(env: ProofEnv): Promise<{ landing: Landing; branch: string; path: string }> {
   const w = await world!;
   const [{ sh, until }, { mergeQueues }, { SCAN_STEP_ID }] = await Promise.all([import("../../merge-queue/testing/queue-kit"), import("../../merge-queue/wire"), import("../../merge-queue/names-step")]);
-  const n = ++landings;
-  const branch = `proof/landing-${n}`;
-  const wt = w.repo.branch(branch, { [`landing-${n}.txt`]: "one\n" });
-  w.repo.commitOn(wt.path, { [`landing-${n}-more.txt`]: "two\n" }, "And more");
-  const res = await verb(env, "merge.add", { branch, commit: w.repo.head(branch) });
-  const out = (await res.json()) as { merge?: { entry?: { id: string } }; error?: { message: string } };
-  if (!out.merge?.entry) return { landing: { state: `refused: ${out.error?.message ?? res.status}` }, branch, path: wt.path };
-  const id = out.merge.entry.id;
+  const wt = sh(w.repo.root, "worktree", "list", "--porcelain").match(new RegExp(`^worktree (.*)\\nHEAD .*\\nbranch refs/heads/${w.branch}$`, "m"))![1]!;
+  w.repo.commitOn(wt, { "work-more.txt": "two\n" }, "And more");
+  const res = await verb(env, "merge.add", { branch: w.branch, commit: w.repo.head(w.branch) });
+  const id = ((await res.json()) as { merge?: { entry?: { id: string } } }).merge?.entry?.id;
+  if (!id) throw new Error(`Land was refused: ${res.status}`);
   const q = await mergeQueues()!.get(w.repo.root);
   const e = await until(() => {
     const x = q.entry(id);
     return x && SETTLED.includes(x.state) && x.landed?.pushed !== "pending" ? x : null;
-  }, `${branch} settled`);
-  const run = e.run ? q.store.readRun(e.run) : null;
-  const scan = run?.steps.find((s) => s.id === SCAN_STEP_ID);
+  }, "the landing settled");
+  const scan = (e.run ? q.store.readRun(e.run) : null)?.steps.find((s) => s.id === SCAN_STEP_ID);
   const tip = e.landed?.sha;
-  const landing: Landing = {
+  return {
     state: e.state,
     ...(tip ? { oneCommit: sh(w.repo.root, "rev-list", "--parents", "-n", "1", tip).split(" ").length === 2 } : {}),
     scan: !scan ? "none" : /: private names and secrets,/.test(scan.why ?? "") ? "names and secrets" : /: secrets \(/.test(scan.why ?? "") ? "secrets only" : (scan.why as never),
     ...(tip ? { pushed: sh(w.repo.root, "ls-remote", "origin", `refs/heads/${w.repo.target}`).startsWith(tip) } : {}),
   };
-  return { landing, branch, path: wt.path };
 }
 
 /**
- * A landed branch's worktree, cleaned up as the automatic cleanup pass cleans one (worktree-retire.ts retirePass calls
- * retireTree for each tree it finds done, at its head), once a brand-new folder's grace is past: whether its folder went,
- * and its branch with it.
+ * One real landing, the run doing what the queue planned: one commit per branch on and the scan at secrets only, saved
+ * through their controls, and the world's branch Landed.
  */
-async function cleanedUp(env: ProofEnv): Promise<{ folder: string; branch: string }> {
+export async function realLanding(): Promise<Landing> {
+  const env = worldEnv!;
+  await fresh(env);
+  for (const res of [await saveProject("squash")(true, env), await env.request(mq("/scan"), json("PUT", { level: "secrets-only", where: "project" }))]) if (!res.ok) throw new Error(`saving: ${res.status} ${await res.text()}`);
+  return landing(env);
+}
+
+/** Whether the queue takes the world's branch into line now (the queue paused, so it waits there), or the press's refusal. */
+async function landPress(env: ProofEnv): Promise<string> {
   const w = await world!;
-  const { landing: l, branch, path } = await landed(env);
-  if (l.state !== "landed") throw new Error(`the branch didn't land: ${l.state}`);
+  await verb(env, "merge.pause", { why: "proof" });
+  const res = await verb(env, "merge.add", { branch: w.branch, commit: w.repo.head(w.branch) });
+  const out = (await res.json()) as { merge?: { entry?: { id: string; state: string } }; error?: { message: string } };
+  const e = out.merge?.entry;
+  if (!e) return `refused: ${out.error?.message ?? res.status}`;
+  await verb(env, "merge.cancel", { entry: e.id });
+  return e.state === "queued" ? "in line" : e.state;
+}
+
+/** The target's project file as the queue reads it when a run starts (wire.ts passes it definitionAt at the target). */
+async function targetDef(): Promise<import("../../../shared/project-contract").ProjectDef | null> {
+  const w = await world!;
+  const r = await (await import("../../project-services/deploy-recipe")).definitionAt(w.repo.root, w.repo.target);
+  if (r.error) throw new Error(`the target's project file: ${r.error}`);
+  return r.def;
+}
+/** Where the queue keeps this computer's choices for the project. */
+async function queueDir(): Promise<string> {
+  const w = await world!;
+  const [{ projectKey }, { stateRoot }] = await Promise.all([import("../../merge-queue/store"), import("../../state-root")]);
+  return join(stateRoot(), "merge-queue", projectKey(w.repo.root));
+}
+/** The scan a landing that merges locally plans (the queue's planRun): what it matches before the push, or none. */
+async function plannedScan(): Promise<"names and secrets" | "secrets only" | "none"> {
+  const [{ scanLevelOf }, { scanPlanned }] = await Promise.all([import("../../merge-queue/scan-level"), import("../../merge-queue/names-step")]);
+  const def = await targetDef();
+  const plan = scanPlanned({ def, how: "local", hasRemote: true, level: scanLevelOf(def?.merge?.scan, await queueDir()) });
+  return !plan.run ? "none" : plan.secretsOnly ? "secrets only" : "names and secrets";
+}
+const scanWords = (v: string | null) => (v === "secrets-only" ? "secrets only" : v === "off" ? "none" : "names and secrets");
+
+/**
+ * A worktree whose branch is already on the target, cleaned up as the automatic cleanup pass cleans one (worktree-
+ * retire.ts retirePass calls retireTree for each tree it finds done, at its head), once a brand-new folder's grace is
+ * past: whether its folder went, and its branch with it.
+ */
+let cleanups = 0;
+async function cleanedUp(): Promise<{ folder: string; branch: string }> {
+  const w = await world!;
   const [{ retireTree, realRetireDeps, NEW_TREE_GRACE_MS }, { sh }] = await Promise.all([import("../../worktree-retire"), import("../../merge-queue/testing/queue-kit")]);
+  const branch = `proof/done-${++cleanups}`;
+  const path = join(w.repo.scratch, ".worktrees", `proj-done-${cleanups}`);
+  sh(w.repo.root, "worktree", "add", "-q", "-b", branch, path, w.repo.target);
   const later = Date.now() + NEW_TREE_GRACE_MS + 60_000;
-  const out = await retireTree({ ...realRetireDeps(), now: () => later }, w.repo.root, path, { expectHead: sh(path, "rev-parse", "HEAD") });
+  const out = await retireTree({ ...realRetireDeps(), now: () => later }, w.repo.root, path, { expectHead: w.repo.head(branch) });
   if (out.state !== "retired") throw new Error(`the cleanup didn't remove it: ${JSON.stringify(out)}`);
   return { folder: existsSync(path) ? "kept" : "removed", branch: sh(w.repo.root, "branch", "--list", branch) ? "kept" : "deleted" };
 }
@@ -204,9 +249,9 @@ export const MERGE_QUEUE_BINDINGS = {
     places: {
       "merge-queue": [
         {
-          seam: "server/merge-queue/served.ts ServedRule isOff (the Land press, merge.add, gated by it) → whether a branch Landed now lands",
-          observe: async (env) => (await landing(env)).state,
-          expect: (v: boolean) => (v ? "landed" : "refused: The merge queue is off for this project: turn it on in Settings → Merge Queue first."),
+          seam: "server/merge-queue/served.ts ServedRule isOff (the Land press, merge.add, gated by it) → whether a branch Landed now goes into line",
+          observe: landPress,
+          expect: (v: boolean) => (v ? "in line" : "refused: The merge queue is off for this project: turn it on in Settings → Merge Queue first."),
           opened: { none: "each Land press asks the switch as it comes; a branch in line when it turns off is taken out at the confirmed press, and turning it on puts nothing back" },
         },
         { pending: "a release in flight waits for the queue's line only while it is on: needs a release started", by: "server/project-services/release-wire.ts" },
@@ -220,8 +265,7 @@ export const MERGE_QUEUE_BINDINGS = {
         // One branch waiting in line: the queue paused, a branch Landed.
         await env.request(mq("/switch"), json("POST", { on: true }));
         await verb(env, "merge.pause", { why: "proof" });
-        const branch = `proof/in-line-${++landings}`;
-        w.repo.branch(branch, { [`in-line-${landings}.txt`]: "one\n" });
+        const branch = w.branch;
         await verb(env, "merge.add", { branch, commit: w.repo.head(branch) });
         const first = await env.request(mq("/switch"), json("POST", { on: false }));
         const no = first.ok ? null : switchRefusal({ body: await first.json() });
@@ -243,9 +287,9 @@ export const MERGE_QUEUE_BINDINGS = {
     places: {
       "merge-queue": [
         {
-          seam: "server/merge-queue/run.ts squashes (the landing's run lands it, from the target's project file) → whether a branch of two commits lands as one",
-          observe: async (env) => (({ state, oneCommit }) => ({ state, oneCommit }))(await landing(env)),
-          expect: (v: boolean) => ({ state: "landed", oneCommit: v }),
+          seam: "server/merge-queue/run.ts squashes (the run's plan, over the target's project file as the queue reads it) → whether a branch merged locally lands as one commit",
+          observe: async () => (await import("../../merge-queue/run")).squashes(await targetDef(), { entry: { approval: { by: "land-button", at: "", commit: "" } } as never }),
+          expect: (v: boolean) => v,
           opened: LANDING_OPENED,
         },
         ONCE_MERGED,
@@ -259,7 +303,7 @@ export const MERGE_QUEUE_BINDINGS = {
       "merge-queue": [
         {
           seam: "server/worktree-retire.ts retireTree (the automatic cleanup's step for a landed branch's worktree) → whether the branch goes with its folder",
-          observe: cleanedUp,
+          observe: () => cleanedUp(),
           expect: (v: boolean) => ({ folder: "removed", branch: v ? "deleted" : "kept" }),
           opened: { none: "each cleanup reads the project file at the target's head as it removes a folder, and records the branch's fate before it starts: one done before the save is done" },
         },
@@ -274,15 +318,50 @@ export const MERGE_QUEUE_BINDINGS = {
     places: {
       "merge-queue": [
         {
-          seam: "server/merge-queue/scan-level.ts scanLevelOf (the queue's run start) → the landing's private names and secrets scan, and whether it pushes",
-          observe: async (env) => (({ scan, pushed }) => ({ scan, pushed }))(await landing(env)),
-          expect: (v: string) => ({ scan: v === "names-and-secrets" ? "names and secrets" : v === "secrets-only" ? "secrets only" : "none", pushed: true }),
+          seam: "server/merge-queue/scan-level.ts scanLevelOf with names-step.ts scanPlanned (the run's plan, over the target's project file as the queue reads it) → the scan a landing runs before it pushes",
+          observe: plannedScan,
+          expect: scanWords,
           opened: LANDING_OPENED,
         },
         ONCE_MERGED,
       ],
     },
     parts: { save: { by: "save", get route() { return `PUT ${mq("/scan")}` as Route; }, note: "Save to Project File: every value proven went through it" } },
+  },
+  "merge-queue.scan-here": {
+    save: (v: string | null, env) => (v === null ? env.request(mq("/scan/override"), { method: "DELETE" }) : env.request(mq("/scan"), json("PUT", { level: v, where: "computer" }))),
+    // The project's own choice is secrets only, so this computer's is seen to win over it, and Clear Override to give it back.
+    prepare: (env) => fresh(env, { ...BASE_DEF, merge: { ...BASE_DEF.merge, scan: "secrets-only" } }),
+    values: [null],
+    places: {
+      "merge-queue": {
+        seam: "server/merge-queue/scan-level.ts scanLevelOf with names-step.ts scanPlanned (this computer's choice over the project's, in the run's plan) → the scan a landing runs before it pushes",
+        observe: plannedScan,
+        expect: (v: string | null) => scanWords(v ?? "secrets-only"),
+        opened: LANDING_OPENED,
+      },
+    },
+    parts: {
+      save: { by: "save", get route() { return `PUT ${mq("/scan")}` as Route; }, note: "Save on This Computer: every value but Clear Override's goes through it" },
+      clear: { by: "value", value: null, note: "Clear Override (DELETE …/scan/override): the project's own choice again, proven as the value null" },
+    },
+  },
+  "merge-queue.push": {
+    save: saveProject("push"),
+    prepare: (env) => fresh(env),
+    places: {
+      "merge-queue": [
+        {
+          seam: "server/merge-queue/names-step.ts scanPlanned (the run's plan, over the target's project file as the queue reads it) → whether a landing merged locally is scanned for the push it makes, or pushes nothing",
+          observe: plannedScan,
+          // Not set: it pushes, the project having an origin.
+          expect: (v: boolean | null) => (v === false ? "none" : "names and secrets"),
+          opened: LANDING_OPENED,
+        },
+        ONCE_MERGED,
+        { pending: "a release's push of its tag: needs a release started", by: "server/merge-queue/release-git.ts" },
+      ],
+    },
   },
   "merge-queue.review-model": {
     save: saveModel("review"),

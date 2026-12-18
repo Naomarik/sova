@@ -11,6 +11,8 @@
     "merge-queue.squash × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
     "merge-queue.scan × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
     "merge-queue.delete-branches × merge-queue: each cleanup reads the project file at the target's head as it removes a folder, and records the branch's fate before it starts: one done before the save is done",
+    "merge-queue.scan-here × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
+    "merge-queue.push × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
     "voice.model × voice: each Delete Model asks which model is in use at its press; nothing made before a save answers after it"
   ]
 }

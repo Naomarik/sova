@@ -7,7 +7,7 @@
  * The rule, per setting:
  *  1. Coverage, per follower: every follower the declaration names (shared/settings/declare.ts
  *     `followers`) has a proof whose `seam` names one of the modules it says act on it (`by`), or waits
- *     as pending by name; a context the declaration doesn't name, or a proof no follower of its context
+ *     as pending by name; a follower naming no module, a context the declaration doesn't name, or a proof no follower of its context
  *     names, is red. A context two followers share is proven once per follower, not once.
  *  2. The values tried tell themselves apart: for every place, at least two of them must be expected to
  *     come out differently, or a place that ignores the setting would pass.
@@ -157,7 +157,7 @@ export const contextsOf = (decl: Decl): Context[] => [...new Set(followersOf(dec
 
 /** Does a proof's seam ("server/x.ts fn over server/y.ts") name this module? Whole words only. */
 const names = (seam: string, module: string): boolean => seam.split(/\s+/).includes(module);
-const servedBy = (f: Follower, seam: string): boolean => !f.by?.length || f.by.some((m) => names(seam, m));
+const servedBy = (f: Follower, seam: string): boolean => !!f.by?.some((m) => names(seam, m));
 const waitsFor = (f: Follower, q: Pending): boolean => !q.by || !!f.by?.includes(q.by);
 const who = (f: Follower): string => (f.by?.length ? ` (${f.by.join(", ")})` : "");
 
@@ -173,6 +173,11 @@ export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
   const ctxs = contextsOf(decl);
   for (const f of followers) {
     const e = binding.places[f.context];
+    // Without its modules a follower would be served by any proof in its context, its neighbour's too.
+    if (!f.by?.length) {
+      fails.push(`${id}: ${f.context}${f.note ? ` (${f.note})` : ""} names no module that acts on it (by), so no proof can be told to be its own`);
+      continue;
+    }
     if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does`);
   }
   for (const [c, e] of Object.entries(binding.places)) {

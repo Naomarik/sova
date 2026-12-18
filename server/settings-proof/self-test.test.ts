@@ -110,6 +110,10 @@ test("a context two followers share is proven once per follower: one proven, one
   // A follower waiting by name must be one of the context's.
   const wrong = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...proven, { pending: "x", by: "server/usage-routes.ts" }] } }, env);
   assert.ok(wrong.includes("decisions.message-labels × open-chats: pending for server/usage-routes.ts, which no follower there names"), JSON.stringify(wrong));
+  // A follower that names no module would be served by its neighbour's proof: refused.
+  const bare = { ...d, followers: d.followers.map((f, i) => (i === 0 ? { ...f, by: undefined } : f)) } as typeof d;
+  const noBy = await proveSetting(bare, b, env);
+  assert.ok(noBy.some((f) => f.startsWith("decisions.message-labels: open-chats (") && f.endsWith("names no module that acts on it (by), so no proof can be told to be its own")), JSON.stringify(noBy));
 });
 
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {
@@ -130,7 +134,7 @@ test("known red: Slim tools at 0090cc094, saved while the chat's start set the f
     store: "web",
     key: "experimental.slimTools",
     save: "staged",
-    followers: [{ context: "new-chats", when: "next-new-chat" }],
+    followers: [{ context: "new-chats", when: "next-new-chat", by: ["server/chat-manager.ts"] }],
   });
   const fails = await proveSetting(slim, {
     save: (v, e) => e.request("/api/settings", json("PUT", { experimental: { slimTools: v } })),

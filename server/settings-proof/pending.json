@@ -152,6 +152,8 @@
     "accounts.openai-sign-in × models",
     "accounts.openai-sign-out × open-chats",
     "accounts.openai-sign-out × mesh",
-    "accounts.openai-sign-out × confirm"
+    "accounts.openai-sign-out × confirm",
+    "accounts.remove-login × mesh × server/claude-pool/agent.ts",
+    "accounts.return-login × mesh × server/claude-pool/agent.ts"
   ]
 }

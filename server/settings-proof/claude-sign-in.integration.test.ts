@@ -1,5 +1,5 @@
 // Run: pnpm test:int server/settings-proof/claude-sign-in.integration.test.ts
-// Settings → Accounts' Add Login and Sign In Again, pressed as their panels press them (POST /api/claude/accounts/flow,
+// Settings → Accounts' Add Login and Sign In Again (and Remove Login of a login signed in, which signs it out), pressed as their panels press them (POST /api/claude/accounts/flow,
 // then the code the sign-in page shows, POST …/flow/code), on the real app in this process. Each sign-in runs `claude
 // auth login`, a program, so it is proven here, in the integration tier, where `claude` is the runner's stand-in
 // (scripts/fake-claude.mjs, first on PATH): it prints a sign-in URL and takes a code `ok-<name>#<state>` as a sign-in
@@ -18,11 +18,13 @@ for (const k of Object.keys(process.env)) if (/_API_KEY$|_AUTH_TOKEN$/.test(k)) 
 process.env.CLAUDE_CONFIG_DIR = join(scratchAgentDir, "own-claude");
 mkdirSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true });
 mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
+// Each login the stand-in signs out is named here (scripts/fake-claude.mjs).
+process.env.FAKE_CLAUDE_LOGOUTS = join(scratchAgentDir, "claude-logouts.txt");
 
 await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
 const { SETTINGS } = await import("../../shared/settings");
 const { proveOneEffect } = await import("./engine.test.helper");
-const { ACCOUNTS_BINDINGS, ADD_LOGIN_PLACES, SIGN_IN_AGAIN_PLACE } = await import("./bindings/accounts.test.helper");
+const { ACCOUNTS_BINDINGS, ADD_LOGIN_PLACES, REMOVE_SIGNED_IN_PLACE, SIGN_IN_AGAIN_PLACE } = await import("./bindings/accounts.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const { disposeAllChats } = await import("../chat-manager");
 const env = await proofEnv(scratchAgentDir);
@@ -39,6 +41,11 @@ test("Sign In Again signs the login in again, here, to its account; a login no d
 
 test("Add Login lists the new login signed in; a second sign-in while one waits is refused", async () => {
   const fails = await proveOneEffect(SETTINGS["accounts.add-login"], "accounts", "server/claude-accounts.ts", bound("accounts.add-login"), ADD_LOGIN_PLACES.accounts, env);
+  assert.deepEqual(fails, []);
+});
+
+test("Remove Login of a login signed in signs it out in its directory, then it is gone with the directory", async () => {
+  const fails = await proveOneEffect(SETTINGS["accounts.remove-login"], "accounts", "server/claude-accounts.ts", bound("accounts.remove-login"), REMOVE_SIGNED_IN_PLACE, env);
   assert.deepEqual(fails, []);
 });
 

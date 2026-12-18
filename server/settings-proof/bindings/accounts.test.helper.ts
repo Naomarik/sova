@@ -316,12 +316,14 @@ const CLEAR_LOGIN: ActionBinding = {
  * Remove Login (DELETE /api/claude/accounts/:id), pressed on the row of the login each place arranged (`removing`): the
  * press is the row's own, so the login is whichever row it sits on. Its question waits for the confirms batch.
  */
+/** Where the buttons whose sign-in or sign-out runs `claude` are proven (the integration tier). */
+const CLAUDE_SIGN_IN = "server/settings-proof/claude-sign-in.integration.test.ts";
 let removing = LOGIN_B;
 const REMOVE_LOGIN: ActionBinding = {
   press: (env) => env.request(`/api/claude/accounts/${removing}`, { method: "DELETE" }),
   places: {
-    accounts: {
-      seam: "DELETE /api/claude/accounts/:id → server/claude-accounts.ts remove: whether Settings → Accounts lists the login (GET /api/claude/accounts), and an organization's Claude login set to it, as its card reads it (GET /api/orgs/:id/claude-login)",
+    accounts: [{
+      seam: "DELETE /api/claude/accounts/:id → server/claude-accounts.ts remove: whether Settings → Accounts lists the login (GET /api/claude/accounts), whether its directory is still there, and an organization's Claude login set to it, as its card reads it (GET /api/orgs/:id/claude-login)",
       arrange: async (env) => {
         // B, with no sign-in (so nothing is run to sign it out), held here, and an organization's projects set to use it.
         const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
@@ -336,12 +338,15 @@ const REMOVE_LOGIN: ActionBinding = {
       observe: async (_h, env) => {
         const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { id: string }[] };
         const card = (await (await env.request(`/api/orgs/${orgId}/claude-login`)).json()) as { setting?: string };
-        return { listed: !!list.logins?.some((l) => l.id === LOGIN_B), organization: card.setting };
+        return { listed: !!list.logins?.some((l) => l.id === LOGIN_B), directory: existsSync(join(env.agentDir, "claude-accounts", LOGIN_B)), organization: card.setting };
       },
-      before: { listed: true, organization: LOGIN_B },
-      after: { listed: false, organization: "none" },
+      before: { listed: true, directory: true, organization: LOGIN_B },
+      after: { listed: false, directory: false, organization: "none" },
     },
-    mesh: {
+    // A login signed in is signed out first (`claude auth logout` in its directory): a program, so in CLAUDE_SIGN_IN.
+    { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" },
+  ],
+    mesh: [{
       seam: "DELETE /api/claude/accounts/:id → server/claude-pool/agent.ts PoolAgent's remove, as b pulls the pool (GET /api/peer/claude-pool/doc, its agent's syncWith): a login b holds leaves the pool",
       arrange: async (env) => {
         removing = await heldByB(env);
@@ -350,7 +355,10 @@ const REMOVE_LOGIN: ActionBinding = {
       observe: async (id, env) => inPoolAsBPulls(env, id as string),
       before: true,
       after: false,
-    },
+    }, {
+      pending: "the holder's half: the device that has the login stops its Claude processes on it and deletes its copy at its own pass (the pool agent's), and b here is no pool agent",
+      by: "server/claude-pool/agent.ts",
+    }],
   },
   refusals: [
     { what: "removing a login no device has", send: (env) => env.request("/api/claude/accounts/l-00000fff", { method: "DELETE" }), error: "No such login" },
@@ -375,7 +383,6 @@ async function listedSignedIn(env: ProofEnv, email: string): Promise<boolean> {
   const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { identity: { email?: string } | null; signedIn: boolean }[] };
   return !!list.logins?.some((l) => l.identity?.email === email && l.signedIn);
 }
-const CLAUDE_SIGN_IN = "server/settings-proof/claude-sign-in.integration.test.ts";
 
 /**
  * Add Login, each sign-in to an account of its own (`adding`, made fresh by each place's arrange): its press is the panel's
@@ -463,7 +470,7 @@ let returning = "";
 const RETURN_LOGIN: ActionBinding = {
   press: (env) => env.request(`/api/claude/pool/${returning}/return`, { method: "POST" }),
   places: {
-    mesh: {
+    mesh: [{
       seam: "POST /api/claude/pool/:id/return → server/claude-pool/agent.ts PoolAgent's askReturn, as b pulls the pool (GET /api/peer/claude-pool/doc): the return asked of the holder, at its hold",
       arrange: async (env) => (returning = await heldByB(env)),
       observe: async (id, env) => {
@@ -474,7 +481,10 @@ const RETURN_LOGIN: ActionBinding = {
       },
       before: { holder: "b", returnAsked: null },
       after: { holder: "b", returnAsked: 1 },
-    },
+    }, {
+      pending: "the holder's half: the device holding it acts on the ask after its current turn and gives it back to the keeper at its own pass (the pool agent's), and b here is no pool agent",
+      by: "server/claude-pool/agent.ts",
+    }],
   },
   refusals: [{ what: "returning a login no device holds", send: (env) => env.request("/api/claude/pool/l-00000fff/return", { method: "POST" }), error: "That login is not held by any device" }],
 };
@@ -533,6 +543,34 @@ export const ANTIGRAVITY_CHECK_PLACE: EffectProof = {
 const ANTIGRAVITY_CHECK_BINDING: ActionBinding = {
   press: (env) => env.request("/api/settings/accounts/antigravity/check", { method: "POST" }),
   places: { models: { provenIn: ANTIGRAVITY_CHECK, by: "server/antigravity/status.ts" } },
+};
+
+/**
+ * Remove Login of a login signed in (proven in CLAUDE_SIGN_IN): B, held here with a sign-in, is signed out in its own
+ * directory (`claude auth logout`, the runner's stand-in, which names each login it signs out in FAKE_CLAUDE_LOGOUTS),
+ * then gone with its directory.
+ */
+export const REMOVE_SIGNED_IN_PLACE: EffectProof = {
+  seam: "DELETE /api/claude/accounts/:id → server/claude-accounts.ts remove, a login signed in: whether `claude auth logout` ran in its directory, whether Settings → Accounts lists it (GET /api/claude/accounts), and whether its directory is still there",
+  arrange: async (env) => {
+    const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+    const logins = [LOGIN_A, LOGIN_B].map((id) => ({ id, addedAt: ADDED_AT[id]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null }));
+    writeFileSync(join(env.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins, devices: {} }));
+    addedLogins(env, true);
+    writeFileSync(join(env.agentDir, "claude-accounts", LOGIN_B, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fake", refreshToken: "fake", expiresAt: Date.now() + 3_600_000 } }));
+    writeFileSync(process.env.FAKE_CLAUDE_LOGOUTS!, "");
+    removing = LOGIN_B;
+  },
+  observe: async (_h, env) => {
+    const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { id: string }[] };
+    return {
+      signedOut: readFileSync(process.env.FAKE_CLAUDE_LOGOUTS!, "utf8").split("\n").includes(LOGIN_B),
+      listed: !!list.logins?.some((l) => l.id === LOGIN_B),
+      directory: existsSync(join(env.agentDir, "claude-accounts", LOGIN_B)),
+    };
+  },
+  before: { signedOut: false, listed: true, directory: true },
+  after: { signedOut: true, listed: false, directory: false },
 };
 
 export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };

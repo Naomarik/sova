@@ -8,7 +8,8 @@
 //                                  "ok…#…" signs in (writes .credentials.json and .claude.json
 //                                  into $CLAUDE_CONFIG_DIR, identity from the code: ok-<name>#…),
 //                                  "bad…#…" fails, a line without "#" is an invalid code
-//   claude auth logout             removes .credentials.json
+//   claude auth logout             removes .credentials.json (with FAKE_CLAUDE_LOGOUTS=<file>, appends the
+//                                  login directory's name to <file>: a test sees which login was signed out)
 //   With FAKE_CLAUDE_KEYCHAIN=<dir>, login and logout write and remove <dir>/<service> instead of
 //   .credentials.json, <service> named as macOS Claude Code names its keychain item (tests of the
 //   macOS keychain path, pi-config/extensions/claude-code/keychain.ts).
@@ -94,6 +95,7 @@ if (args[0] === "auth" && args[1] === "login") {
   rl.on("close", () => process.exit(1));
 } else if (args[0] === "auth" && args[1] === "logout") {
   rmSync(credentialsPath, { force: true });
+  if (process.env.FAKE_CLAUDE_LOGOUTS) appendFileSync(process.env.FAKE_CLAUDE_LOGOUTS, `${basename(dir)}\n`);
   process.stdout.write("Successfully logged out from your Anthropic account.\n");
   process.exit(0);
 } else if (args[0] === "auth" && args[1] === "status") {

@@ -512,7 +512,61 @@ async function composerQuickActions(env: ProofEnv): Promise<{ label: string; pro
   return info.settings.quickActions.map((a) => ({ label: a.label, prompt: a.prompt }));
 }
 
+// ---- the Overseer's memory -----------------------------------------------------------------------------
+
+type MemoryNow = { on: boolean; type: string } | null;
+/** The held Overseer conversation's memory as its chat answers it (server/chat-manager.ts overseerMemoryNow). */
+async function heldMemory(): Promise<MemoryNow> {
+  const path = await currentConversation();
+  const { acquireChatHandle } = await import("../../chat-handle");
+  const o = (await (await acquireChatHandle(path)).memoryOutline()) as { on: boolean; type: string } | null;
+  return o ? { on: o.on, type: o.type } : null;
+}
+/**
+ * An earlier Overseer conversation no one holds, made as the server makes one (the OVERSEER marker at its
+ * head) and kept in the state's history, the current one unchanged.
+ */
+async function anEarlierConversation(): Promise<string> {
+  const current = await currentConversation();
+  const store = await import("../../overseer-store");
+  const { createSessionFile } = await import("../../harness/pi/state");
+  const { OVERSEER } = await import("../../harness/state-kinds");
+  const made = createSessionFile({ cwd: store.overseerDir(), seed: [[OVERSEER, { v: 1 }]] } as never);
+  const st = store.readOverseerState()!;
+  store.writeOverseerState(store.rotateState(store.rotateState(st, made.id).state, st.current).state);
+  void current;
+  return made.path;
+}
+/** Its memory outline as the page reads it (GET /api/memory → server/memory/routes.ts, cold: no one holds it). */
+async function coldMemory(path: string, env: ProofEnv): Promise<MemoryNow> {
+  const res = await env.request(`/api/memory?path=${encodeURIComponent(path)}`);
+  if (!res.ok) return null;
+  const o = (await res.json()) as { on: boolean; type: string };
+  return { on: o.on, type: o.type };
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.memory": {
+    values: [{ on: false, type: "uniichat" }, { on: true, type: "zoomable" }, { on: true, type: "uniichat" }],
+    save: (v, env) => env.request("/api/overseer/memory", json("PUT", v === null ? { on: true, type: "uniichat" } : { on: v.on, type: v.type })),
+    places: {
+      overseer: [
+        {
+          seam: "server/chat-manager.ts overseerMemoryNow → the held Overseer chat's memoryOutline",
+          observe: heldMemory,
+          expect: (v: { on: boolean; type: string } | null) => (v ? { on: v.on, type: v.type } : { on: true, type: "uniichat" }),
+          // The conversation held before the save keeps memory, or not, from its next message.
+          opened: { take: currentConversation, observe: heldMemory },
+        },
+        {
+          seam: "server/memory/routes.ts GET /api/memory → coldOutline (an Overseer conversation no one holds)",
+          observe: async (env) => coldMemory(await anEarlierConversation(), env),
+          expect: (v: { on: boolean; type: string } | null) => (v ? { on: v.on, type: v.type } : { on: true, type: "uniichat" }),
+          opened: { take: anEarlierConversation, observe: (h, env) => coldMemory(h as string, env) },
+        },
+      ],
+    },
+  },
   "overseer.quick-actions": {
     values: [[QA("tidy", "Tidy My Sessions", "Archive what's done.")], [QA("plan", "Plan The Day", "List what's next."), QA("land", "Land What's Ready", "Land each ready branch.")]],
     save: (v, env) => saveForm(env, (s) => (s.quickActions = v)),

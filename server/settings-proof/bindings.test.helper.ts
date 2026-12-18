@@ -32,6 +32,7 @@ import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 import { NOTIFICATIONS_ACTIONS, NOTIFICATIONS_BINDINGS } from "./bindings/notifications.test.helper";
 import { EXPERIMENTAL_BINDINGS } from "./bindings/experimental.test.helper";
+import { MODELS_ACTIONS } from "./bindings/models.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -66,12 +67,12 @@ export const SERVER_BINDINGS: Table = {
   ...NOTIFICATIONS_BINDINGS,
   ...NOTIFICATIONS_ACTIONS,
   ...EXPERIMENTAL_BINDINGS,
+  ...MODELS_ACTIONS,
   "models.providers-off": pending("Models: next"),
   "models.models-off": pending("Models: next"),
   "models.subagent-providers-off": pending("Models: next"),
   "models.subagent-models-off": pending("Models: next"),
   "models.request-limits": pending("Models: next"),
-  "models.check-ollama": pending("a button: its effect and refusal"),
   "models.check-fireworks": pending("a button: its effect and refusal"),
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),

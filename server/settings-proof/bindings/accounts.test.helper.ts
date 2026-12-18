@@ -12,6 +12,7 @@ import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../en
 import { json } from "../harness.test.helper";
 import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.helper";
 import { bAsks, bHoldsLogin, bLogin, loginPeer, meshWorld } from "./mesh-peer.test.helper";
+import { MODELS_CHECK_PROOF } from "./models.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -168,7 +169,9 @@ const TEST_KEY: ActionBinding = {
       before: "Not checked yet",
       after: "Key refused",
     },
-    models: { pending: "Ollama Cloud's Test is Settings → Models' model list round (server/harness/pi/model-sync.ts), to be proven with that button (models.check-ollama) on one set of stand-ins: the round's check is a process singleton whose switch (modelFetchEnabled) also turns on the Claude table and pi's own catalog fetches, which the unit tier refuses, and this world's model runtime reads models.json, with no Ollama Cloud in it, once" },
+    // Ollama Cloud's Test is Settings → Models' model list round, proven beside Check Now in a file of its own (its
+    // models.json lists Ollama Cloud; the round's check is a process singleton made there with checks on).
+    models: { provenIn: MODELS_CHECK_PROOF, by: "server/harness/pi/model-sync.ts" },
     decisions: {
       seam: "POST /api/settings/accounts/keys/:provider/test → provider-keys.json rewritten → server/decide-availability.ts watchDecisionProviders tells of a change (server/index.ts: breakers reset, what waited on a provider runs again)",
       arrange: async (env) => {

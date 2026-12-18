@@ -114,7 +114,6 @@
     "public-links.account",
     "public-links.ingress-port",
     "public-links.account-token",
-    "public-links.log-visitors",
     "public-links.forward-ip",
     "public-links.turn-on",
     "public-links.download",

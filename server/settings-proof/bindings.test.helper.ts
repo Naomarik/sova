@@ -17,6 +17,7 @@ import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
 import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
+import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -32,6 +33,7 @@ export const SERVER_BINDINGS: Table = {
   ...EXTENSIONS_BINDINGS,
   ...ACCOUNTS_BINDINGS,
   ...MESH_BINDINGS,
+  ...PUBLIC_LINKS_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -141,7 +143,6 @@ export const SERVER_BINDINGS: Table = {
   "public-links.account": pending("Public links: a link's address and what carries it: next"),
   "public-links.ingress-port": pending("Public links: a link's address and what carries it: next"),
   "public-links.account-token": pending("a secret file: its proof saves through PUT /api/public-links/account-token"),
-  "public-links.log-visitors": pending("Public links: a visit's record: next"),
   "public-links.forward-ip": pending("Public links: the preview proxy's forwarded address: next"),
   "public-links.turn-on": pending("a button: its effect and refusal"),
   "public-links.download": pending("a button: its effect and refusal"),

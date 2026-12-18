@@ -4,13 +4,33 @@
  * caller with the page's cookie, origin and fetch metadata: server/auth-gate.test.ts), with no socket.
  * Test code only.
  */
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofEnv } from "./engine.test.helper";
+
+/**
+ * The one pi model the proof's world offers (`<agent dir>/models.json`, a provider of its own that reasons),
+ * so a pi pick saves through the routes that check pi's list. Its address answers nothing: a place that would
+ * call it has its model runtime replaced.
+ */
+export const PROOF_PI_MODEL = "proof-pi/thinker";
+const PROOF_MODELS = {
+  providers: {
+    "proof-pi": {
+      baseUrl: "http://127.0.0.1:9/v1",
+      api: "openai-completions",
+      apiKey: "proof-key",
+      models: [{ id: "thinker", name: "Thinker", reasoning: true, input: ["text"], contextWindow: 32000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
+    },
+  },
+};
 
 /** The port this listener would be bound to: no socket is opened (as server/auth-gate.test.ts). */
 const PORT = 47_915;
 
 export async function proofEnv(agentDir: string): Promise<ProofEnv> {
+  // Before anything loads pi's model runtime, which reads it once.
+  if (!existsSync(join(agentDir, "models.json"))) writeFileSync(join(agentDir, "models.json"), JSON.stringify(PROOF_MODELS));
   const { testApp } = await import("../mesh/app-test-fixtures");
   const app = await testApp();
   const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = await import("../auth");

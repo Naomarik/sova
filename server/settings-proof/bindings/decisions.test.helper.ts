@@ -19,7 +19,7 @@ import { PassThrough } from "node:stream";
 import { join } from "node:path";
 import type { DecisionSettings, SessionSummary, WorkerChoice } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json } from "../harness.test.helper";
+import { json, PROOF_PI_MODEL } from "../harness.test.helper";
 
 /** Save one field of the Decisions form as Save Changes does: the settings as loaded, that field changed. */
 async function saveForm(env: ProofEnv, change: (s: DecisionSettings) => void): Promise<Response> {
@@ -121,22 +121,36 @@ async function yourMessagesOffered(helper: unknown, env: ProofEnv): Promise<bool
 const HAIKU: WorkerChoice = { backend: "claude-code", model: "claude-haiku-4-5", effort: "low" };
 /** A second claude-code pick that differs from HAIKU in model and effort both. */
 const OPUS_HIGH: WorkerChoice = { backend: "claude-code", model: "claude-opus-5-5", effort: "high" };
+/** A pi pick (the other branch of server/decide-llm.ts: pi's model runtime, not a `claude` run). */
+const PI_MEDIUM: WorkerChoice = { backend: "pi", model: PROOF_PI_MODEL, effort: "medium" };
 
 /**
  * The decision runtime as the server builds it (server/decide-runtime.ts createDecisionRuntime: its own
  * settings and key readers), with only its outer ports faked: Jev unreachable, and `claude` a recording stand-in
  * that answers. One canned check through it: which model and effort the fallback ran, or null if none ran.
  */
-async function fallbackRuntime(env: ProofEnv): Promise<{ rt: { provider: { decide(r: unknown): Promise<unknown> } }; runs: string[][] }> {
+type Ran = { backend: string; model: string; effort: string | null };
+async function fallbackRuntime(env: ProofEnv): Promise<{ rt: { provider: { decide(r: unknown): Promise<unknown> } }; runs: Ran[] }> {
   const { createDecisionRuntime } = await import("../../decide-runtime");
-  const runs: string[][] = [];
+  const runs: Ran[] = [];
+  const at = (args: string[], flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1]! : null);
+  // pi's model runtime: every model known, authed and reasoning, each completion recorded with the model and
+  // the reasoning it was asked for.
+  const runtime = {
+    getModel: (provider: string, id: string) => ({ id, provider, reasoning: true }),
+    hasConfiguredAuth: () => true,
+    completeSimple: async (model: { id: string; provider: string }, _ctx: unknown, options?: { reasoning?: string }) => {
+      runs.push({ backend: "pi", model: `${model.provider}/${model.id}`, effort: options?.reasoning ?? "off" });
+      return { content: [{ type: "text", text: JSON.stringify({ asks: { p: 0.9 } }) }], stopReason: "stop", usage: { input: 1, output: 1 } };
+    },
+  };
   const spawn = ((_bin: string, args: string[]) => {
     const child = new EventEmitter() as EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough; kill: () => void };
     child.stdin = new PassThrough();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.kill = () => {};
-    runs.push(args);
+    runs.push({ backend: "claude-code", model: at(args, "--model")!, effort: at(args, "--effort") });
     child.stdin.on("finish", () => {
       child.stdout.end(JSON.stringify({ type: "result", is_error: false, result: "", structured_output: { asks: { p: 0.9 } } }));
       setImmediate(() => child.emit("close", 0));
@@ -148,26 +162,23 @@ async function fallbackRuntime(env: ProofEnv): Promise<{ rt: { provider: { decid
     fetch: (async () => {
       throw new Error("Jev unreachable (the proof's stand-in)");
     }) as unknown as typeof fetch,
-    llm: { claudeBin: "claude", spawn, agentDir: () => env.agentDir },
+    llm: { claudeBin: "claude", spawn, runtime: async () => runtime as never, agentDir: () => env.agentDir },
     callsFile: null,
     log: () => {},
   });
   return { rt, runs };
 }
-async function fallbackRan(h: Awaited<ReturnType<typeof fallbackRuntime>>): Promise<{ model: string; effort: string | null } | null> {
+async function fallbackRan(h: Awaited<ReturnType<typeof fallbackRuntime>>): Promise<Ran | null> {
   const before = h.runs.length;
   try {
     await h.rt.provider.decide({ purpose: "attention", state: { assistant_last: "Shall I push?" }, questions: { asks: { type: "boolean", instructions: "Does it ask?" } } });
   } catch {
     // Nobody could answer: nothing ran.
   }
-  const args = h.runs[before];
-  if (!args) return null;
-  const at = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1]! : null);
-  return { model: at("--model")!, effort: at("--effort") };
+  return h.runs[before] ?? null;
 }
-/** What a claude-code pick runs as: its model (stored canonical, and the CLI is handed the canonical id) and its effort. */
-const ranAs = (v: WorkerChoice | null) => (v ? { model: v.model, effort: v.effort ?? null } : null);
+/** What a pick runs as: its backend, its model (stored canonical, and handed on as stored) and its effort. */
+const ranAs = (v: WorkerChoice | null): Ran | null => (v ? { backend: v.backend, model: v.model, effort: v.effort ?? null } : null);
 
 export const DECISIONS_BINDINGS = {
   "decisions.jev": {
@@ -180,19 +191,20 @@ export const DECISIONS_BINDINGS = {
   "decisions.fallback": {
     prepare: keyed,
     // A Suggested button only puts its pick in the form; Save Changes sends it as any other pick.
-    values: [HAIKU, OPUS_HIGH, null],
+    values: [HAIKU, OPUS_HIGH, PI_MEDIUM, null],
     save: (v, env) => saveForm(env, (s) => (s.fallback = v)),
     places: {
       decisions: [
         {
           seam: "server/decide-runtime.ts decisionRuntime().chain.status()",
           observe: asked,
-          expect: (v: WorkerChoice | null) => (v ? ["jev", "claude-code"] : ["jev"]),
+          expect: (v: WorkerChoice | null) => (v ? ["jev", v.backend] : ["jev"]),
           opened: longLived,
         },
         {
-          // Jev can't answer: the fallback does, with the model and effort saved.
-          seam: "server/decide-runtime.ts createDecisionRuntime().provider.decide → server/decide-llm.ts claudeArgs",
+          // Jev can't answer: the fallback does, on the backend, model and effort saved (a `claude` run's argv, or
+          // the completion pi's runtime is asked for).
+          seam: "server/decide-runtime.ts createDecisionRuntime().provider.decide → server/decide-llm.ts claudeArgs, piText",
           observe: async (env) => fallbackRan(await fallbackRuntime(env)),
           expect: ranAs,
           // A runtime made before the save runs the new pick at its next check, not the one it first built.

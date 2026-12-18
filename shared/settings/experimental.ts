@@ -61,6 +61,9 @@ export const EXPERIMENTAL = screen("experimental", {
     store: "align-worker-card",
     key: "on",
     save: "staged",
-    followers: [{ context: "workers", when: "next-worker", note: "each worker starts with the agreed plan", by: ["server/modes/engine.ts"] }],
+    followers: [
+      { context: "workers", when: "next-worker", note: "each worker starts with the agreed plan: the spawn asks the engine for it, which reads the switch then", by: ["pi-config/extensions/subagents/index.ts", "server/modes/engine.ts"] },
+      { context: "open-chats", when: "next-turn", note: "the chat is told its workers are handed the plan, so it doesn't retype it", by: ["server/modes/engine.ts"] },
+    ],
   }),
 });

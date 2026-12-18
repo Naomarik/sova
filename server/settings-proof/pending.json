@@ -2,10 +2,9 @@
   "//": "Declarations whose proof is not bound yet (settings-proof/bindings.test.ts): only ever shrinks.",
   "pending": [
     "overseer.explorer × workers × opened",
-    "experimental.antigravity",
-    "experimental.team-briefing",
-    "experimental.briefing-mode",
-    "experimental.plan-to-workers",
+    "experimental.team-briefing × teams",
+    "experimental.briefing-mode × teams",
+    "experimental.plan-to-workers × workers",
     "models.providers-off",
     "models.models-off",
     "models.subagent-providers-off",

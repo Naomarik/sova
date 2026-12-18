@@ -31,6 +31,7 @@ import { MCP_BINDINGS } from "./bindings/mcp-servers.test.helper";
 import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 import { NOTIFICATIONS_ACTIONS, NOTIFICATIONS_BINDINGS } from "./bindings/notifications.test.helper";
+import { EXPERIMENTAL_BINDINGS } from "./bindings/experimental.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -64,10 +65,7 @@ export const SERVER_BINDINGS: Table = {
   ...MERGE_QUEUE_ACTIONS,
   ...NOTIFICATIONS_BINDINGS,
   ...NOTIFICATIONS_ACTIONS,
-  "experimental.antigravity": pending("Experimental: next"),
-  "experimental.team-briefing": pending("Experimental: next"),
-  "experimental.briefing-mode": pending("Experimental: next"),
-  "experimental.plan-to-workers": pending("Experimental: next"),
+  ...EXPERIMENTAL_BINDINGS,
   "models.providers-off": pending("Models: next"),
   "models.models-off": pending("Models: next"),
   "models.subagent-providers-off": pending("Models: next"),

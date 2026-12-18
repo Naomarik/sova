@@ -302,7 +302,8 @@ snapshots a `fork` copied and offers no spec writer.
 ## The parent's modes
 
 The session's mode runner (Sova's engine; a plain pi terminal has none) announces what this session's workers get of its modes on the bus
-(`mode:worker`, `mode/events.ts`; asked for at load with `mode:worker-discover`): the spec block
+(`mode:worker`, `mode/events.ts`; asked for at load, and again at each spawn, with `mode:worker-discover`, so a
+setting saved since the last announcement reaches the next worker; with no one answering, the newest one stands): the spec block
 plus a worker note while spec is on, and the saved copy of each project mode that is on and marked
 `workers: yes` (`projectModes`; see `../mode/README.md`), nothing otherwise. Every worker started from then on —
 pi or Claude Code, plain, remote, sandboxed, team member or successor — gets that text

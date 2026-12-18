@@ -1,4 +1,4 @@
-import type { BriefingMode, WebSettings } from "../../shared/protocol";
+import type { BriefingMode, WebSettings, WebSettingsPatch } from "../../shared/protocol";
 import { ApiError, putWebSettings } from "./api";
 import { loadModels } from "./models";
 import { noteAntigravitySwitch } from "./antigravity-switch";
@@ -28,6 +28,12 @@ export function experimentalFormOf(settings: Partial<WebSettings> | undefined): 
     briefingMode: settings?.teamBriefing?.mode === "one" ? "one" : "all",
   };
 }
+
+/** What Save Changes sends for the form (PUT /api/settings): the two switches of the settings file, the team briefing pair. */
+export const experimentalBody = (d: ExperimentalForm): WebSettingsPatch => ({
+  experimental: { antigravity: d.antigravity, alignWorkerCard: d.alignWorkerCard },
+  teamBriefing: { on: d.teamBriefing, mode: d.briefingMode },
+});
 
 /** The Antigravity (Google) switch's hint: what it does, then its risk (Settings → Experimental). */
 export const ANTIGRAVITY_HINT =
@@ -78,7 +84,7 @@ const store = createDraftStore<ExperimentalForm, ExperimentalForm>({
     const before = store.saved()?.antigravity;
     let next: Awaited<ReturnType<typeof putWebSettings>>;
     try {
-      next = await putWebSettings({ experimental: { antigravity: d.antigravity, alignWorkerCard: d.alignWorkerCard }, teamBriefing: { on: d.teamBriefing, mode: d.briefingMode } });
+      next = await putWebSettings(experimentalBody(d));
     } catch (err) {
       // Part of it landed (the plan switch's file refused its key): say that, not "unchanged".
       throw partialOf(err) ?? err;

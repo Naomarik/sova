@@ -71,15 +71,26 @@ const photosNow = async (env: ProofEnv) => photosOf(await session(env, "plain"))
 
 const photosOn = (env: ProofEnv) => saveDraft(env, (d) => (d.photos.enabled = true)).then(() => undefined);
 
+/** How many messages the stored session takes before the gate says its limit is reached. */
+async function refusedAfter(sessionId: string): Promise<number | null> {
+  const { batonById, budgetSpent } = await import("../../baton");
+  const row = batonById(sessionId)?.row;
+  if (!row) return null;
+  for (let used = 0; used <= 10_000; used++) if (budgetSpent({ budget: { ...row.budget, messagesUsed: used } })) return used;
+  return null;
+}
+
 export const ORGANIZATIONS_BINDINGS = {
   "organizations.messages-max": {
     save: (v, env) => saveDraft(env, (d) => (d.messagesMax = v)),
     places: {
       "gathering-sessions": {
-        seam: "server/baton.ts createBaton → batonById(row.budget.messagesMax)",
-        observe: async (env) => (await newSession(env)).row.budget.messagesMax,
+        // The limit is copied into the session when it starts; every gate (a link's page, the owner's, a feature
+        // chat) asks budgetSpent of the stored session, never the setting.
+        seam: "server/baton.ts createBaton → budgetSpent(batonById(...).row)",
+        observe: async (env) => refusedAfter((await newSession(env)).row.sessionId),
         expect: (v: number) => v,
-        opened: { take: (env) => newSession(env), observe: async (h) => (await import("../../baton")).batonById((h as { row: { sessionId: string } }).row.sessionId)?.row.budget.messagesMax },
+        opened: { take: (env) => newSession(env), observe: async (h) => refusedAfter((h as { row: { sessionId: string } }).row.sessionId) },
       },
     },
   },

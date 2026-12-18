@@ -10,7 +10,7 @@ import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionTitleSettings } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json, PROOF_PI_MODEL } from "../harness.test.helper";
+import { json, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
 /** Save one field of the Session titles form as Save does: the settings as loaded, that field changed. */
 async function saveTitles(env: ProofEnv, change: (s: SessionTitleSettings) => void): Promise<Response> {
@@ -24,16 +24,21 @@ async function saveTitles(env: ProofEnv, change: (s: SessionTitleSettings) => vo
 const asked: string[] = [];
 /** The prompts it was asked with, in order. */
 const prompts: string[] = [];
+/** The reasoning each was asked with ("off" when none). */
+const efforts: string[] = [];
 let recording = false;
 async function recordCompletions(): Promise<void> {
   if (recording) return;
   const rt = (await (await import("../../harness/pi/open")).getModelRuntime()) as unknown as {
     completeSimple(model: { provider: string; id: string }, ctx: unknown, opts?: unknown): Promise<unknown>;
   };
-  rt.completeSimple = async (model, ctx) => {
+  rt.completeSimple = async (model, ctx, opts) => {
     asked.push(`${model.provider}/${model.id}`);
     prompts.push(JSON.stringify(ctx));
-    return { content: [{ type: "text", text: JSON.stringify({ title: "Proof Titled Session" }) }], stopReason: "stop", usage: { input: 1, output: 1 } };
+    efforts.push((opts as { reasoning?: string } | undefined)?.reasoning ?? "off");
+    // A title for a title's request, a summary for a version's.
+    const answer = JSON.stringify(ctx).includes("business owner") ? { summary: "The header is smaller." } : { title: "Proof Titled Session" };
+    return { content: [{ type: "text", text: JSON.stringify(answer) }], stopReason: "stop", usage: { input: 1, output: 1 } };
   };
   recording = true;
 }
@@ -106,6 +111,64 @@ async function settled(ms: number): Promise<void> {
     seen = asked.length;
   }
 }
+/** The model and effort last asked with a prompt holding `marker`, or null when none was. */
+function askedWith(marker: string, since = 0): { model: string; effort: string } | null {
+  for (let i = prompts.length - 1; i >= since; i--) if (prompts[i]!.includes(marker)) return { model: asked[i]!, effort: efforts[i]! };
+  return null;
+}
+/**
+ * The title model a sweep asks about a quiet session, from when it was made (the save's own sweep may name one
+ * made before it), once a titles save has run the sweep.
+ */
+async function titleModelAsked(env: ProofEnv, q: { path: string; since: number }): Promise<{ model: string; effort: string } | null> {
+  await sweptAfterSave(env, q.path);
+  return askedWith(wordsOf.get(q.path)!, q.since);
+}
+const aTitleable = (env: ProofEnv) => ({ since: prompts.length, path: aQuietSession(env, 10) });
+let versions = 0;
+/** A version of a placed project whose summary the owner's page wants written (one fix copy, not the current one). */
+const aVersion = () => ({ current: false, rec: { id: `proof-version-${++versions}`, checkout: `/proof/checkout/${versions}` } });
+/** The model the Project Assistant's version summaries ask (server/version-summaries.ts refreshSummary, the app's writer), stand-in git facts. */
+async function summaryModelAsked(v: ReturnType<typeof aVersion>): Promise<{ model: string; effort: string } | null> {
+  await recordCompletions();
+  const vs = await import("../../version-summaries");
+  const head = `proof-head-${++versions}`;
+  vs.setBranchFactsForTest(async () => ({ head, subjects: [`Make the header smaller ${head}`], files: ["src/Header.tsx"] }));
+  const since = prompts.length;
+  try {
+    await vs.refreshSummary("proof-org", "proof-project", v as never);
+  } finally {
+    vs.setBranchFactsForTest(null);
+  }
+  return askedWith(head, since);
+}
+/** A pick this world can run: the proof's own pi models (the shipped defaults name a provider with no key here, or Claude Code, absent). */
+const runs = (v: { backend: string; model: string; effort?: string } | null): { model: string; effort: string } | null =>
+  v && v.backend === "pi" && v.model.startsWith("proof-pi/") ? { model: v.model, effort: v.effort ?? "off" } : null;
+const UNKEYED = { backend: "pi" as const, model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" };
+function titleModelBinding(slot: "primary" | "fallback", prepare: (env: ProofEnv) => Promise<void>, values: unknown[]): SettingBinding {
+  return {
+    prepare,
+    values,
+    save: (v, env) => saveTitles(env, (s) => ((s as unknown as Record<string, unknown>)[slot] = v)),
+    places: {
+      titles: {
+        seam: `server/session-autotitle.ts AutoTitleSweep.run → nameSession → titleFromChain (${slot}) → the model asked`,
+        observe: async (env) => titleModelAsked(env, aTitleable(env)),
+        expect: runs,
+        opened: { take: async (env) => aTitleable(env), observe: (h, env) => titleModelAsked(env, h as { path: string; since: number }) },
+      },
+      "project-assistant": {
+        seam: `server/version-summaries.ts refreshSummary → the app's writer, summaryFromChain (${slot}) → the model asked`,
+        observe: () => summaryModelAsked(aVersion()),
+        expect: runs,
+        // A version listed before the save is summarized with the new model at its next request.
+        opened: { take: async () => aVersion(), observe: (h) => summaryModelAsked(h as ReturnType<typeof aVersion>) },
+      },
+    },
+  };
+}
+
 /** Sessions quiet this many minutes, from under a minute to longer than the longest quiet time allowed. */
 const QUIET_AGES = [0.5, 3, 10, 60, 2000];
 /** One of each of those, made now: their mark. */
@@ -174,4 +237,17 @@ export const SUMMARIES_BINDINGS = {
       },
     },
   },
+  "summaries.titles-primary": titleModelBinding("primary", titleModelsHere, [
+    { backend: "pi", model: PROOF_PI_MODEL, effort: "off" },
+    { backend: "pi", model: PROOF_PI_OTHER, effort: "low" },
+  ]),
+  // The fallback answers when the primary can't: a primary with no key here.
+  "summaries.titles-fallback": titleModelBinding(
+    "fallback",
+    async (env) => {
+      await titleModelsHere(env);
+      await saveTitles(env, (s) => (s.primary = UNKEYED));
+    },
+    [{ backend: "pi", model: PROOF_PI_MODEL, effort: "off" }, { backend: "pi", model: PROOF_PI_OTHER, effort: "low" }, null],
+  ),
 } satisfies Record<string, SettingBinding>;

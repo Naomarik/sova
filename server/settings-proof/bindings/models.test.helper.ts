@@ -299,6 +299,52 @@ const cardHelper = (expect: (v: string[]) => string | null) => ({
 /** The helper's model when `first` (PROOF_PI_MODEL) or `both` its models are off for workers. */
 const helperOn = (first: boolean, both: boolean): string | null => (both ? null : first ? PROOF_PI_OTHER : PROOF_PI_MODEL);
 
+/** "refused" for the policy's words (either list's), "allowed" for no problem, else the problem itself. */
+const said = (problem: string | null | undefined): string => (!problem ? "allowed" : problem.includes(TURNED_OFF) ? "refused" : problem);
+
+/** Session titles' first model set to PROOF_PI_MODEL, as Settings → Summaries saves it (PUT /api/settings/session-titles). */
+async function titlesOnModel(env: ProofEnv): Promise<void> {
+  const { settings } = (await (await env.request("/api/settings/session-titles")).json()) as { settings: { primary: Record<string, unknown> } & Record<string, unknown> };
+  const res = await env.request("/api/settings/session-titles", json("PUT", { ...settings, primary: { ...settings.primary, backend: "pi", model: PROOF_PI_MODEL } }));
+  if (!res.ok) throw new Error(`the title model wasn't saved: ${await res.text()}`);
+}
+/** The Project Assistant's default reply model set to PROOF_PI_MODEL, as Settings → Organizations saves it. */
+async function assistantOnModel(env: ProofEnv): Promise<void> {
+  const res = await env.request("/api/settings/project-assistant", json("PUT", { assistant: { model: PROOF_PI_MODEL } }));
+  if (!res.ok) throw new Error(`the assistant's default wasn't saved: ${await res.text()}`);
+}
+/** An organization with no reply model of its own: it answers on the default. */
+const PROOF_ORG = "proof-policy-org";
+
+/** The places of the global lists reached in this process beyond the chat's model and the workers'. */
+const GLOBAL_PLACES = {
+  titles: {
+    seam: "PUT /api/settings/models → server/app.ts titleModelProblem, what the title sweep and Settings → Summaries' Session titles read: GET /api/settings/session-titles, the first model's problem",
+    observe: async (env: ProofEnv) => said(((await (await env.request("/api/settings/session-titles")).json()) as { unusable?: { primary?: string } }).unusable?.primary),
+    expect: (_v: string[]) => "allowed",
+    opened: { none: "the title models are judged at each sweep and each read of the section; nothing holds a judgement" },
+  },
+  "merge-queue": {
+    seam: "PUT /api/settings/models → server/merge-queue/models.ts liveModelCheck().denial, the check a landing's checks and merge thread are started with",
+    observe: async () => said(await (await import("../../merge-queue/models")).liveModelCheck().denial(PROOF_PI_MODEL)),
+    expect: (_v: string[]) => "allowed",
+    // The check is asked as a landing starts; a landing started before the save keeps the models it started with.
+    opened: { pending: "a landing started before the save, its checks and merge thread already on their models: the merge queue's own world (Merge Queue's proof)" },
+  },
+  "project-assistant": {
+    seam: "PUT /api/settings/models → server/project-assistant-ready.ts assistantReplyState, the one predicate every reader of the Project Assistant asks: an organization on the default reply model, ready or turned off",
+    observe: async () => {
+      const state = await (await import("../../project-assistant-ready")).assistantReplyState(PROOF_ORG);
+      return state?.problem === "turned-off" ? "refused" : state?.ready ? "allowed" : `not ready: ${state?.problem ?? "no model"}`;
+    },
+    expect: (_v: string[]) => "allowed",
+    opened: { none: "the predicate is asked at each message, upload and view; nothing holds its answer" },
+  },
+};
+/** GLOBAL_PLACES with what each must show for `off`. */
+const globalPlaces = (off: (v: string[]) => boolean) =>
+  Object.fromEntries(Object.entries(GLOBAL_PLACES).map(([c, p]) => [c, { ...p, expect: (v: string[]) => (off(v) ? "refused" : "allowed") }])) as typeof GLOBAL_PLACES;
+
 /** One of the two global lists, PROOF_PI_MODEL refused when `off(v)` says so. */
 function globalList(key: "disabledProviders" | "disabledModels", values: string[][], off: (v: string[]) => boolean, rest: SettingBinding<string[]>["places"]): SettingBinding<string[]> {
   return {
@@ -307,7 +353,11 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
     malformed: [
       { body: { [key]: "everything" }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) },
     ],
-    prepare: async (env) => void (await heldOnModel(env)),
+    prepare: async (env) => {
+      await heldOnModel(env);
+      await titlesOnModel(env);
+      await assistantOnModel(env);
+    },
     places: {
       models: [
         {
@@ -318,6 +368,7 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
           opened: { take: heldOnModel, observe: (h, env) => nextMessage(env, h as string) },
         },
       ],
+      ...globalPlaces(off),
       ...rest,
     },
   };
@@ -328,10 +379,7 @@ const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
 const GLOBAL_NEXT = {
   decisions: { pending: "the fallback model's denial (server/decide-runtime.ts) is wired only into the decision runtime's own model deps, which call pi's model runtime: the proof's decision runtime takes deps of its own" },
   summaries: ON_LATER("the memory summarizer and the summary line's chain"),
-  titles: ON_LATER("the title models"),
   overseer: ON_LATER("the Overseer's model and its idea explorer"),
-  "merge-queue": ON_LATER("the merge queue's checks' and merge thread's models"),
-  "project-assistant": ON_LATER("whether the Project Assistant's model is ready"),
   "open-chats": ON_LATER("a design run's model choices, and describing an image for a model that can't see"),
 } satisfies SettingBinding<string[]>["places"];
 

@@ -299,6 +299,19 @@ const LOGINS = {
           expect: (v: PoolLogins) => (Object.keys(v).length ? lentFirstOf(v) : "none: not the keeper"),
           opened: { none: AGENT_AFRESH },
         },
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's doc (GET /api/peer/claude-pool/doc from b, through the peer listener's gate, as b's agent pulls the pool at each sync, syncWith): each free login's name, Use and pin, as every device takes them",
+          observe: async (env: ProofEnv) => {
+            const r = await bAsks(env, "GET", "/api/peer/claude-pool/doc");
+            if (r.status !== 200) throw new Error(`b's pull of the pool answered ${r.status}: ${JSON.stringify(r.body)}`);
+            type Reg<T> = { value: T } | undefined;
+            const logins = (r.body as { logins?: Record<string, { label?: Reg<string | null>; enabled?: Reg<boolean>; pin?: Reg<string | null> }> }).logins ?? {};
+            return Object.fromEntries(FREE.filter((id) => logins[id]).map((id) => [id, { pin: logins[id]!.pin?.value ?? null, label: logins[id]!.label?.value ?? null, enabled: logins[id]!.enabled?.value ?? null }]));
+          },
+          // With no document b pulls an empty pool.
+          expect: (v: PoolLogins) => Object.fromEntries(Object.keys(v).length ? FREE.map((id) => [id, v[id] ?? { pin: null, label: null, enabled: true }]) : []),
+          opened: { none: AGENT_AFRESH },
+        },
         { pending: "a login moved to a linked Sova leaves the pool and comes back to it: no linked Sova in this world", by: "server/claude-handover.ts" },
       ],
       "project-sessions": {

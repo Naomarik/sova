@@ -11,6 +11,7 @@ import {
   RETIRED,
   SCREENS,
   STORES,
+  STORE_IDS,
   action,
   declOf,
   fact,
@@ -113,6 +114,12 @@ describe("the factories refuse a declaration that isn't one", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);
     assert.throws(() => action({ id: "decisions.y", label: "Y", store: "decisions", effects: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);
     assert.ok(setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }, { context: "decisions", when: "next-check", by: ["server/x.ts"] }] }));
+    // Unless the store is kept for the pages alone, and says why (the keyboard sets).
+    assert.ok(action({ id: "keyboard.y", label: "Y", store: "keyboard-sets", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }] }));
+    for (const s of STORE_IDS.filter((s) => (STORES[s] as Store).pagesOnly !== undefined)) {
+      assert.ok((STORES[s] as Store).pagesOnly!.trim(), `${s} is kept for the pages: say why`);
+      assert.notEqual((STORES[s] as Store).place, "browser", `${s} is the browser's own: pagesOnly says nothing`);
+    }
   });
   test("only a project's file saves by its own confirm, and it always does", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);

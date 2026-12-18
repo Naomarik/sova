@@ -141,6 +141,8 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   // The key's own definition, and every import of it (pi's theme has a THEME_KEY of its own, a symbol: not this one).
   "browser-theme": [{ access: /\bTHEME_KEY = "sova:theme"|import\s*\{[^}]*\bTHEME_KEY\b[^}]*\}\s*from\s*["'][^"']*\/theme(-prepaint)?["']/ }],
   "browser-typography": [{ access: /\bTYPOGRAPHY_KEY\b/ }],
+  // The keyboard sets: GET and PUT read them through the owner's own routes alone.
+  "keyboard-sets": [{ module: "keybindings", names: ["readKeyboardSets", "writeKeyboardSets", "parseKeyboardSetsFile", "keyboardSetsPath"] }],
   memory: [
     {
       module: "memory/settings",

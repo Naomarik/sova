@@ -11,6 +11,7 @@ import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
 import { EXTENSIONS } from "./extensions";
 import { GENERAL } from "./general";
+import { KEYBOARD } from "./keyboard";
 import { MCP_SERVERS } from "./mcp-servers";
 import { MEMORY } from "./memory";
 import { MESH } from "./mesh";
@@ -51,6 +52,7 @@ const BY_SCREEN = {
   memory: MEMORY,
   "merge-queue": MERGE_QUEUE,
   themes: THEMES,
+  keyboard: KEYBOARD,
   organizations: ORGANIZATIONS,
   experimental: EXPERIMENTAL,
 } as const satisfies Partial<Record<Screen, Record<string, Decl>>>;

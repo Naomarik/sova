@@ -70,6 +70,16 @@ function orderable(to: string): boolean {
   return part === ORDER && !!d && isSetting(d) && (d.save === "staged" || d.save === "immediate") && d.kind === "list";
 }
 /**
+ * A button may hold an editor's value only as the way its entries are changed today (Keyboard's key button on each
+ * action's row: press it, then the key): mapped to `<id>#entry`, on a composite setting that saves at once.
+ */
+const ENTRY = "entry";
+function entryOf(to: string): boolean {
+  const [id, part] = to.split("#");
+  const d = declOf(id!);
+  return part === ENTRY && !!d && isSetting(d) && d.save === "immediate" && d.kind === "composite";
+}
+/**
  * A control that keeps nothing and only feeds a button (Outreach's pairing phone number, the typed UNLINK): mapped to
  * `<action id>#input`, allowed only where its wording says it saves by that action. Any other control is a setting.
  */
@@ -94,7 +104,7 @@ function alsoProblem(id: string, item: Item | undefined): string | null {
 }
 /** Whether an item holds the setting `id`: a control mapped to it (or reviewed as holding it too), or a button that chooses it or sets its order. */
 const holds = (t: Item, id: string, itemId?: string): boolean =>
-  (t.kind === "control" && (t.to === id || (itemId !== undefined && alsoProblem(itemId, t) === null && !!ALSO_HOLDS[itemId]?.ids.includes(id)))) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to))));
+  (t.kind === "control" && (t.to === id || (itemId !== undefined && alsoProblem(itemId, t) === null && !!ALSO_HOLDS[itemId]?.ids.includes(id)))) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to)) || (t.to === `${id}#${ENTRY}` && entryOf(t.to))));
 
 /** Why a target is no target, or null when it names something real. */
 function targetProblem(item: Item, to: string): string | null {
@@ -123,6 +133,7 @@ function targetProblem(item: Item, to: string): string | null {
   if (item.kind === "button" && part === undefined && !isAction(d)) return "a button maps to an action, or to a part of a setting";
   if (item.kind === "button" && part === CHOOSE && !choosable(to)) return `a button chooses only a staged or immediate ${CHOOSE_KINDS.join(", ")} setting`;
   if (item.kind === "button" && part === ORDER && !orderable(to)) return "a button sets the order only of a staged or immediate list setting";
+  if (item.kind === "button" && part === ENTRY && !entryOf(to)) return "a button edits only a composite setting that saves at once";
   return null;
 }
 
@@ -217,6 +228,19 @@ test("the check itself: a button holds a list only by setting its order", () => 
   assert.ok(!holds(button("accounts.claude-order#order"), "accounts.claude-order"));
   assert.ok(targetProblem(button("accounts.pool-keeper#order"), "accounts.pool-keeper#order"));
   assert.ok(targetProblem({ kind: "control", text: "x", to: "accounts.pool-order#order" }, "accounts.pool-order#order"));
+});
+
+test("the check itself: a button holds an editor only by editing one that saves at once", () => {
+  const button = (to: string): Item => ({ kind: "button", text: "x", to });
+  assert.equal(targetProblem(button("keyboard.sets#entry"), "keyboard.sets#entry"), null);
+  assert.ok(holds(button("keyboard.sets#entry"), "keyboard.sets"));
+  assert.ok(!holds(button("keyboard.sets#reset"), "keyboard.sets"));
+  // Not an editor saved with the form, not a one-pick setting, not an action.
+  assert.ok(targetProblem(button("themes.mode#entry"), "themes.mode#entry"));
+  assert.ok(targetProblem(button("profiles.yours#entry"), "profiles.yours#entry"));
+  assert.ok(!holds(button("profiles.yours#entry"), "profiles.yours"));
+  assert.ok(targetProblem(button("keyboard.reset-all#entry"), "keyboard.reset-all#entry"));
+  assert.ok(targetProblem({ kind: "control", text: "x", to: "keyboard.sets#entry" }, "keyboard.sets#entry"));
 });
 
 test("the check itself: a control feeds a button only as its input, and only when it saves by the action", () => {

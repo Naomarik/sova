@@ -78,6 +78,13 @@ export const RETIRED: readonly Retired[] = [
     since: "5554b2581",
     kept: false,
   },
+  {
+    store: "keyboard-sets",
+    key: "active",
+    why: "The set in force Sova-wide, in a version 1 file never released: each browser picks its own set now, so a version 1 file is read as revision 0 and its active set ignored.",
+    since: "f5ff98503",
+    kept: false,
+  },
 ];
 
 export const isRetired = (store: StoreId, key: string): boolean => RETIRED.some((r) => r.store === store && r.key === key);

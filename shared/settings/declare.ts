@@ -289,7 +289,8 @@ function followersOk(id: string, list: readonly Follower[] | undefined): void {
  * acts on it.
  */
 function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Follower[]): void {
-  if (store === undefined || (STORES[store] as Store).place === "browser") return;
+  // A store kept for the pages alone says why (stores.ts `pagesOnly`): its pages are what acts on it.
+  if (store === undefined || (STORES[store] as Store).place === "browser" || (STORES[store] as Store).pagesOnly?.trim()) return;
   if (list.every((f) => f.context === "page")) throw new Error(`settings: ${id} is kept in ${store} and names only this browser's page as following it`);
 }
 

@@ -156,6 +156,13 @@
     "themes.code-font",
     "themes.text-size",
     "themes.theme-fonts",
-    "themes.refresh"
+    "themes.refresh",
+    "keyboard.set",
+    "keyboard.sets",
+    "keyboard.new-set",
+    "keyboard.rename-set",
+    "keyboard.delete-set",
+    "keyboard.reset-all",
+    "keyboard.dismiss-moved"
   ]
 }

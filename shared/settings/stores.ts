@@ -45,6 +45,12 @@ export interface Store {
    * setting's places (server/settings-readers.test.ts), so a new key or a new reader is caught all the same.
    */
   mirror?: { of: string; keys: readonly string[]; by: string; write: string };
+  /**
+   * Kept here for every browser that opens Sova, and acted on only by those pages (the keyboard sets: each page puts
+   * its keys in force): why. Only such a store's settings may name this browser's page as their only place
+   * (shared/settings/declare.ts); every other store kept off the browser names what in Sova acts on it.
+   */
+  pagesOnly?: string;
   /** Values the whole document must hold to be read at all (`version: 1`); otherwise every setting in it reads as unset. */
   requires?: Readonly<Record<string, unknown>>;
 }
@@ -185,6 +191,18 @@ export const STORES = {
   "browser-theme": s({ file: "browser:sova:theme", place: "browser", owner: "src/lib/theme.ts", internal: ["v"] }),
   "browser-typography": s({ file: "browser:sova:typography", place: "browser", owner: "src/lib/theme.ts" }),
   "browser-text-size": s({ file: "browser:sova:text-size", place: "browser", owner: "src/lib/theme.ts", single: true }),
+  // Settings → Keyboard: the keyboard sets, one document every device on this server shows (a version 1 file, never
+  // released, also held the set in force Sova-wide); which set is in force is each browser's own pick; and the changed
+  // defaults this browser was told of and dismissed.
+  "keyboard-sets": s({
+    file: "~s/keyboard-sets.json",
+    place: "host",
+    owner: "server/keybindings.ts",
+    internal: ["version", "revision"],
+    pagesOnly: "the keys are the page's own: each open page puts its set's keys in force, and nothing on the server acts on a key",
+  }),
+  "browser-keyboard-set": s({ file: "browser:sova:keyboard-set", place: "browser", owner: "src/lib/keyboard-sets.ts", single: true }),
+  "browser-keyboard-dismissed": s({ file: "browser:sova:keyboard-defaults-dismissed", place: "browser", owner: "src/lib/keyboard-edits.ts", single: true }),
 } as const satisfies Record<string, Store>;
 
 export type StoreId = keyof typeof STORES;

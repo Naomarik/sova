@@ -25,7 +25,7 @@
 
 import { createSignal } from "solid-js";
 import { KEY_DEFAULTS, type DefaultChord } from "../../shared/key-defaults";
-import type { KeyboardSet, KeyboardSets, KeyboardSetsAnswer, KeyboardSetsRefusal } from "../../shared/keyboard-sets";
+import { parseKeyboardPick, type KeyboardSet, type KeyboardSetPick, type KeyboardSets, type KeyboardSetsAnswer, type KeyboardSetsRefusal } from "../../shared/keyboard-sets";
 import { cleanDefault, KEYS, setKeysInForce, type KeyId, type KeyRow, type KeyTable } from "../commands/keys";
 import { ApiError, getKeyboardSets, putKeyboardSets } from "./api";
 import { onPageBack } from "./page-back";
@@ -52,13 +52,11 @@ export const RELEASE: Release = { defaults: KEY_DEFAULTS, rows: REBINDABLE };
 
 /** This browser's pick, `{id, name}` (the name, to say which set went if another device deletes it). */
 export const KEYBOARD_SET_KEY = "sova:keyboard-set";
-type Pick = { id: string; name: string };
+type Pick = KeyboardSetPick;
 
 function readPick(): Pick | null {
   try {
-    const raw = readKey(localStorage, KEYBOARD_SET_KEY);
-    const p = raw ? (JSON.parse(raw) as Partial<Pick>) : null;
-    return p && typeof p.id === "string" && typeof p.name === "string" ? { id: p.id, name: p.name } : null;
+    return parseKeyboardPick(readKey(localStorage, KEYBOARD_SET_KEY));
   } catch {
     return null; // no localStorage (a test, a locked-down browser), or junk: the first set
   }

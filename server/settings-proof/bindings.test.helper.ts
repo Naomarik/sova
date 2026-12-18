@@ -177,4 +177,11 @@ export const SERVER_BINDINGS: Table = {
   "themes.text-size": pending("Themes: this browser's faces and size over the theme: next"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
+  "keyboard.set": pending("Keyboard: the keys in force on a page: next"),
+  "keyboard.sets": pending("Keyboard: the keys in force on a page: next"),
+  "keyboard.new-set": pending("a button: its effect and refusal"),
+  "keyboard.rename-set": pending("a button: its effect and refusal"),
+  "keyboard.delete-set": pending("a button: effect, refusal and confirmation"),
+  "keyboard.reset-all": pending("a button: effect, refusal and confirmation"),
+  "keyboard.dismiss-moved": pending("a button: its effect and refusal"),
 };

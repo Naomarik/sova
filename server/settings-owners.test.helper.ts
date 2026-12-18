@@ -68,6 +68,8 @@ import { loadDefaults } from "./web-defaults";
 import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { parseStoredThemes } from "../src/lib/theme";
 import { MONO_FONTS, TEXT_FONTS, parseTextSize, parseTypography } from "../src/lib/typography";
+import { readKeyboardSets } from "./keybindings";
+import { parseKeyboardPick } from "../shared/keyboard-sets";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -241,7 +243,23 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "browser-theme": { read: (doc) => themesOf(doc), base: { v: 2 } },
   "browser-typography": { read: (doc) => parseTypography(doc === undefined ? null : JSON.stringify(doc)), base: {} },
   "browser-text-size": { read: (doc) => parseTextSize(typeof doc === "string" ? doc : null), base: {} },
+  // The sets as the server reads the file, with a release of no actions: freezing Sova's defaults into each set is the
+  // owner's upkeep of every value alike, and would hide which value is in force.
+  "keyboard-sets": { read: (doc) => keyboardSetsOf(doc), base: { version: 2, revision: 3, sets: [{ id: "default", name: "Default", defaults: {}, overrides: {} }] } },
+  "browser-keyboard-set": { read: (doc) => parseKeyboardPick(typeof doc === "string" ? doc : null), base: {} },
 };
+
+/** The keyboard sets file as the server reads it: its revision and sets. */
+const keyboardSetsOf = viaFile((file) => {
+  const a = readKeyboardSets(file, { ids: [], defaults: {} });
+  return { revision: a.revision, sets: a.document.sets };
+});
+const SETS = [
+  [{ id: "work", name: "Work", defaults: { "go.settings": "Alt+S" }, overrides: { "go.settings": null } }],
+  [{ id: "default", name: "Default", defaults: {}, overrides: {} }, { id: "two", name: "Two", defaults: {}, overrides: { "go.agents": "Alt+G a" } }],
+  [{ id: "Bad Id", name: "x", defaults: {}, overrides: {} }],
+  [],
+];
 
 /** The theme record as its owner reads the stored text. */
 const themesOf = (doc: unknown) => parseStoredThemes(doc === undefined ? null : JSON.stringify(doc)).record;
@@ -732,6 +750,15 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "themes.text-font": { store: "browser-typography", pick: (s) => s.text, docs: faces("text", TEXT_FONTS) },
   "themes.code-font": { store: "browser-typography", pick: (s) => s.mono, docs: faces("mono", MONO_FONTS) },
   "themes.text-size": { store: "browser-text-size", pick: (s) => s },
+  "keyboard.set": { store: "browser-keyboard-set", pick: (s) => s, samples: ['{"id":"work","name":"Work"}', '{"id":"work"}', "null", "[1]"] },
+  "keyboard.sets": {
+    store: "keyboard-sets",
+    pick: (s) => s.sets,
+    samples: SETS,
+    parse: (_raw, doc) => keyboardSetsOf(doc).sets,
+    // A version 1 file (never released): read as revision 0, its set in force Sova-wide ignored.
+    docs: [{ version: 1, active: "work", sets: SETS[0] }, { version: 3, revision: 1, sets: SETS[0] }, { version: 2, revision: -1, sets: SETS[0] }],
+  },
 };
 
 /** A valid value of a setting that isn't its default: the other switch state, the rule's far edge, another choice, its first sample. */

@@ -4546,212 +4546,212 @@
     "KEY-001": {
       "kind": "way-in",
       "text": "Keyboard tab, #/settings/keyboard or palette “Change key…” opens requested action listening — saves: n/a; kept: browser; src/lib/keyboard-sets.ts:361",
-      "to": null
+      "to": "frame:keyboard#way-in"
     },
     "KEY-002": {
       "kind": "fact",
       "text": "Click a key to change it. Escape, Tab and arrows retain dialog/list behavior. Alt follows US physical positions, displayed letter can differ — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:388",
-      "to": null
+      "to": "frame:keyboard#intro"
     },
     "KEY-003": {
       "kind": "control",
       "text": "“Keyboard set” one option per shared set, pick applies only to this browser; disabled while naming — saves: at once; kept: browser; src/components/KeyboardSettings.tsx:444",
-      "to": null
+      "to": "keyboard.set"
     },
     "KEY-004": {
       "kind": "state",
       "text": "Saves happen immediately, no footer. A set change closes previous set’s editor or question — saves: n/a; kept: computer; src/components/KeyboardSettings.tsx:118",
-      "to": null
+      "to": "frame:keyboard#save-notes"
     },
     "KEY-005": {
       "kind": "warning",
       "text": "Newer Sova file: defaults displayed, changes unavailable until updated — saves: n/a; kept: computer; src/lib/keyboard-sets.ts:164",
-      "to": null
+      "to": "keyboard.sets#newer"
     },
     "KEY-006": {
       "kind": "warning",
       "text": "Damaged file set aside and defaults applied — saves: n/a; kept: computer; src/lib/keyboard-sets.ts:166",
-      "to": null
+      "to": "keyboard.sets#damaged"
     },
     "KEY-007": {
       "kind": "warning",
       "text": "“These keys were changed in another window. They've been reloaded; make your change again.” — saves: n/a; kept: computer; src/lib/keyboard-sets.ts:162",
-      "to": null
+      "to": "keyboard.sets#stale"
     },
     "KEY-008": {
       "kind": "warning",
       "text": "“Couldn't save that.” reason and “Nothing changed.” if refused; pre-load saves refused, subsequent edits dropped if prior write failed — saves: n/a; kept: computer; src/components/KeyboardSettings.tsx:126",
-      "to": null
+      "to": "frame:keyboard#save-error"
     },
     "KEY-009": {
       "kind": "button",
       "text": "“Dismiss” clears notice — saves: action; kept: browser; src/components/KeyboardSettings.tsx:401",
-      "to": null
+      "to": "keyboard.sets#dismiss-notice"
     },
     "KEY-010": {
       "kind": "warning",
       "text": "“Your keyboard sets couldn't be read.” plus reason and browser’s last remembered keys or defaults still active — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:411",
-      "to": null
+      "to": "frame:keyboard#load-error"
     },
     "KEY-011": {
       "kind": "button",
       "text": "“Try Again” reloads sets after failure — saves: action; kept: browser; src/components/KeyboardSettings.tsx:415",
-      "to": null
+      "to": "frame:keyboard#load-error"
     },
     "KEY-012": {
       "kind": "state",
       "text": "Changed defaults notice counts affected keys and names set. “Your keys haven't moved.” — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:425",
-      "to": null
+      "to": "keyboard.dismiss-moved#notice"
     },
     "KEY-013": {
       "kind": "button",
       "text": "“Show Them” filters to changed defaults; resetting rows doesn’t drop them from filter — saves: action; kept: browser; src/components/KeyboardSettings.tsx:430",
-      "to": null
+      "to": "keyboard.sets#show-moved"
     },
     "KEY-014": {
       "kind": "button",
       "text": "“Show All Keys” restores full list even if notice gone — saves: action; kept: browser; src/components/KeyboardSettings.tsx:550",
-      "to": null
+      "to": "keyboard.sets#show-all"
     },
     "KEY-015": {
       "kind": "button",
       "text": "“Dismiss” hides changed-default notice in this browser until defaults change again — saves: at once; kept: browser; src/components/KeyboardSettings.tsx:433",
-      "to": null
+      "to": "keyboard.dismiss-moved"
     },
     "KEY-016": {
       "kind": "button",
       "text": "“New Set” starts from copy of current, maximum 20, then asks to delete another first — saves: action; kept: computer; src/components/KeyboardSettings.tsx:462",
-      "to": null
+      "to": "keyboard.new-set#start"
     },
     "KEY-017": {
       "kind": "button",
       "text": "“Rename Set” opens name field — saves: action; kept: browser; src/components/KeyboardSettings.tsx:466",
-      "to": null
+      "to": "keyboard.rename-set"
     },
     "KEY-018": {
       "kind": "control",
       "text": "“Name of the new set” or “New name” trimmed, 1–40 characters, one line, no control characters — saves: action; kept: computer; src/components/KeyboardSettings.tsx:507",
-      "to": null
+      "to": "keyboard.new-set#input"
     },
     "KEY-019": {
       "kind": "button",
       "text": "“Create Set” creates and selects in browser, “Rename Set” updates current name; announce success — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:517",
-      "to": null
+      "to": "keyboard.new-set"
     },
     "KEY-020": {
       "kind": "keyboard",
       "text": "Enter submits name, Escape cancels — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:499",
-      "to": null
+      "to": "keyboard.new-set#keys"
     },
     "KEY-021": {
       "kind": "button",
       "text": "“Cancel” exits naming without save — saves: action; kept: browser; src/components/KeyboardSettings.tsx:520",
-      "to": null
+      "to": "keyboard.new-set#cancel"
     },
     "KEY-022": {
       "kind": "button",
       "text": "“Delete Set” asks before removal, last set cannot be deleted; remains focusable with reason — saves: action; kept: computer; src/components/KeyboardSettings.tsx:472",
-      "to": null
+      "to": "keyboard.delete-set"
     },
     "KEY-023": {
       "kind": "confirm",
       "text": "Delete this set names set and replacement; “Delete Set” applies replacement, “Cancel” leaves untouched. Restore prior pick on failure — saves: action; kept: computer; src/components/KeyboardSettings.tsx:528",
-      "to": null
+      "to": "keyboard.delete-set#confirm"
     },
     "KEY-024": {
       "kind": "control",
       "text": "“Find an action” placeholder “Find an action or a key”; tracks count searched — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:543",
-      "to": null
+      "to": "frame:keyboard#search"
     },
     "KEY-025": {
       "kind": "empty",
       "text": "“{n} actions. None matches {query}.” — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:555",
-      "to": null
+      "to": "frame:keyboard#empty"
     },
     "KEY-026": {
       "kind": "fact",
       "text": "Action rows by Navigation, Pages, Chat, Session details, Settings including one shortcut per Settings tab — saves: n/a; kept: computer; src/lib/keyboard-edits.ts:36",
-      "to": null
+      "to": "keyboard.sets#rows"
     },
     "KEY-027": {
       "kind": "button",
       "text": "Per-action key or “No key”, accessible current key, press to record, disabled when read-only. Focus survives edits — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:620",
-      "to": null
+      "to": "keyboard.sets#entry"
     },
     "KEY-028": {
       "kind": "state",
       "text": "“Press a key…” then “{first} then…” prompts. Current system’s default shown when changed — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:632",
-      "to": null
+      "to": "keyboard.sets#recording"
     },
     "KEY-029": {
       "kind": "keyboard",
       "text": "Escape cancels, Tab/Shift+Tab move on, Enter keeps first key. Sequences wait 1.5 seconds; release Alt before second key — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:166",
-      "to": null
+      "to": "keyboard.sets#recording-keys"
     },
     "KEY-030": {
       "kind": "warning",
       "text": "Reserved or invalid key gives refusal under row; no write — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:670",
-      "to": null
+      "to": "keyboard.sets#refused"
     },
     "KEY-031": {
       "kind": "warning",
       "text": "Row explains text-box effects including Option typing on Mac and caret shortcuts taken away — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:606",
-      "to": null
+      "to": "keyboard.sets#text-box-note"
     },
     "KEY-032": {
       "kind": "confirm",
       "text": "Browser/system key warning with “Use It Anyway” or “Reset Anyway”, “Cancel” keeps old assignment — saves: action; kept: computer; src/components/KeyboardSettings.tsx:686",
-      "to": null
+      "to": "keyboard.sets#confirm"
     },
     "KEY-033": {
       "kind": "confirm",
       "text": "Taken key names other actions, whether exchange possible or others lose it — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:695",
-      "to": null
+      "to": "keyboard.sets#confirm"
     },
     "KEY-034": {
       "kind": "button",
       "text": "“Swap Keys” exchanges assignments if possible, otherwise “Use It Here” removes conflicting assignments. “Cancel” leaves them — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:706",
-      "to": null
+      "to": "keyboard.sets#swap"
     },
     "KEY-035": {
       "kind": "warning",
       "text": "Existing clashes on current system list others; only one runs — saves: n/a; kept: browser; src/components/KeyboardSettings.tsx:656",
-      "to": null
+      "to": "keyboard.sets#clashes"
     },
     "KEY-036": {
       "kind": "button",
       "text": "“Take It From {action}”, “Take It From Both” or multiple conflicting actions leaves the others unassigned — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:661",
-      "to": null
+      "to": "keyboard.sets#take"
     },
     "KEY-037": {
       "kind": "button",
       "text": "“No Key” clears current action’s binding — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:636",
-      "to": null
+      "to": "keyboard.sets#no-key"
     },
     "KEY-038": {
       "kind": "button",
       "text": "“Reset” or “Back to {default}” on changed row unless recording or read-only; conflicts still ask — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:648",
-      "to": null
+      "to": "keyboard.sets#reset"
     },
     "KEY-039": {
       "kind": "button",
       "text": "“Reset All Keys” disabled if already on defaults, hidden read-only — saves: action; kept: computer; src/components/KeyboardSettings.tsx:738",
-      "to": null
+      "to": "keyboard.reset-all"
     },
     "KEY-040": {
       "kind": "confirm",
       "text": "Current set, counts of affected keys, other sets stay, use New Set first to keep a copy. “Reset All Keys” confirms, “Cancel” returns focus — saves: action; kept: computer; src/components/KeyboardSettings.tsx:756",
-      "to": null
+      "to": "keyboard.reset-all#confirm"
     },
     "KEY-041": {
       "kind": "button",
       "text": "“Undo” after reset on same set restores previous keys and focus — saves: at once; kept: computer; src/components/KeyboardSettings.tsx:747",
-      "to": null
+      "to": "keyboard.reset-all#undo"
     },
     "KEY-042": {
       "kind": "state",
       "text": "Dismissing changed-default notice leaves each row’s note intact — saves: at once; kept: browser; src/lib/keyboard-settings-page.test.ts:74",
-      "to": null
+      "to": "keyboard.dismiss-moved#row-notes"
     },
     "MSH-001": {
       "kind": "way-in",

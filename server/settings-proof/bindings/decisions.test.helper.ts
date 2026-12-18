@@ -20,6 +20,7 @@ import { join } from "node:path";
 import type { DecisionSettings, SessionSummary, WorkerChoice } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_MODEL } from "../harness.test.helper";
+import { scratchRoot } from "../../test-scratch";
 
 /** Save one field of the Decisions form as Save Changes does: the settings as loaded, that field changed. */
 async function saveForm(env: ProofEnv, change: (s: DecisionSettings) => void): Promise<Response> {
@@ -332,13 +333,22 @@ async function followUpAsked(f: Awaited<ReturnType<typeof followUps>>, env: Proo
   return (await sentToJev(() => f.check(input))) > 0;
 }
 
+/** Where the proof's chats run (each session's cwd), and the folder that holds the reconciler's project. */
+const proofCwd = (): string => join(process.env.PI_CODING_AGENT_DIR!, "proof-cwd");
+let reconRootDir: string | undefined;
+const reconRoot = (): string => (reconRootDir ??= scratchRoot("sova-proof-reconcile-"));
+/** The project's reconciler compares (its operator's request): did the run say the project's folder is excluded? */
+async function reconcileExcluded(w: { orgId: string; projectId: string }): Promise<boolean> {
+  const info = await (await import("../../reconcile")).reconcileProject(w.orgId, w.projectId);
+  return /excluded/.test(info.lastRun?.error ?? "");
+}
+
 /** An organization with a project, its reconciler open: made once. */
 let reconWorld: Promise<{ orgId: string; projectId: string }> | undefined;
 function aReconciler(): Promise<{ orgId: string; projectId: string }> {
   reconWorld ??= (async () => {
     const orgs = await import("../../orgs");
-    const { scratchRoot } = await import("../../test-scratch");
-    const root = scratchRoot("sova-proof-reconcile-");
+    const root = reconRoot();
     const org = await orgs.createOrg({ name: "Reconcile Proof", dir: join(root, "ws") });
     mkdirSync(join(root, "proj"), { recursive: true });
     const project = await orgs.addProject(org.id, { name: "Reconcile Proof", root: join(root, "proj") });
@@ -370,7 +380,66 @@ const gatedOn = async (env: ProofEnv) => {
 type Pass = Awaited<ReturnType<typeof attentionPass>>;
 type FollowUps = Awaited<ReturnType<typeof followUps>>;
 
+/** Asked iff the chats' folder isn't excluded. */
+const sentUnlessExcluded = (v: string[]) => !v.includes(proofCwd());
+
 export const DECISIONS_BINDINGS = {
+  "decisions.exclusions": {
+    prepare: gatedOn,
+    // The chats' folder with the project's (one excluded list), another folder, none. Read when the proof runs: the
+    // folders are this run's.
+    get values() {
+      return [[proofCwd(), reconRoot()], ["/proof-elsewhere"], []];
+    },
+    save: (v, env) => saveForm(env, (s) => (s.exclusions = v)),
+    malformed: [{ body: ["relative/folder"], error: "isn't a full path. Start it with / or ~/.", send: (b, env) => saveForm(env, (s) => (s.exclusions = b as string[])) }],
+    places: {
+      decisions: {
+        seam: "server/attention-signals.ts AttentionSignals tick (its wiring: server/attention-signals-wiring.ts attentionSignalsDeps)",
+        observe: async (env) => askedAboutTurn(await attentionPass(env), env),
+        expect: sentUnlessExcluded,
+        opened: { take: (env) => attentionPass(env), observe: (h, env) => askedAboutTurn(h as Pass, env) },
+      },
+      "open-chats": [
+        {
+          seam: "GET /api/sessions/align-triage → server/align-triage.ts alignTriage",
+          observe: async (env) => routeAsked(env, "align-triage", await aChatWithOpenCard(env)),
+          expect: sentUnlessExcluded,
+          opened: { take: aChatWithOpenCard, observe: (h, env) => routeAsked(env, "align-triage", h as string) },
+        },
+        {
+          seam: "server/message-labeller.ts MessageLabeller.tick over server/message-labeller-wiring.ts",
+          observe: (env) => typedAndLabelled(openChat(env), env),
+          expect: sentUnlessExcluded,
+          opened: { take: async (env) => openChat(env), observe: (h, env) => typedAndLabelled(h as string, env) },
+        },
+      ],
+      workers: {
+        seam: "GET /api/sessions/worker-checks → server/worker-checks.ts workerChecks",
+        observe: async (env) => routeAsked(env, "worker-checks", aChatWithWorkerReport(env)),
+        expect: sentUnlessExcluded,
+        opened: { take: async (env) => aChatWithWorkerReport(env), observe: (h, env) => routeAsked(env, "worker-checks", h as string) },
+      },
+      "merge-queue": {
+        seam: "server/merge-followup.ts MergeFollowUps check (its wiring: server/attention-signals-wiring.ts mergeFollowUpDeps)",
+        observe: async (env) => followUpAsked(await followUps(), env),
+        expect: sentUnlessExcluded,
+        opened: { take: followUps, observe: (h, env) => followUpAsked(h as FollowUps, env) },
+      },
+      usage: {
+        seam: "server/time-spent-routes.ts readTimeSpent",
+        observe: async (env) => yourMessagesShown(openChat(env), env),
+        expect: sentUnlessExcluded,
+        opened: { take: async (env) => openChat(env), observe: (h, env) => yourMessagesShown(h as string, env) },
+      },
+      "gathering-sessions": {
+        seam: "server/reconcile.ts reconcileProject → runReconcile (the project's folder against the excluded list)",
+        observe: async () => reconcileExcluded(await aReconciler()),
+        expect: (v: string[]) => v.includes(reconRoot()),
+        opened: { take: aReconciler, observe: (h) => reconcileExcluded(h as { orgId: string; projectId: string }) },
+      },
+    },
+  },
   "decisions.never-send-tui": {
     prepare: gatedOn,
     save: (v, env) => saveForm(env, (s) => (s.neverSendTui = v)),

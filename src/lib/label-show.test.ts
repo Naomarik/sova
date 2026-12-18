@@ -25,6 +25,9 @@ import {
 } from "./label-show";
 import { parentLookup } from "./list-place";
 import { ROW_SOVA_WORDS } from "./row-place";
+import { CARD_FACT_NAMES } from "./row-card";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const boxes = { id: "boxes", title: "Boxes" };
 const row = (over: Partial<SessionSummary> = {}): SessionSummary =>
@@ -68,6 +71,8 @@ describe("an answer", () => {
       // An entry that reads as one of Sova's own row words is refused, every one of them.
       ...ROW_SOVA_WORDS.filter((w) => w.length <= 16 && /^[\p{L}\p{N} .,:;!?()/+#%_-]+$/u.test(w)).map((w) => entry("project", ["row"], w)),
       entry("project", ["row"], "5m ago"),
+      // Nor one of the names Sova gives its own facts, on the details card or in the header, in any case.
+      ...[...CARD_FACT_NAMES, "Host", "computer", "FOLDER"].map((n) => entry("project", ["row"], n)),
     ];
     for (const b of bad) {
       const got = validateShowAnswer({ show: [b, entry("branch")] }, boxes);
@@ -76,6 +81,18 @@ describe("an answer", () => {
         [["branch"], true, false],
         `${JSON.stringify(b)} is dropped alone`,
       );
+    }
+  });
+
+  test("the card's own fact names are all reserved: every name row-card gives a fact is in CARD_FACT_NAMES", () => {
+    const card = readFileSync(join(import.meta.dirname, "row-card.ts"), "utf8");
+    const named = [...card.matchAll(/facts\.push\(\{\s*label: ([^,]+),/g)].map((m) => m[1]!);
+    assert.ok(named.length >= 9, "the scan finds the card's facts");
+    for (const expr of named) {
+      if (expr === "l.name") continue; // the shown labels themselves
+      const words = [...expr.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+      assert.ok(words.length > 0, `a fact named by ${expr}: name it in CARD_FACT_NAMES and use a literal`);
+      for (const w of words) assert.ok((CARD_FACT_NAMES as readonly string[]).includes(w), `${w} is reserved`);
     }
   });
 

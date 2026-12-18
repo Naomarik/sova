@@ -19,6 +19,7 @@ import type { SessionSummary } from "../../shared/protocol";
 import { cleanLabelValue, LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
 import { isRowSovaWord, type RowExtension } from "./row-place";
 import { labelValue, type ParentOf } from "./list-place";
+import { CARD_FACT_NAMES } from "./row-card";
 
 /** Entries read from one answer; one past it makes the answer bad and is never read. */
 export const LABEL_SHOW_MAX = 4;
@@ -56,6 +57,10 @@ export interface LabelItem {
 /** Letters, digits, spaces and plain punctuation: the row chip's rule (src/lib/row-place.ts). */
 const PLAIN = /^[\p{L}\p{N} .,:;!?()/+#%_-]+$/u;
 const plainName = (v: unknown): v is string => typeof v === "string" && v.trim() === v && v.length > 0 && v.length <= LABEL_SHOW_NAME_MAX && PLAIN.test(v);
+/** The names Sova gives its own facts on a row's details card and in the header: a shown label's name takes none. */
+const SOVA_FACT_NAMES = new Set<string>([...CARD_FACT_NAMES, "Host"].map((n) => n.toLowerCase()));
+/** Whether a name is one of Sova's own: a row word ("TUI") or a fact's name ("Folder", "Computer"), in any case. */
+export const isSovaName = (name: string): boolean => isRowSovaWord(name) || SOVA_FACT_NAMES.has(name.toLowerCase());
 
 /** One entry, `null` when it is bad (dropped alone), or `"nowhere"` when it is good but names no place this Sova
     knows (a newer extension's: no fault, and nothing to show). */
@@ -63,7 +68,7 @@ function validEntry(raw: unknown, ext: RowExtension): ShownLabel | null | "nowhe
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.key !== "string" || !LABEL_KEY_RE.test(r.key)) return null;
-  if (!plainName(r.name) || isRowSovaWord(r.name)) return null;
+  if (!plainName(r.name) || isSovaName(r.name)) return null;
   if (!Array.isArray(r.on) || r.on.length === 0 || r.on.length > 8) return null;
   if (r.on.some((w) => typeof w !== "string")) return null;
   const row = r.on.includes("row");

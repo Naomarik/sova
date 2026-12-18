@@ -6,7 +6,8 @@
  *
  * The rule, per setting:
  *  1. Coverage, per follower: every follower the declaration names (shared/settings/declare.ts
- *     `followers`) has a proof whose `seam` names one of the modules it says act on it (`by`), or waits
+ *     `followers`) has a proof whose `seam` names one of the modules it says act on it (`by`) that no other
+ *     follower in the same context lists (its own call site, never an intermediate they share), or waits
  *     as pending by name; a follower naming no module, a context the declaration doesn't name, or a proof no follower of its context
  *     names, is red. A context two followers share is proven once per follower, not once.
  *  2. The values tried tell themselves apart: for every place, at least two of them must be expected to
@@ -165,7 +166,13 @@ export const contextsOf = (decl: Decl): Context[] => [...new Set(followersOf(dec
 
 /** Does a proof's seam ("server/x.ts fn over server/y.ts") name this module? Whole words only. */
 const names = (seam: string, module: string): boolean => seam.split(/\s+/).includes(module);
-const servedBy = (f: Follower, seam: string): boolean => !!f.by?.some((m) => names(seam, m));
+/**
+ * The modules a proof of `f` may name: those of its `by` that no other follower of the same declaration and
+ * context lists. A module two start paths share (an intermediate both call) proves neither: the bug may be
+ * in which value a caller hands it.
+ */
+const ownModules = (f: Follower, all: readonly Follower[]): string[] =>
+  (f.by ?? []).filter((m) => !all.some((o) => o !== f && o.context === f.context && o.by?.includes(m)));
 const waitsFor = (f: Follower, q: Pending): boolean => !q.by || !!f.by?.includes(q.by);
 const who = (f: Follower): string => (f.by?.length ? ` (${f.by.join(", ")})` : "");
 
@@ -179,6 +186,7 @@ export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
   const id = decl.id;
   const followers = followersOf(decl);
   const ctxs = contextsOf(decl);
+  const servedBy = (f: Follower, seam: string): boolean => ownModules(f, followers).some((m) => names(seam, m));
   for (const f of followers) {
     const e = binding.places[f.context];
     // Without its modules a follower would be served by any proof in its context, its neighbour's too.
@@ -186,7 +194,11 @@ export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
       fails.push(`${id}: ${f.context}${f.note ? ` (${f.note})` : ""} names no module that acts on it (by), so no proof can be told to be its own`);
       continue;
     }
-    if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does`);
+    if (!ownModules(f, followers).length) {
+      fails.push(`${id}: ${f.context}${who(f)} names only modules another follower there names too, so no proof can be told to be its own (put its call site first)`);
+      continue;
+    }
+    if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does (a proof must name ${ownModules(f, followers).join(" or ")})`);
   }
   for (const [c, e] of Object.entries(binding.places)) {
     if (!ctxs.includes(c as Context)) {

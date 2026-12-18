@@ -87,7 +87,7 @@ test("a place the declaration names but the binding doesn't prove, or the revers
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
   const none = await proveSetting(d, { ...b, places: {} }, env);
-  assert.ok(none.some((f) => f.startsWith("organizations.photos: gathering-sessions (") && f.endsWith("must follow it, and nothing proves it does")), JSON.stringify(none));
+  assert.ok(none.some((f) => f.startsWith("organizations.photos: gathering-sessions (") && f.includes("must follow it, and nothing proves it does")), JSON.stringify(none));
   const extra = await proveSetting(d, { ...b, places: { ...b.places, overseer: b.places["gathering-sessions"] } }, env);
   assert.deepEqual(extra, ["organizations.photos: proven in overseer, which its declaration doesn't name"]);
 });
@@ -102,7 +102,7 @@ test("a context two followers share is proven once per follower: one proven, one
   const proven = entries.filter((e) => e.seam.startsWith("server/message-labeller.ts"));
   assert.equal(proven.length, 1);
   const one = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": proven } }, env);
-  assert.deepEqual(one, ["decisions.message-labels: open-chats (server/message-labels.ts) must follow it, and nothing proves it does"]);
+  assert.deepEqual(one, ["decisions.message-labels: open-chats (server/message-labels.ts) must follow it, and nothing proves it does (a proof must name server/message-labels.ts)"]);
   // A proof whose seam names none of the context's modules covers nobody, even beside proofs that do.
   const stray = { ...proven[0]!, seam: "server/somewhere-else.ts f" };
   const off = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...entries, stray] } }, env);
@@ -114,6 +114,32 @@ test("a context two followers share is proven once per follower: one proven, one
   const bare = { ...d, followers: d.followers.map((f, i) => (i === 0 ? { ...f, by: undefined } : f)) } as unknown as typeof d;
   const noBy = await proveSetting(bare, b, env);
   assert.ok(noBy.some((f) => f.startsWith("decisions.message-labels: open-chats (") && f.endsWith("names no module that acts on it (by), so no proof can be told to be its own")), JSON.stringify(noBy));
+});
+
+test("two start paths sharing an intermediate: a proof at the intermediate proves neither", async () => {
+  // As a new chat's two start paths (cold, warm-up) both reach one shared module: the bug may be in which
+  // value each caller hands it, so each path's proof must name its own call site.
+  const twoPaths = setting<boolean>({
+    id: "experimental.two-paths",
+    kind: "switch",
+    label: "Two paths",
+    default: false,
+    store: "web",
+    key: "experimental.twoPaths",
+    save: "staged",
+    followers: [
+      { context: "new-chats", when: "next-new-chat", by: ["server/cold-start.ts", "server/shared-start.ts"] },
+      { context: "new-chats", when: "next-new-chat", by: ["server/warm-start.ts", "server/shared-start.ts"] },
+    ],
+  });
+  const at = (seam: string) => ({ seam, observe: async () => true, expect: (v: boolean) => v, opened: { none: "a stand-in" } });
+  const shared = await proveSetting(twoPaths, { save: async () => new Response("{}"), places: { "new-chats": at("server/shared-start.ts startWith") } }, env);
+  assert.ok(shared.some((f) => f.includes("(server/cold-start.ts, server/shared-start.ts) must follow it")), JSON.stringify(shared));
+  assert.ok(shared.some((f) => f.includes("(server/warm-start.ts, server/shared-start.ts) must follow it")), JSON.stringify(shared));
+  assert.ok(shared.some((f) => f.includes("proven at server/shared-start.ts startWith, which names no module")), JSON.stringify(shared));
+  // Each at its own call site: covered (what's left is the stand-ins' outcome, not coverage).
+  const own = await proveSetting(twoPaths, { save: async () => new Response("{}"), places: { "new-chats": [at("server/cold-start.ts start"), at("server/warm-start.ts take")] } }, env);
+  assert.ok(!own.some((f) => /must follow it|names no module/.test(f)), JSON.stringify(own));
 });
 
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {

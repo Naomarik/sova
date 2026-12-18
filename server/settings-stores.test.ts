@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RETIRED, STORES, STORE_IDS, hasKey, isSetting, oldKeyPath, settingsList, type Setting, type Store, type StoreId } from "../shared/settings";
 import { OWNERS, STORE_OWNERS, cleanupOwners, otherValue, setAt } from "./settings-owners.test.helper";
+import { settingsDocs } from "./sync/docs";
 
 after(cleanupOwners);
 
@@ -81,4 +82,22 @@ describe("a mirror keeps only the keys it mirrors, and the module named writes i
 test("the check itself: a key nothing declares is caught, a retired or internal one isn't", () => {
   const caught = (doc: unknown) => leaves(doc).filter((k) => explained("decisions", k) === null);
   assert.deepEqual(caught({ version: 1, features: { tags: true, somethingNew: true } }), ["features.somethingNew"]);
+});
+
+// Where a value is kept says whether Mesh shares it (shared/settings/stores.ts whereKept): a store says it syncs, and by
+// which document, exactly when Mesh's sync of Settings carries its file (server/sync/docs.ts settingsDocs).
+test("a store syncs, by its document, exactly when Mesh's sync carries its file", () => {
+  const agent = "/agent-dir";
+  const state = "/state-dir";
+  const docs = settingsDocs(agent, state);
+  const pathOf = (file: string) => (file.startsWith("~a/") ? join(agent, file.slice(3)) : file.startsWith("~s/") ? join(state, file.slice(3)) : null);
+  const wrong = STORE_IDS.flatMap((id) => {
+    const store = STORES[id] as Store;
+    const at = pathOf(store.file);
+    if (!at) return [];
+    const doc = docs.find((d) => d.path === at);
+    if (!doc && store.sync?.category !== "settings") return [];
+    return store.sync?.doc === doc?.key && store.sync?.category === doc?.category ? [] : [`${id}: declared ${store.sync?.doc ?? "not synced"}, synced as ${doc?.key ?? "nothing"}`];
+  });
+  assert.deepEqual(wrong, []);
 });

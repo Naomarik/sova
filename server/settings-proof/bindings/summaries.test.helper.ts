@@ -366,9 +366,10 @@ const SUMMARIES_SETTINGS = {
     prepare: async (env) => claudeCodeOff(env),
     save: (v, env) => env.request("/api/settings/summarizer", json("PUT", v)),
     places: {
-      // The topic-outline extension runs in pi: driven on a stand-in pi host, which only a test file may hold (the harness
-      // boundary), in server/settings-proof/summaries-pi-host.test.ts.
-      summaries: { provenIn: "server/settings-proof/summaries-pi-host.test.ts", by: "pi-config/extensions/topic-outline/index.ts" },
+      // The topic-outline extension runs in pi: proven in real Sova chats with pi-config's extensions loaded, their summary
+      // runs reaching a recording stand-in provider on a loopback port (the integration tier), in
+      // server/settings-proof/summaries-pi.integration.test.ts.
+      summaries: { provenIn: "server/settings-proof/summaries-pi.integration.test.ts", by: "pi-config/extensions/topic-outline/index.ts" },
       "merge-queue": {
         seam: "server/merge-queue/branch-summaries.ts summaryLineWriter (the app's branch-summary writer) → summaryLineChain → the models asked",
         observe: async () => branchSummaryAsks(await theBranchWriter()),

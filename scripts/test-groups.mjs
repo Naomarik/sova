@@ -40,11 +40,18 @@ export const GROUPS = [
     title: "Chat processes",
     // The end-to-end trial: Sova and its chats started as real programs and driven from outside, so
     // what it reaches is never in its import closure.
-    files: ["server/chat-runtime/trial-*.integration.test.ts"],
+    files: ["server/chat-runtime/trial-*.integration.test.ts", "server/settings-proof/project-session-modes.integration.test.ts"],
     except: [],
     landing: "triggered",
     triggers: [
       "server/chat-runtime/**",
+      // The Settings proof's real-process check of the default profile's modes at a project's session starts.
+      "shared/settings/profiles.ts",
+      "server/default-profile.ts",
+      "server/mode-state.ts",
+      "server/project-coding-mode.ts",
+      "server/projects/runtime*.ts",
+      "server/profile-editor*.ts",
       "scripts/chat-runtime-trial/**",
       "server/harness/**",
       "server/send-keys.ts",

@@ -308,3 +308,52 @@ test("accounts.claude-order is taken by a summary made with the Claude Code CLI 
   const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "summaries", "pi-config/extensions/topic-outline/summarizers/claude-cli.ts", withClaudeLine(ORDER), summaryPlace(firstOfOrder), env);
   assert.deepEqual(fails, []);
 });
+
+// ---- a running chat whose Claude process starts again: it keeps its login while that is usable, else moves, saying so ----
+
+type LoginEntry = { login: string; from?: string; reason?: string; cause?: string };
+const loginEntries = (path: string): LoginEntry[] =>
+  readFileSync(path, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { type?: string; customType?: string; data?: LoginEntry })
+    .filter((e) => e.type === "custom" && e.customType === "claude-login")
+    .map((e) => e.data!);
+/** The chat's process started again, the cheap way: another Claude model picked, as the composer's model menu picks it. */
+async function restartOn(h: Held, model: string): Promise<void> {
+  const conf = await env.request("/api/sessions/configure", json("POST", { path: h.chat.path, model: `claude-code-cli/${model}` }));
+  assert.ok(conf.ok, `the model change: ${conf.status} ${await conf.clone().text()}`);
+}
+
+test("a chat whose Claude process starts again keeps its login while it is usable, and moves to the next, saying why, once it is off", async () => {
+  // A and B signed in and on, A first (a registry of nothing else: no device order an earlier test saved); then Use
+  // switched as the login's row switches it (PATCH /api/claude/accounts/:id).
+  rmSync(join(agentDir, "claude-accounts.json"), { force: true });
+  await LOGINS.prepare?.(env);
+  const saved = await LOGINS.save([{ id: A, label: "Proof Work", enabled: true }, { id: B, label: "Proof Spare", enabled: true }], env);
+  assert.ok(saved.ok, await saved.clone().text());
+  const h = await aChat();
+  try {
+    assert.equal(await turnOn(h), A, "it starts on A, the order's first");
+    // The control: B put first (Up and Down, PUT /api/claude/accounts/order) while A is still on; the process starts again
+    // on another model and stays on A, with nothing recorded: a login still usable is kept, whatever the order says.
+    const order = await env.request("/api/claude/accounts/order", json("PUT", { order: [B, A, "default"] }));
+    assert.ok(order.ok, await order.clone().text());
+    await restartOn(h, "claude-haiku-5-5");
+    assert.equal(await turnOn(h), A, "a restart keeps a login that is still on");
+    assert.deepEqual(loginEntries(h.chat.path).map((e) => e.login), [A]);
+    const off = await env.request(`/api/claude/accounts/${A}`, json("PATCH", { enabled: false }));
+    assert.ok(off.ok, await off.clone().text());
+    // While the process runs, the next turn stays on A (next-process: the moment it takes a change).
+    assert.equal(await turnOn(h), A, "a running process keeps its login");
+    await restartOn(h, MODEL);
+    assert.equal(await turnOn(h), B, "started again, it moves to the next usable login");
+    const moved = loginEntries(h.chat.path).at(-1)!;
+    assert.deepEqual([moved.login, moved.from, moved.reason], [B, A, "moved"], `the move is recorded: ${JSON.stringify(moved)}`);
+    const rows = (await (await env.request(`/api/transcript?path=${encodeURIComponent(h.chat.path)}`)).json()) as { items: { loginNote?: boolean; text?: string }[] };
+    const note = rows.items.filter((it) => it.loginNote).at(-1)?.text ?? "";
+    assert.match(note, /Proof Work is off in Settings → Accounts/, `its note says why: ${note}`);
+  } finally {
+    await done(h);
+  }
+});

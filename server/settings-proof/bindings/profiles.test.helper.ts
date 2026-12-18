@@ -361,7 +361,8 @@ export const PROFILES_BINDINGS = {
           expect: (v: Id | null) => ({ says: startWords(v), ...codingState(v) }),
           opened: { take: async (env) => (async (o) => (await hold(o.path), o))(await projectOverseerStart(env)), observe: async (h) => overseerOutcome(h as { says: string; path: string }) },
         },
-        { pending: "a verb playbook run's first chat (its start needs a Git project and the verbs playbook)", by: "server/projects/runtime.ts" },
+        // A verb playbook run's start needs a Git project and its verbs playbook: proven on a whole hermetic server.
+        { provenIn: "server/settings-proof/project-session-modes.integration.test.ts", by: "server/projects/runtime.ts" },
         {
           seam: "server/projects/runtime-routes.ts carryOnMode (a verb run's carry-on chat, its build having recorded no mode) → the modes the chat starts in",
           observe: async (env) => sortedModes(await whileModeJsonDiffers(env, async () => (await import("../../projects/runtime-routes")).carryOnMode(undefined))),

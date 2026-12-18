@@ -18,7 +18,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
 import { join } from "node:path";
 import type { DecisionSettings, SessionSummary, WorkerChoice } from "../../../shared/protocol";
-import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_MODEL } from "../harness.test.helper";
 import { scratchRoot } from "../../test-scratch";
 
@@ -380,10 +380,32 @@ const gatedOn = async (env: ProofEnv) => {
 type Pass = Awaited<ReturnType<typeof attentionPass>>;
 type FollowUps = Awaited<ReturnType<typeof followUps>>;
 
+const KEY_A = "proof-jev-key-aaaaaaaaaaaaaaaa";
+const KEY_B = "proof-jev-key-bbbbbbbbbbbbbbbb";
+/** One check through the server's decision chain (server/decide-runtime.ts decisions()): the key Jev was asked with, or null when Jev wasn't asked. */
+async function keyJevGets(rt?: unknown): Promise<string | null> {
+  const { jevKeys, sentToJev } = await import("../jev-stand-in.test.helper");
+  const runtime = (rt ?? (await runtime_())) as Awaited<ReturnType<typeof runtime_>>;
+  const sent = await sentToJev(() => runtime.provider.decide({ purpose: "probe", state: { message: "Shall I push?" }, questions: { asks_user: { type: "boolean", instructions: "Does it ask?" } } }).catch(() => null));
+  return sent ? jevKeys[jevKeys.length - 1]! : null;
+}
+const runtime_ = async () => (await import("../../decide-runtime")).decisionRuntime();
+const putKey = (key: unknown, env: ProofEnv) => env.request("/api/settings/decisions/key", json("PUT", { key }));
+/** Jev switched on (another setting's proof may have left it off). */
+async function jevOn(env: ProofEnv): Promise<void> {
+  const res = await saveForm(env, (s) => (s.jev.enabled = true));
+  if (!res.ok) throw new Error(`Jev wasn't switched on: ${await res.text()}`);
+}
+/** A key stored as Save Key stores one (no Jev check: written by its owner), or none. */
+async function storedKey(key: string | null): Promise<void> {
+  const secret = await import("../../decide-secret");
+  if (key) secret.writeJevKey(key);
+  else secret.deleteJevKey();
+}
 /** Asked iff the chats' folder isn't excluded. */
 const sentUnlessExcluded = (v: string[]) => !v.includes(proofCwd());
 
-export const DECISIONS_BINDINGS = {
+const DECISIONS_SETTINGS = {
   "decisions.exclusions": {
     prepare: gatedOn,
     // The chats' folder with the project's (one excluded list), another folder, none. Read when the proof runs: the
@@ -391,52 +413,52 @@ export const DECISIONS_BINDINGS = {
     get values() {
       return [[proofCwd(), reconRoot()], ["/proof-elsewhere"], []];
     },
-    save: (v, env) => saveForm(env, (s) => (s.exclusions = v)),
-    malformed: [{ body: ["relative/folder"], error: "isn't a full path. Start it with / or ~/.", send: (b, env) => saveForm(env, (s) => (s.exclusions = b as string[])) }],
+    save: (v: string[], env: ProofEnv) => saveForm(env, (s) => (s.exclusions = v)),
+    malformed: [{ body: ["relative/folder"], error: "isn't a full path. Start it with / or ~/.", send: (b: unknown, env: ProofEnv) => saveForm(env, (s) => (s.exclusions = b as string[])) }],
     places: {
       decisions: {
         seam: "server/attention-signals.ts AttentionSignals tick (its wiring: server/attention-signals-wiring.ts attentionSignalsDeps)",
-        observe: async (env) => askedAboutTurn(await attentionPass(env), env),
+        observe: async (env: ProofEnv) => askedAboutTurn(await attentionPass(env), env),
         expect: sentUnlessExcluded,
-        opened: { take: (env) => attentionPass(env), observe: (h, env) => askedAboutTurn(h as Pass, env) },
+        opened: { take: (env: ProofEnv) => attentionPass(env), observe: (h: unknown, env: ProofEnv) => askedAboutTurn(h as Pass, env) },
       },
       "open-chats": [
         {
           seam: "GET /api/sessions/align-triage → server/align-triage.ts alignTriage",
-          observe: async (env) => routeAsked(env, "align-triage", await aChatWithOpenCard(env)),
+          observe: async (env: ProofEnv) => routeAsked(env, "align-triage", await aChatWithOpenCard(env)),
           expect: sentUnlessExcluded,
-          opened: { take: aChatWithOpenCard, observe: (h, env) => routeAsked(env, "align-triage", h as string) },
+          opened: { take: aChatWithOpenCard, observe: (h: unknown, env: ProofEnv) => routeAsked(env, "align-triage", h as string) },
         },
         {
           seam: "server/message-labeller.ts MessageLabeller.tick over server/message-labeller-wiring.ts",
-          observe: (env) => typedAndLabelled(openChat(env), env),
+          observe: (env: ProofEnv) => typedAndLabelled(openChat(env), env),
           expect: sentUnlessExcluded,
-          opened: { take: async (env) => openChat(env), observe: (h, env) => typedAndLabelled(h as string, env) },
+          opened: { take: async (env: ProofEnv) => openChat(env), observe: (h: unknown, env: ProofEnv) => typedAndLabelled(h as string, env) },
         },
       ],
       workers: {
         seam: "GET /api/sessions/worker-checks → server/worker-checks.ts workerChecks",
-        observe: async (env) => routeAsked(env, "worker-checks", aChatWithWorkerReport(env)),
+        observe: async (env: ProofEnv) => routeAsked(env, "worker-checks", aChatWithWorkerReport(env)),
         expect: sentUnlessExcluded,
-        opened: { take: async (env) => aChatWithWorkerReport(env), observe: (h, env) => routeAsked(env, "worker-checks", h as string) },
+        opened: { take: async (env: ProofEnv) => aChatWithWorkerReport(env), observe: (h: unknown, env: ProofEnv) => routeAsked(env, "worker-checks", h as string) },
       },
       "merge-queue": {
         seam: "server/merge-followup.ts MergeFollowUps check (its wiring: server/attention-signals-wiring.ts mergeFollowUpDeps)",
-        observe: async (env) => followUpAsked(await followUps(), env),
+        observe: async (env: ProofEnv) => followUpAsked(await followUps(), env),
         expect: sentUnlessExcluded,
-        opened: { take: followUps, observe: (h, env) => followUpAsked(h as FollowUps, env) },
+        opened: { take: followUps, observe: (h: unknown, env: ProofEnv) => followUpAsked(h as FollowUps, env) },
       },
       usage: {
         seam: "server/time-spent-routes.ts readTimeSpent",
-        observe: async (env) => yourMessagesShown(openChat(env), env),
+        observe: async (env: ProofEnv) => yourMessagesShown(openChat(env), env),
         expect: sentUnlessExcluded,
-        opened: { take: async (env) => openChat(env), observe: (h, env) => yourMessagesShown(h as string, env) },
+        opened: { take: async (env: ProofEnv) => openChat(env), observe: (h: unknown, env: ProofEnv) => yourMessagesShown(h as string, env) },
       },
       "gathering-sessions": {
         seam: "server/reconcile.ts reconcileProject → runReconcile (the project's folder against the excluded list)",
         observe: async () => reconcileExcluded(await aReconciler()),
         expect: (v: string[]) => v.includes(reconRoot()),
-        opened: { take: aReconciler, observe: (h) => reconcileExcluded(h as { orgId: string; projectId: string }) },
+        opened: { take: aReconciler, observe: (h: unknown) => reconcileExcluded(h as { orgId: string; projectId: string }) },
       },
     },
   },
@@ -483,6 +505,21 @@ export const DECISIONS_BINDINGS = {
         observe: async (env) => yourMessagesShown(openChat(env), env),
         expect: (v: boolean) => !v,
         opened: { take: async (env) => openChat(env), observe: (h, env) => yourMessagesShown(h as string, env) },
+      },
+    },
+  },
+  "decisions.jev-key": {
+    prepare: jevOn,
+    values: [KEY_A, KEY_B],
+    save: (v, env) => putKey(v, env),
+    malformed: [{ body: "short", error: "Paste the whole key", send: (b, env) => putKey(b, env) }],
+    places: {
+      decisions: {
+        seam: "server/decide-runtime.ts decisionRuntime().provider.decide (Jev, with the stored key)",
+        observe: () => keyJevGets(),
+        expect: (v: string) => v || null,
+        // The server's one runtime, held from before the save: its next check sends the new key.
+        opened: { take: runtime_, observe: (h) => keyJevGets(h) },
       },
     },
   },
@@ -622,3 +659,42 @@ export const DECISIONS_BINDINGS = {
     },
   },
 } satisfies Record<string, SettingBinding>;
+
+/** Settings → Decisions' buttons: Save Key, Remove Key, Test Decisions. */
+const DECISIONS_BUTTONS = {
+  "decisions.save-key": {
+    prepare: jevOn,
+    press: (env) => putKey(KEY_A, env),
+    places: {
+      decisions: { seam: "PUT /api/settings/decisions/key → server/decide-runtime.ts (Jev checks the key, then it's stored)", arrange: () => storedKey(null), observe: () => keyJevGets(), before: null, after: KEY_A },
+    },
+    refusals: [
+      { what: "a key Jev rejects", send: (env) => putKey("proof-key-rejected-cccccccc", env), error: "rejected" },
+      { what: "a key too short", send: (env) => putKey("short", env), error: "Paste the whole key" },
+    ],
+  },
+  "decisions.remove-key": {
+    prepare: jevOn,
+    press: (env) => env.request("/api/settings/decisions/key", { method: "DELETE" }),
+    places: {
+      decisions: { seam: "DELETE /api/settings/decisions/key → server/decide-runtime.ts (Jev can't answer)", arrange: () => storedKey(KEY_B), observe: () => keyJevGets(), before: KEY_B, after: null },
+    },
+    // Its question is asked in the component (src/components/DecisionSettings.tsx), not yet a step of src/lib.
+    confirm: { pending: "the Remove Key question lives in the component" },
+  },
+  "decisions.test": {
+    prepare: async (env) => (await jevOn(env), await storedKey(KEY_A)),
+    press: (env) => env.request("/api/settings/decisions/probe", json("POST", {})),
+    places: {
+      decisions: {
+        seam: "POST /api/settings/decisions/probe → server/decide-routes.ts probeDecisions: one canned check through the chain",
+        arrange: async () => (await import("../jev-stand-in.test.helper")).jevAsked.length,
+        observe: async (h) => (await import("../jev-stand-in.test.helper")).jevAsked.length - (h as number),
+        before: 0,
+        after: 1,
+      },
+    },
+  },
+} satisfies Record<string, ActionBinding>;
+
+export const DECISIONS_BINDINGS = { ...DECISIONS_SETTINGS, ...DECISIONS_BUTTONS };

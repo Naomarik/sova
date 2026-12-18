@@ -27,7 +27,9 @@ const STARTS: Followers = [
   { context: "new-chats", when: "next-new-chat", note: "a scheduled playbook run's chat started on it", by: ["server/schedule-routes.ts", "server/schedules.ts"] },
   { context: "open-chats", when: "next-turn", note: "a chat switching to it mid-chat (its Models part)", by: ["server/profile-switch.ts"] },
   { context: "overseer", when: "at-once", note: "whether the Overseer may start a chat on it, and the profiles it may name", by: ["server/overseer-tools.ts"] },
-  { context: "project-sessions", when: "next-session", note: "a project's coding session started on the default", by: ["server/coding-default-profile.ts"] },
+  { context: "overseer", when: "at-once", note: "the profile it names for a project's coding session it starts", by: ["server/overseer-org-tools.ts"] },
+  { context: "project-sessions", when: "next-session", note: "a project's coding session started on the default, or on a profile named", by: ["server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
+  { context: "project-sessions", when: "next-session", note: "a playbook run's chat, on the default's mode with align", by: ["server/projects/runtime-routes.ts"] },
   { context: "project-overseer", when: "next-turn", note: "the profiles it may start a coding session on, and a project's settings list of its profile files", by: ["server/project-overseer.ts", "server/project-settings.ts"] },
   { context: "mesh", when: "at-once", note: "carried whole to linked computers granted sessions, checked with the owner's strict parse", by: ["server/sync/docs.ts"] },
 ];
@@ -59,6 +61,7 @@ const HELPERS: Followers = [
     by: ["server/session-profile.ts", "server/session-profile-routes.ts", "server/default-profile.ts"],
   },
   { context: "project-sessions", when: "next-session", note: "the helpers a project's coding session follows", by: ["server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
+  { context: "project-sessions", when: "next-session", note: "a playbook run's chat, on the default's mode", by: ["server/projects/runtime-routes.ts"] },
   { context: "project-overseer", when: "next-turn", note: "the helpers it names for a coding session it starts", by: ["server/project-overseer.ts"] },
   { context: "open-chats", when: "next-turn", note: "a chat switching to a profile mid-chat takes its helpers", by: ["server/profile-switch.ts"] },
   { context: "overseer", when: "at-once", note: "the helpers of a chat it starts on a profile, and the helper profile it names when it starts a project's coding session", by: ["server/overseer-tools.ts", "server/overseer-org-tools.ts"] },
@@ -108,7 +111,10 @@ export const PROFILES = screen("profiles", {
     save: "staged",
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "a new chat with no profile named", by: ["server/default-start.ts", "server/session-profile-routes.ts"] },
-      { context: "project-sessions", when: "next-session", note: "a project's coding session outside its project's own profiles", by: ["server/coding-default-profile.ts"] },
+      // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
+      { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
+      { context: "project-sessions", when: "next-session", note: "a playbook run's chat: the default's mode with align", by: ["server/projects/runtime-routes.ts"] },
+      { context: "overseer", when: "at-once", note: "a project's coding session the Overseer starts, and the default's name in what it reports", by: ["server/overseer-org-tools.ts"] },
       { context: "open-chats", when: "next-turn", note: "picking no profile picks the default", by: ["server/profile-switch.ts"] },
     ],
   }),

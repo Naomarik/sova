@@ -51,13 +51,22 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
     { module: "profiles-store", names: ["readProfiles", "parseProfilesFile"] },
     { module: "profile-sources", names: ["profileSources", "findProfile", "profileRefusedWhy"] },
     { module: "joined-profiles", names: ["joinedProfiles", "findJoined", "buildJoined"] },
+    { module: "coding-default-profile", names: ["codingDefaultProfile", "namedCodingProfile"] },
+    { module: "project-coding-mode", names: ["hostDefaultMode", "checkedCodingModeChoice", "withNamedProfile", "defaultProfileName"] },
   ],
   "subagent-profiles": [
     { module: "pi-config/extensions/subagents/subagent-profiles", names: ["loadSubagentProfiles", "readSubagentProfiles", "parseSubagentProfiles", "profilesReader", "resolveSubagents"] },
     { module: "joined-profiles", names: ["joinedProfiles", "findJoined", "buildJoined"] },
     { module: "subagent-profiles", names: ["subagentProfilesInfo", "restoreReplacedProfiles"] },
+    { module: "coding-default-profile", names: ["codingDefaultProfile", "namedCodingProfile"] },
+    { module: "project-coding-mode", names: ["hostDefaultMode", "checkedCodingModeChoice", "withNamedProfile", "profileWords"] },
   ],
-  "default-profile": [{ module: "default-profile", names: ["readDefaultProfileFile", "resolveDefaultProfile"] }],
+  // A project's coding sessions read the default through two steps: the default's row, then the mode it gives.
+  "default-profile": [
+    { module: "default-profile", names: ["readDefaultProfileFile", "resolveDefaultProfile"] },
+    { module: "coding-default-profile", names: ["codingDefaultProfile"] },
+    { module: "project-coding-mode", names: ["hostDefaultMode", "checkedCodingModeChoice", "defaultProfileName"] },
+  ],
   "profile-hidden": [{ module: "profile-sources", names: ["readHidden", "setHidden"] }],
   "profile-trust": [{ module: "profile-trust", names: ["readTrust", "approvalOf", "approve"] }],
   memory: [
@@ -124,7 +133,7 @@ const sources = ["server", "src", "shared", "pi-config/extensions"]
   .map((p) => {
     const path = relative(ROOT, p);
     const text = readFileSync(p, "utf8");
-    const named = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g), ...text.matchAll(/\{([^}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({
+    const named = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g), ...text.matchAll(/\{([^{}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({
       from: resolved(path, m[2]!),
       names: m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!),
     }));
@@ -174,6 +183,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/overseer.ts"));
   assert.ok(readersOf("baton").includes("server/baton.ts"));
   assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
+  assert.ok(readersOf("default-profile").includes("server/projects/runtime-routes.ts"), "a dynamic import inside a function body counts");
   assert.ok(readersOf("decisions").includes("server/reconcile.ts"), "a namespace's member counts");
   assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");

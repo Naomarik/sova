@@ -93,9 +93,8 @@ import { startUpdates } from "./updates/routes";
 import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
 import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
-import { sessionOwnMessages } from "./message-input";
 import { MessageLabeller } from "./message-labeller";
-import { messageLabelStore } from "./message-labels";
+import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
 import { startEvents } from "./events";
 import { onChatNews } from "./chat-home-events";
@@ -520,15 +519,7 @@ const attentionSignals = new AttentionSignals({
 });
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
-const messageLabeller = new MessageLabeller({
-  settings: decisionSettings,
-  provider: () => (decisionsReady() ? decisions() : null),
-  list: listSessions,
-  row: listedSessionAt,
-  held: (path) => !!chatHandle(path),
-  read: sessionOwnMessages,
-  store: messageLabelStore,
-});
+const messageLabeller = new MessageLabeller(messageLabellerDeps());
 messageLabeller.start();
 // Both read a session again only when something tells of a change (§app.decisions/attention-signals,
 // §app.message-labels/labelling): a file the watch named, a row a listing built again, the live records moving.

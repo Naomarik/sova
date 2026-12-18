@@ -114,6 +114,15 @@
     "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
     "merge-queue.land-here × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
     "merge-queue.reuse × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
-    "merge-queue.review × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts"
+    "merge-queue.review × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
+    "experimental.antigravity × models: the model menu is a list made at each request, the switch read as it is made; nothing keeps it",
+    "public-links.account × public-links: the Host gate reads the setting at each request",
+    "public-links.gateway × public-links: one share listener per host, rebound on each change; nothing made before the save keeps its own socket",
+    "public-links.ingress-port × public-links: one ingress per host, re-applied on each change; nothing made before the save keeps its own copy",
+    "public-links.route × public-links: each press reads the route as it arrives",
+    "public-links.route × public-links: one ingress per host, re-applied on each change; nothing made before the save keeps its own copy",
+    "public-links.route × public-links: one share listener per host, rebound on each change; nothing made before the save keeps its own socket",
+    "public-links.route × public-links: one share tunnel per host, started and stopped on each change",
+    "experimental.antigravity × accounts: the tab's answer is made at each request from the switch as saved and agy's last answer; nothing keeps it"
   ]
 }

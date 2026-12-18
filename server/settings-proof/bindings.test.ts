@@ -2,7 +2,8 @@
 // Every declared setting and button has its proof's binding (al_1 a3), or waits as pending with why (the
 // whole setting, or one place of it as "<id> × <context>"). The pending list only shrinks: settings-proof/pending.json names each one allowed to wait, and a binding
 // that isn't there yet fails, as does an entry for one that no longer waits. A place whose thing outlives no save
-// (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed.
+// (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed, one proven in a test
+// file of its own too (proveOnePlace refuses one not listed).
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -35,7 +36,11 @@ test("every proven place is a place Sova knows", () => {
 test("every place with nothing that outlives a save is a reviewed entry of settings-proof/none.json, word for word", () => {
   const none = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : nonePlaces(id, b)));
   assert.deepEqual(none.filter((n) => !reviewedNone.includes(n)), [], "a {none} not reviewed: list it in settings-proof/none.json, or drive its handle, or make it {pending}");
-  assert.deepEqual(reviewedNone.filter((n) => !none.includes(n)), [], "listed, and no longer a {none}: take it off settings-proof/none.json");
+  // One proven in a test file of its own is checked there word for word (proveOnePlace refuses one not listed); here it
+  // must be a place the binding sends there.
+  const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b) : []));
+  const there = (n: string) => elsewhere.some((e) => n.startsWith(`${e.id} × ${e.context}: `));
+  assert.deepEqual(reviewedNone.filter((n) => !none.includes(n) && !there(n)), [], "listed, and no longer a {none}: take it off settings-proof/none.json");
 });
 
 test("every place restarted before it is looked at with nothing stored is a reviewed entry of settings-proof/restart.json, and every entry is used", () => {

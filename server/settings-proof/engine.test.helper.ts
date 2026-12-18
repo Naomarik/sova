@@ -639,6 +639,8 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
  * settings-proof/bindings.test.ts checks the list both ways.
  */
 const REVIEWED_RESTARTS: readonly string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
+/** The reviewed places with nothing that outlives a save (settings-proof/none.json): proveOnePlace refuses one not listed. */
+const REVIEWED_NONE: readonly string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
 export const restartEntry = (id: string, context: string, by: string, why: string): string => `${id} × ${context} (${by}): ${why}`;
 /** The restarts a binding's places use, as restart.json lists them. */
 export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
@@ -651,6 +653,9 @@ export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): st
 export function proveOnePlace(decl: Setting<any>, context: Context, by: string, binding: SettingBinding, proof: PlaceProof<any, any>, env: ProofEnv): Promise<string[]> {
   if (proof.restart && !REVIEWED_RESTARTS.includes(restartEntry(decl.id, context, by, proof.restart.why)))
     return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart.json, word for word`]);
+  // A {none} here is reviewed as a binding's is (settings-proof/none.json, "<id> × <context>: <why>"), word for word.
+  const none = proof.opened && "none" in proof.opened ? `${decl.id} × ${context}: ${proof.opened.none}` : null;
+  if (none && !REVIEWED_NONE.includes(none)) return Promise.resolve([`${none}: a {none} not reviewed: list it in settings-proof/none.json, word for word, or drive its handle`]);
   const followers = decl.followers.filter((f) => f.context === context && f.by?.includes(by));
   if (followers.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one follower there names ${by}`]);
   const one = { ...decl, followers } as unknown as Setting<any>;

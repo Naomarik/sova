@@ -15,11 +15,11 @@
  *   noteShareVisit, which the share routes call with the visitor's request): recorded on this host while the switch is on.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
-import { mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
-import { json } from "../harness.test.helper";
+import { PROOF_PI_MODEL, json } from "../harness.test.helper";
 
 // ---- the world: the Free default allowed, no address pinned, tunnels in-process --------------------------------
 
@@ -27,6 +27,7 @@ const SHARE = { kind: "share" } as const;
 /** The port a tunnel forwards to: only a number, nothing binds it (the share listener is never started here). */
 const TARGET = 48_124;
 let fake: import("../../share/tunnel/fake-tunnels.test.helper").FakeTunnels | null = null;
+let realFetch: typeof fetch | null = null;
 export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFiles>> {
   process.env.SOVA_QUICK_TUNNEL = "on";
   for (const k of ["SOVA_SHARE_PUBLIC_URL", "SOVA_SHARE_HOST", "SOVA_SHARE_PORT", "SOVA_SHARE_PREVIEW_URL"]) delete process.env[k];
@@ -39,6 +40,11 @@ export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFile
   manager.resetTunnelsForTest(fake.deps);
   // The app's mount handed the first manager its Account dep; this one gets the same.
   manager.configureTunnels({ account: accountTunnel });
+  // A setup chat's first message runs a turn: its model's address is answered here, refused, and nothing leaves the process.
+  realFetch = globalThis.fetch;
+  const was = realFetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
+    (input instanceof Request ? input.url : String(input)).startsWith("http://127.0.0.1:9/") ? Response.json({ error: "proof: no model here" }, { status: 503 }) : was(input, init)) as typeof fetch;
   return {};
 }
 /**
@@ -56,6 +62,7 @@ async function wired(on: boolean): Promise<void> {
   (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
 }
 export async function stopPublicLinksWorld(): Promise<void> {
+  if (realFetch) globalThis.fetch = realFetch;
   (await import("../../share/tunnel/wiring")).stopTunnelWiring();
   const manager = await import("../../share/tunnel/manager");
   for (const kind of ["candidate", "share"] as const) await manager.stopTunnel({ kind }, "proof over").catch(() => undefined);
@@ -316,7 +323,56 @@ const REMOVE_TOKEN: ActionBinding = {
   },
 };
 
+/** A message as its chat's file holds it (JSON-escaped). */
+const sentText = (text: string) => JSON.stringify(text).slice(1, -1);
+/** The chats Set Up With a Chat started, as its answer named them (the chat's file and folder). */
+const setupStarted: { path: string; cwd: string }[] = [];
+/** What a started chat holds: in the option's folder, its first message sent, and the brief that folder's AGENTS.md gives it. */
+async function setupChats(env: ProofEnv, since: number): Promise<{ started: number; inFolder: boolean; firstMessage: boolean; told: boolean }> {
+  const { firstMessage, setupBrief } = await import("../../share/setup-chat");
+  const dir = join(env.files.stateDir, "public-links-setup", "web-server");
+  const mine = setupStarted.slice(since);
+  const file = join(dir, "AGENTS.md");
+  return {
+    started: mine.length,
+    inFolder: mine.length > 0 && mine.every((c) => c.cwd === dir),
+    firstMessage: mine.length > 0 && mine.every((c) => existsSync(c.path) && readFileSync(c.path, "utf8").includes(sentText(firstMessage("web-server")))),
+    told: existsSync(file) && readFileSync(file, "utf8") === setupBrief("web-server"),
+  };
+}
+const SETUP_CHAT: ActionBinding = {
+  prepare: async (env) => {
+    await wired(false);
+    await saved(await putLinks(env, { route: "self", gateway: G1 }), "this host as the gateway");
+  },
+  // Its first message's turn is answered in this process (the world stands in for the model's address).
+  press: async (env) => {
+    const res = await env.request("/api/public-links/setup-chat", json("POST", { option: "web-server", model: PROOF_PI_MODEL }));
+    if (res.status !== 201) return res;
+    const chat = (await res.clone().json()) as { path: string; cwd: string };
+    setupStarted.push(chat);
+    // Its first message is in its file a moment after the answer: waited for (at most 5 s; a chat that never gets it fails the proof).
+    const { firstMessage } = await import("../../share/setup-chat");
+    for (let end = Date.now() + 5000; Date.now() < end && !(existsSync(chat.path) && readFileSync(chat.path, "utf8").includes(sentText(firstMessage("web-server")))); ) await new Promise((r) => setTimeout(r, 20));
+    return res;
+  },
+  refusals: [{ what: "an option that isn't one", send: (env) => env.request("/api/public-links/setup-chat", json("POST", { option: "carrier-pigeon" })), error: "option is one of account, web-server, funnel" }],
+  places: {
+    "new-chats": {
+      seam: "server/share/setup-chat.ts setupChatRoute (POST /api/public-links/setup-chat): a new chat in the option's folder, its first message, and the brief it is told (AGENTS.md, setupBrief for the setting now)",
+      arrange: async (env) => {
+        rmSync(join(env.files.stateDir, "public-links-setup"), { recursive: true, force: true });
+        return setupStarted.length;
+      },
+      observe: (h, env) => setupChats(env, h as number),
+      before: { started: 0, inFolder: false, firstMessage: false, told: false },
+      after: { started: 1, inFolder: true, firstMessage: true, told: true },
+    },
+  },
+};
+
 export const PUBLIC_LINKS_BINDINGS = {
+  "public-links.setup-chat": SETUP_CHAT,
   "public-links.route": ROUTE,
   "public-links.gateway": GATEWAY,
   "public-links.account": ACCOUNT,

@@ -135,7 +135,6 @@ export const SERVER_BINDINGS: Table = {
   "public-links.ingress-port": pending("Public links: a link's address and what carries it: next"),
   "public-links.forward-ip": pending("Public links: the preview proxy's forwarded address: next"),
   "public-links.download": pending("a button: its effect and refusal"),
-  "public-links.setup-chat": pending("a button: its effect and refusal"),
   "public-links.verify": pending("a button: its effect and refusal"),
   "public-links.resync": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),

@@ -8,21 +8,22 @@
  * - Visitor logging (visitor-logging.json): its two switches, read whole (one unusable value and both are off).
  */
 import { SHARE_PORT_DEFAULT } from "../public-links";
-import { action, screen, setting, type Followers } from "./declare";
+import { action, screen, setting, type Follower } from "./declare";
 
-/** Everything the share listener, tunnels, registry and previews read from the effective setting, at each use. */
-const SHARE: Followers = [
-  {
-    context: "public-links",
-    when: "at-once",
-    note: "a link's address and what carries it: the share listener, the Cloudflare tunnel, the ingress",
-    by: ["server/share/listener.ts", "server/share/share-state.ts", "server/share/ingress.ts", "server/share/tunnel/wiring.ts", "server/share/tunnel/manager.ts", "server/share/tunnel/routes.ts", "server/share/tunnel/account-token.ts"],
-  },
-  { context: "public-links", when: "at-once", note: "Share buttons and agents' sharing are refused while sharing is off", by: ["server/share/sharing-off.ts"] },
-  { context: "mesh", when: "at-once", note: "a routed host pushes its links to its gateway; a gateway takes them from the hosts it accepts", by: ["server/share/registry.ts", "server/share/gateway-client.ts"] },
-  { context: "project-sessions", when: "at-once", note: "a project's preview links and their addresses", by: ["server/project-previews.ts", "server/share/preview-address.ts", "server/share/preview-link.ts"] },
-  { context: "new-chats", when: "next-new-chat", note: "a setup chat is told what is set now", by: ["server/share/setup-chat.ts"] },
-];
+/** A link's address and what carries it, read from the effective setting at each use: the share listener, the tunnels, the ingress. */
+const ADDRESS: Follower = {
+  context: "public-links",
+  when: "at-once",
+  note: "a link's address and what carries it: the share listener, the Cloudflare tunnel, the ingress",
+  by: ["server/share/listener.ts", "server/share/share-state.ts", "server/share/ingress.ts", "server/share/tunnel/wiring.ts", "server/share/tunnel/manager.ts", "server/share/tunnel/routes.ts", "server/share/tunnel/account-token.ts"],
+};
+/** Off picked turns sharing off: only the route says it. */
+const SHARING_OFF: Follower = { context: "public-links", when: "at-once", note: "Share buttons and agents' sharing are refused while sharing is off", by: ["server/share/sharing-off.ts"] };
+/** This host as a gateway (route and gateway), or routed through one (route). */
+const MESH: Follower = { context: "mesh", when: "at-once", note: "a routed host pushes its links to its gateway; a gateway takes them from the hosts it accepts", by: ["server/share/registry.ts", "server/share/gateway-client.ts"] };
+const PREVIEWS: Follower = { context: "project-sessions", when: "at-once", note: "a project's preview links and their addresses", by: ["server/project-previews.ts", "server/share/preview-address.ts", "server/share/preview-link.ts"] };
+/** A setup chat's brief names this host's gateway and Account address; the route it never reads. */
+const SETUP: Follower = { context: "new-chats", when: "next-new-chat", note: "a setup chat is told what is set now", by: ["server/share/setup-chat.ts"] };
 
 export const PUBLIC_LINKS = screen("public-links", {
   "public-links.route": setting<unknown>({
@@ -38,7 +39,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "route",
     save: "staged",
-    followers: SHARE,
+    followers: [ADDRESS, SHARING_OFF, MESH, PREVIEWS],
   }),
   "public-links.gateway": setting<Record<string, unknown> | null>({
     id: "public-links.gateway",
@@ -51,7 +52,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "gateway",
     save: "staged",
-    followers: SHARE,
+    followers: [ADDRESS, MESH, PREVIEWS, SETUP],
   }),
   "public-links.account": setting<Record<string, unknown> | null>({
     id: "public-links.account",
@@ -63,7 +64,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "account",
     save: "staged",
-    followers: SHARE,
+    followers: [ADDRESS, PREVIEWS, SETUP],
   }),
   "public-links.ingress-port": setting<number>({
     id: "public-links.ingress-port",

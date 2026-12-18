@@ -1,12 +1,122 @@
 /**
- * Settings → Public links, proven (shared/settings/public-links.ts). The visitor switches are saved as the screen saves
- * them: PUT /api/visitor-logging with both, the other as it stands. The place proven is a visit to a shared link as the
- * share listener records it (server/visitor-identity.ts noteShareVisit, which the share routes call with the visitor's
- * request): recorded on this host while the switch is on. Product modules are imported when a place first acts, after
- * the test file set the scratch agent dir.
+ * Settings → Public links, proven (shared/settings/public-links.ts).
+ * - Where links open (the route, this host as a gateway, the Cloudflare Account's address), saved as the form's Save
+ *   sends them (PUT /api/public-links). Places: where a link minted here points (server/share/share-state.ts
+ *   shareState), whether sharing is refused (server/share/sharing-off.ts sharingOff), what this host answers peers as
+ *   their gateway (server/share/registry.ts: its public and preview address, and whether it takes a host's links), a
+ *   project's preview address (server/share/preview-address.ts previewAddress) and a setup chat's brief
+ *   (server/share/setup-chat.ts setupBrief, the AGENTS.md its route writes before the chat starts).
+ * - The Account's connector token, saved as the screen pastes it (PUT /api/public-links/account-token): the token the
+ *   Account tunnel runs with (server/share/tunnel/account-token.ts accountTunnel, the tunnel manager's account dep),
+ *   on in-process tunnels (server/share/tunnel/fake-tunnels.test.helper.ts: each start recorded, connected at once, no
+ *   program, no port). Turn On and Remove Token are pressed as the screen presses them.
+ * - The visitor switches, saved as the screen saves them: PUT /api/visitor-logging with both, the other as it stands.
+ *   The place proven is a visit to a shared link as the share listener records it (server/visitor-identity.ts
+ *   noteShareVisit, which the share routes call with the visitor's request): recorded on this host while the switch is on.
+ * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
-import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { StoreFiles } from "../store-io.test.helper";
 import { json } from "../harness.test.helper";
+
+// ---- the world: the Free default allowed, no address pinned, tunnels in-process --------------------------------
+
+const SHARE = { kind: "share" } as const;
+/** The port a tunnel forwards to: only a number, nothing binds it (the share listener is never started here). */
+const TARGET = 48_124;
+let fake: import("../../share/tunnel/fake-tunnels.test.helper").FakeTunnels | null = null;
+export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFiles>> {
+  process.env.SOVA_QUICK_TUNNEL = "on";
+  for (const k of ["SOVA_SHARE_PUBLIC_URL", "SOVA_SHARE_HOST", "SOVA_SHARE_PORT", "SOVA_SHARE_PREVIEW_URL"]) delete process.env[k];
+  const manager = await import("../../share/tunnel/manager");
+  const { fakeTunnels } = await import("../../share/tunnel/fake-tunnels.test.helper");
+  const { accountTunnel } = await import("../../share/tunnel/account-token");
+  const dir = join(env.files.stateDir, "tunnels");
+  mkdirSync(dir, { recursive: true });
+  fake = fakeTunnels({ dir, base: manager.realTunnelDeps(), dashboard: `http://127.0.0.1:${TARGET}` });
+  manager.resetTunnelsForTest(fake.deps);
+  // The app's mount handed the first manager its Account dep; this one gets the same.
+  manager.configureTunnels({ account: accountTunnel });
+  return {};
+}
+/**
+ * The share tunnel wired as the server wires it at its start (server/share/tunnel/wiring.ts: Account's mode, a route
+ * change starting or stopping it), its door the port's number only; or not wired. Wired only while the route is Free or
+ * Account: a gateway's route moves the share listener to its port (a socket: share-port.integration.test.ts's). Wired
+ * with no token saved, so the wiring's own start-up start of an Account tunnel stops at "no token" before its door.
+ */
+async function wired(on: boolean): Promise<void> {
+  const wiring = await import("../../share/tunnel/wiring");
+  wiring.stopTunnelWiring();
+  if (!on) return;
+  if ((await import("../../share/tunnel/account-token")).readAccountToken()) throw new Error("wire the share tunnel with no token saved");
+  await wiring.startTunnelWiring({ env: process.env });
+  (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
+}
+export async function stopPublicLinksWorld(): Promise<void> {
+  (await import("../../share/tunnel/wiring")).stopTunnelWiring();
+  const manager = await import("../../share/tunnel/manager");
+  for (const kind of ["candidate", "share"] as const) await manager.stopTunnel({ kind }, "proof over").catch(() => undefined);
+}
+const stopShareTunnel = async () => (await import("../../share/tunnel/manager")).stopTunnel(SHARE, "proof: a fresh start").catch(() => undefined);
+
+const putLinks = (env: ProofEnv, body: unknown) => env.request("/api/public-links", json("PUT", body));
+const pasteToken = (env: ProofEnv, token: string) => env.request("/api/public-links/account-token", json("PUT", { token }));
+/** A connector token as the Cloudflare dashboard makes them: base64 JSON naming the account, tunnel and secret. */
+const token = (t: string) => Buffer.from(JSON.stringify({ a: "proof-account", t, s: `secret-of-${t}-0123456789` })).toString("base64");
+async function saved(res: Response, what: string): Promise<void> {
+  if (!res.ok) throw new Error(`${what} was refused (${res.status}: ${await res.text()})`);
+}
+
+type Gateway = { publicUrl: string; front: "vhost" | "caddy" | "funnel" | "cloudflared"; sharePort: number; acceptFrom: "all" | string[]; previewUrl?: string };
+type Account = { publicUrl: string; previewUrl?: string };
+/** A routed host's StableID, accepted by G1 (all) and G2 (named), refused by G0. */
+const NODE = "proof-node-1";
+const G0: Gateway = { publicUrl: "https://links-zero.example.com", front: "funnel", sharePort: 5810, acceptFrom: ["proof-node-2"] };
+const G1: Gateway = { publicUrl: "https://links-one.example.com", front: "vhost", sharePort: 5811, acceptFrom: "all", previewUrl: "https://*.prev-one.example.com" };
+const G2: Gateway = { publicUrl: "https://links-two.example.com", front: "caddy", sharePort: 5812, acceptFrom: [NODE] };
+const A0: Account = { publicUrl: "https://acct-zero.example.com" };
+const A1: Account = { publicUrl: "https://acct-one.example.com", previewUrl: "https://*.acct-prev.example.com" };
+const A2: Account = { publicUrl: "https://acct-two.example.com" };
+const T0 = token("zero");
+const T1 = token("one");
+const T2 = token("two");
+
+// ---- the places ---------------------------------------------------------------------------------------------
+
+/** Where a link minted here points now: its source and address. */
+async function linkAddress(): Promise<{ source: string; publicUrl: string | null }> {
+  const s = (await import("../../share/share-state")).shareState();
+  return { source: s.source, publicUrl: s.publicUrl };
+}
+const SHARE_STATE = "server/share/share-state.ts shareState (where a link minted here points, read at each mint): its source and address";
+/** Whether a public link's mint is refused as sharing off. */
+const refusedOff = async (): Promise<boolean> => (await import("../../share/sharing-off")).sharingOff();
+/** What this host answers peers as their gateway: its public and preview address, and whether it takes NODE's links. */
+async function asGateway(): Promise<{ publicUrl: string | null; previewUrl: string | null; takes: boolean }> {
+  const r = await import("../../share/registry");
+  const g = r.gatewaySetting();
+  return { publicUrl: r.gatewayPublicUrl(), previewUrl: r.gatewayPreviewUrl(), takes: g ? r.acceptsNode(g, NODE) : false };
+}
+const REGISTRY = "server/share/registry.ts gatewaySetting, gatewayPublicUrl, gatewayPreviewUrl and acceptsNode (what this host answers as a gateway: its hello, its edge, a routed host's push)";
+const notGateway = { publicUrl: null, previewUrl: null, takes: false };
+/** A project's preview address: a wildcard address, Free's tunnel per app, or none. */
+async function preview(): Promise<{ url: string | null; mode: string | null }> {
+  const p = (await import("../../share/preview-address")).previewAddress();
+  return { url: p.url, mode: p.mode ?? null };
+}
+const PREVIEW = "server/share/preview-address.ts previewAddress (a project's preview links, read at each preview): its address or mode";
+/** What a setup chat started now is told, by its option: the share port, the addresses it names, whether it asks first. */
+async function brief(option: "web-server" | "account", hosts: readonly string[]): Promise<{ port: number; names: string[]; asks: boolean }> {
+  const b = (await import("../../share/setup-chat")).setupBrief(option);
+  return { port: Number(/127\.0\.0\.1:(\d+)/.exec(b)?.[1]), names: hosts.filter((h) => b.includes(h)), asks: b.includes("First ask the user") };
+}
+const SETUP_OPENED = {
+  pending: "a setup chat started before the save keeps the AGENTS.md its start wrote (server/share/setup-chat.ts setupChatRoute): its start makes a chat and sends its first message",
+} as const;
+const atEachMint = { none: "each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it" } as const;
 
 type Logging = { logVisitors: boolean; forwardIp: boolean };
 /** Save one switch as the screen does: both sent, the other as it stands. */
@@ -25,7 +135,194 @@ async function visitRecorded(): Promise<boolean> {
   return readIdentity().has(id);
 }
 
+const host = (url: string) => new URL(url).host;
+
+const ROUTE: SettingBinding<string> = {
+  // Account and this host as the gateway need their address (and Account its token) saved first.
+  prepare: async (env) => {
+    await wired(false);
+    await stopShareTunnel();
+    await saved(await pasteToken(env, T0), "the Account token");
+    await saved(await putLinks(env, { route: "quick", gateway: G1, account: A1 }), "the gateway and Account addresses");
+  },
+  missing: { noFile: "public-links.json without its route can't be read: it reads as Off, no tunnel, sharing still on (§mesh.public/free-default)" },
+  values: ["off", "account", "self", "quick"],
+  save: (v, env) => putLinks(env, { route: v }),
+  malformed: [{ body: { route: "sideways" }, error: /route must be/, send: (b, env) => putLinks(env, b) }],
+  places: {
+    "public-links": [
+      {
+        seam: SHARE_STATE,
+        observe: linkAddress,
+        expect: (v) =>
+          v === "account" ? { source: "account", publicUrl: A1.publicUrl } : v === "self" ? { source: "setting", publicUrl: G1.publicUrl } : v === "off" ? { source: "setting", publicUrl: null } : { source: "quick", publicUrl: null },
+        opened: atEachMint,
+      },
+      {
+        seam: "server/share/sharing-off.ts sharingOff (the first line of every public link's mint): refused while Off is picked",
+        observe: refusedOff,
+        expect: (v) => v === "off",
+        opened: atEachMint,
+      },
+    ],
+    mesh: { seam: REGISTRY, observe: asGateway, expect: (v) => (v === "self" ? { publicUrl: G1.publicUrl, previewUrl: G1.previewUrl!, takes: true } : notGateway), opened: atEachMint },
+    "project-sessions": {
+      seam: PREVIEW,
+      observe: preview,
+      expect: (v) => (v === "account" ? { url: A1.previewUrl!, mode: null } : v === "self" ? { url: G1.previewUrl!, mode: null } : v === "quick" ? { url: null, mode: "tunnel" } : { url: null, mode: null }),
+      opened: atEachMint,
+    },
+  },
+};
+
+const GATEWAY: SettingBinding<Gateway | null> = {
+  prepare: async (env) => {
+    await wired(false);
+    await saved(await putLinks(env, { route: "self", gateway: G0 }), "this host as the gateway");
+  },
+  missing: { noFile: 'route "self" needs its gateway: without it public-links.json can\'t be read, and links are off' },
+  values: [G1, G2],
+  save: (v, env) => putLinks(env, { gateway: v }),
+  malformed: [
+    { body: { gateway: { ...G1, publicUrl: "http://links.example.com" } }, error: "https://", send: (b, env) => putLinks(env, b) },
+    { body: { gateway: { ...G1, sharePort: 70000 } }, error: "The local port", send: (b, env) => putLinks(env, b) },
+  ],
+  places: {
+    "public-links": { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "setting", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
+    mesh: { seam: REGISTRY, observe: asGateway, expect: (v) => (v ? { publicUrl: v.publicUrl, previewUrl: v.previewUrl ?? null, takes: v.acceptFrom === "all" || v.acceptFrom.includes(NODE) } : notGateway), opened: atEachMint },
+    "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => (v ? { url: v.previewUrl ?? null, mode: null } : { url: null, mode: "tunnel" }), opened: atEachMint },
+    "new-chats": {
+      seam: "server/share/setup-chat.ts setupBrief (Your own web server's brief): the share port, the address it names, whether it asks for one first",
+      observe: () => brief("web-server", [G0, G1, G2].map((g) => host(g.publicUrl))),
+      expect: (v) => ({ port: v?.sharePort ?? 4802, names: v ? [host(v.publicUrl)] : [], asks: !v }),
+      opened: SETUP_OPENED,
+    },
+  },
+};
+
+const ACCOUNT: SettingBinding<Account | null> = {
+  prepare: async (env) => {
+    await wired(false);
+    await stopShareTunnel();
+    await saved(await pasteToken(env, T0), "the Account token");
+    await saved(await putLinks(env, { route: "account", account: A0 }), "Cloudflare Account");
+  },
+  missing: { noFile: 'route "account" needs its address: without it public-links.json can\'t be read, and links are off' },
+  values: [A1, A2],
+  save: (v, env) => putLinks(env, { account: v }),
+  malformed: [{ body: { account: { publicUrl: "not an address" } }, error: /publicUrl|public address/, send: (b, env) => putLinks(env, b) }],
+  places: {
+    "public-links": { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "account", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
+    "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => ({ url: v?.previewUrl ?? null, mode: v?.previewUrl ? null : "tunnel" }), opened: atEachMint },
+    "new-chats": {
+      seam: "server/share/setup-chat.ts setupBrief (Cloudflare Account's brief): the addresses it names, whether it asks for one first",
+      observe: () => brief("account", [A0, A1, A2].flatMap((a) => [host(a.publicUrl), ...(a.previewUrl ? [a.previewUrl.slice("https://".length)] : [])])),
+      expect: (v) => ({ port: 4802, names: v ? [host(v.publicUrl), ...(v.previewUrl ? [v.previewUrl.slice("https://".length)] : [])] : [], asks: !v }),
+      opened: SETUP_OPENED,
+    },
+  },
+};
+
+/** The token the share tunnel, on Cloudflare Account, last started with while it runs; null when it runs on none. */
+async function runningOn(): Promise<string | null> {
+  const { tunnelStatus } = await import("../../share/tunnel/manager");
+  const up = tunnelStatus(SHARE).state === "up";
+  const last = fake!.starts.filter((s) => !s.unit.endsWith("-candidate")).at(-1);
+  return up ? (last?.env.TUNNEL_TOKEN ?? null) : null;
+}
+/** The share tunnel, started if it can be (as the next link shared starts it), and the token it runs with. */
+async function startedOn(): Promise<string | null> {
+  await (await import("../../share/tunnel/manager")).ensureTunnel(SHARE).catch(() => null);
+  return runningOn();
+}
+
+const ACCOUNT_TOKEN: SettingBinding<string> = {
+  // On Cloudflare Account (A0), wired, the token file gone and no tunnel running.
+  prepare: async (env) => {
+    await saved(await pasteToken(env, T0), "the Account token");
+    await saved(await putLinks(env, { route: "account", account: A0 }), "Cloudflare Account");
+    rmSync(join(env.files.stateDir, "tunnels", "account-token.env"), { force: true });
+    await stopShareTunnel();
+    await wired(true);
+  },
+  values: [T1, T2],
+  save: (v, env) => pasteToken(env, v),
+  malformed: [
+    { body: "not-a-token", error: "That isn't a Cloudflare tunnel token.", send: (b, env) => pasteToken(env, b as string) },
+    { body: Buffer.from(JSON.stringify({ a: "proof-account", t: "no-secret" })).toString("base64").padEnd(44, "="), error: "That isn't a Cloudflare tunnel token.", send: (b, env) => pasteToken(env, b as string) },
+  ],
+  places: {
+    "public-links": {
+      seam: "server/share/tunnel/account-token.ts accountTunnel (the tunnel manager's Account dep, read at each start of the share tunnel): the token it runs with, started as a link shared starts it",
+      observe: startedOn,
+      expect: (v) => v || null,
+      // The tunnel running before a paste is restarted on the new token at once.
+      opened: { take: startedOn, observe: runningOn },
+    },
+  },
+};
+
+const TURN_ON: ActionBinding = {
+  prepare: async (env) => {
+    await wired(false);
+    await stopShareTunnel();
+    await saved(await putLinks(env, { route: "quick" }), "Cloudflare Free");
+  },
+  press: (env) => env.request("/api/public-links/turn-on", { method: "POST" }),
+  refusals: [
+    {
+      what: "Free turned off on this computer",
+      send: async (env) => {
+        process.env.SOVA_QUICK_TUNNEL = "off";
+        try {
+          return await env.request("/api/public-links/turn-on", { method: "POST" });
+        } finally {
+          process.env.SOVA_QUICK_TUNNEL = "on";
+        }
+      },
+      error: "Cloudflare Free is turned off on this computer (SOVA_QUICK_TUNNEL=off).",
+    },
+  ],
+  confirm: { pending: "its question (Turn on public links?, the consent sheet) is built in the component (src/components/PublicLinks*.tsx)" },
+  places: {
+    "public-links": {
+      seam: "server/public-links-routes.ts publicLinksInfo (GET /api/public-links, Free's address as the page and every mint read it): its warning",
+      arrange: async (env) => rmSync(join(env.files.stateDir, "public-links-consent.json"), { force: true }),
+      observe: async (_h, env) => ((await (await env.request("/api/public-links")).json()) as { share: { warningCode?: string } }).share.warningCode ?? null,
+      before: "quick-turn-on",
+      after: "quick-starting",
+    },
+  },
+};
+
+const REMOVE_TOKEN: ActionBinding = {
+  press: (env) => env.request("/api/public-links/account-token", { method: "DELETE" }),
+  places: {
+    "public-links": {
+      seam: "server/share/tunnel/account-token.ts accountTunnel (the share tunnel on Cloudflare Account): the token it runs with, and with none it isn't started",
+      arrange: async (env) => {
+        await stopShareTunnel();
+        await saved(await pasteToken(env, T1), "the Account token");
+        await saved(await putLinks(env, { route: "account", account: A0 }), "Cloudflare Account");
+        rmSync(join(env.files.stateDir, "tunnels", "account-token.env"), { force: true });
+        await wired(true);
+        await saved(await pasteToken(env, T1), "the Account token");
+        await startedOn();
+      },
+      observe: async () => [await runningOn(), await startedOn()],
+      before: [T1, T1],
+      after: [null, null],
+    },
+  },
+};
+
 export const PUBLIC_LINKS_BINDINGS = {
+  "public-links.route": ROUTE,
+  "public-links.gateway": GATEWAY,
+  "public-links.account": ACCOUNT,
+  "public-links.account-token": ACCOUNT_TOKEN,
+  "public-links.turn-on": TURN_ON,
+  "public-links.remove-token": REMOVE_TOKEN,
   "public-links.log-visitors": {
     save: (v: boolean, env) => saveLogging(env, { logVisitors: v }),
     places: {
@@ -37,4 +334,4 @@ export const PUBLIC_LINKS_BINDINGS = {
       },
     },
   },
-} satisfies Record<string, SettingBinding>;
+} satisfies Record<string, SettingBinding | ActionBinding>;

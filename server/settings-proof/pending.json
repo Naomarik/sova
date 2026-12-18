@@ -95,15 +95,9 @@
     "mesh.sync-logins",
     "mesh.subscriptions",
     "mesh.front-door",
-    "public-links.route",
-    "public-links.gateway",
-    "public-links.account",
     "public-links.ingress-port",
-    "public-links.account-token",
     "public-links.forward-ip",
-    "public-links.turn-on",
     "public-links.download",
-    "public-links.remove-token",
     "public-links.setup-chat",
     "public-links.verify",
     "public-links.resync",
@@ -152,6 +146,9 @@
     "mcp-servers.remove-server × confirm",
     "mcp-servers.remove-server × open-chats",
     "mcp-servers.approve × confirm",
-    "mcp-servers.remove-server#confirm-button"
+    "mcp-servers.remove-server#confirm-button",
+    "public-links.gateway × new-chats × opened",
+    "public-links.account × new-chats × opened",
+    "public-links.turn-on × confirm"
   ]
 }

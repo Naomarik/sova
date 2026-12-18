@@ -3,11 +3,12 @@
 // declared, on every screen that has its declarations, and every declaration is something an item shows.
 // An item leaves only by the user's decision, written in `dropped`; numbering has no gaps otherwise.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { DECLARED_SCREENS, RETIRED, SCREENS, declOf, isAction, isSetting, settingsList, type Screen } from "./index";
 import { WAYS, wayOf } from "./ways";
+import { ACTION_PARTS, LOCAL_PARTS, isActionPart } from "./action-parts.test.helper";
 
 interface Item {
   kind: string;
@@ -207,6 +208,18 @@ test("each item reviewed as two controls is a control mapped to a setting, holdi
   assert.ok(alsoProblem("THM-006", control("general.recent-count")), "another screen's");
   assert.ok(holds(control("themes.light"), "themes.dark", "THM-006"));
   assert.ok(!holds(control("themes.light"), "themes.dark", "THM-007"));
+});
+
+test("a button that does something on a setting's part is its binding's to prove, unless reviewed as only the page's", () => {
+  // Each reviewed one is such a button, with why, read in a file that is there.
+  const bad = Object.entries(LOCAL_PARTS).flatMap(([id, why]) => {
+    const file = why.split(":")[0]!;
+    return isActionPart(parity.items[id]) && why.trim() && existsSync(join(import.meta.dirname, "..", "..", file)) ? [] : [`${id}: ${why.slice(0, 60)}`];
+  });
+  assert.deepEqual(bad, []);
+  // The rest are the parts the bindings must name (server/settings-proof: a binding's parts), each a declared setting's.
+  assert.ok(ACTION_PARTS.length > 0);
+  for (const p of ACTION_PARTS) assert.ok(Object.values(parity.items).some((i) => i.to === p && isActionPart(i)), p);
 });
 
 test("every way into Settings listed is one today's inventory shows", () => {

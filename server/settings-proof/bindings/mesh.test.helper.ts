@@ -12,7 +12,7 @@ import type { MeshInfoView } from "../../../shared/mesh-access";
 import type { ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
-import { B, docExchange, extensionExchange, loginExchange, meshWorld, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
+import { B, docExchange, extensionExchange, loginExchange, meshWorld, newerPeerRefused, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -77,15 +77,16 @@ async function keysRemoveAsks(env: ProofEnv): Promise<{ sharesLogins: boolean; e
  * What a Create chat is told of the mesh when it asks for the settings: its sova_settings tool's get, run as the chat
  * runs it (server/create-settings-tool.ts over the server's run, which the app sets as at Sova's start).
  */
-async function createChatTold(): Promise<{ sync: Record<string, boolean>; frontDoor: string | null }> {
+async function createChatTold(): Promise<{ sync: Record<string, boolean>; frontDoor: string | null; host: string }> {
   const { createSettingsTool } = await import("../../create-settings-tool");
   const tool = createSettingsTool({ sessionId: "proof-create-chat", mode: () => "create", cwd: () => "" });
   const got = await (tool.execute as unknown as (id: string, params: unknown) => Promise<{ content: { text: string }[] }>)("proof", { op: "get" });
   const text = got.content.map((c) => c.text).join("\n");
   const sync = /^Sync: (.*)\.$/m.exec(text)?.[1];
   const door = /^Front door: (.*)\.$/m.exec(text)?.[1];
-  if (sync === undefined || door === undefined) throw new Error(`a Create chat was told no mesh: ${text.slice(-400)}`);
-  return { sync: Object.fromEntries(sync.split(", ").map((s) => [s.split(" ")[0], s.endsWith(" on")])), frontDoor: door === "none" ? null : door };
+  const host = /^Mesh: on\. This computer: (.*) \([^()]*\)\.$/m.exec(text)?.[1];
+  if (sync === undefined || door === undefined || host === undefined) throw new Error(`a Create chat was told no mesh: ${text.slice(-400)}`);
+  return { sync: Object.fromEntries(sync.split(", ").map((s) => [s.split(" ")[0], s.endsWith(" on")])), frontDoor: door === "none" ? null : door, host };
 }
 const TOLD_AT_GET = "a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call";
 /** A Create chat told whether `category` syncs. */
@@ -96,6 +97,9 @@ const toldSync = (category: string) => ({
   opened: { none: TOLD_AT_GET },
 });
 
+/** A peer on a newer host-to-host number, refused in shared/wire-areas.ts peerRefusal's words, naming this host. */
+const newerPeerRefusal = (host: string) => `${sentenceStart(host)} needs an update before it can take this.`;
+const PEER_REFUSAL_AFRESH = "each of b's calls is refused anew, naming the host read from the mesh at that call";
 /** This host's id: the name with none saved. */
 let hostId = "";
 /** A name as a sentence starts with it (shared/wire-areas.ts writes it so). */
@@ -202,18 +206,44 @@ export const MESH_BINDINGS = {
       { body: { hostLabel: "x".repeat(81) }, error: "80", send: (b, env) => env.request("/api/mesh/settings", json("PUT", b)) },
     ],
     places: {
-      mesh: {
-        seam: "server/mesh/hello.ts ownHello (GET /api/mesh/hello, as the peer listener answers a probe): the name this host is told by",
-        observe: helloName,
-        expect: (v: string | null) => v ?? hostId,
-        opened: { none: "a peer probes this host afresh for each hello; nothing it holds from before the save answers it" },
-      },
-      "open-chats": {
-        seam: "server/wire-gate.ts writingGate's refusingHost (POST /api/sessions/prompt from a page stating a newer writing number): the host the refusal names",
-        observe: sendRefusalNames,
-        expect: (v: string | null) => sentenceStart(v ?? hostId),
-        opened: { none: "each refused send names the host anew, read from the mesh at that send" },
-      },
+      mesh: [
+        {
+          seam: "server/mesh/hello.ts ownHello (GET /api/mesh/hello, as the peer listener answers a probe): the name this host is told by",
+          observe: helloName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "a peer probes this host afresh for each hello; nothing it holds from before the save answers it" },
+        },
+        {
+          seam: "server/sync/index.ts mountSync's peerAreaGate (GET /api/peer/sync/manifest from b stating a newer host-to-host number, through the peer listener's gate): the host the refusal names",
+          observe: (env) => newerPeerRefused(env, "GET", "/api/peer/sync/manifest"),
+          expect: (v: string | null) => newerPeerRefusal(v ?? hostId),
+          opened: { none: PEER_REFUSAL_AFRESH },
+        },
+        {
+          seam: "server/mesh/links-routes.ts peerAreaRefused (POST /api/peer/links, /links/:id/message and /links/:id/offers, b handing this host a link's copy, a message and an offer while stating a newer host-to-host number, through the peer listener's gate): the host each refusal names",
+          observe: async (env) => [
+            await newerPeerRefused(env, "POST", "/api/peer/links", {}),
+            await newerPeerRefused(env, "POST", "/api/peer/links/proof-link/message", {}),
+            await newerPeerRefused(env, "POST", "/api/peer/links/proof-link/offers", {}),
+          ],
+          expect: (v: string | null) => Array(3).fill(newerPeerRefusal(v ?? hostId)),
+          opened: { none: PEER_REFUSAL_AFRESH },
+        },
+      ],
+      "open-chats": [
+        {
+          seam: "server/wire-gate.ts writingGate's refusingHost (POST /api/sessions/prompt from a page stating a newer writing number): the host the refusal names",
+          observe: sendRefusalNames,
+          expect: (v: string | null) => sentenceStart(v ?? hostId),
+          opened: { none: "each refused send names the host anew, read from the mesh at that send" },
+        },
+        {
+          seam: "server/create-settings-run.ts meshWords over server/mesh/index.ts meshCardState (a Create chat's sova_settings get): the name this computer goes by, as the chat is told",
+          observe: async () => (await createChatTold()).host,
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: TOLD_AT_GET },
+        },
+      ],
       server: {
         seam: "server/transport/agent-wire.ts liveAgentDeps's device (server/transport/agent.ts prepareDestination, a transport arriving here that waits for you): the device the Needs you names",
         observe: transportNames,

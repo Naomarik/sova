@@ -95,6 +95,18 @@ async function fromB<T>(env: ProofEnv, method: string, path: string, body?: unkn
   return JSON.parse(res.body) as T;
 }
 
+/**
+ * b's call to this host stating the host-to-host number after this host's own (as a peer one release ahead sends it),
+ * through the peer listener's gate: the refusal's words (409), or a throw for any other answer.
+ */
+export async function newerPeerRefused(env: ProofEnv, method: string, path: string, body?: unknown): Promise<string> {
+  const gate = await (built ??= build(env));
+  const { PEER_AREA_HEADER, WIRE_AREAS } = await import("../../../shared/wire-areas");
+  const res = await gate.call(method, path, body === undefined ? undefined : JSON.stringify(body), { ...headers, [PEER_AREA_HEADER]: String(WIRE_AREAS.peer + 1) });
+  if (res.status !== 409) throw new Error(`${path}: a call on a newer number answered ${res.status}: ${res.body.slice(0, 200)}`);
+  return (JSON.parse(res.body) as { error: string }).error;
+}
+
 let fresh = 0;
 /** A folder of b's own, new for each exchange. */
 const bDir = (): string => {

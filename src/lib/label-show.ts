@@ -8,8 +8,10 @@
  *
  * The answer, `{"show": [{"key": "project", "name": "Project", "on": ["row", "head"]}, …]}`: at most LABEL_SHOW_MAX
  * entries, each a key by LABEL_KEY_RE, always under the declaring extension's own id (it can only name labels it
- * wrote), a short plain name, and where it shows. A bad entry is dropped alone; a word in `on` Sova doesn't know is
- * ignored, so a later place can be added. A 204 or `null` declares nothing.
+ * wrote), a short plain name, and where it shows. A bad entry, one past the 4 or a second one for a key is dropped
+ * alone and quietly: it never counts toward the mute, so a steady declaration keeps its good labels, and a newer
+ * extension's entry this Sova can't read costs nothing else. A word in `on` Sova doesn't know is ignored, so a later
+ * place can be added. A 204 or `null` declares nothing.
  *
  * Who decides is the computer you are looking at: this page's own extensions, in their listed order. A linked
  * computer's rows are read by the same `<extension id>:<key>` pair, so they show only where that computer's extension
@@ -21,7 +23,7 @@ import { isRowSovaWord, type RowExtension } from "./row-place";
 import { labelValue, type ParentOf } from "./list-place";
 import { CARD_FACT_NAMES } from "./row-card";
 
-/** Entries read from one answer; one past it makes the answer bad and is never read. */
+/** Entries read from one answer; one past it is never read (dropped quietly). */
 export const LABEL_SHOW_MAX = 4;
 /** A shown label's name ("Project"): the row chip's length. */
 export const LABEL_SHOW_NAME_MAX = 16;
@@ -78,30 +80,31 @@ function validEntry(raw: unknown, ext: RowExtension): ShownLabel | null | "nowhe
 }
 
 /**
- * One extension's answer into the labels it shows, whether any of it was bad, and whether it was malformed (not
- * that shape at all: dropped whole, the last good one stays). `null` (a 204) declares nothing and is no fault. A key
- * named twice keeps its first entry.
+ * One extension's answer into the labels it shows, how many entries were left out, and whether it was malformed (not
+ * that shape at all: dropped whole, the last good one stays, and it counts toward the mute). `null` (a 204) declares
+ * nothing and is no fault. Entries past LABEL_SHOW_MAX, a key named twice (its first entry kept) and an entry that
+ * breaks a rule are left out alone and never make the answer bad (`bad` is `malformed`).
  */
-export function validateShowAnswer(raw: unknown, ext: RowExtension): { answer: ShownLabel[]; bad: boolean; malformed: boolean } {
-  if (raw === null) return { answer: [], bad: false, malformed: false };
-  const malformed = { answer: [], bad: true, malformed: true };
+export function validateShowAnswer(raw: unknown, ext: RowExtension): { answer: ShownLabel[]; bad: boolean; malformed: boolean; dropped: number } {
+  if (raw === null) return { answer: [], bad: false, malformed: false, dropped: 0 };
+  const malformed = { answer: [], bad: true, malformed: true, dropped: 0 };
   if (typeof raw !== "object" || Array.isArray(raw)) return malformed;
   const all = (raw as Record<string, unknown>).show;
   if (!Array.isArray(all)) return malformed;
-  let bad = all.length > LABEL_SHOW_MAX;
+  let dropped = Math.max(0, all.length - LABEL_SHOW_MAX);
   const answer: ShownLabel[] = [];
   const keys = new Set<string>();
   for (const e of all.slice(0, LABEL_SHOW_MAX)) {
     const got = validEntry(e, ext);
     if (got === "nowhere") continue;
     if (!got || keys.has(got.key)) {
-      bad = true;
+      dropped++;
       continue;
     }
     keys.add(got.key);
     answer.push(got);
   }
-  return { answer, bad, malformed: false };
+  return { answer, bad: false, malformed: false, dropped };
 }
 
 /** Shown labels kept from last time (the lane's LABELS_SHOWN_KEY), each checked again by the answer's own rules:

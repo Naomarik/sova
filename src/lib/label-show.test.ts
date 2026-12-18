@@ -1,6 +1,7 @@
 // Run: pnpm test -- src/lib/label-show.test.ts
 // The labels Sova shows (src/lib/label-show.ts, §app.extensions/shown-labels): the `labels` place's answer over its
-// edges (a bad entry dropped alone, an unknown `on` word ignored, the first 4 read, a key named twice kept once);
+// edges (a bad entry dropped alone and quietly, an unknown `on` word ignored, the first 4 read, a key named twice kept
+// once; only a malformed answer is a fault);
 // what a value must be to be drawn (no invisible or direction-changing character, never one of Sova's own row
 // words), a linked computer's and this one's alike; and what a row and a header draw from every extension together
 // (extensions in their order, at most 4 on a row and 6 in a header, a label the page doesn't read never shown).
@@ -46,10 +47,11 @@ describe("an answer", () => {
       ],
       bad: false,
       malformed: false,
+      dropped: 0,
     });
   });
 
-  test("each bad entry is dropped alone and makes the answer bad; the good ones stay", () => {
+  test("each bad entry is dropped alone and quietly: no fault (nothing toward the mute), the good ones stay", () => {
     const bad: unknown[] = [
       null,
       "project",
@@ -77,8 +79,8 @@ describe("an answer", () => {
     for (const b of bad) {
       const got = validateShowAnswer({ show: [b, entry("branch")] }, boxes);
       assert.deepEqual(
-        [got.answer.map((l) => l.key), got.bad, got.malformed],
-        [["branch"], true, false],
+        [got.answer.map((l) => l.key), got.bad, got.malformed, got.dropped],
+        [["branch"], false, false, 1],
         `${JSON.stringify(b)} is dropped alone`,
       );
     }
@@ -101,18 +103,21 @@ describe("an answer", () => {
     assert.deepEqual([got.answer.map((l) => [l.key, l.row, l.head]), got.bad], [[["project", true, false]], false]);
   });
 
-  test(`the first ${LABEL_SHOW_MAX} entries are read, a key named twice keeps its first; either makes the answer bad`, () => {
+  test(`the first ${LABEL_SHOW_MAX} entries are read, a key named twice keeps its first; neither is a fault`, () => {
     const keys = ["a", "b", "c", "d", "e"];
     const over = validateShowAnswer({ show: keys.map((k) => entry(k)) }, boxes);
-    assert.deepEqual([over.answer.map((l) => l.key), over.bad], [keys.slice(0, LABEL_SHOW_MAX), true]);
+    assert.deepEqual([over.answer.map((l) => l.key), over.bad, over.dropped], [keys.slice(0, LABEL_SHOW_MAX), false, 1]);
     const twice = validateShowAnswer({ show: [entry("a", ["row"], "First"), entry("a", ["head"], "Second")] }, boxes);
-    assert.deepEqual([twice.answer.map((l) => l.name), twice.bad], [["First"], true]);
+    assert.deepEqual([twice.answer.map((l) => l.name), twice.bad, twice.dropped], [["First"], false, 1]);
   });
 
   test("null (a 204) shows nothing and is no fault; anything not that shape is dropped whole", () => {
-    assert.deepEqual(validateShowAnswer(null, boxes), { answer: [], bad: false, malformed: false });
-    assert.deepEqual(validateShowAnswer({ show: [] }, boxes), { answer: [], bad: false, malformed: false });
-    for (const m of [undefined, "x", 3, [], {}, { show: {} }, { show: "project" }]) assert.equal(validateShowAnswer(m, boxes).malformed, true, JSON.stringify(m));
+    assert.deepEqual(validateShowAnswer(null, boxes), { answer: [], bad: false, malformed: false, dropped: 0 });
+    assert.deepEqual(validateShowAnswer({ show: [] }, boxes), { answer: [], bad: false, malformed: false, dropped: 0 });
+    for (const m of [undefined, "x", 3, [], {}, { show: {} }, { show: "project" }]) {
+      const got = validateShowAnswer(m, boxes);
+      assert.deepEqual([got.malformed, got.bad], [true, true], JSON.stringify(m));
+    }
   });
 
   test("the pairs read: the declaring extension's own, in order, once each; kept ones checked again by the same rules", () => {

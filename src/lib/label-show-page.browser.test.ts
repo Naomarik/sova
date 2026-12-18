@@ -139,6 +139,9 @@ describe("with extensions that show labels", () => {
     assert.deepEqual(p.values("row"), ["acme", "web-shop", "fix-rounding"]);
     assert.deepEqual(p.values("head"), ["web-shop", "fix-rounding", "kim--fix"]);
     assert.deepEqual(p.asked.at(-1), ["desk:client", "boxes:project", "boxes:branch", "boxes:box"]);
+    // A session known only by its id (a project's recorded coding session) reads the page's own row of it.
+    assert.deepEqual(p.show.rowItemsFor("s-0").map((i) => i.value), ["acme", "web-shop", "fix-rounding"]);
+    assert.deepEqual(p.show.rowItemsFor("not-held"), []);
     p.dispose();
     // A pair the page doesn't read (past the 16) isn't shown.
     const tight = page({ extensions: [boxes], reads: (pair) => pair !== "boxes:project" });
@@ -211,6 +214,31 @@ describe("with extensions that show labels", () => {
     assert.equal(bad.calls.length, m, "muted: never asked again this page");
     assert.deepEqual(bad.values("row"), []);
     bad.dispose();
+  });
+
+  test("a partly bad answer, given again and again, keeps its good labels drawn and is never muted", async () => {
+    const partly = {
+      show: [
+        { key: "project", name: "Project", on: ["row"] },
+        { key: "project", name: "Again", on: ["row"] },
+        { key: "branch", name: "Folder", on: ["row"] },
+        { key: "box", name: "Box", on: [] },
+        { key: "a", name: "A", on: ["row"] },
+        { key: "b", name: "B", on: ["row"] },
+      ],
+    };
+    const p = page({ extensions: [boxes], answers: { boxes: partly } });
+    p.setSessions(many(1));
+    await tick();
+    for (let i = 0; i < 5; i++) {
+      p.setSessions(many(2 + i));
+      p.advance(ROW_ASK_MIN_MS);
+      await tick();
+    }
+    assert.equal(p.calls.length, 6, "asked every time");
+    assert.equal(p.policy.isMuted("boxes"), false);
+    assert.deepEqual(p.values("row"), ["web-shop"]);
+    p.dispose();
   });
 
   test("the extension going away forgets its labels, its pairs and its timers", async () => {

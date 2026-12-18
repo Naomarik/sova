@@ -82,10 +82,14 @@ export interface LabelShow {
   rowItems(s: SessionSummary): LabelItem[];
   /** The open session's header values (at most 6), or empty: no line. */
   headItems(s: SessionSummary): LabelItem[];
+  /** A row's values for a session known only by its id (a project's recorded coding session the list draws without
+      its summary): read from the page's own row of it, any computer's, read with the pairs like every other; empty
+      when the page holds none. */
+  rowItemsFor(sessionId: string): LabelItem[];
 }
 
 /** Nothing shown, ever: outside the provider, and the whole page while no extension names `labels`. */
-export const NO_LABEL_SHOW: LabelShow = { shown: () => [], rowItems: () => [], headItems: () => [] };
+export const NO_LABEL_SHOW: LabelShow = { shown: () => [], rowItems: () => [], headItems: () => [], rowItemsFor: () => [] };
 
 /** The page's shown labels, handed down from App to every list of session rows and the session header. */
 export const LabelShowContext = createContext<LabelShow>(NO_LABEL_SHOW);
@@ -206,10 +210,21 @@ export function createLabelShow(opts: {
   const reads = (pair: string) => (asks(), (opts.reads ?? readsPair)(pair));
   // A helper chat shows the labels of the chat that started it: the lookup is built only while something is shown.
   const parentOf = createMemo(() => (shown().length ? parentLookup((opts.rows ?? opts.sessions)() ?? []) : undefined));
+  // A session by its id, among every computer's rows: the map is built only while something is shown.
+  const byId = createMemo(() => {
+    if (!shown().length) return undefined;
+    const m = new Map<string, SessionSummary>();
+    for (const r of (opts.rows ?? opts.sessions)() ?? []) if (!m.has(r.id)) m.set(r.id, r);
+    return m;
+  });
 
   return {
     shown,
     rowItems: (s) => (shown().length ? rowItems(shown(), s, { parentOf: parentOf(), reads }) : []),
     headItems: (s) => (shown().length ? headItems(shown(), s, { parentOf: parentOf(), reads }) : []),
+    rowItemsFor: (id) => {
+      const s = byId()?.get(id);
+      return s ? rowItems(shown(), s, { parentOf: parentOf(), reads }) : [];
+    },
   };
 }

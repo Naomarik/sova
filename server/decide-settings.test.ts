@@ -236,6 +236,12 @@ describe("routes", () => {
     assert.equal(retired.status, 200);
     assert.deepEqual((retired.body as { warnings: string[] }).warnings, [], "a retired tags value raises no warning");
     assert.equal(readDecisionSettings().features.tags, true, "and is kept as it was");
+    // Conflict checks (reconcile) on with nobody to answer: the save stays quiet (the user's decision, Dec 18); only the
+    // screen's line (src/lib/decision-form.ts unansweredIssue) says nobody can answer.
+    const quiet = await saveDecisions({ ...decisionDefaults(), features: { attention: false, tags: false, reconcile: true } }, sources, rt);
+    assert.equal(quiet.status, 200);
+    assert.deepEqual((quiet.body as { warnings: string[] }).warnings, [], "Conflict checks on with nobody to answer saves with no warning");
+    assert.equal(readDecisionSettings().features.reconcile, true, "and is saved on");
     const ok = await saveDecisions({ ...decisionDefaults(), fallback: { backend: "pi", model: "prov/m", effort: "low" } }, sources, rt);
     assert.equal(ok.status, 200);
     assert.deepEqual(readDecisionSettings().fallback, { backend: "pi", model: "prov/m", effort: "low" });

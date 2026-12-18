@@ -81,15 +81,15 @@ test("a setting or button that asks first has its confirmation in today's Settin
   assert.deepEqual(bad, [], "a binding whose confirm doesn't match its declaration's");
 });
 
-test("a place proven in a test file of its own is proven there: the file runs proveOnePlace for exactly that setting, place and module", () => {
+test("a place proven in a test file of its own is proven there: the file runs proveOnePlace (a button's: proveOneEffect) for exactly that setting, place and module", () => {
   const root = new URL("../../", import.meta.url);
-  const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b) : []));
+  const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b).map((e) => ({ ...e, call: isActionBinding(b) ? "proveOneEffect" : "proveOnePlace" })) : []));
   const missing = elsewhere.filter((e) => {
     const file = new URL(e.file, root);
     if (!e.file.endsWith(".test.ts") || !existsSync(file)) return true;
-    return !readFileSync(file, "utf8").includes(`proveOnePlace(SETTINGS["${e.id}"], "${e.context}", "${e.by}",`);
+    return !readFileSync(file, "utf8").includes(`${e.call}(SETTINGS["${e.id}"], "${e.context}", "${e.by}",`);
   });
-  assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace call");
+  assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace (or proveOneEffect) call");
 });
 
 test("a bound setting or button proves every button that sits as a part or a step of it and does something, or waits for it as pending", () => {

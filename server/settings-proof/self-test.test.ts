@@ -252,6 +252,13 @@ test("a button whose press reaches nothing, or whose proof can't tell before fro
   const p = b.places.titles as import("./engine.test.helper").EffectProof;
   const same = await proveAction(d, { ...b, places: { titles: { ...p, after: p.before } } }, env);
   assert.ok(same.some((f) => /before and after are the same/.test(f)), JSON.stringify(same));
+  // Proven as one effect in a test file of its own (proveOneEffect): the same rule, at that effect only; a module no
+  // effect there names is refused before anything runs.
+  const { proveOneEffect } = await import("./engine.test.helper");
+  const by = d.effects.find((f) => f.context === "titles")!.by![0]!;
+  assert.deepEqual(await proveOneEffect(d, "titles", by, b, p, env), []);
+  assert.ok((await proveOneEffect(d, "titles", by, { ...b, press: async () => new Response("{}") }, p, env)).some((f) => /after the press/.test(f)));
+  assert.deepEqual(await proveOneEffect(d, "titles", "server/elsewhere.ts", b, p, env), ["summaries.shorten-titles × titles: no one effect there names server/elsewhere.ts"]);
 });
 
 test("a button that asks first is proven asking in its words, sending nothing when declined and the press when accepted", async () => {

@@ -11,7 +11,8 @@
  *     as pending by name; a follower naming no module, a context the declaration doesn't name, or a proof no follower of its context
  *     names, is red. A context two followers share is proven once per follower, not once.
  *  2. The values tried tell themselves apart: for every place, at least two of them must be expected to
- *     come out differently, or a place that ignores the setting would pass.
+ *     come out differently, or a place that ignores the setting would pass. With the save cycle (rule 4: each value, then
+ *     the first again), every place, a next-pass one too, so meets a pair of consecutive saves expected to differ.
  *  3. Missing means the default: with the key gone from its store, every place acts as for `default`.
  *  4. Each value, saved through the screen's own route and read back from storage, makes every place act
  *     as `expect(value)` says. Consecutive values differ, so a place that keeps the earlier one fails.
@@ -26,7 +27,7 @@
  */
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import type { Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
+import type { Action, Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
 import { check, type Rule } from "../../shared/form-rules";
 import { STORES } from "../../shared/settings/stores";
@@ -201,7 +202,7 @@ export interface EffectProof<O = unknown> {
 export interface ActionBinding {
   press(env: ProofEnv): Promise<Response>;
   prepare?(env: ProofEnv): Promise<void>;
-  places: Partial<Record<Context, EffectProof | Pending | readonly (EffectProof | Pending)[]>>;
+  places: Partial<Record<Context, EffectProof | Pending | ProvenIn | readonly (EffectProof | Pending | ProvenIn)[]>>;
   refusals?: readonly { what: string; send(env: ProofEnv): Promise<Response>; error: string | RegExp }[];
   /**
    * Its confirmation, required exactly when the declaration says it asks first (`confirm`): proven where the screen
@@ -624,6 +625,19 @@ export function proveOnePlace(decl: Setting<any>, context: Context, by: string, 
   const one = { ...decl, followers } as unknown as Setting<any>;
   const { confirm: _c, ...rest } = binding;
   return proveSetting(one, { ...rest, places: { [context]: proof } }, env);
+}
+
+/**
+ * Prove one effect of a button in a test file of its own (see ProvenIn; its press starts a program, as Add Login's runs
+ * `claude auth login`): the declaration narrowed to the effect in `context` whose modules include `by`, with `proof` its
+ * place; the press, prepare and refusals as bound. Its confirmation and steps are proven with the rest of the binding.
+ */
+export function proveOneEffect(decl: Action, context: Context, by: string, binding: ActionBinding, proof: EffectProof<any>, env: ProofEnv): Promise<string[]> {
+  const effects = decl.effects.filter((f) => f.context === context && f.by?.includes(by));
+  if (effects.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one effect there names ${by}`]);
+  const { confirm: _q, confirmBy: _b, ...one } = { ...decl, effects } as unknown as Action & { confirm?: string; confirmBy?: unknown };
+  const { confirm: _c, parts: _p, ...rest } = binding;
+  return proveAction(one as unknown as Action, { ...rest, places: { [context]: proof } }, env);
 }
 
 /** Rewrite what the place will read the way the mutant's bug would. */

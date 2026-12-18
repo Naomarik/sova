@@ -9,6 +9,12 @@ import { BATON_RULES, FILE_MB } from "../baton-limits";
 import type { ModelPick } from "../powers";
 import { fact, screen, setting } from "./declare";
 
+/** Every place photos in gathering chats reach: the gathering model's loadout and its people's attach button, and the Project Assistant's. */
+const PHOTO_PLACES = [
+  { context: "gathering-sessions", when: "next-message", by: ["server/baton-images.ts", "server/baton-loadout.ts", "server/org-routes.ts", "server/share/routes.ts"] },
+  { context: "project-assistant", when: "next-message", by: ["server/project-assistant.ts", "server/project-assistant-loadout.ts"] },
+] as const;
+
 const photosOn = { setting: "organizations.photos", equals: true, because: "Turn on People can send photos first." } as const;
 
 export const ORGANIZATIONS = screen("organizations", {
@@ -23,7 +29,7 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "messagesMax",
     save: "staged",
-    followers: [{ context: "gathering-sessions", when: "next-session", note: "sessions already started keep theirs" }],
+    followers: [{ context: "gathering-sessions", when: "next-session", note: "sessions already started keep theirs", by: ["server/baton.ts"] }],
   }),
   "organizations.photos": setting<boolean>({
     id: "organizations.photos",
@@ -34,7 +40,7 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "photos.enabled",
     save: "staged",
-    followers: [{ context: "gathering-sessions", when: "next-message" }],
+    followers: PHOTO_PLACES,
   }),
   "organizations.photos-per-message": setting<number>({
     id: "organizations.photos-per-message",
@@ -47,7 +53,7 @@ export const ORGANIZATIONS = screen("organizations", {
     key: "photos.perMessage",
     save: "staged",
     enabledWhen: photosOn,
-    followers: [{ context: "gathering-sessions", when: "next-message" }],
+    followers: PHOTO_PLACES,
   }),
   "organizations.photo-mb": setting<number>({
     id: "organizations.photo-mb",
@@ -61,7 +67,7 @@ export const ORGANIZATIONS = screen("organizations", {
     key: "photos.maxBytes",
     save: "staged",
     enabledWhen: photosOn,
-    followers: [{ context: "gathering-sessions", when: "next-message" }],
+    followers: PHOTO_PLACES,
   }),
   "organizations.photos-per-conversation": setting<number>({
     id: "organizations.photos-per-conversation",
@@ -74,7 +80,7 @@ export const ORGANIZATIONS = screen("organizations", {
     key: "photos.perConversation",
     save: "staged",
     enabledWhen: photosOn,
-    followers: [{ context: "gathering-sessions", when: "next-message" }],
+    followers: PHOTO_PLACES,
   }),
   "organizations.file-mb": setting<number>({
     id: "organizations.file-mb",
@@ -87,7 +93,7 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "files.maxBytes",
     save: "staged",
-    followers: [{ context: "gathering-sessions", when: "next-upload", note: "sessions that take files" }],
+    followers: [{ context: "gathering-sessions", when: "next-upload", note: "sessions that take files", by: ["server/baton-files.ts"] }],
   }),
   "organizations.assistant-model": setting<ModelPick | null>({
     id: "organizations.assistant-model",
@@ -99,7 +105,7 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "assistant",
     save: "staged",
-    followers: [{ context: "project-assistant", when: "next-session", note: "every organization that doesn't pick its own" }],
+    followers: [{ context: "project-assistant", when: "next-session", note: "every organization that doesn't pick its own", by: ["server/project-assistant-store.ts"] }],
   }),
   "organizations.assistant-price": fact({ id: "organizations.assistant-price", label: "Default model's price", source: "baton" }),
 });

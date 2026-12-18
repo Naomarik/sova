@@ -35,6 +35,8 @@ export interface Store {
   sync?: { category: SyncCategory; doc: string };
   /** Keys the owner keeps for itself, never a setting (a format version). */
   internal?: readonly string[];
+  /** It holds one value, not a document of keys: its one setting's key is "" (a secret file). */
+  single?: true;
   /** Values the whole document must hold to be read at all (`version: 1`); otherwise every setting in it reads as unset. */
   requires?: Readonly<Record<string, unknown>>;
 }
@@ -43,7 +45,7 @@ const s = (store: Store): Store => store;
 
 export const STORES = {
   decisions: s({ file: "~s/decisions.json", place: "host", owner: "server/decide-settings.ts", internal: ["version"], requires: { version: 1 } }),
-  "decisions-key": s({ file: "~s/secrets/jev-key", place: "host", owner: "server/decide-secret.ts" }),
+  "decisions-key": s({ file: "~s/secrets/jev-key", place: "host", owner: "server/decide-secret.ts", single: true }),
   baton: s({ file: "~s/baton-settings.json", place: "host", owner: "server/baton-settings.ts" }),
   web: s({ file: "~s/settings.json", place: "host", owner: "server/web-settings.ts", sync: { category: "settings", doc: "settings:sova/settings.json" }, internal: ["version"], requires: { version: 1 } }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),

@@ -83,6 +83,8 @@ export const CONTEXTS = {
   voice: "voice input",
   outreach: "messages Sova sends through Outreach",
   "public-links": "public links and where they open",
+  "session-list": "the session list's rows and Needs you",
+  usage: "a session's Time Spent and the usage view",
   updates: "Sova's updates",
   server: "Sova's server on this computer",
   accounts: "sign-ins and keys chats use",
@@ -121,14 +123,22 @@ export const MOMENTS = {
 export type Moment = keyof typeof MOMENTS;
 export const MOMENT_IDS = Object.keys(MOMENTS) as readonly Moment[];
 
-/** One place that must follow a setting, and from when. `note` says what about it follows, when not obvious. */
+/**
+ * One place that must follow a setting, and from when. `note` says what about it follows, when not obvious;
+ * `by` names the modules that act on it there (every reader of the key found in the code, so a reviewer and
+ * the proof can see which place each one is).
+ */
 export interface Follower {
   context: Context;
   when: Moment;
   note?: string;
+  by?: readonly string[];
 }
 /** At least one: a setting nothing follows can't be declared. */
 export type Followers = readonly [Follower, ...Follower[]];
+
+/** The same places, each saying what about it follows this setting (one list shared by several gates). */
+export const gating = (list: Followers, what: string): Followers => list.map((f) => ({ ...f, note: f.note ? `${f.note}: ${what}` : what })) as unknown as Followers;
 
 /**
  * A condition on another declaration, by id: shown (or usable) only while `setting` is `equals`. `because`
@@ -188,6 +198,13 @@ interface SettingSpec<T> extends Common {
   key: string;
   /** Older paths of the same value its owner still reads when `key` is missing (a renamed key). */
   oldKeys?: readonly string[];
+  /**
+   * The ways its value in force can differ from what is stored (shared/settings/in-force.ts), each with
+   * what causes it: an environment variable that overrides it, a wider value it inherits (a computer
+   * that can't have it is `available`). The proof adds "acted on what is stored instead of what is in
+   * force" for these.
+   */
+  resolves?: Readonly<Partial<Record<"overridden" | "inherited", string>>>;
   save: "staged" | "immediate" | "own-confirm";
   followers: Followers;
 }
@@ -249,6 +266,8 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   followersOk(spec.id, spec.followers);
   if (!(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.followers);
+  // "" (the whole store) only for a store of one value: anywhere else it would claim every key of the store.
+  if ((spec.key === "") !== !!(STORES[spec.store] as Store).single) throw new Error(`settings: ${spec.id}'s key "${spec.key}" doesn't fit ${spec.store}, a store of ${(STORES[spec.store] as Store).single ? "one value" : "keys"}`);
   // A project's own file changes by a commit its screen confirms (§app.merge-queue/settings-save), never by Save Changes.
   const projectFile = (STORES[spec.store] as Store).place === "project-file";
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);

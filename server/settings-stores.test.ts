@@ -1,16 +1,17 @@
-// The stores Settings declares (shared/settings/stores.ts), checked against their real owners: every key an
-// owner keeps is a declared setting's (or inside one, for a model pick or an editor's value), an old name a
-// setting still reads, the store's own (`internal`), or retired (shared/settings/retired.ts). A key that is
-// none of these is a value Sova keeps that no declaration explains, and fails here.
+// The stores Settings declares (shared/settings/stores.ts), checked against their real owners, both ways:
+// - every key an owner keeps is a declared setting's (or inside one, for a model pick or an editor's value), an
+//   old name a setting still reads, the store's own (`internal`), or retired (shared/settings/retired.ts);
+// - every declared key survives its owner's read: a setting on a key its owner neither reads nor keeps would be
+//   dead by construction.
+// The document each owner reads is built from the declarations (each declared key at a value that isn't its
+// default, beside every retired and internal key), so a key the owner adds only for some values is reached.
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { RETIRED, STORES, isRetired, isSetting, settingsList, type StoreId } from "../shared/settings";
-import { normalizeDecisionSettings } from "./decide-settings";
-import { readBatonSettings } from "./baton-settings";
+import { RETIRED, STORES, STORE_IDS, hasKey, isSetting, settingsList, type Setting, type Store, type StoreId } from "../shared/settings";
+import { OWNERS, STORE_OWNERS, cleanupOwners, otherValue, setAt } from "./settings-owners.test.helper";
+
+after(cleanupOwners);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -20,45 +21,48 @@ function leaves(doc: unknown, at = ""): string[] {
   return Object.entries(doc).flatMap(([k, v]) => leaves(v, at ? `${at}.${k}` : k));
 }
 
+const settingsOf = (store: StoreId) => settingsList().filter((d): d is Setting => isSetting(d) && d.store === store);
+
 /** Why a stored key is there, or null when nothing explains it. */
 function explained(store: StoreId, key: string): string | null {
-  const within = (owned: string) => owned === "" || key === owned || key.startsWith(`${owned}.`);
-  for (const d of settingsList().filter(isSetting))
-    if (d.store === store && [d.key, ...(d.oldKeys ?? [])].some(within)) return d.id;
-  if ((STORES[store] as { internal?: readonly string[] }).internal?.some(within)) return "internal";
+  const within = (owned: string) => key === owned || key.startsWith(`${owned}.`);
+  for (const d of settingsOf(store)) if ([d.key, ...(d.oldKeys ?? [])].some(within)) return d.id;
+  if ((STORES[store] as Store).internal?.some(within)) return "internal";
   if (RETIRED.some((r) => r.store === store && within(r.key))) return "retired";
   return null;
 }
 
-const unexplained = (store: StoreId, doc: unknown) => leaves(doc).filter((k) => explained(store, k) === null);
+/** The store's whole valid document, every declared key at a value that isn't its default, every retired and internal key set. */
+function fullDoc(store: StoreId): Record<string, unknown> {
+  let doc = structuredClone(STORE_OWNERS[store]!.base);
+  for (const r of RETIRED.filter((r) => r.store === store)) doc = setAt(doc, r.key, true);
+  for (const d of settingsOf(store)) doc = setAt(doc, d.key, otherValue(d, OWNERS[d.id as keyof typeof OWNERS]!));
+  return doc;
+}
 
-const dir = mkdtempSync(join(tmpdir(), "sova-settings-stores-"));
-after(() => rmSync(dir, { recursive: true, force: true }));
+const jsonStores = STORE_IDS.filter((s) => !(STORES[s] as Store).single && settingsOf(s).length > 0);
+
+test("every store with declared settings has its owner here", () => {
+  assert.deepEqual(jsonStores.filter((s) => !STORE_OWNERS[s]), []);
+});
 
 describe("each owner keeps only declared, internal or retired keys", () => {
-  test("decisions.json, as its owner reads (and so writes) a full file", () => {
-    const full = normalizeDecisionSettings({
-      version: 1,
-      jev: { enabled: false },
-      fallback: { backend: "pi", model: "prov/m", effort: "off" },
-      features: { attention: true, tags: true, reconcile: false, messageLabels: true },
-      exclusions: ["~/x"],
-      neverSendTui: true,
+  for (const store of jsonStores.filter((s) => STORE_OWNERS[s]))
+    test(store, () => {
+      const read = STORE_OWNERS[store]!.read(fullDoc(store));
+      assert.deepEqual(leaves(read).filter((k) => explained(store, k) === null), [], "kept by the owner, explained by nothing");
     });
-    assert.deepEqual(unexplained("decisions", full), []);
-    assert.ok(isRetired("decisions", "features.tags"), "the old automatic-tags value is retired");
-  });
+});
 
-  test("baton-settings.json, as its owner reads a full file", () => {
-    const file = join(dir, "baton-settings.json");
-    writeFileSync(
-      file,
-      JSON.stringify({ messagesMax: 10, photos: { enabled: false, perMessage: 2, maxBytes: 2 * 1024 * 1024, perConversation: 9 }, files: { maxBytes: 3 * 1024 * 1024 }, assistant: { model: "p/m", thinking: "low" } }),
-    );
-    assert.deepEqual(unexplained("baton", readBatonSettings(file)), []);
-  });
+describe("every declared key survives its owner's read", () => {
+  for (const store of jsonStores.filter((s) => STORE_OWNERS[s]))
+    test(store, () => {
+      const read = STORE_OWNERS[store]!.read(fullDoc(store));
+      assert.deepEqual(settingsOf(store).filter((d) => !hasKey(read, d.key)).map((d) => d.id), [], "declared on a key the owner neither reads nor keeps");
+    });
+});
 
-  test("the check itself: a key no one declares is caught, a retired one isn't", () => {
-    assert.deepEqual(unexplained("decisions", { version: 1, features: { tags: true, somethingNew: true } }), ["features.somethingNew"]);
-  });
+test("the check itself: a key nothing declares is caught, a retired or internal one isn't", () => {
+  const caught = (doc: unknown) => leaves(doc).filter((k) => explained("decisions", k) === null);
+  assert.deepEqual(caught({ version: 1, features: { tags: true, somethingNew: true } }), ["features.somethingNew"]);
 });

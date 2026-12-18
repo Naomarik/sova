@@ -107,6 +107,10 @@ describe("the factories refuse a declaration that isn't one", () => {
     for (const [id, store] of Object.entries(STORES) as [string, Store][])
       if (store.place === "project-file") assert.throws(() => setting({ ...base, id: "decisions.x", store: id as "decisions", save: "staged" }), /must save by its own confirm/, id);
   });
+  test("the whole store (key \"\") only for a store of one value, and such a store only that way", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", key: "" }), /a store of keys/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", kind: "text", default: "", store: "decisions-key", key: "k" }), /a store of one value/);
+  });
   test("an unknown store", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", store: "nowhere" as "decisions" }), /unknown store/);
   });

@@ -5,11 +5,12 @@
 // linked into the scratch agent dir. Their `claude` is the runner's stand-in (scripts/fake-claude.mjs, first on PATH in
 // this tier), which answers each turn naming the login directory it ran in ("Fake answer from login <dir>."): an added
 // login's id, or Claude Code's own directory (CLAUDE_CONFIG_DIR here, signed in). What is proven: the login a chat's,
-// and a worker's, Claude process ran on. The bindings (bindings/accounts.test.helper.ts) name this file for those
+// and a worker's, Claude process ran on; and the login of each one-shot `claude -p` run (a researched answer's helper,
+// a summary on a Claude Code line), which the stand-in records with it. The bindings (bindings/accounts.test.helper.ts) name this file for those
 // places, and settings-proof/bindings.test.ts checks it holds the proveOnePlace calls.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { after, before, test } from "node:test";
 import { linkPiConfigExtensions } from "../testing/agent-dir";
@@ -26,6 +27,11 @@ const signedIn = (dir: string) => {
 const OWN_DIR = join(agentDir, "own-claude");
 signedIn(OWN_DIR);
 process.env.CLAUDE_CONFIG_DIR = OWN_DIR;
+// A one-shot (`claude -p` with a JSON envelope: a summary, a researched answer) answers, and each run is recorded with
+// the login it ran on (scripts/fake-claude.mjs FAKE_CLAUDE_ONESHOT, FAKE_CLAUDE_RECORD).
+const RECORD = join(agentDir, "claude-record.jsonl");
+process.env.FAKE_CLAUDE_ONESHOT = "1";
+process.env.FAKE_CLAUDE_RECORD = RECORD;
 mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 linkPiConfigExtensions(agentDir);
 writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ retry: { enabled: false } }));
@@ -181,5 +187,124 @@ test("accounts.claude-order is taken by a chat's Claude process as it starts", a
 });
 test("accounts.claude-order is taken by a worker's Claude process as it starts", async () => {
   const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "workers", "pi-config/extensions/claude-code/provider/index.ts", ORDER, processPlace(WORKER_SEAM, aWorker, firstOfOrder), env);
+  assert.deepEqual(fails, []);
+});
+
+// ---- one-shots: a summary and a researched answer, each a `claude -p` run on the first usable login at its start ----
+
+/** The logins of the one-shot runs recorded since the last `forget`, in order. */
+const oneShots = (): string[] =>
+  existsSync(RECORD)
+    ? readFileSync(RECORD, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { login?: string; oneshot?: string }).filter((r) => typeof r.oneshot === "string").map((r) => loginOf(r.login ?? ""))
+    : [];
+const forget = (): void => rmSync(RECORD, { force: true });
+
+/** The search tool as a chat holds it (server/web/tools.ts searchTool, built when the chat's tools are), asked for a researched answer. */
+type Tool = Awaited<ReturnType<typeof aSearchTool>>;
+async function aSearchTool() {
+  const { searchTool } = await import("../web/tools");
+  return searchTool({ path: join(agentDir, "proof-search.jsonl"), sessionId: "proof-search" });
+}
+async function researched(t: Tool): Promise<string[]> {
+  forget();
+  const out = await t.execute("proof", { query: "which login answers this", answer: true }, new AbortController().signal, undefined, undefined as never);
+  const said = JSON.stringify(out);
+  if (!said.includes("Fake summary")) throw new Error(`the researched answer wasn't Claude's: ${said.slice(0, 300)}`);
+  return oneShots();
+}
+const SEARCH_SEAM = "server/web/depth.ts askClaude (a researched answer's Claude helper, through server/web/tools.ts searchTool answer:true): the logins its `claude -p` runs on";
+const searchPlace = <T>(expect: (v: T) => string) => ({
+  seam: SEARCH_SEAM,
+  observe: async () => researched(await aSearchTool()),
+  expect: (v: T) => [expect(v)],
+  // A chat's search tool, built before the save, asks at each call.
+  opened: { take: aSearchTool, observe: (h: unknown) => researched(h as Tool) },
+});
+
+test("accounts.claude-logins is taken by a researched answer's Claude helper at each request", async () => {
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-logins"], "search", "server/web/depth.ts", LOGINS, searchPlace(firstOfLogins), env);
+  assert.deepEqual(fails, []);
+});
+test("accounts.claude-order is taken by a researched answer's Claude helper at each request", async () => {
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "search", "server/web/depth.ts", ORDER, searchPlace(firstOfOrder), env);
+  assert.deepEqual(fails, []);
+});
+
+/**
+ * A summary run of a chat's topic outline on a Claude Code summary line (pi-config/extensions/topic-outline's
+ * summarizers/claude-cli.ts, its `claude -p` started on the first usable login at each run): the line saved as Settings →
+ * Summaries saves it, the outline run at once after each turn (topic-outline.json's trigger).
+ */
+const LINE_MODEL = "claude-haiku-5-5";
+async function claudeLine(e: ProofEnv): Promise<void> {
+  const res = await e.request("/api/settings/summarizer", json("PUT", { primary: { backend: "claude-code", model: LINE_MODEL }, fallback: null }));
+  if (!res.ok) throw new Error(`the summary line wasn't saved: ${res.status} ${await res.text()}`);
+  writeFileSync(join(e.agentDir, "topic-outline.json"), JSON.stringify({ trigger: { debounceMs: 0, minNewMessages: 1 } }));
+}
+interface Outlined extends Held {
+  statuses: string[];
+}
+/** A chat open with its outline's statuses taken as its page takes them. */
+async function anOutlineChat(): Promise<Outlined> {
+  const h = await aChat();
+  const statuses: string[] = [];
+  const take = (m: unknown) => {
+    const r = (m as { type?: string; request?: { method?: string; statusKey?: string; statusText?: string } }).request;
+    if ((m as { type?: string }).type === "ui_request" && r?.method === "setStatus" && r.statusKey === "topic-outline") statuses.push(r.statusText ?? "");
+  };
+  h.chat.attach({ send: take, sendRaw: (j: string) => take(JSON.parse(j)) } as never);
+  return { ...h, statuses };
+}
+/** One turn, and the summary run after it to its end (the status after the one saying it outlines): the logins its one-shots ran on. */
+async function summaryLogins(o: Outlined): Promise<string[]> {
+  forget();
+  const from = o.statuses.length;
+  await turnOn(o);
+  const end = Date.now() + 30_000;
+  const outlining = () => o.statuses.slice(from).findIndex((x) => x.includes("outlining"));
+  while (!(outlining() >= 0 && o.statuses.length > from + outlining() + 1)) {
+    if (Date.now() > end) throw new Error(`no summary run ended: ${JSON.stringify(o.statuses.slice(from))}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return [...new Set(oneShots())];
+}
+const SUMMARY_SEAM = "pi-config/extensions/topic-outline/summarizers/claude-cli.ts (a chat's topic-outline summary run on a Claude Code line, its loginEnv at each run): the logins its `claude -p` runs on";
+const summaryPlace = <T>(expect: (v: T) => string) => ({
+  seam: SUMMARY_SEAM,
+  observe: async () => {
+    const o = await anOutlineChat();
+    try {
+      return await summaryLogins(o);
+    } finally {
+      await done(o);
+    }
+  },
+  expect: (v: T) => [expect(v)],
+  // A chat open before the save: its outline's next run takes the login afresh.
+  opened: {
+    take: anOutlineChat,
+    observe: async (h: unknown) => {
+      try {
+        return await summaryLogins(h as Outlined);
+      } finally {
+        await done(h as Held);
+      }
+    },
+  },
+});
+const withClaudeLine = (b: SettingBinding): SettingBinding => ({
+  ...b,
+  prepare: async (e: ProofEnv) => {
+    await claudeLine(e);
+    await b.prepare?.(e);
+  },
+});
+
+test("accounts.claude-logins is taken by a summary made with the Claude Code CLI at each run", async () => {
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-logins"], "summaries", "pi-config/extensions/topic-outline/summarizers/claude-cli.ts", withClaudeLine(LOGINS), summaryPlace(firstOfLogins), env);
+  assert.deepEqual(fails, []);
+});
+test("accounts.claude-order is taken by a summary made with the Claude Code CLI at each run", async () => {
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "summaries", "pi-config/extensions/topic-outline/summarizers/claude-cli.ts", withClaudeLine(ORDER), summaryPlace(firstOfOrder), env);
   assert.deepEqual(fails, []);
 });

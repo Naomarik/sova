@@ -158,8 +158,9 @@ const CLAUDE_ELSEWHERE = {
   turn: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
   workers: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
   "new-chats": { pending: "the built-in Claude profile follows whether a login is signed in, which only Add Login's sign-in and Remove Login (each a `claude` run) change" },
-  search: { pending: "a researched answer's Claude helper is a `claude` print run" },
-  summaries: { pending: "a summary made with the Claude Code CLI is a `claude` run" },
+  // A researched answer's helper and a summary on a Claude Code line: each a recorded `claude -p` run, in the same file.
+  search: { provenIn: CLAUDE_PROCESSES, by: "server/web/depth.ts" },
+  summaries: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/topic-outline/summarizers/claude-cli.ts" },
   usage: { pending: "the usage view's Claude logins are fetched in pi-config's usage-status extension, in a chat's pi process" },
   accounts: { pending: "the Connect an account card follows whether a login is signed in, which only Add Login's sign-in and Remove Login change" },
   mesh: { pending: "the pool agent mirrors the registry only with the mesh on (proven with the pool's settings)" },

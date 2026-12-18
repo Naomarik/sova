@@ -203,6 +203,9 @@ export const STORES = {
   }),
   "browser-keyboard-set": s({ file: "browser:sova:keyboard-set", place: "browser", owner: "src/lib/keyboard-sets.ts", single: true }),
   "browser-keyboard-dismissed": s({ file: "browser:sova:keyboard-defaults-dismissed", place: "browser", owner: "src/lib/keyboard-edits.ts", single: true }),
+  // Settings → Voice: the model this host dictates with, and each device's decoding settings per model, beside each
+  // downloaded model's self-test record (the owner's own). A missing or unreadable file is the defaults.
+  "voice-settings": s({ file: "~s/voice/settings.json", place: "host", owner: "server/voice/settings.ts", internal: ["version", "models"], requires: { version: 1 } }),
 } as const satisfies Record<string, Store>;
 
 export type StoreId = keyof typeof STORES;

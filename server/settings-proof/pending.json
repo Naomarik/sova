@@ -162,6 +162,19 @@
     "keyboard.rename-set",
     "keyboard.delete-set",
     "keyboard.reset-all",
-    "keyboard.dismiss-moved"
+    "keyboard.dismiss-moved",
+    "voice.model",
+    "voice.device-settings",
+    "voice.setup",
+    "voice.cancel-setup",
+    "voice.repair",
+    "voice.uninstall",
+    "voice.test-mic",
+    "voice.download-model",
+    "voice.delete-model",
+    "voice.calibrate",
+    "voice.find-best",
+    "voice.delete-clips",
+    "voice.forget-device"
   ]
 }

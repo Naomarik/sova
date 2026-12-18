@@ -26,6 +26,7 @@ import { PUBLIC_LINKS } from "./public-links";
 import { SEARCH } from "./search";
 import { SUMMARIES } from "./summaries";
 import { THEMES } from "./themes";
+import { VOICE } from "./voice";
 
 export * from "./declare";
 export { PLACES, STORES, STORE_IDS, storeOf, whereKept, type Place, type Store, type StoreId, type SyncCategory } from "./stores";
@@ -43,6 +44,7 @@ const BY_SCREEN = {
   mesh: MESH,
   "public-links": PUBLIC_LINKS,
   outreach: OUTREACH,
+  voice: VOICE,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

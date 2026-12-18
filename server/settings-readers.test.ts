@@ -141,6 +141,11 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   // The key's own definition, and every import of it (pi's theme has a THEME_KEY of its own, a symbol: not this one).
   "browser-theme": [{ access: /\bTHEME_KEY = "sova:theme"|import\s*\{[^}]*\bTHEME_KEY\b[^}]*\}\s*from\s*["'][^"']*\/theme(-prepaint)?["']/ }],
   "browser-typography": [{ access: /\bTYPOGRAPHY_KEY\b/ }],
+  // The voice file: read through its owner's readers, and the model in use through the installer's.
+  "voice-settings": [
+    { module: "voice/settings", names: ["readSettings", "activeModelId", "updateSettings", "decodeFor"] },
+    { module: "voice/install", names: ["activeModel"] },
+  ],
   // The keyboard sets: GET and PUT read them through the owner's own routes alone.
   "keyboard-sets": [{ module: "keybindings", names: ["readKeyboardSets", "writeKeyboardSets", "parseKeyboardSetsFile", "keyboardSetsPath"] }],
   memory: [
@@ -211,6 +216,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/public-links-routes.ts": { why: "Settings → Public links' own GET and PUT, its visitor switches, and its Turn On, Verify and Cancel" },
   "server/outreach/routes.ts": { why: "Settings → Outreach's own GET and PUT, an organization's sender pick, and the sender's buttons" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
+  "server/voice/voice-devices-test-fixtures.ts": { why: "the voice tests' fixtures (a module the unit and integration tests load), never run by Sova" },
   "src/lib/typography.ts": { why: "names the fonts' key and parses it; src/lib/theme.ts, its owner, opens it", only: ['export const TYPOGRAPHY_KEY = "sova:typography";'] },
 };
 

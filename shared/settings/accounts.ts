@@ -130,7 +130,7 @@ export const ACCOUNTS = screen("accounts", {
     save: "immediate",
     followers: [
       { context: "mesh", when: "at-once", note: "a pinned login is lent to its device first; a login that isn't used is never lent; its name on every device; a login moved to a linked Sova leaves the pool and comes back to it", by: ["server/claude-pool/agent.ts", "server/claude-handover.ts"] },
-      { context: "open-chats", when: "at-once", note: "a chat's login chip and whether its picked login can be asked for", by: ["server/claude-login-state.ts"] },
+      { context: "open-chats", when: "next-pass", note: "a chat's login chip and whether its picked login can be asked for", by: ["server/claude-login-state.ts"] },
       { context: "project-sessions", when: "at-once", note: "a pooled login may be given to a project or an organization", by: ["server/claude-login-known.ts"] },
       { context: "accounts", when: "at-once", note: "the Connect an account card counts a pooled login this device can use", by: ["server/account-setup.ts"] },
     ],

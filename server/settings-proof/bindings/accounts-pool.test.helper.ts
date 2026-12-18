@@ -20,6 +20,12 @@ import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
 import { B, bAsks, meshWorld } from "./mesh-peer.test.helper";
 
+// The pool agent's own timer (a pass every 5 s) never runs during a proof: each pass is the proof's (`pass`), so a place
+// that follows from the next pass is looked at before it and after it. Read when the agent is made, at the mesh's start
+// (server/claude-pool/index.ts testTimings); poolWorld refuses an agent made without it.
+const DAY_MS = 86_400_000;
+process.env.SOVA_CLAUDE_POOL_TICK_MS ??= String(DAY_MS);
+
 const F1 = "l-0000c0f1";
 const F2 = "l-0000c0f2";
 const H1 = "l-0000c0e1";
@@ -28,6 +34,8 @@ const FREE = [F1, F2] as const;
 const HELD = [H1, H2] as const;
 /** Their ages, oldest first: an order not listed is by age. */
 const ADDED_AT: Record<string, number> = { [F1]: 1_000, [F2]: 2_000, [H1]: 3_000, [H2]: 4_000 };
+/** F1's account, as Claude Code's sign-in names it: a chat names F1 by it while no name is given (F2 has none). */
+const F1_EMAIL = "pool-one@proof.invalid";
 /** This host, as the keeper's value: its mesh id, read when saved (it is the machine's own name). */
 const HERE = "this host";
 
@@ -49,7 +57,7 @@ async function pass(): Promise<void> {
 const files = (id: string) => ({ credentials: JSON.stringify({ claudeAiOauth: { proof: id } }), claudeJson: {} });
 /** b gives `id` back to this host, as a holder's give-back sends it: what this host answered. */
 async function giveBack(env: ProofEnv, id: string, seq = 1): Promise<{ ok?: true; refused?: string }> {
-  const r = await bAsks(env, "POST", "/api/peer/claude-pool/return", { id, seq, files: files(id), standing: null, identity: null, addedAt: ADDED_AT[id] });
+  const r = await bAsks(env, "POST", "/api/peer/claude-pool/return", { id, seq, files: files(id), standing: null, identity: id === F1 ? { email: F1_EMAIL } : null, addedAt: ADDED_AT[id] });
   if (r.status !== 200) throw new Error(`b's give-back of ${id} answered ${r.status}: ${JSON.stringify(r.body)}`);
   return r.body as { ok?: true; refused?: string };
 }
@@ -70,6 +78,8 @@ async function poolView(env: ProofEnv): Promise<import("../../../shared/protocol
  */
 async function poolWorld(env: ProofEnv): Promise<void> {
   await meshWorld(env);
+  const tickMs = ((await agent()) as unknown as { o: { tickMs: number } }).o.tickMs;
+  if (tickMs < DAY_MS) throw new Error(`the pool agent passes by itself every ${tickMs} ms: a look before the proof's pass could see one (set SOVA_CLAUDE_POOL_TICK_MS before the mesh starts)`);
   const keeper = await env.request("/api/claude/pool/keeper", json("PUT", { device: await self() }));
   if (!keeper.ok) throw new Error(`making this host the keeper answered ${keeper.status}: ${await keeper.text()}`);
   for (const id of [...FREE, ...HELD]) {
@@ -125,7 +135,6 @@ async function keeperAnswers(env: ProofEnv): Promise<{ lend: string; giveBack: s
 
 /** The logins kept free here that are on their way to another device after one pass of the agent, each to where. */
 async function freeMoving(env: ProofEnv): Promise<Record<string, string>> {
-  await pass();
   const out: Record<string, string> = {};
   for (const l of (await poolView(env)).logins)
     if ((FREE as readonly string[]).includes(l.id) && l.moving?.op === "leave") out[l.id] = `${l.moving.reason} → ${l.moving.peer ?? "?"}`;
@@ -135,7 +144,6 @@ async function freeMoving(env: ProofEnv): Promise<Record<string, string>> {
 /** An organization here, made once: its Claude login card lists this device's logins in its order, then the pool's others. */
 let orgId: string | undefined;
 async function heldInCardOrder(env: ProofEnv): Promise<string[]> {
-  await pass();
   return (await cardOptions(env)).map((o) => o.id).filter((id) => (HELD as readonly string[]).includes(id));
 }
 /** The organization's Claude login card's options (GET /api/orgs/:id/claude-login), as its Settings card lists them. */
@@ -149,6 +157,9 @@ async function cardOptions(env: ProofEnv): Promise<{ id: string; name: string }[
   if (!res.ok) throw new Error(`the login card answered ${res.status}`);
   return ((await res.json()) as { options: { id: string; name: string }[] }).options;
 }
+
+/** What a place that follows from the agent's next pass is looked at either side of: one pass, the proof's. */
+const NEXT_PASS = { name: "the agent's pass", run: pass };
 
 const NO_DOC = "the pool agent reads its document without this key as no document (server/claude-pool/doc.ts parseDoc): an empty pool, with no keeper";
 const AGENT_AFRESH = "every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each";
@@ -172,11 +183,12 @@ const KEEPER = {
           opened: { none: AGENT_AFRESH },
         },
       ],
-      // At the agent's next pass (one pass here), not at once.
+      // At the agent's next pass: as it was before the proof's pass, as saved after it.
       accounts: [
         {
           seam: "server/claude-pool/agent.ts PoolAgent's decide and progressLeave (one pass, as Settings → Accounts lists the pool after it, GET /api/claude/accounts): the logins kept free here go to a new keeper",
           observe: freeMoving,
+          step: NEXT_PASS,
           expect: (v: string | null) => (v === B.id ? { [F1]: `keeper → ${B.id}`, [F2]: `keeper → ${B.id}` } : {}),
           opened: { none: PASS_AFRESH },
         },
@@ -214,11 +226,12 @@ const ORDER = {
           opened: { none: AGENT_AFRESH },
         },
       ],
-      // At the agent's next pass (one pass here), not at once.
+      // At the agent's next pass: as it was before the proof's pass, as saved after it.
       accounts: [
         {
           seam: "server/claude-pool/agent.ts PoolAgent's followDoc (one pass), into this device's order, as an organization's Claude login card lists it (GET /api/orgs/:id/claude-login): this device's own logins in the pool's order",
           observe: heldInCardOrder,
+          step: NEXT_PASS,
           // With no document, this device's order stays as it was: by age, as the world made it.
           expect: (v: string[]) => heldOrder(v),
           opened: { none: PASS_AFRESH },
@@ -256,15 +269,19 @@ const LOGINS = {
     ] as PoolLogins[],
     prepare: poolWorld,
     missing: { noFile: NO_DOC },
-    // As the row saves each: the select by PATCH /api/claude/pool/:id { pin }, Rename and Use by PATCH /api/claude/accounts/:id.
+    // As the rows save each: the select by PATCH /api/claude/pool/:id { pin }, Rename and Use by PATCH /api/claude/accounts/:id.
+    // Every pin first: a pin's save runs a pass of the agent (its own), which would carry a name saved before it to this
+    // device's registry; the names and Use switches after them wait for the next pass, as a lone Rename does.
     save: async (v: PoolLogins, env) => {
-      let last: Response | undefined;
+      const of = (id: string) => v[id] ?? { pin: null, label: null, enabled: true };
       for (const id of FREE) {
-        const l = v[id] ?? { pin: null, label: null, enabled: true };
-        const pinned = await env.request(`/api/claude/pool/${id}`, json("PATCH", { pin: l.pin }));
+        const pinned = await env.request(`/api/claude/pool/${id}`, json("PATCH", { pin: of(id).pin }));
         await settled();
         if (!pinned.ok) return pinned;
-        last = await env.request(`/api/claude/accounts/${id}`, json("PATCH", { label: l.label, enabled: l.enabled }));
+      }
+      let last: Response | undefined;
+      for (const id of FREE) {
+        last = await env.request(`/api/claude/accounts/${id}`, json("PATCH", { label: of(id).label, enabled: of(id).enabled }));
         if (!last.ok) return last;
       }
       return last!;
@@ -285,13 +302,23 @@ const LOGINS = {
         { pending: "a login moved to a linked Sova leaves the pool and comes back to it: no linked Sova in this world", by: "server/claude-handover.ts" },
       ],
       "project-sessions": {
-        seam: "server/claude-login-known.ts loginOptions (GET /api/orgs/:id/claude-login, as an organization's Claude login card lists them): the pool's logins kept free here, each by its name in the pool, else its id",
+        seam: "server/claude-login-known.ts loginOptions (GET /api/orgs/:id/claude-login, as an organization's Claude login card lists them): the pool's logins kept free here, each by its account's email, else its name in the pool, else its id",
         observe: async (env: ProofEnv) => Object.fromEntries((await cardOptions(env)).filter((o) => (FREE as readonly string[]).includes(o.id)).map((o) => [o.id, o.name])),
-        // With no document the pool lists none, and this device's order holds only the logins it holds.
-        expect: (v: PoolLogins) => Object.fromEntries(Object.keys(v).length ? FREE.map((id) => [id, v[id]?.label ?? id]) : []),
+        // With no document the pool lists none, and this device's order holds only the logins it holds. F1's email names it
+        // whatever its name: F2's name is the one followed.
+        expect: (v: PoolLogins) => Object.fromEntries(Object.keys(v).length ? FREE.map((id) => [id, id === F1 ? F1_EMAIL : v[id]?.label ?? id]) : []),
         opened: { none: "the card's options are listed anew at each ask" },
       },
-      "open-chats": { pending: "a chat's name for a login kept free here reads this device's registry first, which takes the pool's name at the agent's next pass (followDoc), not at once; and whether a pick can be asked for is of a login another device holds, which no device holds in this world" },
+      "open-chats": [
+        {
+          seam: "server/claude-login-state.ts loginName (the name a chat shows for a login it may be moved to): F1, kept free here, by this device's registry, which takes its name in the pool at the agent's next pass (followDoc), else by its account's email",
+          observe: async () => (await import("../../claude-login-state")).loginName(F1),
+          expect: (v: PoolLogins) => (Object.keys(v).length ? v[F1]?.label ?? F1_EMAIL : F1_EMAIL),
+          step: NEXT_PASS,
+          opened: { none: "a chat names a login anew at each ask, from this device's registry" },
+        },
+        { pending: "whether a chat's pick of a login can be asked for is of a login another device holds, which no device holds in this world", by: "server/claude-login-state.ts" },
+      ],
       accounts: { pending: "the Connect an account card counts a pooled login whatever its pin, name or Use (as F3: it follows sign-in only), and this host's own held logins answer it first in this world" },
     },
   },

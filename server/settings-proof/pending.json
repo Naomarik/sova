@@ -152,7 +152,7 @@
     "accounts.claude-order × mesh",
     "accounts.claude-order × server",
     "accounts.pool-logins × mesh × server/claude-handover.ts",
-    "accounts.pool-logins × open-chats",
-    "accounts.pool-logins × accounts"
+    "accounts.pool-logins × accounts",
+    "accounts.pool-logins × open-chats × server/claude-login-state.ts"
   ]
 }

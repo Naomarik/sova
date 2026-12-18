@@ -177,6 +177,41 @@ test("two followers of one place at different moments each judge their own path:
   assert.ok(follows.some((f) => /src\/lib\/next-page\.ts prepaint\): one made before saving true should keep false, got true/.test(f)), JSON.stringify(follows));
 });
 
+test("a place that follows from its next pass is looked at either side of one: following at once, never, or with no pass driven, is red", async () => {
+  // As the pool agent's: a save is written at once, and a place reads what the agent's last pass made of it.
+  const nextPass = setting<boolean>({
+    id: "experimental.next-pass",
+    kind: "switch",
+    label: "Next pass",
+    default: false,
+    store: "web",
+    key: "experimental.nextPass",
+    save: "immediate",
+    followers: [{ context: "accounts", when: "next-pass", by: ["server/agent.ts"] }],
+  });
+  let saved = false;
+  let passed = false;
+  const pass = { name: "the agent's pass", run: async () => void (passed = saved) };
+  const place = { seam: "server/agent.ts tick", observe: async () => passed, expect: (v: boolean) => v, opened: { none: "a stand-in" } };
+  const save = async (v: boolean) => (typeof v !== "boolean" ? new Response("not a switch", { status: 400 }) : ((saved = v), new Response("{}")));
+  // The store is never written here: what the proof removes as "nothing stored" is the stand-in's default.
+  const prepare = async () => void ((saved = false), (passed = false));
+  const run = (p: import("./engine.test.helper").PlaceProof<boolean>) => proveSetting(nextPass, { save, prepare, places: { accounts: p } }, env);
+  assert.deepEqual(await run({ ...place, step: pass }), []);
+  // Already following at the save: red before the pass.
+  const atOnce = await run({ ...place, observe: async () => saved, step: pass });
+  assert.ok(atOnce.some((f) => /after saving true, before the agent's pass: expected false, got true/.test(f)), JSON.stringify(atOnce));
+  // Never following: red after it.
+  const never = await run({ ...place, step: { ...pass, run: async () => {} } });
+  assert.ok(never.some((f) => /after saving true, after the agent's pass: expected true, got false/.test(f)), JSON.stringify(never));
+  // No pass driven: refused before anything runs, as is a pass driven where the promise is at once.
+  assert.deepEqual(await run(place), ["experimental.next-pass × accounts (server/agent.ts tick): follows it from its next pass, and its proof drives no pass (step), so a place that follows at once, or never, would pass"]);
+  const atOnceDecl = { ...nextPass, followers: [{ ...nextPass.followers[0]!, when: "at-once" }] } as typeof nextPass;
+  assert.deepEqual(await proveSetting(atOnceDecl, { save, prepare, places: { accounts: { ...place, step: pass } } }, env), [
+    "experimental.next-pass × accounts (server/agent.ts tick): its proof drives the agent's pass (step), and no follower it proves waits for one, so a place promised at once would pass while it lags",
+  ]);
+});
+
 test("a question a function builds is asked in exactly its words, case by case; a changed sentence, a seam not naming the function, or no words built, is red", async () => {
   // The keys' declaration (its question built by src/lib/keyboard-edits.ts recordingQuestion), on a stand-in place.
   const d = S["keyboard.sets"];

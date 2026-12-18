@@ -65,6 +65,13 @@ export interface PlaceProof<T, O = unknown> {
    * it must still reach the place with no restart, so a place that ignores saves stays red.
    */
   restart?: { why: string; run(env: ProofEnv): Promise<void> };
+  /**
+   * A place that follows from the next pass of something that runs by itself (the pool agent's, on its own timer: the
+   * `next-pass` moment): one such pass, driven here (`run`), and what it is (`name`). After each save the place is looked
+   * at before the step, still acting on the earlier value, then after it, on the new one; so a place that already follows
+   * at once, or never, is red. Required on, and only on, a path of a `next-pass` follower.
+   */
+  step?: { name: string; run(env: ProofEnv): Promise<void> };
 }
 
 /**
@@ -344,6 +351,16 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
     }
     const here = followers.filter((f) => f.context === c);
     for (const p of pathsOf(e)) if (!here.some((f) => servedBy(f, p.seam))) fails.push(`${id} × ${c}: proven at ${p.seam}, which names no module that follows it there${here.map(who).join("")}`);
+    // A place that follows at a pass of its own is looked at either side of one: only a proof that drives the pass can
+    // tell "at its next pass" from "at once" or "never"; and a place promised at once is never given a pass to catch up.
+    for (const p of pathsOf(e)) {
+      const served = here.filter((f) => servedBy(f, p.seam));
+      if (!served.length || !("seam" in p)) continue;
+      const passes = served.some((f) => f.when === "next-pass");
+      const step = (p as PlaceProof<unknown>).step;
+      if (passes && !step) fails.push(`${id} × ${c} (${p.seam}): follows it from its next pass, and its proof drives no pass (step), so a place that follows at once, or never, would pass`);
+      if (!passes && step) fails.push(`${id} × ${c} (${p.seam}): its proof drives ${step.name} (step), and no follower it proves waits for one, so a place promised at once would pass while it lags`);
+    }
     for (const q of pendsOf(e)) if (!here.some((f) => waitsFor(f, q))) fails.push(`${id} × ${c}: pending for ${q.by}, which no follower there names`);
     for (const q of provenInOf(e)) if (!here.some((f) => ownModules(f, followers).includes(q.by))) fails.push(`${id} × ${c}: proven in ${q.provenIn} for ${q.by}, which no follower there names as its own`);
   }
@@ -380,10 +397,11 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     }
   if (fails.length) return fails;
 
-  const act = async (c: Context, value: unknown, what: string, restarted = false): Promise<void> => {
-    for (const p of pathsOf(binding.places[c])) await actOn(c, p, value, what, restarted);
+  // `before`: the value saved before this one, which a place with a step still acts on until the step runs.
+  const act = async (c: Context, value: unknown, what: string, restarted = false, before?: { value: unknown }): Promise<void> => {
+    for (const p of pathsOf(binding.places[c])) await actOn(c, p, value, what, restarted, before);
   };
-  const actOn = async (c: Context, p: PlaceProof<unknown, unknown>, value: unknown, what: string, restarted = false): Promise<void> => {
+  const actOn = async (c: Context, p: PlaceProof<unknown, unknown>, value: unknown, what: string, restarted = false, before?: { value: unknown }): Promise<void> => {
     let got: unknown;
     if (restarted && p.restart)
       try {
@@ -392,6 +410,25 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
         fails.push(`${id} × ${c} (${p.seam}) ${what}: its restart threw: ${(e as Error).message}`);
         return;
       }
+    if (p.step) {
+      if (before) {
+        let early: unknown;
+        try {
+          early = await p.observe(env);
+        } catch (e) {
+          early = `threw: ${(e as Error).message}`;
+        }
+        const wantEarly = p.expect(before.value);
+        if (!isDeepStrictEqual(early, wantEarly)) fails.push(`${id} × ${c} (${p.seam}) ${what}, before ${p.step.name}: expected ${show(wantEarly)}, got ${show(early)}`);
+      }
+      try {
+        await p.step.run(env);
+      } catch (e) {
+        fails.push(`${id} × ${c} (${p.seam}) ${what}: ${p.step.name} threw: ${(e as Error).message}`);
+        return;
+      }
+      what = `${what}, after ${p.step.name}`;
+    }
     try {
       got = await p.observe(env);
     } catch (e) {
@@ -442,7 +479,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
       continue;
     }
     if (mutant && mutant.kind !== "cached-at-start") applyMutant(mutant, decl, env, { before, value: v, other: prev });
-    for (const c of ctxs) await act(c, v, `after saving ${show(v)}`);
+    for (const c of ctxs) await act(c, v, `after saving ${show(v)}`, false, { value: prev });
     for (const { c, p, h, keeps, ...m } of handles) {
       const o = p.opened as Exclude<PlaceProof<unknown>["opened"], { none: string } | { pending: string }>;
       const got = "cached" in m ? m.cached : await o.observe(h, env).catch((e: Error) => `threw: ${e.message}`);

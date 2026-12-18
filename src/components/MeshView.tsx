@@ -47,6 +47,7 @@ import { iso, InsightsPage } from "./InsightsPage";
 import { Banner, Chip, CopyButton, Icon } from "./ui";
 import { hostTone, openMeshDetails, SYNC_LABEL } from "../lib/mesh-details";
 import { buildLine, type MeshResync } from "../lib/mesh-resync";
+import { yourFrontDoor } from "../lib/mesh-front-door";
 import type { MeshBuildHello } from "../../shared/mesh-resync";
 import { AddressLink } from "./MeshDetails";
 
@@ -577,7 +578,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
         </Show>
       </section>
 
-      <FrontDoorSection frontDoor={state()?.frontDoor ?? null} />
+      <FrontDoorSection frontDoor={yourFrontDoor(state())} />
 
       <details class="card mesh-card mesh-setup" open={meshPeers().length === 0}>
         <summary class="mesh-card-title">Setting up a first peer</summary>

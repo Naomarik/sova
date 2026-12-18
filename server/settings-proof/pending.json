@@ -144,6 +144,7 @@
     "public-links.verify#cancel",
     "mesh.subscriptions × mesh × server/claude-pool/index.ts",
     "mesh.sync-logins × accounts × opened",
-    "mesh.subscriptions × accounts × opened"
+    "mesh.subscriptions × accounts × opened",
+    "mesh.front-door × page × opened"
   ]
 }

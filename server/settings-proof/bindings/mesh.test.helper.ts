@@ -5,6 +5,7 @@
  * host's sessions and in New Session's Host field. Product modules are imported when a place first acts, after the
  * test file set the scratch agent dir.
  */
+import type { MeshInfoView } from "../../../shared/mesh-access";
 import type { OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
@@ -245,6 +246,17 @@ export const MESH_BINDINGS = {
         observe: async () => (await createChatTold()).frontDoor,
         expect: (v: string | null) => v,
         opened: { none: TOLD_AT_GET },
+      },
+      page: {
+        seam: "src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours",
+        observe: async (env) => {
+          const res = await env.request("/api/mesh");
+          if (!res.ok) throw new Error(`the mesh answered ${res.status}`);
+          const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
+          return yourFrontDoor((await res.json()) as MeshInfoView);
+        },
+        expect: (v: string | null) => v,
+        opened: { pending: "a Mesh page already open shows the address it last polled until its next poll: the page's modules load once per process here" },
       },
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",

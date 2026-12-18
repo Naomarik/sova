@@ -398,6 +398,24 @@ const GLOBAL_PLACES = {
     opened: { none: "the predicate is asked at each message, upload and view; nothing holds its answer" },
   },
 };
+/** One follower module of a place not driven here, with why: counted in settings-proof/pending.json as "<id> × <context> × <module>". */
+const waits = (by: string, pending: string) => ({ pending, by });
+const IN_ITS_PROCESS = "in the chat's own pi process, which this file doesn't start: a real-process check";
+/** The model place's modules beyond the two driven here (the configure route, and the chat's own gate at its next message). */
+const MODELS_WAITING = [
+  waits("server/default-start.ts", "a new chat started on a default profile whose model is off isn't put on it, and says why: needs a default profile on the model (Profiles' world)"),
+  waits("server/session-profile-routes.ts", "a chat's switch to a profile whose model is off is refused: needs a profile on the model saved first (Profiles' world)"),
+  waits("pi-config/extensions/model-policy/index.ts", `the model-policy extension refuses a turned-off model at a model change and a turn, ${IN_ITS_PROCESS}`),
+  waits("pi-config/extensions/command-palette/index.ts", `the command palette's model list leaves turned-off models out, ${IN_ITS_PROCESS}`),
+];
+/** The workers place's modules beyond the playbook card's (server/playbook-runs/env.ts). */
+const WORKERS_WAITING = [
+  waits("pi-config/extensions/subagents/index.ts", `the subagents extension refuses a worker on a model off for workers at discovery and spawn, ${IN_ITS_PROCESS}`),
+  waits("server/harness/pi/modes.ts", "it hands the policy's subagent view to a hosted chat's subagents runtime: driven only with a hosted chat's own process"),
+];
+const OVERSEER_WORKERS_WAITING = waits("server/overseer.ts", "the Overseer warns at its settings save that its explorer is off for workers; the explorer's spawn after a policy save is refused by the subagents extension in the Overseer's own process");
+const POLICY_GATE_WAITING = waits("pi-config/extensions/topic-outline/summarizers/policy-gate.ts", `the summary line's chain skips a turned-off model in the topic-outline extension, ${IN_ITS_PROCESS}`);
+
 /** GLOBAL_PLACES with what each must show for `off`. */
 const globalPlaces = (off: (v: string[]) => boolean) =>
   Object.fromEntries(Object.entries(GLOBAL_PLACES).map(([c, p]) => [c, { ...p, expect: (v: string[]) => (off(v) ? "refused" : "allowed") }])) as typeof GLOBAL_PLACES;
@@ -420,14 +438,16 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
     places: {
       models: [
         {
-          seam: "PUT /api/settings/models, server/model-policy.ts writeModelPolicy → a new chat put on the model, POST /api/sessions/configure, server/sessions-configure.ts configureSession: refused with the policy's words, or allowed",
+          seam: "PUT /api/settings/models, server/model-policy.ts writeModelPolicy → a new chat put on the model, POST /api/sessions/configure, server/sessions-configure.ts configureSession: refused with the policy's words, or allowed; opened, a chat on the model sends its next message or refuses it, server/chat-manager.ts assertModelAllowed",
           observe: async (env) => configureTo(env, await aNewChat(env), PROOF_PI_MODEL),
           expect: (v) => (off(v) ? "refused" : "allowed"),
           // A chat already on the model, kept open across the save: its next message.
           opened: { take: heldOnModel, observe: (h, env) => nextMessage(env, h as string) },
         },
+        ...MODELS_WAITING,
       ],
       ...globalPlaces(off),
+      summaries: [globalPlaces(off).summaries, POLICY_GATE_WAITING],
       ...rest,
     },
   };
@@ -453,12 +473,12 @@ const PROVIDERS_OFF = globalList(
       expect: (v: string[]) => !v.includes("anthropic"),
       opened: { none: "the row is read from the policy file at each request; nothing holds it" },
     },
-    workers: cardHelper((v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi"))),
+    workers: [cardHelper((v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi"))), ...WORKERS_WAITING],
     ...GLOBAL_NEXT,
   },
 );
 const MODELS_OFF = globalList("disabledModels", [["proof-pi/thinker", "proof-vis/seer"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) => v.includes(PROOF_PI_MODEL), {
-  workers: cardHelper((v) => helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER))),
+  workers: [cardHelper((v) => helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER))), ...WORKERS_WAITING],
   ...GLOBAL_NEXT,
 });
 
@@ -467,7 +487,7 @@ const subagentList = (key: "subagentDisabledProviders" | "subagentDisabledModels
   values,
   save: (v, env) => savePolicy(env, key, v),
   malformed: [{ body: { [key]: ["one", 2] }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) }],
-  places: { workers: cardHelper(expect) },
+  places: { workers: [cardHelper(expect), ...WORKERS_WAITING, OVERSEER_WORKERS_WAITING] },
 });
 const SUBAGENT_PROVIDERS_OFF = subagentList("subagentDisabledProviders", [["proof-pi"], ["groq"]], (v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi")));
 const SUBAGENT_MODELS_OFF = subagentList("subagentDisabledModels", [["proof-pi/thinker"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) =>
@@ -525,13 +545,18 @@ const REQUEST_LIMITS: SettingBinding<Record<string, number>> = {
   values: [{ "proof-pi": 1 }, { "proof-pi": 2, zai: 5 }, { zai: 3 }],
   save: (v, env) => env.request("/api/settings/provider-limits", json("PUT", { limits: v })),
   places: {
-    models: {
-      seam: "PUT /api/settings/provider-limits, server/provider-limits.ts saveProviderLimits → server/decide-llm.ts createLlmProvider, a one-shot's slot of its provider: the most requests to it running at once",
-      observe: async (env) => mostAtOnce(await heldOneShots(env)),
-      expect: (v) => Math.min(v["proof-pi"] ?? AT_ONCE_ASKED, AT_ONCE_ASKED),
-      // A one-shot provider made before the save, asked after it: it takes its slots as the file says then.
-      opened: { take: heldOneShots, observe: (h) => mostAtOnce(h as Awaited<ReturnType<typeof heldOneShots>>) },
-    },
+    models: [
+      {
+        seam: "PUT /api/settings/provider-limits, server/provider-limits.ts saveProviderLimits → server/decide-llm.ts createLlmProvider, a one-shot's slot of its provider: the most requests to it running at once",
+        observe: async (env) => mostAtOnce(await heldOneShots(env)),
+        expect: (v) => Math.min(v["proof-pi"] ?? AT_ONCE_ASKED, AT_ONCE_ASKED),
+        // A one-shot provider made before the save, asked after it: it takes its slots as the file says then.
+        opened: { take: heldOneShots, observe: (h) => mostAtOnce(h as Awaited<ReturnType<typeof heldOneShots>>) },
+      },
+      waits("pi-config/extensions/provider-limits/index.ts", `the provider-limits extension gates each chat's and worker's model request, ${IN_ITS_PROCESS}`),
+      waits("pi-config/extensions/provider-limits/stream.ts", `its gated stream takes a slot per model request, ${IN_ITS_PROCESS}`),
+      waits("server/chat-manager.ts", "it marks a hosted special chat's runs as background work for the gate (markBackground): a background chat's turn isn't driven here"),
+    ],
   },
 };
 

@@ -260,6 +260,8 @@ export const GENERAL_BINDINGS = {
           expect: runsExpect,
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
         },
+        // Thread.tsx's second use of the switch, in its own markup: whether a streaming row is wrapped as a chain row.
+        { pending: "the live row's wrap (<Show when={compressWork()}> around a streaming block): drawn only by the streaming transcript, which this world doesn't draw", by: "src/components/Thread.tsx" },
       ],
     },
   },

@@ -49,6 +49,7 @@
     "merge-queue.save-project#cancel-waiting",
     "general.recent-count × page × opened",
     "general.compress-work × page × opened",
+    "general.compress-work × page × src/components/Thread.tsx",
     "general.summary-line × page × opened",
     "general.hover-details × page × opened",
     "general.agent-cpu",

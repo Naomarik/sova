@@ -377,11 +377,11 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
 }
 
 /**
- * Moments that name a new thing (a new chat, a chat's first message, session, worker, run, process start, a restart): what existed before the
+ * Moments that name a new thing (a new chat, a chat's first message, session, worker, run, process start, proposal, a restart): what existed before the
  * save keeps the earlier value. At every other moment a thing that already exists follows the change
  * from its next use (its next turn, message, check, upload).
  */
-const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "first-message", "next-session", "next-worker", "next-process", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged"]);
+const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "first-message", "next-session", "next-worker", "next-process", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged", "next-proposal"]);
 const later = (f: Follower): boolean => KEEPS_EARLIER.has(f.when);
 /** Moments that wait for a step of something that runs by itself (the pool agent's pass, the merge queue's next step): proven either side of one (PlaceProof.step). */
 const STEPPED: ReadonlySet<Moment> = new Set<Moment>(["next-pass", "next-step"]);

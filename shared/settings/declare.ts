@@ -120,6 +120,7 @@ export const MOMENTS = {
   "next-cleanup": "from the next cleanup",
   "next-merge-thread": "from the next fresh merge thread",
   "next-approval": "from the next approval",
+  "next-proposal": "from the next proposal",
   "once-merged": "once the change is merged on the host",
   "next-reload": "after the page reloads",
   "next-page-read": "when an open page next re-reads it",

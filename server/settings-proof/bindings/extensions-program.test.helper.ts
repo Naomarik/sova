@@ -215,20 +215,46 @@ async function programKey(): Promise<string> {
   return readFileSync(extensionKeys.fileOf(PROGRAM_ID), "utf8").trim();
 }
 let proposed = 0;
+type Made = { id: string; state: string; key: string; peer: string };
+const stateWords = (state: string): string => (state === "waiting" ? "waits for your answer" : "applied without asking");
 /**
- * What becomes of a proposal its program sends to link a new computer (POST /api/mesh/proposals with its key, a pair
- * that widens what this computer lets in; server/mesh/proposals.ts): applied without asking, or waiting for the person's
- * answer in Sova's dialog. Each is a computer never proposed before; one that waits is withdrawn after.
+ * A proposal its program sends to link a new computer (POST /api/mesh/proposals with its key, a pair that widens what
+ * this computer lets in; server/mesh/proposals.ts): applied without asking, or waiting for the person's answer in Sova's
+ * dialog. Each is a computer never proposed before.
  */
-async function aProposal(env: ProofEnv): Promise<string> {
+async function propose(env: ProofEnv): Promise<Made> {
   const key = await programKey();
   const peer = `proof-peer-${++proposed}`;
   const body = { kind: "pair", peer, role: "accept", fingerprint: (proposed.toString(16).padStart(2, "0")).repeat(16), grant: "presence", label: peer };
   const res = await env.request("/api/mesh/proposals", { method: "POST", headers: { "content-type": "application/json", "x-sova-token": key }, body: JSON.stringify(body) });
   const out = (await res.json()) as { proposal?: { id: string; state: string }; error?: string };
   if (!res.ok || !out.proposal) throw new Error(`the proposal was refused (${res.status}): ${out.error}`);
-  if (out.proposal.state === "waiting") await env.request(`/api/mesh/proposals/${out.proposal.id}`, { method: "DELETE", headers: { "x-sova-token": key } });
-  return out.proposal.state === "waiting" ? "waits for your answer" : "applied without asking";
+  return { id: out.proposal.id, state: out.proposal.state, key, peer };
+}
+/** One that waits is withdrawn after it is read, so the next starts from none waiting. */
+async function settle(made: Made, env: ProofEnv): Promise<string> {
+  if (made.state === "waiting") await env.request(`/api/mesh/proposals/${made.id}`, { method: "DELETE", headers: { "x-sova-token": made.key } });
+  return stateWords(made.state);
+}
+/** What becomes of a proposal made now. */
+async function aProposal(env: ProofEnv): Promise<string> {
+  return settle(await propose(env), env);
+}
+/**
+ * A proposal made before the save, as it stands now: one waiting is still a proposal (GET /api/mesh/proposals/:id with its
+ * program's key); one applied is a link of the extension's (GET /api/mesh/proposals' links), its proposal not kept.
+ */
+async function proposalNow(h: unknown, env: ProofEnv): Promise<string> {
+  const made = h as Made;
+  const headers = { "x-sova-token": made.key };
+  if (made.state !== "waiting") {
+    const mine = (await (await env.request("/api/mesh/proposals", { headers })).json()) as { links?: { peer: string }[] };
+    return mine.links?.some((l) => l.peer === made.peer) ? stateWords("applied") : `${made.peer}: not linked any more`;
+  }
+  const res = await env.request(`/api/mesh/proposals/${made.id}`, { headers });
+  const out = (await res.json()) as { proposal?: { state: string }; error?: string };
+  if (!res.ok || !out.proposal) throw new Error(`the proposal made before the save is gone (${res.status}): ${out.error}`);
+  return settle({ ...made, state: out.proposal.state }, env);
 }
 type Trust = Record<string, unknown>;
 /**
@@ -248,5 +274,7 @@ export const LINK_TRUST_PLACE: PlaceProof<Trust, string> = {
   seam: "server/mesh/index.ts the proposals' trusted (extension-link-trust.ts linkTrusted) → server/mesh/proposals.ts propose: a pair its program proposes, applied without asking or waiting for your answer",
   observe: aProposal,
   expect: (v) => (PROGRAM_ID in v ? "applied without asking" : "waits for your answer"),
-  opened: { none: "each proposal reads the trust as it is made; one already waiting was put to the person, and only their answer decides it" },
+  // A proposal made before the save keeps what it got then: one applied stays applied, and one waiting keeps its dialog
+  // for the person's answer, trusted since or not (only proposals made after the save follow it).
+  opened: { take: propose, observe: proposalNow },
 };

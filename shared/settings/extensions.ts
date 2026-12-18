@@ -50,7 +50,7 @@ export const EXTENSIONS = screen("extensions", {
     store: "extension-link-trust",
     key: "trusted",
     save: "immediate",
-    followers: [{ context: "mesh", when: "at-once", note: "a trusted extension's proposal to add or widen a link needs no dialog", by: ["server/mesh/index.ts"] }],
+    followers: [{ context: "mesh", when: "next-proposal", note: "a trusted extension's proposal to add or widen a link needs no dialog; one already waiting keeps its dialog", by: ["server/mesh/index.ts"] }],
   }),
   "extensions.add": action({
     id: "extensions.add",

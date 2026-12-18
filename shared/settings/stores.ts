@@ -59,6 +59,8 @@ export const STORES = {
   align: s({ file: "~a/mode-align.json", place: "computer", owner: "server/align-settings.ts", sync: { category: "settings", doc: "settings:mode-align.json" }, internal: ["version"], requires: { version: 1 } }),
   "team-briefing": s({ file: "~a/team-briefing.json", place: "computer", owner: "pi-config/extensions/subagents/briefing.ts", internal: ["version"], requires: { version: 1 } }),
   "align-worker-card": s({ file: "~a/align-worker-card.json", place: "computer", owner: "pi-config/extensions/mode/align-worker-card.ts", internal: ["version"], requires: { version: 1 } }),
+  push: s({ file: "~s/push.json", place: "host", owner: "server/push-store.ts", internal: ["version"] }),
+  "push-devices": s({ file: "~s/push-subscriptions.json", place: "host", owner: "server/push-store.ts" }),
   memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),
 } as const satisfies Record<string, Store>;

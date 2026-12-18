@@ -53,9 +53,10 @@ describe("the value in force is what the owner reads", () => {
           const at = oldKeyPath(old);
           docs.push(setAt(without(base, d.key), at, v), setAt(setAt(base, at, v), d.key, "not-a-value"));
           // A conditional old key: with its condition, without it, and beside a key that holds nothing usable.
-          if (typeof old !== "string") {
-            const met = (doc: Record<string, unknown>) => setAt(doc, old.while.key, old.while.equals);
-            docs.push(met(setAt(without(base, d.key), at, v)), met(setAt(setAt(base, at, v), d.key, "not-a-value")), setAt(setAt(without(base, d.key), at, v), old.while.key, "another"));
+          if (typeof old !== "string" && old.while) {
+            const cond = old.while;
+            const met = (doc: Record<string, unknown>) => setAt(doc, cond.key, cond.equals);
+            docs.push(met(setAt(without(base, d.key), at, v)), met(setAt(setAt(base, at, v), d.key, "not-a-value")), setAt(setAt(without(base, d.key), at, v), cond.key, "another"));
           }
         }
       if ("version" in base) docs.push(setAt(setAt(base, d.key, edges(d, o)[0]), "version", 2));

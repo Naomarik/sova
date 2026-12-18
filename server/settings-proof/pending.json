@@ -50,6 +50,21 @@
     "experimental.antigravity",
     "experimental.team-briefing",
     "experimental.briefing-mode",
-    "experimental.plan-to-workers"
+    "experimental.plan-to-workers",
+    "notifications.enabled",
+    "notifications.contact",
+    "notifications.needs-input",
+    "notifications.open-questions",
+    "notifications.error",
+    "notifications.baton",
+    "notifications.worker-error",
+    "notifications.playbook-review",
+    "notifications.whatsapp-down",
+    "notifications.owner-outage",
+    "notifications.quiet-hours",
+    "notifications.enable-device",
+    "notifications.disable-device",
+    "notifications.remove-device",
+    "notifications.send-test"
   ]
 }

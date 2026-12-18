@@ -21,6 +21,8 @@ import { readSummarizerSettings } from "./topic-outline-settings";
 import { normalizeSessionTitleSettings } from "./session-titles-settings";
 import { sameChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { readWebSettings } from "./web-settings";
+import { parsePushSettings } from "./push-store";
+import type { PushSettings } from "../shared/protocol";
 import { stateRoot } from "./state-root";
 import { eagernessOf, parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
 import { parseTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
@@ -80,6 +82,7 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   align: { read: (doc) => strictOr(parseAlignSettings, doc, { version: 1, style: "pm", visuals: false }), base: { version: 1, style: "pm", visuals: false } },
   "team-briefing": { read: (doc) => strictOr(parseTeamBriefing, doc, { version: 1, on: false, mode: "all" }), base: { version: 1, on: false } },
   "align-worker-card": { read: (doc) => strictOr(parseAlignWorkerCard, doc, { version: 1, on: false }), base: { version: 1 } },
+  push: { read: (doc) => parsePushSettings(doc, false), base: { version: 1 } },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -117,6 +120,7 @@ const fieldOf =
     const r = parse(doc);
     return r && typeof r === "object" && "error" in (r as object) ? undefined : pick(r as T);
   };
+const push = (pick: (s: PushSettings) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "push", pick, ...more });
 type Titles = ReturnType<typeof normalizeSessionTitleSettings>;
 const titles = (pick: (s: Titles) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "session-titles", pick, ...more });
 type Ovr = OverseerSettings;
@@ -225,6 +229,17 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "experimental.team-briefing": { store: "team-briefing", pick: (s) => s.on, parse: fieldOf(parseTeamBriefing, (v) => v.on) },
   "experimental.briefing-mode": { store: "team-briefing", pick: (s) => s.mode, parse: fieldOf(parseTeamBriefing, (v) => v.mode) },
   "experimental.plan-to-workers": { store: "align-worker-card", pick: (s) => s.on, parse: fieldOf(parseAlignWorkerCard, (v) => v.on) },
+  "notifications.enabled": push((s) => s.enabled),
+  "notifications.contact": push((s) => s.contact),
+  "notifications.needs-input": push((s) => s.kinds["needs-input"]),
+  "notifications.open-questions": push((s) => s.kinds["open-questions"]),
+  "notifications.error": push((s) => s.kinds["error"]),
+  "notifications.baton": push((s) => s.kinds["baton-needs-you"]),
+  "notifications.worker-error": push((s) => s.kinds["worker-error"]),
+  "notifications.playbook-review": push((s) => s.kinds["playbook-review"]),
+  "notifications.whatsapp-down": push((s) => s.kinds["whatsapp-down"]),
+  "notifications.owner-outage": push((s) => s.kinds["owner-outage"]),
+  "notifications.quiet-hours": push((s) => s.quietHours, { samples: [{ enabled: true, start: "23:00", end: "06:30" }, { enabled: true, start: "07:00", end: "07:00" }, { enabled: false, start: "9:00", end: "10:00" }, { enabled: "yes", start: "01:00", end: "02:00" }] }),
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

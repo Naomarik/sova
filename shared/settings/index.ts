@@ -9,6 +9,7 @@ import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
 import { MEMORY } from "./memory";
+import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
 import { SUMMARIES } from "./summaries";
@@ -22,6 +23,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 const BY_SCREEN = {
   alignment: ALIGNMENT,
   overseer: OVERSEER,
+  notifications: NOTIFICATIONS,
   decisions: DECISIONS,
   summaries: SUMMARIES,
   memory: MEMORY,

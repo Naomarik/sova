@@ -199,9 +199,9 @@ interface SettingSpec<T> extends Common {
   /** Where in the store: a dotted path ("features.messageLabels"), or "" for the whole document. */
   key: string;
   /**
-   * Older paths of the same value its owner still reads when `key` holds nothing (a renamed key); one with
-   * `while` is read only while `key` is absent and another key holds a value (an older file's size kept with
-   * its default type, for that type alone).
+   * Older paths of the same value its owner still reads when `key` holds nothing (a renamed key). One written
+   * as an object is read only while `key` is absent (present but unusable isn't absent), and, with `while`,
+   * only while another key holds a value (an older file's size kept with its default type, for that type alone).
    */
   oldKeys?: readonly (string | OldKey)[];
   /**
@@ -223,7 +223,7 @@ interface SettingSpec<T> extends Common {
 /** An older path of a setting's value its owner reads only while another key holds a value (see `oldKeys`). */
 export interface OldKey {
   key: string;
-  while: { key: string; equals: unknown };
+  while?: { key: string; equals: unknown };
 }
 /** An old key's path. */
 export const oldKeyPath = (k: string | OldKey): string => (typeof k === "string" ? k : k.key);

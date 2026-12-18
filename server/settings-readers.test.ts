@@ -38,6 +38,8 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
   web: [{ module: "web-settings", names: ["readWebSettings", "reviewSaved", "antigravityOn"] }],
   "team-briefing": [{ module: "pi-config/extensions/subagents/briefing", names: ["readTeamBriefing", "teamBriefingOf", "teamBriefingOn", "briefingMode"] }],
   "align-worker-card": [{ module: "pi-config/extensions/mode/align-worker-card", names: ["readAlignWorkerCard", "alignWorkerCardOn"] }],
+  push: [{ module: "push-store", names: ["readPushSettings", "parsePushSettings", "inQuietHours"] }],
+  "push-devices": [{ module: "push-store", names: ["readDevices", "removeDevice", "upsertDevice"] }],
   memory: [
     {
       module: "memory/settings",
@@ -73,6 +75,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
     why: "Settings → Experimental's GET and PUT: reads the team briefing's and the plan hand-off's own files for the screen",
     only: ["const read = readTeamBriefing(agentDir);", "alignWorkerCardOn(agentRoot())"],
   },
+  "server/push-routes.ts": { why: "Settings → Notifications' own GET", only: ["settings: readPushSettings(),"] },
   "server/testing/overseer-memory.ts": { why: "a test server's seam that turns the Overseer's memory off, writing the file as its switch does" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
@@ -131,7 +134,8 @@ test("every store with declared settings has its readers listed here", () => {
 
 for (const store of declaredStores.filter((s) => READERS[s]))
   test(`each module that reads ${store} is a place a declaration names, or not a place`, () => {
-    const named = new Set(settingsList().filter((d) => (isSetting(d) ? d.store === store : false)).flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
+    // A setting's places, and a button's that changes the store.
+    const named = new Set(settingsList().filter((d) => (isSetting(d) || isAction(d)) && d.store === store).flatMap((d) => placesOf(d).flatMap((p) => p.by)));
     const owner = (STORES[store] as Store).owner;
     const beyondExempt = new Set(readersOf(store, true));
     const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));

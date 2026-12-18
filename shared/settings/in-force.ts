@@ -93,7 +93,7 @@ export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw
   for (const k of [decl.key, ...(decl.oldKeys ?? [])]) {
     const key = oldKeyPath(k);
     if (!hasKey(doc, key)) continue;
-    if (typeof k !== "string" && (hasKey(doc, decl.key) || !Object.is(valueAt(doc, k.while.key), k.while.equals))) continue;
+    if (typeof k !== "string" && (hasKey(doc, decl.key) || (k.while && !Object.is(valueAt(doc, k.while.key), k.while.equals)))) continue;
     const v = read(valueAt(doc, key), doc);
     if (v !== undefined) return v;
   }

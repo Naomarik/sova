@@ -71,6 +71,13 @@ export const RETIRED: readonly Retired[] = [
     since: "110113748",
     kept: false,
   },
+  {
+    store: "push",
+    key: "kinds.looping",
+    why: "A stuck subagent is a Decisions item now, never a notification: a saved choice for it is dropped.",
+    since: "5554b2581",
+    kept: false,
+  },
 ];
 
 export const isRetired = (store: StoreId, key: string): boolean => RETIRED.some((r) => r.store === store && r.key === key);

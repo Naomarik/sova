@@ -48,6 +48,7 @@ export const STORES = {
   "decisions-key": s({ file: "~s/secrets/jev-key", place: "host", owner: "server/decide-secret.ts", single: true }),
   baton: s({ file: "~s/baton-settings.json", place: "host", owner: "server/baton-settings.ts" }),
   web: s({ file: "~s/settings.json", place: "host", owner: "server/web-settings.ts", sync: { category: "settings", doc: "settings:sova/settings.json" }, internal: ["version"], requires: { version: 1 } }),
+  memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),
 } as const satisfies Record<string, Store>;
 

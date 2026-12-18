@@ -96,9 +96,12 @@ describe("every declaration is something today's screen shows", () => {
       const targets = Object.entries(parity.items).filter(([id]) => screenOfItem(id) === screen).map(([, i]) => i);
       const decls = settingsList().filter((d) => d.id.startsWith(`${screen}.`));
       const shown = (id: string) => targets.some((t) => t.to === id || t.to?.startsWith(`${id}#`));
-      assert.deepEqual(decls.filter((d) => !shown(d.id)).map((d) => d.id), [], "declared, and no inventory item shows it");
+      const elsewhere = (d: (typeof decls)[number]) => isSetting(d) && d.setElsewhere !== undefined;
+      assert.deepEqual(decls.filter((d) => !elsewhere(d) && !shown(d.id)).map((d) => d.id), [], "declared, and no inventory item shows it");
       const controlled = (id: string) => targets.some((t) => t.kind === "control" && t.to === id);
-      assert.deepEqual(decls.filter((d) => isSetting(d) && !controlled(d.id)).map((d) => d.id), [], "a setting no control of today's screen holds");
+      // A setting saved today but set outside Settings (setElsewhere) has no control here to hold it.
+      const held = (d: (typeof decls)[number]) => !isSetting(d) || d.setElsewhere !== undefined || controlled(d.id);
+      assert.deepEqual(decls.filter((d) => !held(d)).map((d) => d.id), [], "a setting no control of today's screen holds");
     });
 });
 

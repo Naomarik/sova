@@ -26,4 +26,9 @@ export const SERVER_BINDINGS: Table = {
   "decisions.reconcile": pending("reconcile's enabled(): next"),
   "decisions.never-send-tui": pending("maySend through the attention pass: next"),
   "decisions.exclusions": pending("maySend through the attention pass: next"),
+  "memory.summarizer": pending("the summarizer a chat's and an overseer's ChatMemory calls: next"),
+  "memory.fallback": pending("the summarizer a chat's and an overseer's ChatMemory calls: next"),
+  "memory.size-uniichat": pending("a chat's and an overseer's memory choice: next"),
+  "memory.size-zoomable": pending("a chat's and an overseer's memory choice: next"),
+  "memory.new-chats-type": pending("a new chat's memory choice with no record of its own: next"),
 };

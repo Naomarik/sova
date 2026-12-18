@@ -6,6 +6,7 @@
  */
 import { SCREENS, type Decl, type Screen } from "./declare";
 import { DECISIONS } from "./decisions";
+import { MEMORY } from "./memory";
 import { ORGANIZATIONS } from "./organizations";
 
 export * from "./declare";
@@ -16,6 +17,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 /** Each screen's declarations, keyed by screen; a screen not yet declared is absent (shared/settings/undeclared.json counts them). */
 const BY_SCREEN = {
   decisions: DECISIONS,
+  memory: MEMORY,
   organizations: ORGANIZATIONS,
 } as const satisfies Partial<Record<Screen, Record<string, Decl>>>;
 

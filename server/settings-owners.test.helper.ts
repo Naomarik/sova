@@ -14,6 +14,7 @@ import { readBatonSettings } from "./baton-settings";
 import { reconcileOn } from "../src/lib/decision-form";
 import { RECONCILE_DEFAULT } from "../shared/decisions";
 import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
+import { normalizeMemorySettings } from "./memory/settings";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -38,6 +39,7 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     base: { version: 1, jev: { enabled: true }, fallback: null, features: { attention: false, tags: false }, exclusions: [], neverSendTui: false },
   },
   baton: { read: viaFile(readBatonSettings), base: {} },
+  memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
 /** One setting as its owner reads it. */
@@ -59,6 +61,14 @@ const choiceOf = (raw: unknown) => {
 
 type Dec = ReturnType<typeof normalizeDecisionSettings>;
 type Baton = ReturnType<typeof readBatonSettings>;
+type Mem = ReturnType<typeof normalizeMemorySettings>;
+const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, ...more });
+const WORKERS = [{ backend: "pi", model: "prov/m", effort: "off" }, { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" }, { backend: "pi", model: "m", effort: "nope" }];
+/** A worker choice as Memory reads its primary: one that doesn't parse leaves the default. */
+const workerOf = (raw: unknown) => {
+  const r = parseChoice(raw);
+  return "error" in r ? undefined : r;
+};
 const dec = (pick: (s: Dec) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "decisions", pick, ...more });
 const baton = (pick: (s: Baton) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "baton", pick, ...more });
 
@@ -79,6 +89,11 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "decisions.message-labels": dec((s) => s.features.messageLabels === true),
   "decisions.never-send-tui": dec((s) => s.neverSendTui),
   "decisions.exclusions": dec((s) => s.exclusions, { samples: [["/a", "~/b"], ["~"], ["/a", "x"], ["/a/", "/a", " ~/c "], Array.from({ length: 120 }, (_, i) => `/f${i}`)] }),
+  "memory.summarizer": mem((s) => s.summarizer.primary, { samples: WORKERS, parse: workerOf }),
+  "memory.fallback": mem((s) => s.summarizer.fallback, { samples: WORKERS, parse: choiceOf }),
+  "memory.size-uniichat": mem((s) => s.sizes?.uniichat),
+  "memory.size-zoomable": mem((s) => s.sizes?.zoomable),
+  "memory.new-chats-type": mem((s) => s.default?.type ?? "uniichat"),
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

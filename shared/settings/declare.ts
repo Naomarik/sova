@@ -207,6 +207,11 @@ interface SettingSpec<T> extends Common {
   resolves?: Readonly<Partial<Record<"overridden" | "inherited", string>>>;
   save: "staged" | "immediate" | "own-confirm";
   followers: Followers;
+  /**
+   * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
+   * parity gate doesn't look for one (shared/settings/parity.test.ts). Says where it is set.
+   */
+  setElsewhere?: string;
 }
 
 /** A button: what it does is its effect on the places it names. */

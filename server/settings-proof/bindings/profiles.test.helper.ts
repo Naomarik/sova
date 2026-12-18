@@ -548,3 +548,68 @@ export const PROFILES_ACTIONS = {
     ],
   },
 } satisfies Record<string, ActionBinding>;
+
+/** The helper profile both computers' libraries hold, its Routine route on the model given (each a stand-in model). */
+async function libProfile(model: string): Promise<unknown> {
+  const { delegateDefaults } = await import("../../../pi-config/extensions/mode/delegate.ts");
+  const delegate = delegateDefaults().profiles;
+  return { id: "proof-lib", name: "Proof Lib", delegate: { ...delegate, routine: { primary: { backend: "pi", model, effort: "low" }, fallback: null } }, teams: null, members: null, specWriter: null };
+}
+/**
+ * This computer's library (Proof Lib's Routine on proof-pi/seer), then another computer's copy (on proof-pi/plain,
+ * edited there later) applied here as the mesh applies a peer's document (server/sync/docs.ts DocSync apply, which keeps
+ * the replaced library): the Restore banner's kept copy.
+ */
+async function replacedByAnother(env: ProofEnv): Promise<void> {
+  const [{ DocSync }, { LIBRARY_KEY }, { writeSubagentProfiles }] = await Promise.all([import("../../sync/docs"), import("../../sync/kept"), import("../../../pi-config/extensions/subagents/subagent-profiles.ts")]);
+  rmSync(join(env.agentDir, "sova", "sync-kept"), { recursive: true, force: true });
+  writeSubagentProfiles(env.agentDir, { version: 1, profiles: [await libProfile(PROOF_PI_SEER)] } as never);
+  const past = new Date(Date.now() - 60_000);
+  (await import("node:fs")).utimesSync(join(env.agentDir, "subagent-profiles.json"), past, past);
+  const other = join(env.agentDir, "proof-other-computer");
+  rmSync(other, { recursive: true, force: true });
+  mkdirSync(join(other, "sova"), { recursive: true });
+  writeSubagentProfiles(other, { version: 1, profiles: [await libProfile(PROOF_PI_OTHER)] } as never);
+  const host = (id: string, dir: string) => new DocSync({ hostId: id, agentDir: dir, stateDir: join(dir, "sova"), sidecarPath: join(dir, "sova", "proof-doc-sync.json"), deviceName: () => "Proof Other", log: () => {} });
+  const here = host("proof-here", env.agentDir);
+  const there = host("proof-there", other);
+  await here.start();
+  await there.start();
+  try {
+    const why = here.apply(LIBRARY_KEY, there.doc(LIBRARY_KEY, "proof-here")!);
+    if (why) throw new Error(`the other computer's library wasn't applied: ${why}`);
+  } finally {
+    here.stop();
+    there.stop();
+  }
+}
+/** The Routine route a worker on Proof Lib runs on: the library as the helpers resolve it (resolveSubagents, as the engine and the worker spawn do). */
+async function routineOf(env: ProofEnv): Promise<{ routine: string | null }> {
+  const { resolveSubagents } = await import("../../../pi-config/extensions/subagents/subagent-profiles.ts");
+  const d = resolveSubagents(env.agentDir, "proof-lib").delegate;
+  return { routine: d?.profiles.routine.primary.model ?? null };
+}
+/** Restore Previous Library as the banner presses it: the kept copy the library's answer names (GET /api/settings/subagents). */
+async function restoreKept(env: ProofEnv, file?: unknown): Promise<Response> {
+  const info = (await (await env.request("/api/settings/subagents")).json()) as { replaced?: { file: string } };
+  return env.request("/api/settings/subagents/restore", json("POST", { file: file === undefined ? info.replaced?.file : file }));
+}
+
+export const PROFILES_LIBRARY_ACTIONS = {
+  "profiles.restore-library": {
+    press: (env) => restoreKept(env),
+    places: {
+      workers: {
+        seam: "server/subagent-profiles.ts restoreReplacedProfiles (POST /api/settings/subagents/restore) → the helper library a worker's Delegate route resolves from (pi-config/extensions/subagents/subagent-profiles.ts resolveSubagents)",
+        arrange: replacedByAnother,
+        observe: async (_h, env) => routineOf(env),
+        before: { routine: PROOF_PI_OTHER },
+        after: { routine: PROOF_PI_SEER },
+      },
+    },
+    refusals: [
+      { what: "a press naming no kept library", send: (env) => restoreKept(env, null), error: "Name the kept library to restore" },
+      { what: "a kept library no longer here", send: (env) => restoreKept(env, "000000000000000-proof.json"), error: "That kept library is no longer on this device" },
+    ],
+  },
+} satisfies Record<string, ActionBinding>;

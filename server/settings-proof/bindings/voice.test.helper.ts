@@ -9,16 +9,18 @@
  * the screen does (GET /api/voice) and answers with its error when it fails. Product modules are imported when a place
  * first acts, after the test file set the scratch agent dir (pins.ts, the catalog, reads nothing).
  */
-import { mkdirSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { VoiceStatus } from "../../../shared/protocol";
 import type { Route, SettingBinding } from "../engine.test.helper";
 import type { fakeWhisper as FakeWhisper } from "../../voice/fake-whisper-test-fixtures";
-import { catalogModel } from "../../voice/pins";
+import { catalogModel, HOTWORDS, PROMPT_SENTENCE } from "../../voice/pins";
+import { json } from "../harness.test.helper";
 
 type Fake = ReturnType<typeof FakeWhisper>;
 interface Host {
   fake: Fake;
+  service: import("../../voice/service").VoiceService;
   paths: ReturnType<typeof import("../../voice/install").voicePaths>;
 }
 let host: Host | null = null;
@@ -31,7 +33,7 @@ async function voiceHost(): Promise<Host> {
   const { VoiceService, setVoiceServiceForTests } = await import("../../voice/service");
   const { voicePaths, modelFileOf } = await import("../../voice/install");
   const { CATALOG, VAD_MODEL } = await import("../../voice/pins");
-  const { fakeWhisper, FAKE } = await Promise.all([import("../../voice/fake-whisper-test-fixtures"), import("../../voice/voice-devices-test-fixtures")]).then(([a, b]) => ({ ...a, ...b }));
+  const { fakeWhisper, FAKE, ONE_WINNER } = await Promise.all([import("../../voice/fake-whisper-test-fixtures"), import("../../voice/voice-devices-test-fixtures")]).then(([a, b]) => ({ ...a, ...b }));
   const paths = voicePaths();
   mkdirSync(paths.models, { recursive: true });
   for (const m of [...CATALOG, VAD_MODEL]) {
@@ -41,7 +43,9 @@ async function voiceHost(): Promise<Host> {
   // The engines' programs as Sova finds stand-ins for them (only that they exist is read: the children are in-process).
   const transcribeBin = join(paths.dir, "fake-transcribe-host");
   writeFileSync(transcribeBin, "");
-  Object.assign(process.env, { SOVA_VOICE_WHISPER_BIN: FAKE, SOVA_VOICE_WHISPER_GPU: "1", SOVA_VOICE_TRANSCRIBE_BIN: transcribeBin });
+  // The speech servers hear what ONE_WINNER says (sentence 1 with one row's settings, nothing with any other): each child
+  // takes the environment the service was made with.
+  Object.assign(process.env, { SOVA_VOICE_WHISPER_BIN: FAKE, SOVA_VOICE_WHISPER_GPU: "1", SOVA_VOICE_TRANSCRIBE_BIN: transcribeBin }, ONE_WINNER);
   const fake = fakeWhisper();
   const service = new VoiceService({
     paths: () => paths,
@@ -53,7 +57,7 @@ async function voiceHost(): Promise<Host> {
     },
   });
   setVoiceServiceForTests(service);
-  return (host = { fake, paths });
+  return (host = { fake, service, paths });
 }
 
 /** A 1 s clip of 16 kHz mono tone, as a recording sends it. */
@@ -158,4 +162,112 @@ const MODEL: SettingBinding<string> = {
   },
 };
 
-export const VOICE_BINDINGS = { "voice.model": MODEL };
+/** The device whose settings are proven, as its page names itself on every request. */
+const DEVICE = { id: "3f1c2d4e-0000-4000-8000-00000000000a", label: "Linux · Chrome", app: false };
+/** Its calibration's winner on its four clips (the speech server hears sentence 1 with these settings, nothing with any other), and another row. */
+const WINNER = "p=sentence b=1 t=0.2 v=0";
+const OTHER_ROW = "p=none b=5 t=0.2 v=0";
+type Env = { request(path: string, init?: RequestInit): Promise<Response> };
+
+/** Until the device's calibration on the model in use has ended; its run. */
+async function calibrated(env: Env): Promise<{ phase: string; applied?: string }> {
+  for (let i = 0; i < 2000; i++) {
+    const s = (await (await env.request(`/api/voice?device=${DEVICE.id}`)).json()) as VoiceStatus;
+    const run = s.calibration?.run;
+    if (run && run.phase !== "running") return run;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error("the calibration never ended");
+}
+/** Find Best Settings pressed for the device, as the screen sends it, and waited for. */
+async function findBest(env: Env): Promise<{ phase: string; applied?: string }> {
+  const res = await env.request("/api/voice/calibration/run", json("POST", { device: DEVICE }));
+  if (!res.ok) throw new Error(`Find Best Settings was refused (${res.status}): ${await res.text()}`);
+  return calibrated(env);
+}
+
+/** The /inference fields a dictation from the device sends its speech server (POST /api/voice/transcribe?device=…). */
+async function decodedWith(env: Env): Promise<Record<string, string> | string> {
+  const { fake } = await voiceHost();
+  const before = fake.requests.length;
+  const res = await env.request(`/api/voice/transcribe?device=${DEVICE.id}`, { method: "POST", body: await aClip(), headers: { "Content-Type": "audio/wav" } });
+  if (!res.ok) return `refused (${res.status}): ${await res.text()}`;
+  const fields = fake.requests.slice(before).find((r) => r.path === "/inference")?.fields;
+  if (!fields) return "no request reached a speech server";
+  // The decoding settings' own fields; the rest every request sends alike.
+  return Object.fromEntries(Object.entries(fields).filter(([k]) => DECODE_FIELDS.includes(k)));
+}
+const DECODE_FIELDS = ["prompt", "beam_size", "temperature_inc", "vad", "vad_threshold", "vad_speech_pad_ms"];
+/** What each row's settings send (only what differs from whisper-server's own defaults; the defaults' prompt is the word list). */
+const FIELDS: Record<string, Record<string, string>> = {
+  default: { prompt: `${HOTWORDS.join(", ")}.` },
+  [WINNER]: { prompt: PROMPT_SENTENCE },
+  [OTHER_ROW]: { beam_size: "5" },
+};
+
+/**
+ * What a calibration does with its best row against the device's settings: Find Best Settings run on the device's
+ * clips, and whether it saved its winner; the host's file is put back as it was after, so the proof's next save starts
+ * from the saved value.
+ */
+async function calibrationKeeps(env: Env): Promise<string> {
+  const { paths } = await voiceHost();
+  const before = existsSync(paths.settingsFile) ? readFileSync(paths.settingsFile, "utf8") : null;
+  const run = await findBest(env);
+  if (before === null) rmSync(paths.settingsFile, { force: true });
+  else writeFileSync(paths.settingsFile, before);
+  return run.phase !== "done" ? `the calibration ${run.phase}` : run.applied ? `saved ${run.applied}` : "kept the device's settings";
+}
+
+/**
+ * A device's settings for the model in use, as the row of its last calibration they are ({} : none saved, the defaults).
+ * Use These Settings saves a row (POST /api/voice/calibration/apply); Revert to Previous after a device's first saved
+ * settings puts it back on the defaults (POST /api/voice/calibration/revert), so the values are tried in that order.
+ */
+const DEVICE_SETTINGS: SettingBinding<Record<string, string>> = {
+  values: [{ [DEVICE.id]: WINNER }, {}, { [DEVICE.id]: OTHER_ROW }],
+  prepare: async (env) => {
+    await voiceHost();
+    const { clip } = await import("../../voice/voice-devices-test-fixtures");
+    for (const n of [1, 2, 3, 4]) {
+      const res = await env.request(`/api/voice/calibration/clips/${n}?device=${DEVICE.id}&label=${encodeURIComponent(DEVICE.label)}`, { method: "PUT", body: clip(n), headers: { "Content-Type": "audio/wav" } });
+      if (!res.ok) throw new Error(`recording sentence ${n} was refused (${res.status}): ${await res.text()}`);
+    }
+    // The device's results, for Use These Settings to choose from (what it saves is cleared after: the proof starts from none).
+    await findBest(env);
+  },
+  save: (v, env) =>
+    v[DEVICE.id] === undefined
+      ? env.request("/api/voice/calibration/revert", json("POST", { device: DEVICE }))
+      : env.request("/api/voice/calibration/apply", json("POST", { device: DEVICE, key: v[DEVICE.id] })),
+  malformed: [
+    {
+      body: "p=list b=16 t=0.2 v=0",
+      error: "That results row isn't in this device's last run.",
+      send: (key, env) => env.request("/api/voice/calibration/apply", json("POST", { device: DEVICE, key })),
+    },
+  ],
+  places: {
+    voice: [
+      {
+        seam: "server/voice/service.ts VoiceService.transcribe → decodeFor: the fields a dictation from the device sends its speech server",
+        observe: decodedWith,
+        expect: (v) => FIELDS[v[DEVICE.id] ?? "default"]!,
+        // The speech server already running: the fields are the request's, so its next dictation follows.
+        opened: { take: async (env) => void (await decodedWith(env)), observe: (_h, env) => decodedWith(env) },
+      },
+      {
+        seam: "server/voice/calibration.ts Calibrator autoApply: a calibration's winner saved only when it beats the device's settings",
+        observe: calibrationKeeps,
+        expect: (v) => (v[DEVICE.id] === WINNER ? "kept the device's settings" : `saved ${WINNER}`),
+        opened: { pending: "a calibration already running when Revert to Previous saves ranks against the settings it started with: needs a sweep held open" },
+      },
+    ],
+  },
+  parts: {
+    entry: { by: "save", route: "POST /api/voice/calibration/apply", note: "Use These Settings: every row proven was saved through it" },
+    revert: { by: "value", value: {}, note: "Revert to Previous after the device's first saved settings: back to the defaults" },
+  },
+};
+
+export const VOICE_BINDINGS = { "voice.model": MODEL, "voice.device-settings": DEVICE_SETTINGS };

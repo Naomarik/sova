@@ -168,7 +168,6 @@ export const SERVER_BINDINGS: Table = {
   "keyboard.delete-set": pending("a button: effect, refusal and confirmation"),
   "keyboard.reset-all": pending("a button: effect, refusal and confirmation"),
   "keyboard.dismiss-moved": pending("a button: its effect and refusal"),
-  "voice.device-settings": pending("Voice: the host's dictation, its model and each device's settings: next"),
   "voice.setup": pending("a button: its effect and refusal"),
   "voice.cancel-setup": pending("a button: its effect and refusal"),
   "voice.repair": pending("a button: its effect and refusal"),

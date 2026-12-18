@@ -141,7 +141,6 @@
     "keyboard.delete-set",
     "keyboard.reset-all",
     "keyboard.dismiss-moved",
-    "voice.device-settings",
     "voice.setup",
     "voice.cancel-setup",
     "voice.repair",
@@ -175,6 +174,7 @@
     "themes.text-size × page × opened",
     "keyboard.sets × page × opened",
     "keyboard.set × page × opened",
-    "voice.model × voice × server/voice/install.ts"
+    "voice.model × voice × server/voice/install.ts",
+    "voice.device-settings × voice × opened"
   ]
 }

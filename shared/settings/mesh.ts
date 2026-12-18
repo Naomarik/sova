@@ -6,8 +6,11 @@
 import { FRONT_DOOR_RULE, HOST_LABEL_RULE } from "../mesh-limits";
 import { screen, setting, type Followers } from "./declare";
 
-/** What syncing one category with peers reaches: the sync of its documents, both ways. */
-const syncs = (what: string): Followers => [{ context: "mesh", when: "at-once", note: `${what} sent to and taken from peers`, by: ["server/sync/index.ts"] }];
+/** What syncing one category with peers reaches: the sync of its documents, both ways, and what a Create chat is told. */
+const syncs = (what: string): Followers => [
+  { context: "mesh", when: "at-once", note: `${what} sent to and taken from peers`, by: ["server/sync/index.ts"] },
+  { context: "open-chats", when: "at-once", note: "whether it syncs, as a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
+];
 const category = (id: string, label: string, key: string, what: string, words: readonly string[]) =>
   setting<boolean>({ id, kind: "switch", label, words: ["keep in sync", "peers", ...words], default: true, ownerParse: true, store: "peers", key, save: "staged", followers: syncs(what) });
 
@@ -46,7 +49,8 @@ export const MESH = screen("mesh", {
     save: "staged",
     followers: [
       ...syncs("provider sign-ins and API keys"),
-      { context: "accounts", when: "at-once", note: "whether a key or sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
+      { context: "accounts", when: "at-once", note: "whether the ChatGPT sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
+      { context: "accounts", when: "at-once", note: "whether the Keys tab's Remove asks to remove a key here and on the computers that get logins", by: ["server/provider-keys.ts"] },
     ] as unknown as Followers,
   }),
   "mesh.subscriptions": setting<string>({
@@ -82,6 +86,7 @@ export const MESH = screen("mesh", {
     followers: [
       { context: "mesh", when: "at-once", note: "the front door's configuration warns of a host whose upstream is the front door's own address", by: ["server/mesh/front-door.ts"] },
       { context: "server", when: "at-once", note: "the access gate answers requests addressed to the front door's host", by: ["server/auth.ts"] },
+      { context: "open-chats", when: "at-once", note: "the front door a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
     ],
   }),
 });

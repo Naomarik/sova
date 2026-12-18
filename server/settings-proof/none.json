@@ -42,9 +42,12 @@
     "mesh.sync-extensions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
     "mesh.sync-logins × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
     "mesh.subscriptions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
-    "mesh.sync-logins × accounts: Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask",
-    "mesh.subscriptions × accounts: Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask",
     "mesh.front-door × mesh: the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save",
-    "mesh.front-door × server: the gate asks the wiring for the mesh's names at each request, and the wiring reads the mesh's config afresh"
+    "mesh.front-door × server: the gate asks the wiring for the mesh's names at each request, and the wiring reads the mesh's config afresh",
+    "mesh.sync-settings × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.sync-themes × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.sync-extensions × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.sync-logins × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.front-door × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call"
   ]
 }

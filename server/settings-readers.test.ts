@@ -127,9 +127,11 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   // config the runtime hands out whole (meshApi.config()), so a module counts by that key.
   peers: [
     { module: "mesh/peers", names: ["readPeers"] },
-    { module: "mesh", names: ["readMeshSettings", "meshSelf"] },
-    { module: "mesh/index", names: ["readMeshSettings", "meshSelf"] },
+    { module: "mesh", names: ["readMeshSettings", "meshSelf", "meshCardState"] },
+    { module: "mesh/index", names: ["readMeshSettings", "meshSelf", "meshCardState"] },
     { access: /\bconfig\??\.frontDoor\b/ },
+    // Whether the mesh shares logins, as the ChatGPT row's service decides it, handed on to the Keys tab.
+    { module: "openai-login", names: ["defaultMeshSharesLogins"] },
   ],
   "public-links": [{ module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] }],
   "visitor-logging": [{ module: "visitor-logging", names: ["readVisitorLogging"] }],
@@ -326,6 +328,8 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
   assert.ok(!readersOf("peers").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
+  assert.ok(readersOf("peers").includes("server/create-settings-run.ts"), "the mesh's state as handed to a Create chat counts");
+  assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");

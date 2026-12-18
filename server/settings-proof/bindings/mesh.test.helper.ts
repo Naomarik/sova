@@ -5,6 +5,7 @@
  * host's sessions and in New Session's Host field. Product modules are imported when a place first acts, after the
  * test file set the scratch agent dir.
  */
+import type { OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
 import { B, docExchange, extensionExchange, loginExchange, meshWorld } from "./mesh-peer.test.helper";
@@ -25,12 +26,56 @@ const ASKED_AFRESH = "a peer's exchange is its own call each time, answered by t
 const both = (v: boolean) => ({ sent: v, taken: v });
 /** Settings → Accounts' ChatGPT row, as the page asks for it: whether a sign-out here reaches the computers sharing
     sign-ins, and whether this host keeps its sign-in to itself (API keys only). */
-async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keysOnly: boolean }> {
+async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keysOnly: boolean; toldShared: boolean; toldKeptHere: boolean }> {
   const res = await env.request("/api/settings/accounts/openai");
   if (!res.ok) throw new Error(`the ChatGPT row answered ${res.status}`);
-  const row = (await res.json()) as { meshSharesLogins: boolean; apiKeysOnly: boolean };
-  return { sharesSignIns: row.meshSharesLogins, keysOnly: row.apiKeysOnly };
+  const row = (await res.json()) as OpenAiAccountInfo;
+  // The words the row shows, as the page builds them from it (src/lib/openai-login.ts: the intro, the section's note).
+  const { introText, sectionNote } = await import("../../../src/lib/openai-login");
+  return {
+    sharesSignIns: row.meshSharesLogins,
+    keysOnly: row.apiKeysOnly,
+    toldShared: introText(row).includes("shared with your mesh computers"),
+    toldKeptHere: !!sectionNote(row)?.includes("this sign-in stays on this device"),
+  };
 }
+/** An Accounts page already open keeps the row it loaded (createResource, once per mount) until it is opened again. */
+const ACCOUNTS_OPEN = { pending: "an Accounts page already open in another tab, which loads its row once when it opens: the page's modules load once per process here" } as const;
+/**
+ * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
+ * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
+ */
+async function keysRemoveAsks(env: ProofEnv): Promise<{ sharesLogins: boolean; everywhere: boolean }> {
+  const res = await env.request("/api/settings/accounts/keys");
+  if (!res.ok) throw new Error(`the Keys tab answered ${res.status}`);
+  const info = (await res.json()) as ProviderKeysInfo;
+  const row = info.rows[0];
+  if (!row) throw new Error("the Keys tab listed no key row");
+  const { removeQuestion } = await import("../../../src/lib/provider-keys");
+  return { sharesLogins: info.meshSharesLogins, everywhere: removeQuestion(row, info.meshSharesLogins).includes("here and on your mesh computers") };
+}
+/**
+ * What a Create chat is told of the mesh when it asks for the settings: its sova_settings tool's get, run as the chat
+ * runs it (server/create-settings-tool.ts over the server's run, which the app sets as at Sova's start).
+ */
+async function createChatTold(): Promise<{ sync: Record<string, boolean>; frontDoor: string | null }> {
+  const { createSettingsTool } = await import("../../create-settings-tool");
+  const tool = createSettingsTool({ sessionId: "proof-create-chat", mode: () => "create", cwd: () => "" });
+  const got = await (tool.execute as unknown as (id: string, params: unknown) => Promise<{ content: { text: string }[] }>)("proof", { op: "get" });
+  const text = got.content.map((c) => c.text).join("\n");
+  const sync = /^Sync: (.*)\.$/m.exec(text)?.[1];
+  const door = /^Front door: (.*)\.$/m.exec(text)?.[1];
+  if (sync === undefined || door === undefined) throw new Error(`a Create chat was told no mesh: ${text.slice(-400)}`);
+  return { sync: Object.fromEntries(sync.split(", ").map((s) => [s.split(" ")[0], s.endsWith(" on")])), frontDoor: door === "none" ? null : door };
+}
+const TOLD_AT_GET = "a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call";
+/** A Create chat told whether `category` syncs. */
+const toldSync = (category: string) => ({
+  seam: "server/create-settings-run.ts meshWords over server/mesh/index.ts meshCardState (a Create chat's sova_settings get): whether the mesh syncs it, as the chat is told",
+  observe: async () => (await createChatTold()).sync[category],
+  expect: (v: boolean) => v,
+  opened: { none: TOLD_AT_GET },
+});
 
 /** This host's id: the name with none saved. */
 let hostId = "";
@@ -91,6 +136,7 @@ export const MESH_BINDINGS = {
     prepare: async (env) => void (await meshWorld(env)),
     save: saveSync("settings"),
     places: {
+      "open-chats": toldSync("settings"),
       mesh: {
         seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of settings documents with this host",
         observe: async (env) => (await docExchange(env)).settings,
@@ -103,6 +149,7 @@ export const MESH_BINDINGS = {
     prepare: async (env) => void (await meshWorld(env)),
     save: saveSync("themes"),
     places: {
+      "open-chats": toldSync("themes"),
       mesh: {
         seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of themes with this host",
         observe: async (env) => (await docExchange(env)).themes,
@@ -115,6 +162,7 @@ export const MESH_BINDINGS = {
     prepare: async (env) => void (await meshWorld(env)),
     save: saveSync("extensions"),
     places: {
+      "open-chats": toldSync("extensions"),
       mesh: {
         seam: "server/sync/index.ts mountSync (its ExtensionSync's enabled, at GET and POST /api/peer/sync/extensions through the peer listener's gate, and Settings → Extensions' list of other computers' extensions): the installed extensions' listing with a peer",
         observe: extensionExchange,
@@ -127,6 +175,7 @@ export const MESH_BINDINGS = {
     prepare: async (env) => void (await meshWorld(env)),
     save: saveSync("logins"),
     places: {
+      "open-chats": toldSync("logins"),
       mesh: {
         seam: "server/sync/index.ts mountSync (its CredentialSync's enabled, over server/sync/logins.ts at GET /api/peer/credentials/manifest, /entry and POST /push, reached through the peer listener's gate): a peer's exchange of API keys and sign-ins with this host",
         observe: async (env) => {
@@ -136,12 +185,20 @@ export const MESH_BINDINGS = {
         expect: (v: boolean) => ({ keys: both(v), subscriptions: both(v) }),
         opened: { none: ASKED_AFRESH },
       },
-      accounts: {
-        seam: "server/openai-login.ts OpenAiLoginService.info over defaultMeshSharesLogins (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row): whether signing out here reaches the computers that share sign-ins",
-        observe: chatGptRow,
-        expect: (v: boolean) => ({ sharesSignIns: v, keysOnly: false }),
-        opened: { none: "Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask" },
-      },
+      accounts: [
+        {
+          seam: "server/openai-login.ts OpenAiLoginService.info over defaultMeshSharesLogins (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): whether signing out here reaches the computers that share sign-ins",
+          observe: chatGptRow,
+          expect: (v: boolean) => ({ sharesSignIns: v, keysOnly: false, toldShared: v, toldKeptHere: false }),
+          opened: ACCOUNTS_OPEN,
+        },
+        {
+          seam: "server/provider-keys.ts ProviderKeys' listing over defaultMeshSharesLogins (GET /api/settings/accounts/keys, the Keys tab's Remove question as src/lib/provider-keys.ts removeQuestion asks it): whether removing a key here removes it on the computers that get logins",
+          observe: keysRemoveAsks,
+          expect: (v: boolean) => ({ sharesLogins: v, everywhere: v }),
+          opened: ACCOUNTS_OPEN,
+        },
+      ],
     },
   },
   "mesh.subscriptions": {
@@ -159,10 +216,10 @@ export const MESH_BINDINGS = {
         { pending: "a keys-only host never borrows or keeps a pooled Claude login (server/claude-pool/index.ts): next", by: "server/claude-pool/index.ts" },
       ],
       accounts: {
-        seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row): a keys-only host's sign-in kept to itself",
+        seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): a keys-only host's sign-in kept to itself",
         observe: chatGptRow,
-        expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys" }),
-        opened: { none: "Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask" },
+        expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys", toldShared: v !== "api-keys", toldKeptHere: v === "api-keys" }),
+        opened: ACCOUNTS_OPEN,
       },
     },
   },
@@ -182,6 +239,12 @@ export const MESH_BINDINGS = {
         observe: loopWarned,
         expect: (v: string | null) => (v === DOOR_ONE ? B.id : null),
         opened: { none: "the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save" },
+      },
+      "open-chats": {
+        seam: "server/create-settings-run.ts meshWords over server/mesh/index.ts meshCardState (a Create chat's sova_settings get): the front door the chat is told",
+        observe: async () => (await createChatTold()).frontDoor,
+        expect: (v: string | null) => v,
+        opened: { none: TOLD_AT_GET },
       },
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",

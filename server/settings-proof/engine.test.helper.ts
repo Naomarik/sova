@@ -73,6 +73,11 @@ export interface SettingBinding<T = any> {
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
   places: Partial<Record<Context, PlaceEntry<T>>>;
+  /**
+   * Its confirmation, required exactly when the declaration says it asks first (`confirm`, as Merge Queue's switch
+   * before turning off): proven through the screen's own step, or pending, counted as "<id> × confirm".
+   */
+  confirm?: ConfirmProof | Pending;
 }
 
 /** One context's proofs: one path, several (one per follower or start path), pending, or a mix. */
@@ -89,7 +94,7 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
   Object.entries(b.places).flatMap(([c, p]) => [
     ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
     ...pathsOf(p as PlaceEntry<unknown>).filter((q) => "opened" in q && "pending" in q.opened).map(() => `${id} × ${c} × opened`),
-  ]).concat(isActionBinding(b) && b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : []);
+  ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : []);
 /** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
@@ -144,8 +149,8 @@ export interface ConfirmProof {
 /** The declared question as a pattern: each `<…>` or `{…}` placeholder stands for whatever fills it. */
 export const confirmPattern = (words: string): RegExp =>
   new RegExp(`^${words.split(/(<[^>]*>|\{[^}]*\})/).map((part, i) => (i % 2 ? ".+?" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`, "s");
-/** The words a declaration says its button asks first in, if any. */
-export const confirmOf = (decl: Decl): string | undefined => (isAction(decl) ? (decl as { confirm?: string }).confirm : undefined);
+/** The words a declaration (a button, or a setting before a change that undoes work) says it asks first in, if any. */
+export const confirmOf = (decl: Decl): string | undefined => (isAction(decl) || isSetting(decl) ? (decl as { confirm?: string }).confirm : undefined);
 export const isActionBinding = (b: Bound | undefined): b is ActionBinding => !!b && "press" in b;
 export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending" in b;
 
@@ -353,6 +358,39 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     else if (typeof m.error === "string" ? !text.includes(m.error) : !m.error.test(text)) fails.push(`${id}: ${show(m.body)} was refused in other words: ${text}`);
     for (const c of ctxs) await act(c, prev, `after refusing ${show(m.body)}`);
   }
+  // Its confirmation, last: an accepted one saves.
+  const asks = confirmBound(decl, binding.confirm);
+  if (asks) fails.push(asks);
+  else if (binding.confirm && !isPendingEntry(binding.confirm))
+    fails.push(...(await confirmAsked(decl, binding.confirm, env, async () => { for (const c of ctxs) await act(c, prev, "after a declined confirmation"); })));
+  return fails;
+}
+
+/** A confirmation is bound exactly when declared: the failure, or null. */
+function confirmBound(decl: Decl, c: ConfirmProof | Pending | undefined): string | null {
+  const words = confirmOf(decl);
+  if (!words) return c ? `${decl.id}: a confirmation is bound, and its declaration says it asks nothing first` : null;
+  return c ? null : `${decl.id}: asks first ("${words}"), and nothing proves it does (bind its confirm, or make it {pending})`;
+}
+/** Declined and accepted: asked in the declared words, sent only when accepted; `stillBefore` checks the places after a declined one. */
+async function confirmAsked(decl: Decl, c: ConfirmProof, env: ProofEnv, stillBefore: () => Promise<void>): Promise<string[]> {
+  const id = decl.id;
+  const words = confirmOf(decl)!;
+  const asks = confirmPattern(words);
+  const fails: string[] = [];
+  for (const answer of [false, true]) {
+    let out: { asked: string | null; sent: boolean };
+    try {
+      out = await c.step(answer, env);
+    } catch (e) {
+      fails.push(`${id} (${c.seam}): the confirmation threw: ${(e as Error).message}`);
+      continue;
+    }
+    if (out.asked === null) fails.push(`${id} (${c.seam}): the change asked nothing first; it must ask "${words}"`);
+    else if (!asks.test(out.asked)) fails.push(`${id} (${c.seam}): asked ${show(out.asked)}, not "${words}"`);
+    if (out.sent !== answer) fails.push(`${id} (${c.seam}) ${answer ? "accepted" : "declined"}: the ${isAction(decl) ? "press" : "save"} was ${out.sent ? "sent" : "not sent"}`);
+    if (!answer) await stillBefore();
+  }
   return fails;
 }
 
@@ -361,35 +399,23 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
  * when declined (every place still shows its `before`), the press sent when accepted.
  */
 async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): Promise<string[]> {
-  const id = decl.id;
-  const words = confirmOf(decl);
+  const bound = confirmBound(decl, binding.confirm);
+  if (bound) return [bound];
   const c = binding.confirm;
-  if (!words) return c ? [`${id}: a confirmation is bound, and its declaration says it asks nothing first`] : [];
-  if (!c) return [`${id}: asks first ("${words}"), and nothing proves it does (bind its confirm, or make it {pending})`];
-  if (isPendingEntry(c)) return [];
+  if (!c || isPendingEntry(c)) return [];
   const fails: string[] = [];
-  const asks = confirmPattern(words);
-  for (const answer of [false, true]) {
-    const handles: { c: string; p: EffectProof; h: unknown }[] = [];
-    if (!answer)
-      for (const [ctx, entry] of Object.entries(binding.places))
-        for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) handles.push({ c: ctx, p, h: await p.arrange(env) });
-    let out: { asked: string | null; sent: boolean };
-    try {
-      out = await c.step(answer, env);
-    } catch (e) {
-      fails.push(`${id} (${c.seam}): the confirmation threw: ${(e as Error).message}`);
-      continue;
-    }
-    const what = answer ? "accepted" : "declined";
-    if (out.asked === null) fails.push(`${id} (${c.seam}): the press asked nothing first; it must ask "${words}"`);
-    else if (!asks.test(out.asked)) fails.push(`${id} (${c.seam}): asked ${show(out.asked)}, not "${words}"`);
-    if (out.sent !== answer) fails.push(`${id} (${c.seam}) ${what}: the press was ${out.sent ? "sent" : "not sent"}`);
-    for (const { c: ctx, p, h } of handles) {
-      const got = await p.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
-      if (!isDeepStrictEqual(got, p.before)) fails.push(`${id} × ${ctx} (${p.seam}) after a declined confirmation: expected ${show(p.before)}, got ${show(got)}`);
-    }
-  }
+  // Something for each place to show before a declined press, made first; it must still show `before` after it.
+  const handles: { c: string; p: EffectProof; h: unknown }[] = [];
+  for (const [ctx, entry] of Object.entries(binding.places))
+    for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) handles.push({ c: ctx, p, h: await p.arrange(env) });
+  fails.push(
+    ...(await confirmAsked(decl, c, env, async () => {
+      for (const { c: ctx, p, h } of handles) {
+        const got = await p.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
+        if (!isDeepStrictEqual(got, p.before)) fails.push(`${decl.id} × ${ctx} (${p.seam}) after a declined confirmation: expected ${show(p.before)}, got ${show(got)}`);
+      }
+    })),
+  );
   return fails;
 }
 

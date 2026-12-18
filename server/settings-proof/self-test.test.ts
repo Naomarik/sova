@@ -182,6 +182,25 @@ test("a button that asks first is proven asking in its words, sending nothing wh
   assert.deepEqual(pendingPlaces(d.id, waits), [`${d.id} × confirm`]);
 });
 
+test("a setting that asks before a change is proven asking, nothing saved when declined; one that stops asking is red", async () => {
+  const d = S["organizations.photos"];
+  const b = B["organizations.photos"] as Binding;
+  // The switch, declared as asking first (a stand-in: today's asks nothing).
+  const asking = setting<boolean>({ ...(d as unknown as Parameters<typeof setting<boolean>>[0]), confirm: "Stop {who} sending photos?" });
+  /** A screen's step: asks `asked`, and saves the default (the proof ends on the other value) when `saves` says so. */
+  const screen = (asked: string | null, saves: (answer: boolean) => boolean): Binding => ({
+    ...b,
+    confirm: { seam: "src/lib/stand-in.ts confirmPhotosOff", step: async (answer, e) => (saves(answer) ? (await b.save(d.default, e), { asked, sent: true }) : { asked, sent: false }) },
+  });
+  assert.deepEqual(await proveSetting(asking, screen("Stop people sending photos?", (a) => a), env), []);
+  const silent = await proveSetting(asking, screen(null, (a) => a), env);
+  assert.ok(silent.some((f) => /the change asked nothing first/.test(f)), JSON.stringify(silent));
+  const ignoresNo = await proveSetting(asking, screen("Stop people sending photos?", () => true), env);
+  assert.ok(ignoresNo.some((f) => /declined: the save was sent/.test(f)), JSON.stringify(ignoresNo));
+  assert.ok(ignoresNo.some((f) => /after a declined confirmation: expected/.test(f)), JSON.stringify(ignoresNo));
+  assert.ok((await proveSetting(asking, b, env)).some((f) => /asks first .*nothing proves it does/.test(f)));
+});
+
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;

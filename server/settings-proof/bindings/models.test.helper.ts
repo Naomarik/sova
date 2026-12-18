@@ -12,7 +12,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json, PROOF_PI_MODEL } from "../harness.test.helper";
+import { json, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
 /** The file that proves both presses' effect on the model list (it calls proveOneEffect for each). */
 export const MODELS_CHECK_PROOF = "server/settings-proof/models-check.test.ts";
@@ -261,6 +261,44 @@ async function anthropicRowOn(env: ProofEnv): Promise<boolean> {
   return row.providerEnabled;
 }
 
+/**
+ * A playbook of the user's own whose one team has a helper that may run on PROOF_PI_MODEL, else PROOF_PI_OTHER: the
+ * model its card resolves the helper to is the one its worker is started on (server/playbook-runs/env.ts liveEnv,
+ * the subagent view of the policy).
+ */
+const ROLES_PLAYBOOK = "proof-roles";
+let rolesChat: Promise<string> | undefined;
+function rolesCard(env: ProofEnv): Promise<string> {
+  rolesChat ??= (async () => {
+    const dir = join(env.agentDir, "sova", "playbooks", ROLES_PLAYBOOK);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "PLAYBOOK.md"), "---\ntitle: Proof roles\ndescription: A helper on the proof's models\n---\nLook.\n");
+    const models = [PROOF_PI_MODEL, PROOF_PI_OTHER].map((model) => ({ model, effort: "low" }));
+    writeFileSync(join(dir, "playbook.json"), JSON.stringify({ version: 1, inputs: [], teams: { lookers: { goal: "Look", members: { helper: { label: "Helper", brief: "Looks", kind: "routine", models } } } }, steps: [{ id: "look", label: "Look", teams: ["lookers"] }] }));
+    return aNewChat(env);
+  })();
+  return rolesChat;
+}
+/** The card opened in that chat (POST /api/playbook-runs; again, the same card drawn now): the helper's model, or null with none it may run on. */
+async function helperModel(env: ProofEnv): Promise<string | null> {
+  const path = await rolesCard(env);
+  const res = await env.request("/api/playbook-runs", json("POST", { playbook: { source: "user", id: ROLES_PLAYBOOK }, cwd: cwdOf(env), path, text: "look" }));
+  if (!res.ok) throw new Error(`the card: ${res.status} ${await res.text()}`);
+  const view = (await res.json()) as { teams: { members: { id: string; resolved?: { model?: string } | null }[] }[] };
+  const helper = view.teams[0]?.members.find((m) => m.id === "helper");
+  if (!helper) throw new Error("the card has no helper");
+  return helper.resolved?.model ?? null;
+}
+/** The workers place: the model a playbook card's helper is started on, by the subagent view of the policy. */
+const cardHelper = (expect: (v: string[]) => string | null) => ({
+  seam: "PUT /api/settings/models → a playbook card drawn, POST /api/playbook-runs, server/playbook-runs/env.ts liveEnv resolve, server/delegate.ts workerDenial: the model the card's helper is started on",
+  observe: helperModel,
+  expect,
+  opened: { none: "a card resolves its helper from the policy each time it is drawn; the worker it starts is made after" },
+});
+/** The helper's model when `first` (PROOF_PI_MODEL) or `both` its models are off for workers. */
+const helperOn = (first: boolean, both: boolean): string | null => (both ? null : first ? PROOF_PI_OTHER : PROOF_PI_MODEL);
+
 /** One of the two global lists, PROOF_PI_MODEL refused when `off(v)` says so. */
 function globalList(key: "disabledProviders" | "disabledModels", values: string[][], off: (v: string[]) => boolean, rest: SettingBinding<string[]>["places"]): SettingBinding<string[]> {
   return {
@@ -288,7 +326,6 @@ const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
 
 /** The places of the global lists not driven yet, each with why. */
 const GLOBAL_NEXT = {
-  workers: { pending: "a worker's model, read by the subagents extension in the chat's own process at each spawn (server/playbook-runs/env.ts and server/harness/pi/modes.ts hand it on): a real-process check" },
   decisions: { pending: "the fallback model's denial (server/decide-runtime.ts) is wired only into the decision runtime's own model deps, which call pi's model runtime: the proof's decision runtime takes deps of its own" },
   summaries: ON_LATER("the memory summarizer and the summary line's chain"),
   titles: ON_LATER("the title models"),
@@ -309,10 +346,26 @@ const PROVIDERS_OFF = globalList(
       expect: (v: string[]) => !v.includes("anthropic"),
       opened: { none: "the row is read from the policy file at each request; nothing holds it" },
     },
+    workers: cardHelper((v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi"))),
     ...GLOBAL_NEXT,
   },
 );
-const MODELS_OFF = globalList("disabledModels", [["proof-pi/thinker", "proof-vis/seer"], ["proof-pi/plain"]], (v) => v.includes(PROOF_PI_MODEL), GLOBAL_NEXT);
+const MODELS_OFF = globalList("disabledModels", [["proof-pi/thinker", "proof-vis/seer"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) => v.includes(PROOF_PI_MODEL), {
+  workers: cardHelper((v) => helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER))),
+  ...GLOBAL_NEXT,
+});
 
-export const MODELS_BINDINGS = { "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF } satisfies Record<string, SettingBinding<string[]>>;
+/** One of the two subagent lists: the workers place alone. */
+const subagentList = (key: "subagentDisabledProviders" | "subagentDisabledModels", values: string[][], expect: (v: string[]) => string | null): SettingBinding<string[]> => ({
+  values,
+  save: (v, env) => savePolicy(env, key, v),
+  malformed: [{ body: { [key]: ["one", 2] }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) }],
+  places: { workers: cardHelper(expect) },
+});
+const SUBAGENT_PROVIDERS_OFF = subagentList("subagentDisabledProviders", [["proof-pi"], ["groq"]], (v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi")));
+const SUBAGENT_MODELS_OFF = subagentList("subagentDisabledModels", [["proof-pi/thinker"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) =>
+  helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER)),
+);
+
+export const MODELS_BINDINGS = { "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF, "models.subagent-providers-off": SUBAGENT_PROVIDERS_OFF, "models.subagent-models-off": SUBAGENT_MODELS_OFF } satisfies Record<string, SettingBinding<string[]>>;
 export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA, "models.check-fireworks": CHECK_FIREWORKS } satisfies Record<string, ActionBinding>;

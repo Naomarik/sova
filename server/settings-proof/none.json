@@ -101,6 +101,10 @@
     "accounts.api-keys × mesh: a peer's exchange is its own call each time, answered by this host's one login sync, made at the mesh's start before any save, that every exchange here already goes through",
     "extensions.installed × mesh: a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save",
     "extensions.installed × open-chats: the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)",
-    "models.providers-off × accounts: the row is read from the policy file at each request; nothing holds it"
+    "models.providers-off × accounts: the row is read from the policy file at each request; nothing holds it",
+    "models.providers-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.models-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.subagent-providers-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after",
+    "models.subagent-models-off × workers: a card resolves its helper from the policy each time it is drawn; the worker it starts is made after"
   ]
 }

@@ -298,7 +298,23 @@ export const UPDATES_ACTIONS = {
         error: "Sova is restarting. Upgrade once it's back.",
       },
     ],
-    confirm: { pending: "its question is the section's own inline confirm (src/components/UpdatesSettings.tsx, \"Confirm the upgrade\"), not a step of src/lib: the confirms batch" },
+    // The screen's step: the offer's button (Upgrade to …) shows src/lib/restart.ts's question for the target the last
+    // check offers (GET /api/updates, its lastCheck), above Upgrade Now and Cancel; only Upgrade Now sends the press.
+    confirm: {
+      seam: "src/lib/restart.ts upgradeConfirmText (src/components/UpdatesSettings.tsx, \"Confirm the upgrade\", shows it) → POST /api/updates/apply on Upgrade Now",
+      step: async (answer, env) => {
+        const { upgradeConfirmText } = await import("../../../src/lib/restart");
+        const st = (await (await env.request("/api/updates")).json()) as { lastCheck?: { ok: boolean; result?: { state: string; target?: { label: string } } } };
+        const target = st.lastCheck?.ok && st.lastCheck.result?.state === "available" ? st.lastCheck.result.target : undefined;
+        if (!target) throw new Error(`the last check offers no upgrade: ${JSON.stringify(st.lastCheck)}`);
+        const built = upgradeConfirmText(target.label).join("\n");
+        if (answer) {
+          const res = await env.request("/api/updates/apply", json("POST", { target: theWorld().sha.stable, confirm: true }));
+          if (!res.ok) throw new Error(`Upgrade Now: ${res.status} ${await res.text()}`);
+        }
+        return { asked: built, sent: answer, built };
+      },
+    },
     parts: {
       now: { by: "press", route: "POST /api/updates/apply", note: "Upgrade Now, in the inline confirm, sends the press's own route" },
       "back-now": {
@@ -354,7 +370,21 @@ export const UPDATES_ACTIONS = {
         error: "An upgrade is running; it restarts Sova itself.",
       },
     ],
-    confirm: { pending: "its question is the Server block's own inline confirm (src/components/ServerSettings.tsx, \"Confirm the restart\"), not a step of src/lib: the confirms batch" },
+    // The screen's step: Restart Sova shows src/lib/restart.ts's lines for what runs (GET /api/updates, its running),
+    // above Restart Now and Cancel; only Restart Now sends the press.
+    confirm: {
+      seam: "src/lib/restart.ts restartConfirmText (src/components/ServerSettings.tsx, \"Confirm the restart\", shows it) → POST /api/updates/restart on Restart Now",
+      step: async (answer, env) => {
+        const { restartConfirmText } = await import("../../../src/lib/restart");
+        const st = (await (await env.request("/api/updates")).json()) as { running: Parameters<typeof restartConfirmText>[0] };
+        const built = restartConfirmText(st.running).join("\n");
+        if (answer) {
+          const res = await env.request("/api/updates/restart", { method: "POST" });
+          if (!res.ok) throw new Error(`Restart Now: ${res.status} ${await res.text()}`);
+        }
+        return { asked: built, sent: answer, built };
+      },
+    },
     parts: { now: { by: "press", route: "POST /api/updates/restart", note: "Restart Now, in the inline confirm, sends the press's own route" } },
   },
 } satisfies Record<string, ActionBinding>;

@@ -24,6 +24,7 @@ import {
   updatesState,
   withdrawnTitle,
 } from "../lib/updates";
+import { upgradeConfirmText } from "../lib/restart";
 import { holdsAutoOff, setUpdatesDraft, setUpdatesSaved, updatesDraft, updatesSaveError, updatesSaving, type UpdatesDraft } from "../lib/updates-draft";
 import { BRANCH_RULE } from "../../shared/branch-name";
 import { Select, TextField, Toggle } from "./form";
@@ -282,7 +283,7 @@ export function UpdatesSettingsSection() {
                       when={back()}
                       fallback={
                         <div class="settings-updates-confirm" role="group" aria-label="Confirm the upgrade">
-                          <p>Sova restarts once {t().label} is built. Chats keep running and move to the new code when they're idle.</p>
+                          <For each={upgradeConfirmText(t().label)}>{(line) => <p>{line}</p>}</For>
                           <div class="button-row">
                             <button type="button" class="button button-primary" disabled={acting() !== null} onClick={() => void upgrade(t().sha, false)}>
                               {acting() === "apply" ? "Starting…" : "Upgrade Now"}

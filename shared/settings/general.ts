@@ -163,14 +163,16 @@ export const GENERAL = screen("general", {
     id: "general.restart",
     label: "Restart Sova",
     words: ["Restart Now", "server"],
-    confirm: "Restart Sova?",
+    confirm: "Sova restarts in a few seconds. Chats keep running; open tabs reconnect. (And, when newer code is on disk, how much newer.)",
+    confirmBy: { module: "src/lib/restart.ts", name: "restartConfirmText" },
     effects: [{ context: "server", when: "at-once", note: "Sova's server restarts", by: ["server/updates/routes.ts"] }],
   }),
   "general.upgrade": action({
     id: "general.upgrade",
     label: "Upgrade Now",
     words: ["Go Back Now", "upgrade", "roll back"],
-    confirm: "Upgrade Sova?",
+    confirm: "Sova restarts once <version> is built. Chats keep running and move to the new code when they're idle. (Go Back Now asks its own question first: src/lib/updates.ts goBackConfirm.)",
+    confirmBy: { module: "src/lib/restart.ts", name: "upgradeConfirmText" },
     effects: [{ context: "updates", when: "at-once", note: "builds the chosen version, then restarts Sova", by: ["server/updates/manager.ts"] }],
   }),
   "general.check-now": action({

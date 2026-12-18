@@ -42,8 +42,6 @@
     "general.move-chats × confirm",
     "general.move-chats#resume",
     "general.move-chats#cancel",
-    "general.restart × confirm",
-    "general.upgrade × confirm",
     "mcp-servers.sign-ins",
     "extensions.link-trust",
     "extensions.program",

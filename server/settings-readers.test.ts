@@ -13,9 +13,11 @@ const ROOT = join(import.meta.dirname, "..");
 /**
  * Each store's owner readers: the module (under server/, or a pi-config path), and the functions that hand its values
  * to the rest of Sova; or, for a document many features share and read as a parsed object (a project's definition),
- * the property reads of the declared keys themselves (`access`), so a module counts by the key it reads.
+ * the property reads of the declared keys themselves (`access`), so a module counts by the key it reads. An access
+ * read naming its `key` is held to that key's own setting: a module that reads it is one of that setting's places,
+ * not only some setting's of the same store (a module following one mesh switch is no host-name place for that).
  */
-type Reader = { module: string; names: string[] } | { access: RegExp };
+type Reader = { module: string; names: string[] } | { access: RegExp; key?: string };
 const READERS: Partial<Record<StoreId, Reader[]>> = {
   decisions: [
     { module: "decide-settings", names: ["readDecisionSettings", "normalizeDecisionSettings", "maySend", "isExcluded"] },
@@ -129,11 +131,26 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "mesh/peers", names: ["readPeers"] },
     { module: "mesh", names: ["readMeshSettings", "meshSelf", "meshCardState"] },
     { module: "mesh/index", names: ["readMeshSettings", "meshSelf", "meshCardState"] },
-    { access: /\bconfig\??\.frontDoor\b/ },
+    // Read off the config or the mesh's API object handed in (mesh.self().label, config.self.label, settings().loginKinds).
+    { access: /\.frontDoor\b/, key: "frontDoor" },
+    { access: /\bself(?:\(\))?\??\.label\b/, key: "self.label" },
+    { access: /\.loginKinds\b/, key: "loginKinds" },
+    { access: /\.sync\??\.settings\b/, key: "sync.settings" },
+    { access: /\.sync\??\.themes\b/, key: "sync.themes" },
+    { access: /\.sync\??\.extensions\b/, key: "sync.extensions" },
+    { access: /\.sync\??\.logins\b/, key: "sync.logins" },
     // Whether the mesh shares logins, as the ChatGPT row's service decides it, handed on to the Keys tab.
     { module: "openai-login", names: ["defaultMeshSharesLogins"] },
   ],
-  "public-links": [{ module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] }],
+  "public-links": [
+    { module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] },
+    // The gateway block and the route as the share code hands them on, read afresh at each call.
+    { module: "share/registry", names: ["gatewaySetting"] },
+    { module: "share/gateway-client", names: ["routeSetting"] },
+    // Read off the file a reader handed on (a dependency's `file`, a route setting's).
+    { access: /\.ingressPort\b/, key: "ingressPort" },
+    { access: /\.gateway\b/, key: "gateway" },
+  ],
   "visitor-logging": [{ module: "visitor-logging", names: ["readVisitorLogging"] }],
   outreach: [{ module: "outreach/settings", names: ["readOutreach", "readOutreachState", "localSocket"] }],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
@@ -231,6 +248,22 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/outreach/routes.ts": { why: "Settings → Outreach's own GET and PUT, an organization's sender pick, and the sender's buttons" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
   "server/voice/voice-devices-test-fixtures.ts": { why: "the voice tests' fixtures (a module the unit and integration tests load), never run by Sova" },
+  "shared/settings/mesh.ts": { why: "the declarations themselves: a key's name is no read", only: ['key: "self.label",'] },
+  "shared/settings/public-links.ts": { why: "the declarations themselves: a setting's id is no read", only: ['"public-links.gateway"'] },
+  "src/components/MeshSettings.tsx": { why: "Settings → Mesh's own form: shows and saves the host's name, the sync switches, the login kinds and the front door" },
+  "src/lib/mesh-draft.ts": { why: "Settings → Mesh's form's draft: what the footer saves" },
+  "src/components/PublicLinksSettings.tsx": { why: "Settings → Public links' own form: shows and saves the route, the gateway and the ingress port" },
+  "src/lib/public-links.ts": { why: "Settings → Public links' form's words and draft" },
+  "src/lib/opens-at.ts": { why: "Settings → Public links' Opens at picker: the choices the form offers and the patch it saves" },
+  "server/share/candidate.ts": { why: "Settings → Public links' save (server/public-links-routes.ts) checks a new address it hands in before keeping it" },
+  "server/share/router.ts": {
+    why: "the ports it reads are the registry's rows, the ingress port each routed host stated in its snapshot, never this host's setting (its gateway block is gatewaySetting's, declared)",
+    only: ["hit.ingressPort", "s.ingressPort"],
+  },
+  "server/share/registry.ts": {
+    why: "the ports it reads are the hosts' snapshot rows it keeps, never this host's setting",
+    only: ["snap.ingressPort", "row.host.ingressPort", "h.ingressPort"],
+  },
   "src/lib/typography.ts": { why: "names the fonts' key and parses it; src/lib/theme.ts, its owner, opens it", only: ['export const TYPOGRAPHY_KEY = "sova:typography";'] },
 };
 
@@ -264,10 +297,11 @@ const sources = ["server", "src", "shared", "pi-config/extensions"]
  * import used beyond its import (called, or handed on), or a namespace whose member it reaches (`m.reader`).
  * A module's exempt uses (NOT_PLACES `only`) are taken out before counting, so any other use still counts.
  */
-function readersOf(store: StoreId, exempt = false): string[] {
+function readersOf(store: StoreId, exempt = false, key?: string): string[] {
   const found = new Set<string>();
   const strip = (f: (typeof sources)[number]) => (exempt ? (NOT_PLACES[f.path]?.only ?? []).reduce((t, use) => t.split(use).join(""), f.text) : f.text);
   for (const r of READERS[store] ?? []) {
+    if (key !== undefined && !("access" in r && r.key === key)) continue;
     if ("access" in r) {
       for (const f of sources) if (r.access.test(strip(f))) found.add(f.path);
       continue;
@@ -303,6 +337,21 @@ for (const store of declaredStores.filter((s) => READERS[s]))
     assert.deepEqual(unplaced, [], `reads ${store} and no declaration names it: add it to a follower's by, or to NOT_PLACES with why`);
   });
 
+// A key read off a parsed config or an API object: each module that reads it is a place of the setting kept there.
+for (const store of declaredStores)
+  for (const key of (READERS[store] ?? []).flatMap((r) => ("access" in r && r.key ? [r.key] : [])))
+    test(`each module that reads ${store}'s ${key} is a place of the setting kept there, or not a place`, () => {
+      const kept = settingsList().filter((d) => isSetting(d) && d.store === store && d.key === key);
+      assert.ok(kept.length, `no setting is kept at ${store}'s ${key}`);
+      const named = new Set(kept.flatMap((d) => placesOf(d).flatMap((p) => p.by)));
+      const owner = (STORES[store] as Store).owner;
+      const beyondExempt = new Set(readersOf(store, true, key));
+      const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
+      const isReader = (m: string) => (READERS[store] ?? []).some((r) => "module" in r && m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`);
+      const unplaced = readersOf(store, false, key).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !isReader(m));
+      assert.deepEqual(unplaced, [], `reads ${store}'s ${key}: add it to ${kept.map((d) => d.id).join(", ")}'s places, or to NOT_PLACES with why`);
+    });
+
 // A mirror of a setting (STORES' `mirror`): each module that reads it is one of that setting's places.
 for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
   test(`each module that reads ${store} is a place of the setting it mirrors, or not a place`, () => {
@@ -327,7 +376,10 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
-  assert.ok(!readersOf("peers").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
+  assert.ok(!readersOf("peers", false, "frontDoor").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
+  assert.ok(readersOf("peers", false, "self.label").includes("server/claude-pool/index.ts"), "a key read off the mesh's API object handed in counts");
+  assert.ok(!readersOf("peers", false, "self.label").includes("server/sync/logins.ts"), "a module reading another key of the same store isn't this key's reader");
+  assert.ok(readersOf("public-links").includes("server/tour-routes.ts"), "a reader the share code hands on (routeSetting) counts");
   assert.ok(readersOf("peers").includes("server/create-settings-run.ts"), "the mesh's state as handed to a Create chat counts");
   assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");

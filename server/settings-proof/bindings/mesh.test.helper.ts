@@ -305,6 +305,14 @@ export const MESH_BINDINGS = {
         },
         { pending: "the name a transport sent from here gives its destination (server/transport/source.ts's offer and package, sourceLabel and nodeLabel): needs a transport started from a chat here", by: "server/transport/routes.ts" },
       ],
+      page: [
+        { pending: "shows the name it polls (GET /api/mesh) in a Solid signal of its own module, which no proof loads", by: "src/lib/mesh.ts" },
+        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshView.tsx" },
+        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshHostMenu.tsx" },
+        { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/App.tsx" },
+        { pending: "the words a linked agent's host is shown under (linkHostLabel over GET /api/mesh): next", by: "src/lib/links.ts" },
+        { pending: "the Update hosts sheet's words (over GET /api/mesh/resync): next", by: "src/lib/mesh-resync.ts" },
+      ],
     },
   },
   "mesh.sync-settings": {
@@ -351,15 +359,18 @@ export const MESH_BINDINGS = {
     save: saveSync("logins"),
     places: {
       "open-chats": toldSync("logins"),
-      mesh: {
-        seam: "server/sync/index.ts mountSync (its CredentialSync's enabled, over server/sync/logins.ts at GET /api/peer/credentials/manifest, /entry and POST /push, reached through the peer listener's gate): a peer's exchange of API keys and sign-ins with this host",
-        observe: async (env) => {
-          const r = await loginExchange(env);
-          return { keys: r.keys, subscriptions: r.subscriptions };
+      mesh: [
+        {
+          seam: "server/sync/index.ts mountSync (its CredentialSync's enabled, over server/sync/logins.ts at GET /api/peer/credentials/manifest, /entry and POST /push, reached through the peer listener's gate): a peer's exchange of API keys and sign-ins with this host",
+          observe: async (env) => {
+            const r = await loginExchange(env);
+            return { keys: r.keys, subscriptions: r.subscriptions };
+          },
+          expect: (v: boolean) => ({ keys: both(v), subscriptions: both(v) }),
+          opened: { none: ASKED_AFRESH },
         },
-        expect: (v: boolean) => ({ keys: both(v), subscriptions: both(v) }),
-        opened: { none: ASKED_AFRESH },
-      },
+        { pending: "whether this host's details list the logins it syncs (GET /api/peer/details): next", by: "server/mesh/details.ts" },
+      ],
       accounts: [
         {
           seam: "server/openai-login.ts OpenAiLoginService.info over defaultMeshSharesLogins (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): whether signing out here reaches the computers that share sign-ins",
@@ -459,17 +470,20 @@ export const MESH_BINDINGS = {
         expect: (v: string | null) => v,
         opened: { none: TOLD_AT_GET },
       },
-      page: {
-        seam: "src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours",
-        observe: async (env) => {
-          const res = await env.request("/api/mesh");
-          if (!res.ok) throw new Error(`the mesh answered ${res.status}`);
-          const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
-          return yourFrontDoor((await res.json()) as MeshInfoView);
+      page: [
+        {
+          seam: "src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours",
+          observe: async (env) => {
+            const res = await env.request("/api/mesh");
+            if (!res.ok) throw new Error(`the mesh answered ${res.status}`);
+            const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
+            return yourFrontDoor((await res.json()) as MeshInfoView);
+          },
+          expect: (v: string | null) => v,
+          opened: { pending: "a Mesh page already open shows the address it last polled until its next poll: the page's modules load once per process here" },
         },
-        expect: (v: string | null) => v,
-        opened: { pending: "a Mesh page already open shows the address it last polled until its next poll: the page's modules load once per process here" },
-      },
+        { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads)", by: "src/lib/mesh-details.ts" },
+      ],
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",
         observe: doorsAnswered,

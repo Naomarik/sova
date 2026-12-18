@@ -45,7 +45,7 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "route",
     save: "staged",
-    followers: [LINKS, LISTENER, INGRESS, TUNNEL, TRY_AGAIN, SHARING_OFF, MESH, PREVIEWS],
+    followers: [LINKS, LISTENER, INGRESS, TUNNEL, TRY_AGAIN, SHARING_OFF, MESH, PREVIEWS, { context: "public-links", when: "at-once", note: "a tour link through a gateway too old for tour links is refused", by: ["server/tour-routes.ts"] }],
   }),
   "public-links.gateway": setting<Record<string, unknown> | null>({
     id: "public-links.gateway",
@@ -58,7 +58,15 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "gateway",
     save: "staged",
-    followers: [LINKS, LISTENER, MESH, PREVIEWS, SETUP],
+    followers: [
+      LINKS,
+      LISTENER,
+      MESH,
+      PREVIEWS,
+      SETUP,
+      { context: "mesh", when: "at-once", note: "the gateway's router serves visitors the links of the hosts it accepts", by: ["server/share/router.ts"] },
+      { context: "mesh", when: "at-once", note: "the gateway's routes take hosts' links only while this host is a gateway", by: ["server/share/gateway-routes.ts"] },
+    ],
   }),
   "public-links.account": setting<Record<string, unknown> | null>({
     id: "public-links.account",
@@ -84,7 +92,11 @@ export const PUBLIC_LINKS = screen("public-links", {
     store: "public-links",
     key: "ingressPort",
     save: "staged",
-    followers: [{ context: "public-links", when: "at-once", note: "the port this routed host takes its gateway's visitors on", by: ["server/share/ingress.ts"] }],
+    followers: [
+      { context: "public-links", when: "at-once", note: "the port this routed host takes its gateway's visitors on", by: ["server/share/ingress.ts"] },
+      { context: "mesh", when: "at-once", note: "the port a routed host tells its gateway it takes visitors on", by: ["server/share/registry-push.ts"] },
+      { context: "project-sessions", when: "at-once", note: "a preview never takes the ingress port", by: ["server/project-previews.ts"] },
+    ],
   }),
   "public-links.account-token": setting<string>({
     id: "public-links.account-token",

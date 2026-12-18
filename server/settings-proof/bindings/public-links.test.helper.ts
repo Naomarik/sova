@@ -211,6 +211,7 @@ const ROUTE: SettingBinding<string> = {
       { provenIn: INTEGRATION, by: "server/share/ingress.ts" },
       { provenIn: INTEGRATION, by: "server/share/tunnel/wiring.ts" },
       { provenIn: INTEGRATION, by: "server/share/tunnel/routes.ts" },
+      { pending: "a tour link through a gateway too old for tour links is refused (server/tour-routes.ts): needs a routed host and a gateway that states its kinds", by: "server/tour-routes.ts" },
     ],
     mesh: { seam: REGISTRY, observe: asGateway, expect: (v) => (v === "self" ? { publicUrl: G1.publicUrl, previewUrl: G1.previewUrl!, takes: true } : notGateway), opened: atEachMint },
     "project-sessions": {
@@ -239,7 +240,11 @@ const GATEWAY: SettingBinding<Gateway | null> = {
       { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "setting", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
       { provenIn: INTEGRATION, by: "server/share/listener.ts" },
     ],
-    mesh: { seam: REGISTRY, observe: asGateway, expect: (v) => (v ? { publicUrl: v.publicUrl, previewUrl: v.previewUrl ?? null, takes: v.acceptFrom === "all" || v.acceptFrom.includes(NODE) } : notGateway), opened: atEachMint },
+    mesh: [
+      { seam: REGISTRY, observe: asGateway, expect: (v) => (v ? { publicUrl: v.publicUrl, previewUrl: v.previewUrl ?? null, takes: v.acceptFrom === "all" || v.acceptFrom.includes(NODE) } : notGateway), opened: atEachMint },
+      { pending: "the gateway's router serving visitors a routed host's links (server/share/router.ts over gatewaySetting): needs a routed host's registry rows and a visitor's request at the share listener", by: "server/share/router.ts" },
+      { pending: "the gateway's routes taking a routed host's snapshot only while this host is a gateway (server/share/gateway-routes.ts over gatewaySetting): next", by: "server/share/gateway-routes.ts" },
+    ],
     "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => (v ? { url: v.previewUrl ?? null, mode: null } : { url: null, mode: "tunnel" }), opened: atEachMint },
     "new-chats": {
       seam: "server/share/setup-chat.ts setupBrief (Your own web server's brief): the share port, the address it names, whether it asks for one first",
@@ -512,7 +517,11 @@ export const PUBLIC_LINKS_BINDINGS = {
   },
   "public-links.ingress-port": {
     save: (v: number, env) => putLinks(env, { ingressPort: v }),
-    places: { "public-links": { provenIn: INTEGRATION, by: "server/share/ingress.ts" } },
+    places: {
+      "public-links": { provenIn: INTEGRATION, by: "server/share/ingress.ts" },
+      mesh: { pending: "the port a routed host's snapshot tells its gateway (server/share/registry-push.ts snapshotOf): needs a gateway among the peers taking pushes", by: "server/share/registry-push.ts" },
+      "project-sessions": { pending: "the ports a preview never takes (server/project-previews.ts): next", by: "server/project-previews.ts" },
+    },
   },
   "public-links.forward-ip": {
     save: (v: boolean, env) => saveLogging(env, { forwardIp: v }),

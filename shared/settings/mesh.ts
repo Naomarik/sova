@@ -42,6 +42,12 @@ export const MESH = screen("mesh", {
       { context: "open-chats", when: "at-once", note: "the name a Create chat is told this computer goes by when it asks for the settings", by: ["server/create-settings-run.ts"] },
       { context: "server", when: "at-once", note: "the Transport agent names this device by it", by: ["server/transport/agent-wire.ts"] },
       { context: "server", when: "at-once", note: "the name a transport sent from here gives its destination as its source", by: ["server/transport/routes.ts"] },
+      { context: "page", when: "at-once", note: "the name the page gives this host wherever it names it: New Session's Host, the Agents board, the Mesh card, Shares", by: ["src/lib/mesh.ts"] },
+      { context: "page", when: "at-once", note: "the Mesh page's own name for this host: Served by, and this host's row", by: ["src/components/MeshView.tsx"] },
+      { context: "page", when: "at-once", note: "the host menu's name for this host", by: ["src/components/MeshHostMenu.tsx"] },
+      { context: "page", when: "at-once", note: "the host a page reached through the front door says served it", by: ["src/App.tsx"] },
+      { context: "page", when: "at-once", note: "the name a linked agent on this host is shown under", by: ["src/lib/links.ts"] },
+      { context: "page", when: "at-once", note: "the Update hosts sheet's words naming this host", by: ["src/lib/mesh-resync.ts"] },
     ],
   }),
   "mesh.sync-settings": category("mesh.sync-settings", "Settings", "sync.settings", "Sova's settings, the model policy and the mode defaults", ["model policy", "mode defaults"]),
@@ -61,6 +67,7 @@ export const MESH = screen("mesh", {
       ...syncs("provider sign-ins and API keys"),
       { context: "accounts", when: "at-once", note: "whether the ChatGPT sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
       { context: "accounts", when: "at-once", note: "whether the Keys tab's Remove asks to remove a key here and on the computers that get logins", by: ["server/provider-keys.ts"] },
+      { context: "mesh", when: "at-once", note: "whether this host's details list the logins it syncs, for a peer's Mesh page", by: ["server/mesh/details.ts"] },
     ] as unknown as Followers,
   }),
   "mesh.subscriptions": setting<string>({
@@ -101,6 +108,7 @@ export const MESH = screen("mesh", {
       { context: "server", when: "at-once", note: "the access gate answers requests addressed to the front door's host", by: ["server/auth.ts"] },
       { context: "open-chats", when: "at-once", note: "the front door a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
       { context: "page", when: "at-once", note: "the address the Mesh page's Front door card names as yours", by: ["src/components/MeshView.tsx", "src/lib/mesh-front-door.ts"] },
+      { context: "page", when: "at-once", note: "the Front door row of a host's details on the Mesh page", by: ["src/lib/mesh-details.ts"] },
     ],
   }),
 });

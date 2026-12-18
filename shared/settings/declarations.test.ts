@@ -173,6 +173,14 @@ describe("the value in force", () => {
     assert.deepEqual(inForce(n, { doc, override: { value: 7, from: "SOVA_N" } }), { value: 7, why: "overridden", stored: 2, from: "SOVA_N" });
     assert.equal(JSON.stringify(doc), before);
   });
+  test("a value read against another (dependsOn) takes the owner's adjust, on what is stored and on the default alike", () => {
+    const dep = setting({ ...n, id: "organizations.test-dep", dependsOn: "a.m: the same as it is none" });
+    assert.throws(() => inForce(dep, { doc: {} }), /pass the owner's adjust/);
+    const adjust = (v: number, doc: unknown) => ((doc as { a?: { m?: number } })?.a?.m === v ? 0 : v);
+    assert.deepEqual(inForce(dep, { doc: { a: { m: 4 } }, adjust }), { value: 0, why: "default", stored: undefined });
+    assert.deepEqual(inForce(dep, { doc: { a: { n: 2, m: 2 } }, adjust }), { value: 0, why: "stored", stored: 2 });
+    assert.deepEqual(inForce(dep, { doc: { a: { n: 2, m: 3 } }, adjust }), { value: 2, why: "stored", stored: 2 });
+  });
   test("unavailable on this computer: the default, whatever is stored or overrides it", () => {
     assert.deepEqual(inForce(n, { doc: { a: { n: 2 } }, override: { value: 7, from: "x" }, unavailable: "Linux only." }), { value: 4, why: "unavailable", stored: 2, from: "Linux only." });
   });

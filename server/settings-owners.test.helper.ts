@@ -94,6 +94,10 @@ export interface Owner {
   samples?: unknown[];
   /** The owner's reading of one value, for a setting only its owner reads (`ownerParse`). */
   parse?: (raw: unknown, doc: unknown) => unknown;
+  /** The owner's correction against another value of its store (a setting that `dependsOn` one). */
+  adjust?: (value: any, doc: unknown) => unknown;
+  /** Whole documents beyond the generated edges, for the cases a dependency makes (the primary set to the default fallback). */
+  docs?: unknown[];
 }
 
 /** A worker choice as Decisions reads its fallback (pi-config's parser). */
@@ -213,13 +217,14 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "summaries.titles-primary": titles((s) => s.primary, { samples: WORKERS, parse: workerOf }),
   "summaries.titles-fallback": titles((s) => s.fallback, {
     samples: [...WORKERS, { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" }],
-    // A fallback that is the same model as the primary in force is none.
-    parse: (raw, doc) => {
-      const fb = choiceOf(raw);
-      if (!fb) return fb;
-      const primary = workerOf((doc as { primary?: unknown } | undefined)?.primary) ?? normalizeSessionTitleSettings({ version: 1 }).primary;
-      return sameChoice(fb, primary) ? null : fb;
-    },
+    parse: choiceOf,
+    // A fallback that is the same model as the primary in force is none (the primary is its own setting, proven apart).
+    adjust: (fb, doc) => (fb && sameChoice(fb, normalizeSessionTitleSettings(doc).primary) ? null : fb),
+    docs: [
+      { version: 1, primary: normalizeSessionTitleSettings({ version: 1 }).fallback },
+      { version: 1, primary: { backend: "pi", model: "a/b", effort: "off" }, fallback: { backend: "pi", model: "a/b", effort: "off" } },
+      { version: 1, primary: { backend: "pi", model: "a/b", effort: "off" }, fallback: null },
+    ],
   }),
   "alignment.eagerness": { store: "align", pick: (s) => eagernessOf(s), parse: fieldOf(parseAlignSettings, (v) => eagernessOf(v)) },
   "alignment.style": { store: "align", pick: (s) => s.style, parse: fieldOf(parseAlignSettings, (v) => v.style) },

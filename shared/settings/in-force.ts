@@ -33,6 +33,8 @@ export interface Situation<T> {
   override?: { value: T; from: string };
   /** Why this computer can't have it, when it can't. */
   unavailable?: string;
+  /** For a setting read against another value of its store (`dependsOn`): the owner's correction of the value it would otherwise hold, stored or default. */
+  adjust?: (value: T, doc: unknown) => T;
   /** The owner's own reading of one stored value, for a setting only its owner can read (`ownerParse`); `doc` is the whole document, for a value read against its siblings. */
   parse?: (raw: unknown, doc: unknown) => T | undefined;
 }
@@ -102,10 +104,12 @@ export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw
 
 /** The value in force and why (see the file's header). */
 export function inForce<T>(decl: Setting<T>, at: Situation<T> = {}): InForce<T> {
+  if (decl.dependsOn && !at.adjust) throw new Error(`settings: ${decl.id} is read against ${decl.dependsOn}: pass the owner's adjust`);
   const stored = storedValue(decl, at.doc, at.parse);
   if (at.unavailable) return { value: decl.default, why: "unavailable", stored, from: at.unavailable };
   if (at.override) return { value: at.override.value, why: "overridden", stored, from: at.override.from };
-  if (stored !== undefined) return { value: stored, why: "stored", stored };
+  const own = (v: T) => (at.adjust ? at.adjust(v, at.doc) : v);
+  if (stored !== undefined) return { value: own(stored), why: "stored", stored };
   if (at.inherited) return { value: at.inherited.value, why: "inherited", stored, from: at.inherited.from };
-  return { value: decl.default, why: "default", stored };
+  return { value: own(decl.default), why: "default", stored };
 }

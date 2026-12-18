@@ -193,6 +193,12 @@ interface SettingSpec<T> extends Common {
    * parse handed in (shared/settings/in-force.ts `Situation.parse`), never guessed by kind.
    */
   ownerParse?: true;
+  /**
+   * Its value in force is read against another value of its store, stored or not (a title fallback that is the
+   * same model as the primary is none): says which and how. The owner's own `adjust` is then handed in
+   * (shared/settings/in-force.ts `Situation.adjust`) and applied to what is stored or to the default alike.
+   */
+  dependsOn?: string;
   /** A number kept in smaller units than it is typed in: stored = typed × scale (MB typed, bytes kept). */
   scale?: number;
   store: StoreId;

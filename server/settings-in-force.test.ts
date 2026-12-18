@@ -60,8 +60,10 @@ describe("the value in force is what the owner reads", () => {
           }
         }
       if ("version" in base) docs.push(setAt(setAt(base, d.key, edges(d, o)[0]), "version", 2));
+      docs.push(...(o.docs ?? []));
       const parse = o.parse as ((raw: unknown, doc: unknown) => unknown) | undefined;
-      for (const doc of docs) assert.deepEqual(inForce(d, { doc, parse }).value, o.pick(store.read(doc)), `${d.id} over ${JSON.stringify(doc)?.slice(0, 200)}`);
+      const adjust = o.adjust as ((value: unknown, doc: unknown) => unknown) | undefined;
+      for (const doc of docs) assert.deepEqual(inForce(d, { doc, parse, adjust }).value, o.pick(store.read(doc)), `${d.id} over ${JSON.stringify(doc)?.slice(0, 200)}`);
     });
   }
 });

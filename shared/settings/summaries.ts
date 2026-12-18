@@ -91,8 +91,8 @@ export const SUMMARIES = screen("summaries", {
     label: "Fallback",
     words: ["session titles", "title model"],
     default: { backend: "claude-code", model: latestClaude("sonnet").id, effort: "low" },
-    // Read against the primary: a fallback that is the same model is none.
     ownerParse: true,
+    dependsOn: "the primary in force: a fallback that is the same model is none, the default fallback included",
     store: "session-titles",
     key: "fallback",
     save: "staged",

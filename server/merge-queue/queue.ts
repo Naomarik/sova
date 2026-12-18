@@ -1511,7 +1511,7 @@ export class ProjectQueue {
       const file = await this.settingsFileState(head);
       if (file.blocked) throw new MergeFailure("invalid-request", file.blocked);
       // A project that lands by request or by pushing a branch never moves the target with a save: nothing to wait for.
-      const how = effectiveHow((await this.declared()).def?.merge?.land, this.store.dir).effective;
+      const how = await this.saveHow(changes);
       // While a release holds the queue the target stays on the release commit: a save waits for Publish or Cancel Release.
       if (this.q.release || (!publishes(how) && (this.current || this.trying || this.landing))) {
         // A second save while one waits joins it (the later value of each setting wins).
@@ -1526,7 +1526,7 @@ export class ProjectQueue {
         return { state: "waiting" as const, ...(this.q.release ? { release: this.releaseName() } : {}) };
       }
       this.lastSettingsPublish = null;
-      const commit = await this.publishSettings(head, changes);
+      const commit = await this.publishSettings(head, changes, how);
       // A request (or push-branch) project published it as its own branch: the answer says where.
       const pub = this.lastSettingsPublish as QueueSettingsPublish | null;
       if (pub?.state === "requested") return { state: "requested" as const, commit, branch: pub.branch, url: pub.url, number: pub.number };
@@ -1617,10 +1617,9 @@ export class ProjectQueue {
    * Where a settings save goes: a project that lands locally commits it onto the target (commitSettings). The one seam
    * for how-it-lands strategies (a request project publishes it as a request): until those exist, they refuse.
    */
-  private async publishSettings(head: string, changes: MergeSettingsChange): Promise<string> {
+  private async publishSettings(head: string, changes: MergeSettingsChange, how: LandHow): Promise<string> {
     // A project that lands by request (or push) takes its settings save the same way, as its own branch and request
     // (al_3 q7): local main never moves; the change applies once the host merges it.
-    const how = effectiveHow((await this.declared()).def?.merge?.land, this.store.dir).effective;
     if (publishes(how)) {
       const message = `Merge queue settings: ${changeWords(changes)}`;
       const plain = `Changes the merge queue's settings in ${SETTINGS_FILE}: ${changeWords(changes)}.`;
@@ -1703,7 +1702,7 @@ export class ProjectQueue {
     try {
       const file = await this.settingsFileState(head);
       if (file.blocked) throw new MergeFailure("invalid-request", file.blocked);
-      await this.publishSettings(head, p.changes);
+      await this.publishSettings(head, p.changes, await this.saveHow(p.changes));
       delete this.q.pendingSave;
       this.save();
       this.settingsChanged();
@@ -6413,6 +6412,23 @@ export class ProjectQueue {
       return `How it lands wasn't saved: origin is on ${HOST_NAME[host.repo.kind]}, not ${HOST_NAME[want]}, so Sova can't open a ${request} there. Pick ${other} instead.`;
     }
     return `How it lands wasn't saved: origin isn't on ${HOST_NAME[want]}, so Sova can't open a ${request} there. Keep Merge locally or Push branch only, or point origin at ${HOST_NAME[want]} first.`;
+  }
+
+  /**
+   * The way a settings save goes: the way in force, except that a save changing How it lands, while the way in force
+   * can't be served by origin now, commits directly: going as that way would be refused, the way back included
+   * (§app.merge-queue/strategies).
+   */
+  private async saveHow(changes: MergeSettingsChange): Promise<LandHow> {
+    const inForce = effectiveHow((await this.declared()).def?.merge?.land, this.store.dir).effective;
+    return changes.land !== undefined && publishes(inForce) && (await this.unservedNow(inForce)) ? "local" : inForce;
+  }
+
+  /** Whether origin can't serve `how` now: a request strategy whose host origin isn't on, or no remote to push to. */
+  private async unservedNow(how: LandHow): Promise<boolean> {
+    if (!publishes(how)) return false;
+    if (opensRequest(how)) return (await this.hosting())?.repo.kind !== (how === "github-pr" ? "github" : "gitlab");
+    return !(await this.hasRemote());
   }
 
   /** The private names and secrets scan (scan-level.ts), saved on this computer (wins over the project file; no commit)

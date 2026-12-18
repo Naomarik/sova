@@ -61,4 +61,22 @@ describe("How it lands, saved", () => {
       await k.done();
     }
   });
+
+  test("a request way in force that origin can't serve (set by hand, or an origin that moved) can still be changed back: the save commits directly", async () => {
+    const k = kit();
+    try {
+      // The project file says pull requests on GitHub; origin is a folder on this computer.
+      k.repo.commitOn(k.repo.root, { ".sova/project.json": `${JSON.stringify({ version: 1, merge: { checks: "none", land: "github-pr" } }, null, 2)}\n` }, "lands by pull request");
+      sh(k.repo.root, "push", "-q", "origin", "master");
+      const q = await k.q();
+      const before = k.repo.head();
+      const r = await q.setLandHow("local", "project");
+      assert.equal(r.state, "saved");
+      assert.notEqual(k.repo.head(), before, "one commit on the target");
+      // Saving local to the project file removes the key.
+      assert.equal((JSON.parse(sh(k.repo.root, "show", "master:.sova/project.json")) as { merge: { land?: string } }).merge.land, undefined);
+    } finally {
+      await k.done();
+    }
+  });
 });

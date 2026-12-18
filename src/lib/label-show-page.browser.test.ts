@@ -12,6 +12,7 @@ const solid = await import("solid-js");
 const { createLabelShow, LABEL_SHOW_OFF_KEY, LABELS_SHOWN_KEY } = await import("./label-show-page");
 const { ROW_ASK_MIN_MS } = await import("./row-place");
 const { createSlotPolicy } = await import("./reply-slot");
+const mesh = await import("./mesh");
 type ExtensionInfo = import("../../shared/protocol").ExtensionInfo;
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type RowClock = import("./row-place").RowClock;
@@ -63,7 +64,13 @@ function clock() {
   };
 }
 
-function page(opts: { extensions: ExtensionInfo[] | undefined; answers?: Record<string, unknown>; kept?: Record<string, string>; reads?: (p: string) => boolean }) {
+function page(opts: {
+  extensions: ExtensionInfo[] | undefined;
+  answers?: Record<string, unknown>;
+  kept?: Record<string, string>;
+  reads?: (p: string) => boolean;
+  rows?: () => SessionSummary[];
+}) {
   const calls: string[] = [];
   const asked: string[][] = [];
   const time = clock();
@@ -80,6 +87,7 @@ function page(opts: { extensions: ExtensionInfo[] | undefined; answers?: Record<
       clock: time.c,
       storage: store,
       reads: opts.reads ?? (() => true),
+      ...(opts.rows ? { rows: opts.rows } : {}),
       readLabels: (p) => asked.push([...p]),
       fetch: async (url, init) => {
         calls.push(`${init.method ?? "GET"} ${url}`);
@@ -239,6 +247,26 @@ describe("with extensions that show labels", () => {
     assert.equal(p.policy.isMuted("boxes"), false);
     assert.deepEqual(p.values("row"), ["web-shop"]);
     p.dispose();
+  });
+
+  test("a linked computer's helper chat shows its parent's labels there, never a same-id chat's of another computer", async () => {
+    const at = (id: string, path: string, over: Partial<SessionSummary> = {}) => ({ ...row(0), id, path, labels: undefined, ...over }) as SessionSummary;
+    const parent = at("p-1", "/peer/sessions/p.jsonl", { labels: { boxes: { project: "api" } } });
+    const helper = at("h-1", "/peer/sessions/h.jsonl", { workerSession: true, workerOf: { id: "p-1", path: "/peer/sessions/p.jsonl" } });
+    // This computer's chat with the parent's id: a different chat.
+    const local = at("p-1", "/state/sessions/p.jsonl", { labels: { boxes: { project: "local" } } });
+    const lone = at("h-2", "/peer2/sessions/h.jsonl", { workerSession: true, workerOf: { id: "p-1", path: "/peer2/sessions/p.jsonl" } });
+    mesh.noteHost(parent.path, "peer-1");
+    mesh.noteHost(helper.path, "peer-1");
+    mesh.noteHost(lone.path, "peer-2");
+    // The page's list is this computer's; the rows the lookup reads are every computer's.
+    const p = page({ extensions: [boxes], rows: () => [local, parent, helper, lone] });
+    p.setSessions([local]);
+    await tick();
+    assert.deepEqual([p.values("row", helper), p.values("head", helper)], [["api"], ["api"]]);
+    assert.deepEqual(p.values("row", lone), [], "its parent isn't held: nothing, not this computer's p-1");
+    p.dispose();
+    for (const path of [parent.path, helper.path, lone.path]) mesh.noteHost(path, null);
   });
 
   test("the extension going away forgets its labels, its pairs and its timers", async () => {

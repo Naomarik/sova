@@ -18,6 +18,7 @@ import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
 import { PROFILES } from "./profiles";
+import { SEARCH } from "./search";
 import { SUMMARIES } from "./summaries";
 
 export * from "./declare";
@@ -31,6 +32,7 @@ const BY_SCREEN = {
   models: MODELS,
   accounts: ACCOUNTS,
   "mcp-servers": MCP_SERVERS,
+  search: SEARCH,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

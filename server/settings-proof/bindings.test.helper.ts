@@ -136,4 +136,6 @@ export const SERVER_BINDINGS: Table = {
   "mcp-servers.approve": pending("a button: its effect and refusal"),
   "mcp-servers.check": pending("a button: its effect and refusal"),
   "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
+  "search.local-service": pending("Search: a search's fallback and Read, and the container's start: next"),
+  "search.start": pending("a button: its effect and refusal"),
 };

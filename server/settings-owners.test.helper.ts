@@ -54,6 +54,7 @@ import { initialAccountTab } from "../src/lib/provider-keys";
 import { createHash } from "node:crypto";
 import { readMcpFile } from "./mcp/config";
 import { readRow } from "./mcp/store";
+import { readSearchSettings } from "./web/local-service";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -183,6 +184,7 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "claude-pool": { read: (doc) => parseDoc(doc) ?? emptyDoc(), base: { version: 1, keeper: { value: "dev-a", at: 1, by: "dev-a" }, order: { value: [], at: 1, by: "dev-a" }, logins: {} } },
   // The tab last open, as Accounts opens on it with no link asking for one.
   "browser-accounts-tab": { read: (doc) => initialAccountTab(null, typeof doc === "string" ? doc : null), base: {} },
+  "search-settings": { read: viaFile(readSearchSettings), base: { version: 1 } },
   // The list as every reader reads it: one that can't be read, or has no mcpServers object, lists no server.
   "mcp-list": { read: (doc) => ({ mcpServers: mcpListOf(doc).entries }), base: { mcpServers: {} } },
   // A row as its owner reads it from its place under the scratch state dir: what the file holds over the defaults, unchecked.
@@ -550,6 +552,7 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       return r.file === "ok" ? r.entries : undefined;
     },
   },
+  "search.local-service": { store: "search-settings", pick: (s) => s.localService },
   "mcp-servers.new-chats": { store: "mcp-rows", pick: (s) => !!s.settings.newChats },
   "mcp-servers.tools": { store: "mcp-rows", pick: (s) => offToolsOf(s.settings.offTools), samples: [["search"], ["a", "a", "b"]], parse: (raw) => offToolsOf(raw) },
   "accounts.claude-logins": {

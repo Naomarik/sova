@@ -104,6 +104,7 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "harness/pi/sign-in", names: ["storedKeyOf", "piProviderKeys", "piProviderSignIn"] },
     { module: "auth-status", names: ["readAuthStatus", "readOpenAiSignIn"] },
   ],
+  "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
   "mcp-rows": [{ module: "mcp/store", names: ["readRow"] }],
@@ -167,6 +168,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/claude-pool/pool-test-fixtures.ts": { why: "the pool's test fixtures (a module the integration tests load), never run by Sova" },
   "server/mcp/view.ts": { why: "Settings → MCP Servers' list and a project page's: the rows the screens show (only server/mcp/routes.ts answers with them)" },
   "server/mcp/rows.ts": { why: "a server's row as Settings → MCP Servers and a project page show it: its switches, tools, approval and state" },
+  "server/web/search-settings-routes.ts": { why: "Settings → Search's own GET and PUT, and its Try Again" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

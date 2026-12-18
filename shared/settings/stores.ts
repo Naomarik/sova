@@ -117,6 +117,8 @@ export const STORES = {
   "mcp-auth": s({ file: "~a/mcp-auth.json", place: "computer", owner: "server/mcp/forget-sign-in.ts", single: true }),
   // The versions of each server approved to run.
   "mcp-trust": s({ file: "~s/mcp-trust.json", place: "host", owner: "server/mcp/trust.ts" }),
+  // The local search service's switch; a newer version or an unreadable file reads as off.
+  "search-settings": s({ file: "~s/search-settings.json", place: "host", owner: "server/web/local-service.ts", internal: ["version"], requires: { version: 1 } }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

@@ -120,6 +120,8 @@
     "mcp-servers.remove-server",
     "mcp-servers.approve",
     "mcp-servers.check",
-    "mcp-servers.remove-secret"
+    "mcp-servers.remove-secret",
+    "search.local-service",
+    "search.start"
   ]
 }

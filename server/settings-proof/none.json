@@ -64,6 +64,9 @@
     "mesh.sync-settings × mesh: the status lines are built anew at each ask, from the switches read then",
     "mesh.sync-themes × mesh: the status lines are built anew at each ask, from the switches read then",
     "mesh.sync-extensions × mesh: the status lines are built anew at each ask, from the switches read then",
-    "mesh.sync-logins × mesh: the status lines are built anew at each ask, from the switches read then"
+    "mesh.sync-logins × mesh: the status lines are built anew at each ask, from the switches read then",
+    "accounts.claude-logins × project-sessions: the card's options are listed anew at each ask",
+    "accounts.claude-logins × server: the Transport agent asks at each check",
+    "accounts.claude-order × project-sessions: the card's options are listed anew at each ask"
   ]
 }

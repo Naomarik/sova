@@ -6,6 +6,8 @@
  * server's one model runtime): the provider's models are offered while a key serves them. Product modules are
  * imported when a place first acts, after the test file set the scratch agent dir.
  */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
 
@@ -96,4 +98,186 @@ const TAB = {
   },
 } satisfies Record<string, SettingBinding>;
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, "accounts.remove-key": REMOVE_KEY };
+/**
+ * Claude logins (pi-config/extensions/claude-code/accounts.ts's registry, claude-accounts.json). Two logins, A and B, are
+ * in the registry as Add Login leaves one (its sign-in runs `claude`, which the unit tier never starts: each is written in
+ * as that flow writes it, A with a stand-in credentials file, B never signed in), oldest first. Their names and Use
+ * switches are saved as the screen's rows save them (PATCH /api/claude/accounts/:id `{ label, enabled }`); this device's
+ * order and Claude Code's own login's Use as its Up, Down and Use do (PUT /api/claude/accounts/order `{ order }`, PATCH
+ * /api/claude/accounts/default `{ enabled }`). No value removes a login: Remove Login of a signed-in one runs
+ * `claude auth logout`, and it is its own button. With the mesh off (no peers), this host is device `local`.
+ */
+const LOGIN_A = "l-0000000a";
+const LOGIN_B = "l-0000000b";
+const ADDED_AT: Record<string, number> = { [LOGIN_A]: 1_000, [LOGIN_B]: 2_000 };
+const OWN = "default";
+type Login = { id: string; label?: string; enabled: boolean };
+type Pick = { id: string; name: string };
+
+/** A and B as Add Login's flow leaves them (a record, its folder, A's credentials), each written only when missing. */
+function addedLogins(env: ProofEnv, enabled: boolean, labels: Record<string, string> = {}): void {
+  const file = join(env.agentDir, "claude-accounts.json");
+  const raw = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { version: 1; logins?: { id: string }[]; devices?: object }) : { version: 1 as const };
+  const logins = raw.logins ?? [];
+  for (const id of [LOGIN_A, LOGIN_B]) {
+    mkdirSync(join(env.agentDir, "claude-accounts", id), { recursive: true });
+    if (!logins.some((l) => l.id === id)) logins.push({ id, ...(labels[id] ? { label: labels[id] } : {}), addedAt: ADDED_AT[id]!, enabled, device: null, identity: null } as { id: string });
+  }
+  writeFileSync(join(env.agentDir, "claude-accounts", LOGIN_A, ".credentials.json"), "{}");
+  writeFileSync(file, JSON.stringify({ ...raw, logins, devices: raw.devices ?? {} }));
+}
+const ok = async (res: Response): Promise<Response> => (res.ok ? res : new Response(await res.text(), { status: res.status }));
+
+/** The login chip of a chat with no login recorded yet, as every tab of it is told (server/claude-login-state.ts claudeLoginMessage). */
+async function chip(): Promise<Pick | null> {
+  const { claudeLoginMessage } = await import("../../claude-login-state");
+  const login = claudeLoginMessage([]).login;
+  return login ? { id: login.id, name: login.name } : null;
+}
+/** An organization here, made once: its Claude login card's options are the picker's. */
+let orgId: string | undefined;
+async function pickerOptions(env: ProofEnv): Promise<Pick[]> {
+  if (!orgId) {
+    const made = await env.request("/api/orgs", json("POST", { name: "Proof Logins", dir: join(env.agentDir, "proof-logins-org") }));
+    orgId = ((await made.json()) as { id?: string }).id;
+    if (!orgId) throw new Error(`making the organization: ${made.status}`);
+  }
+  const res = await env.request(`/api/orgs/${orgId}/claude-login`);
+  if (!res.ok) throw new Error(`the login card answered ${res.status}`);
+  return ((await res.json()) as { options: Pick[] }).options.map((o) => ({ id: o.id, name: o.name }));
+}
+/** The Transport agent's check, as its deps ask it (server/transport/agent-wire.ts liveAgentDeps claudeUsable). */
+async function transportUsable(): Promise<boolean> {
+  const { liveAgentDeps } = await import("../../transport/agent-wire");
+  return liveAgentDeps({ request: () => Promise.reject(new Error("not asked")) } as never).claudeUsable();
+}
+const OWN_PICK: Pick = { id: OWN, name: "This computer's own login" };
+const CLAUDE_PENDING = {
+  turn: { pending: "a chat's next Claude process starts on the first ready login, in the chat's own pi process: a real `claude` spawn", by: "pi-config/extensions/claude-code/provider/index.ts" },
+  workers: { pending: "a worker's Claude process, in its own pi process: a real `claude` spawn" },
+  "new-chats": { pending: "the built-in Claude profile follows whether a login is signed in, which only Add Login's sign-in and Remove Login (each a `claude` run) change" },
+  search: { pending: "a researched answer's Claude helper is a `claude` print run" },
+  summaries: { pending: "a summary made with the Claude Code CLI is a `claude` run" },
+  usage: { pending: "the usage view's Claude logins are fetched in pi-config's usage-status extension, in a chat's pi process" },
+  accounts: { pending: "the Connect an account card follows whether a login is signed in, which only Add Login's sign-in and Remove Login change" },
+  mesh: { pending: "the pool agent mirrors the registry only with the mesh on (proven with the pool's settings)" },
+} as const;
+
+const CLAUDE_LOGINS = {
+  "accounts.claude-logins": {
+    values: [
+      [{ id: LOGIN_A, label: "Proof Work", enabled: true }, { id: LOGIN_B, enabled: true }],
+      [{ id: LOGIN_A, label: "Proof Home", enabled: false }, { id: LOGIN_B, label: "Proof Spare", enabled: true }],
+      [{ id: LOGIN_A, enabled: false }, { id: LOGIN_B, enabled: false }],
+    ] as Login[][],
+    save: async (v: Login[], env) => {
+      addedLogins(env, true);
+      for (const l of v) {
+        const res = await env.request(`/api/claude/accounts/${l.id}`, json("PATCH", { label: l.label ?? null, enabled: l.enabled }));
+        if (!res.ok) return ok(res);
+      }
+      return new Response("{}");
+    },
+    malformed: [
+      { body: { label: "x".repeat(81) }, error: /Login name/, send: (b, env) => (addedLogins(env, true), env.request(`/api/claude/accounts/${LOGIN_A}`, json("PATCH", b))) },
+      { body: { enabled: "yes" }, error: "enabled must be true or false", send: (b, env) => env.request(`/api/claude/accounts/${LOGIN_A}`, json("PATCH", b)) },
+    ],
+    places: {
+      "open-chats": [
+        {
+          seam: "PATCH /api/claude/accounts/:id → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded: the first ready login it may use, by its name",
+          observe: chip,
+          // Claude Code's own login is last in the order and used when no added one is.
+          expect: (v: Login[]) => {
+            const first = v.find((l) => l.enabled);
+            return first ? { id: first.id, name: first.label ?? first.id } : { id: OWN, name: OWN };
+          },
+          opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
+        },
+        CLAUDE_PENDING.turn,
+      ],
+      "project-sessions": {
+        seam: "PATCH /api/claude/accounts/:id → the registry → an organization's Claude login card, GET /api/orgs/:id/claude-login, from server/claude-login-known.ts loginOptions",
+        observe: (env) => pickerOptions(env),
+        expect: (v: Login[]) => [OWN_PICK, ...v.map((l) => ({ id: l.id, name: l.label ?? l.id }))],
+        opened: { none: "the card's options are listed anew at each ask" },
+      },
+      server: {
+        seam: "PATCH /api/claude/accounts/:id → the registry → server/transport/agent-wire.ts liveAgentDeps claudeUsable, its claudeLoginUsable: a login enabled, ready and signed in",
+        observe: transportUsable,
+        // Only A is signed in; Claude Code's own login isn't (the test's home has none).
+        expect: (v: Login[]) => v.some((l) => l.id === LOGIN_A && l.enabled),
+        opened: { none: "the Transport agent asks at each check" },
+      },
+      workers: CLAUDE_PENDING.workers,
+      "new-chats": CLAUDE_PENDING["new-chats"],
+      search: CLAUDE_PENDING.search,
+      summaries: CLAUDE_PENDING.summaries,
+      usage: CLAUDE_PENDING.usage,
+      accounts: CLAUDE_PENDING.accounts,
+      mesh: CLAUDE_PENDING.mesh,
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+/** This device's entry: its order (Claude Code's own login, `default`, among them) and whether that one is used. */
+type Device = { order: string[]; defaultEnabled?: boolean };
+const here = (v: Record<string, Device>): Device | undefined => v.local;
+/** The order a Claude process tries: the device's added logins in its order (by age with none), Claude Code's own last. */
+const triedOf = (v: Record<string, Device>): string[] => (here(v)?.order ?? [LOGIN_A, LOGIN_B]).filter((id) => id !== OWN);
+const NAMES: Record<string, string> = { [LOGIN_A]: "Proof Work", [LOGIN_B]: "Proof Spare" };
+
+const CLAUDE_ORDER = {
+  "accounts.claude-order": {
+    // A and B with their Use off, so the chip shows the order and Claude Code's own login's Use: that one when used, else
+    // the order's first (none ready: the one that will say why).
+    prepare: async (env) => addedLogins(env, false, NAMES),
+    values: [
+      { local: { order: [LOGIN_B, LOGIN_A, OWN], defaultEnabled: false } },
+      { local: { order: [LOGIN_A, LOGIN_B, OWN], defaultEnabled: true } },
+      { local: { order: [OWN, LOGIN_B, LOGIN_A], defaultEnabled: true } },
+      { local: { order: [LOGIN_A, OWN, LOGIN_B], defaultEnabled: false } },
+    ] as Record<string, Device>[],
+    save: async (v: Record<string, Device>, env) => {
+      const d = here(v)!;
+      const order = await env.request("/api/claude/accounts/order", json("PUT", { order: d.order }));
+      if (!order.ok) return ok(order);
+      return ok(await env.request(`/api/claude/accounts/${OWN}`, json("PATCH", { enabled: d.defaultEnabled !== false })));
+    },
+    malformed: [
+      { body: { order: [LOGIN_A, OWN] }, error: "The order must list exactly this device's logins, each once", send: (b, env) => env.request("/api/claude/accounts/order", json("PUT", b)) },
+      { body: { order: [LOGIN_A, LOGIN_A, OWN] }, error: "The order must list exactly this device's logins, each once", send: (b, env) => env.request("/api/claude/accounts/order", json("PUT", b)) },
+    ],
+    places: {
+      "open-chats": [
+        {
+          seam: "PUT /api/claude/accounts/order, PATCH /api/claude/accounts/default → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded",
+          observe: chip,
+          expect: (v: Record<string, Device>) => {
+            if (here(v)?.defaultEnabled !== false) return { id: OWN, name: OWN };
+            const first = triedOf(v)[0]!;
+            return { id: first, name: NAMES[first]! };
+          },
+          opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
+        },
+        CLAUDE_PENDING.turn,
+      ],
+      "project-sessions": {
+        seam: "PUT /api/claude/accounts/order → the registry → an organization's Claude login card, GET /api/orgs/:id/claude-login, from server/claude-login-known.ts loginOptions",
+        observe: (env) => pickerOptions(env),
+        expect: (v: Record<string, Device>) => [OWN_PICK, ...triedOf(v).map((id) => ({ id, name: NAMES[id]! }))],
+        opened: { none: "the card's options are listed anew at each ask" },
+      },
+      server: { pending: "only Claude Code's own login's Use changes whether a login can run here with the order's logins off, and its sign-in lives in the home's ~/.claude, which a test never writes" },
+      workers: CLAUDE_PENDING.workers,
+      "new-chats": CLAUDE_PENDING["new-chats"],
+      search: CLAUDE_PENDING.search,
+      summaries: CLAUDE_PENDING.summaries,
+      usage: CLAUDE_PENDING.usage,
+      accounts: CLAUDE_PENDING.accounts,
+      mesh: CLAUDE_PENDING.mesh,
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, "accounts.remove-key": REMOVE_KEY };

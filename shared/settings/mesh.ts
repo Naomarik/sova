@@ -79,6 +79,9 @@ export const MESH = screen("mesh", {
     store: "peers",
     key: "frontDoor",
     save: "staged",
-    followers: [{ context: "mesh", when: "at-once", note: "the front door's address, its upstreams and its configuration", by: ["server/mesh/front-door.ts"] }],
+    followers: [
+      { context: "mesh", when: "at-once", note: "the front door's configuration warns of a host whose upstream is the front door's own address", by: ["server/mesh/front-door.ts"] },
+      { context: "server", when: "at-once", note: "the access gate answers requests addressed to the front door's host", by: ["server/auth.ts"] },
+    ],
   }),
 });

@@ -124,7 +124,6 @@ export const SERVER_BINDINGS: Table = {
   "accounts.antigravity-check": pending("a button: its effect and refusal"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.program": pending("a button: its effect and refusal"),
-  "mesh.front-door": pending("Mesh: the front door's configuration: next"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
   "keyboard.new-set": pending("a button: its effect and refusal"),

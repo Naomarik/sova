@@ -6,8 +6,8 @@
  * test file set the scratch agent dir.
  */
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json } from "../harness.test.helper";
-import { docExchange, extensionExchange, loginExchange, meshWorld } from "./mesh-peer.test.helper";
+import { json, proofApp } from "../harness.test.helper";
+import { B, docExchange, extensionExchange, loginExchange, meshWorld } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -34,6 +34,37 @@ async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keys
 
 /** This host's id: the name with none saved. */
 let hostId = "";
+
+/** Two front doors: the first is b's own browser address (its serve URL, listed as the Mesh page lists it), the second
+    no host's. Neither is a name this host answers to by itself (not loopback, ts.net, its hostname or an address). */
+const DOOR_ONE = "https://door-one.example";
+const DOOR_TWO = "https://door-two.example";
+const DOORS = [DOOR_ONE, DOOR_TWO] as const;
+/**
+ * Whether a page served through each front door reaches this Sova: a request as a browser sends it there (the door's
+ * host and origin, same-origin, the install's cookie) on a socket (env.incoming, as @hono/node-server passes it), so the
+ * app's access gate (server/auth.ts authGate) judges it; answered, or refused for its host (403).
+ */
+async function doorsAnswered(): Promise<Record<string, boolean>> {
+  const { AUTH_COOKIE, sovaToken } = await import("../../auth");
+  const out: Record<string, boolean> = {};
+  for (const door of DOORS) {
+    const host = new URL(door).host;
+    const headers = { host, origin: door, "sec-fetch-site": "same-origin", cookie: `${AUTH_COOKIE}=${sovaToken()}` };
+    const incoming = { headers, socket: { remoteAddress: "127.0.0.1" }, url: "/api/mesh/hello", method: "GET" };
+    const res = await proofApp().fetch(new Request(`${door}/api/mesh/hello`, { headers }), { incoming });
+    if (res.status !== 200 && res.status !== 403) throw new Error(`a request through ${door} answered ${res.status}`);
+    out[host] = res.status === 200;
+  }
+  return out;
+}
+/** The host the generated front-door configuration warns would proxy to the door itself, or null. */
+async function loopWarned(env: ProofEnv): Promise<string | null> {
+  const res = await env.request("/api/mesh/front-door");
+  if (!res.ok) throw new Error(`the front door answered ${res.status}`);
+  const { caddyfile } = (await res.json()) as { caddyfile: string };
+  return /# WARNING: (.+)'s upstream is this front door's own address/.exec(caddyfile)?.[1] ?? null;
+}
 
 export const MESH_BINDINGS = {
   "mesh.host-name": {
@@ -132,6 +163,31 @@ export const MESH_BINDINGS = {
         observe: chatGptRow,
         expect: (v: string) => ({ sharesSignIns: v !== "api-keys", keysOnly: v === "api-keys" }),
         opened: { none: "Settings → Accounts asks for the row afresh at each look; the service answering it reads the mesh's settings at each ask" },
+      },
+    },
+  },
+  "mesh.front-door": {
+    values: DOORS,
+    prepare: async (env) => {
+      await meshWorld(env);
+      const res = await env.request("/api/mesh/peers", json("PUT", { peers: [{ ...B, serveUrl: DOOR_ONE }] }));
+      if (!res.ok) throw new Error(`b's address answered ${res.status}: ${await res.text()}`);
+      // As server/index.ts wires the gate at its start.
+      (await import("../../auth")).setAuthHosts((await import("../../auth-hosts-wiring")).meshAuthNames);
+    },
+    save: (v: string | null, env) => env.request("/api/mesh/settings", json("PUT", { frontDoor: v })),
+    places: {
+      mesh: {
+        seam: "server/mesh/front-door.ts frontDoorConfig (GET /api/mesh/front-door, the Caddyfile the Mesh page hands out): the warning that a host's upstream is the front door's own address",
+        observe: loopWarned,
+        expect: (v: string | null) => (v === DOOR_ONE ? B.id : null),
+        opened: { none: "the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save" },
+      },
+      server: {
+        seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",
+        observe: doorsAnswered,
+        expect: (v: string | null) => Object.fromEntries(DOORS.map((d) => [new URL(d).host, v === d])),
+        opened: { none: "the gate asks the wiring for the mesh's names at each request, and the wiring reads the mesh's config afresh" },
       },
     },
   },

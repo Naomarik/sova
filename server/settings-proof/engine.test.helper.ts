@@ -81,10 +81,25 @@ export interface SettingBinding<T = any> {
 }
 
 /** One context's proofs: one path, several (one per follower or start path), pending, or a mix. */
-export type PlaceEntry<T> = PlaceProof<T, any> | Pending | readonly (PlaceProof<T, any> | Pending)[];
-const entriesOf = <T>(p: PlaceEntry<T> | undefined): readonly (PlaceProof<T, any> | Pending)[] => (p === undefined ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any> | Pending]);
+export type PlaceEntry<T> = PlaceProof<T, any> | Pending | ProvenIn | readonly (PlaceProof<T, any> | Pending | ProvenIn)[];
+/**
+ * One follower proven by a test file of its own (`in`), which calls proveOnePlace for exactly this setting, context and
+ * module: a proof whose code mustn't sit in a helper every screen loads (it drives a pi-config extension on a stand-in
+ * pi host, which the harness boundary allows in a test file only). settings-proof/bindings.test.ts checks the file holds
+ * that call.
+ */
+export interface ProvenIn {
+  provenIn: string;
+  by: string;
+}
+const entriesOf = <T>(p: PlaceEntry<T> | undefined): readonly (PlaceProof<T, any> | Pending | ProvenIn)[] => (p === undefined ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any> | Pending | ProvenIn]);
 const isPendingEntry = (p: unknown): p is Pending => !!p && typeof p === "object" && "pending" in p;
-const pathsOf = <T>(p: PlaceEntry<T> | undefined): readonly PlaceProof<T, any>[] => entriesOf(p).filter((e): e is PlaceProof<T, any> => !isPendingEntry(e));
+const isProvenIn = (p: unknown): p is ProvenIn => !!p && typeof p === "object" && "provenIn" in p;
+const pathsOf = <T>(p: PlaceEntry<T> | undefined): readonly PlaceProof<T, any>[] => entriesOf(p).filter((e): e is PlaceProof<T, any> => !isPendingEntry(e) && !isProvenIn(e));
+const provenInOf = (p: PlaceEntry<unknown> | undefined): readonly ProvenIn[] => entriesOf(p).filter(isProvenIn);
+/** The followers a binding has proven in a test file of their own: setting id, context, module and file. */
+export const provenElsewhere = (id: string, b: SettingBinding | ActionBinding): { id: string; context: string; by: string; file: string }[] =>
+  Object.entries(b.places).flatMap(([c, p]) => provenInOf(p as PlaceEntry<unknown>).map((q) => ({ id, context: c, by: q.by, file: q.provenIn })));
 const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entriesOf(p).filter(isPendingEntry);
 /**
  * The followers of a binding still waiting for their proof, counted by settings-proof/pending.json: a whole
@@ -247,7 +262,7 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
       fails.push(`${id}: ${f.context}${who(f)} names only modules another follower there names too, so no proof can be told to be its own (put its call site first)`);
       continue;
     }
-    if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does (a proof must name ${ownModules(f, followers).join(" or ")})`);
+    if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q)) && !provenInOf(e).some((q) => ownModules(f, followers).includes(q.by))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does (a proof must name ${ownModules(f, followers).join(" or ")})`);
   }
   for (const [c, e] of Object.entries(places)) {
     if (!ctxs.includes(c as Context)) {
@@ -257,6 +272,7 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
     const here = followers.filter((f) => f.context === c);
     for (const p of pathsOf(e)) if (!here.some((f) => servedBy(f, p.seam))) fails.push(`${id} × ${c}: proven at ${p.seam}, which names no module that follows it there${here.map(who).join("")}`);
     for (const q of pendsOf(e)) if (!here.some((f) => waitsFor(f, q))) fails.push(`${id} × ${c}: pending for ${q.by}, which no follower there names`);
+    for (const q of provenInOf(e)) if (!here.some((f) => ownModules(f, followers).includes(q.by))) fails.push(`${id} × ${c}: proven in ${q.provenIn} for ${q.by}, which no follower there names as its own`);
   }
   return fails;
 }
@@ -417,6 +433,18 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
     })),
   );
   return fails;
+}
+
+/**
+ * Prove one follower of a setting in a test file of its own (see ProvenIn): the declaration narrowed to the follower in
+ * `context` whose modules include `by`, with `proof` its place; the rest of the binding (save, values, prepare) as bound.
+ */
+export function proveOnePlace(decl: Setting<any>, context: Context, by: string, binding: SettingBinding, proof: PlaceProof<any, any>, env: ProofEnv): Promise<string[]> {
+  const followers = decl.followers.filter((f) => f.context === context && f.by?.includes(by));
+  if (followers.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one follower there names ${by}`]);
+  const one = { ...decl, followers } as unknown as Setting<any>;
+  const { confirm: _c, ...rest } = binding;
+  return proveSetting(one, { ...rest, places: { [context]: proof } }, env);
 }
 
 /** Rewrite what the place will read the way the mutant's bug would. */

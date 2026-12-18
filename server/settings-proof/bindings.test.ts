@@ -4,11 +4,11 @@
 // that isn't there yet fails, as does an entry for one that no longer waits. A place whose thing outlives no save
 // (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { confirmOf, followersOf, isPending, nonePlaces, ownModules, pendingPlaces, type Bound } from "./engine.test.helper";
+import { confirmOf, followersOf, isPending, nonePlaces, ownModules, pendingPlaces, provenElsewhere, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
@@ -61,4 +61,15 @@ test("a setting or button that asks first has its confirmation in today's Settin
   // A bound setting or button proves its confirmation, or waits for it as pending, exactly when it asks.
   const bad = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) && !!b.confirm !== !!asking.find((d) => d.id === id) ? [id] : []));
   assert.deepEqual(bad, [], "a binding whose confirm doesn't match its declaration's");
+});
+
+test("a place proven in a test file of its own is proven there: the file runs proveOnePlace for exactly that setting, place and module", () => {
+  const root = new URL("../../", import.meta.url);
+  const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b) : []));
+  const missing = elsewhere.filter((e) => {
+    const file = new URL(e.file, root);
+    if (!e.file.endsWith(".test.ts") || !existsSync(file)) return true;
+    return !readFileSync(file, "utf8").includes(`proveOnePlace(SETTINGS["${e.id}"], "${e.context}", "${e.by}",`);
+  });
+  assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace call");
 });

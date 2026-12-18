@@ -18,7 +18,7 @@
  * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { Conversation } from "./overseer.test.helper";
@@ -143,12 +143,71 @@ async function gathering(env: ProofEnv): Promise<{ photos: boolean; path: string
 }
 const gatheringOutcome = async (g: { photos: boolean; path: string }) => (({ model, thinking }) => ({ photos: g.photos, model, thinking }))(await chatState(g.path));
 
+/**
+ * Other modes in mode.json than the default sets (a chat's Save as Default since: the store's own writer), while `fn`
+ * starts a project's coding session: a start must take the default profile's modes, field by field, over mode.json's
+ * (6ce592828), so one that reads mode.json alone turns red. mode.json is put back as it was after.
+ */
+const STALE = { mode: "delegate", minorModes: ["vis"] };
+async function whileModeJsonDiffers<T>(env: ProofEnv, fn: () => Promise<T>): Promise<T> {
+  const file = join(env.agentDir, "mode.json");
+  const was = existsSync(file) ? readFileSync(file) : null;
+  (await import("../../mode-state")).writeMode({ mode: STALE.mode as "delegate", minorModes: STALE.minorModes as never });
+  try {
+    return await fn();
+  } finally {
+    if (was) writeFileSync(file, was);
+    else rmSync(file, { force: true });
+  }
+}
+/** What a coding session started naming nothing runs in and on: the default's, else mode.json's modes and pi's model. */
+const codingOn = (v: Id | null) => (v ? onDefault(v) : { ...NONE, ...STALE });
+const codingState = (v: Id | null) => (({ model, thinking, mode, minorModes }) => ({ model, thinking, mode, minorModes }))(codingOn(v));
+/** The words a start's report gives its mode and profile: "mode <modes>, profile <name>." (vis reads "visuals"). */
+const startWords = (v: Id | null) => `mode ${[codingOn(v).mode, ...codingOn(v).minorModes.map((m) => (m === "vis" ? "visuals" : m))].join(" \u00b7 ")}${v ? `, profile ${PROFILES[v].name}` : ""}.`;
+const reportWords = (text: string) => text.match(/, (mode [^.]*\.)/)?.[1] ?? text;
+
 /** A project's coding session as the page's Start Coding starts it (server/project-overseer.ts startCoding), naming nothing. */
 async function codingSession(env: ProofEnv): Promise<string> {
   const [{ theWorld }, po] = await Promise.all([import("./organizations.test.helper"), import("../../project-overseer")]);
-  const made = await po.startCoding((await theWorld(env)).projectId, {});
+  const made = await whileModeJsonDiffers(env, async () => po.startCoding((await theWorld(env)).projectId, {}));
   if (made.modeNotSet) throw new Error(made.modeNotSet);
   return made.path;
+}
+/** A to-do of the project's, to start a session from (an organization's coding session starts from an item). */
+async function aTodo(env: ProofEnv): Promise<string> {
+  const { theWorld } = await import("./organizations.test.helper");
+  const p = (await import("../../project-overseer-store")).projectOverseerPaths((await theWorld(env)).projectId);
+  return (await import("../../overseer-todos")).addTodo({ text: "Prove the default" }, p.todos, p.ideas).id;
+}
+/** The page's Code on a to-do (POST /api/projects/<id>/overseer/items/code, server/project-overseer.ts codeItem), naming nothing. */
+async function codedItem(env: ProofEnv): Promise<string> {
+  const { theWorld } = await import("./organizations.test.helper");
+  const id = (await theWorld(env)).projectId;
+  const todoId = await aTodo(env);
+  const res = await whileModeJsonDiffers(env, () => env.request(`/api/projects/${encodeURIComponent(id)}/overseer/items/code`, json("POST", { todoId })));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`Code on a to-do: ${res.status} ${out.error}`);
+  return out.path;
+}
+/**
+ * The project overseer's own start (its sova_create_session, server/project-overseer.ts toolHost codingMode and
+ * createCoding), naming no mode or profile, the operator having agreed and attending: its report's words and the session.
+ */
+let unbounded: Promise<void> | undefined;
+async function projectOverseerStart(env: ProofEnv): Promise<{ says: string; path: string }> {
+  const [{ theWorld }, po] = await Promise.all([import("./organizations.test.helper"), import("../../project-overseer")]);
+  // The proof starts many sessions: the project's own allowances for them lifted once, as its page's limits are.
+  unbounded ??= (async () => {
+    const res = await env.request(`/api/projects/${encodeURIComponent((await theWorld(env)).projectId)}/overseer`, json("PATCH", { caps: { createPerTurn: null, createPerDay: null, codingRunning: 10 } }));
+    if (!res.ok) throw new Error(`the project's limits: ${res.status} ${await res.text()}`);
+  })();
+  await unbounded;
+  const tool = po.toolsForTest((await theWorld(env)).projectId, { attended: true }).find((t) => t.name === "sova_create_session")!;
+  const out = (await whileModeJsonDiffers(env, () => (tool.execute as (id: string, p: unknown) => Promise<unknown>)("proof", { prompt: "Prove the default.", gap: "none", already_agreed: true }))) as { content: { text?: string }[]; details?: { path?: string } };
+  const text = out.content.map((b) => b.text ?? "").join("");
+  if (!out.details?.path) throw new Error(`the project overseer's start: ${text}`);
+  return { says: reportWords(text), path: out.details.path };
 }
 
 /**
@@ -163,13 +222,10 @@ async function overseerStart(env: ProofEnv, held?: Conversation): Promise<{ says
   // The person asked: a message of theirs, so the Overseer's per-message limit on new sessions never decides it.
   await userMessage(c);
   ov.setOverseerDispatch((route, init) => env.request(route, init));
-  // A to-do of the project's to start it from (an organization's coding session starts from an item).
-  const p = (await import("../../project-overseer-store")).projectOverseerPaths(w.projectId);
-  const todo = (await import("../../overseer-todos")).addTodo({ text: "Prove the default" }, p.todos, p.ideas);
-  const r = await toolOutcome(c, "sova_project_overseer", { op: "code", project: w.projectId, item: todo.id, already_agreed: true });
+  const todo = { id: await aTodo(env) };
+  const r = await whileModeJsonDiffers(env, () => toolOutcome(c, "sova_project_overseer", { op: "code", project: w.projectId, item: todo.id, already_agreed: true }));
   if (!r.ok || typeof r.details?.path !== "string") throw new Error(`the Overseer's start: ${r.text}`);
-  // Its report's words for the mode and profile it started with: "…, mode <modes>, profile <name>." (the next sentence is another matter).
-  return { says: r.text.match(/, (mode [^.]*\.)/)?.[1] ?? r.text, path: r.details.path };
+  return { says: reportWords(r.text), path: r.details.path };
 }
 const overseerOutcome = async (o: { says: string; path: string }) => ({ says: o.says, ...(await chatState(o.path)) });
 
@@ -267,21 +323,31 @@ export const PROFILES_BINDINGS = {
         },
       ],
       "project-sessions": [
+        // Each start path on its own (the default's modes once missed one, 6ce592828), mode.json saying other modes meanwhile.
         {
-          seam: "server/project-overseer.ts startCoding (hostDefaultMode and codingChoice over the default) → the profile's modes, model and effort a project's coding session started naming none runs in and on",
+          seam: "server/project-overseer.ts startCoding (the page's Start Coding: hostDefaultMode and codingChoice over the default) → the modes, model and effort a coding session started naming none runs in and on",
           observe: async (env) => chatState(await codingSession(env)),
-          expect: (v: Id | null) => (({ model, thinking, mode, minorModes }) => ({ model, thinking, mode, minorModes }))(onDefault(v)),
+          expect: codingState,
           opened: { take: async (env) => hold(await codingSession(env)), observe: async (h) => chatState(h as string) },
+        },
+        {
+          seam: "server/project-overseer.ts codeItem (the page's Code on a to-do, POST …/overseer/items/code) → the modes, model and effort the session runs in and on",
+          observe: async (env) => chatState(await codedItem(env)),
+          expect: codingState,
+          opened: { take: async (env) => hold(await codedItem(env)), observe: async (h) => chatState(h as string) },
+        },
+        {
+          seam: "server/project-overseer.ts toolHost codingMode and createCoding (the project overseer's sova_create_session) → the default named in its report, and the modes, model and effort the session runs in and on",
+          observe: async (env) => overseerOutcome(await projectOverseerStart(env)),
+          expect: (v: Id | null) => ({ says: startWords(v), ...codingState(v) }),
+          opened: { take: async (env) => (async (o) => (await hold(o.path), o))(await projectOverseerStart(env)), observe: async (h) => overseerOutcome(h as { says: string; path: string }) },
         },
         { pending: "a playbook run's chat: the default's mode with align", by: "server/projects/runtime-routes.ts" },
       ],
       overseer: {
         seam: "server/overseer-org-tools.ts sova_project_overseer code (defaultProfileName, then POST …/items/code) → the default named in its report, and the modes, model and effort the session it started runs in and on",
         observe: async (env) => overseerOutcome(await overseerStart(env)),
-        expect: (v: Id | null) => {
-          const d = onDefault(v);
-          return { says: `mode ${[d.mode, ...d.minorModes].join(" · ")}${v ? `, profile ${PROFILES[v].name}` : ""}.`, model: d.model, thinking: d.thinking, mode: d.mode, minorModes: d.minorModes };
-        },
+        expect: (v: Id | null) => ({ says: startWords(v), ...codingState(v) }),
         // The Overseer's conversation open before the save: its next start names and takes the new default at once.
         opened: { take: async (env) => (await import("./overseer.test.helper")).aConversation(env), observe: async (h, env) => overseerOutcome(await overseerStart(env, h as Conversation)) },
       },

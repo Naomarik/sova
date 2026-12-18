@@ -132,6 +132,8 @@ async function aDayLater(): Promise<{ ran: boolean; started: UpgradePlan[] }> {
     fn();
   }
   const m = await manager();
+  // The manager's own running check (a timer starts it with `void`): its field, read loudly, never silently no wait.
+  if (!("checking" in m)) throw new Error("UpdatesManager no longer keeps its running check as checking");
   const running = (m as unknown as { checking: Promise<unknown> | null }).checking;
   if (running) await running.catch(() => {});
   const last = (await import("../../updates/state")).readUpdatesFile(await updatesFile()).lastCheck;

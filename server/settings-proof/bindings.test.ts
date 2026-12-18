@@ -4,7 +4,7 @@
 // that isn't there yet fails, as does an entry for one that no longer waits. A place whose thing outlives no save
 // (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
@@ -80,4 +80,18 @@ test("a bound setting or button proves every button that sits as a part or a ste
   // (ACTION_PARTS), an action's steps (PARTS_OF_ACTIONS); a wholly pending binding waits for them with the rest of it.
   const bad = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? partsFailures(id, b, isActionBinding(b) ? PARTS_OF_ACTIONS : ACTION_PARTS) : []));
   assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons, or its action's steps, that do something");
+});
+
+test("a setting proven in parts holds each of its contexts in exactly one part, and each part has its test file", async () => {
+  const { PARTS } = await import("./parts.test.helper");
+  const { SETTINGS } = await import("../../shared/settings");
+  const files = readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsWith(".test.ts")).map((f) => readFileSync(new URL(f, import.meta.url), "utf8"));
+  for (const [id, parts] of Object.entries(PARTS)) {
+    const decl = (SETTINGS as Record<string, Parameters<typeof followersOf>[0]>)[id];
+    assert.ok(decl, `${id}: split in parts, and not declared`);
+    const held = parts.flat();
+    assert.deepEqual([...held].sort(), [...new Set(followersOf(decl).map((f) => f.context))].sort(), `${id}: its parts hold each of its contexts exactly once`);
+    const screen = id.split(".")[0];
+    parts.forEach((_, i) => assert.ok(files.some((t) => t.includes(`proveScreen("${screen}", ${i})`)), `${id}: part ${i} has no test file proving it (proveScreen("${screen}", ${i}))`));
+  }
 });

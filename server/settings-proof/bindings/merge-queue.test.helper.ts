@@ -11,7 +11,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { ProofEnv, Route, SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, ProofEnv, Route, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
@@ -77,16 +77,17 @@ const verb = async (env: ProofEnv, name: string, body: Record<string, unknown> =
 async function fresh(env: ProofEnv, def: unknown = BASE_DEF): Promise<void> {
   const w = await world!;
   const { sh } = await import("../../merge-queue/testing/queue-kit");
-  await env.request(mq("/switch"), json("POST", { on: true }));
-  await verb(env, "merge.resume");
-  await env.request(mq("/land-how/override"), { method: "DELETE" });
-  await env.request(mq("/scan/override"), { method: "DELETE" });
-  await env.request(mq("/models"), json("PUT", { review: null, thread: null }));
   const file = join(w.repo.root, ".sova", "project.json");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, defText(def));
   if (sh(w.repo.root, "status", "--porcelain", "--", ".sova/project.json")) w.repo.commitOn(w.repo.root, {}, "Proof: the project file as the setting starts");
   sh(w.repo.root, "push", "-q", "origin", w.repo.target);
+  await env.request(mq("/switch"), json("POST", { on: true }));
+  // A commit made outside the queue pauses it until it is resumed, as the operator resumes it.
+  await verb(env, "merge.resume");
+  await env.request(mq("/land-how/override"), { method: "DELETE" });
+  await env.request(mq("/scan/override"), { method: "DELETE" });
+  await env.request(mq("/models"), json("PUT", { review: null, thread: null }));
 }
 
 /** What a landing did, as the target, its commits and its run show it. */
@@ -183,6 +184,17 @@ const saveModel = (role: "review" | "thread") => (v: Pick, env: ProofEnv) => env
 /** A landing reads the project file, or this computer's choice, when its run starts: nothing older lands with it. */
 const LANDING_OPENED = { none: "a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts" };
 const ONCE_MERGED = { pending: "a hosted project's save opens a pull or merge request: needs a host stand-in", by: "server/merge-queue/settings-routes.ts" };
+
+/** The target's project file as its head holds it (its merge section), and how many commits it gained since `from`. */
+async function onTarget(from: string): Promise<{ merge: unknown; commits: number }> {
+  const w = await world!;
+  const { sh } = await import("../../merge-queue/testing/queue-kit");
+  const def = JSON.parse(sh(w.repo.root, "show", `${w.repo.target}:.sova/project.json`)) as { merge?: unknown };
+  return { merge: def.merge, commits: Number(sh(w.repo.root, "rev-list", "--count", `${from}..${w.repo.target}`)) };
+}
+/** Save to <target>, confirmed, with one change: one commit per branch on. */
+const SAVED_CHANGE = { squash: true };
+const pressSave = (env: ProofEnv, body: Record<string, unknown> = { changes: SAVED_CHANGE, confirm: true }) => env.request(mq("/settings"), json("POST", body));
 
 export const MERGE_QUEUE_BINDINGS = {
   "merge-queue.on": {
@@ -301,3 +313,57 @@ export const MERGE_QUEUE_BINDINGS = {
     },
   },
 } satisfies Record<string, SettingBinding>;
+
+export const MERGE_QUEUE_ACTIONS = {
+  "merge-queue.save-project": {
+    // The confirm group's Save to <target>: the staged changes, confirmed.
+    press: (env) => pressSave(env),
+    prepare: (env) => fresh(env),
+    places: {
+      "merge-queue": {
+        seam: "server/merge-queue/settings-routes.ts POST …/settings (the queue's saveSettings) → the project file on the target's head, one commit more",
+        arrange: async (env) => {
+          await fresh(env);
+          return (await world!).repo.head();
+        },
+        observe: async (h) => onTarget(h as string),
+        before: { merge: BASE_DEF.merge, commits: 0 },
+        after: { merge: { ...BASE_DEF.merge, ...SAVED_CHANGE }, commits: 1 },
+      },
+    },
+    refusals: [
+      { what: "a save not confirmed", send: (env) => pressSave(env, { changes: SAVED_CHANGE }), error: "a settings save lands one commit on the target: confirm it (confirm: true)" },
+      { what: "a key the screen doesn't change", send: (env) => pressSave(env, { changes: { target: "main" }, confirm: true }), error: "can't be changed here (push, review, land, reuse, deleteBranches, squash, scan and each check's timeout, rerun and optional can)" },
+      {
+        what: "a save while the queue is off",
+        send: async (env) => {
+          await env.request(mq("/switch"), json("POST", { on: false }));
+          const res = await pressSave(env);
+          await env.request(mq("/switch"), json("POST", { on: true }));
+          return res;
+        },
+        error: "The merge queue is off for this project: turn it on in Settings → Merge Queue first.",
+      },
+      {
+        what: "a save while the project file has an uncommitted edit",
+        send: async (env) => {
+          const file = join((await world!).repo.root, ".sova", "project.json");
+          writeFileSync(file, defText({ ...BASE_DEF, merge: { ...BASE_DEF.merge, reuse: false } }));
+          const res = await pressSave(env);
+          writeFileSync(file, defText(BASE_DEF));
+          return res;
+        },
+        error: /^\{"error":\{"code":"dirty"/,
+      },
+    ],
+    confirm: { pending: "its question (what will be saved, where, and when it applies) is built in the component: move it into src/lib to prove it" },
+    parts: {
+      commit: { by: "press", get route() { return `POST ${mq("/settings")}` as Route; }, note: "Save to <target> in the confirm group sends the save" },
+      "when-it-finishes": { pending: "a save while a branch is being checked waits behind it: needs a run held open" },
+      "open-pr": { pending: "a hosted project's save opens a pull request: needs a host stand-in" },
+      "open-mr": { pending: "a hosted project's save opens a merge request: needs a host stand-in" },
+      "push-branch": { pending: "a project that lands by pushing its branch pushes the settings change as a branch: next" },
+      "cancel-waiting": { pending: "Cancel Save drops a waiting save: needs a run held open" },
+    },
+  },
+} satisfies Record<string, ActionBinding>;

@@ -20,7 +20,7 @@ import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
-import { MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
+import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -40,6 +40,7 @@ export const SERVER_BINDINGS: Table = {
   ...THEMES_BINDINGS,
   ...KEYBOARD_BINDINGS,
   ...MERGE_QUEUE_BINDINGS,
+  ...MERGE_QUEUE_ACTIONS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -82,7 +83,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.save-project": pending("a button: its effect and refusal"),
   "merge-queue.setup-chat": pending("a button: its effect and refusal"),
   "general.recent-count": pending("General: next"),
   "general.compress-work": pending("General: next"),

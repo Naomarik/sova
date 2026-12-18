@@ -40,8 +40,6 @@
     "profiles.yours",
     "profiles.helpers",
     "profiles.default × open-chats × opened",
-    "profiles.hide",
-    "profiles.approve",
     "profiles.restore-library",
     "merge-queue.on × merge-queue × server/project-services/release-wire.ts",
     "merge-queue.squash × merge-queue × server/merge-queue/settings-routes.ts",

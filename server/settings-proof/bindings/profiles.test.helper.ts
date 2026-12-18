@@ -23,7 +23,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { Conversation } from "./overseer.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 
@@ -455,3 +455,96 @@ export const PROFILES_BINDINGS = {
     },
   },
 } satisfies Record<string, SettingBinding>;
+
+/** Whether the new chat's profile picker (src/lib/profiles.ts joinedPickerProfiles over GET /api/profiles) lists Proof Default A. */
+async function inPicker(env: ProofEnv): Promise<{ inPicker: boolean }> {
+  const { joinedPickerProfiles, pickerCards } = await import("../../../src/lib/profiles");
+  const listing = await (await env.request(`/api/profiles?cwd=${encodeURIComponent(cwdOf(env))}`)).json();
+  return { inPicker: pickerCards(joinedPickerProfiles(listing)).some((c) => c.key === "user:proof-default-a") };
+}
+const hide = (env: ProofEnv, body: Record<string, unknown>) => env.request("/api/profiles/hidden", json("POST", { cwd: cwdOf(env), ...body }));
+
+/** A project of the proof's (a folder with `.sova/profiles/`), whose one profile may read other sessions: it needs approval. */
+const CAPTAIN = { id: "proof-captain", label: "Proof Captain", icon: "network", remove: [], grant: ["sessions.read"], overseerMayStart: false };
+const projectRoot = (env: ProofEnv) => join(env.agentDir, "proof-profiles-project");
+/** The project's profile as its file says it, with no approval recorded for it (the approvals file taken away). */
+async function unapprovedCaptain(env: ProofEnv): Promise<string> {
+  const root = projectRoot(env);
+  mkdirSync(join(root, ".sova", "profiles"), { recursive: true });
+  writeFileSync(join(root, ".sova", "profiles", `${CAPTAIN.id}.json`), JSON.stringify(CAPTAIN));
+  rmSync((await import("../../profile-trust")).trustFile(), { force: true });
+  return root;
+}
+/** Approve Profile as the banner sends it: the powers the listing showed. */
+const approveCaptain = (env: ProofEnv, over: Record<string, unknown> = {}) =>
+  env.request("/api/profiles/approve", json("POST", { cwd: projectRoot(env), id: CAPTAIN.id, grant: CAPTAIN.grant, overseerMayStart: CAPTAIN.overseerMayStart, ...over }));
+/**
+ * A chat started on the project's profile (POST /api/sessions naming it), and what the picker's row for it says
+ * (src/lib/profile-switch.ts rowDisabledReason over the listing's row): refused until approved.
+ */
+async function onCaptain(env: ProofEnv): Promise<unknown> {
+  const root = projectRoot(env);
+  const res = await env.request("/api/sessions", json("POST", { cwd: root, profile: { source: "project", id: CAPTAIN.id } }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  // The profile it is on, its project's folder named as <project> (the scratch folder differs per run).
+  const started = res.ok && out.path ? ((await startedOn(out.path)).profile?.split(root).join("<project>") ?? null) : null;
+  const { rowDisabledReason } = await import("../../../src/lib/profile-switch");
+  const listing = (await (await env.request(`/api/profiles?cwd=${encodeURIComponent(root)}`)).json()) as { joined?: { group: string; id?: string; key: string }[] };
+  const row = listing.joined?.find((r) => r.group === "project" && r.key.includes(CAPTAIN.id));
+  return { started, picker: row ? rowDisabledReason(row as never) : "(no row)" };
+}
+/** Whether a settings change card adding the project's profile file asks for its powers' approval (server/project-settings.ts fileGrant). */
+async function cardAsks(env: ProofEnv): Promise<{ asks: string | null }> {
+  const { fileGrant } = await import("../../project-settings");
+  const g = await fileGrant(projectRoot(env), { setting: "profile", id: CAPTAIN.id, rel: `.sova/profiles/${CAPTAIN.id}.json` }, null, JSON.stringify(CAPTAIN));
+  return { asks: g?.what ?? null };
+}
+
+export const PROFILES_ACTIONS = {
+  "profiles.hide": {
+    // Hide From Picker on Proof Default A, as the profile's button sends it.
+    prepare: profilesHere,
+    press: (env) => hide(env, { key: "user:proof-default-a", hidden: true }),
+    places: {
+      "new-chats": {
+        seam: "server/profile-sources.ts setHidden (POST /api/profiles/hidden) → server/joined-profiles.ts buildJoined (its hidden mark, as server/session-profile-routes.ts lists it) → the new chat's profile picker (src/lib/profiles.ts joinedPickerProfiles)",
+        arrange: async (env) => {
+          await profilesHere(env);
+          const res = await hide(env, { key: "user:proof-default-a", hidden: false });
+          if (!res.ok) throw new Error(`Show In Picker: ${res.status}`);
+        },
+        observe: async (_h, env) => inPicker(env),
+        before: { inPicker: true },
+        after: { inPicker: false },
+      },
+    },
+    refusals: [
+      { what: "hiding Default", send: (env) => hide(env, { key: "sova:default", hidden: true }), error: "Default can't be hidden." },
+      { what: "a press naming no profile", send: (env) => hide(env, { hidden: true }), error: "Expected {key, hidden}" },
+    ],
+  },
+  "profiles.approve": {
+    // Approve Profile on a project's profile that may read other sessions, its powers as the listing showed them.
+    press: (env) => approveCaptain(env),
+    places: {
+      "new-chats": {
+        seam: "server/profile-trust.ts approve (POST /api/profiles/approve) → server/session-profile.ts and server/profile-sources.ts (a start on a project's profile), and the picker's row as server/session-profile-routes.ts lists it (src/lib/profile-switch.ts rowDisabledReason)",
+        arrange: unapprovedCaptain,
+        observe: async (_h, env) => onCaptain(env),
+        before: { started: null, picker: "Approve it in Settings first" },
+        after: { started: `project:<project>#${CAPTAIN.id}`, picker: null },
+      },
+      "project-overseer": {
+        seam: "server/profile-trust.ts approve → server/project-settings.ts fileGrant: whether a settings change card giving the project's profile its powers asks for their approval",
+        arrange: unapprovedCaptain,
+        observe: async (_h, env) => cardAsks(env),
+        before: { asks: "the profile Proof Captain can read other sessions" },
+        after: { asks: null },
+      },
+    },
+    refusals: [
+      { what: "powers other than the file's (it changed since it was shown)", send: (env) => approveCaptain(env, { grant: [] }), error: "The profile's file changed since it was shown" },
+      { what: "a profile the project hasn't", send: (env) => approveCaptain(env, { id: "proof-nobody" }), error: /proof-nobody/ },
+    ],
+  },
+} satisfies Record<string, ActionBinding>;

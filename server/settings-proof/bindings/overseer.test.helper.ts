@@ -402,14 +402,16 @@ async function runsOn(path: string): Promise<{ model: string | null; thinking: s
 // ---- the Overseer's prompt and run note: what a run of it is told ----------------------------------------
 
 /** A live part of the Overseer's prompt as a run reads it: its key in the opening values, its title in a run note. */
-interface Part {
-  key: "EXTRA" | "NOTES";
+export interface Part {
+  key: "EXTRA" | "NOTES" | "EXT";
   title: string;
   /** The bare text from the opening value (EXTRA carries its own heading there). */
   bare(opening: string): string;
 }
 const EXTRA_PART: Part = { key: "EXTRA", title: "The user's extra instructions for you", bare: (t) => t.replace(/^# The user's extra instructions for you\n\n/, "") };
 const NOTES_PART: Part = { key: "NOTES", title: "Standing notes", bare: (t) => t };
+/** The extension commands it may call (server/overseer.ts extCommandsText), proven with Settings → Extensions (extensions.installed). */
+export const EXT_PART: Part = { key: "EXT", title: "Extension commands offered to you", bare: (t) => t };
 
 type RunStart = { append: string[]; message: { content: string; details?: { opening?: Record<string, string> } } };
 /** One run of the Overseer's conversation at `path`, as its special host starts it (server/overseer.ts runStart). */
@@ -427,19 +429,19 @@ function overseerFile(env: ProofEnv): string {
   return path;
 }
 /** A new conversation's first run: the part as its prompt was written with it (and found in that prompt). */
-async function newConversationReads(env: ProofEnv, part: Part): Promise<string> {
+export async function newConversationReads(env: ProofEnv, part: Part): Promise<string> {
   const r = await runStart(overseerFile(env), []);
   const text = part.bare(r.message.details?.opening?.[part.key] ?? "");
   if (text && !r.append.join("\n\n").includes(text)) return `not in its prompt: ${text}`;
   return text;
 }
 /** A conversation that opened and ran before the save: its runs so far, as its branch keeps their notes. */
-interface Running {
+export interface Running {
   path: string;
   branch: unknown[];
   told: string;
 }
-async function runningConversation(env: ProofEnv, part: Part): Promise<Running> {
+export async function runningConversation(env: ProofEnv, part: Part): Promise<Running> {
   const path = overseerFile(env);
   const branch: unknown[] = [];
   const r = await runStart(path, branch);
@@ -449,7 +451,7 @@ async function runningConversation(env: ProofEnv, part: Part): Promise<Running> 
 /** The run's note as the conversation's branch keeps it (a harness note entry, never pi's raw entry). */
 const noteEntry = (r: RunStart, n: number) => ({ kind: "note", id: `note-${n}`, parentId: null, at: new Date().toISOString(), noteType: CARDS_NOTE_MESSAGE, content: r.message.content, display: false, inMessage: false, details: r.message.details });
 /** Its next run: the part as it now reads it (what the run note says changed, else what it was told before). */
-async function nextRunReads(c: Running, part: Part): Promise<string> {
+export async function nextRunReads(c: Running, part: Part): Promise<string> {
   const r = await runStart(c.path, c.branch);
   c.branch.push(noteEntry(r, c.branch.length));
   const head = `## ${part.title} (now)\n\n`;

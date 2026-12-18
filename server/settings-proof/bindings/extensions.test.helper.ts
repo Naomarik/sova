@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { scratchRoot } from "../../test-scratch";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
-import { PROGRAM } from "./extensions-program.test.helper";
+import { PROGRAM, PROGRAM_PROOF } from "./extensions-program.test.helper";
 import { fromBPeer, meshWorld } from "./mesh-peer.test.helper";
 
 const ID = "proof-ext";
@@ -167,7 +167,8 @@ const INSTALLED = {
         expect: (v: Entry[]) => (!v.some((e) => e.id === ID) ? "no longer installed" : v.some((e) => e.id === ID && e.off) ? "turned off" : "drawn"),
         opened: { none: "the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)" },
       },
-      overseer: { pending: "the extension commands the Overseer may call (server/overseer-ext-tools.ts)" },
+      // An extension offers the Overseer a command only with a program to answer it: proven in the integration tier.
+      overseer: { provenIn: PROGRAM_PROOF, by: "server/overseer.ts" },
       mesh: [{
         seam: "server/sync/extensions.ts ExtensionSync's published list (GET /api/peer/sync/extensions, a linked computer, b, asking through the peer listener's gate): whether it names this extension",
         observe: async (env) => (await fromBPeer<{ entries: { id: string }[] }>(env, "GET", "/api/peer/sync/extensions")).entries.some((e) => e.id === ID),

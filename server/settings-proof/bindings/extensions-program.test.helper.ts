@@ -6,13 +6,16 @@
  * whose one place is proven there and whose Restart Program waits there too.
  *
  * The extension: a folder outside the agent dir with a description and a program (a loopback HTTP server that answers
- * its own pid), added and turned on as Add Extension adds one (Review, then Install and Turn On).
+ * its own pid), added and turned on as Add Extension adds one (Review, then Install and Turn On). It offers the Overseer
+ * one command, so the same file proves the Overseer's place of the installed list (extensions.installed × overseer):
+ * an extension may offer commands only with a program to answer them (server/extension-description.ts).
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scratchRoot } from "../../test-scratch";
-import type { ActionBinding, EffectProof, ProofEnv, StepProof } from "../engine.test.helper";
+import type { ActionBinding, EffectProof, PlaceProof, ProofEnv, SettingBinding, StepProof } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
+import { EXT_PART, newConversationReads, nextRunReads, runningConversation, type Running } from "./overseer.test.helper";
 
 /** The file that proves Start's effect (proveOneEffect) and Restart Program (proveAction with the whole binding). */
 export const PROGRAM_PROOF = "server/settings-proof/extensions.integration.test.ts";
@@ -27,7 +30,7 @@ function programFolder(): string {
   folder = join(scratchRoot("sova-proof-program-"), "ext");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "s.mjs"), SOURCE);
-  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: PROGRAM_ID, title: "Proof Program", needsContract: "1.20", backend: { run: ["node", "s.mjs"] } }));
+  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: PROGRAM_ID, title: "Proof Program", needsContract: "1.20", backend: { run: ["node", "s.mjs"] }, commands: [{ name: "go", label: "Go", overseer: true }] }));
   return folder;
 }
 
@@ -77,15 +80,18 @@ async function answeringPid(): Promise<number> {
  * On the list, on, its code what was approved, and its program stopped: added first if it isn't there, turned on if
  * off; a refusal before may have changed its code, which is put back and read again.
  */
-async function onAndStopped(env: ProofEnv): Promise<void> {
+/** Add Extension: Review of its folder, then Install and Turn On at the version Review showed. */
+async function add(env: ProofEnv): Promise<void> {
   const dir = programFolder();
-  writeFileSync(join(dir, "s.mjs"), SOURCE);
+  const review = (await (await ok(await env.request("/api/extensions/inspect", json("POST", { folder: dir })), "Review")).json()) as { review?: { version: string } };
+  await ok(await env.request("/api/extensions/install", json("POST", { folder: dir, version: review.review?.version })), "Install and Turn On");
+}
+async function onAndStopped(env: ProofEnv): Promise<void> {
+  writeFileSync(join(programFolder(), "s.mjs"), SOURCE);
   await (await import("../../extension-loader")).loaderPass();
   const r = await row(env);
-  if (!r) {
-    const review = (await (await ok(await env.request("/api/extensions/inspect", json("POST", { folder: dir })), "Review")).json()) as { review?: { version: string } };
-    await ok(await env.request("/api/extensions/install", json("POST", { folder: dir, version: review.review?.version })), "Install and Turn On");
-  } else if (r.state === "off") await ok(await env.request(`/api/extensions/${PROGRAM_ID}/on`, json("POST", {})), "Turn On");
+  if (!r) await add(env);
+  else if (r.state === "off") await ok(await env.request(`/api/extensions/${PROGRAM_ID}/on`, json("POST", {})), "Turn On");
   await ok(await program("stop")(env), "the stop");
   const end = Date.now() + 15_000;
   while (await programRuns()) {
@@ -153,4 +159,50 @@ export const PROGRAM: ActionBinding = {
     },
   ],
   parts: { restart: { pending: `Restart Program runs a new process of the program, which the unit tier never starts: proven in ${PROGRAM_PROOF} (RESTART_STEP)` } },
+};
+
+type Entry = { id: string; off?: true };
+/** The one command it offers the Overseer, by its catalogue id. */
+const GO = `ext.${PROGRAM_ID}.go`;
+/** The extension commands a text names, by id. */
+const commandIds = (text: string): string[] => [...text.matchAll(/\bext\.[\w.-]+/g)].map((m) => m[0]);
+/** The commands GET /api/overseer/abilities lists (the Overseer's About panel), by id. */
+async function aboutIds(env: ProofEnv): Promise<string[]> {
+  const a = (await (await env.request("/api/overseer/abilities")).json()) as { extensions?: { commands: { id: string }[] }[] };
+  return (a.extensions ?? []).flatMap((e) => e.commands.map((c) => c.id));
+}
+/**
+ * Settings → Extensions' list (extensions.installed), saved as the screen saves it, for the Overseer's place only: this
+ * extension added if it isn't on the list (Add Extension), then turned on or off (POST /api/extensions/:id/on|off).
+ */
+export const OVERSEER_INSTALLED: SettingBinding<Entry[]> = {
+  values: [[{ id: PROGRAM_ID }], [{ id: PROGRAM_ID, off: true }]],
+  save: async (v, env) => {
+    const want = v.find((e) => e.id === PROGRAM_ID);
+    if (!want) {
+      if (await row(env)) await ok(await env.request(`/api/extensions/${PROGRAM_ID}`, json("DELETE", {})), "Remove");
+      return new Response("{}");
+    }
+    if (!(await row(env))) await add(env);
+    return env.request(`/api/extensions/${PROGRAM_ID}/${want.off ? "off" : "on"}`, json("POST", {}));
+  },
+  places: {},
+};
+/**
+ * The extension commands the Overseer may call: the {{EXT}} part of its prompt as a new conversation's first run writes
+ * it (its special host's runStart), and the commands its About panel lists.
+ */
+export const OVERSEER_PLACE: PlaceProof<Entry[], { prompt: string[]; about: string[] }> = {
+  seam: "server/overseer.ts extCommandsText (the {{EXT}} part of the Overseer's prompt, as a new conversation's first run writes it) and overseerAbilities (GET /api/overseer/abilities, its About panel): the extension commands it may call",
+  observe: async (env) => ({ prompt: commandIds(await newConversationReads(env, EXT_PART)), about: await aboutIds(env) }),
+  expect: (v) => {
+    const ids = v.some((e) => e.id === PROGRAM_ID && !e.off) ? [GO] : [];
+    return { prompt: ids, about: ids };
+  },
+  // A conversation already open is told the new list in its next run's note (its prompt keeps its opening); its About
+  // panel is the same route, asked again.
+  opened: {
+    take: (env) => runningConversation(env, EXT_PART),
+    observe: async (h, env) => ({ prompt: commandIds(await nextRunReads(h as Running, EXT_PART)), about: await aboutIds(env) }),
+  },
 };

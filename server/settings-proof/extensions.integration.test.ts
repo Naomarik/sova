@@ -1,8 +1,9 @@
 // Run: pnpm test:int -- server/settings-proof/extensions.integration.test.ts
-// Settings → Extensions' Start and Restart Program, proven at the extension's program (al_1 a3; the binding is
-// settings-proof/bindings/extensions-program.test.helper.ts). Its own file, in the integration tier: each press runs
-// the program, a process of its own (the detached driver, as on a computer with no service manager), which the unit
-// tier never starts. settings-proof/bindings.test.ts checks this file holds the proveOneEffect call.
+// Settings → Extensions' Start and Restart Program, proven at the extension's program, and the installed list's place
+// at the Overseer (al_1 a3; the bindings are settings-proof/bindings/extensions-program.test.helper.ts). Its own file, in
+// the integration tier: each press runs the program, a process of its own (the detached driver, as on a computer with no
+// service manager), which the unit tier never starts; and an extension offers the Overseer a command only with a program
+// to answer it. settings-proof/bindings.test.ts checks this file holds the proveOneEffect and proveOnePlace calls.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -12,8 +13,8 @@ process.env.SOVA_PROJECT_NO_SYSTEMD = "1";
 delete process.env.SOVA_EXTENSIONS_FILE;
 
 const { SETTINGS } = await import("../../shared/settings");
-const { proveAction, proveOneEffect } = await import("./engine.test.helper");
-const { PROGRAM, PROGRAM_ID, PROGRAM_PLACE, RESTART_STEP } = await import("./bindings/extensions-program.test.helper");
+const { proveAction, proveOneEffect, proveOnePlace } = await import("./engine.test.helper");
+const { OVERSEER_INSTALLED, OVERSEER_PLACE, PROGRAM, PROGRAM_ID, PROGRAM_PLACE, RESTART_STEP } = await import("./bindings/extensions-program.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const env = await proofEnv(scratchAgentDir);
 after(async () => {
@@ -28,5 +29,10 @@ test("Start runs a stopped program, and its row says Running; it is refused whil
 
 test("Restart Program runs a new process of a running program", { timeout: 120_000 }, async () => {
   const fails = await proveAction(SETTINGS["extensions.program"], { ...PROGRAM, places: { extensions: PROGRAM_PLACE }, parts: { restart: RESTART_STEP } }, env);
+  assert.deepEqual(fails, []);
+});
+
+test("the extension commands the Overseer may call follow the list: a new conversation's prompt and its About panel name the command while the extension is on, and a conversation already open is told at its next run", { timeout: 120_000 }, async () => {
+  const fails = await proveOnePlace(SETTINGS["extensions.installed"], "overseer", "server/overseer.ts", OVERSEER_INSTALLED, OVERSEER_PLACE, env);
   assert.deepEqual(fails, []);
 });

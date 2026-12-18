@@ -26,19 +26,21 @@ const SESSIONS: SessionSummary[] = Array.from(
   (_, i) => ({ id: `s${i}`, path: `/proof/sessions/s${i}.jsonl`, cwd: "/proof", title: `S${i}`, createdAt: "2026-12-01T00:00:00.000Z", lastActiveAt: new Date(Date.parse("2026-12-01T00:00:00.000Z") + i * 60_000).toISOString(), model: null, live: null, origin: "web" }) as unknown as SessionSummary,
 );
 type Recent = typeof import("../../../src/lib/recent");
-/** The Recent region's rows as the sidebar takes them (src/components/Sidebar.tsx: recentSessions over its hits and recentCount()). */
-const recentRows = (r: Recent): number => r.recentSessions(SESSIONS, r.recentCount()).length;
+/** The Recent region's rows as the sidebar takes them (src/components/Sidebar.tsx and src/lib/recent-preload.ts: sidebarRecent over its hits). */
+const recentRows = (r: Recent): number => r.sidebarRecent(SESSIONS).length;
 
 // ---- Compress thinking & tool calls ----------------------------------------------------------------------------
 
 type Compression = typeof import("../../../src/lib/work-compression");
-/** Three working rows, a reply, then two more: how a transcript groups them (src/components/Thread.tsx chainRuns over compressWork()). */
+/**
+ * Three working rows, a reply, then two more: how a transcript groups them, and whether an empty text block draws
+ * (src/components/Thread.tsx: workRuns for its settled and streaming rows, drawsWhenCompressed for each block).
+ */
 async function runsOf(c: Compression): Promise<string> {
-  const { chainRuns } = await import("../../../src/lib/chain-rows");
-  return chainRuns([true, true, true, false, true, true], [], c.compressWork())
-    .map((r) => (r ? String(r.steps) : "card"))
-    .join(" ");
+  const runs = c.workRuns([true, true, true, false, true, true], []).map((r) => (r ? String(r.steps) : "card")).join(" ");
+  return `${runs}; an empty text block ${c.drawsWhenCompressed({ type: "text", text: "" }) ? "draws" : "draws nothing"}`;
 }
+const runsExpect = (v: boolean) => (v ? "3 3 3 card 2 2; an empty text block draws nothing" : "card card card card card card; an empty text block draws");
 
 // ---- Summary line ----------------------------------------------------------------------------------------------
 
@@ -83,13 +85,13 @@ export const GENERAL_BINDINGS = {
     places: {
       page: [
         {
-          seam: "src/components/Sidebar.tsx (the Recent region): src/lib/recent.ts recentSessions over recentCount(), as set by setRecentCount",
+          seam: "src/components/Sidebar.tsx (the Recent region, and src/lib/recent-preload.ts its preload): src/lib/recent.ts sidebarRecent, the count as set by setRecentCount",
           observe: async () => recentRows(await import("../../../src/lib/recent")),
           expect: (v: number) => v,
           opened: DRAWN,
         },
         {
-          seam: "src/components/Sidebar.tsx on a page loading next: src/lib/recent.ts recentCount as the module reads this browser's storage",
+          seam: "src/components/Sidebar.tsx on a page loading next: src/lib/recent.ts sidebarRecent, the count as the module reads this browser's storage",
           observe: async () => recentRows(await nextPage<Recent>("../../../src/lib/recent.ts")),
           expect: (v: number) => v,
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
@@ -103,15 +105,15 @@ export const GENERAL_BINDINGS = {
     places: {
       page: [
         {
-          seam: "src/components/Thread.tsx (a transcript's working rows): src/lib/chain-rows.ts chainRuns over compressWork(), as set by setCompressWork",
+          seam: "src/components/Thread.tsx (a transcript's working rows and blocks): src/lib/work-compression.ts workRuns and drawsWhenCompressed, as set by setCompressWork",
           observe: async () => runsOf(await import("../../../src/lib/work-compression")),
-          expect: (v: boolean) => (v ? "3 3 3 card 2 2" : "card card card card card card"),
+          expect: runsExpect,
           opened: DRAWN,
         },
         {
-          seam: "src/components/Thread.tsx on a page loading next: src/lib/work-compression.ts compressWork as the module reads this browser's storage",
+          seam: "src/components/Thread.tsx on a page loading next: src/lib/work-compression.ts workRuns and drawsWhenCompressed, as the module reads this browser's storage",
           observe: async () => runsOf(await nextPage<Compression>("../../../src/lib/work-compression.ts")),
-          expect: (v: boolean) => (v ? "3 3 3 card 2 2" : "card card card card card card"),
+          expect: runsExpect,
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
         },
       ],

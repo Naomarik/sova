@@ -46,7 +46,7 @@ import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import { archiveDragOf, archivedProjectOf, blockedDropSentence, unarchivedProjectOf } from "../lib/drag-archive";
 import { archiveWithUndo, deleteScratch, undoArchive as undoArchiveWith } from "../lib/session-actions";
 import { cwdLabel, remotePlaceOf, type TargetInfo } from "../lib/remote-session";
-import { byRecentActivity, recentCount, recentSessions } from "../lib/recent";
+import { byRecentActivity, sidebarRecent } from "../lib/recent";
 import { itemRow, rowLabels, sessionRow } from "../lib/needs-you-row";
 import { NeedsYouRowView } from "./NeedsYouRow";
 import { isReleaseItem, NEEDS_YOU_KEY, type NeedsYouRow, needsYouCut, needsYouItems, needsYouOpen as needsYouOpenRule, needsYouRows, needsYouShown, needsYouTitle, storedNeedsYouOpen, withPressedDismissals } from "../lib/needs-you";
@@ -1589,7 +1589,7 @@ export function Sidebar(props: {
    * the sidebar is hiding. How many rows is `recentCount()`, and the settings dialog spec's General tab is the only
    * place that writes it: this region has no controls of its own.
    */
-  const recent = createMemo(() => recentSessions(hits(), recentCount()));
+  const recent = createMemo(() => sidebarRecent(hits()));
   /**
    * Needs you: the sessions the attention digest says are blocked on you (lib/needs-you), above
    * Recent. A shortcut like Recent — every row is still where it lives — and built from `hits()`

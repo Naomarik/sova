@@ -155,6 +155,9 @@ const [recentCount, setCount] = createSignal(readStoredCount());
 /** How many rows Recent shows right now. Read by the sidebar; written only from the settings dialog spec's General tab. */
 export { recentCount };
 
+/** The sidebar's Recent rows now: the eligible ones of `sessions`, as many as this browser's count says. */
+export const sidebarRecent = (sessions: readonly SessionSummary[]): SessionSummary[] => recentSessions(sessions, recentCount());
+
 /** Stores the count and moves the region in the same tick. Out-of-range input is clamped, so this
     never stores a value `recentSessions` would have to repair on every render. */
 export function setRecentCount(value: unknown): number {

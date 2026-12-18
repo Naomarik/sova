@@ -266,6 +266,47 @@ async function routeAsked(env: ProofEnv, route: string, path: string): Promise<b
   const { sentToJev } = await import("../jev-stand-in.test.helper");
   return (await sentToJev(async () => (await env.request(`/api/sessions/${route}?path=${encodeURIComponent(path)}`)).text())) > 0;
 }
+/** A chat whose team of workers has gone quiet, as the stall scan records it (the signals store), and its row. */
+async function aStalledTeam(env: ProofEnv): Promise<SessionSummary> {
+  const row = aFinishedTurn(env);
+  await stillStalled(row);
+  return row;
+}
+/** The stall scan finds that team quiet still (another place's pass may have run the scan over its own list meanwhile). */
+async function stillStalled(row: SessionSummary): Promise<void> {
+  const { updateSignals } = await import("../../signals-store");
+  const now = Date.now();
+  updateSignals((d) => void (d.stalls[row.id] = { since: now - 20 * 60_000, at: now, names: ["ag_01"] }));
+}
+/** The Overseer's digest over that chat's list (server/overseer.ts attentionDigest, what its turns read): is the stalled team in it? */
+async function stallInDigest(list: readonly SessionSummary[]): Promise<boolean> {
+  const { attentionDigest } = await import("../../overseer");
+  return (await attentionDigest(list)).items.some((i) => i.kind === "team-stalled" && i.path === list[0]!.path);
+}
+/** A chat whose last reply the attention pass found asking the person (the signals store), as its path. */
+async function anAskingChat(env: ProofEnv): Promise<string> {
+  const row = aFinishedTurn(env);
+  await stillAsking(row.path);
+  return row.path;
+}
+/**
+ * The attention pass's verdict on that chat's last reply stands (another place's pass may have pruned the store to its
+ * own list meanwhile), and the list is told, as the session folder's watch tells it.
+ */
+async function stillAsking(path: string, tell = true): Promise<void> {
+  const id = path.split("_").pop()!.replace(/\.jsonl$/, "");
+  const { updateSignals } = await import("../../signals-store");
+  const now = Date.now();
+  updateSignals((d) => void (d.sessions[id] ??= { turnId: "a1", replyAt: now - 1000, at: now, provider: "jev", model: "proof", answers: { asks_user: { type: "boolean", p: 0.95 } }, schema: 3 } as never));
+  if (tell) (await import("../../list-generation")).sessionsChanged();
+}
+/** The session list as a window reads it (server/sessions-index.ts listSessions): does that chat's row carry the asks-you mark? */
+async function rowMarked(path: string): Promise<boolean> {
+  const { listSessions } = await import("../../sessions-index");
+  const row = (await listSessions()).find((r) => r.path === path);
+  if (!row) throw new Error(`the chat isn't listed: ${path}`);
+  return !!row.signals?.kinds.includes("asks-you");
+}
 let merges = 0;
 /** The merge follow-ups as the server builds them (server/attention-signals-wiring.ts mergeFollowUpDeps): one, long-lived. */
 const followUps = async () => new (await import("../../merge-followup")).MergeFollowUps((await import("../../attention-signals-wiring")).mergeFollowUpDeps());
@@ -346,8 +387,20 @@ export const DECISIONS_BINDINGS = {
         expect: (v: boolean) => v,
         opened: { take: followUps, observe: (h, env) => followUpAsked(h as Awaited<ReturnType<typeof followUps>>, env) },
       },
-      overseer: { pending: "the Overseer's stalled teams: next", by: "server/overseer.ts" },
-      "session-list": { pending: "a row's needs-you mark: next", by: "server/sessions-index.ts" },
+      overseer: {
+        seam: "server/overseer.ts attentionDigest (its stalled teams, read by its next turn)",
+        observe: async (env) => stallInDigest([await aStalledTeam(env)]),
+        expect: (v: boolean) => v,
+        // A digest built before the save, over the same list: the next read goes by the switch.
+        opened: { take: async (env) => { const list = [await aStalledTeam(env)]; await stallInDigest(list); return list; }, observe: async (h) => (await stillStalled((h as SessionSummary[])[0]!), stallInDigest(h as SessionSummary[])) },
+      },
+      "session-list": {
+        seam: "server/sessions-index.ts listSessions (decisionFields: a row's needs-you mark)",
+        observe: async (env) => rowMarked(await anAskingChat(env)),
+        expect: (v: boolean) => v,
+        // A row listed before the save is marked or not by the switch at the next listing.
+        opened: { take: async (env) => { const path = await anAskingChat(env); await rowMarked(path); return path; }, observe: async (h) => (await stillAsking(h as string, false), rowMarked(h as string)) },
+      },
     },
   },
   "decisions.reconcile": {

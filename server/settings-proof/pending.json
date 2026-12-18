@@ -5,8 +5,6 @@
     "decisions.remove-key",
     "decisions.save-key",
     "decisions.test",
-    "decisions.attention × overseer × server/overseer.ts",
-    "decisions.attention × session-list × server/sessions-index.ts",
     "decisions.never-send-tui",
     "decisions.exclusions",
     "overseer.explorer × workers × opened",

@@ -59,10 +59,7 @@
     "general.restart",
     "general.upgrade",
     "general.check-now",
-    "accounts.take-back",
     "accounts.test-key",
-    "accounts.openai-sign-in",
-    "accounts.openai-sign-out",
     "mcp-servers.sign-ins",
     "extensions.link-trust",
     "extensions.program",
@@ -148,6 +145,12 @@
     "accounts.pool-logins × mesh × server/claude-handover.ts",
     "accounts.pool-logins × accounts",
     "accounts.pool-logins × open-chats × server/claude-login-state.ts",
-    "accounts.remove-login × confirm"
+    "accounts.remove-login × confirm",
+    "accounts.take-back × mesh",
+    "accounts.openai-sign-in × open-chats",
+    "accounts.openai-sign-in × models",
+    "accounts.openai-sign-out × open-chats",
+    "accounts.openai-sign-out × mesh",
+    "accounts.openai-sign-out × confirm"
   ]
 }

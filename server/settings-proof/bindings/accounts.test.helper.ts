@@ -480,6 +480,31 @@ const RETURN_LOGIN: ActionBinding = {
 };
 
 /**
+ * The buttons whose effect is somewhere this world doesn't reach, each pressed as its screen presses it (src/lib/api.ts) and
+ * waiting at each place for the reason given.
+ */
+const OPENAI_STAND_IN = "OpenAI's sign-in (auth.openai.com) is stood in only by a fetch preloaded into a server of its own (server/openai-login.integration.fixture.ts)";
+const TAKE_BACK: ActionBinding = {
+  press: (env) => env.request(`/api/claude/accounts/${LOGIN_A}/take-back`, { method: "POST" }),
+  places: { mesh: { pending: "the login is asked back of the linked Sova it moved to (server/claude-handover.ts), another Sova this world doesn't run" } },
+};
+const OPENAI_SIGN_IN: ActionBinding = {
+  press: (env) => env.request("/api/settings/accounts/openai/login", { method: "POST" }),
+  places: {
+    "open-chats": { pending: `a chat on a ChatGPT model sending with the new sign-in: ${OPENAI_STAND_IN}` },
+    models: { pending: `the ChatGPT models joining the menu once signed in: ${OPENAI_STAND_IN}` },
+  },
+};
+const OPENAI_SIGN_OUT: ActionBinding = {
+  press: (env) => env.request("/api/settings/accounts/openai", { method: "DELETE" }),
+  places: {
+    "open-chats": { pending: `a chat on a ChatGPT model stopping at its next message: ${OPENAI_STAND_IN}` },
+    mesh: { pending: "login sync carrying the sign-out as a logout to a device that gets sign-ins (mesh-peer.test.helper.ts loginExchange carries a sign-in, not yet a sign-out)" },
+  },
+  confirm: { pending: "its question is asked by the OpenAI tab's own step: the confirms batch" },
+};
+
+/**
  * Antigravity's Check Again (POST /api/settings/accounts/antigravity/check), with Settings → Experimental's Antigravity on
  * (written to its store, not saved through its route, whose save asks agy at once itself) and no answer from agy yet (no
  * catalog of its models): the model menu has none of Antigravity's models, and after the press, agy's own (the runner's
@@ -510,4 +535,4 @@ const ANTIGRAVITY_CHECK_BINDING: ActionBinding = {
   places: { models: { provenIn: ANTIGRAVITY_CHECK, by: "server/antigravity/status.ts" } },
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN };
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };

@@ -10,8 +10,13 @@ import { STORES, isAction, isSetting, placesOf, settingsList, type Store, type S
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Each store's owner readers: the module (under server/, or a pi-config path), and the functions that hand its values to the rest of Sova. */
-const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> = {
+/**
+ * Each store's owner readers: the module (under server/, or a pi-config path), and the functions that hand its values
+ * to the rest of Sova; or, for a document many features share and read as a parsed object (a project's definition),
+ * the property reads of the declared keys themselves (`access`), so a module counts by the key it reads.
+ */
+type Reader = { module: string; names: string[] } | { access: RegExp };
+const READERS: Partial<Record<StoreId, Reader[]>> = {
   decisions: [
     { module: "decide-settings", names: ["readDecisionSettings", "normalizeDecisionSettings", "maySend", "isExcluded"] },
     { module: "attention-signals", names: ["exclusionReason"] },
@@ -69,6 +74,12 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
   ],
   "profile-hidden": [{ module: "profile-sources", names: ["readHidden", "setHidden"] }],
   "profile-trust": [{ module: "profile-trust", names: ["readTrust", "approvalOf", "approve"] }],
+  // A project's definition is read whole by many features; the queue's keys are read off its `merge` section.
+  "merge-def": [{ access: /\.merge\??\.(?:push|review|land|reuse|deleteBranches|squash|scan|checks)(?![\w"'-])/ }],
+  "merge-queue-switch": [{ module: "merge-queue/switch", names: ["queueSwitch", "QueueSwitch"] }],
+  "merge-queue-strategy": [{ module: "merge-queue/strategy", names: ["readOverride", "effectiveHow", "landHowSetting"] }],
+  "merge-queue-scan": [{ module: "merge-queue/scan-level", names: ["readScanOverride", "scanSetting", "scanLevelOf"] }],
+  "merge-queue-models": [{ module: "merge-queue/models", names: ["readModels", "startingModel", "effectiveModel", "openingOf"] }],
   memory: [
     {
       module: "memory/settings",
@@ -113,6 +124,16 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/profile-editor.ts": { why: "Settings → Profiles' editor: reads both halves and the default to write them" },
   "server/profile-editor-routes.ts": { why: "Settings → Profiles' save routes, and the mode menu's Save Current As Profile, Update and Make Default: they write the files" },
   "server/coding-default-profile.ts": { why: "hands the hidden marks into the joined list it reads the default from; a hidden profile is still listed and may be the default", only: ["hidden: readHidden(),"] },
+  "server/merge-queue/settings.ts": { why: "Settings → Merge Queue's view: builds the values the screen shows, and where each comes from" },
+  "server/merge-queue/settings-routes.ts": { why: "Settings → Merge Queue's own save routes: the project file's confirm and this computer's models" },
+  "server/merge-queue/queue.ts": {
+    why: "the queue's view hands the review's and merge thread's models to Settings → Merge Queue",
+    only: ["const picks = readModels(this.store.dir);", "models: { review: await effectiveModel(picks.review, check), thread: await effectiveModel(picks.thread, check) },"],
+  },
+  "server/project-settings.ts": {
+    why: "a project's settings page (the project overseer's) shows the queue's scan from the project file, and proposes changes as cards the user applies",
+    only: ['const scan = (JSON.parse(text ?? "null") as { merge?: { scan?: unknown } } | null)?.merge?.scan;'],
+  },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 
@@ -148,13 +169,19 @@ const sources = ["server", "src", "shared", "pi-config/extensions"]
  */
 function readersOf(store: StoreId, exempt = false): string[] {
   const found = new Set<string>();
-  for (const { module, names } of READERS[store] ?? []) {
+  const strip = (f: (typeof sources)[number]) => (exempt ? (NOT_PLACES[f.path]?.only ?? []).reduce((t, use) => t.split(use).join(""), f.text) : f.text);
+  for (const r of READERS[store] ?? []) {
+    if ("access" in r) {
+      for (const f of sources) if (r.access.test(strip(f))) found.add(f.path);
+      continue;
+    }
+    const { module, names } = r;
     const target = module.startsWith("pi-config/") ? module : `server/${module}`;
     for (const f of sources) {
       const imported = f.named.filter((i) => i.from === target).flatMap((i) => i.names);
       const ns = f.spaces.filter((s) => s.from === target).map((s) => s.ns);
       if (!imported.length && !ns.length) continue;
-      const text = exempt ? (NOT_PLACES[f.path]?.only ?? []).reduce((t, use) => t.split(use).join(""), f.text) : f.text;
+      const text = strip(f);
       const uses = (n: string) => (text.match(new RegExp(`\\b${esc(n)}\\b`, "g")) ?? []).length >= 2;
       if (names.some((n) => (imported.includes(n) && uses(n)) || ns.some((m) => new RegExp(`\\b${m}\\.${esc(n)}\\b`).test(text)))) found.add(f.path);
     }
@@ -175,7 +202,7 @@ for (const store of declaredStores.filter((s) => READERS[s]))
     const owner = (STORES[store] as Store).owner;
     const beyondExempt = new Set(readersOf(store, true));
     const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
-    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !(READERS[store] ?? []).some((r) => m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`));
+    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !(READERS[store] ?? []).some((r) => "module" in r && m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`));
     assert.deepEqual(unplaced, [], `reads ${store} and no declaration names it: add it to a follower's by, or to NOT_PLACES with why`);
   });
 
@@ -188,6 +215,8 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
+  assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
+  assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");

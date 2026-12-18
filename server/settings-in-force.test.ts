@@ -17,7 +17,7 @@ function edges(d: Setting, o: Owner): unknown[] {
   const scale = d.scale ?? 1;
   switch (d.kind) {
     case "switch":
-      return [true, false, ...wrong];
+      return [true, false, ...(o.samples ?? []), ...wrong];
     case "number": {
       const r = d.rule?.kind === "whole" ? d.rule : null;
       const nums = r ? [r.min, r.max, r.min - 1, r.max + 1, Math.floor((r.min + r.max) / 2)] : [0, 1];

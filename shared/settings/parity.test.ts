@@ -24,7 +24,22 @@ const left = JSON.parse(readFileSync(join(import.meta.dirname, "undeclared.json"
 const undeclared = new Set([...left.screens, ...left.frames]);
 
 /** What the screen's frame (Stage 2's page list) holds, never a setting: an item mapped there names one of these. */
-const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search"] as const;
+const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search", "scope"] as const;
+/** The frame's own controls: the screen's search box, and its scope (which project, account or link it shows). Each keeps nothing. */
+const FRAME_CONTROLS = ["search", "scope"] as const;
+/**
+ * A scope item whose wording says it is kept somewhere, checked against the code and found to keep nothing (the
+ * inventory's "kept" named where the page lives): why, with the file read. Any other scope that says it is kept is
+ * a setting, never the frame.
+ */
+const SCOPE_NOT_KEPT: Record<string, string> = {
+  "MQ-002": "src/components/settings/MergeQueueSettings.tsx: the project shown is a signal of the page (picked), from the address or the first project; nothing stores it",
+};
+/** Why a scope item can't be the frame's, or null. */
+function scopeProblem(id: string, item: Item): string | null {
+  if (item.to?.endsWith("#scope") !== true || !item.to.startsWith("frame:")) return null;
+  return /kept: (?!n\/a|not kept)/.test(item.text) && !SCOPE_NOT_KEPT[id] ? "says it is kept: a setting, unless the code shows it keeps nothing (SCOPE_NOT_KEPT)" : null;
+}
 /** The frame's own buttons (Try Again after a failed read, a way in): every other button is an action or part of a setting. */
 const FRAME_BUTTONS = ["load-error", "way-in"] as const;
 /** The dialog's own shell and the ways into it, not a screen: their items map to its frame. */
@@ -54,8 +69,9 @@ function targetProblem(item: Item, to: string): string | null {
     if (!m) return "a frame target is frame:<screen>#<part>";
     if (![...SCREENS, ...NOT_SCREENS].includes(m[1]!)) return `no screen ${m[1]}`;
     if (!(FRAME_PARTS as readonly string[]).includes(m[2]!)) return `the frame has no part ${m[2]} (${FRAME_PARTS.join(", ")})`;
-    // A screen's search box filters what it shows and keeps nothing: the one control the frame holds.
-    if (item.kind === "control" && m[2] !== "search") return "a control is a setting, never the frame, unless it is the screen's search box";
+    // A screen's search box filters what it shows, its scope picks what it shows; both keep nothing: the frame's only controls.
+    if (item.kind === "control" && !(FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return "a control is a setting, never the frame, unless it is the screen's search box or its scope";
+    if (item.kind !== "control" && (FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return `only a control is the frame's ${m[2]}`;
     // A button that does something is an action with its own proof: only the frame's own buttons stay in it.
     if (item.kind === "button" && !NOT_SCREENS.includes(m[1]!) && !(FRAME_BUTTONS as readonly string[]).includes(m[2]!)) return `a button in the frame only as ${FRAME_BUTTONS.join(" or ")}`;
     return null;
@@ -100,6 +116,9 @@ describe("on every screen with its declarations, every item maps to something re
         return why ? [`${id} → ${i.to}: ${why}`] : [];
       });
       assert.deepEqual(wrong, []);
+      assert.deepEqual(items.flatMap(([id, i]) => (scopeProblem(id, i) ? [`${id}: ${scopeProblem(id, i)}`] : [])), []);
+      // One search box and one scope at most: a second would be a control the frame can't hold.
+      for (const part of FRAME_CONTROLS) assert.ok(items.filter(([, i]) => i.to === `frame:${screen}#${part}`).length <= 1, `${screen} has more than one ${part}`);
       for (const [id, i] of items) {
         const target = i.to!.startsWith("frame:") ? i.to!.slice(6).split("#")[0] : i.to!.startsWith("retired:") ? screen : i.to!.split(".")[0];
         assert.equal(target, screen, `${id} maps to another screen's ${i.to}`);
@@ -136,6 +155,16 @@ test("the check itself: a button holds a setting only by choosing a staged one-p
   assert.ok(!holds(button("profiles.yours#choose"), "profiles.yours"));
   // A control is still never a part.
   assert.ok(targetProblem({ kind: "control", text: "x", to: "profiles.default#choose" }, "profiles.default#choose"));
+});
+
+test("the check itself: a scope that says it is kept is a setting, unless reviewed", () => {
+  const scope = (text: string): Item => ({ kind: "control", text, to: "frame:merge-queue#scope" });
+  assert.ok(scopeProblem("X-001", scope("Select — saves: n/a; kept: browser; src/x.tsx:1")));
+  assert.equal(scopeProblem("X-001", scope("Select — saves: n/a; kept: not kept; src/x.tsx:1")), null);
+  assert.equal(scopeProblem("X-001", scope("Select — saves: n/a; kept: n/a; src/x.tsx:1")), null);
+  assert.equal(scopeProblem("MQ-002", scope("Select — saves: n/a; kept: browser; src/x.tsx:1")), null);
+  assert.ok(targetProblem({ kind: "button", text: "x", to: "frame:merge-queue#scope" }, "frame:merge-queue#scope"));
+  assert.equal(targetProblem(scope("x"), "frame:merge-queue#scope"), null);
 });
 
 test("the screens left to declare are the ones whose items may still be unmapped", () => {

@@ -34,6 +34,13 @@ import { readProfiles } from "./profiles-store";
 import { parseSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { builtinHelpers } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import { readDefaultProfileFile } from "./default-profile";
+import { parseDefinition, type ProjectDef } from "../shared/project-contract";
+import { QueueSwitch } from "./merge-queue/switch";
+import { servedKey } from "./merge-queue/served-key";
+import { projectKey } from "./merge-queue/store";
+import { readOverride } from "./merge-queue/strategy";
+import { readScanOverride } from "./merge-queue/scan-level";
+import { readModels } from "./merge-queue/models";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -108,6 +115,23 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "subagent-profiles": { read: (doc) => ({ version: 1, profiles: libraryOf(doc) ?? [] }), base: { version: 1, profiles: [] } },
   // The chosen default: none while the file is missing or refused, or an older build's "off".
   "default-profile": { read: (doc) => ({ version: 1, profile: chosenDefault(doc) ?? null }), base: { version: 1, profile: "mine" } },
+  // The definition read whole and strictly, as the queue reads the target's: refused is no definition.
+  "merge-def": { read: (doc) => ({ version: 1, ...(defOf(doc) ?? {}) }), base: { version: 1 } },
+  "merge-queue-switch": {
+    read: (doc) => {
+      const base = join(dir, `q${++n}`);
+      const root = join(dir, `root${n}`);
+      mkdirSync(root, { recursive: true });
+      const file = join(base, projectKey(servedKey(root)), "switch.json");
+      mkdirSync(join(file, ".."), { recursive: true });
+      if (doc !== undefined) writeFileSync(file, JSON.stringify(doc));
+      return { v: 1, on: new QueueSwitch(base).isOn(root) };
+    },
+    base: { v: 1 },
+  },
+  "merge-queue-strategy": { read: (doc) => ({ how: readOverride(inQueueDir("strategy.json", doc))?.how ?? null }), base: {} },
+  "merge-queue-scan": { read: (doc) => ({ v: 1, level: readScanOverride(inQueueDir("scan.json", doc))?.level ?? null }), base: { v: 1 } },
+  "merge-queue-models": { read: (doc) => readModels(inQueueDir("models.json", doc)), base: {} },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -126,6 +150,32 @@ function chosenDefault(doc: unknown) {
   const r = viaFile(readDefaultProfileFile)(doc);
   return r.state === "ok" && r.profile !== "off" ? r.profile : undefined;
 }
+
+/** A project's definition as the queue reads it (shared/project-contract.ts parseDefinition), or undefined when refused. */
+function defOf(doc: unknown): ProjectDef | undefined {
+  try {
+    return parseDefinition(JSON.stringify(doc ?? null));
+  } catch {
+    return undefined;
+  }
+}
+/** A queue records folder of its own holding `doc` as `name` (absent when undefined). */
+function inQueueDir(name: string, doc: unknown): string {
+  const q = join(dir, `qd${++n}`);
+  mkdirSync(q, { recursive: true });
+  if (doc !== undefined) writeFileSync(join(q, name), JSON.stringify(doc));
+  return q;
+}
+/** One `merge` value of the definition: what the queue acts on, from the whole strict read. */
+const mergeOwner = (pick: (m: NonNullable<ProjectDef["merge"]>) => unknown, more: Partial<Owner> = {}): Owner => ({
+  store: "merge-def",
+  pick: (s: ProjectDef) => pick(s.merge ?? {}),
+  parse: (_raw, doc) => {
+    const def = defOf(doc);
+    return def ? pick(def.merge ?? {}) : undefined;
+  },
+  ...more,
+});
 
 /** One setting as its owner reads it. */
 export interface Owner {
@@ -338,6 +388,31 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     parse: (_raw, doc) => libraryOf(doc),
   },
   "profiles.default": { store: "default-profile", pick: (s) => s.profile, samples: ["mine", "off"], parse: (_raw, doc) => chosenDefault(doc) },
+  "merge-queue.on": { store: "merge-queue-switch", pick: (s) => s.on },
+  "merge-queue.land": mergeOwner((m) => m.land ?? "local"),
+  "merge-queue.land-here": { store: "merge-queue-strategy", pick: (s) => s.how },
+  "merge-queue.squash": mergeOwner((m) => m.squash === true),
+  "merge-queue.push": mergeOwner((m) => m.push ?? null),
+  "merge-queue.delete-branches": mergeOwner((m) => m.deleteBranches === true),
+  "merge-queue.scan": mergeOwner((m) => m.scan ?? "names-and-secrets"),
+  "merge-queue.scan-here": { store: "merge-queue-scan", pick: (s) => s.level },
+  "merge-queue.checks": mergeOwner((m) => m.checks ?? null, {
+    samples: [[{ id: "unit", run: ["bun", "test"], timeout: 600, rerun: true }], [{ id: "a", run: ["x"], optional: true }, { id: "b", run: ["y"], timeout: 1801 }], "none", [{ id: "bad id!", run: ["x"] }]],
+  }),
+  "merge-queue.reuse": mergeOwner((m) => m.reuse !== false),
+  "merge-queue.review": mergeOwner((m) => m.review !== undefined, { samples: [".sova/playbook-config/review", "../outside", ""] }),
+  "merge-queue.review-model": {
+    store: "merge-queue-models",
+    pick: (s) => s.review ?? null,
+    samples: [{ model: "prov/m", thinking: "high" }, { model: "prov/m" }, { model: "no-slash" }, { model: "prov/m", thinking: "nope" }],
+    parse: (_raw, doc) => readModels(inQueueDir("models.json", doc)).review,
+  },
+  "merge-queue.thread-model": {
+    store: "merge-queue-models",
+    pick: (s) => s.thread ?? null,
+    samples: [{ model: "prov/m", thinking: "low" }, { model: "prov/m" }, { model: "x" }],
+    parse: (_raw, doc) => readModels(inQueueDir("models.json", doc)).thread,
+  },
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),
@@ -352,7 +427,8 @@ export function otherValue(d: Setting, o: Owner): unknown {
   const scale = d.scale ?? 1;
   switch (d.kind) {
     case "switch":
-      return !d.default;
+      // A switch kept as something else (a folder named for on) gives its on value as a sample.
+      return o.samples?.length ? o.samples[0] : !d.default;
     case "number": {
       const r = d.rule?.kind === "whole" ? d.rule : null;
       if (!r) throw new Error(`${d.id}: a number with no whole rule`);

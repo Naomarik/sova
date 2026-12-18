@@ -9,6 +9,7 @@ import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
 import { MEMORY } from "./memory";
+import { MERGE_QUEUE } from "./merge-queue";
 import { MODELS } from "./models";
 import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
@@ -31,6 +32,7 @@ const BY_SCREEN = {
   decisions: DECISIONS,
   summaries: SUMMARIES,
   memory: MEMORY,
+  "merge-queue": MERGE_QUEUE,
   organizations: ORGANIZATIONS,
   experimental: EXPERIMENTAL,
 } as const satisfies Partial<Record<Screen, Record<string, Decl>>>;

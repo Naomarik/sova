@@ -72,6 +72,22 @@ export const STORES = {
   // This computer's default profile, never synced; choosing one also keeps the older default files written to match.
   "default-profile": s({ file: "~s/default-profile.json", place: "host", owner: "server/default-profile.ts", internal: ["version"], requires: { version: 1 } }),
   "profile-hidden": s({ file: "~s/profile-hidden.json", place: "host", owner: "server/profile-sources.ts", internal: ["version"], requires: { version: 1 } }),
+  // A project's own definition, read from its target branch's head (never the working tree), whole and strictly: one
+  // value it refuses and the queue reads no definition. Settings → Merge Queue keeps a few of its `merge` keys; every
+  // other key is the project's own, shown at most as a fact.
+  "merge-def": s({
+    file: "<project>/.sova/project.json",
+    place: "project-file",
+    owner: "shared/project-contract.ts",
+    internal: ["version"],
+    requires: { version: 1 },
+    foreign: ["slots", "host", "setup", "data", "services", "open", "hooks", "test", "share", "deploy", "sources", "release", "merge.target", "merge.install", "merge.request", "merge.rules", "merge.remote", "merge.reviewFixes", "merge.regenerate"],
+  }),
+  // This computer's own choices for one project's queue, beside its records (`<project key>`: the main checkout's).
+  "merge-queue-switch": s({ file: "~s/merge-queue/<project key>/switch.json", place: "host", owner: "server/merge-queue/switch.ts", internal: ["v", "at"], requires: { v: 1 } }),
+  "merge-queue-strategy": s({ file: "~s/merge-queue/<project key>/strategy.json", place: "host", owner: "server/merge-queue/strategy.ts", internal: ["at"] }),
+  "merge-queue-scan": s({ file: "~s/merge-queue/<project key>/scan.json", place: "host", owner: "server/merge-queue/scan-level.ts", internal: ["v", "at"], requires: { v: 1 } }),
+  "merge-queue-models": s({ file: "~s/merge-queue/<project key>/models.json", place: "host", owner: "server/merge-queue/models.ts" }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

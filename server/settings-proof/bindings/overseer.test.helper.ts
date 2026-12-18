@@ -11,11 +11,13 @@
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, mock } from "node:test";
-import type { OverseerSettings } from "../../../shared/protocol";
+import type { OverseerSettings, WorkerChoice } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json } from "../harness.test.helper";
+import { json, PROOF_PI_MODEL } from "../harness.test.helper";
+
+const HAIKU_LOW: WorkerChoice = { backend: "claude-code", model: "claude-haiku-4-5", effort: "low" };
 
 /** Save one field of the Overseer form as Save does: the settings as loaded, that field changed. */
 async function saveForm(env: ProofEnv, change: (s: OverseerSettings) => void): Promise<Response> {
@@ -156,7 +158,151 @@ async function workerResumed(w: Awaited<ReturnType<typeof aWorker>>): Promise<bo
   return w.handles.slice(before).some((h) => h.calls.includes("markResuming") && h.calls.includes("send"));
 }
 
+// ---- the Overseer's own tools, called as its chat's process calls them -------------------------------------
+
+/**
+ * The Overseer as its chat's process reaches the server: its special host (server/overseer.ts) adopts a
+ * conversation and serves it its tools; a message from the person enters (`user.entered`, which renews the
+ * per-message budget); each tool call is delivered as the process delivers it (server/chat-handle.ts
+ * deliverServerToolCall), attended. Its outer ports are faked: the routes its acts call (a refusal, so no act
+ * lands) and the chat's own runtime (an empty branch; `agent_spawn` records the explorer it was asked for).
+ */
+interface Conversation {
+  path: string;
+  spawns: { backend: unknown; model: unknown; effort: unknown }[];
+}
+let calls = 0;
+async function aConversation(env: ProofEnv): Promise<Conversation> {
+  const ov = await import("../../overseer");
+  ov.setOverseerDispatch(async () => new Response(JSON.stringify({ error: "refused by the settings proof" }), { status: 409, headers: { "content-type": "application/json" } }));
+  const dir = join(env.agentDir, "sessions", "--proof-overseer--");
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-overseer-${++made}`;
+  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd: env.agentDir })}\n`);
+  const { specialHostOf } = await import("../../chat-handle");
+  await (specialHostOf("overseer") as unknown as { adopt(p: string): Promise<void> }).adopt(path);
+  return { path, spawns: [] };
+}
+/** The person's next message enters the conversation: a new per-message budget. */
+async function userMessage(c: Conversation): Promise<void> {
+  const { specialHostOf } = await import("../../chat-handle");
+  await (specialHostOf("overseer") as unknown as { runEvent(p: string, e: unknown): Promise<void> | void }).runEvent(c.path, { type: "user.entered" });
+}
+/** One tool call as the chat's process delivers it: its refusal's words, or "ok". */
+async function toolCall(c: Conversation, name: string, params: unknown): Promise<string> {
+  const { deliverServerToolCall } = await import("../../chat-handle");
+  const n = ++calls;
+  const chat = {
+    branch: () => [],
+    entries: () => [],
+    append: async () => "e",
+    tool: (t: string) =>
+      t === "agent_spawn"
+        ? { execute: async (_id: string, p: { backend: unknown; model: unknown; effort: unknown }) => (c.spawns.push({ backend: p.backend, model: p.model, effort: p.effort }), { content: [{ type: "text", text: "not started (settings proof)" }], details: {} }) }
+        : undefined,
+  };
+  const r = await deliverServerToolCall({ effectId: `proof-${n}`, chatId: c.path, toolCallId: `proof-${n}`, name, params, attended: true, own: true, card: null } as never, { signal: undefined, onUpdate: undefined, ctx: undefined, chat } as never);
+  return r.ok ? "ok" : String((r as { error: { message: string } }).error.message);
+}
+
+/** How many of a kind of act the Overseer gets through in one message from the person before its limit refuses, up to MOST. */
+const MOST = 4;
+async function actsBeforeLimit(c: Conversation, act: (c: Conversation) => Promise<string>): Promise<number> {
+  await userMessage(c);
+  for (let done = 0; done < MOST; done++) if (/^Limit reached/.test(await act(c))) return done;
+  return MOST;
+}
+let ideas = 0;
+/** One act of each limited kind, each stopped at its outer port after the limit let it through. */
+const ACTS = {
+  create: (c: Conversation) => toolCall(c, "sova_create_session", { cwd: dirname(c.path), prompt: "hi" }),
+  prompt: async (c: Conversation) => toolCall(c, "sova_send", { session: await aTarget(c), text: "go on" }),
+  archive: (c: Conversation) => toolCall(c, "sova_archive", { sessions: ["no-such-session"] }),
+  explore: async (c: Conversation) => {
+    const { addIdea } = await import("../../overseer-ideas");
+    const id = `§proof/idea-${++ideas}`;
+    addIdea({ id, title: "An idea", text: "To plan." });
+    return toolCall(c, "sova_idea", { op: "explore", id });
+  },
+  link: (c: Conversation) => toolCall(c, "sova_link", { members: [{ session: "a" }, { host: "peer-x", session: "b" }] }),
+};
+const targets = new Map<string, string>();
+/** A session the Overseer may message, beside its conversation. */
+async function aTarget(c: Conversation): Promise<string> {
+  const have = targets.get(c.path);
+  if (have) return have;
+  const id = `proof-target-${++made}`;
+  const at = new Date().toISOString();
+  writeFileSync(
+    join(dirname(c.path), `2026-12-18T00-00-00-000Z_${id}.jsonl`),
+    [{ type: "session", version: 3, id, timestamp: at, cwd: dirname(c.path) }, { type: "message", id: "u1", parentId: null, timestamp: at, message: { role: "user", timestamp: Date.now(), content: [{ type: "text", text: "hi" }] } }].map((l) => JSON.stringify(l)).join("\n") + "\n",
+  );
+  targets.set(c.path, id);
+  return id;
+}
+
+/** A per-message limit, proven by how many such acts one message from the person lets through. */
+function capBinding(key: keyof OverseerSettings["caps"], act: (c: Conversation) => Promise<string>, tool: string): SettingBinding<number> {
+  return {
+    values: [2, 3],
+    save: (v, env) => saveForm(env, (s) => (s.caps[key] = v)),
+    places: {
+      overseer: {
+        seam: `server/overseer.ts its host's caps() → server/overseer-tools.ts TurnLimits.take, in ${tool}`,
+        observe: async (env) => actsBeforeLimit(await aConversation(env), act),
+        expect: (v: number) => Math.min(v, MOST),
+        // A conversation open before the save goes by the new limit from the person's next message.
+        opened: { take: aConversation, observe: (h) => actsBeforeLimit(h as Conversation, act) },
+      },
+    },
+  };
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.sessions-created": capBinding("createPerTurn", ACTS.create, "sova_create_session"),
+  "overseer.prompts-sent": capBinding("promptsPerTurn", ACTS.prompt, "sova_send"),
+  "overseer.sessions-archived": capBinding("archivesPerTurn", ACTS.archive, "sova_archive"),
+  "overseer.ideas-explored": capBinding("explorePerTurn", ACTS.explore, "sova_idea explore"),
+  "overseer.links-made": capBinding("linksPerTurn", ACTS.link, "sova_link"),
+  "overseer.running-at-once": {
+    values: [2],
+    save: (v, env) => saveForm(env, (s) => (s.caps.concurrentSessions = v)),
+    places: {
+      // A start needs a free slot: with none (0), the first new session is refused; any other limit lets the
+      // starts through to the per-message limit (nothing it starts here gets to run).
+      overseer: {
+        seam: "server/overseer.ts its host's caps() → server/overseer-tools.ts TurnLimits.reserveRun, in sova_create_session",
+        observe: async (env) => actsBeforeLimit(await aConversation(env), ACTS.create),
+        expect: (v: number) => (v === 0 ? 0 : MOST),
+        opened: { take: aConversation, observe: (h) => actsBeforeLimit(h as Conversation, ACTS.create) },
+      },
+      // A chat whose process died resumes only into a free slot.
+      "open-chats": {
+        seam: "server/chat-host.ts ChatHostRouter.died → server/overseer.ts resumeCrashedChat (its free slots) → server/auto-resume.ts resumeInterrupted",
+        observe: async (env) => chatResumed(await aHost(env), env),
+        expect: (v: number) => v > 0,
+        opened: { take: aHost, observe: (h, env) => chatResumed(h as Awaited<ReturnType<typeof aHost>>, env) },
+      },
+    },
+  },
+  "overseer.explorer": {
+    values: [HAIKU_LOW, { backend: "pi", model: PROOF_PI_MODEL, effort: "medium" }],
+    save: (v, env) => saveForm(env, (s) => (s.explorer = v)),
+    places: {
+      workers: {
+        seam: "server/overseer.ts its host's explorer() → server/overseer-idea-tools.ts sova_idea explore → agent_spawn",
+        observe: async (env) => {
+          const c = await aConversation(env);
+          await userMessage(c);
+          await ACTS.explore(c);
+          return c.spawns.at(-1) ?? null;
+        },
+        expect: (v: WorkerChoice) => ({ backend: v.backend, model: v.model, effort: v.effort }),
+        opened: { none: "an explorer already launched is a worker of its own, started with the choice of its launch" },
+      },
+    },
+  },
   "overseer.auto-resume": {
     save: (v, env) => saveForm(env, (s) => (s.autoResume = v)),
     places: {

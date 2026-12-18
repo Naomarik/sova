@@ -249,6 +249,18 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
   "server/voice/voice-devices-test-fixtures.ts": { why: "the voice tests' fixtures (a module the unit and integration tests load), never run by Sova" },
   "shared/settings/mesh.ts": { why: "the declarations themselves: a key's name is no read", only: ['key: "self.label",'] },
+  "server/mesh/index.ts": {
+    why: "the mesh's runtime handing its settings out (readMeshSettings, meshCardState, both declared readers; GET /api/mesh's front door, which the page's own followers read) and Settings → Mesh's own PUT; its own reads of a key stay places",
+    only: [
+      "const loginKinds = pinned ?? c.loginKinds;",
+      "frontDoor: c.frontDoor,",
+      "frontDoor: settings.frontDoor,",
+      "typeof body.frontDoor === \"string\" && problemOf(FRONT_DOOR_RULE, body.frontDoor)",
+      "if (body.loginKinds !== undefined && pinned && (body.loginKinds ?? \"all\") !== pinned)",
+      "frontDoor: body.frontDoor !== undefined ? body.frontDoor : base.config.frontDoor,",
+      "if (body.loginKinds !== undefined) next.loginKinds = body.loginKinds;",
+    ],
+  },
   "shared/settings/public-links.ts": { why: "the declarations themselves: a setting's id is no read", only: ['"public-links.gateway"'] },
   "src/components/MeshSettings.tsx": { why: "Settings → Mesh's own form: shows and saves the host's name, the sync switches, the login kinds and the front door" },
   "src/lib/mesh-draft.ts": { why: "Settings → Mesh's form's draft: what the footer saves" },
@@ -347,8 +359,8 @@ for (const store of declaredStores)
       const owner = (STORES[store] as Store).owner;
       const beyondExempt = new Set(readersOf(store, true, key));
       const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
-      const isReader = (m: string) => (READERS[store] ?? []).some((r) => "module" in r && m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`);
-      const unplaced = readersOf(store, false, key).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !isReader(m));
+      // Only the store's owner is exempt: a module that hands the store's readers out may still read the key itself.
+      const unplaced = readersOf(store, false, key).filter((m) => m !== owner && !named.has(m) && !exempt(m));
       assert.deepEqual(unplaced, [], `reads ${store}'s ${key}: add it to ${kept.map((d) => d.id).join(", ")}'s places, or to NOT_PLACES with why`);
     });
 

@@ -454,6 +454,32 @@ const SIGN_IN_AGAIN: ActionBinding = {
 };
 
 /**
+ * Return on the row of a pooled login b holds (POST /api/claude/pool/:id/return, src/lib/api.ts), pressed on the login
+ * each look arranged (`returning`: new to the pool as b's push tells this host, a fresh id each time). What this host
+ * does at once is ask the holder: the ask, at the holder's current hold, is in the pool b pulls (its agent's syncWith),
+ * which b's agent acts on after its current turn (b's own pass, the same agent's code, and not this world's).
+ */
+let returning = "";
+const RETURN_LOGIN: ActionBinding = {
+  press: (env) => env.request(`/api/claude/pool/${returning}/return`, { method: "POST" }),
+  places: {
+    mesh: {
+      seam: "POST /api/claude/pool/:id/return → server/claude-pool/agent.ts PoolAgent's askReturn, as b pulls the pool (GET /api/peer/claude-pool/doc): the return asked of the holder, at its hold",
+      arrange: async (env) => (returning = await heldByB(env)),
+      observe: async (id, env) => {
+        const r = await bAsks(env, "GET", "/api/peer/claude-pool/doc");
+        if (r.status !== 200) throw new Error(`b's pull of the pool answered ${r.status}`);
+        const l = (r.body as { logins?: Record<string, { returnAsk: { value: number | null }; holder: { device: string } }> }).logins?.[id as string];
+        return l ? { holder: l.holder.device, returnAsked: l.returnAsk.value } : "not in the pool";
+      },
+      before: { holder: "b", returnAsked: null },
+      after: { holder: "b", returnAsked: 1 },
+    },
+  },
+  refusals: [{ what: "returning a login no device holds", send: (env) => env.request("/api/claude/pool/l-00000fff/return", { method: "POST" }), error: "That login is not held by any device" }],
+};
+
+/**
  * Antigravity's Check Again (POST /api/settings/accounts/antigravity/check), with Settings → Experimental's Antigravity on
  * (written to its store, not saved through its route, whose save asks agy at once itself) and no answer from agy yet (no
  * catalog of its models): the model menu has none of Antigravity's models, and after the press, agy's own (the runner's
@@ -484,4 +510,4 @@ const ANTIGRAVITY_CHECK_BINDING: ActionBinding = {
   places: { models: { provenIn: ANTIGRAVITY_CHECK, by: "server/antigravity/status.ts" } },
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING };
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN };

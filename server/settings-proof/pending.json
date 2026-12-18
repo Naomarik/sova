@@ -59,7 +59,6 @@
     "general.restart",
     "general.upgrade",
     "general.check-now",
-    "accounts.return-login",
     "accounts.take-back",
     "accounts.test-key",
     "accounts.openai-sign-in",

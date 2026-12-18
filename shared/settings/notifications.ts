@@ -10,6 +10,12 @@ import { action, fact, screen, setting, type Followers } from "./declare";
 
 const SENDS: Followers = [{ context: "notifications", when: "next-notification", by: ["server/push.ts"] }];
 const DEVICE_ROUTES = ["server/push-routes.ts"] as const;
+/**
+ * The Overseer loop's tick (server/overseer.ts) asks server/push.ts pushWanted, before it reads what needs you,
+ * whether a phone notification could go out at all: sending on, a contact, a device. Only then does it hand the
+ * digest to notifyBlockers.
+ */
+const TICK_GATE = { context: "notifications", when: "next-notification", by: ["server/overseer.ts"], note: "the Overseer loop's tick hands what needs you to the phone only while sending is on with a contact and a device" } as const;
 
 /** One kind's switch: notifications of that kind go out while it is on. */
 const kind = <const N extends string>(name: N, key: PushKind, label: string, on: boolean, words: readonly string[], oldKeys?: { key: string }[]) =>
@@ -38,7 +44,7 @@ export const NOTIFICATIONS = screen("notifications", {
     store: "push",
     key: "enabled",
     save: "staged",
-    followers: [{ ...SENDS[0], note: "every notification but Send Test" }],
+    followers: [TICK_GATE, { ...SENDS[0], note: "every notification but Send Test" }],
   }),
   "notifications.contact": setting<string | null>({
     id: "notifications.contact",
@@ -57,7 +63,7 @@ export const NOTIFICATIONS = screen("notifications", {
     store: "push",
     key: "contact",
     save: "staged",
-    followers: [{ ...SENDS[0], note: "nothing is delivered without one" }],
+    followers: [TICK_GATE, { ...SENDS[0], note: "nothing is delivered without one" }],
   }),
   "notifications.needs-input": kind("needs-input", "needs-input", "Needs input", true, ["dialog"]),
   // "asks-you" became "open-questions": an older file's value counts while the new key is absent.
@@ -91,21 +97,21 @@ export const NOTIFICATIONS = screen("notifications", {
     label: "Enable on This Device",
     words: ["subscribe", "this device"],
     store: "push-devices",
-    effects: [{ context: "notifications", when: "at-once", note: "this browser is a device notifications reach", by: [...DEVICE_ROUTES, "server/push.ts"] }],
+    effects: [{ context: "notifications", when: "at-once", note: "this browser is a device notifications reach", by: [...DEVICE_ROUTES, "server/overseer.ts", "server/push.ts"] }],
   }),
   "notifications.disable-device": action({
     id: "notifications.disable-device",
     label: "Turn Off on This Device",
     words: ["unsubscribe", "this device"],
     store: "push-devices",
-    effects: [{ context: "notifications", when: "at-once", note: "this browser no longer gets them", by: [...DEVICE_ROUTES, "server/push.ts"] }],
+    effects: [{ context: "notifications", when: "at-once", note: "this browser no longer gets them", by: [...DEVICE_ROUTES, "server/overseer.ts", "server/push.ts"] }],
   }),
   "notifications.remove-device": action({
     id: "notifications.remove-device",
     label: "Remove",
     words: ["device"],
     store: "push-devices",
-    effects: [{ context: "notifications", when: "at-once", note: "that device no longer gets them", by: [...DEVICE_ROUTES, "server/push.ts"] }],
+    effects: [{ context: "notifications", when: "at-once", note: "that device no longer gets them", by: [...DEVICE_ROUTES, "server/overseer.ts", "server/push.ts"] }],
   }),
   "notifications.send-test": action({
     id: "notifications.send-test",

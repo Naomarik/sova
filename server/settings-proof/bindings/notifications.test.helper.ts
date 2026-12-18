@@ -9,6 +9,8 @@
  * records which device it reached and the contact it was signed for.
  */
 import { createECDH, randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { PushKind, PushSettings } from "../../../shared/protocol";
 import { json } from "../harness.test.helper";
@@ -96,6 +98,34 @@ async function onceAt(at: number): Promise<string> {
   await (await import("../../push")).notifyOnce({ title: "The merge queue needs you", body: "Proof", hash: "#/projects", tag: "sova:proof" }, at);
   return said(from);
 }
+/**
+ * The Overseer loop's next two ticks with no Overseer (server/overseer.ts tick, as tickNowForTest runs it): the first
+ * reads what needs you as its baseline, then a chat's turn ends in an error (a blocker of kind "error", as a session's
+ * end tells the server: the list and what needs you read again), and the second tick finds it new.
+ */
+let erred = 0;
+async function aTickedBlocker(env: ProofEnv): Promise<string> {
+  const { tickNowForTest } = await import("../../overseer");
+  (await import("../../push")).resetPushState();
+  await tickNowForTest({ ignoreGap: true });
+  const from = pushed.length;
+  const dir = join(env.agentDir, "sessions", "--proof-push-blockers--");
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-push-blocker-${++erred}`;
+  const at = new Date().toISOString();
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+  const lines = [
+    { type: "session", version: 3, id, timestamp: at, cwd: dir },
+    { type: "message", id: "u1", parentId: null, timestamp: at, message: { role: "user", timestamp: Date.now(), content: [{ type: "text", text: "build it" }] } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at, message: { role: "assistant", content: [], api: "openai-completions", provider: "proof-pi", model: "thinker", stopReason: "error", errorMessage: "the provider stopped", usage, timestamp: Date.now() } },
+  ];
+  writeFileSync(join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  (await import("../../list-generation")).sessionsChanged();
+  (await import("../../attention-memo")).attentionChanged();
+  await tickNowForTest({ ignoreGap: true });
+  return said(from);
+}
+const GATE = "server/overseer.ts tick → server/push.ts pushWanted, then notifyBlockers (the Overseer loop's next ticks, no Overseer: a chat's turn ending in an error between them)";
 const SENT = `sent to 1 device, signed for ${CONTACT}`;
 const sentIf = (v: boolean) => (v ? SENT : "not sent");
 const NONE = "every notification reads push.json and the devices afresh as it goes out; the module keeps only which blockers it told and when it last sent, never a setting";
@@ -128,6 +158,7 @@ export const NOTIFICATIONS_BINDINGS = {
     save: (v: boolean, env) => saveForm(env, (s) => ({ ...s, enabled: v })),
     places: {
       notifications: [
+        { seam: `${GATE}: whether it goes out`, observe: (env) => aTickedBlocker(env), expect: sentIf, opened: { none: NONE } },
         { seam: `${TICK}: whether it goes out`, observe: () => aBlockerAt("needs-input", NOON), expect: sentIf, opened: { none: NONE } },
         { seam: `${ONCE}: whether it goes out`, observe: () => onceAt(NOON), expect: sentIf, opened: { none: NONE } },
       ],
@@ -140,6 +171,7 @@ export const NOTIFICATIONS_BINDINGS = {
     malformed: [{ body: { contact: "proof at example" }, error: "The contact address can't contain spaces.", send: async (b, env) => sendRaw(await withSettings(env, b as Partial<PushSettings>), env) }],
     places: {
       notifications: [
+        { seam: `${GATE}: whether it goes out, and the contact it is signed for`, observe: (env) => aTickedBlocker(env), expect: (v: string | null) => (v ? `sent to 1 device, signed for ${v}` : "not sent"), opened: { none: NONE } },
         { seam: `${TICK}: whether it goes out, and the contact it is signed for (server/web-push.ts vapidAuthorization)`, observe: () => aBlockerAt("needs-input", NOON), expect: (v: string | null) => (v ? `sent to 1 device, signed for ${v}` : "not sent"), opened: { none: NONE } },
         { seam: `${ONCE}: whether it goes out, and the contact it is signed for`, observe: () => onceAt(NOON), expect: (v: string | null) => (v ? `sent to 1 device, signed for ${v}` : "not sent"), opened: { none: NONE } },
       ],
@@ -173,12 +205,12 @@ export const NOTIFICATIONS_BINDINGS = {
 /** The device a press acts on (arranged fresh for each press). */
 let device: { id: string; endpoint: string; sub: ReturnType<typeof aSubscription> } | null = null;
 /** Whether the next notification reaches the arranged device. */
-const reaches = async (): Promise<boolean> => {
+const reaches = async (_: unknown, env: ProofEnv): Promise<boolean> => {
   const from = pushed.length;
-  await aBlockerAt("needs-input", NOON);
+  await aTickedBlocker(env);
   return pushed.slice(from).some((p) => p.endpoint === device!.sub.endpoint);
 };
-const DEVICE_SEAM = (what: string) => `server/push-routes.ts ${what} → server/push.ts notifyBlockers: whether the Overseer loop's next notification reaches this device`;
+const DEVICE_SEAM = (what: string) => `server/push-routes.ts ${what} → ${GATE}: whether the Overseer loop's next notification reaches this device`;
 const deviceRefusals = [{ what: "a press naming no device", send: (env: ProofEnv) => env.request("/api/push/subscribe", json("DELETE", {})), error: "Name the device: { endpoint } or { id }." }];
 /** The arranged device, subscribed already (Enable on This Device pressed before). */
 const subscribedDevice = aPhoneWorld;

@@ -16,7 +16,7 @@
  * - mesh × sync/docs.ts: another computer granted sessions, after the sync applies this one's file there, as its own
  *   strict parse (server/profiles-store.ts readProfiles) reads it.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { Conversation } from "./overseer.test.helper";
@@ -99,21 +99,34 @@ const startedExpect = (v: Yours): unknown => {
  * changes them needs a new one, as the chip asks), moves the clock past its next fire and ticks once.
  */
 const SCHEDULED = "proof-scheduled";
-const keepers = new WeakMap<ProofEnv, { keeper: import("../../schedules").ScheduleKeeper; clock: { t: number }; root: string; file: string; log: string }>();
+/** Two more, in a project of their own, run on approvals given before any save of the proof (approvalsBefore). */
+const EARLIER_A = "proof-earlier-a";
+const EARLIER_POWERS = "proof-earlier-powers";
+/** Proof Mine as A, with B's tools and session powers: what the second earlier approval was given for. */
+const POWERS = { ...MINE.a, remove: MINE.b.remove, grant: MINE.b.grant };
+const T0 = Date.parse("2026-12-16T08:50:00Z");
+type Deps = import("../../schedules").KeeperDeps;
+const keepers = new WeakMap<ProofEnv, { keeper: import("../../schedules").ScheduleKeeper; clock: { t: number }; root: string; file: string; log: string; deps: Deps; earlier: string; before?: string }>();
+const playbookIn = (root: string, id: string, title: string) => {
+  mkdirSync(join(root, ".git"), { recursive: true });
+  mkdirSync(join(root, ".sova", "playbooks", id), { recursive: true });
+  writeFileSync(join(root, ".sova", "playbooks", id, "PLAYBOOK.md"), `---\ntitle: ${title}\nprofile: ${ID}\nwhen: every 30m\ntz: UTC\n---\n\nProve the profile you run on.\n`);
+};
 async function scheduleWorld(env: ProofEnv) {
   const had = keepers.get(env);
   if (had) return had;
   const [{ ScheduleKeeper }, { startScheduleKeeper }] = await Promise.all([import("../../schedules"), import("../../schedule-routes")]);
   const root = join(env.agentDir, "proof-scheduled-project");
-  mkdirSync(join(root, ".git"), { recursive: true });
-  mkdirSync(join(root, ".sova", "playbooks", SCHEDULED), { recursive: true });
-  writeFileSync(join(root, ".sova", "playbooks", SCHEDULED, "PLAYBOOK.md"), `---\ntitle: Proof Scheduled\nprofile: ${ID}\nwhen: every 30m\ntz: UTC\n---\n\nProve the profile you run on.\n`);
+  playbookIn(root, SCHEDULED, "Proof Scheduled");
+  const earlier = join(env.agentDir, "proof-scheduled-earlier");
+  playbookIn(earlier, EARLIER_A, "Proof Earlier A");
+  playbookIn(earlier, EARLIER_POWERS, "Proof Earlier Powers");
   const wired = startScheduleKeeper((p, i) => env.request(p, i));
-  const clock = { t: Date.parse("2026-12-16T08:50:00Z") };
+  const clock = { t: T0 };
   const file = join(root, "proof-schedules.json");
   const log = join(root, "proof-schedule-runs.jsonl");
   const keeper = new ScheduleKeeper({ ...wired.deps, file, logFile: log, now: () => clock.t, realNow: () => clock.t });
-  const w = { keeper, clock, root, file, log };
+  const w: { keeper: typeof keeper; clock: typeof clock; root: string; file: string; log: string; deps: Deps; earlier: string; before?: string } = { keeper, clock, root, file, log, deps: wired.deps, earlier };
   keepers.set(env, w);
   return w;
 }
@@ -134,6 +147,71 @@ async function scheduledRun(env: ProofEnv): Promise<string | { refused: string }
   const lines = (await import("node:fs")).readFileSync(w.log, "utf8").trim().split("\n");
   return { refused: String((JSON.parse(lines.at(-1) ?? "{}") as { why?: string }).why) };
 }
+/**
+ * Approvals given before any save the proof makes, as the permits chip gives them: one while Proof Mine is A, one while
+ * it is A with B's tools and session powers (POWERS), each saved as the editor saves it first. The keeper's store then
+ * holding both is kept, so each look runs them as they were given (approvalsBefore's snapshot).
+ */
+async function approvalsBefore(env: ProofEnv): Promise<void> {
+  const w = await scheduleWorld(env);
+  if (w.before) return;
+  const [{ ScheduleKeeper }, { listProjectPlaybooks }] = await Promise.all([import("../../schedules"), import("../../playbooks")]);
+  const file = join(w.earlier, "proof-earlier-schedules.json");
+  const k = new ScheduleKeeper({ ...w.deps, file, logFile: join(w.earlier, "proof-earlier-runs.jsonl"), now: () => T0, realNow: () => T0 });
+  for (const [pb, version] of [[EARLIER_A, MINE.a], [EARLIER_POWERS, POWERS]] as const) {
+    const res = await saveYours([version as Mine], env);
+    if (!res.ok) throw new Error(`Proof Mine for ${pb}: ${res.status} ${await res.text()}`);
+    await k.discover([w.earlier], listProjectPlaybooks);
+    const view = (await k.list()).find((s) => s.root === w.earlier && s.playbook === pb);
+    const ok = await k.approve(w.earlier, { playbook: pb }, view?.pin ?? "");
+    if (!ok.ok) throw new Error(`approving ${pb}: ${ok.error}`);
+  }
+  w.before = readFileSync(file, "utf8");
+  // Its library half goes with it (the engine then removes the session half), so the proof's first save is a new profile.
+  await noLeftHalf(env);
+}
+/**
+ * The two schedules approved before (approvalsBefore), on a keeper of their own made from that store, its clock a
+ * minute past their next fire, ticked once with no new approval: each one's chat's model, effort and mode, or why it
+ * didn't run (its view's state and reason).
+ */
+let looks = 0;
+async function earlierRuns(env: ProofEnv): Promise<unknown> {
+  const w = await scheduleWorld(env);
+  const [{ ScheduleKeeper, readStore }] = await Promise.all([import("../../schedules")]);
+  const n = ++looks;
+  const file = join(w.earlier, `proof-earlier-look-${n}.json`);
+  writeFileSync(file, w.before!);
+  // Its runs aren't counted toward the Overseer's running-at-once limit (started), which the other places' starts share.
+  const k = new ScheduleKeeper({ ...w.deps, started: () => {}, file, logFile: join(w.earlier, `proof-earlier-look-${n}.jsonl`), now: () => T0 + 31 * 60_000, realNow: () => T0 + 31 * 60_000 });
+  await k.tick();
+  const out: Record<string, unknown> = {};
+  for (const pb of [EARLIER_A, EARLIER_POWERS]) {
+    const fire = readStore(file).schedules.find((s) => s.playbook === pb)?.fires.at(-1);
+    if (fire?.path) {
+      const { model, thinking, mode } = await chatState(fire.path);
+      out[pb] = { model, thinking, mode };
+    } else {
+      const view = (await k.list()).find((s) => s.playbook === pb);
+      out[pb] = { refused: `${view?.state}: ${view?.reason}` };
+    }
+  }
+  return out;
+}
+/**
+ * What the approvals given before run as: the one given for A starts its chat on A while Proof Mine is A, and stops
+ * as changed while it is B (other tools, session powers and Overseer may start it); the one given for A with B's tools
+ * and powers stops as changed at both (A's tools and powers differ from it; B's Overseer may start it does).
+ */
+const earlierExpect = (v: Yours): unknown => {
+  const m = mineOf(v);
+  const changed = { refused: "paused: Changed since you approved it" };
+  if (!m) {
+    const none = { refused: `paused: No profile "${ID}" for proof-scheduled-earlier.` };
+    return { [EARLIER_A]: none, [EARLIER_POWERS]: none };
+  }
+  return m === MINE.a ? { [EARLIER_A]: { model: m.model, thinking: m.thinking, mode: m.mode }, [EARLIER_POWERS]: changed } : { [EARLIER_A]: changed, [EARLIER_POWERS]: changed };
+};
 async function scheduledOutcome(env: ProofEnv, s: string | { refused: string }): Promise<unknown> {
   if (typeof s !== "string") return s;
   const { mode, minorModes } = await chatState(s);
@@ -295,7 +373,11 @@ const UNKNOWN = `Unknown profile: ${ID}. sova_list_profiles lists them.`;
 export const PROFILES_YOURS_BINDINGS = {
   "profiles.yours": {
     values: [[MINE.a], [MINE.b]] satisfies Yours[],
-    prepare: noLeftHalf,
+    // The schedules' earlier approvals are given first, each on Proof Mine as it was then.
+    prepare: async (env) => (await noLeftHalf(env), await approvalsBefore(env)),
+    // The owner reads a file without its list as one that can't be read (expected {version: 1, profiles: []}); none of
+    // yours is no file at all.
+    missing: { noFile: "a file with no list can't be read; none of yours is no file" },
     save: (v: Yours, env) => saveYours(v, env),
     places: {
       "new-chats": [
@@ -318,6 +400,12 @@ export const PROFILES_YOURS_BINDINGS = {
             take: async (env) => (async (s) => (typeof s === "string" ? hold(s) : s))(await scheduledRun(env)),
             observe: async (h, env) => scheduledOutcome(env, h as string | { refused: string }),
           },
+        },
+        {
+          seam: "server/schedules.ts ScheduleKeeper (two playbooks whose schedule headers name it, approved before the save as the permits chip approves them, one for A and one for A with B's tools and session powers, then the keeper's fire with no new approval) → each run's chat's model, effort and mode, or its schedule stopped as changed",
+          observe: earlierRuns,
+          expect: earlierExpect,
+          opened: { none: "each look runs the approvals given before any save, as they were given: the approval that outlives a save is what this path looks at" },
         },
       ],
       "open-chats": {

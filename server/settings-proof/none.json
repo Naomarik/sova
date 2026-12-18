@@ -67,6 +67,7 @@
     "mesh.sync-logins × mesh: the status lines are built anew at each ask, from the switches read then",
     "accounts.claude-logins × project-sessions: the card's options are listed anew at each ask",
     "accounts.claude-logins × server: the Transport agent asks at each check",
-    "accounts.claude-order × project-sessions: the card's options are listed anew at each ask"
+    "accounts.claude-order × project-sessions: the card's options are listed anew at each ask",
+    "profiles.yours × new-chats: each look runs the approvals given before any save, as they were given: the approval that outlives a save is what this path looks at"
   ]
 }

@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
-const TEST = /\.test\.[cm]?[jt]sx?$|\.fixture\.[cm]?[jt]sx?$/;
+/** Tests, their helpers (`*.test.helper.ts`: test support, loaded only by tests) and fixtures. */
+const TEST = /\.test\.[cm]?[jt]sx?$|\.test\.helper\.[cm]?[jt]sx?$|\.fixture\.[cm]?[jt]sx?$/;
 const SKIP_DIRS = new Set(["node_modules", "testing", "golden", "tests", "fixtures"]);
 
 function sources(dir: string, out: string[] = []): string[] {

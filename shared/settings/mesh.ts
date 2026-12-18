@@ -31,6 +31,7 @@ export const MESH = screen("mesh", {
     followers: [
       { context: "mesh", when: "at-once", note: "the name peers are told in each hello: beside this host's sessions on every host, and in New Session's Host field", by: ["server/mesh/hello.ts", "server/mesh/index.ts"] },
       { context: "mesh", when: "at-once", note: "the host a refusal of a peer's sync on another host-to-host number names", by: ["server/sync/index.ts"] },
+      { context: "mesh", when: "at-once", note: "the device a kept settings copy names when the copy that replaced it was this host's own (a peer's copy names that peer by its own name); read by server/sync/index.ts's deviceName, whose module the sync refusal's follower holds", by: ["server/sync/docs.ts"] },
       { context: "mesh", when: "at-once", note: "the host a refusal of a peer's link on another host-to-host number names", by: ["server/mesh/links-routes.ts"] },
       { context: "mesh", when: "at-once", note: "the name this host's details give a peer's Mesh page", by: ["server/mesh/details.ts"] },
       { context: "mesh", when: "at-once", note: "the name the front door's failover order lists this host by", by: ["server/mesh/front-door.ts"] },

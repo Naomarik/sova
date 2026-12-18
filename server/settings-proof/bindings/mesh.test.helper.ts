@@ -227,6 +227,10 @@ export const MESH_BINDINGS = {
           opened: { none: PEER_REFUSAL_AFRESH },
         },
         {
+          pending: "a kept settings copy names this host only when b hands back a settings document this host made and it replaces a newer one here (server/sync/index.ts deviceName's own branch, into server/sync/docs.ts keep): no exchange in this world does",
+          by: "server/sync/docs.ts",
+        },
+        {
           seam: "server/mesh/links-routes.ts peerAreaRefused (POST /api/peer/links, /links/:id/message and /links/:id/offers, b handing this host a link's copy, a message and an offer while stating a newer host-to-host number, through the peer listener's gate): the host each refusal names",
           observe: async (env) => [
             await newerPeerRefused(env, "POST", "/api/peer/links", {}),

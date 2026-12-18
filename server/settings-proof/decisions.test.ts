@@ -4,5 +4,7 @@
 // each value saved through the screen's own route, then the server's decision chain asked who it would
 // ask, compared exactly with the promise.
 import "../testing/scratch-agent-dir";
+// Jev answered here, before the server's decision chain is built.
+import "./jev-stand-in.test.helper";
 
 await (await import("./screen-proof.test.helper")).proveScreen("decisions");

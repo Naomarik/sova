@@ -180,6 +180,111 @@ async function fallbackRan(h: Awaited<ReturnType<typeof fallbackRuntime>>): Prom
 /** What a pick runs as: its backend, its model (stored canonical, and handed on as stored) and its effort. */
 const ranAs = (v: WorkerChoice | null): Ran | null => (v ? { backend: v.backend, model: v.model, effort: v.effort ?? null } : null);
 
+let turns = 0;
+/** A chat whose turn just ended with a question to the person: its session file and the row the list gives it. */
+function aFinishedTurn(env: ProofEnv): SessionSummary {
+  const dir = join(env.agentDir, "sessions", "--proof-attention--");
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-attention-${++turns}`;
+  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
+  const ms = Date.now() - 1000;
+  const at = new Date(ms).toISOString();
+  const cwd = join(env.agentDir, "proof-cwd");
+  const lines = [
+    { type: "session", version: 3, id, timestamp: at, cwd },
+    { type: "message", id: "u1", parentId: null, timestamp: at, message: { role: "user", timestamp: ms, content: [{ type: "text", text: "make the header smaller" }] } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at, message: { role: "assistant", timestamp: ms, stopReason: "stop", content: [{ type: "text", text: "Done. Shall I push it?" }] } },
+  ];
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  return { id, path, cwd, title: "Header", lastActiveAt: at, origin: "web", live: null, archived: false } as unknown as SessionSummary;
+}
+/**
+ * The attention signals as the server builds them (server/attention-signals-wiring.ts), the decision chain, the list and
+ * the live records replaced: one long-lived instance, as the server's.
+ */
+async function attentionPass(env: ProofEnv) {
+  const { AttentionSignals } = await import("../../attention-signals");
+  const { attentionSignalsDeps } = await import("../../attention-signals-wiring");
+  const { createFakeProvider } = await import("../../decide-fake");
+  const model = createFakeProvider({ id: "jev", reply: { asks: { p: 0.9 } } });
+  const rows: SessionSummary[] = [];
+  const at = (path: string) => rows.find((r) => r.path === path);
+  const signals = new AttentionSignals({
+    ...attentionSignalsDeps(),
+    provider: () => model,
+    list: async () => rows,
+    row: async (path) => at(path),
+    summary: async (path) => at(path) ?? null,
+    lastReply: (path) => (at(path) ? { at: Date.parse(at(path)!.lastActiveAt), stopReason: "stop" } : undefined),
+    held: () => true,
+    liveRecords: () => [],
+    changed: () => {},
+  });
+  return { signals, model, rows };
+}
+/** A new turn ends in a chat, and the pass looks: was the decision model asked whether it needs the person? */
+async function askedAboutTurn(h: Awaited<ReturnType<typeof attentionPass>>, env: ProofEnv): Promise<boolean> {
+  const row = aFinishedTurn(env);
+  h.rows.push(row);
+  const before = h.model.calls.length;
+  await h.signals.tick();
+  return h.model.calls.slice(before).some((c) => c.purpose === "attention");
+}
+
+/** A chat's session file holding these entries after its first message. */
+function aChatWith(env: ProofEnv, kind: string, entries: Record<string, unknown>[]): string {
+  const dir = join(env.agentDir, "sessions", `--proof-${kind}--`);
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-${kind}-${++turns}`;
+  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
+  const at = new Date().toISOString();
+  let parent = "u1";
+  const lines = [
+    { type: "session", version: 3, id, timestamp: at, cwd: join(env.agentDir, "proof-cwd") },
+    { type: "message", id: "u1", parentId: null, timestamp: at, message: { role: "user", timestamp: Date.now(), content: [{ type: "text", text: "plan the cleanup" }] } },
+    ...entries.map((e, i) => {
+      const line = { id: `e${i}`, parentId: parent, timestamp: at, ...e };
+      parent = line.id;
+      return line;
+    }),
+  ];
+  writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+  return path;
+}
+/** A chat whose alignment card has open questions (the align tool's result, as the mode writes it). */
+async function aChatWithOpenCard(env: ProofEnv): Promise<string> {
+  const { applyAlignCall } = await import("../../../pi-config/extensions/mode/align.ts");
+  const q = (topic: string) => ({ topic, ask: `What about ${topic}?`, options: [{ label: "Drop it", tradeoff: "Gone for good" }, { label: "Keep it", tradeoff: "Nothing changes" }], recommendation: { choice: "Keep it", why: "safer" } });
+  const doc = applyAlignCall([], { ops: [{ op: "create", title: "Cleanup", summary: "Drop old tables.", questions: [q("a"), q("b")] }] }, { now: new Date().toISOString(), readFile: () => "" }).details.doc!;
+  return aChatWith(env, "triage", [{ type: "message", message: { role: "toolResult", toolCallId: "c1", toolName: "align", isError: false, content: [{ type: "text", text: "ok" }], details: { v: 1, doc, changes: [], line: "" }, timestamp: Date.now() } }]);
+}
+/** A chat whose worker just reported its task done (the subagent-complete note). */
+const aChatWithWorkerReport = (env: ProofEnv): string =>
+  aChatWith(env, "checks", [{ type: "custom_message", customType: "subagent-complete", display: true, content: "### ag_01 (builder) — waiting · task success\nModel: zai/glm-5.3 · thinking: low\n\nAll done, tests pass." }]);
+/** The page asks a route about that chat (GET /api/sessions/<route>?path=…): was Jev sent a check? */
+async function routeAsked(env: ProofEnv, route: string, path: string): Promise<boolean> {
+  const { sentToJev } = await import("../jev-stand-in.test.helper");
+  return (await sentToJev(async () => (await env.request(`/api/sessions/${route}?path=${encodeURIComponent(path)}`)).text())) > 0;
+}
+let merges = 0;
+/** The merge follow-ups as the server builds them (server/attention-signals-wiring.ts mergeFollowUpDeps): one, long-lived. */
+const followUps = async () => new (await import("../../merge-followup")).MergeFollowUps((await import("../../attention-signals-wiring")).mergeFollowUpDeps());
+/** A merge lands and the chat replied after it: was Jev sent the follow-up check? */
+async function followUpAsked(f: Awaited<ReturnType<typeof followUps>>, env: ProofEnv): Promise<boolean> {
+  const { sentToJev } = await import("../jev-stand-in.test.helper");
+  const n = ++merges;
+  const input = {
+    sessionId: `proof-merge-${n}`,
+    cardId: `card-${n}`,
+    cwd: join(env.agentDir, "proof-cwd"),
+    terminal: false,
+    card: { branch: "feat/x", target: "master", commits: 1, added: 3, removed: 1 },
+    reply: { id: `r${n}`, at: Date.now(), text: "Merged. Next I should update the docs for the new flag." },
+    routine: { restart_pending: false, push_pending: false, cleanup: 0 },
+  };
+  return (await sentToJev(() => f.check(input))) > 0;
+}
+
 /** An organization with a project, its reconciler open: made once. */
 let reconWorld: Promise<{ orgId: string; projectId: string }> | undefined;
 function aReconciler(): Promise<{ orgId: string; projectId: string }> {
@@ -210,6 +315,41 @@ async function reconcileAsked(w: { orgId: string; projectId: string }): Promise<
 }
 
 export const DECISIONS_BINDINGS = {
+  "decisions.attention": {
+    // The chain can answer (a Jev key stored; Jev itself is the file's stand-in).
+    prepare: keyed,
+    save: (v, env) => saveForm(env, (s) => (s.features.attention = v)),
+    places: {
+      decisions: {
+        seam: "server/attention-signals.ts AttentionSignals tick (its wiring: server/attention-signals-wiring.ts attentionSignalsDeps)",
+        observe: async (env) => askedAboutTurn(await attentionPass(env), env),
+        expect: (v: boolean) => v,
+        // The server's one instance lives across saves; it goes by the switch at each pass.
+        opened: { take: attentionPass, observe: (h, env) => askedAboutTurn(h as Awaited<ReturnType<typeof attentionPass>>, env) },
+      },
+      "open-chats": {
+        seam: "GET /api/sessions/align-triage → server/align-triage.ts alignTriage",
+        observe: async (env) => routeAsked(env, "align-triage", await aChatWithOpenCard(env)),
+        expect: (v: boolean) => v,
+        // A chat open before the save, its card not yet triaged: triaged at the next look by the switch then.
+        opened: { take: aChatWithOpenCard, observe: (h, env) => routeAsked(env, "align-triage", h as string) },
+      },
+      workers: {
+        seam: "GET /api/sessions/worker-checks → server/worker-checks.ts workerChecks",
+        observe: async (env) => routeAsked(env, "worker-checks", aChatWithWorkerReport(env)),
+        expect: (v: boolean) => v,
+        opened: { take: async (env) => aChatWithWorkerReport(env), observe: (h, env) => routeAsked(env, "worker-checks", h as string) },
+      },
+      "merge-queue": {
+        seam: "server/merge-followup.ts MergeFollowUps check (its wiring: server/attention-signals-wiring.ts mergeFollowUpDeps)",
+        observe: async (env) => followUpAsked(await followUps(), env),
+        expect: (v: boolean) => v,
+        opened: { take: followUps, observe: (h, env) => followUpAsked(h as Awaited<ReturnType<typeof followUps>>, env) },
+      },
+      overseer: { pending: "the Overseer's stalled teams: next", by: "server/overseer.ts" },
+      "session-list": { pending: "a row's needs-you mark: next", by: "server/sessions-index.ts" },
+    },
+  },
   "decisions.reconcile": {
     save: (v, env) => saveForm(env, (s) => (s.features.reconcile = v)),
     places: {

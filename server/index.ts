@@ -51,14 +51,14 @@ import { agentRoot, stateRoot } from "./state-root";
 import { seedSandboxPolicy } from "./sandbox-seed";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
-import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
+import { invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
 import { startUsagePoller } from "./usage-poll";
 import { startAntigravityUsagePoller } from "./antigravity/status";
 import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, setWorkerStopper, startSavedListing, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, setWorkerStopper, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -90,9 +90,10 @@ import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
 import { startUpdates } from "./updates/routes";
-import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { decisionRuntime } from "./decide-runtime";
 import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
+import { attentionSignalsDeps, mergeFollowUpDeps } from "./attention-signals-wiring";
 import { MessageLabeller } from "./message-labeller";
 import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
@@ -503,20 +504,7 @@ configureLlmInflight({
     },
   },
 });
-const attentionSignals = new AttentionSignals({
-  settings: decisionSettings,
-  provider: () => (decisionsReady() ? decisions() : null),
-  list: listSessions,
-  row: listedSessionAt,
-  summary: (path) => getSessionSummary(path),
-  lastReply: lastReplyOf,
-  held: (path) => !!chatHandle(path),
-  liveRecords: () => readLiveRecords({ includeOwn: true }),
-  decodeWorkers: (presence) => decodeWorkers(presence),
-  duties: teamDuties,
-  redact: (value) => redactForOutside(value),
-  changed: nudgeMarks,
-});
+const attentionSignals = new AttentionSignals(attentionSignalsDeps());
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
 const messageLabeller = new MessageLabeller(messageLabellerDeps());
@@ -555,7 +543,7 @@ onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per
 // merge (§app.decisions/merge-followup) goes through the same seam, only with attention signals on.
 configureReadiness({
-  followUps: new MergeFollowUps({ provider: decisions, settings: decisionSettings, ready: decisionsReady }),
+  followUps: new MergeFollowUps(mergeFollowUpDeps()),
   terminal: (s) => terminalSession(s, !!chatHandle(s.path)),
 });
 

@@ -449,7 +449,32 @@ const PAUSE_SENDER: ActionBinding = {
 
 const RECONNECT: ActionBinding = {
   press: (env) => post(env, "reconnect"),
-  confirm: { pending: "asked only while WhatsApp has blocked the account (src/lib/outreach.ts senderActions' reconnect \"blocked\"; its words BLOCKED_RECONNECT_QUESTION): this place stands a sender replaced (440), where Reconnect Now asks nothing, and a blocked sender (403) also pauses sending, so a declined press can't be told from the block at a send" },
+  // The screen's step (coordinator-2 i_10z): with this host's sender blocked by WhatsApp (it closes the connection with 403),
+  // Reconnect Now asks src/lib/outreach.ts's question (senderActions' reconnect is "blocked", as the page reads GET
+  // /api/outreach) above Reconnect Anyway and Cancel. Declined, the sender stays blocked; accepted, Reconnect Anyway sends the
+  // press and the sender leaves the block, reconnecting. Each is checked on the sender's own state.
+  confirm: {
+    seam: "src/lib/outreach.ts senderActions and BLOCKED_RECONNECT_QUESTION (src/components/OutreachSettings.tsx's banner) → POST /api/outreach/sender/reconnect on Reconnect Anyway",
+    step: async (answer, env) => {
+      const { BLOCKED_RECONNECT_QUESTION: q, senderActions } = await import("../../../src/lib/outreach");
+      // WhatsApp blocks a connection it has: the sender connected first (a sender replaced has none).
+      if ((await hostState()) !== "blocked") {
+        if ((await hostState()) !== "open") {
+          await ok(await post(env, "reconnect"), "connecting before the block");
+          await until("open");
+        }
+        w().host.close(403);
+        await until("blocked");
+      }
+      const info = (await (await env.request("/api/outreach")).json()) as Parameters<typeof senderActions>[0];
+      const asked = senderActions(info).reconnect === "blocked" ? `${q.title} ${q.body}` : null;
+      if (asked && answer) await ok(await post(env, "reconnect"), "Reconnect Anyway");
+      const state = await hostState();
+      if (!answer && state !== "blocked") throw new Error(`declined, the sender left its block: ${state}`);
+      if (answer && state === "blocked") throw new Error("accepted, the sender is still blocked");
+      return { asked, sent: !!asked && answer };
+    },
+  },
   parts: { anyway: { by: "press", route: "POST /api/outreach/sender/reconnect", note: "Reconnect Anyway, past the blocked warning, sends Reconnect Now's own route" } },
   refusals: [{ what: "Reconnect Now on a sender that is connected (office's)", send: (env) => post(env, "reconnect", { sender: "local:office" }), error: "Already connected." }],
   places: {

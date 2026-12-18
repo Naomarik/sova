@@ -54,7 +54,7 @@ export const OUTREACH = screen("outreach", {
     id: "outreach.reconnect",
     label: "Reconnect Now",
     words: ["Reconnect Anyway", "blocked", "Down", "Replaced"],
-    confirm: "WhatsApp blocked this account.",
+    confirm: "WhatsApp blocked this account. Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
     effects: [{ context: "outreach", when: "at-once", note: "the sender tries once to connect again", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
   }),
   "outreach.pause-sender": action({

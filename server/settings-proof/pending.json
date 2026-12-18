@@ -73,7 +73,6 @@
     "voice.model × voice × server/voice/install.ts",
     "voice.device-settings × voice × opened",
     "voice.find-best#stop",
-    "outreach.reconnect × confirm",
     "mcp-servers.remove-server × open-chats",
     "public-links.gateway × new-chats × opened",
     "public-links.account × new-chats × opened",

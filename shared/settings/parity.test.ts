@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { DECLARED_SCREENS, RETIRED, SCREENS, declOf, isAction, isSetting, settingsList, type Screen } from "./index";
+import { WAYS, wayOf } from "./ways";
 
 interface Item {
   kind: string;
@@ -25,6 +26,8 @@ const undeclared = new Set([...left.screens, ...left.frames]);
 
 /** What the screen's frame (Stage 2's page list) holds, never a setting: an item mapped there names one of these. */
 const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search", "scope"] as const;
+/** The dialog's own shell has a few parts no screen has: its size and folding, the rail of screens, the footer (Save Changes, Cancel, Close and the status), and what closing asks. */
+const SHELL_PARTS = ["layout", "rail", "footer", "close"] as const;
 /** The frame's own controls: the screen's search box, and its scope (which project, account or link it shows). Each keeps nothing. */
 const FRAME_CONTROLS = ["search", "scope"] as const;
 /**
@@ -34,6 +37,7 @@ const FRAME_CONTROLS = ["search", "scope"] as const;
  */
 const SCOPE_NOT_KEPT: Record<string, string> = {
   "MQ-002": "src/components/settings/MergeQueueSettings.tsx: the project shown is a signal of the page (picked), from the address or the first project; nothing stores it",
+  "SHL-004": "src/lib/settings-nav.ts: the screen shown is a signal of the page (openTab), from the opener or the address, forgotten when Settings closes; nothing stores it",
 };
 /** Why a scope item can't be the frame's, or null. */
 function scopeProblem(id: string, item: Item): string | null {
@@ -112,7 +116,8 @@ function targetProblem(item: Item, to: string): string | null {
     const m = /^frame:([a-z-]+)#([a-z-]+)$/.exec(to);
     if (!m) return "a frame target is frame:<screen>#<part>";
     if (![...SCREENS, ...NOT_SCREENS].includes(m[1]!)) return `no screen ${m[1]}`;
-    if (!(FRAME_PARTS as readonly string[]).includes(m[2]!)) return `the frame has no part ${m[2]} (${FRAME_PARTS.join(", ")})`;
+    const parts: readonly string[] = m[1] === "shell" ? [...FRAME_PARTS, ...SHELL_PARTS] : FRAME_PARTS;
+    if (!parts.includes(m[2]!)) return `the frame has no part ${m[2]} (${parts.join(", ")})`;
     // A screen's search box filters what it shows, its scope picks what it shows; both keep nothing: the frame's only controls.
     if (item.kind === "control" && !(FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return "a control is a setting, never the frame, unless it is the screen's search box or its scope";
     if (item.kind !== "control" && (FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return `only a control is the frame's ${m[2]}`;
@@ -120,6 +125,8 @@ function targetProblem(item: Item, to: string): string | null {
     if (item.kind === "button" && !NOT_SCREENS.includes(m[1]!) && !(FRAME_BUTTONS as readonly string[]).includes(m[2]!)) return `a button in the frame only as ${FRAME_BUTTONS.join(" or ")}`;
     return null;
   }
+  // A way into Settings (shared/settings/ways.ts): only the "Ways in" items map there, each to a way listed.
+  if (to.startsWith("way:")) return item.kind !== "way-in" ? "only a way in maps to a way" : wayOf(to.slice(4)) ? null : `no way ${to.slice(4)} in shared/settings/ways.ts`;
   if (to.startsWith("retired:")) {
     const [, store, key] = to.split(":");
     return RETIRED.some((r) => r.store === store && r.key === key) ? null : `${store}:${key} isn't retired`;
@@ -167,7 +174,7 @@ describe("on every screen with its declarations, every item maps to something re
       // One search box and one scope at most: a second would be a control the frame can't hold.
       for (const part of FRAME_CONTROLS) assert.ok(items.filter(([, i]) => i.to === `frame:${screen}#${part}`).length <= 1, `${screen} has more than one ${part}`);
       for (const [id, i] of items) {
-        const target = i.to!.startsWith("frame:") ? i.to!.slice(6).split("#")[0] : i.to!.startsWith("retired:") ? screen : i.to!.split(".")[0];
+        const target = i.to!.startsWith("frame:") ? i.to!.slice(6).split("#")[0] : i.to!.startsWith("retired:") ? screen : i.to!.startsWith("way:") ? "ways" : i.to!.split(".")[0];
         assert.equal(target, screen, `${id} maps to another screen's ${i.to}`);
       }
     });
@@ -200,6 +207,18 @@ test("each item reviewed as two controls is a control mapped to a setting, holdi
   assert.ok(alsoProblem("THM-006", control("general.recent-count")), "another screen's");
   assert.ok(holds(control("themes.light"), "themes.dark", "THM-006"));
   assert.ok(!holds(control("themes.light"), "themes.dark", "THM-007"));
+});
+
+test("every way into Settings listed is one today's inventory shows", () => {
+  const shown = new Set(Object.values(parity.items).flatMap((i) => (i.to?.startsWith("way:") ? [i.to.slice(4)] : [])));
+  assert.deepEqual(WAYS.map((w) => w.id).filter((id) => !shown.has(id)), [], "listed in shared/settings/ways.ts, and no Ways in item maps to it");
+  // The check itself: a way's target names a listed way, and only a way in maps there; the shell's own parts are the shell's.
+  const wayIn = (to: string): Item => ({ kind: "way-in", text: "x", to });
+  assert.equal(targetProblem(wayIn("way:gear"), "way:gear"), null);
+  assert.ok(targetProblem(wayIn("way:nowhere"), "way:nowhere"));
+  assert.ok(targetProblem({ kind: "button", text: "x", to: "way:gear" }, "way:gear"));
+  assert.equal(targetProblem({ kind: "state", text: "x", to: "frame:shell#footer" }, "frame:shell#footer"), null);
+  assert.ok(targetProblem({ kind: "state", text: "x", to: "frame:general#footer" }, "frame:general#footer"));
 });
 
 test("the check itself: a button holds a setting only by choosing a staged one-pick setting", () => {

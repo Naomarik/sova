@@ -31,322 +31,322 @@
     "SHL-001": {
       "kind": "state",
       "text": "One modal height for every tab, capped at 880px with viewport margins; up to 1120px wide on wide desktop, never grows to fit panel — saves: n/a; kept: browser; src/app.css:695",
-      "to": null
+      "to": "frame:shell#layout"
     },
     "SHL-002": {
       "kind": "state",
       "text": "Folded at 767px and below: 85% viewport sheet, single-line horizontally scrolling tab strip, long panel scrolls within frame — saves: n/a; kept: browser; src/app.css:734",
-      "to": null
+      "to": "frame:shell#layout"
     },
     "SHL-003": {
       "kind": "fact",
       "text": "“Settings” header and “Settings sections” navigation, active tab identified, desktop side rail; common footer outside scrolling panel — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:237",
-      "to": null
+      "to": "frame:shell#heading"
     },
     "SHL-004": {
       "kind": "control",
       "text": "Icon and label tabs in order: General, Models, Accounts, MCP Servers, Search, Extensions, Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Keyboard, Mesh, Public links, Outreach, Voice, Experimental — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:119",
-      "to": null
+      "to": "frame:shell#scope"
     },
     "SHL-005": {
       "kind": "state",
       "text": "An update draws attention on the gear, General tab and Updates heading with accessible reason; no alert when unavailable — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:245",
-      "to": null
+      "to": "frame:shell#rail"
     },
     "SHL-006": {
       "kind": "keyboard",
       "text": "Up/Down selects and focuses previous/next tab with wrapping; Tab uses active tab stop, focus confined to dialog — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:254",
-      "to": null
+      "to": "frame:shell#rail"
     },
     "SHL-007": {
       "kind": "state",
       "text": "Opening Settings again while open retargets the dialog, even if asking for original tab — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:163",
-      "to": null
+      "to": "frame:shell#way-in"
     },
     "SHL-008": {
       "kind": "state",
       "text": "Mount only active panel; load and poll while shown. Device and account reads, provider discovery and theme polling are deferred until opened — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:283",
-      "to": null
+      "to": "frame:shell#loading"
     },
     "SHL-009": {
       "kind": "state",
       "text": "Navigating keeps drafts, errors and held project edits. Closing forgets tab requests, drafts, profile, chat, provider and section context — saves: n/a; kept: browser; src/lib/settings-nav.ts:126",
-      "to": null
+      "to": "frame:shell#form"
     },
     "SHL-010": {
       "kind": "state",
       "text": "Clean forms: status and “Close” only. Staged changes anywhere bring “Save Changes” and “Cancel” to every tab — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:437",
-      "to": null
+      "to": "frame:shell#footer"
     },
     "SHL-011": {
       "kind": "button",
       "text": "“Save Changes” writes all dirty forms concurrently including hidden tabs, never immediate actions, unchanged forms or held queue edits — saves: footer; kept: each form’s destination; src/lib/settings-draft.ts:161",
-      "to": null
+      "to": "frame:shell#footer"
     },
     "SHL-012": {
       "kind": "state",
       "text": "“Saving…” disables Save, no duplicate write even across close/reopen; stale completion cannot repopulate a closed draft — saves: n/a; kept: browser; src/lib/settings-draft.ts:221",
-      "to": null
+      "to": "frame:shell#footer"
     },
     "SHL-013": {
       "kind": "state",
       "text": "Status priority: saving, first invalid dirty form’s reason, failed forms with successes, “Unsaved:” and names in rail order, last “Saved” result or blank — saves: n/a; kept: browser; src/lib/settings-draft.ts:206",
-      "to": null
+      "to": "frame:shell#footer"
     },
     "SHL-014": {
       "kind": "warning",
       "text": "Save waits for every changed form to be valid. Invalid clean forms don’t block other edits — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:437",
-      "to": null
+      "to": "frame:shell#field-problems"
     },
     "SHL-015": {
       "kind": "warning",
       "text": "Failed form keeps draft and error, successful forms stay saved. Stay on failed visible tab or open first failed tab, scroll to error and announce result — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:199",
-      "to": null
+      "to": "frame:shell#save-error"
     },
     "SHL-016": {
       "kind": "button",
       "text": "“Cancel” discards drafts and closes immediately without confirmation; cannot undo already-applied changes — saves: action; kept: browser; src/components/SettingsDialog.tsx:445",
-      "to": null
+      "to": "frame:shell#footer"
     },
     "SHL-017": {
       "kind": "button",
       "text": "“Close” when no footer edits; held queue edits can still stop close — saves: action; kept: browser; src/components/SettingsDialog.tsx:445",
-      "to": null
+      "to": "frame:shell#close"
     },
     "SHL-018": {
       "kind": "keyboard",
       "text": "Escape or clicking scrim requests close; close immediately if clean, otherwise stay on dirty tab or select first with edits — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:172",
-      "to": null
+      "to": "frame:shell#close"
     },
     "SHL-019": {
       "kind": "confirm",
       "text": "“Your {forms} changes aren't saved.” “Save them, or discard them and close.” Queue-only: “Save them on their tab, or discard them and close.” — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:414",
-      "to": null
+      "to": "frame:shell#close"
     },
     "SHL-020": {
       "kind": "button",
       "text": "“Keep Editing” drops close request, retains edits — saves: action; kept: browser; src/components/SettingsDialog.tsx:419",
-      "to": null
+      "to": "frame:shell#close"
     },
     "SHL-021": {
       "kind": "button",
       "text": "“Discard and Close” forgets staged changes including held queue changes — saves: action; kept: browser; src/components/SettingsDialog.tsx:422",
-      "to": null
+      "to": "frame:shell#close"
     },
     "SHL-022": {
       "kind": "state",
       "text": "Every field keeps focus, its element and all typed characters, including during background refresh — saves: n/a; kept: browser; server/settings-browser.integration.test.ts:339",
-      "to": null
+      "to": "frame:shell#form"
     },
     "SHL-023": {
       "kind": "state",
       "text": "First load clean; valid edit marks changed; success reopens clean at saved values — saves: n/a; kept: browser; src/lib/settings-forms-roundtrip.test.ts:488",
-      "to": null
+      "to": "frame:shell#form"
     },
     "SHL-024": {
       "kind": "state",
       "text": "Number fields preserve raw invalid text including blank, letters and partial “1.”; one red sentence in the same words as server; correct value or group reset clears it. General’s Recent count repairs on blur instead — saves: n/a; kept: browser; src/lib/settings-forms-roundtrip.test.ts:605",
-      "to": null
+      "to": "frame:shell#field-problems"
     },
     "SHL-025": {
       "kind": "state",
       "text": "Reset one group over an invalid edit returns that group alone to savable defaults; no write until Save Changes — saves: footer; kept: browser; src/lib/settings-forms-roundtrip.test.ts:529",
-      "to": null
+      "to": "frame:shell#form"
     },
     "SHL-026": {
       "kind": "state",
       "text": "Rereading after failed save keeps user edits and updates untouched values; closing prevents late response from restoring draft — saves: n/a; kept: browser; src/lib/settings-save-all.test.ts:180",
-      "to": null
+      "to": "frame:shell#save-error"
     },
     "WAY-001": {
       "kind": "way-in",
       "text": "App Settings gear opens General over the current screen — saves: n/a; kept: browser; src/App.tsx:1634",
-      "to": null
+      "to": "way:gear"
     },
     "WAY-002": {
       "kind": "way-in",
       "text": "Settings and Go to Settings keyboard actions open General — saves: n/a; kept: browser; src/commands/app-keys.ts:161",
-      "to": null
+      "to": "way:keys.settings"
     },
     "WAY-003": {
       "kind": "way-in",
       "text": "Assignable action per tab, no need to pass through General — saves: n/a; kept: browser; src/commands/app-keys.ts:171",
-      "to": null
+      "to": "way:keys.tabs"
     },
     "WAY-004": {
       "kind": "way-in",
       "text": "Palette Settings closes palette and opens General — saves: n/a; kept: browser; src/components/CommandPalette.tsx:216",
-      "to": null
+      "to": "way:palette.settings"
     },
     "WAY-005": {
       "kind": "way-in",
       "text": "Every tab’s palette entry opens it directly — saves: n/a; kept: browser; src/components/CommandPalette.tsx:217",
-      "to": null
+      "to": "way:palette.tabs"
     },
     "WAY-006": {
       "kind": "way-in",
       "text": "Palette key editing opens requested action, falls back to Keyboard — saves: n/a; kept: browser; src/components/CommandPalette.tsx:399",
-      "to": null
+      "to": "way:palette.change-key"
     },
     "WAY-007": {
       "kind": "way-in",
       "text": "#/settings/{tab} from Needs you, links or notifications opens over previous screen and restores that address, not an address bar for tab switches — saves: n/a; kept: browser; src/App.tsx:143",
-      "to": null
+      "to": "way:address.tab"
     },
     "WAY-008": {
       "kind": "way-in",
       "text": "Old subagents tab routes to Profiles; invalid tab does not name a screen — saves: n/a; kept: browser; src/lib/settings-nav.ts:134",
-      "to": null
+      "to": "way:address.subagents"
     },
     "WAY-009": {
       "kind": "way-in",
       "text": "#/settings/merge-queue/{project} opens that project’s queue settings — saves: n/a; kept: browser; src/lib/settings-nav.ts:145",
-      "to": null
+      "to": "way:address.merge-queue-project"
     },
     "WAY-010": {
       "kind": "way-in",
       "text": "#/settings/accounts/{provider} selects known provider, ignores unknown provider — saves: n/a; kept: browser; src/lib/settings-nav.ts:150",
-      "to": null
+      "to": "way:address.accounts-provider"
     },
     "WAY-011": {
       "kind": "way-in",
       "text": "Overseer navigation opens requested Settings tab and optional Spec row — saves: n/a; kept: browser; src/lib/overseer.ts:242",
-      "to": null
+      "to": "way:overseer.navigate"
     },
     "WAY-012": {
       "kind": "way-in",
       "text": "Organizations’ owner card assistant link when no default model — saves: n/a; kept: browser; src/components/OwnerCardAssistant.tsx:113",
-      "to": null
+      "to": "way:owner-card.assistant"
     },
     "WAY-013": {
       "kind": "way-in",
       "text": "Provider Keys links to Mesh and Models — saves: n/a; kept: browser; src/components/ProviderKeys.tsx:437",
-      "to": null
+      "to": "way:provider-keys"
     },
     "WAY-014": {
       "kind": "way-in",
       "text": "Project queue summary carries project selection — saves: n/a; kept: browser; src/components/settings/MergeQueueSummary.tsx:18",
-      "to": null
+      "to": "way:merge-queue-summary"
     },
     "WAY-015": {
       "kind": "way-in",
       "text": "Account connection card opens matching Accounts section — saves: n/a; kept: browser; src/components/ConnectAccountCard.tsx:25",
-      "to": null
+      "to": "way:connect-account"
     },
     "WAY-016": {
       "kind": "way-in",
       "text": "Blocked chat send goes to required account — saves: n/a; kept: browser; src/components/ChatView.tsx:2085",
-      "to": null
+      "to": "way:blocked-send"
     },
     "WAY-017": {
       "kind": "way-in",
       "text": "Sharing setup and Off links to Public links — saves: n/a; kept: browser; src/components/OpensAt.tsx:163",
-      "to": null
+      "to": "way:opens-at"
     },
     "WAY-018": {
       "kind": "way-in",
       "text": "Broken links banner opens Public links — saves: n/a; kept: browser; src/components/LinksBanner.tsx:47",
-      "to": null
+      "to": "way:links-banner"
     },
     "WAY-019": {
       "kind": "way-in",
       "text": "Overseer card opens Overseer — saves: n/a; kept: browser; src/components/OverseerCards.tsx:872",
-      "to": null
+      "to": "way:overseer-card"
     },
     "WAY-020": {
       "kind": "way-in",
       "text": "MCP note opens computer’s MCP Servers at named row — saves: n/a; kept: browser; src/lib/mcp-link.ts:18",
-      "to": null
+      "to": "way:mcp-link"
     },
     "WAY-021": {
       "kind": "way-in",
       "text": "Fireworks model list and key problems open Fireworks account — saves: n/a; kept: browser; src/components/FireworksModels.tsx:33",
-      "to": null
+      "to": "way:fireworks"
     },
     "WAY-022": {
       "kind": "way-in",
       "text": "Composer memory status opens Memory — saves: n/a; kept: browser; src/components/Composer.tsx:1058",
-      "to": null
+      "to": "way:composer.memory"
     },
     "WAY-023": {
       "kind": "way-in",
       "text": "Composer Overseer limits and Overseer About change link open Overseer Limits — saves: n/a; kept: browser; src/components/Composer.tsx:1109",
-      "to": null
+      "to": "way:overseer-limits"
     },
     "WAY-024": {
       "kind": "way-in",
       "text": "Profile picker opens Profiles with session path and current chat pick — saves: n/a; kept: browser; src/components/ProfilePicker.tsx:205",
-      "to": null
+      "to": "way:profile-picker"
     },
     "WAY-025": {
       "kind": "way-in",
       "text": "Session profile chip opens Profiles — saves: n/a; kept: browser; src/components/ProfileChip.tsx:93",
-      "to": null
+      "to": "way:profile-chip"
     },
     "WAY-026": {
       "kind": "way-in",
       "text": "Mode menu gears open selected profile or Models part, including Spec writer, without switching modes; chat identity only on local host — saves: n/a; kept: browser; src/components/ModeMenu.tsx:610",
-      "to": null
+      "to": "way:mode-menu"
     },
     "WAY-027": {
       "kind": "way-in",
       "text": "Subagent limit row opens Profiles’ Models part with local chat context when available — saves: n/a; kept: browser; src/components/SubagentLimitRow.tsx:118",
-      "to": null
+      "to": "way:subagent-limit"
     },
     "WAY-028": {
       "kind": "way-in",
       "text": "Usage page opens Accounts on Claude — saves: n/a; kept: browser; src/components/UsageView.tsx:263",
-      "to": null
+      "to": "way:usage"
     },
     "WAY-029": {
       "kind": "way-in",
       "text": "Composer login menu opens Claude Accounts — saves: n/a; kept: browser; src/components/ComposerMenu.tsx:231",
-      "to": null
+      "to": "way:composer-menu"
     },
     "WAY-030": {
       "kind": "way-in",
       "text": "Mesh login status opens Claude Accounts — saves: n/a; kept: browser; src/components/MeshView.tsx:67",
-      "to": null
+      "to": "way:mesh.login"
     },
     "WAY-031": {
       "kind": "way-in",
       "text": "Mesh page and host details open Mesh — saves: n/a; kept: browser; src/components/MeshView.tsx:1104",
-      "to": null
+      "to": "way:mesh.page"
     },
     "WAY-032": {
       "kind": "way-in",
       "text": "Extensions’ update action opens General at Server — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:306",
-      "to": null
+      "to": "way:settings.update"
     },
     "WAY-033": {
       "kind": "way-in",
       "text": "Extension page empty action opens Extensions — saves: n/a; kept: browser; src/components/ExtensionView.tsx:297",
-      "to": null
+      "to": "way:extension-page"
     },
     "WAY-034": {
       "kind": "way-in",
       "text": "Send on WhatsApp opens Outreach — saves: n/a; kept: browser; src/components/SendOnWhatsApp.tsx:150",
-      "to": null
+      "to": "way:send-on-whatsapp"
     },
     "WAY-035": {
       "kind": "way-in",
       "text": "Hand-off strip opens Public links — saves: n/a; kept: browser; src/components/BatonStrip.tsx:463",
-      "to": null
+      "to": "way:baton-strip"
     },
     "WAY-036": {
       "kind": "way-in",
       "text": "Share sheet opens Public links — saves: n/a; kept: browser; src/components/ShareSheet.tsx:272",
-      "to": null
+      "to": "way:share-sheet"
     },
     "WAY-037": {
       "kind": "way-in",
       "text": "Share page opens Public links — saves: n/a; kept: browser; src/components/SharePage.tsx:291",
-      "to": null
+      "to": "way:share-page"
     },
     "WAY-038": {
       "kind": "way-in",
       "text": "Key editor opens Keyboard focused on requested action — saves: n/a; kept: browser; src/lib/keyboard-sets.ts:364",
-      "to": null
+      "to": "way:key-editor"
     },
     "GEN-001": {
       "kind": "way-in",

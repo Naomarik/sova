@@ -75,5 +75,16 @@ export const MOVE_CHATS: ActionBinding = {
     resume: { pending: "Resume Move goes on with a move the server's stop interrupted (the journal of files already checked): this world never stops its server partway" },
     cancel: { pending: "Cancel Move stops a move while it stops chats or copies (before its switch): a move here copies a few small files and switches before a press could land" },
   },
-  confirm: { pending: "its question is the section's own (src/components/ChatsFolderSetting.tsx, \"Move your chats to this folder?\"), not a step of src/lib: the confirms batch" },
+  // The screen's step: Change… opens the dialog titled src/lib/chats-folder.ts's question, where the folder is chosen,
+  // above Move Chats and Cancel; only Move Chats sends the press. Accepted, it moves to the folder the last arrange made
+  // (CHATS_FOLDER_PROOF runs the whole button with its place, to the switch); with none made, to a fresh one, which a
+  // world whose chats folder is pinned (SOVA_CHAT_HOMES) refuses: the press was sent all the same.
+  confirm: {
+    seam: "src/lib/chats-folder.ts MOVE_CHATS_QUESTION (src/components/ChatsFolderSetting.tsx, the dialog's title) → POST /api/chats-folder/move on Move Chats",
+    step: async (answer, env) => {
+      const { MOVE_CHATS_QUESTION } = await import("../../../src/lib/chats-folder");
+      if (answer) await moveTo(env, target || join(scratchRoot("settings-proof-chats-"), `moved-${++made}`));
+      return { asked: MOVE_CHATS_QUESTION, sent: answer };
+    },
+  },
 };

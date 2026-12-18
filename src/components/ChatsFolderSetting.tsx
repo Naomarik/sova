@@ -2,7 +2,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { ChatsFolderPreview } from "../../shared/chats-folder";
 import { cancelChatsFolderMove, moveChatsFolder, previewChatsFolder } from "../lib/api";
-import { chatsFolderInfo, folderUnknown, folderWarning, liveSyncWarning, moveFraction, moveProgressLine, moveRunning, previewLine, refreshChatsFolder } from "../lib/chats-folder";
+import { chatsFolderInfo, folderUnknown, folderWarning, liveSyncWarning, MOVE_CHATS_QUESTION, moveFraction, moveProgressLine, moveRunning, previewLine, refreshChatsFolder } from "../lib/chats-folder";
 import { relativeTime, tildePath } from "../lib/format";
 import { home } from "../lib/ui-state";
 import { FolderPicker } from "./FolderPicker";
@@ -190,7 +190,7 @@ function ChatsFolderDialog(props: { start: string; onClose: () => void }) {
       >
         <div class="modal-head">
           <h2 class="modal-title" id="chats-folder-title">
-            Move your chats to this folder?
+            {MOVE_CHATS_QUESTION}
           </h2>
         </div>
         <div class="modal-body stack">

@@ -17,7 +17,7 @@ writeFileSync(join(scratchAgentDir, "sova", "chat-homes.json"), JSON.stringify({
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 
 const { SETTINGS } = await import("../../shared/settings");
-const { proveOneEffect } = await import("./engine.test.helper");
+const { proveAction, proveOneEffect } = await import("./engine.test.helper");
 const { MOVE_CHATS, MOVE_PLACE } = await import("./bindings/chats-folder.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const env = await proofEnv(scratchAgentDir);
@@ -25,5 +25,10 @@ after(() => dropScratchAgentDir());
 
 test("Move Chats moves the chats to the folder chosen, and new chats are written there once it switches; a folder that isn't a full path, or none, is refused", async () => {
   const fails = await proveOneEffect(SETTINGS["general.move-chats"], "new-chats", "server/chat-homes/move-routes.ts", MOVE_CHATS, MOVE_PLACE, env);
+  assert.deepEqual(fails, []);
+});
+
+test("Move Chats asks first, in the dialog's words: declined, the chats stay where they are; accepted, they move", async () => {
+  const fails = await proveAction(SETTINGS["general.move-chats"], { ...MOVE_CHATS, places: { "new-chats": MOVE_PLACE } }, env);
   assert.deepEqual(fails, []);
 });

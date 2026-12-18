@@ -20,6 +20,7 @@ import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
+import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
@@ -40,6 +41,7 @@ export const SERVER_BINDINGS: Table = {
   ...THEMES_BINDINGS,
   ...KEYBOARD_BINDINGS,
   ...MERGE_QUEUE_BINDINGS,
+  ...VOICE_BINDINGS,
   ...MERGE_QUEUE_ACTIONS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
@@ -168,7 +170,6 @@ export const SERVER_BINDINGS: Table = {
   "keyboard.delete-set": pending("a button: effect, refusal and confirmation"),
   "keyboard.reset-all": pending("a button: effect, refusal and confirmation"),
   "keyboard.dismiss-moved": pending("a button: its effect and refusal"),
-  "voice.model": pending("Voice: the host's dictation, its model and each device's settings: next"),
   "voice.device-settings": pending("Voice: the host's dictation, its model and each device's settings: next"),
   "voice.setup": pending("a button: its effect and refusal"),
   "voice.cancel-setup": pending("a button: its effect and refusal"),

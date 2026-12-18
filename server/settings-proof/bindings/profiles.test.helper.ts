@@ -143,13 +143,13 @@ async function queueChats(env: ProofEnv): Promise<{ path: string; review: unknow
 const queueOutcome = async (q: { path: string; review: unknown }) => (({ model, thinking }) => ({ thread: { model, thinking }, review: q.review }))(await chatState(q.path));
 
 /**
- * A gathering session with no model of its own, as Start Hand-off makes one (organizations' newSession): whether a
+ * A gathering session with no model of its own, as Start Hand-off makes one (organizations' gatheringSession): whether a
  * writing link may send photos now, before it opens (server/baton-images.ts photosFor, photos on: the model it would
  * run on sees images), then the model and effort it opens on (server/baton-loadout.ts, the baton host's start).
  */
 async function gathering(env: ProofEnv): Promise<{ photos: boolean; path: string }> {
-  const [{ newSession }, { photosFor }, { readBatonSettings }, { sessionPathOf }] = await Promise.all([import("./organizations.test.helper"), import("../../baton-images"), import("../../baton-settings"), import("../../baton")]);
-  const hit = await newSession(env);
+  const [{ gatheringSession }, { photosFor }, { readBatonSettings }, { sessionPathOf }] = await Promise.all([import("./organizations.test.helper"), import("../../baton-images"), import("../../baton-settings"), import("../../baton")]);
+  const hit = await gatheringSession(env);
   const photos = (await photosFor(hit.row, hit.dir, { ...readBatonSettings().photos, enabled: true })) !== null;
   return { photos, path: sessionPathOf(hit.dir, hit.row) };
 }

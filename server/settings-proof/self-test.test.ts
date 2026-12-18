@@ -23,7 +23,7 @@ process.env.PATH = pathWithoutClaude();
 mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
 await import("../testing/in-process-chats");
 const { SETTINGS, setting } = await import("../../shared/settings");
-const { partsFailures, proveAction, proveSetting } = await import("./engine.test.helper");
+const { edgesOf, partsFailures, proveAction, proveSetting } = await import("./engine.test.helper");
 type Binding = import("./engine.test.helper").SettingBinding;
 type MutantKind = import("./engine.test.helper").MutantKind;
 const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
@@ -281,6 +281,16 @@ test("a button on a setting's part is proven by the save's route or a value the 
   const wrongRoute = await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const } }), env);
   assert.match(wrongRoute.join("\n"), /photos#save: proven as its save, and saving .* sent GET \/api\/baton\/settings, PUT \/api\/baton\/settings, not PUT \/api\/elsewhere/);
   assert.match((await proveSetting(d, bound({ reset: { by: "value", value: "never", note: "" } }), env)).join("\n"), /photos#reset: proven by "never", a value its binding never tries/);
+  // A value another part saves (Clear Override's, through its own route) isn't held to the save's route; every other value is.
+  const cleared = (await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const }, reset: { by: "value", value: d.default, note: "" } }), env)).join("\n");
+  assert.match(cleared, new RegExp(`photos#save: proven as its save, and saving ${JSON.stringify(!d.default)} sent`));
+  assert.doesNotMatch(cleared, new RegExp(`saving ${JSON.stringify(d.default)} sent`));
+});
+
+test("a switch is tried on and off: a default that is neither (absent: it follows something else) is the missing step's, never saved", () => {
+  const d = S["organizations.photos"];
+  assert.deepEqual(edgesOf(d), [!d.default, d.default]);
+  assert.deepEqual(edgesOf({ ...d, default: null } as never), [true, false]);
 });
 
 test("a button that is a step of an action is proven by its press's route, a refusal, its confirmation or an effect of its own; missing, stray, or one that proves nothing, is red", async () => {

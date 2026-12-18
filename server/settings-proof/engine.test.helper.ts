@@ -90,7 +90,8 @@ export interface SettingBinding<T = any> {
 /**
  * How a button on a setting's part is proven by its setting's binding:
  * - `save`: the button sends the setting's own save: every save the proof makes sends `route` ("PUT /api/…", its path
- *   without the query), checked as it runs, so every value proven went through the button's route.
+ *   without the query), checked as it runs, so every value proven went through the button's route; but for a value a
+ *   `value` part of the binding saves (Clear Override's, through its own route).
  * - `value`: the button saves one value the binding tries (Clear Override: the value meaning "inherited"), so the
  *   places' outcome for `value` is the button's, proven with the rest.
  */
@@ -238,7 +239,9 @@ export function partsFailures(id: string, b: SettingBinding | ActionBinding, act
 
 /** The values a declaration's kind and rule call for. */
 export function edgesOf(decl: Setting<any>): unknown[] {
-  if (decl.kind === "switch") return [!decl.default, decl.default];
+  // A switch whose default isn't on or off ("absent: follows something else") is saved on or off; its default is the
+  // "missing" step's.
+  if (decl.kind === "switch") return typeof decl.default === "boolean" ? [!decl.default, decl.default] : [true, false];
   if (decl.kind === "choice") return [...(decl.choices ?? [])];
   if (decl.kind === "number") {
     const r = decl.rule as Rule | undefined;
@@ -406,7 +409,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     const before = snapshotFile(env.files, decl.store);
     const sent: string[] = [];
     const res = await binding.save(v, { ...env, request: (path, init) => (sent.push(`${(init?.method ?? "GET").toUpperCase()} ${path.split("?")[0]}`), env.request(path, init)) });
-    for (const [part, p] of partsOf(binding)) if (!isPendingEntry(p) && p.by === "save" && !sent.includes(p.route)) fails.push(`${id}#${part}: proven as its save, and saving ${show(v)} sent ${sent.length ? sent.join(", ") : "nothing"}, not ${p.route}`);
+    // A value another part saves (Clear Override's) goes through that button's own route, not the save's.
+    const anotherButtons = partsOf(binding).some(([, p]) => !isPendingEntry(p) && p.by === "value" && isDeepStrictEqual(p.value, v));
+    for (const [part, p] of partsOf(binding)) if (!isPendingEntry(p) && p.by === "save" && !anotherButtons && !sent.includes(p.route)) fails.push(`${id}#${part}: proven as its save, and saving ${show(v)} sent ${sent.length ? sent.join(", ") : "nothing"}, not ${p.route}`);
     if (!res.ok) {
       fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
       continue;

@@ -131,12 +131,15 @@ const INSTALLED = {
       },
       "open-chats": { pending: "an earlier card of an extension that's off says it's no longer installed (server/transcript-cards-routes.ts)" },
       overseer: { pending: "the extension commands the Overseer may call (server/overseer-ext-tools.ts)" },
-      mesh: {
+      mesh: [{
         seam: "server/sync/extensions.ts ExtensionSync's published list (GET /api/peer/sync/extensions, a linked computer, b, asking through the peer listener's gate): whether it names this extension",
         observe: async (env) => (await fromBPeer<{ entries: { id: string }[] }>(env, "GET", "/api/peer/sync/extensions")).entries.some((e) => e.id === ID),
         expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
         opened: { none: "a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save" },
-      },
+      }, {
+        pending: "a link trust holds only while the extension is on as approved: its proposal to add or widen a link (server/extension-link-trust.ts), which a link proposal from the extension's own page or program makes, with extensions.link-trust's own proof",
+        by: "server/extension-link-trust.ts",
+      }],
     },
     // b listed in peers.json, as the Mesh page lists a peer: this host answers b's asks. The mesh world, built once, puts an
     // extension of its own on this host's list: the list is put back as it was.

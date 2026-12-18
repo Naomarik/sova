@@ -118,6 +118,7 @@
     "accounts.openai-sign-out × open-chats",
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
     "accounts.return-login × mesh × server/claude-pool/agent.ts",
-    "accounts.test-key × models"
+    "accounts.test-key × models",
+    "extensions.installed × mesh × server/extension-link-trust.ts"
   ]
 }

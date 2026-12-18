@@ -756,182 +756,182 @@
     "MOD-001": {
       "kind": "fact",
       "text": "Intro: \"What may be used, here and in the terminal, and what subagents may be given. A model that is off is refused everywhere — a session already on it asks you to switch before its next message.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:809",
-      "to": null
+      "to": "frame:models#intro"
     },
     "MOD-002": {
       "kind": "state",
       "text": "Two forms share this screen: the footer names them \"Models\" (the switches) and \"Request limits\" (the At once boxes), each saved by its own write — saves: footer; kept: computer; src/lib/model-policy-draft.ts:12, src/lib/provider-limits-draft.ts:12",
-      "to": null
+      "to": "frame:models#form"
     },
     "MOD-003": {
       "kind": "warning",
       "text": "Policy can't be read: error banner \"Couldn't read the model policy\", \"The list below may not match the server. Nothing was changed.\", button Retry; the whole list is replaced by the banner — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:813",
-      "to": null
+      "to": "frame:models#load-error"
     },
     "MOD-004": {
       "kind": "control",
       "text": "Search box, label \"Search models and providers\", placeholder \"Search models\"; every word must match the provider's name or a model's id or name; a search opens every group it finds — saves: n/a; kept: not kept; src/components/SettingsDialog.tsx:829",
-      "to": null
+      "to": "frame:models#search"
     },
     "MOD-005": {
       "kind": "state",
       "text": "Loading: three grey skeleton rows until the policy and the model list are both in — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:831",
-      "to": null
+      "to": "frame:models#loading"
     },
     "MOD-006": {
       "kind": "fact",
       "text": "Column heads: \"Model\", \"Enabled\", \"Subagents\", \"At once\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:845",
-      "to": null
+      "to": "models.list#columns"
     },
     "MOD-007": {
       "kind": "empty",
       "text": "Search finds nothing: \"0 models match “<query>”.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:854",
-      "to": null
+      "to": "frame:models#empty"
     },
     "MOD-008": {
       "kind": "fact",
       "text": "Foot line with no search: \"<n> models with credentials on this machine.\" (singular \"model\"); with a search: \"<found> of <searched> models match.\" (Fireworks models without switches count) — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:990",
-      "to": null
+      "to": "models.list#count"
     },
     "MOD-009": {
       "kind": "warning",
       "text": "Save of the switches failed: \"Couldn't save the model policy.\" + reason + \"Your saved policy is unchanged.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:998",
-      "to": null
+      "to": "frame:models#save-error"
     },
     "MOD-010": {
       "kind": "warning",
       "text": "Save of the limits failed: \"Couldn't save the request limits.\" + reason + \"Your saved limits are unchanged.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:1001",
-      "to": null
+      "to": "models.request-limits#save-error"
     },
     "MOD-011": {
       "kind": "warning",
       "text": "Limits file can't be read: \"Couldn't read the request limits.\" + reason + \"The defaults apply, and Save won't overwrite the file until it's fixed or removed.\", button Retry; every At once box is disabled meanwhile — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:1004, :694",
-      "to": null
+      "to": "models.request-limits#unreadable"
     },
     "MOD-012": {
       "kind": "warning",
       "text": "Limits couldn't load: \"Couldn't load the request limits.\" \"The At once fields are off until they load. Nothing was changed.\", button Retry — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:1018",
-      "to": null
+      "to": "models.request-limits#load-error"
     },
     "MOD-013": {
       "kind": "state",
       "text": "Providers listed: every provider that has models here, name-sorted as the model picker lists them, plus \"Claude Code\" as a provider of its own with the note \"Claude Code workers\" and no model rows, plus any provider the policy or the limits file names with no models here, plus Fireworks while a key of its is in use — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:753-758",
-      "to": null
+      "to": "models.list#providers"
     },
     "MOD-014": {
       "kind": "button",
       "text": "Twisty with the provider's name: opens and closes its model rows; groups start closed; not drawn as a button when the provider has no rows — saves: n/a; kept: not kept; src/components/SettingsDialog.tsx:862-884",
-      "to": null
+      "to": "models.list#twisty"
     },
     "MOD-015": {
       "kind": "fact",
       "text": "Count beside the name: \"<n> of <m> on\", or \"Off · <m> models\" when the provider is off, or the provider's note, or \"No models to offer\" (Fireworks with a key and no models); followed by \" · lowered to <n> until <time>\" while a rate limit has lowered its limit — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:793-805, :702",
-      "to": null
+      "to": "models.list#provider-count"
     },
     "MOD-016": {
       "kind": "control",
       "text": "Switch \"Enable <provider>\" (default on) — saves: footer; kept: computer, ~a/model-policy.json, synced to linked computers when sync is on; takes effect at the next turn or spawn; src/components/SettingsDialog.tsx:885, shared/sova-settings-reference.ts:69",
-      "to": null
+      "to": "models.providers-off"
     },
     "MOD-017": {
       "kind": "control",
       "text": "Switch \"Allow subagents to use <provider>\" (default on); disabled while the provider is off, with the tooltip \"<provider> is off, so subagents can't use it either\" — saves: footer; kept: same file; src/components/SettingsDialog.tsx:893",
-      "to": null
+      "to": "models.subagent-providers-off"
     },
     "MOD-018": {
       "kind": "control",
       "text": "Number box \"Requests at once for <provider>\" (rule label \"<provider>'s At once\"): whole number 1 to 999, blank allowed and means no limit, placeholder \"No limit\"; tooltip \"How many <provider> requests may run at once on this device (1–999); empty for no limit\", or the lowered note; disabled while limits load, save or can't be read — saves: footer; kept: computer, ~a/provider-limits.json, synced when sync is on; takes effect at the next request; src/components/SettingsDialog.tsx:902, shared/provider-limits.ts (LIMIT_RULE), shared/sova-settings-reference.ts:70",
-      "to": null
+      "to": "models.request-limits"
     },
     "MOD-019": {
       "kind": "state",
       "text": "All switches are disabled while the policy loads or saves — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:684",
-      "to": null
+      "to": "frame:models#loading"
     },
     "MOD-020": {
       "kind": "fact",
       "text": "Check line: \"Checking…\", \"Not checked yet\", \"Checked <ago> · <n new, m retired | no changes>\" (plus \" · the API key was refused\" or \" · the API key couldn't be checked\"), or \"Last check failed <ago>: <reason>.\" (plus the key sentence and \" Retrying at <time>.\"); after a failed press: \"Couldn't check: <reason>\" — saves: n/a; kept: server; src/lib/model-check.ts:30, src/components/SettingsDialog.tsx:915",
-      "to": null
+      "to": "models.ollama-check"
     },
     "MOD-021": {
       "kind": "button",
       "text": "\"Check Now\": checks the provider's model list now, then reloads the model list everywhere; disabled while checking or when checks are off, with the tooltip \"Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)\" — saves: action; kept: server; src/components/SettingsDialog.tsx:919",
-      "to": null
+      "to": "models.check-ollama"
     },
     "MOD-022": {
       "kind": "fact",
       "text": "Chip \"New\" on a model added by a check in the last week, tooltip \"Added from Ollama Cloud's list in the last week\" — saves: n/a; kept: server; src/components/SettingsDialog.tsx:944, src/lib/model-check.ts:48",
-      "to": null
+      "to": "models.ollama-check#new"
     },
     "MOD-023": {
       "kind": "fact",
       "text": "Check line, one of: \"Not checked yet.\", \"No key yet.\", \"A command key isn't checked, so no Fireworks models are offered with it.\", \"Not checked yet. Checking which models this key can use…\", \"Checking…\", \"Not checked yet. Model checks are off on this server, so no Fireworks models are offered.\", \"Model checks are off on this server. Last checked <ago> · <counts>\", \"Not checked yet. The check failed <ago>: <reason>. No Fireworks models are offered until one succeeds.\", \"Last check failed <ago>: <reason>. Still using the list from <ago>.\", \"Not checked yet. No Fireworks models are offered until the first check.\", \"Checked <ago> · <n available, n not available with this key, n couldn't be checked>\" or \"· This key can use no models\"; \"Couldn't load Fireworks' last check: <reason>\"; \"Couldn't check: <reason>\" — saves: n/a; kept: server; src/lib/fireworks-check.ts (fireworksLine), src/components/FireworksModels.tsx:12",
-      "to": null
+      "to": "models.fireworks-check"
     },
     "MOD-024": {
       "kind": "button",
       "text": "Link \"Add a key in Accounts\" when there is no key: opens Accounts on the Fireworks tab — saves: action; kept: n/a; src/components/FireworksModels.tsx:33",
-      "to": null
+      "to": "models.check-fireworks#add-key"
     },
     "MOD-025": {
       "kind": "button",
       "text": "\"Check Now\": tooltip \"Check which Fireworks models this key can use now\"; disabled with a reason: \"Fireworks' last check hasn't loaded\", \"A command key isn't checked\", \"Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)\", \"Add a Fireworks key in Settings → Accounts first\" — saves: action; kept: server; src/components/FireworksModels.tsx:39, src/lib/fireworks-check.ts (checkNowBlocked)",
-      "to": null
+      "to": "models.check-fireworks"
     },
     "MOD-026": {
       "kind": "button",
       "text": "\"Try Again\" replaces Check Now when the last check couldn't be loaded — saves: action; kept: n/a; src/components/FireworksModels.tsx:43",
-      "to": null
+      "to": "models.check-fireworks#try-again"
     },
     "MOD-027": {
       "kind": "fact",
       "text": "Under the model rows, list \"Not available with this key\": each refused model with Fireworks' reason, or \"Fireworks gave no reason.\" — saves: n/a; kept: server; src/components/FireworksModels.tsx:79, src/lib/fireworks-check.ts:77",
-      "to": null
+      "to": "models.fireworks-check#refused"
     },
     "MOD-028": {
       "kind": "fact",
       "text": "List \"Couldn't be checked\": each model with no answer, \"<reason>. Not offered until Fireworks answers.\" — saves: n/a; kept: server; src/components/FireworksModels.tsx:80",
-      "to": null
+      "to": "models.fireworks-check#unchecked"
     },
     "MOD-029": {
       "kind": "fact",
       "text": "On a model row kept from an earlier check: \"Couldn't be checked last time, so it stays as it was.\" — saves: n/a; kept: server; src/lib/fireworks-check.ts:74",
-      "to": null
+      "to": "models.fireworks-check#kept"
     },
     "MOD-030": {
       "kind": "fact",
       "text": "Chip \"New\" on a Fireworks model, tooltip \"This key could first use it in the last week\" — saves: n/a; kept: server; src/components/SettingsDialog.tsx:946",
-      "to": null
+      "to": "models.fireworks-check#new"
     },
     "MOD-031": {
       "kind": "fact",
       "text": "The model's id (a Fireworks model by its name), full reference in the tooltip — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:941",
-      "to": null
+      "to": "models.list#model-id"
     },
     "MOD-032": {
       "kind": "control",
       "text": "Switch \"Enable <model>\" (default on); disabled while its provider is off, tooltip \"<provider> is off, so this model is too\" — saves: footer; kept: ~a/model-policy.json; src/components/SettingsDialog.tsx:949",
-      "to": null
+      "to": "models.models-off"
     },
     "MOD-033": {
       "kind": "control",
       "text": "Switch \"Allow subagents to use <model>\" (default on); shown on only when both the model's and the provider's subagent switches are on; disabled while the model is off (\"This model is off, so subagents can't use it either\") or the provider is off for subagents (\"<provider> is off for subagents, so this model is too\") — saves: footer; kept: ~a/model-policy.json; src/components/SettingsDialog.tsx:958",
-      "to": null
+      "to": "models.subagent-models-off"
     },
     "MOD-034": {
       "kind": "state",
       "text": "A model row has no At once box: the limit is the provider's — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:973",
-      "to": null
+      "to": "models.request-limits#per-provider"
     },
     "MOD-035": {
       "kind": "way-in",
       "text": "\"Open Models\" button and link in Accounts → Fireworks' findings; \"Open Models\"-style link in the key tabs — saves: n/a; kept: n/a; src/components/FireworksModels.tsx:98, :114, src/components/ProviderKeys.tsx:445",
-      "to": null
+      "to": "frame:models#way-in"
     },
     "MOD-036": {
       "kind": "state",
       "text": "Simultaneous provider switch and request limit changes persist together — saves: footer; kept: computer; server/settings-browser.integration.test.ts:152",
-      "to": null
+      "to": "frame:models#form"
     },
     "ACC-001": {
       "kind": "control",

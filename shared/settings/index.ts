@@ -9,6 +9,7 @@ import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
 import { MEMORY } from "./memory";
+import { MODELS } from "./models";
 import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
@@ -21,6 +22,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 
 /** Each screen's declarations, keyed by screen; a screen not yet declared is absent (shared/settings/undeclared.json counts them). */
 const BY_SCREEN = {
+  models: MODELS,
   alignment: ALIGNMENT,
   overseer: OVERSEER,
   notifications: NOTIFICATIONS,

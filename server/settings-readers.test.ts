@@ -40,6 +40,12 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
   "align-worker-card": [{ module: "pi-config/extensions/mode/align-worker-card", names: ["readAlignWorkerCard", "alignWorkerCardOn"] }],
   push: [{ module: "push-store", names: ["readPushSettings", "parsePushSettings", "inQuietHours"] }],
   "push-devices": [{ module: "push-store", names: ["readDevices", "removeDevice", "upsertDevice"] }],
+  "model-policy": [
+    { module: "model-policy", names: ["readModelPolicy"] },
+    { module: "pi-config/extensions/model-policy/policy", names: ["readPolicy"] },
+    { module: "pi-config/extensions/subagents/policy", names: ["readPolicy"] },
+  ],
+  "provider-limits": [{ module: "pi-config/extensions/provider-limits/gate", names: ["readProviderLimits", "limitsInEffect", "effectiveLimit"] }],
   memory: [
     {
       module: "memory/settings",
@@ -76,6 +82,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
     only: ["const read = readTeamBriefing(agentDir);", "alignWorkerCardOn(agentRoot())"],
   },
   "server/push-routes.ts": { why: "Settings → Notifications' own GET", only: ["settings: readPushSettings(),"] },
+  "server/provider-limits.ts": { why: "Settings → Models' At once GET and PUT", only: ["const stored = readProviderLimits(agentDir);"] },
   "server/testing/overseer-memory.ts": { why: "a test server's seam that turns the Overseer's memory off, writing the file as its switch does" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };

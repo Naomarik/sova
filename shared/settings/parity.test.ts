@@ -24,7 +24,7 @@ const left = JSON.parse(readFileSync(join(import.meta.dirname, "undeclared.json"
 const undeclared = new Set([...left.screens, ...left.frames]);
 
 /** What the screen's frame (Stage 2's page list) holds, never a setting: an item mapped there names one of these. */
-const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty"] as const;
+const FRAME_PARTS = ["heading", "intro", "form", "loading", "load-error", "save-error", "save-notes", "stored-in", "way-in", "field-problems", "empty", "search"] as const;
 /** The frame's own buttons (Try Again after a failed read, a way in): every other button is an action or part of a setting. */
 const FRAME_BUTTONS = ["load-error", "way-in"] as const;
 /** The dialog's own shell and the ways into it, not a screen: their items map to its frame. */
@@ -39,7 +39,8 @@ function targetProblem(item: Item, to: string): string | null {
     if (!m) return "a frame target is frame:<screen>#<part>";
     if (![...SCREENS, ...NOT_SCREENS].includes(m[1]!)) return `no screen ${m[1]}`;
     if (!(FRAME_PARTS as readonly string[]).includes(m[2]!)) return `the frame has no part ${m[2]} (${FRAME_PARTS.join(", ")})`;
-    if (item.kind === "control") return "a control is a setting, never the frame";
+    // A screen's search box filters what it shows and keeps nothing: the one control the frame holds.
+    if (item.kind === "control" && m[2] !== "search") return "a control is a setting, never the frame, unless it is the screen's search box";
     // A button that does something is an action with its own proof: only the frame's own buttons stay in it.
     if (item.kind === "button" && !NOT_SCREENS.includes(m[1]!) && !(FRAME_BUTTONS as readonly string[]).includes(m[2]!)) return `a button in the frame only as ${FRAME_BUTTONS.join(" or ")}`;
     return null;

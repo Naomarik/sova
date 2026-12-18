@@ -56,6 +56,13 @@
     "notifications.enable-device",
     "notifications.disable-device",
     "notifications.remove-device",
-    "notifications.send-test"
+    "notifications.send-test",
+    "models.providers-off",
+    "models.models-off",
+    "models.subagent-providers-off",
+    "models.subagent-models-off",
+    "models.request-limits",
+    "models.check-ollama",
+    "models.check-fireworks"
   ]
 }

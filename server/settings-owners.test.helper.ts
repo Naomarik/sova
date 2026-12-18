@@ -21,6 +21,9 @@ import { readSummarizerSettings } from "./topic-outline-settings";
 import { normalizeSessionTitleSettings } from "./session-titles-settings";
 import { sameChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { readWebSettings } from "./web-settings";
+import { readModelPolicy } from "./model-policy";
+import { agentRoot } from "./state-root";
+import { parseProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parsePushSettings } from "./push-store";
 import type { PushSettings } from "../shared/protocol";
 import { stateRoot } from "./state-root";
@@ -83,6 +86,17 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "team-briefing": { read: (doc) => strictOr(parseTeamBriefing, doc, { version: 1, on: false, mode: "all" }), base: { version: 1, on: false } },
   "align-worker-card": { read: (doc) => strictOr(parseAlignWorkerCard, doc, { version: 1, on: false }), base: { version: 1 } },
   push: { read: (doc) => parsePushSettings(doc, false), base: { version: 1 } },
+  // The policy file is read from its one place (fixed when the module loads, under the scratch agent dir); the old
+  // Subagent models file it falls back to is never there.
+  "model-policy": { read: (doc) => policyOf(doc), base: { version: 1, subagentDisabledModels: [] } },
+  // The gate's whole-file strict read: a file it refuses is the defaults (limitsInEffect).
+  "provider-limits": {
+    read: (doc) => {
+      const r = parseProviderLimits(doc);
+      return { version: 1, limits: r.ok ? r.value.limits : { zai: 5, "ollama-cloud": 10 } };
+    },
+    base: { version: 1, limits: {} },
+  },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -125,6 +139,22 @@ const fieldOf =
     return r && typeof r === "object" && "error" in (r as object) ? undefined : pick(r as T);
   };
 const push = (pick: (s: PushSettings) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "push", pick, ...more });
+/** The policy its owner reads from a document written in its place. */
+function policyOf(doc: unknown) {
+  const file = join(agentRoot(), "model-policy.json");
+  mkdirSync(agentRoot(), { recursive: true });
+  if (doc === undefined) rmSync(file, { force: true });
+  else writeFileSync(file, JSON.stringify(doc));
+  return readModelPolicy();
+}
+type Policy = ReturnType<typeof readModelPolicy>;
+const policy = (key: keyof Policy): Owner => ({
+  store: "model-policy",
+  pick: (s) => s[key],
+  samples: [["openai"], ["z", "a", "A", " b "], ["no/slash"], [1], Array.from({ length: 201 }, (_, i) => `p${i}`)],
+  // The whole document is read at once: its value of this list.
+  parse: (_raw, doc) => policyOf(doc)[key],
+});
 type Titles = ReturnType<typeof normalizeSessionTitleSettings>;
 const titles = (pick: (s: Titles) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "session-titles", pick, ...more });
 type Ovr = OverseerSettings;
@@ -245,6 +275,19 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "notifications.whatsapp-down": push((s) => s.kinds["whatsapp-down"]),
   "notifications.owner-outage": push((s) => s.kinds["owner-outage"]),
   "notifications.quiet-hours": push((s) => s.quietHours, { samples: [{ enabled: true, start: "23:00", end: "06:30" }, { enabled: true, start: "07:00", end: "07:00" }, { enabled: false, start: "9:00", end: "10:00" }, { enabled: "yes", start: "01:00", end: "02:00" }] }),
+  "models.providers-off": policy("disabledProviders"),
+  "models.models-off": { ...policy("disabledModels"), samples: [["openai/gpt"], ["z/b", "a/c", "A/C"], ["noslash"], [1]] },
+  "models.subagent-providers-off": policy("subagentDisabledProviders"),
+  "models.subagent-models-off": { ...policy("subagentDisabledModels"), samples: [["openai/gpt"], ["z/b", "a/c", "A/C"], ["noslash"], [1]] },
+  "models.request-limits": {
+    store: "provider-limits",
+    pick: (s) => s.limits,
+    samples: [{ openai: 3 }, { zai: 1, x: 999 }, { zai: 0 }, { "bad id!": 2 }, {}],
+    parse: (_raw, doc) => {
+      const r = parseProviderLimits(doc);
+      return r.ok ? r.value.limits : undefined;
+    },
+  },
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

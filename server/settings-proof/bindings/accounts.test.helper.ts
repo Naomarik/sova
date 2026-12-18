@@ -284,4 +284,31 @@ const CLAUDE_ORDER = {
   },
 } satisfies Record<string, SettingBinding>;
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY };
+/**
+ * Clear on a login's limit or sign-in mark (POST /api/claude/accounts/:id/clear): A and B as Add Login leaves them, both on,
+ * A first, and A marked limited for an hour in this host's standing file (claude-accounts-state.json), as a Claude process
+ * records a usage limit. The next chat's login is B while A is limited, A once the mark is cleared.
+ */
+const CLEAR_LOGIN: ActionBinding = {
+  press: (env) => env.request(`/api/claude/accounts/${LOGIN_A}/clear`, { method: "POST" }),
+  places: {
+    accounts: {
+      seam: "POST /api/claude/accounts/:id/clear → server/claude-accounts.ts clear → the standing file → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded: the login the next Claude process takes",
+      arrange: async (env) => {
+        // Held by this device by its id: with the mesh on (as the pool's proofs leave it), only a login held here is used.
+        const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+        const logins = [LOGIN_A, LOGIN_B].map((id) => ({ id, addedAt: ADDED_AT[id]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null }));
+        writeFileSync(join(env.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins, devices: {} }));
+        addedLogins(env, true);
+        const now = Date.now();
+        writeFileSync(join(env.agentDir, "claude-accounts-state.json"), JSON.stringify({ version: 1, logins: { [LOGIN_A]: { kind: "limit", at: now, until: now + 3_600_000 } } }));
+      },
+      observe: async () => (await chip())?.id,
+      before: LOGIN_B,
+      after: LOGIN_A,
+    },
+  },
+  refusals: [{ what: "clearing a login this device doesn't have", send: (env) => env.request("/api/claude/accounts/l-00000fff/clear", { method: "POST" }), error: "No such login on this device" }],
+};
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN };

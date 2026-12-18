@@ -62,7 +62,6 @@
     "general.check-now",
     "accounts.add-login",
     "accounts.sign-in-again",
-    "accounts.clear-login",
     "accounts.remove-login",
     "accounts.return-login",
     "accounts.take-back",

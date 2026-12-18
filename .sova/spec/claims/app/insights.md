@@ -1957,7 +1957,9 @@ chips and totals, its own Needs-you rule (below) and its paging.
   project's name, or "{org} · {project}"; then " · started by the overseer" for a coding session
   the overseer started, " · Project verbs playbook run" for one, or " · overseer" for the
   overseer's own chat; an organization's file no project claims, its organization's name alone;
-  a session in neither, "No project · {folder}" (the cwd, `~` for home).
+  a session in neither, "No project · {folder}" (the cwd, `~` for home). Under it, on a row whose
+  session carries a label an extension shows on rows, the labels line (§app.extensions/shown-labels),
+  any host's row; the title link's hover text then adds each label with its name and extension.
   Activity: while the session has written in the last 5 minutes (its row has a figure,
   §app.insights/session-token-rate), the live dot and `{n} tok/min`; otherwise "active {time}"
   (its last activity). Under it its age, "started today" or "{n}d old · {date}"; a Landed row

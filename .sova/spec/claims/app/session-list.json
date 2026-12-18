@@ -493,13 +493,28 @@
       "src/lib/profiles.ts",
       "src/lib/row-card-scope.ts",
       "public/icons/check-double.svg",
-      "src/components/ui.tsx"
+      "src/components/ui.tsx",
+      "src/components/ShownLabels.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T22:27Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c7258f36"
-    }
+      "at": "2026-12-18T12:46Z",
+      "source": "pi-session:01a284b5-1bdc-7612-ad75-7ad65fc5b09d#2ae280f9"
+    },
+    "decisions": [
+      {
+        "id": "dec_7058d06e-76b8-45c8-b526-6b0fef30f761",
+        "ask": "Should the extra row line appear only in the sessions pane, or in every list that shows session rows?",
+        "at": "2026-12-18T10:36:14.416Z",
+        "recordedBy": "agent",
+        "basis": "stated",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Sessions pane only",
+        "rationale": "It answers the stated need, telling sessions apart in the session list, and the other lists can follow once this one is proven.",
+        "chosenOption": "Every list of session rows",
+        "statement": "Every list of session rows"
+      }
+    ]
   },
   "§app.session-list/drop-overlay": {
     "kind": "behavior",

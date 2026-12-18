@@ -154,6 +154,296 @@
     ],
     "note": "Read and compared at f1b62996c. Read hostDefaultMode and withProfileModes; the modes do not depend on the default's model. Run by me at f1b62996c, passing: coding-mode-default.test.ts (1, every way the default's modes are saved), project-coding-mode.test.ts (11). By the team in a browser on cc9d1389d: the project starts. Refusals, sova_send and the alignment rules were not checked again. Not verified: macOS, real logins, linked computers."
   },
+  "§app.project-overseer/coding-worktrees": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "4cf6639f62ecaf2ff28d987a5d72c699076fdff54c03b4dfb63412bffa19033c",
+    "wordsSha256": "0f32724d1e318815f1a2e857059596c24ac8db2299f2d2c6fcdb5ada1c32454c",
+    "files": [
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+      },
+      {
+        "path": "server/cleanup-dry-run.test.ts",
+        "state": "present",
+        "sha256": "eb3925addbcc1c99bee7d9ab52d4e1ed977e9b76e3bf74ddd20882e4de1a940d"
+      },
+      {
+        "path": "server/merge-queue-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+      },
+      {
+        "path": "server/merge-queue/queue.test.ts",
+        "state": "present",
+        "sha256": "945e5470e5dca8e890a2bb5857ede9c260955ad40860fe07a148f115bcd55c6d"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "f3ce6b068031027b5068b72ffbedd181ad0e4303f15eedacaa343f20cfdae4c2"
+      },
+      {
+        "path": "server/merge-queue/view.ts",
+        "state": "present",
+        "sha256": "50524567f9245f21a75faba3c920347dba82f253722539023c569947b0d4e455"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "server/org-started.test.ts",
+        "state": "present",
+        "sha256": "955ee89e3c6f6bc95be96fa8b889228f2ef0018913f6714127d187e4b22ae94a"
+      },
+      {
+        "path": "server/overseer-org-view.ts",
+        "state": "present",
+        "sha256": "50e5436f1e519b8024211728b476eaf189e936eafcc5959e0d029d2d91c6a3da"
+      },
+      {
+        "path": "server/project-coding-later.test.ts",
+        "state": "present",
+        "sha256": "c1f239502a63a1f6e3d1d866b8bf332ab362cdcf1759613ab0d074b36893620f"
+      },
+      {
+        "path": "server/project-coding-read.test.ts",
+        "state": "present",
+        "sha256": "52129a4098f301c13de457fbcd9090d5510b9f2f7b9639a1c9623c0b2c481750"
+      },
+      {
+        "path": "server/project-coding-read.ts",
+        "state": "present",
+        "sha256": "17088648445f6f03e56d1f65e61243a1387f4b69e18fac154c8487549c6e3383"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+      },
+      {
+        "path": "server/project-overseer-fast.integration.test.ts",
+        "state": "present",
+        "sha256": "274899b6bbb3a5f235e8a8331700bc3b4d184b4f32bd34e1ea2584652317adb7"
+      },
+      {
+        "path": "server/project-overseer-merge-gate.test.ts",
+        "state": "present",
+        "sha256": "d05acc78e0deca44f5f53452026082d98372f1974e1e7c0f4161c631d3d0eee1"
+      },
+      {
+        "path": "server/project-overseer-routes.ts",
+        "state": "present",
+        "sha256": "05a46c9eeafbdcebcfaad703bd9e8b868771bf0f1fa32b81a0953372605ebccf"
+      },
+      {
+        "path": "server/project-overseer-store.ts",
+        "state": "present",
+        "sha256": "f3fd0f5350ef5a76e79c2e0d6e3b68f71363a4911ab2d98cf80383852aff3d42"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "server/project-services/checkout-teardown.test.ts",
+        "state": "present",
+        "sha256": "6deb1c4c0811e14b42ddc700e9b1744e0bca68a6f2bf3eef10fd3277e9bfdd7b"
+      },
+      {
+        "path": "server/project-services/checkout-teardown.ts",
+        "state": "present",
+        "sha256": "3632475c07f765cbc14245eeae8123ce00fa2e61b6f54b2bdefd0a1c8c4a0d4c"
+      },
+      {
+        "path": "server/project-services/on-merge.integration.test.ts",
+        "state": "present",
+        "sha256": "13e6c8946055f391e22a691b867d0adcac9ec500518b189ca6f6b121c1bad749"
+      },
+      {
+        "path": "server/project-services/on-merge.test.ts",
+        "state": "present",
+        "sha256": "2a60795e4eef5f0fe8d6b6c7b6d6f87c9b7863a18d4ee47a93b3286f60b70e6a"
+      },
+      {
+        "path": "server/project-services/on-merge.ts",
+        "state": "present",
+        "sha256": "1bbee0d2f6440fb5e7ff403a9429dbf2877e3aede9f763279e9f29c801f1c661"
+      },
+      {
+        "path": "server/project-worktrees.test.ts",
+        "state": "present",
+        "sha256": "43284c0ec266ce28826e574df7c3f0095ed937180d9ae6b08a4388502564eb88"
+      },
+      {
+        "path": "server/project-worktrees.ts",
+        "state": "present",
+        "sha256": "ae8d9d5b88ac2409d6453045a66883bcc941a8878d161e84de8737048b14bcfb"
+      },
+      {
+        "path": "server/session-labels.test.ts",
+        "state": "present",
+        "sha256": "74a824ceee563c8b2d9eab734d0a8a795f8849a4aa7b9601289f29423e507388"
+      },
+      {
+        "path": "server/session-labels.ts",
+        "state": "present",
+        "sha256": "b02ec606b3548b57cc74858ade34cc4c7c7e71b2284fc4d4e758ea627b085907"
+      },
+      {
+        "path": "server/worktree-leftovers.ts",
+        "state": "present",
+        "sha256": "2e66c9e55b2f87ed98a93e6395e7dfb7b0fed06412dd07284488c415870d6f52"
+      },
+      {
+        "path": "server/worktree-targeted-removal.test.ts",
+        "state": "present",
+        "sha256": "25d55c0cba16a92a17be4c240e5d16a2484456fa575d8e0fbe336eb20ef01d63"
+      },
+      {
+        "path": "shared/project-overseer.ts",
+        "state": "present",
+        "sha256": "7d5d7ab9c84882565a6362cec3ef81be43120fa8c6ced21ed6e1ff754ed0be40"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "289af2b62cb0e146fb40d3314dc1ecf062caa24f89d96d4968f90cf9b8c2f243"
+      },
+      {
+        "path": "src/components/EmptyWorktrees.tsx",
+        "state": "present",
+        "sha256": "7b14e10194eaa072500d5bac2ac1525489a9053b58faccb5a85ea4f8f5dc3909"
+      },
+      {
+        "path": "src/components/ProjectOverseerPanel.tsx",
+        "state": "present",
+        "sha256": "b3482851cb73f73435b0f39515c0b28aaa081064f38f91beceb2e2f469808da5"
+      },
+      {
+        "path": "src/components/ProjectSessionsTab.tsx",
+        "state": "present",
+        "sha256": "f1471f55c605223e578cc6f30c75edf0bb229654578e407ae9b590a634e58148"
+      },
+      {
+        "path": "src/components/RemoveAnywayListing.tsx",
+        "state": "present",
+        "sha256": "45f6ea971c620256f6cb3d2b02e90f577a21cb0c260a09a5c8eb10e7382e54a4"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "3af5f9ef636e9acf0682431e7a58cac77c270a15fde10fe62d29fa432a2c78f4"
+      },
+      {
+        "path": "src/lib/coding-worktrees-fresh.browser.test.ts",
+        "state": "present",
+        "sha256": "3aea269e816b6eb6968f4dfbf4a4c95e25ebb7a758e815f458c9b118b0930b6f"
+      },
+      {
+        "path": "src/lib/coding-worktrees.test.ts",
+        "state": "present",
+        "sha256": "3574dcb8e9529413e32917bca5a701e7f4a1ee17cfad40da490849a9f0e34c9e"
+      },
+      {
+        "path": "src/lib/coding-worktrees.ts",
+        "state": "present",
+        "sha256": "abd019044f51b60ea0e1d72eaa9e5bced5bb2afc4aa23d594ff927e94b54a758"
+      },
+      {
+        "path": "src/lib/merge-queue-sent-back.test.ts",
+        "state": "present",
+        "sha256": "753126ace548e0d62db982c38d3ab775431118a9ef536eb35904ea76b05ddeed"
+      },
+      {
+        "path": "src/lib/merge-queue.test.ts",
+        "state": "present",
+        "sha256": "b9c2bb42e722446622e5aeb95f6bb7dd8d3119bc4a0c9c77d941737ddbe57a20"
+      },
+      {
+        "path": "src/lib/merge-queue.ts",
+        "state": "present",
+        "sha256": "679b07c30d42bcae1fd4d5f22a1a9c4f66cc34570ccd2361e01b7532b16dd594"
+      },
+      {
+        "path": "src/lib/project-queue.test.ts",
+        "state": "present",
+        "sha256": "154f20e18b65869fcb6f61141655b7594d420392226a243cfd2d525fdc4fa0ee"
+      },
+      {
+        "path": "src/lib/project-queue.ts",
+        "state": "present",
+        "sha256": "37ab1322d215f1723581bfe44c70986c3cf362d20b795614d8be7af1ea61af5d"
+      },
+      {
+        "path": "src/lib/project-sessions.test.ts",
+        "state": "present",
+        "sha256": "036b042f03865d9a205be8a539a4241ec0a9b67d0d26334868fa157152c93f4d"
+      },
+      {
+        "path": "src/lib/project-sessions.ts",
+        "state": "present",
+        "sha256": "720f71de9bd7096bba71846bbb1cba3616dee5d1fc48ee2952b1dc7be1bb04a3"
+      },
+      {
+        "path": "src/projects.css",
+        "state": "present",
+        "sha256": "5b52e52add40e104ee8d1fa60d2e4c29e74b0ab9c50b0f5087d0ed93f230f5bd"
+      },
+      {
+        "path": "statecharts/EVENTS.md",
+        "state": "present",
+        "sha256": "f6d0872ca0d090c2ad0bf795d654fa3f13f59ae23ed1ef9b8530a51138218f7b"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/baton.cljc",
+        "state": "present",
+        "sha256": "49a49cb9f2874aed0d02f9ce49fe0252453ca8d78abf1fab20a266fe19a03dba"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/build.cljc",
+        "state": "present",
+        "sha256": "e200e4775ca67b43975c8247d98073a08ce6fd3059df70d7cf2fd4847187d0c2"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/proj.cljc",
+        "state": "present",
+        "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/started.cljc",
+        "state": "present",
+        "sha256": "696860464fc8dd73181ccc6c18fd9aacfde910d368ab8d0bfc40fa1f4485a430"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/started_test.cljc",
+        "state": "present",
+        "sha256": "ac2cc76385e0741d201c246346df7f00e3e28bf4e3fdb951a469851e46aefe71"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/watch_decisions_build_test.cljc",
+        "state": "present",
+        "sha256": "073acb6adba0d85d78880d0940a088cb60ccf83d4898ddc5902e4830d0eb58d7"
+      }
+    ],
+    "note": "Read server/project-overseer-routes.ts (withCodingLabels on the 5 info answers) and server/session-labels.ts recordsWithLabels at 52561be8b; server/session-labels.test.ts covers its edges and a source rule that all 5 answers go through it. Per core-builder: pnpm test 0 fail, test:int project-overseer-fast and labels-two-copies pass, typecheck and build green."
+  },
   "§app.project-overseer/new-coding-session": {
     "by": "the user (Land)",
     "at": "2026-12-16T13:07:46.999Z",
@@ -246,10 +536,10 @@
   },
   "§app.project-overseer/sessions-list": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "cc842277cae349022886ac356d1f0cf6abdaef026febd3038266537c0349eeed",
-    "wordsSha256": "a94aa810b730ab6b67a1319be1f7f3a53f02c0d8f0dc937dcbefcdc7904cac76",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "77e33d180b7fe8f0ce8804b427e8e7b2df0b8ac6157ffc4b9e744727420a1d73",
+    "wordsSha256": "7b7234e6fc71fadb032d44c97c3f146cee144812e4b75ef7a7a870431caee2af",
     "files": [
       {
         "path": "server/merge-queue-ui.integration.test.ts",
@@ -259,7 +549,7 @@
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "7b25c0fcbeed9b17d3fca96878d2ea8b90b93aa42ba7df5dfcccd30700ef1ca2"
       },
       {
         "path": "src/components/BranchPopover.tsx",
@@ -274,7 +564,7 @@
       {
         "path": "src/components/ProjectSessionsTab.tsx",
         "state": "present",
-        "sha256": "5b3a662a3dc5e7daaf43f4735b30f9da1f31987c6b4fcd5be3f07f93205574d2"
+        "sha256": "f1471f55c605223e578cc6f30c75edf0bb229654578e407ae9b590a634e58148"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -284,7 +574,7 @@
       {
         "path": "src/components/SessionBoardRow.tsx",
         "state": "present",
-        "sha256": "5f8b747e8f1bb0e63601e59cfac7eadd20c77ca7a3c9809361cd16e233a86e29"
+        "sha256": "dd63f470cbf33bb79d565416932203d34e9674b9192dcce6149a4c8d0771f83d"
       },
       {
         "path": "src/components/SessionList.tsx",
@@ -310,6 +600,16 @@
         "path": "src/lib/agents-board.ts",
         "state": "present",
         "sha256": "826ccf058193817645c87c4515578cf6f95ae61d4ecd62a9149a223dc11074ed"
+      },
+      {
+        "path": "src/lib/label-show-page.ts",
+        "state": "present",
+        "sha256": "6a841c74209e5d1f2712e8aff5ef5591a4788f0abd2907b76218b8f7598863a9"
+      },
+      {
+        "path": "src/lib/label-show-project-row.test.ts",
+        "state": "present",
+        "sha256": "6ad223d3b64ecfe1a556098c946801f2323dc8430b69ac6ba96b48e6b99e1212"
       },
       {
         "path": "src/lib/project-sessions.test.ts",
@@ -342,6 +642,6 @@
         "sha256": "4d8337ecc76ab5190e1e2991afa99b4653e3b2c495fcc5c952d4faa4e8f39395"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Read: the page gets the whole session list; only the sidebar reads the filter."
+    "note": "Read ProjectSessionsTab.tsx, label-show-page.ts rowItemsFor(sessionId, labels) and coding-worktrees.ts at 52561be8b. src/lib/label-show-project-row.test.ts draws the tab: a labelled coding session missing from the session list shows its line (failed before the fix), none for no label, a bidi value or another extension's label. Earlier hermetic browser check (be4560d04) of the full project row's line and hover. Per core-builder: pnpm test, typecheck, build green."
   }
 }

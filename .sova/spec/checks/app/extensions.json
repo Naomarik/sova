@@ -217,20 +217,20 @@
   },
   "§app.extensions/list-top-filter": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
     "recordSha": "0ffdf7e5a91771bc7ae6f264d17236492cca59840ca9a5b5772fd542e4a129e2",
-    "wordsSha256": "ee72a8e0611e8be2fb80263aca546f9145a62e5a3f710f736d7641125e121b2b",
+    "wordsSha256": "e8d266828f897a21100fbe86440a5939c50443b35986823b3e6e3103317a31f9",
     "files": [
       {
         "path": "server/session-labels.test.ts",
         "state": "present",
-        "sha256": "e4afa73a0a0baabeeddbdc555ae0766a4132557f87e1b4b740dcc959201f7779"
+        "sha256": "74a824ceee563c8b2d9eab734d0a8a795f8849a4aa7b9601289f29423e507388"
       },
       {
         "path": "server/session-labels.ts",
         "state": "present",
-        "sha256": "9b2d8b4d97bb89a31312f5b16fe5207cf20d66a6468979749741bb7a4e31bc59"
+        "sha256": "b02ec606b3548b57cc74858ade34cc4c7c7e71b2284fc4d4e758ea627b085907"
       },
       {
         "path": "shared/session-labels.ts",
@@ -240,17 +240,17 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+        "sha256": "3af5f9ef636e9acf0682431e7a58cac77c270a15fde10fe62d29fa432a2c78f4"
       },
       {
         "path": "src/lib/labels-ask.test.ts",
         "state": "present",
-        "sha256": "18e8299bf159a58c8e7c1bdb149cbf2f24de18374ef7e898e47a52c03a421f8d"
+        "sha256": "eabb6a8690ca78cbc800c576bd4ab9801762cfb01045344c6b050057e4ff2b83"
       },
       {
         "path": "src/lib/labels-ask.ts",
         "state": "present",
-        "sha256": "55ce2ba25dbc6618c69fbd27c32313e686e1e6b552489e6c1f25b8ad12221b39"
+        "sha256": "952ed0fa0f5becbb9c707b3b84391fb01955e2213ba413ac5255fa02d31fc268"
       },
       {
         "path": "src/lib/list-top-filter.test.ts",
@@ -273,7 +273,7 @@
         "sha256": "63b53dacf700e230f471d32f0d37280a0e5bc7c26a67207f2004d251d2e51769"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: src/lib/list-top-filter.test.ts (Mine, helpers, unlabelled, conditions together, labels not read yet), list-top.test.ts (bad options), labels-ask.test.ts and list-top-page.browser.test.ts (16 labels), server/session-labels.test.ts and server/mesh/labels-two-copies.integration.test.ts (labels on linked computers)."
+    "note": "Read src/lib/labels-ask.ts merged(): owner, then list-top, then shown pairs, deduped, capped at 16; label-show.ts skips a pair the page doesn't read; src/lib/labels-ask.test.ts covers the budget over three sets; passes per core-builder (pnpm test whole unit tier)."
   },
   "§app.extensions/list-top-view": {
     "by": "the user (Land)",
@@ -542,15 +542,20 @@
   },
   "§app.extensions/offers": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "b5a6fec6f6010a510f3dfd0f05dda86c189f6a6e58b54ba85fecf48b53a97d41",
-    "wordsSha256": "3fc6f48167fa0a7d43573ac7d17d8df34b300fb4d7c19b689ad73edb93b23be9",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "c4dd877d539e4368c620711ccc824396418e6b56a24127322ce67ae5f567a656",
+    "wordsSha256": "8bdce3996e3f62fb47d7eaee1f0ae8d5890a0d1aa75871e0552732b2be9b2fb4",
     "files": [
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
+      },
+      {
+        "path": "server/extension-labels-older-sova.test.ts",
+        "state": "present",
+        "sha256": "c323546c639551544e5ed677b9b48889b445a1f7e53d4a060b9067c3e6c5ba5c"
       },
       {
         "path": "server/extension-offers-overseer.test.ts",
@@ -565,7 +570,7 @@
       {
         "path": "server/extension-offers.test.ts",
         "state": "present",
-        "sha256": "49a503f48294ed9d7f90c210e01f4b806c9cb8b8ecdb339dff83baaea11e21b0"
+        "sha256": "9ee5ec978d72a1623e95cff7516eec8bd2ec04227dabd8adf0598ba8ab4c42fb"
       },
       {
         "path": "server/extension-views.ts",
@@ -575,7 +580,7 @@
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+        "sha256": "671ae59445d79f8f5a57c8f18afdff208cc222d096088e7c35921626361092b6"
       },
       {
         "path": "shared/commands-ext.ts",
@@ -585,37 +590,37 @@
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "21833d7bc9be7f649e0d07e728ac7bb4224eb011a97739826121b7969efbd5e8"
+        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "496b56bdf1419d951a7a0f3d5a2dfe6bf4a130ac8eb7b947fe434590aecfd3f8"
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/extension-offers.test.ts (the places, in order; unknown names dropped)."
+    "note": "Read shared/extension-offers.ts offersOf (labels in SCREEN_PLACES, unknown names still dropped alone) at e5fc393d9; server/extension-labels-older-sova.test.ts runs master a814c3b4's description reader on the guide's own example: accepted, labels left out ('1 of its screens'), this branch takes it, needsContract 1.26 and a new key are refused; server/extension-offers.test.ts updated; passes per core-builder."
   },
   "§app.extensions/page": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
     "recordSha": "c9fa31ab2e37b973c12c1ac84938d0190c9c0ecfbd2eecb4d1acc6d1622e23fc",
-    "wordsSha256": "f32b74f316068e85bff2e730f406b7e074837c38f1d864a5a14822c56efedb9a",
+    "wordsSha256": "3199c30ad7c9498b50745c2b61744907d11ed5bfc952305aac8eb5cdf6eda354",
     "files": [
       {
         "path": "src/App.tsx",
         "state": "present",
-        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+        "sha256": "7b25c0fcbeed9b17d3fca96878d2ea8b90b93aa42ba7df5dfcccd30700ef1ca2"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+        "sha256": "f9eaa1e0a32773ecdac01d335ef3a1fdce84273db0ee993dc9e9b2bac2e5567a"
       },
       {
         "path": "src/extensions.css",
         "state": "present",
-        "sha256": "2b95b7610efb9422e809d9f968bd308b0b38b442c9bd8c080e0410eb185ed5a2"
+        "sha256": "a9705ec964968bf7cc61e3b39698b9c37c4e04424c05590b1c26e17b9b057ef9"
       },
       {
         "path": "src/lib/ext-route.test.ts",
@@ -633,7 +638,7 @@
         "sha256": "1ae3b91e1c11ac7cd9c786ffc14a99001cc0f96276152d44d46c9614898efc04"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (Hide and Show at Top of Session List, and what hiding does), list-top-view.integration.test.ts (the yes taken back). Read only: the Ask Again button, the line when two others have the place."
+    "note": "Read ExtensionView.tsx at be4560d04. Hermetic browser at be4560d04 by ui-builder (two paired copies, test extension needsContract 1.25, screens [labels]): Hide/Show Labels on Sessions hides and restores every line; after 3 malformed answers the page shows the muted notice and no line remains."
   },
   "§app.extensions/senders": {
     "by": "the user (Land)",
@@ -670,6 +675,141 @@
     ],
     "note": "Unit rule test over callers x declarations x holders (src/lib/member-sender.test.ts) and during/after header SSR test (src/lib/user-header-handover.test.ts, fails on master with From another computer vs You) pass; full pnpm test and test:int --changed green; hermetic browser run with a senders stand-in extension showed You live, settled and after reload. Remote-held chat path verified by reading only."
   },
+  "§app.extensions/shown-labels": {
+    "by": "the user (Land)",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
+    "recordSha": "c906ef67367756bab7433308681d8d068a40725fc5b878d735aac4f9b0e70bdd",
+    "wordsSha256": "287d553ebb87aa2bcf391db35cc7f18d9da17d20b1381a454684af24d8f6054a",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
+      },
+      {
+        "path": "server/extension-labels-older-sova.test.ts",
+        "state": "present",
+        "sha256": "c323546c639551544e5ed677b9b48889b445a1f7e53d4a060b9067c3e6c5ba5c"
+      },
+      {
+        "path": "server/extension-offers.test.ts",
+        "state": "present",
+        "sha256": "9ee5ec978d72a1623e95cff7516eec8bd2ec04227dabd8adf0598ba8ab4c42fb"
+      },
+      {
+        "path": "server/mesh/labels-two-copies.integration.test.ts",
+        "state": "present",
+        "sha256": "96bd4648c11b169b9202239bedaa04dfb3739a2a7b6720788e965d1335c4512c"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "6b244f5f7c8cf47c8dffe3f98ee0ec4386a041443ebf8e69f9c78033c6905a84"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "7b25c0fcbeed9b17d3fca96878d2ea8b90b93aa42ba7df5dfcccd30700ef1ca2"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "f9eaa1e0a32773ecdac01d335ef3a1fdce84273db0ee993dc9e9b2bac2e5567a"
+      },
+      {
+        "path": "src/components/ProjectSessionsTab.tsx",
+        "state": "present",
+        "sha256": "f1471f55c605223e578cc6f30c75edf0bb229654578e407ae9b590a634e58148"
+      },
+      {
+        "path": "src/components/SessionBoardRow.tsx",
+        "state": "present",
+        "sha256": "dd63f470cbf33bb79d565416932203d34e9674b9192dcce6149a4c8d0771f83d"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "d18c52171b9dd01a66aa3273f5ac6a3d43ba9b0cfa74b650f939f52cf11eb725"
+      },
+      {
+        "path": "src/components/ShownLabels.tsx",
+        "state": "present",
+        "sha256": "fdebd5a813b0385d3a08b7f98c7d57b96413a57708f02da0c4ba23dd4297cc13"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ed0befa69d67e96da35e1716bd063cc593cdb7020fbf866797c0c71ab74aa3e5"
+      },
+      {
+        "path": "src/extensions.css",
+        "state": "present",
+        "sha256": "a9705ec964968bf7cc61e3b39698b9c37c4e04424c05590b1c26e17b9b057ef9"
+      },
+      {
+        "path": "src/lib/extensions-settings.ts",
+        "state": "present",
+        "sha256": "8c99ca9895b3499c388080612b1f7ac0c653e1160d6f424abd8b9972562ec91b"
+      },
+      {
+        "path": "src/lib/label-show-page.browser.test.ts",
+        "state": "present",
+        "sha256": "f863cb4b9328680f1dfdcee49bc358b7c300dc35bf9065d8f7e4d9bbae7e4b47"
+      },
+      {
+        "path": "src/lib/label-show-page.ts",
+        "state": "present",
+        "sha256": "6a841c74209e5d1f2712e8aff5ef5591a4788f0abd2907b76218b8f7598863a9"
+      },
+      {
+        "path": "src/lib/label-show-project-row.test.ts",
+        "state": "present",
+        "sha256": "6ad223d3b64ecfe1a556098c946801f2323dc8430b69ac6ba96b48e6b99e1212"
+      },
+      {
+        "path": "src/lib/label-show-row.test.ts",
+        "state": "present",
+        "sha256": "9a0fbdee68efd05481468512f727c96bbc50a40c49c1281f5c0e9b3050e93e0e"
+      },
+      {
+        "path": "src/lib/label-show.test.ts",
+        "state": "present",
+        "sha256": "8b670fb8269b0a7b9fcd8f1aac0965bcbc7fd42b96880ffdb5f71b056507fd27"
+      },
+      {
+        "path": "src/lib/label-show.ts",
+        "state": "present",
+        "sha256": "a6f3f0cbba3b1a90a08dc4fb5eee6ccd54783df06f2873a0e44cc0c1e32098e3"
+      },
+      {
+        "path": "src/lib/labels-ask.test.ts",
+        "state": "present",
+        "sha256": "eabb6a8690ca78cbc800c576bd4ab9801762cfb01045344c6b050057e4ff2b83"
+      },
+      {
+        "path": "src/lib/labels-ask.ts",
+        "state": "present",
+        "sha256": "952ed0fa0f5becbb9c707b3b84391fb01955e2213ba413ac5255fa02d31fc268"
+      },
+      {
+        "path": "src/lib/list-place-rule.test.ts",
+        "state": "present",
+        "sha256": "f829a927c2f3d248b8017955d5aea3b076d0a30448f475c3c602da6beff1771f"
+      },
+      {
+        "path": "src/lib/row-card.ts",
+        "state": "present",
+        "sha256": "7b04b5ec233aba30502e5c5dd6ea1f6d9c28f7bddbff44c11b847fee79dba895"
+      }
+    ],
+    "note": "Read label-show.ts, label-show-page.ts, ShownLabels.tsx, labels-ask.ts and their users at 52561be8b. Tests, all passing per the builders: label-show, label-show-page.browser (partly bad answer never muted; rowItemsFor; a linked computer's helper chat shows its parent's labels on its row and in the head, never a same-id chat's), label-show-row (byte-identical row with nothing to show, board, peer and archived rows, one component per line, no HTML), label-show-project-row (reduced project row), labels-ask, list-place-rule, labels-two-copies integration, extension-labels-older-sova. Hermetic browser by ui-builder at be4560d04 (two paired copies): rows, board, project tab, header at 4 widths with later items shrinking first, peer rows and header, U+202E and TUI not drawn, switch, review line, details card, mute notice, pane hover only. pnpm test, typecheck, build green."
+  },
   "§app.extensions/trust": {
     "by": "the user (Land)",
     "at": "2026-12-17T12:14:08.637Z",
@@ -697,20 +837,20 @@
   },
   "§app/extensions": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
     "recordSha": "09a7278089539345a99dd6f3bb3affaa314eabc7c61816409b5351cdd5cce9d0",
-    "wordsSha256": "32e18e2df62d5d7ad53bf06e450d43a4ad590e7fae1e5ad035b5e341a1e8b4bf",
+    "wordsSha256": "a40533e2922dbbfb42053c2409d15a91dfbfc6554ee5b6a4a3fc76fbf0ce0121",
     "files": [
       {
         "path": "agents/extensions/overview.md",
         "state": "present",
-        "sha256": "0c67b3d71b01089889cd223c5f9205a21632b048c4f4bc3ff0ab52af59e4fe2b"
+        "sha256": "3b7e76301432c4977ce0ae94bb9d542e798f554c56a19df6e4dc0d031330fd39"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
       },
       {
         "path": "server/extension-keys.ts",
@@ -725,24 +865,24 @@
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+        "sha256": "671ae59445d79f8f5a57c8f18afdff208cc222d096088e7c35921626361092b6"
       },
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "fcfa23217c546f3a7b9ad72f6558887ce616dc7f13b755258ad101cd510e40d6"
+        "sha256": "5b3a443edb886f37cd1294cb7b465f7a8d4c530eb8a7473e4fa51d84eedea226"
       },
       {
         "path": "shared/extension-offers.ts",
         "state": "present",
-        "sha256": "21833d7bc9be7f649e0d07e728ac7bb4224eb011a97739826121b7969efbd5e8"
+        "sha256": "d2750ae376d41b7e8515e69f33ea865978e731b5f6d23c420db2bbe88bd92e48"
       },
       {
         "path": "src/components/ExtensionView.tsx",
         "state": "present",
-        "sha256": "5c3425d76b06892be322c119e0c3f5777fe67c432224db8ce270d9e5d5ff2080"
+        "sha256": "f9eaa1e0a32773ecdac01d335ef3a1fdce84273db0ee993dc9e9b2bac2e5567a"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/commands-routes.test.ts and server/extension-openings.integration.test.ts (the number is 25), src/lib/list-top-page.browser.test.ts (nothing happens without the place). The v1.24 words are the reserved-logins draft's, not checked here."
+    "note": "Read shared/extension-contract.ts (26) and the ext-contract-v1.26 host comment in server/extensions.ts at e5fc393d9; the v1.26 paragraph names only the labels place; agents/extensions/overview.md and docs/customization.md say v1.26 (b791e5040). Unit suite, typecheck and build green per core-builder."
   }
 }

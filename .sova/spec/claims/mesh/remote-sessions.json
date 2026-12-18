@@ -8,8 +8,29 @@
     "evidence": "verified",
     "code": [
       "src/components/SessionView.tsx",
-      "src/design/base.css"
-    ]
+      "src/design/base.css",
+      "src/components/ShownLabels.tsx",
+      "src/extensions.css"
+    ],
+    "decisions": [
+      {
+        "id": "dec_42b1c9c2-6549-4910-9ffc-833fa8edd987",
+        "ask": "Where should the labels sit in the open session's header?",
+        "at": "2026-12-18T10:36:14.416Z",
+        "recordedBy": "agent",
+        "basis": "accepted-recommendation",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Their own line under the folder",
+        "rationale": "It is the only placement that stays readable on a phone and keeps Sova's own header facts where they are.",
+        "chosenOption": "Their own line under the folder",
+        "statement": "Their own line under the folder"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-18T12:46Z",
+      "source": "pi-session:01a284b5-1bdc-7612-ad75-7ad65fc5b09d#2ae280f9"
+    }
   },
   "§mesh.remote-sessions/head-host-state": {
     "kind": "behavior",

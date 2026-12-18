@@ -635,7 +635,8 @@
       "src/lib/project-sessions.ts",
       "src/lib/waiting.test.ts",
       "src/components/HostMark.tsx",
-      "src/lib/session-board-row.test.ts"
+      "src/lib/session-board-row.test.ts",
+      "src/components/ShownLabels.tsx"
     ],
     "agreed": {
       "by": "user",

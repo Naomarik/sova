@@ -70,7 +70,6 @@ export const SERVER_BINDINGS: Table = {
   ...MODELS_ACTIONS,
   ...MODELS_BINDINGS,
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),

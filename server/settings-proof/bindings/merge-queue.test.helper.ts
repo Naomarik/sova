@@ -363,6 +363,24 @@ export const MERGE_QUEUE_BINDINGS = {
       ],
     },
   },
+  "merge-queue.land-here": {
+    save: (v: string | null, env) => (v === null ? env.request(mq("/land-how/override"), { method: "DELETE" }) : env.request(mq("/land-how"), json("PUT", { how: v, where: "computer" }))),
+    // The project's own choice is to push the branch only, so this computer's is seen to win over it, and Clear Override to give it back.
+    prepare: (env) => fresh(env, { ...BASE_DEF, merge: { ...BASE_DEF.merge, land: "push-branch" } }),
+    values: [null],
+    places: {
+      "merge-queue": {
+        seam: "server/merge-queue/strategy.ts effectiveHow (this computer's choice over the target's project file, as the queue reads them at a run's start) → how a tested branch lands",
+        observe: async () => (await import("../../merge-queue/strategy")).effectiveHow((await targetDef())?.merge?.land, await queueDir()).effective,
+        expect: (v: string | null) => v ?? "push-branch",
+        opened: LANDING_OPENED,
+      },
+    },
+    parts: {
+      save: { by: "save", get route() { return `PUT ${mq("/land-how")}` as Route; }, note: "This computer only's save: every value but Clear Override's goes through it" },
+      clear: { by: "value", value: null, get route() { return `DELETE ${mq("/land-how/override")}` as Route; }, note: "Clear Override (DELETE …/land-how/override): the project's own choice again, proven as the value null" },
+    },
+  },
   "merge-queue.review-model": {
     save: saveModel("review"),
     prepare: (env) => fresh(env),

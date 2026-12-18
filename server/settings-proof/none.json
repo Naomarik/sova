@@ -111,6 +111,7 @@
     "models.models-off × titles: the title models are judged at each sweep and each read of the section; nothing holds a judgement",
     "models.models-off × project-assistant: the predicate is asked at each message, upload and view; nothing holds its answer",
     "models.providers-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
-    "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement"
+    "models.models-off × summaries: each summary asks the policy as it runs; nothing holds a judgement",
+    "merge-queue.land-here × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts"
   ]
 }

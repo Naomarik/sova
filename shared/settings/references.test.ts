@@ -91,11 +91,10 @@ test("no entry carries a store of a screen that stays on its own screen, or a se
 });
 
 /**
- * Merge Queue's settings a project's reference doesn't yet say Settings → Merge Queue saves (its words name only push,
- * review and the checks' limits; the rest it says change in a branch). Only shrinks: once the reference says so, the
- * setting leaves this list. Changing those words is a change of what a chat is told, decided with the spec, not here.
+ * Merge Queue's settings a project's reference doesn't say Settings → Merge Queue saves. Empty, and only shrinks: a
+ * new setting the screen saves is said in the reference's words before it lands.
  */
-const NOT_YET_SAID: readonly string[] = ["merge-queue.land", "merge-queue.squash", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.reuse", "merge-queue.review-model", "merge-queue.thread-model"];
+const NOT_YET_SAID: readonly string[] = [];
 
 test("a project's entry carries Settings' settings by their keys, the screen that changes them named", () => {
   const bad: string[] = [];

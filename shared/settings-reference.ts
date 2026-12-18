@@ -83,14 +83,18 @@ const MERGE_KEY_WORDS: Record<string, string> = {
   checks: 'the checks every landing runs, or "none"',
   install: "the offline install the merge copy runs when its inputs change",
   review: "the review kit's folder (absent: no review); turned on or off in Settings → Merge Queue",
-  land: "how a branch lands: local, github-pr, gitlab-mr or push-branch (absent: local)",
+  land: "how a branch lands: local, github-pr, gitlab-mr or push-branch (absent: local); changed in Settings → Merge Queue",
+  squash: "one commit per branch; changed in Settings → Merge Queue",
+  deleteBranches: "delete branches when cleaning up; changed in Settings → Merge Queue",
+  scan: "scan for private names and secrets; changed in Settings → Merge Queue",
+  reuse: "reuse passes from identical code; changed in Settings → Merge Queue",
   request: "the request skill folder that drafts a pull or merge request's text",
 };
 const mergeKeys = {
   ...Object.fromEntries(DEFINITION_KEYS.merge.map((k) => [`merge.${k}`, MERGE_KEY_WORDS[k] ?? k])),
   ...Object.fromEntries(DEFINITION_KEYS.mergeCheck.map((k) => [`merge.checks[].${k}`, k === "timeout" || k === "rerun" || k === "optional" ? `a check's ${k}; changed in Settings → Merge Queue` : `a check's ${k}`])),
-  "models.review": "the review's model and effort, kept on this computer (absent: Same as new chats)",
-  "models.thread": "the merge thread's model and effort, kept on this computer (absent: Same as new chats)",
+  "models.review": "the review's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue",
+  "models.thread": "the merge thread's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue",
 };
 const topKeys: Record<string, string> = {
   version: "the contract's version (1)",
@@ -367,7 +371,7 @@ export const SETTINGS_REFERENCE: Record<SettingId, ReferenceEntry> = {
     where: "file",
     file: `${CONTRACT_FILE} (its merge section)`,
     summary: "How the project's branches land: the target, push, the checks, the install, the review kit, and the review's and merge thread's models (kept on this computer). The queue uses the values on the target, never the folder's.",
-    edit: "none: refused here. Push, review on or off and each check's time limit, rerun and optional are saved in Settings → Merge Queue at the operator's confirm; everything else changes in a branch that lands through the queue (as part of services' file).",
+    edit: "none: refused here. How it lands, one commit per branch, push, deleting branches, the scan, each check's time limit, rerun and optional, reusing passes and review on or off are saved in Settings → Merge Queue at the operator's confirm, and the review's and merge thread's models there on this computer; everything else changes in a branch that lands through the queue (as part of services' file).",
     grant: null,
     keys: mergeKeys,
     changedAt: "Settings → Merge Queue (Queue Settings on the Merge Queue tab)",

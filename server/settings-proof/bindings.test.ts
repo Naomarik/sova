@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { followersOf, isPending, nonePlaces, ownModules, pendingPlaces, type Bound } from "./engine.test.helper";
+import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, pendingPlaces, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
@@ -45,4 +45,17 @@ test("every follower of every declaration, bound or not, names a module of its o
       .map((f) => `${d.id} × ${f.context} (${(f.by ?? []).join(", ")})`),
   );
   assert.deepEqual(bad, [], "these followers share every module with another follower in the same place: put each one's call site first");
+});
+
+test("a button that asks first has its confirmation in today's Settings and in its proof; one that doesn't has neither", () => {
+  // Each declared question is an item of the parity inventory (shared/settings/parity.json, kind "confirm"),
+  // mapped to "<id>#confirm", on every screen whose items are mapped: the declaration holds today's screen's.
+  const parity = JSON.parse(readFileSync(new URL("../../shared/settings/parity.json", import.meta.url), "utf8")) as { screens: Record<string, string>; items: Record<string, { kind: string; to: string | null }> };
+  const unmapped: string[] = JSON.parse(readFileSync(new URL("../../shared/settings/undeclared.json", import.meta.url), "utf8")).screens;
+  const asking = settingsList().filter((d) => confirmOf(d));
+  const shown = new Set(Object.values(parity.items).filter((i) => i.kind === "confirm").map((i) => i.to));
+  assert.deepEqual(asking.filter((d) => !unmapped.includes(d.id.split(".")[0]!) && !shown.has(`${d.id}#confirm`)).map((d) => d.id), [], "asks first, and no confirm item of today's Settings maps to <id>#confirm");
+  // A bound button proves its confirmation, or waits for it as pending, exactly when it asks.
+  const bad = Object.entries(rows).flatMap(([id, b]) => (isActionBinding(b) && !!b.confirm !== !!asking.find((d) => d.id === id) ? [id] : []));
+  assert.deepEqual(bad, [], "a bound button whose confirm binding doesn't match its declaration's");
 });

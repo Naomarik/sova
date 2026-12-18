@@ -89,7 +89,7 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
   Object.entries(b.places).flatMap(([c, p]) => [
     ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
     ...pathsOf(p as PlaceEntry<unknown>).filter((q) => "opened" in q && "pending" in q.opened).map(() => `${id} × ${c} × opened`),
-  ]);
+  ]).concat(isActionBinding(b) && b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : []);
 /** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
@@ -126,7 +126,26 @@ export interface ActionBinding {
   prepare?(env: ProofEnv): Promise<void>;
   places: Partial<Record<Context, EffectProof | Pending | readonly (EffectProof | Pending)[]>>;
   refusals?: readonly { what: string; send(env: ProofEnv): Promise<Response>; error: string | RegExp }[];
+  /**
+   * Its confirmation, required exactly when the declaration says it asks first (`confirm`): proven where the screen
+   * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending.json.
+   */
+  confirm?: ConfirmProof | Pending;
 }
+/**
+ * A button's confirmation, driven through the screen's own step with the answer given: what it asked (null: it
+ * asked nothing) and whether the press went on to its route. Declined, nothing is sent and every place still shows
+ * `before`; accepted, the press is sent. The question is the declaration's words, its placeholders filled.
+ */
+export interface ConfirmProof {
+  seam: string;
+  step(answer: boolean, env: ProofEnv): Promise<{ asked: string | null; sent: boolean }>;
+}
+/** The declared question as a pattern: each `<…>` or `{…}` placeholder stands for whatever fills it. */
+export const confirmPattern = (words: string): RegExp =>
+  new RegExp(`^${words.split(/(<[^>]*>|\{[^}]*\})/).map((part, i) => (i % 2 ? ".+?" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("")}$`, "s");
+/** The words a declaration says its button asks first in, if any. */
+export const confirmOf = (decl: Decl): string | undefined => (isAction(decl) ? (decl as { confirm?: string }).confirm : undefined);
 export const isActionBinding = (b: Bound | undefined): b is ActionBinding => !!b && "press" in b;
 export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending" in b;
 
@@ -337,6 +356,43 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   return fails;
 }
 
+/**
+ * A button's confirmation: bound exactly when declared, and where proven, asked in the declared words, nothing sent
+ * when declined (every place still shows its `before`), the press sent when accepted.
+ */
+async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): Promise<string[]> {
+  const id = decl.id;
+  const words = confirmOf(decl);
+  const c = binding.confirm;
+  if (!words) return c ? [`${id}: a confirmation is bound, and its declaration says it asks nothing first`] : [];
+  if (!c) return [`${id}: asks first ("${words}"), and nothing proves it does (bind its confirm, or make it {pending})`];
+  if (isPendingEntry(c)) return [];
+  const fails: string[] = [];
+  const asks = confirmPattern(words);
+  for (const answer of [false, true]) {
+    const handles: { c: string; p: EffectProof; h: unknown }[] = [];
+    if (!answer)
+      for (const [ctx, entry] of Object.entries(binding.places))
+        for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) handles.push({ c: ctx, p, h: await p.arrange(env) });
+    let out: { asked: string | null; sent: boolean };
+    try {
+      out = await c.step(answer, env);
+    } catch (e) {
+      fails.push(`${id} (${c.seam}): the confirmation threw: ${(e as Error).message}`);
+      continue;
+    }
+    const what = answer ? "accepted" : "declined";
+    if (out.asked === null) fails.push(`${id} (${c.seam}): the press asked nothing first; it must ask "${words}"`);
+    else if (!asks.test(out.asked)) fails.push(`${id} (${c.seam}): asked ${show(out.asked)}, not "${words}"`);
+    if (out.sent !== answer) fails.push(`${id} (${c.seam}) ${what}: the press was ${out.sent ? "sent" : "not sent"}`);
+    for (const { c: ctx, p, h } of handles) {
+      const got = await p.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
+      if (!isDeepStrictEqual(got, p.before)) fails.push(`${id} × ${ctx} (${p.seam}) after a declined confirmation: expected ${show(p.before)}, got ${show(got)}`);
+    }
+  }
+  return fails;
+}
+
 /** Rewrite what the place will read the way the mutant's bug would. */
 function applyMutant(m: Mutant, decl: Setting<any>, env: ProofEnv, at: { before: string | null; value: unknown; other: unknown }): void {
   const raw = readKey(env.files, decl.store, decl.key);
@@ -361,6 +417,7 @@ export async function proveAction(decl: Decl, binding: ActionBinding, env: Proof
   if (fails.length) return fails;
   await binding.prepare?.(env);
   const press = pressInstead ?? binding.press;
+  fails.push(...(await proveConfirm(decl, binding, env)));
   for (const [c, entry] of Object.entries(binding.places)) {
     for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) {
       if (isDeepStrictEqual(p.before, p.after)) {

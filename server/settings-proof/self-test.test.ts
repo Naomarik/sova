@@ -154,6 +154,34 @@ test("a button whose press reaches nothing, or whose proof can't tell before fro
   assert.ok(same.some((f) => /before and after are the same/.test(f)), JSON.stringify(same));
 });
 
+test("a button that asks first is proven asking in its words, sending nothing when declined and the press when accepted", async () => {
+  const { action } = await import("../../shared/settings");
+  const { pendingPlaces } = await import("./engine.test.helper");
+  type ActionBinding = import("./engine.test.helper").ActionBinding;
+  const d = S["summaries.shorten-titles"];
+  const b = SB["summaries.shorten-titles"] as ActionBinding;
+  // The same button, declared as asking first (a stand-in: today's asks nothing).
+  const asking = action({ id: d.id, label: d.label, words: d.words, effects: d.effects, confirm: "Shorten {count} long titles?" });
+  /** A screen's step: asks `asked`, and presses when `sends` says so for the answer given. */
+  const screen = (asked: string | null, sends: (answer: boolean) => boolean): ActionBinding => ({
+    ...b,
+    confirm: { seam: "src/lib/stand-in.ts confirmShorten", step: async (answer, env) => (sends(answer) ? (await b.press(env), { asked, sent: true }) : { asked, sent: false }) },
+  });
+  assert.deepEqual(await proveAction(asking, screen("Shorten 3 long titles?", (a) => a), env), []);
+  const silent = await proveAction(asking, screen(null, (a) => a), env);
+  assert.ok(silent.some((f) => /asked nothing first/.test(f)), JSON.stringify(silent));
+  const reworded = await proveAction(asking, screen("Shorten titles now?", (a) => a), env);
+  assert.ok(reworded.some((f) => /asked "Shorten titles now\?", not "Shorten \{count\} long titles\?"/.test(f)), JSON.stringify(reworded));
+  const ignoresNo = await proveAction(asking, screen("Shorten 3 long titles?", () => true), env);
+  assert.ok(ignoresNo.some((f) => /declined: the press was sent/.test(f)), JSON.stringify(ignoresNo));
+  assert.ok(ignoresNo.some((f) => /after a declined confirmation: expected/.test(f)), JSON.stringify(ignoresNo));
+  // Bound exactly when declared: missing on one that asks, present on one that doesn't; pending is counted.
+  assert.ok((await proveAction(asking, b, env)).some((f) => /asks first .*nothing proves it does/.test(f)));
+  assert.ok((await proveAction(d, screen("Shorten 3 long titles?", (a) => a), env)).some((f) => /says it asks nothing first/.test(f)));
+  const waits = { ...b, confirm: { pending: "its dialog lives in the component" } };
+  assert.deepEqual(pendingPlaces(d.id, waits), [`${d.id} × confirm`]);
+});
+
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;

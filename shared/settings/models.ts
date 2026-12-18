@@ -27,6 +27,12 @@ const RUNS: Followers = [
   { context: "open-chats", when: "next-message", note: "a design run's model choices", by: ["server/design/setup.ts", "server/design/coordinator.ts", "server/design/describe.ts", "server/design/batch.ts"] },
   { context: "open-chats", when: "next-message", note: "describing an image for a model that can't see", by: ["pi-config/extensions/vision-delegate/index.ts"] },
 ];
+/**
+ * A model turned off alone reaches every place a provider turned off does but a key's row on Settings → Accounts,
+ * which says only whether its provider is on (server/provider-keys.ts providerEnabled).
+ */
+const [RUNS_FIRST, ...RUNS_REST] = RUNS;
+const RUNS_BUT_ROWS: Followers = [RUNS_FIRST, ...RUNS_REST.filter((f) => f.context !== "accounts")];
 /** What subagents may be given: every place that starts a worker. */
 const WORKERS: Followers = [
   { context: "workers", when: "next-worker", note: "a worker's model, discovery and spawn", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/overseer.ts", "server/harness/pi/modes.ts"] },
@@ -59,7 +65,7 @@ const oldShape = (bare: string, other: string) => [{ key: bare, while: { key: ot
 
 export const MODELS = screen("models", {
   "models.providers-off": list("models.providers-off", "Enable <provider>", "disabledProviders", ["provider", "turn off"], RUNS),
-  "models.models-off": list("models.models-off", "Enable <model>", "disabledModels", ["model", "turn off"], RUNS),
+  "models.models-off": list("models.models-off", "Enable <model>", "disabledModels", ["model", "turn off"], RUNS_BUT_ROWS),
   "models.subagent-providers-off": list(
     "models.subagent-providers-off",
     "Allow subagents to use <provider>",

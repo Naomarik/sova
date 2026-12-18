@@ -9,7 +9,10 @@
  * Every request of a check (ollama.com's /api/tags, /api/show and /api/usage; Fireworks' lists and its asks per
  * model; models.dev) is answered in-process by the stand-in below.
  */
-import type { ActionBinding, EffectProof, ProofEnv } from "../engine.test.helper";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
+import { json, PROOF_PI_MODEL } from "../harness.test.helper";
 
 /** The file that proves both presses' effect on the model list (it calls proveOneEffect for each). */
 export const MODELS_CHECK_PROOF = "server/settings-proof/models-check.test.ts";
@@ -166,4 +169,150 @@ export const CHECK_FIREWORKS: ActionBinding = {
 /** Test on the Ollama Cloud row, as Settings → Accounts presses it: that row's key is checked in the same round. */
 export const pressOllamaTest = (env: ProofEnv): Promise<Response> => env.request(`/api/settings/accounts/keys/${OLLAMA}/test`, { method: "POST" });
 
+// ---- the model policy: which providers and models may be used at all ------------------------------------------
+
+type Policy = { disabledProviders: string[]; disabledModels: string[]; subagentDisabledProviders: string[]; subagentDisabledModels: string[] };
+/**
+ * Save Changes on Settings → Models: the whole policy as it stands (GET /api/settings/models), one list replaced, sent
+ * back whole (PUT /api/settings/models), as the screen's staged form sends it (src/lib/model-policy.ts).
+ */
+async function savePolicy(env: ProofEnv, key: keyof Policy, list: string[]): Promise<Response> {
+  const now = (await (await env.request("/api/settings/models")).json()) as Policy;
+  return env.request("/api/settings/models", json("PUT", { ...now, [key]: list }));
+}
+
+/** The words a refusal by the policy has (server/model-policy.ts modelDenial), for either list. */
+const TURNED_OFF = "turned off in Settings → Models";
+const cwdOf = (env: ProofEnv) => {
+  const cwd = join(env.agentDir, "proof-policy-cwd");
+  mkdirSync(cwd, { recursive: true });
+  return cwd;
+};
+async function aNewChat(env: ProofEnv): Promise<string> {
+  const res = await env.request("/api/sessions", json("POST", { cwd: cwdOf(env) }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a new chat: ${res.status} ${out.error}`);
+  return out.path;
+}
+/** Put the chat at `path` on `model`, as its model menu does (POST /api/sessions/configure): "refused" with the policy's words, else "allowed" (set). */
+async function configureTo(env: ProofEnv, path: string, model: string): Promise<string> {
+  const res = await env.request("/api/sessions/configure", json("POST", { path, model }));
+  const text = await res.text();
+  if (res.ok) return "allowed";
+  if (text.includes(TURNED_OFF)) return "refused";
+  throw new Error(`configuring ${model}: ${res.status} ${text}`);
+}
+
+/**
+ * A chat kept open across every save, put on PROOF_PI_MODEL once, while nothing is off (the binding's prepare, after
+ * the engine empties the store), as a page keeps the chat it shows (a client attached).
+ */
+let held: Promise<string> | undefined;
+function heldOnModel(env: ProofEnv): Promise<string> {
+  held ??= (async () => {
+    // pi's retry off, so a turn whose request fails ends at once.
+    writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: PROOF_PI_MODEL.split("/")[0], defaultModel: PROOF_PI_MODEL.split("/")[1], defaultThinkingLevel: "off", retry: { enabled: false } }));
+    const path = await aNewChat(env);
+    if ((await configureTo(env, path, PROOF_PI_MODEL)) !== "allowed") throw new Error(`the held chat wasn't put on ${PROOF_PI_MODEL}`);
+    const { acquireChat } = await import("../../chat-manager");
+    (await acquireChat(path)).attach({ send: () => {} } as never);
+    return path;
+  })();
+  return held;
+}
+let sends = 0;
+/**
+ * The held chat's next message (POST /api/sessions/prompt): "refused" with the policy's words before anything is sent,
+ * or "allowed": sent, the message's request caught at the model's address (the test file refuses every request: nothing leaves
+ * the process) and its turn waited out.
+ */
+async function nextMessage(env: ProofEnv, path: string): Promise<string> {
+  const [{ acquireChatHandle }, { until }] = await Promise.all([import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
+  const h = await acquireChatHandle(path);
+  await until(() => !h.mirror.running, "the held chat's earlier turn to end");
+  const text = `Go on. (policy proof ${++sends})`;
+  const was = globalThis.fetch;
+  let sent = false;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("http://127.0.0.1:9/") && (typeof init?.body === "string" ? init.body : await new Request(input, init).text()).includes(text)) sent = true;
+    return was(input, init);
+  }) as typeof fetch;
+  try {
+    const res = await env.request("/api/sessions/prompt", json("POST", { path, text }));
+    const said = await res.text();
+    if (!res.ok) {
+      if (said.includes(TURNED_OFF)) return "refused";
+      throw new Error(`a message: ${res.status} ${said}`);
+    }
+    await until(() => sent, "the message's model request");
+    await until(() => !h.mirror.running, "the message's turn to end");
+    return "allowed";
+  } finally {
+    globalThis.fetch = was;
+  }
+}
+
+/** The Anthropic row of Settings → Accounts' keys (GET /api/settings/accounts/keys): is its provider on? */
+async function anthropicRowOn(env: ProofEnv): Promise<boolean> {
+  const info = (await (await env.request("/api/settings/accounts/keys")).json()) as { rows: { provider: string; providerEnabled: boolean }[] };
+  const row = info.rows.find((r) => r.provider === "anthropic");
+  if (!row) throw new Error("no anthropic row");
+  return row.providerEnabled;
+}
+
+/** One of the two global lists, PROOF_PI_MODEL refused when `off(v)` says so. */
+function globalList(key: "disabledProviders" | "disabledModels", values: string[][], off: (v: string[]) => boolean, rest: SettingBinding<string[]>["places"]): SettingBinding<string[]> {
+  return {
+    values,
+    save: (v, env) => savePolicy(env, key, v),
+    malformed: [
+      { body: { [key]: "everything" }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) },
+    ],
+    prepare: async (env) => void (await heldOnModel(env)),
+    places: {
+      models: [
+        {
+          seam: "PUT /api/settings/models, server/model-policy.ts writeModelPolicy → a new chat put on the model, POST /api/sessions/configure, server/sessions-configure.ts configureSession: refused with the policy's words, or allowed",
+          observe: async (env) => configureTo(env, await aNewChat(env), PROOF_PI_MODEL),
+          expect: (v) => (off(v) ? "refused" : "allowed"),
+          // A chat already on the model, kept open across the save: its next message.
+          opened: { take: heldOnModel, observe: (h, env) => nextMessage(env, h as string) },
+        },
+      ],
+      ...rest,
+    },
+  };
+}
+const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
+
+/** The places of the global lists not driven yet, each with why. */
+const GLOBAL_NEXT = {
+  workers: { pending: "a worker's model, read by the subagents extension in the chat's own process at each spawn (server/playbook-runs/env.ts and server/harness/pi/modes.ts hand it on): a real-process check" },
+  decisions: { pending: "the fallback model's denial (server/decide-runtime.ts) is wired only into the decision runtime's own model deps, which call pi's model runtime: the proof's decision runtime takes deps of its own" },
+  summaries: ON_LATER("the memory summarizer and the summary line's chain"),
+  titles: ON_LATER("the title models"),
+  overseer: ON_LATER("the Overseer's model and its idea explorer"),
+  "merge-queue": ON_LATER("the merge queue's checks' and merge thread's models"),
+  "project-assistant": ON_LATER("whether the Project Assistant's model is ready"),
+  "open-chats": ON_LATER("a design run's model choices, and describing an image for a model that can't see"),
+} satisfies SettingBinding<string[]>["places"];
+
+const PROVIDERS_OFF = globalList(
+  "disabledProviders",
+  [["anthropic", "proof-pi"], ["groq"], ["anthropic"]],
+  (v) => v.includes("proof-pi"),
+  {
+    accounts: {
+      seam: "PUT /api/settings/models → server/provider-keys.ts row, providerEnabled: the Anthropic row of GET /api/settings/accounts/keys says whether its provider is on",
+      observe: anthropicRowOn,
+      expect: (v: string[]) => !v.includes("anthropic"),
+      opened: { none: "the row is read from the policy file at each request; nothing holds it" },
+    },
+    ...GLOBAL_NEXT,
+  },
+);
+const MODELS_OFF = globalList("disabledModels", [["proof-pi/thinker", "proof-vis/seer"], ["proof-pi/plain"]], (v) => v.includes(PROOF_PI_MODEL), GLOBAL_NEXT);
+
+export const MODELS_BINDINGS = { "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF } satisfies Record<string, SettingBinding<string[]>>;
 export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA, "models.check-fireworks": CHECK_FIREWORKS } satisfies Record<string, ActionBinding>;

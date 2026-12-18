@@ -220,7 +220,11 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.test-key",
     label: "Test",
     words: ["check", "accepted", "refused"],
-    effects: [{ context: "models", when: "at-once", note: "checks the key in use with its provider now; Fireworks' models follow the check", by: ["server/provider-keys.ts"] }],
+    effects: [
+      { context: "accounts", when: "at-once", note: "checks the key in use with its provider now: the key's row reads Connected, Key refused, or Not checked yet when the provider couldn't be reached", by: ["server/provider-keys.ts"] },
+      { context: "models", when: "at-once", note: "Ollama Cloud's Test is Settings → Models' model list check: its models' levels follow the round", by: ["server/provider-keys.ts", "server/harness/pi/model-sync.ts"] },
+      { context: "decisions", when: "at-once", note: "the check's record is a write the decision providers' watch hears: a provider held out by a failure is tried again and what waited on one runs again (the result doesn't change which providers Decisions may use)", by: ["server/provider-keys.ts", "server/decide-availability.ts"] },
+    ],
   }),
   "accounts.openai-sign-in": action({
     id: "accounts.openai-sign-in",

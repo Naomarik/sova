@@ -75,6 +75,94 @@ const REMOVE_KEY: ActionBinding = {
 };
 
 /**
+ * Test on a key's row (POST /api/settings/accounts/keys/<provider>/test, src/lib/api.ts testProviderKey), for Anthropic:
+ * a key saved here and never checked, then checked as the press checks it, its provider's free model-list call
+ * (server/provider-keys.ts CHECKERS) answered in-process by a stand-in that refuses that key (401). Nothing leaves the
+ * process: the stand-in is placed for the press alone and answers only that call.
+ */
+const CHECKED = "anthropic";
+const CHECKED_KEY = "sk-ant-proof-key";
+const CHECK_URL = "https://api.anthropic.com/v1/models";
+let checksSent = 0;
+/** The key saved in pi's auth.json as a save leaves it, and no check of it kept (provider-keys.json). */
+async function uncheckedKey(env: ProofEnv): Promise<void> {
+  const auth = join(env.agentDir, "auth.json");
+  const held = existsSync(auth) ? (JSON.parse(readFileSync(auth, "utf8")) as Record<string, unknown>) : {};
+  writeFileSync(auth, JSON.stringify({ ...held, [CHECKED]: { type: "api_key", key: CHECKED_KEY } }));
+  const checks = join((await import("../../state-root")).stateRoot(), "provider-keys.json");
+  if (!existsSync(checks)) return;
+  const kept = JSON.parse(readFileSync(checks, "utf8")) as Record<string, unknown>;
+  delete kept[CHECKED];
+  writeFileSync(checks, JSON.stringify(kept));
+}
+/** The key's row as Settings → Accounts reads it (GET /api/settings/accounts/keys), in the chip's words (src/lib/provider-keys.ts chipOf). */
+async function checkedChip(env: ProofEnv): Promise<string> {
+  const { chipOf } = await import("../../../src/lib/provider-keys");
+  const info = (await (await env.request("/api/settings/accounts/keys")).json()) as { rows: { provider: string; status: "connected" }[] };
+  const row = info.rows.find((r) => r.provider === CHECKED);
+  if (!row) throw new Error(`no ${CHECKED} row`);
+  return chipOf(row).text;
+}
+/** The decision providers' watch (server/decide-availability.ts, as server/index.ts starts it), started after arrange. */
+let watching: { heard: number; stop(): void } | null = null;
+const HEARD_WITHIN_MS = 1_000;
+const TEST_KEY: ActionBinding = {
+  press: async (env) => {
+    const was = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.startsWith(CHECK_URL)) return was(input, init);
+      if (new Headers(init?.headers).get("x-api-key") === CHECKED_KEY) checksSent++;
+      return new Response(JSON.stringify({ error: { type: "authentication_error" } }), { status: 401 });
+    }) as typeof fetch;
+    try {
+      const sent = checksSent;
+      const res = await env.request(`/api/settings/accounts/keys/${CHECKED}/test`, { method: "POST" });
+      if (res.ok && checksSent !== sent + 1) throw new Error(`the press asked ${CHECKED} ${checksSent - sent} times with the key in use, not once`);
+      return res;
+    } finally {
+      globalThis.fetch = was;
+    }
+  },
+  places: {
+    accounts: {
+      seam: "POST /api/settings/accounts/keys/:provider/test → server/provider-keys.ts test (the provider's check, kept in provider-keys.json): the key's row, GET /api/settings/accounts/keys, in its chip's words",
+      arrange: uncheckedKey,
+      observe: (_h, env) => checkedChip(env),
+      before: "Not checked yet",
+      after: "Key refused",
+    },
+    models: { pending: "Ollama Cloud's Test is Settings → Models' model list check (server/harness/pi/model-sync.ts), proven with that button (models.check-ollama); such checks are off in this world (modelFetchEnabled), where Test checks the key alone" },
+    decisions: {
+      seam: "POST /api/settings/accounts/keys/:provider/test → provider-keys.json rewritten → server/decide-availability.ts watchDecisionProviders tells of a change (server/index.ts: breakers reset, what waited on a provider runs again)",
+      arrange: async (env) => {
+        await uncheckedKey(env);
+        watching?.stop();
+        const { watchDecisionProviders } = await import("../../decide-availability");
+        const { stateRoot } = await import("../../state-root");
+        const w = { heard: 0, stop: () => {} };
+        w.stop = watchDecisionProviders({ agentDir: env.agentDir, stateRoot: stateRoot() }, () => void w.heard++, { settleMs: 50 });
+        watching = w;
+        return w;
+      },
+      // Heard within a second, else not heard; a watch that heard is done.
+      observe: async (h) => {
+        const w = h as { heard: number; stop(): void };
+        for (const until = Date.now() + HEARD_WITHIN_MS; !w.heard && Date.now() < until; ) await new Promise((r) => setTimeout(r, 25));
+        if (w.heard) w.stop();
+        return w.heard > 0;
+      },
+      before: false,
+      after: true,
+    },
+  },
+  refusals: [
+    { what: "testing the key of a provider that takes none", send: (env) => env.request("/api/settings/accounts/keys/no-such-provider/test", { method: "POST" }), error: "That provider takes no API key here." },
+    { what: "testing a key Sova has no check for", send: (env) => env.request(`${KEYS}/test`, { method: "POST" }), error: /Sova can't check .+'s key\./ },
+  ],
+};
+
+/**
  * The tab Accounts opens on, at the page: chosen as the screen's tab buttons save it (src/components/ProviderKeys.tsx
  * `choose`: this browser's storage under the page's own key), and read as the screen reads it when it opens with no
  * link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
@@ -573,4 +661,4 @@ export const REMOVE_SIGNED_IN_PLACE: EffectProof = {
   after: { signedOut: true, listed: false, directory: false },
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.test-key": TEST_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };

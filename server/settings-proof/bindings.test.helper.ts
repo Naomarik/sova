@@ -99,7 +99,6 @@ export const SERVER_BINDINGS: Table = {
   "general.restart": pending("a button: its effect and refusal"),
   "general.upgrade": pending("a button: its effect and refusal"),
   "general.check-now": pending("a button: its effect and refusal"),
-  "accounts.test-key": pending("a button: its effect and refusal"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.program": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),

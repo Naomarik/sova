@@ -61,7 +61,6 @@
     "general.restart",
     "general.upgrade",
     "general.check-now",
-    "accounts.test-key",
     "mcp-servers.sign-ins",
     "extensions.link-trust",
     "extensions.program",
@@ -155,6 +154,7 @@
     "accounts.openai-sign-out × mesh",
     "accounts.openai-sign-out × confirm",
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
-    "accounts.return-login × mesh × server/claude-pool/agent.ts"
+    "accounts.return-login × mesh × server/claude-pool/agent.ts",
+    "accounts.test-key × models"
   ]
 }

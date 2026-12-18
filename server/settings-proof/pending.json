@@ -3,12 +3,10 @@
   "pending": [
     "overseer.explorer × workers × opened",
     "models.providers-off × decisions",
-    "models.providers-off × summaries",
     "models.providers-off × overseer",
     "models.providers-off × merge-queue × opened",
     "models.providers-off × open-chats",
     "models.models-off × decisions",
-    "models.models-off × summaries",
     "models.models-off × overseer",
     "models.models-off × merge-queue × opened",
     "models.models-off × open-chats",

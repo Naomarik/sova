@@ -313,6 +313,24 @@ async function assistantOnModel(env: ProofEnv): Promise<void> {
   const res = await env.request("/api/settings/project-assistant", json("PUT", { assistant: { model: PROOF_PI_MODEL } }));
   if (!res.ok) throw new Error(`the assistant's default wasn't saved: ${await res.text()}`);
 }
+/** Memory's summarizer set to PROOF_PI_MODEL with no fallback, as Settings → Memory saves it (PUT /api/settings/memory). */
+async function summarizerOnModel(env: ProofEnv): Promise<void> {
+  const { settings } = (await (await env.request("/api/settings/memory")).json()) as { settings: { summarizer: Record<string, unknown> } & Record<string, unknown> };
+  const res = await env.request("/api/settings/memory", json("PUT", { ...settings, summarizer: { ...settings.summarizer, primary: { backend: "pi", model: PROOF_PI_MODEL, effort: "off" }, fallback: null } }));
+  if (!res.ok) throw new Error(`the summarizer wasn't saved: ${await res.text()}`);
+}
+/** One summary as every chat asks for one (server/memory/chat.ts summarizeForChat): "refused" in the policy's words
+    before the model is asked, else "allowed" (asked: the test file refuses the request, so it fails after). */
+async function summaryAsked(): Promise<string> {
+  const { summarizeForChat } = await import("../../memory/chat");
+  try {
+    await summarizeForChat({ system: "Summarize.", prompt: "A message to summarize.", sessionId: "proof-policy-summary" });
+    return "allowed";
+  } catch (e) {
+    return (e as Error).message.includes(TURNED_OFF) ? "refused" : "allowed";
+  }
+}
+
 /** An organization with no reply model of its own: it answers on the default. */
 const PROOF_ORG = "proof-policy-org";
 
@@ -330,6 +348,12 @@ const GLOBAL_PLACES = {
     expect: (_v: string[]) => "allowed",
     // The check is asked as a landing starts; a landing started before the save keeps the models it started with.
     opened: { pending: "a landing started before the save, its checks and merge thread already on their models: the merge queue's own world (Merge Queue's proof)" },
+  },
+  summaries: {
+    seam: "PUT /api/settings/models → server/memory/chat.ts summarizeForChat, the summarizer as every chat runs it, its denied check, before server/memory/summarizer.ts asks the model",
+    observe: summaryAsked,
+    expect: (_v: string[]) => "allowed",
+    opened: { none: "each summary asks the policy as it runs; nothing holds a judgement" },
   },
   "project-assistant": {
     seam: "PUT /api/settings/models → server/project-assistant-ready.ts assistantReplyState, the one predicate every reader of the Project Assistant asks: an organization on the default reply model, ready or turned off",
@@ -357,6 +381,7 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
       await heldOnModel(env);
       await titlesOnModel(env);
       await assistantOnModel(env);
+      await summarizerOnModel(env);
     },
     places: {
       models: [
@@ -378,7 +403,6 @@ const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
 /** The places of the global lists not driven yet, each with why. */
 const GLOBAL_NEXT = {
   decisions: { pending: "the fallback model's denial (server/decide-runtime.ts) is wired only into the decision runtime's own model deps, which call pi's model runtime: the proof's decision runtime takes deps of its own" },
-  summaries: ON_LATER("the memory summarizer and the summary line's chain"),
   overseer: ON_LATER("the Overseer's model and its idea explorer"),
   "open-chats": ON_LATER("a design run's model choices, and describing an image for a model that can't see"),
 } satisfies SettingBinding<string[]>["places"];

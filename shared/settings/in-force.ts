@@ -1,0 +1,103 @@
+/**
+ * The value in force, one rule for every setting (a4): what Sova acts on and what the setting's row says,
+ * kept apart from what is stored. In order:
+ * - `unavailable`: this computer can't have it (the platform, a missing service); the default is in force
+ *   and the row says why;
+ * - `overridden`: something above the person's choice sets it (an environment variable, a project's own
+ *   value); the stored preference is kept as it is, never overwritten, and returns once the override goes;
+ * - `stored`: the stored value, read by the setting's own parse or by its kind;
+ * - `inherited`: nothing stored here, so a wider value counts (a project following its host);
+ * - `default`: nothing stored, or what is stored doesn't hold a value.
+ * A retired key never reaches this: only a declared setting's `key`, then its `oldKeys`, are read.
+ * Pure.
+ */
+import { check, type Rule } from "../form-rules";
+import type { Setting } from "./declare";
+
+export type InForceWhy = "unavailable" | "overridden" | "stored" | "inherited" | "default";
+
+export interface InForce<T> {
+  value: T;
+  why: InForceWhy;
+  /** What is stored, as read (undefined: nothing, or nothing that holds a value). Never replaced by the value in force. */
+  stored: T | undefined;
+  /** Where an override or inherited value comes from, or why it is unavailable, in the row's words. */
+  from?: string;
+}
+
+export interface Situation<T> {
+  /** The store's whole document as its owner keeps it (parsed JSON), or undefined when there is none. */
+  doc?: unknown;
+  inherited?: { value: T; from: string };
+  override?: { value: T; from: string };
+  /** Why this computer can't have it, when it can't. */
+  unavailable?: string;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/** The value at a dotted path of a document ("" is the document), or undefined when a step is missing. */
+export function valueAt(doc: unknown, key: string): unknown {
+  if (key === "") return doc;
+  let at: unknown = doc;
+  for (const part of key.split(".")) {
+    if (!isRecord(at) || !Object.hasOwn(at, part)) return undefined;
+    at = at[part];
+  }
+  return at;
+}
+
+/** Whether a dotted path is present in a document (present with `null` counts). */
+export const hasKey = (doc: unknown, key: string): boolean => {
+  if (key === "") return doc !== undefined;
+  const parts = key.split(".");
+  const parent = parts.length === 1 ? doc : valueAt(doc, parts.slice(0, -1).join("."));
+  return isRecord(parent) && Object.hasOwn(parent, parts[parts.length - 1]!);
+};
+
+const ruleHolds = (rule: Rule | undefined, v: unknown): boolean => !rule || check(rule, v).ok;
+
+/** A stored value read by its setting's kind, when the setting gives no parse of its own. */
+export function byKind<T>(decl: Setting<T>, raw: unknown): T | undefined {
+  const scale = decl.scale ?? 1;
+  switch (decl.kind) {
+    case "switch":
+      return typeof raw === "boolean" ? (raw as T) : undefined;
+    case "number": {
+      if (raw === null && decl.default === null) return raw as T;
+      if (typeof raw !== "number" || !Number.isInteger(raw) || raw % scale !== 0) return undefined;
+      return ruleHolds(decl.rule, raw / scale) ? (raw as T) : undefined;
+    }
+    case "text":
+      return typeof raw === "string" && ruleHolds(decl.rule, raw) ? (raw as T) : undefined;
+    case "choice":
+      return decl.choices?.some((c) => Object.is(c, raw)) ? (raw as T) : undefined;
+    case "list":
+      return Array.isArray(raw) ? (raw as T) : undefined;
+    case "model":
+      return raw === null || (isRecord(raw) && typeof raw.model === "string") ? (raw as T) : undefined;
+    case "composite":
+      return isRecord(raw) || Array.isArray(raw) ? (raw as T) : undefined;
+  }
+}
+
+/** The stored value of a setting in its store's document: its key when it holds a value, else the first old key that does; undefined when none does. */
+export function storedValue<T>(decl: Setting<T>, doc: unknown): T | undefined {
+  const read = decl.parse ?? ((raw: unknown) => byKind(decl, raw));
+  for (const key of [decl.key, ...(decl.oldKeys ?? [])]) {
+    if (!hasKey(doc, key)) continue;
+    const v = read(valueAt(doc, key));
+    if (v !== undefined) return v;
+  }
+  return undefined;
+}
+
+/** The value in force and why (see the file's header). */
+export function inForce<T>(decl: Setting<T>, at: Situation<T> = {}): InForce<T> {
+  const stored = storedValue(decl, at.doc);
+  if (at.unavailable) return { value: decl.default, why: "unavailable", stored, from: at.unavailable };
+  if (at.override) return { value: at.override.value, why: "overridden", stored, from: at.override.from };
+  if (stored !== undefined) return { value: stored, why: "stored", stored };
+  if (at.inherited) return { value: at.inherited.value, why: "inherited", stored, from: at.inherited.from };
+  return { value: decl.default, why: "default", stored };
+}

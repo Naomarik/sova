@@ -1,0 +1,268 @@
+/**
+ * The one way a setting of Settings is declared: what it is called and found by, what kind of control
+ * holds it, its rule and default, where it is kept and how it saves, and every place in Sova that must
+ * follow it and when. One module per Settings screen (`shared/settings/<screen>.ts`) declares its own
+ * settings, buttons and facts with the factories below; `shared/settings/index.ts` joins them. A
+ * declaration names a store by id, and where the value lives ("This computer", "Project file", …) is the
+ * store's, never typed on the setting (`shared/settings/stores.ts`).
+ *
+ * The proof of each follower (every place × every setting) and the bindings to real code live beside the
+ * server, not here: this file is pure data and types. Pure, no DOM, no Solid: the server, the app and
+ * the card toolkit all load it.
+ */
+import type { Rule } from "../form-rules";
+import type { StoreId } from "./stores";
+
+/** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
+export const SCREENS = [
+  "general",
+  "models",
+  "accounts",
+  "mcp-servers",
+  "search",
+  "extensions",
+  "alignment",
+  "profiles",
+  "overseer",
+  "notifications",
+  "decisions",
+  "summaries",
+  "memory",
+  "organizations",
+  "merge-queue",
+  "themes",
+  "keyboard",
+  "mesh",
+  "public-links",
+  "outreach",
+  "voice",
+  "experimental",
+] as const;
+export type Screen = (typeof SCREENS)[number];
+
+/**
+ * The kinds of control. `composite` is a bespoke editor over many values (a profile, a quick-action list,
+ * a key set); `action` is a button that does something; `fact` is read-only, shown and never saved.
+ */
+export const SETTING_KINDS = ["switch", "choice", "number", "text", "list", "model", "composite"] as const;
+export type SettingKind = (typeof SETTING_KINDS)[number];
+export type DeclKind = SettingKind | "action" | "fact";
+
+/**
+ * How a change is saved. `staged`: held until Settings' Save Changes; `immediate`: written as it is
+ * changed; `own-confirm`: held, then written by its screen's own confirm (Merge Queue's project file,
+ * §app.merge-queue/settings-save); `action`: a button, done at once; `read-only`: never saved.
+ */
+export const SAVE_KINDS = ["staged", "immediate", "own-confirm", "action", "read-only"] as const;
+export type SaveKind = (typeof SAVE_KINDS)[number];
+
+/**
+ * The places in Sova that follow a setting. Each is one kind of real thing a value changes, and the
+ * proof (one per setting × place) drives that thing: a new chat starting, an open chat's next turn, a
+ * worker starting, a notification going out. Append only; a new place is a new seam the proof must cover.
+ */
+export const CONTEXTS = {
+  "new-chats": "a chat started after the change",
+  "open-chats": "a chat already open when it changed",
+  "project-sessions": "a project's coding sessions",
+  workers: "a worker a chat starts",
+  teams: "a team and its members",
+  overseer: "the Overseer",
+  "project-overseer": "a project's overseer",
+  "project-assistant": "an organization's Project Assistant",
+  "gathering-sessions": "a gathering (hand-off) session",
+  notifications: "a notification Sova sends",
+  "merge-queue": "a project's merge queue",
+  summaries: "the summary line and chat memory",
+  titles: "session titles",
+  decisions: "the Decisions checks (needs you, message labels)",
+  mesh: "the computers linked in the mesh",
+  search: "web search and reading links",
+  extensions: "installed extensions",
+  mcp: "MCP servers",
+  voice: "voice input",
+  outreach: "messages Sova sends through Outreach",
+  "public-links": "public links and where they open",
+  updates: "Sova's updates",
+  server: "Sova's server on this computer",
+  accounts: "sign-ins and keys chats use",
+  models: "which models a chat may pick and run",
+  page: "this browser's page",
+} as const;
+export type Context = keyof typeof CONTEXTS;
+export const CONTEXT_IDS = Object.keys(CONTEXTS) as readonly Context[];
+
+/**
+ * When a change reaches a place. Fixed words, so a screen's "when it applies" line and the proof read the
+ * same thing: `at-once` means the next use after the save, with nothing restarted.
+ */
+export const MOMENTS = {
+  "at-once": "at once",
+  "next-turn": "from its next turn",
+  "next-message": "from its next message",
+  "next-new-chat": "new chats only",
+  "next-session": "new sessions only",
+  "next-worker": "workers started after",
+  "next-request": "from its next request",
+  "next-check": "from the next check",
+  "next-sweep": "from the next sweep",
+  "next-send": "from the next send",
+  "next-notification": "from the next notification",
+  "next-upload": "from the next upload",
+  "next-landing": "from the next landing",
+  "next-review": "from the next review",
+  "next-cleanup": "from the next cleanup",
+  "next-merge-thread": "from the next fresh merge thread",
+  "next-approval": "from the next approval",
+  "once-merged": "once the change is merged on the host",
+  "next-reload": "after the page reloads",
+  "after-restart": "after Sova restarts",
+} as const;
+export type Moment = keyof typeof MOMENTS;
+export const MOMENT_IDS = Object.keys(MOMENTS) as readonly Moment[];
+
+/** One place that must follow a setting, and from when. `note` says what about it follows, when not obvious. */
+export interface Follower {
+  context: Context;
+  when: Moment;
+  note?: string;
+}
+/** At least one: a setting nothing follows can't be declared. */
+export type Followers = readonly [Follower, ...Follower[]];
+
+/**
+ * A condition on another declaration, by id: shown (or usable) only while `setting` is `equals`. `because`
+ * is the row's reason when it isn't ("Turn on Photos first.").
+ */
+export interface Condition {
+  setting: string;
+  equals: unknown;
+  because: string;
+}
+/**
+ * A condition of this computer the server answers (the platform, an installed service, a pinned
+ * environment variable): its id, and the row's reason when it doesn't hold.
+ */
+export interface Availability {
+  when: string;
+  because: string;
+}
+
+interface Common {
+  /** Append only: `<screen>.<name>`. */
+  id: string;
+  label: string;
+  /** Extra words search finds it by, beyond its label. */
+  words?: readonly string[];
+  /** Old names it was known by (a screen's or a setting's), found by search too. */
+  aliases?: readonly string[];
+  visibleWhen?: Condition;
+  enabledWhen?: Condition;
+  available?: Availability;
+  /** Never listed by search or shown to a chat: a key or a token. */
+  secret?: true;
+}
+
+/** A value of a setting as it is kept. */
+interface SettingSpec<T> extends Common {
+  kind: SettingKind;
+  default: T;
+  /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
+  rule?: Rule;
+  choices?: readonly T[];
+  /**
+   * The stored value read the way its owner reads it, or undefined when it doesn't hold one (the default
+   * is then in force). Without it a value is read by its kind (shared/settings/in-force.ts `byKind`).
+   */
+  parse?: (raw: unknown) => T | undefined;
+  /** A number kept in smaller units than it is typed in: stored = typed × scale (MB typed, bytes kept). */
+  scale?: number;
+  store: StoreId;
+  /** Where in the store: a dotted path ("features.messageLabels"), or "" for the whole document. */
+  key: string;
+  /** Older paths of the same value its owner still reads when `key` is missing (a renamed key). */
+  oldKeys?: readonly string[];
+  save: "staged" | "immediate" | "own-confirm";
+  followers: Followers;
+}
+
+/** A button: what it does is its effect on the places it names. */
+interface ActionSpec extends Common {
+  /** The store it changes, if any (Remove an extension); none for one that only starts something. */
+  store?: StoreId;
+  /** It asks first, in these words. */
+  confirm?: string;
+  effects: Followers;
+}
+
+/** A read-only fact the screen shows: where it comes from. */
+interface FactSpec extends Common {
+  /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
+  source: StoreId | "probe";
+}
+
+declare const brand: unique symbol;
+interface Branded<K extends DeclKind> {
+  readonly [brand]: K;
+}
+
+/** A declared setting: made only by `setting()`, so nothing can stand in for a declaration. */
+export type Setting<T = unknown> = Readonly<Omit<SettingSpec<T>, "followers"> & { followers: Followers; save: SettingSpec<T>["save"] }> & Branded<SettingKind>;
+export type Action = Readonly<ActionSpec & { kind: "action"; save: "action" }> & Branded<"action">;
+export type Fact = Readonly<FactSpec & { kind: "fact"; save: "read-only" }> & Branded<"fact">;
+export type Decl = Setting<any> | Action | Fact;
+
+const ID = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
+function common(c: Common): void {
+  if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
+  if (!(SCREENS as readonly string[]).includes(c.id.slice(0, c.id.indexOf(".")))) throw new Error(`settings: "${c.id}" names no screen`);
+  if (!c.label.trim()) throw new Error(`settings: ${c.id} has no label`);
+}
+function followersOk(id: string, list: readonly Follower[] | undefined): void {
+  // The type already wants one; this holds a cast or a spread of an empty list to it too.
+  if (!Array.isArray(list) || list.length === 0) throw new Error(`settings: ${id} names no place that follows it`);
+  for (const f of list) {
+    if (!(f.context in CONTEXTS)) throw new Error(`settings: ${id} names an unknown place "${f.context}"`);
+    if (!(f.when in MOMENTS)) throw new Error(`settings: ${id} names an unknown moment "${f.when}"`);
+  }
+}
+
+/** Declare a setting: a value the person sets, kept in a store, followed by at least one place. */
+export function setting<T>(spec: SettingSpec<T>): Setting<T> {
+  common(spec);
+  followersOk(spec.id, spec.followers);
+  if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  return Object.freeze({ ...spec }) as unknown as Setting<T>;
+}
+
+/** Declare a button: what it changes and where that shows. */
+export function action(spec: ActionSpec): Action {
+  common(spec);
+  followersOk(spec.id, spec.effects);
+  return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
+}
+
+/** Declare a read-only fact the screen shows. */
+export function fact(spec: FactSpec): Fact {
+  common(spec);
+  return Object.freeze({ ...spec, kind: "fact", save: "read-only" }) as unknown as Fact;
+}
+
+/**
+ * One screen's declarations, keyed by id. The key must be the declaration's own id and start with the
+ * screen's, so a declaration can't be filed under another's name or another screen.
+ */
+export function screen<const S extends Screen, const D extends Record<string, Decl>>(name: S, decls: D & { [K in keyof D]: K extends `${S}.${string}` ? D[K] : never }): D {
+  for (const [key, d] of Object.entries(decls)) {
+    if (d.id !== key) throw new Error(`settings: ${key} is filed under another id (${d.id})`);
+    if (!key.startsWith(`${name}.`)) throw new Error(`settings: ${key} is filed under the ${name} screen`);
+  }
+  return decls;
+}
+
+export const isSetting = (d: Decl): d is Setting<any> => d.kind !== "action" && d.kind !== "fact";
+export const isAction = (d: Decl): d is Action => d.kind === "action";
+export const isFact = (d: Decl): d is Fact => d.kind === "fact";
+
+/** The places a declaration names: a setting's followers, an action's effects, none for a fact. */
+export const placesOf = (d: Decl): readonly Follower[] => (isSetting(d) ? d.followers : isAction(d) ? d.effects : []);

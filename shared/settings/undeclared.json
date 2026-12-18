@@ -1,0 +1,25 @@
+{
+  "about": "The Settings screens whose settings aren't declared yet (shared/settings/). Only shrinks: a screen leaves once its module is in shared/settings/index.ts, and the list must reach empty.",
+  "screens": [
+    "general",
+    "models",
+    "accounts",
+    "mcp-servers",
+    "search",
+    "extensions",
+    "alignment",
+    "profiles",
+    "overseer",
+    "notifications",
+    "summaries",
+    "memory",
+    "merge-queue",
+    "themes",
+    "keyboard",
+    "mesh",
+    "public-links",
+    "outreach",
+    "voice",
+    "experimental"
+  ]
+}

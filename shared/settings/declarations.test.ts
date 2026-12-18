@@ -1,0 +1,196 @@
+// The declarations of Settings (shared/settings/): each one well formed, each setting followed by at least
+// one place, its default a value it can hold, the value-in-force rule over its edges, and the retired values.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import {
+  CONTEXTS,
+  DECLARED_SCREENS,
+  MOMENTS,
+  RETIRED,
+  SCREENS,
+  STORES,
+  action,
+  declOf,
+  fact,
+  inForce,
+  isAction,
+  isSetting,
+  placesOf,
+  screen,
+  setting,
+  settingsList,
+  storedValue,
+  valueAt,
+  type Decl,
+  type Setting,
+} from "./index";
+import { check } from "../form-rules";
+
+const all = settingsList();
+
+describe("every declaration", () => {
+  test("is listed once, under its own id and its own screen, with a label", () => {
+    const ids = all.map((d) => d.id);
+    assert.equal(new Set(ids).size, ids.length, "an id is declared twice");
+    for (const d of all) {
+      assert.equal(declOf(d.id), d, d.id);
+      assert.ok((SCREENS as readonly string[]).includes(d.id.split(".")[0]!), d.id);
+      assert.ok(d.label.trim(), d.id);
+    }
+  });
+
+  test("a setting or an action names at least one place that follows it, from the fixed words", () => {
+    for (const d of all.filter((d) => d.kind !== "fact")) {
+      const places = placesOf(d);
+      assert.ok(places.length > 0, `${d.id} names no place`);
+      for (const p of places) {
+        assert.ok(p.context in CONTEXTS, `${d.id}: ${p.context}`);
+        assert.ok(p.when in MOMENTS, `${d.id}: ${p.when}`);
+      }
+    }
+  });
+
+  test("names a store that exists, and a setting's default is a value it can hold", () => {
+    for (const d of all) {
+      const store = isSetting(d) ? d.store : isAction(d) ? d.store : d.source === "probe" ? undefined : d.source;
+      if (store !== undefined) assert.ok(store in STORES, `${d.id}: ${store}`);
+      if (!isSetting(d)) continue;
+      if (d.default === null || (d.kind === "text" && d.secret)) continue;
+      const doc = d.key === "" ? d.default : d.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), d.default);
+      assert.deepEqual(storedValue(d, doc), d.default, `${d.id}'s default doesn't read back as itself`);
+      if (d.kind === "number" && d.rule) assert.ok(check(d.rule, (d.default as number) / (d.scale ?? 1)).ok, `${d.id}'s default breaks its rule`);
+      if (d.kind === "choice") assert.ok(d.choices!.includes(d.default), d.id);
+    }
+  });
+
+  test("a condition names a declared switch or value", () => {
+    for (const d of all) for (const c of [d.visibleWhen, d.enabledWhen]) if (c) assert.ok(declOf(c.setting), `${d.id} depends on ${c.setting}`);
+  });
+
+  test("two settings never share one key of one store", () => {
+    const seen = new Map<string, string>();
+    for (const d of all.filter(isSetting)) {
+      const at = `${d.store}:${d.key}`;
+      assert.ok(!seen.has(at), `${d.id} and ${seen.get(at)} are both ${at}`);
+      seen.set(at, d.id);
+    }
+  });
+});
+
+describe("the factories refuse a declaration that isn't one", () => {
+  const base = { kind: "switch", label: "X", default: false, store: "decisions", key: "x", save: "staged", followers: [{ context: "decisions", when: "next-check" }] } as const;
+  test("no place that follows it", () => {
+    // @ts-expect-error: a setting with no follower doesn't type check
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [] }), /names no place/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [] as unknown as typeof base.followers }), /names no place/);
+    // @ts-expect-error: nor an action with no effect
+    assert.throws(() => action({ id: "decisions.y", label: "Y", effects: [] }), /names no place/);
+  });
+  test("an unknown place or moment, a bad id, no screen, no label", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "nowhere" as "decisions", when: "next-check" }] }), /unknown place/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "decisions", when: "someday" as "next-check" }] }), /unknown moment/);
+    assert.throws(() => setting({ ...base, id: "Decisions" }), /isn't a declaration id/);
+    assert.throws(() => setting({ ...base, id: "nowhere.x" }), /names no screen/);
+    assert.throws(() => fact({ id: "decisions.z", label: " ", source: "probe" }), /no label/);
+  });
+  test("a choice with no choices", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", kind: "choice", choices: [] }), /no choices/);
+  });
+  test("a screen files a declaration only under its own id and screen", () => {
+    const d = setting({ ...base, id: "decisions.x" });
+    assert.throws(() => screen("decisions", { "decisions.other": d } as never), /filed under another id/);
+    // @ts-expect-error: a decisions setting filed under Organizations doesn't type check
+    assert.throws(() => screen("organizations", { "decisions.x": d }), /filed under the organizations screen/);
+  });
+});
+
+describe("the value in force", () => {
+  const n = setting<number>({
+    id: "organizations.test-n",
+    kind: "number",
+    label: "N",
+    rule: { kind: "whole", label: "N", min: 1, max: 8 },
+    default: 4,
+    store: "baton",
+    key: "a.n",
+    oldKeys: ["n"],
+    save: "staged",
+    followers: [{ context: "gathering-sessions", when: "next-message" }],
+  });
+  test("nothing stored, or nothing that holds a value: the default", () => {
+    for (const doc of [undefined, null, {}, { a: {} }, { a: { n: 0 } }, { a: { n: 9 } }, { a: { n: 2.5 } }, { a: { n: "3" } }, { a: 5 }])
+      assert.deepEqual(inForce(n, { doc }), { value: 4, why: "default", stored: undefined }, JSON.stringify(doc));
+  });
+  test("a stored value within its rule, at both edges", () => {
+    for (const v of [1, 8, 3]) assert.deepEqual(inForce(n, { doc: { a: { n: v } } }), { value: v, why: "stored", stored: v });
+  });
+  test("an old key counts only while the key holds nothing", () => {
+    assert.equal(inForce(n, { doc: { n: 2 } }).value, 2);
+    assert.equal(inForce(n, { doc: { n: 2, a: { n: 7 } } }).value, 7);
+    assert.equal(inForce(n, { doc: { n: 2, a: { n: 99 } } }).value, 2);
+  });
+  test("inherited only when nothing is stored here", () => {
+    const inherited = { value: 6, from: "the host" };
+    assert.deepEqual(inForce(n, { doc: {}, inherited }), { value: 6, why: "inherited", stored: undefined, from: "the host" });
+    assert.deepEqual(inForce(n, { doc: { a: { n: 2 } }, inherited }), { value: 2, why: "stored", stored: 2 });
+  });
+  test("an override wins and keeps the stored preference beside it, untouched", () => {
+    const doc = { a: { n: 2 } };
+    const before = JSON.stringify(doc);
+    assert.deepEqual(inForce(n, { doc, override: { value: 7, from: "SOVA_N" } }), { value: 7, why: "overridden", stored: 2, from: "SOVA_N" });
+    assert.equal(JSON.stringify(doc), before);
+  });
+  test("unavailable on this computer: the default, whatever is stored or overrides it", () => {
+    assert.deepEqual(inForce(n, { doc: { a: { n: 2 } }, override: { value: 7, from: "x" }, unavailable: "Linux only." }), { value: 4, why: "unavailable", stored: 2, from: "Linux only." });
+  });
+  test("a scaled number: kept in bytes, ruled in MB", () => {
+    const mb = declOf("organizations.photo-mb") as Setting<number>;
+    assert.equal(inForce(mb, { doc: { photos: { maxBytes: 3 * 1024 * 1024 } } }).value, 3 * 1024 * 1024);
+    assert.equal(inForce(mb, { doc: { photos: { maxBytes: 3 * 1024 * 1024 + 1 } } }).why, "default");
+    assert.equal(inForce(mb, { doc: { photos: { maxBytes: 11 * 1024 * 1024 } } }).why, "default");
+  });
+  test("a switch reads only a boolean", () => {
+    const sw = declOf("decisions.attention") as Setting<boolean>;
+    for (const [raw, want] of [[true, true], [false, false], ["true", false], [1, false], [null, false]] as const)
+      assert.equal(inForce(sw, { doc: { features: { attention: raw } } }).value, want, String(raw));
+  });
+  test("valueAt walks own keys only", () => {
+    assert.equal(valueAt({ a: { b: 1 } }, "a.b"), 1);
+    assert.equal(valueAt({ a: [1] }, "a.0"), undefined);
+    assert.equal(valueAt({}, "toString"), undefined);
+  });
+});
+
+describe("retired values", () => {
+  test("each names a store, is no declared setting's key, and is listed once", () => {
+    const keys = new Set(all.filter(isSetting).flatMap((d) => [d.key, ...(d.oldKeys ?? [])].map((k) => `${d.store}:${k}`)));
+    const seen = new Set<string>();
+    for (const r of RETIRED) {
+      const at = `${r.store}:${r.key}`;
+      assert.ok(r.store in STORES, at);
+      assert.ok(!keys.has(at), `${at} is retired and still a setting's key`);
+      assert.ok(!seen.has(at), at);
+      seen.add(at);
+      assert.match(r.since, /^[0-9a-f]{7,}$/);
+    }
+  });
+  test("a retired key is never read into a setting's value", () => {
+    for (const r of RETIRED)
+      for (const d of all.filter((d): d is Setting => isSetting(d) && d.store === r.store)) {
+        const doc = r.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), true);
+        assert.equal(storedValue(d, doc), undefined, `${d.id} reads ${r.key}`);
+      }
+  });
+});
+
+test("the screens not yet declared only shrink (shared/settings/undeclared.json)", () => {
+  const listed = JSON.parse(readFileSync(join(import.meta.dirname, "undeclared.json"), "utf8")) as { screens: string[] };
+  const missing = SCREENS.filter((s) => !DECLARED_SCREENS.includes(s));
+  assert.deepEqual(listed.screens, missing, "undeclared.json must list exactly the screens with no declarations: remove a screen once it is declared");
+});
+
+// Keep the type of a whole list usable by a proof table.
+const _decls: readonly Decl[] = all;
+void _decls;

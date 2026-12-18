@@ -7,8 +7,11 @@
  * module loaded again, as a new page loads it, reading this browser's storage). Page modules are imported when a place
  * first acts.
  */
-import type { SettingBinding } from "../engine.test.helper";
+import { mkdirSync, readdirSync, utimesSync, writeFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { SessionSummary } from "../../../shared/protocol";
+import { json } from "../harness.test.helper";
 
 const done = () => new Response("{}");
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
@@ -76,6 +79,96 @@ async function sidebarTip(): Promise<string> {
   const html = renderToString(() => solid.createComponent(RowCardScope.Provider, { value: true, get children() { return useRowTip()("the row's title") ?? "no tooltip"; } }));
   return html.includes("no tooltip") ? "the card says it" : "its own tooltip";
 }
+
+// ---- Chat homes ------------------------------------------------------------------------------------------------
+
+/**
+ * Chat homes (Sova's settings.json storage.chatHomes), saved as the screen's switch saves it (src/components/
+ * ChatStorageSetting.tsx: PUT /api/settings with its storage). Where each new chat's conversation is written: in a
+ * home of its own (server/chat-homes/root.ts isHomeSessionFile), or in pi's folder for its cwd as before homes.
+ */
+type Layout = "its own home" | "pi's folder";
+const layoutOf = async (path: string): Promise<Layout> => ((await import("../../chat-homes/root")).isHomeSessionFile(path) ? "its own home" : "pi's folder");
+const homesExpect = (v: boolean): Layout => (v ? "its own home" : "pi's folder");
+const homesCwd = (env: ProofEnv) => {
+  const d = join(env.agentDir, "proof-homes-cwd");
+  mkdirSync(d, { recursive: true });
+  return d;
+};
+/** A new chat as the page makes one (POST /api/sessions). */
+async function aNewChat(env: ProofEnv): Promise<string> {
+  const res = await env.request("/api/sessions", json("POST", { cwd: homesCwd(env) }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a new chat: ${res.status} ${out.error}`);
+  return out.path;
+}
+/** New Coding Session in a project, its worktree later (POST /api/projects/<id>/overseer/coding): a build's session file. */
+async function aCodingSession(env: ProofEnv): Promise<string> {
+  const { theWorld } = await import("./organizations.test.helper");
+  const id = (await theWorld(env)).projectId;
+  const res = await env.request(`/api/projects/${encodeURIComponent(id)}/overseer/coding`, json("POST", { worktree: "later" }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a coding session: ${res.status} ${out.error}`);
+  return out.path;
+}
+/** A finished chat in pi's folder (a question and its answer), written ten minutes ago: what a fork copies from. */
+let finished = 0;
+function aFinishedChat(env: ProofEnv): string {
+  const dir = join(env.agentDir, "sessions", "--proof-homes--");
+  mkdirSync(dir, { recursive: true });
+  const id = `0197a000-0000-7000-8000-${String(++finished).padStart(12, "0")}`;
+  const path = join(dir, `2026-12-01T00-00-00-000Z_${id}.jsonl`);
+  const at = (n: number) => new Date(Date.UTC(2026, 11, 1, 0, 0, n)).toISOString();
+  writeFileSync(path, [
+    { type: "session", version: 3, id, timestamp: at(0), cwd: homesCwd(env) },
+    { type: "message", id: "u1", parentId: null, timestamp: at(1), message: { role: "user", content: [{ type: "text", text: "question" }], timestamp: 0 } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at(2), message: { role: "assistant", content: [{ type: "text", text: "answer" }], stopReason: "stop", timestamp: 0 } },
+  ].map((l) => `${JSON.stringify(l)}\n`).join(""));
+  utimesSync(path, Date.now() / 1000 - 600, Date.now() / 1000 - 600);
+  return path;
+}
+/** A fork of a finished chat at its answer, as the page's Fork asks (POST /api/sessions/fork). */
+async function aFork(env: ProofEnv): Promise<string> {
+  const res = await env.request("/api/sessions/fork", json("POST", { path: aFinishedChat(env), entryId: "a1" }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a fork: ${res.status} ${out.error}`);
+  return out.path;
+}
+
+/**
+ * A worker of the chat at `parent`, started as the chat host's registry starts one (server/chat-workers.ts, the
+ * real registry's records: no folder of its own), its process faked: where its conversation is written, and whether
+ * its record is beside it in the home.
+ */
+let workers = 0;
+async function aWorkerOf(env: ProofEnv, parent: string): Promise<string> {
+  const { WorkerRegistry } = await import("../../chat-workers");
+  const { homeOfSessionFile } = await import("../../chat-homes/root");
+  const procs = {
+    start: async (rec: { chatId: string }) => ({
+      mirror: { sessionId: rec.chatId, running: false, starting: false, compacting: false, model: null, thinking: "low", worker: { proc: `p${++workers}`, lastSettled: null } },
+      at: { pid: 1000 + workers, unit: "u" },
+      closed: false,
+      call: async (method: string) => (method === "send" ? { queued: false, turnId: null } : method === "feedSince" ? { gap: true } : null),
+      sendWorker: () => {},
+    }),
+    stop: async () => {},
+  };
+  const reg = new WorkerRegistry(procs as never, { openParent: async () => {}, logResume: () => {}, archived: () => false, autoResume: () => false });
+  const cwd = homesCwd(env);
+  const ref = await reg.start({
+    key: `proof-homes:${++workers}`,
+    spec: { kind: "worker", parent: { sessionId: "proof-parent", path: parent, workerId: `ag_${workers}` }, cwd, model: "zai/glm-5.3", thinking: "low", builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true },
+    session: { new: { dir: join(env.agentDir, "sessions", "--proof-homes-workers--") } },
+    task: null,
+  } as never);
+  const home = homeOfSessionFile(ref.sessionFile);
+  const recordBeside = !!home && existsSync(join(home, "workers")) && readdirSync(join(home, "workers")).some((f) => f.includes(ref.chatId));
+  return `${await layoutOf(ref.sessionFile)}${recordBeside ? ", its record beside it" : ""}`;
+}
+const workerExpect = (v: boolean) => (v ? "its own home, its record beside it" : "pi's folder");
+/** A thing made before the save: where it is written stays where it was. */
+const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({ take: make, observe: async (path: unknown) => layoutOf(path as string) });
 
 export const GENERAL_BINDINGS = {
   "general.recent-count": {
@@ -157,6 +250,38 @@ export const GENERAL_BINDINGS = {
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
         },
       ],
+    },
+  },
+  "general.chat-homes": {
+    save: (v: boolean, env) => env.request("/api/settings", json("PUT", { storage: { chatHomes: v } })),
+    places: {
+      "new-chats": [
+        {
+          seam: "server/app.ts POST /api/sessions → server/chat-homes/place.ts createNewChatFile: where the new chat's conversation is written",
+          observe: async (env) => layoutOf(await aNewChat(env)),
+          expect: homesExpect,
+          opened: madeBefore(aNewChat),
+        },
+        {
+          seam: "server/build-loadout.ts makeSessionFile (New Coding Session, POST /api/projects/<id>/overseer/coding): where the coding session's conversation is written",
+          observe: async (env) => layoutOf(await aCodingSession(env)),
+          expect: homesExpect,
+          opened: madeBefore(aCodingSession),
+        },
+        {
+          seam: "server/session-fork-routes.ts POST /api/sessions/fork → newChatPlacer: where the fork's conversation is written",
+          observe: async (env) => layoutOf(await aFork(env)),
+          expect: homesExpect,
+          opened: madeBefore(aFork),
+        },
+      ],
+      workers: {
+        seam: "server/chat-workers.ts start → placedByParent: where a new chat's worker's conversation and record are written",
+        observe: async (env) => aWorkerOf(env, await aNewChat(env)),
+        expect: workerExpect,
+        // A chat made before the save: its worker started after it is written where that chat's helpers always were.
+        opened: { take: aNewChat, observe: (parent, env) => aWorkerOf(env, parent as string) },
+      },
     },
   },
 } satisfies Record<string, SettingBinding>;

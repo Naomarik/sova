@@ -73,6 +73,14 @@ export async function wired(on: boolean, door: "port" | { listener: number } = "
   fake!.dashboard.service = `http://127.0.0.1:${door === "port" ? TARGET : door.listener}`;
   if (door === "port") (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
 }
+/** Sova's start as the wiring sees it, with the share tunnel stopped first (as its settle stops one no route wants): wired again, its door the port's number. */
+export async function rewired(): Promise<void> {
+  const wiring = await import("../../share/tunnel/wiring");
+  wiring.stopTunnelWiring();
+  await stopShareTunnel();
+  await wiring.startTunnelWiring({ env: process.env });
+  (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
+}
 export async function stopPublicLinksWorld(): Promise<void> {
   if (realFetch) globalThis.fetch = realFetch;
   (await import("../../share/tunnel/wiring")).stopTunnelWiring();
@@ -243,9 +251,13 @@ const GATEWAY: SettingBinding<Gateway | null> = {
 };
 
 const ACCOUNT: SettingBinding<Account | null> = {
+  // Wired as the server wires it (a save's change event reaches the share tunnel), then the token pasted and Account
+  // chosen: its tunnel starts for A0.
   prepare: async (env) => {
     await wired(false);
     await stopShareTunnel();
+    rmSync(join(env.files.stateDir, "tunnels", "account-token.env"), { force: true });
+    await wired(true);
     await saved(await pasteToken(env, T0), "the Account token");
     await saved(await putLinks(env, { route: "account", account: A0 }), "Cloudflare Account");
   },
@@ -258,8 +270,16 @@ const ACCOUNT: SettingBinding<Account | null> = {
       { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "account", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
       { provenIn: INTEGRATION, by: "server/share/listener.ts" },
       {
-        pending: "the Account tunnel's address (accountTunnel's publicUrl, taken at each start): whether a tunnel running across a save of a new address follows it is not yet driven",
-        by: "server/share/tunnel/account-token.ts",
+        seam: "server/share/tunnel/account-token.ts accountTunnel (the tunnel manager's Account dep, read at its start and at each demand on the running share tunnel): the address the Account tunnel runs for",
+        observe: accountAddress,
+        expect: (v) => v?.publicUrl ?? null,
+        // The wiring follows saves only (§mesh.public/setting): the file removed by hand reaches it at Sova's next start.
+        restart: { why: "the share tunnel's wiring follows saves only; Sova's start with no file stops the tunnel the route no longer wants (its settle) and wires it again", run: rewired },
+        // The tunnel running across the save: still the same unit (no restart), at the new address.
+        opened: {
+          take: async () => (await accountAddress(), fake!.starts.length),
+          observe: async (h) => (fake!.starts.length === h ? accountAddress() : "restarted"),
+        },
       },
     ],
     "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => ({ url: v?.previewUrl ?? null, mode: v?.previewUrl ? null : "tunnel" }), opened: atEachMint },
@@ -283,6 +303,12 @@ async function runningOn(): Promise<string | null> {
 async function startedOn(): Promise<string | null> {
   await (await import("../../share/tunnel/manager")).ensureTunnel(SHARE).catch(() => null);
   return runningOn();
+}
+
+/** The share tunnel demanded (as the next link shared demands it, started if it isn't): the address it runs for on Cloudflare Account, or none. */
+async function accountAddress(): Promise<string | null> {
+  const s = await (await import("../../share/tunnel/manager")).ensureTunnel(SHARE).catch(() => null);
+  return s && s.mode === "account" && (s.state === "up" || s.state === "degraded") ? s.origin : null;
 }
 
 /** What the share tunnel runs as now (the in-process tunnels' last start while it is up): Account's, Free's, or none. */

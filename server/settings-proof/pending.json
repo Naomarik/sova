@@ -144,7 +144,6 @@
     "public-links.gateway × new-chats × opened",
     "public-links.account × new-chats × opened",
     "public-links.turn-on × confirm",
-    "public-links.account × public-links × server/share/tunnel/account-token.ts",
     "public-links.verify × public-links × server/share/candidate.ts",
     "public-links.download × public-links × server/share/tunnel/download.ts",
     "public-links.resync × mesh × server/mesh/build-id.ts",

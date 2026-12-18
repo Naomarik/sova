@@ -7,7 +7,6 @@
     "models.subagent-providers-off",
     "models.subagent-models-off",
     "models.request-limits",
-    "models.check-fireworks",
     "profiles.helpers × workers × opened",
     "profiles.helpers × teams",
     "merge-queue.on × merge-queue × server/project-services/release-wire.ts",

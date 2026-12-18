@@ -1,11 +1,13 @@
 /**
- * Settings → Models' Check Now for Ollama Cloud (shared/settings/models.ts models.check-ollama), pressed as the screen
- * presses it (POST /api/settings/models/check), and Settings → Accounts' Test on the Ollama Cloud row
- * (accounts.test-key, POST /api/settings/accounts/keys/ollama-cloud/test), which runs that same round. Both are proven
- * in a test file of their own (server/settings-proof/models-check.test.ts): the round's check is a process singleton
- * (server/harness/pi/model-sync.ts modelCheck) that reads whether checks may run once, when it is made, and that
- * file's model runtime reads a models.json with Ollama Cloud in it. Every request of the round (ollama.com's
- * /api/tags, /api/show and /api/usage, models.dev) is answered in-process by the stand-in below.
+ * Settings → Models' two Check Now buttons: Ollama Cloud's (shared/settings/models.ts models.check-ollama), pressed as
+ * the screen presses it (POST /api/settings/models/check), with Settings → Accounts' Test on the Ollama Cloud row
+ * (accounts.test-key, POST /api/settings/accounts/keys/ollama-cloud/test), which runs that same round; and
+ * Fireworks' (models.check-fireworks, POST /api/settings/models/check/fireworks). All are proven in a test file of
+ * their own (server/settings-proof/models-check.test.ts): each check is a process singleton
+ * (server/harness/pi/model-sync.ts modelCheck, server/harness/pi/fireworks.ts fireworksCheck) that reads whether
+ * checks may run once, when it is made, and that file's model runtime reads a models.json with Ollama Cloud in it.
+ * Every request of a check (ollama.com's /api/tags, /api/show and /api/usage; Fireworks' lists and its asks per
+ * model; models.dev) is answered in-process by the stand-in below.
  */
 import type { ActionBinding, EffectProof, ProofEnv } from "../engine.test.helper";
 
@@ -27,7 +29,9 @@ export const OLLAMA_MODELS = {
     },
   },
 };
-export const OLLAMA_AUTH = { [OLLAMA]: { type: "api_key", key: OLLAMA_KEY } };
+/** Fireworks' key: the check asks with it. */
+const FIREWORKS_KEY = "fw-proof-key";
+export const PROOF_AUTH = { [OLLAMA]: { type: "api_key", key: OLLAMA_KEY }, fireworks: { type: "api_key", key: FIREWORKS_KEY } };
 
 /**
  * What ollama.com answers now: the models its list names beside KNOWN (one more each arrange, never listed before),
@@ -41,9 +45,33 @@ const LEVELS: readonly { values: (string | boolean)[]; menu: string[] }[] = [
 ];
 let round = 0;
 
-/** The process's fetch while that file runs: ollama.com as the stand-in answers, models.dev empty, nothing else. */
+/** Fireworks' two models of the proof, as its serverless list names them; the key may use those in `usable`. */
+const FW = ["accounts/fireworks/models/proof-alpha", "accounts/fireworks/models/proof-beta"] as const;
+const fireworks = { usable: new Set<string>() };
+
+/** Fireworks as the stand-in answers: its serverless list names FW, its other lists nothing; an ask (a chat
+    completion with no message) is turned down as a bad request for a model the key may use, refused for the other,
+    and missing for any other id (pi's own Fireworks models). The US address knows nothing. */
+function fireworksAnswer(url: string, init?: RequestInit): Response {
+  if (!url.startsWith("https://api.fireworks.ai/")) return Response.json({ error: "not found" }, { status: 404 });
+  if (new Headers(init?.headers).get("authorization") !== `Bearer ${FIREWORKS_KEY}`) return Response.json({ error: "unauthorized" }, { status: 401 });
+  const path = url.slice("https://api.fireworks.ai".length);
+  if (path === "/v1/serverless/models") return Response.json({ data: FW.map((id) => ({ id, context_length: 32000, output_modalities: ["text"] })) });
+  if (path === "/inference/v1/models") return Response.json({ data: [] });
+  if (path.startsWith("/v1/accounts/fireworks/models?")) return Response.json({ models: [] });
+  if (path === "/inference/v1/chat/completions") {
+    const id = (JSON.parse(String(init?.body ?? "{}")) as { model?: string }).model ?? "";
+    if (fireworks.usable.has(id)) return Response.json({ error: { message: "messages must not be empty" } }, { status: 400 });
+    if ((FW as readonly string[]).includes(id)) return Response.json({ error: { message: "this account may not use this model" } }, { status: 403 });
+    return Response.json({ error: { message: "model not found" } }, { status: 404 });
+  }
+  return Response.json({ error: "not found" }, { status: 404 });
+}
+
+/** The process's fetch while that file runs: ollama.com and Fireworks as the stand-in answers, models.dev empty, nothing else. */
 export const standInFetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = input instanceof Request ? input.url : String(input);
+  if (/^https:\/\/(?:us\.)?api\.fireworks\.ai\//.test(url)) return fireworksAnswer(url, input instanceof Request ? { method: input.method, headers: input.headers, body: await input.text() } : init);
   if (url === "https://ollama.com/api/usage") return Response.json({});
   if (url === "https://ollama.com/api/tags") {
     standIn.asked++;
@@ -107,7 +135,35 @@ export const CHECK_OLLAMA: ActionBinding = {
   places: { models: { provenIn: MODELS_CHECK_PROOF, by: "server/app.ts" } },
 };
 
+/**
+ * The model menu after Fireworks' check: it offers exactly the proof's Fireworks models the key may use now. Each
+ * arrange has the stand-in let the key use another one than the menu offers now, so a check that didn't run, or ran
+ * and wasn't handed to the model runtime, shows the earlier offer.
+ */
+export const FIREWORKS_LIST: EffectProof<boolean> = {
+  seam: "POST /api/settings/models/check/fireworks, server/fireworks/routes.ts → server/harness/pi/fireworks.ts fireworksCheck().checkNow(): each candidate asked, Fireworks stood in, the list file written and synced onto the server's one model runtime → the model menu, GET /api/models, server/models.ts listModels",
+  arrange: async (env) => {
+    const offered = new Set((await menu(env)).map((m) => m.ref));
+    const now = FW.filter((id) => offered.has(`fireworks/${id}`));
+    const next = now.length === 1 && now[0] === FW[0] ? FW[1] : FW[0];
+    fireworks.usable = new Set([next]);
+    return next;
+  },
+  observe: async (h, env) => {
+    const offered = (await menu(env)).map((m) => m.ref).filter((r) => FW.some((id) => r === `fireworks/${id}`));
+    return offered.length === 1 && offered[0] === `fireworks/${h as string}`;
+  },
+  before: false,
+  after: true,
+};
+
+/** Check Now on Fireworks' line, as Settings → Models presses it. */
+export const CHECK_FIREWORKS: ActionBinding = {
+  press: (env) => env.request("/api/settings/models/check/fireworks", { method: "POST" }),
+  places: { models: { provenIn: MODELS_CHECK_PROOF, by: "server/fireworks/routes.ts" } },
+};
+
 /** Test on the Ollama Cloud row, as Settings → Accounts presses it: that row's key is checked in the same round. */
 export const pressOllamaTest = (env: ProofEnv): Promise<Response> => env.request(`/api/settings/accounts/keys/${OLLAMA}/test`, { method: "POST" });
 
-export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA } satisfies Record<string, ActionBinding>;
+export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA, "models.check-fireworks": CHECK_FIREWORKS } satisfies Record<string, ActionBinding>;

@@ -51,6 +51,7 @@ export const LOCAL_PARTS: Readonly<Record<string, string>> = {
   "GEN-041": "src/components/ServerSettings.tsx: Cancel declines the restart's question; the confirmation's proof declines it",
   "GEN-079": "src/components/ChatsFolderSetting.tsx: Cancel closes the move dialog before it starts, or its result after",
   "MOD-024": "src/components/FireworksModels.tsx: Add a key in Accounts opens Accounts on Fireworks (a way in)",
+  "MOD-026": "src/components/FireworksModels.tsx: Try Again, shown when Fireworks' last check couldn't be loaded, loads it again (src/lib/fireworks-status.ts refresh: GET /api/settings/models/check/fireworks), a read; Check Now runs the check",
   "MCP-055": "src/components/McpServerRow.tsx: Keep declines the removal's question; the confirmation's proof declines it",
   "EXT-009": "src/components/ExtensionsSettings.tsx: Add Extension opens the folder picker; Review and Add install",
   "EXT-015": "src/components/FolderPicker.tsx: the picker's recent folders and breadcrumbs browse folders, a read",

@@ -195,6 +195,13 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
   its folder for what it keeps. It must answer `GET /api/health`. Bare `node` runs under Sova's own runtime if
   this computer has no other. Sova restarts it after a crash, at most 5 starts in 60 s. If it stops while Sova
   isn't running, it comes back when Sova starts.
+- **Sova restarts a running program when what it was started with changes:** its folder, its command, or the
+  port, address, key file, data folder or chats folder Sova hands it. Sova checks at each start and every few
+  seconds, within the same 5 starts in 60 s, and never restarts one that reads Changed, one you stopped or one
+  that is off. A new runtime on `PATH` alone restarts nothing. Files replaced inside the same folder aren't a new
+  folder or command: with approvals they read Changed and **Approve** restarts it; with a list named by
+  `SOVA_EXTENSIONS_FILE`, press **Restart Program**. The first time a Sova with this check starts, each program
+  already running restarts once, since Sova has no note yet of what started it.
 - **Stopping Sova for good leaves an extension's program running; it stops when you stop it or Turn It Off.**
 - **Turn Off** stops its program and refuses its key at once, and keeps its place, data and approval. **Remove**
   does that too, forgets its approval and card trust, and closes its open cards. Your folder stays, and so does its
@@ -237,7 +244,8 @@ Everything above writes one entry in `~/.pi/agent/sova/extensions.json` (set `SO
 file). Sova reads it on every request. You can still edit it by hand, but what is added or edited outside the
 screen reads **Waiting for You** and runs nothing until you approve it. Entries already there when you first start
 this version are approved once as they stand. A server started with `SOVA_EXTENSIONS_FILE` counts its entries as
-approved, and they never read Changed: its own environment named that file, and test copies use it. An entry with a
+approved, and they never read Changed: its own environment named that file, and test copies use it. On such a
+server, point an entry at a new folder or command and its running program restarts within seconds. An entry with a
 `dist` and an `api` is the shape a hand-written one has, where you run the backend yourself:
 
 ```json
@@ -404,6 +412,8 @@ asks the person in its own dialog before anything that gives a computer more. Wi
 - Only the person answers: confirm and decline are Sova's page's own, refused to your key, and refused from
   your page (a `Referer` under `/ext/`, a frame). Don't build your own confirm button: point the person at
   Sova's dialog. `sessions` and `full` are in effect full access to the computer, and the dialog says so.
+- A link you made keeps the name it was given here: the other computer renaming itself changes nothing on this
+  one, and only a rename the person makes on this computer does. Your key can't rename it either.
 - A Sova without this answers the propose with `403` and `extensionRefused: true`.
 
 ### Speaking in a chat, and what a key can't do (extension contract v1.19)
@@ -598,7 +608,7 @@ most 64 KB of JSON:
 
 **Labels Sova shows on sessions** (extension contract v1.26). With `"screens": ["labels"]`, Sova shows up
 to 4 of your labels on chats (**Labels on a chat** above) as one extra muted line on each session row
-that carries one, in every list of session rows, and as one extra line under the folder in the open
+that carries one, in every list of session rows, and as one extra line along the bottom of the open
 session's head. It does so on this computer's sessions and a linked computer's alike. You say only
 which of your labels and where; Sova draws them as plain text. Your description file only names the
 place:
@@ -633,10 +643,13 @@ once per row. Answer within 2 seconds, with at most 64 KB of JSON:
   when too long (`web-shop · fix-rounding`). Hovering shows each value with its name and "From
   <title>", and a screen reader hears the same; the row's details card lists each under its name. A helper chat with none of its own shows the labels of
   the chat that started it; an archived chat shows its own. A chat with none of your labels looks
-  exactly as before.
-- **In the head**, the open chat gets one more line under its folder line, each value after its name
+  exactly as before. On the Agents board and a project's Sessions tab, a row that shows your line drops
+  Sova's own "No project" and "No branch", so they never contradict your values; a real project or branch
+  still shows.
+- **In the head**, the open chat gets one more line, the head's last, across its whole width under the
+  title, folder and chips, each value after its name
   (`Project web-shop · Branch fix-rounding · Box kim--fix-rounding`), cut with an ellipsis on a narrow
-  screen, the whole text on hover. A pane of a side-by-side workspace has no room for it: there the
+  screen, the whole text on hover. A chat with none has the head it had. A pane of a side-by-side workspace has no room for it: there the
   labels are added to the pane name's hover text only.
 - **With other extensions.** One extra line per row and one per head in all: extensions in the list's
   order, at most 4 values on a row and 6 in a head. A page reads at most 16 labels, the owner label

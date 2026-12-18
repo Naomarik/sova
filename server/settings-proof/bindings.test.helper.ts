@@ -14,6 +14,7 @@ import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 import { PROFILES_BINDINGS } from "./bindings/profiles.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
+import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -26,6 +27,7 @@ export const SERVER_BINDINGS: Table = {
   ...SUMMARIES_BINDINGS,
   ...PROFILES_BINDINGS,
   ...SEARCH_BINDINGS,
+  ...EXTENSIONS_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -124,13 +126,8 @@ export const SERVER_BINDINGS: Table = {
   "mcp-servers.approve": pending("a button: its effect and refusal"),
   "mcp-servers.check": pending("a button: its effect and refusal"),
   "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
-  "extensions.installed": pending("Extensions: a new chat's cards, an extension's page, commands and key, the Overseer's commands: next"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
-  "extensions.add": pending("a button: its effect and refusal"),
-  "extensions.approve": pending("a button: its effect and refusal"),
-  "extensions.choose-folder": pending("a button: its effect and refusal"),
   "extensions.program": pending("a button: its effect and refusal"),
-  "extensions.remove": pending("a button: its effect and refusal"),
   "mesh.host-name": pending("Mesh: the name peers are told, and where it shows: next"),
   "mesh.sync-settings": pending("Mesh: a sync category's documents with peers: next"),
   "mesh.sync-themes": pending("Mesh: a sync category's documents with peers: next"),

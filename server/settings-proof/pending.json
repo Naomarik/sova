@@ -104,13 +104,8 @@
     "mcp-servers.approve",
     "mcp-servers.check",
     "mcp-servers.remove-secret",
-    "extensions.installed",
     "extensions.link-trust",
-    "extensions.add",
-    "extensions.approve",
-    "extensions.choose-folder",
     "extensions.program",
-    "extensions.remove",
     "mesh.host-name",
     "mesh.sync-settings",
     "mesh.sync-themes",
@@ -170,6 +165,16 @@
     "voice.calibrate",
     "voice.find-best",
     "voice.delete-clips",
-    "voice.forget-device"
+    "voice.forget-device",
+    "extensions.installed × new-chats",
+    "extensions.installed × open-chats",
+    "extensions.installed × overseer",
+    "extensions.installed × mesh",
+    "extensions.add × confirm",
+    "extensions.approve × confirm",
+    "extensions.choose-folder × confirm",
+    "extensions.remove × open-chats",
+    "extensions.remove × confirm",
+    "extensions.remove#confirm-button"
   ]
 }

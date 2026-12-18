@@ -10,6 +10,7 @@ import type { Fact, SettingId, SETTINGS } from "../../shared/settings";
 import type { Bound } from "./engine.test.helper";
 import { DECISIONS_BINDINGS } from "./bindings/decisions.test.helper";
 import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
+import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -18,6 +19,7 @@ const pending = (why: string) => ({ pending: why });
 export const SERVER_BINDINGS: Table = {
   ...ORGANIZATIONS_BINDINGS,
   ...DECISIONS_BINDINGS,
+  ...OVERSEER_BINDINGS,
   "decisions.jev-key": pending("a secret file, not JSON: its proof saves through PUT /api/settings/decisions/key"),
   "decisions.remove-key": pending("a button: effect, refusal and confirmation"),
   "decisions.save-key": pending("a button: effect (stored, the chain asks Jev) and refusal (a key Jev rejects isn't stored)"),
@@ -43,7 +45,6 @@ export const SERVER_BINDINGS: Table = {
   "overseer.notes": pending("the Overseer's settings: next"),
   "overseer.explorer": pending("the Overseer's settings: next"),
   "overseer.extra-instructions": pending("the Overseer's settings: next"),
-  "overseer.auto-resume": pending("the Overseer's settings: next"),
   "overseer.memory": pending("the Overseer's settings: next"),
   "summaries.line-models": pending("Summaries: next"),
   "summaries.titles-on": pending("Summaries: next"),

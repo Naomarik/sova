@@ -1925,15 +1925,17 @@ export const freshVerbsChat = (projectId: string) => request<VerbsChatOpened>(`$
 
 const overseerBase = (projectId: string) => `${projectPath(projectId)}/overseer`;
 /** The overseer's own state and its coding sessions as recorded: no git, so it answers at once. */
-export const getProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(overseerBase(projectId));
+/** Its answers carry each coding session's labels the page reads (lib/labels-ask), for the Sessions tab's rows the list
+    doesn't hold. */
+export const getProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(withLabels(overseerBase(projectId)));
 /** The coding sessions with git's facts (the page's second, slower read), merged in by session. */
 export const getProjectWorktrees = (projectId: string) => request<ProjectWorktrees>(`${overseerBase(projectId)}/worktrees`);
-export const openProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(overseerBase(projectId), jsonInit("POST"));
+export const openProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(withLabels(overseerBase(projectId)), jsonInit("POST"));
 export const patchProjectOverseer = (projectId: string, patch: ProjectOverseerPatch) =>
-  request<ProjectOverseerInfo>(overseerBase(projectId), jsonInit("PATCH", patch));
-export const runProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(`${overseerBase(projectId)}/run`, jsonInit("POST"));
+  request<ProjectOverseerInfo>(withLabels(overseerBase(projectId)), jsonInit("PATCH", patch));
+export const runProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(withLabels(`${overseerBase(projectId)}/run`), jsonInit("POST"));
 /** A new conversation; the current one moves to its read-only history. */
-export const clearProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(`${overseerBase(projectId)}/clear`, jsonInit("POST"));
+export const clearProjectOverseer = (projectId: string) => request<ProjectOverseerInfo>(withLabels(`${overseerBase(projectId)}/clear`), jsonInit("POST"));
 export const projectOverseerActions = (projectId: string, limit = 30) =>
   request<OverseerAction[]>(`${overseerBase(projectId)}/actions?limit=${limit}`);
 export const projectOverseerIdeas = (projectId: string) => request<OverseerIdeasInfo>(`${overseerBase(projectId)}/ideas`);

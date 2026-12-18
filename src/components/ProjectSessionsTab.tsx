@@ -466,8 +466,9 @@ export function SessionsTab(props: {
     const landed = () => isFinished(v().facts.stages);
     const quiet = () => !v().facts.working && !landed() && isQuiet(v().facts.lastActive, now());
     const landing = createRowLand({ ready: () => (v().facts.working ? undefined : rowLand(v().branches)), ...rp.land });
-    // The labels extensions show on sessions (lib/label-show), from the page's own row of this session on any computer.
-    const labels = createMemo(() => labelShow.rowItemsFor(row().sessionId), [], { equals: sameLabelItems });
+    // The labels extensions show on sessions (lib/label-show), from the page's own row of this session on any computer,
+    // else from the overseer's record of it (read with the page's label pairs).
+    const labels = createMemo(() => labelShow.rowItemsFor(row().sessionId, row().labels), [], { equals: sameLabelItems });
     return (
       <SessionRow
         class="board-row"

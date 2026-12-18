@@ -18,6 +18,8 @@ import { pageOnlyRefusal, personWatching, yourClickRefusal } from "./page-only";
 import { notPageNorProven } from "./mesh/click-proof";
 import { PAGE_IS_THE_USERS } from "./merge-queue/routes";
 import { powerTurnsOn } from "../shared/powers";
+import type { ProjectOverseerInfo } from "../shared/project-overseer";
+import { parseLabelPairs, recordsWithLabels } from "./session-labels";
 
 /**
  * The operator's routes for project overseers (§app/project-overseer; the list is in
@@ -68,17 +70,27 @@ const handle =
     }
   };
 
+/** The overseer's info with each coding session's chat labels the request names (`labels=`, as the session list reads
+    them), so a project's Sessions tab shows them on a row the page's list doesn't hold. A request that names none, or
+    names them wrongly, gets the info exactly as before. */
+function withCodingLabels(c: Context, info: ProjectOverseerInfo): ProjectOverseerInfo {
+  const pairs = parseLabelPairs(c.req.query("labels"));
+  if (!pairs || !info.coding?.length) return info;
+  const coding = recordsWithLabels(info.coding, pairs);
+  return coding === info.coding ? info : { ...info, coding: [...coding] };
+}
+
 export function registerProjectOverseerRoutes(app: Hono<any>): void {
   const base = "/api/projects/:pid/overseer";
   app.get(base, handle(async (c) => {
     const p = pathsOf(c);
-    return c.json(await projectOverseerInfo(p.projectId), 200, NO_STORE);
+    return c.json(withCodingLabels(c, await projectOverseerInfo(p.projectId)), 200, NO_STORE);
   }));
   app.post(base, handle(async (c) => {
     const p = pathsOf(c);
     refuseArchived(c);
     await ensureProjectOverseer(p.projectId);
-    return c.json(await projectOverseerInfo(p.projectId), 200, NO_STORE);
+    return c.json(withCodingLabels(c, await projectOverseerInfo(p.projectId)), 200, NO_STORE);
   }));
   app.patch(base, handle(async (c) => {
     const p = pathsOf(c);
@@ -90,7 +102,7 @@ export function registerProjectOverseerRoutes(app: Hono<any>): void {
     }
     // Who changed it, for the settings history (§app.project-overseer/settings): the global Overseer, a script (the token in a header), or the page.
     const by = overseerOf(c) ? ({ kind: "overseer" } as const) : c.req.header(TOKEN_HEADER) !== undefined ? ({ kind: "operator", via: "script" } as const) : ({ kind: "operator", via: "page" } as const);
-    return c.json(await patchProjectOverseer(p.projectId, patch, by), 200, NO_STORE);
+    return c.json(withCodingLabels(c, await patchProjectOverseer(p.projectId, patch, by)), 200, NO_STORE);
   }));
   // Its memory switch: the Overseer's route's shape, its own overseer.json.
   app.get(`${base}/memory`, handle(async (c) => {
@@ -114,14 +126,14 @@ export function registerProjectOverseerRoutes(app: Hono<any>): void {
   }));
   app.post(`${base}/clear`, handle(async (c) => {
     const p = pathsOf(c);
-    return c.json(await clearProjectOverseer(p.projectId), 200, NO_STORE);
+    return c.json(withCodingLabels(c, await clearProjectOverseer(p.projectId)), 200, NO_STORE);
   }));
   app.post(`${base}/run`, handle(async (c) => {
     const p = pathsOf(c);
     refuseArchived(c);
     const r = await lookNow(p.projectId, true);
     if (!r.started) return c.json({ error: `Not started: ${r.why ?? "unknown"}.` }, 409);
-    return c.json(await projectOverseerInfo(p.projectId), 200, NO_STORE);
+    return c.json(withCodingLabels(c, await projectOverseerInfo(p.projectId)), 200, NO_STORE);
   }));
   app.get(`${base}/actions`, handle(async (c) => {
     const p = pathsOf(c);

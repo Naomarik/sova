@@ -15,7 +15,7 @@
  * and every reader answers empty.
  */
 import { batch, createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
-import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
+import type { ExtensionInfo, SessionLabels, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
@@ -83,9 +83,10 @@ export interface LabelShow {
   /** The open session's header values (at most 6), or empty: no line. */
   headItems(s: SessionSummary): LabelItem[];
   /** A row's values for a session known only by its id (a project's recorded coding session the list draws without
-      its summary): read from the page's own row of it, any computer's, read with the pairs like every other; empty
-      when the page holds none. */
-  rowItemsFor(sessionId: string): LabelItem[];
+      its summary): read from the page's own row of it, any computer's, read with the pairs like every other; when the
+      page holds none, from `labels`, what the record itself carries (GET /api/projects/:pid/overseer, read with the
+      same pairs), under the same rules, caps and order. Empty when neither has one. */
+  rowItemsFor(sessionId: string, labels?: SessionLabels): LabelItem[];
 }
 
 /** Nothing shown, ever: outside the provider, and the whole page while no extension names `labels`. */
@@ -222,8 +223,9 @@ export function createLabelShow(opts: {
     shown,
     rowItems: (s) => (shown().length ? rowItems(shown(), s, { parentOf: parentOf(), reads }) : []),
     headItems: (s) => (shown().length ? headItems(shown(), s, { parentOf: parentOf(), reads }) : []),
-    rowItemsFor: (id) => {
-      const s = byId()?.get(id);
+    rowItemsFor: (id, labels) => {
+      if (!shown().length) return [];
+      const s = byId()?.get(id) ?? (labels ? ({ id, path: "", labels } as unknown as SessionSummary) : undefined);
       return s ? rowItems(shown(), s, { parentOf: parentOf(), reads }) : [];
     },
   };

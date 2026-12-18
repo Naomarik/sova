@@ -15,7 +15,7 @@
  *   noteShareVisit, which the share routes call with the visitor's request): recorded on this host while the switch is on.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
@@ -143,6 +143,18 @@ async function visitRecorded(): Promise<boolean> {
 }
 
 const host = (url: string) => new URL(url).host;
+
+/**
+ * public-links.json as a person (or another process) writes it, with no route and no change event: the route `v`
+ * over this host's gateway G1 and, where the file keeps one, the Account's address A1, as the form's Save would leave it.
+ */
+export function writeRouteByHand(stateDir: string, v: string): void {
+  const file: Record<string, unknown> = { version: 1, route: v, gateway: G1 };
+  if (v !== "self") file.account = A1;
+  if (v === "off") file.offChosenAt = Date.now();
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(join(stateDir, "public-links.json"), `${JSON.stringify(file, null, 2)}\n`);
+}
 
 const ROUTE: SettingBinding<string> = {
   // Account and this host as the gateway need their address (and Account its token) saved first.

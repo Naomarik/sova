@@ -28,6 +28,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
 import { check, type Rule } from "../../shared/form-rules";
+import { STORES } from "../../shared/settings/stores";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
 
 /** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
@@ -391,7 +392,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     // at-once or next-turn place must show the new value through them too (a value cached at start fails).
     const handles: { c: Context; p: PlaceProof<unknown, unknown>; h: unknown; keeps: boolean; cached?: unknown }[] = [];
     for (const f of followers)
-      for (const p of pathsOf(binding.places[f.context])) {
+      // Each follower's handles on its own paths only (a seam naming one of its own modules, as coverage reads it):
+      // two followers of one place at different moments each judge their own path.
+      for (const p of pathsOf(binding.places[f.context]).filter((q) => ownModules(f, followers).some((m) => names(q.seam, m)))) {
         const o = p.opened;
         if ("none" in o || "pending" in o) continue;
         const h = await o.take(env);
@@ -418,7 +421,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     prev = v;
   }
 
-  for (const m of malformedOf(decl)) {
+  // A setting kept in the browser is saved by the page's own call with what its control offers: nothing between them
+  // refuses, so the generated values aren't sent (a binding's own `malformed` still is).
+  for (const m of STORES[decl.store].place === "browser" ? [] : malformedOf(decl)) {
     const res = await binding.save(m.raw, env);
     const text = await res.text().catch(() => "");
     if (res.ok) fails.push(`${id}: ${show(m.raw)} was accepted; it must be refused`);

@@ -133,12 +133,6 @@
     "outreach.check",
     "outreach.link-phone",
     "outreach.unlink",
-    "themes.mode",
-    "themes.light",
-    "themes.dark",
-    "themes.text-font",
-    "themes.code-font",
-    "themes.text-size",
     "themes.theme-fonts",
     "themes.refresh",
     "keyboard.set",
@@ -174,6 +168,12 @@
     "accounts.remove-key × mesh",
     "accounts.remove-key × confirm",
     "mesh.host-name × open-chats",
-    "mesh.host-name × server"
+    "mesh.host-name × server",
+    "themes.mode × page × opened",
+    "themes.light × page × opened",
+    "themes.dark × page × opened",
+    "themes.text-font × page × opened",
+    "themes.code-font × page × opened",
+    "themes.text-size × page × opened"
   ]
 }

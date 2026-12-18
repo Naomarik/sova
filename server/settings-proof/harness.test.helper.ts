@@ -61,7 +61,29 @@ export async function proofEnv(agentDir: string): Promise<ProofEnv> {
     const incoming = { headers: lower, socket: { remoteAddress: "127.0.0.1" }, url: path, method: init.method ?? "GET" };
     return app.fetch(new Request(`http://${self}${path}`, { ...init, headers }), { incoming });
   };
-  return { agentDir, request, files: { agentDir, stateDir: join(agentDir, "sova") } };
+  return { agentDir, request, files: { agentDir, stateDir: join(agentDir, "sova"), browser: pageStorage() } };
+}
+
+/**
+ * This browser's storage, as the page's own modules (src/lib) read and write it: a stand-in localStorage, installed
+ * once as the global the page uses, so a setting kept in the browser is saved and read through the page's own code.
+ */
+function pageStorage(): Storage {
+  const g = globalThis as { localStorage?: Storage };
+  if (g.localStorage) return g.localStorage;
+  const items = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (k) => items.get(k) ?? null,
+    key: (i) => [...items.keys()][i] ?? null,
+    removeItem: (k) => void items.delete(k),
+    setItem: (k, v) => void items.set(k, String(v)),
+  };
+  g.localStorage = storage;
+  return storage;
 }
 
 /** A JSON body for `request`. */

@@ -143,6 +143,52 @@ test("two start paths sharing an intermediate: a proof at the intermediate prove
   assert.ok(!own.some((f) => /must follow it|names no module/.test(f)), JSON.stringify(own));
 });
 
+test("two followers of one place at different moments each judge their own path: one at once, one from the next load", async () => {
+  // As Themes' window (painted at once) and its next page (painted before its first frame): a page loaded before the save
+  // keeps what it wore, the window follows. Each path's handle is judged by its own follower's moment only.
+  const twoMoments = setting<boolean>({
+    id: "experimental.two-moments",
+    kind: "switch",
+    label: "Two moments",
+    default: false,
+    store: "browser-row-hover-card",
+    key: "",
+    save: "immediate",
+    followers: [
+      { context: "page", when: "at-once", by: ["src/lib/window.ts"] },
+      { context: "page", when: "next-reload", by: ["src/lib/next-page.ts"] },
+    ],
+  });
+  let saved = false;
+  const live = async () => saved;
+  const binding: Binding = {
+    save: async (v: boolean) => ((saved = v), new Response("{}")),
+    places: {
+      page: [
+        { seam: "src/lib/window.ts paint", observe: live, expect: (v: boolean) => v, opened: { take: live, observe: live } },
+        { seam: "src/lib/next-page.ts prepaint", observe: live, expect: (v: boolean) => v, opened: { take: live, observe: async (h: unknown) => h as boolean } },
+      ],
+    },
+  };
+  assert.deepEqual(await proveSetting(twoMoments, binding, env), []);
+  // The next page's handle following the save is red: it keeps what it was loaded with.
+  const [win, next] = binding.places.page as import("./engine.test.helper").PlaceProof<boolean>[];
+  const follows = await proveSetting(twoMoments, { ...binding, places: { page: [win!, { ...next!, opened: { take: live, observe: live } }] } }, env);
+  assert.ok(follows.some((f) => /src\/lib\/next-page\.ts prepaint\): one made before saving true should keep false, got true/.test(f)), JSON.stringify(follows));
+});
+
+test("a setting kept in the browser is saved by the page's own call: no generated malformed value is sent", async () => {
+  const pageOnly = setting<boolean>({ id: "experimental.page-only", kind: "switch", label: "Page only", default: false, store: "browser-show-summaries", key: "", save: "immediate", followers: [{ context: "page", when: "at-once", by: ["src/lib/page-only.ts"] }] });
+  let saved = false;
+  const sent: unknown[] = [];
+  const fails = await proveSetting(pageOnly, {
+    save: async (v: boolean) => (sent.push(v), (saved = v), new Response("{}")),
+    places: { page: { seam: "src/lib/page-only.ts read", observe: async () => saved, expect: (v: boolean) => v, opened: { none: "a stand-in" } } },
+  }, env);
+  assert.deepEqual(fails, []);
+  assert.ok(!sent.includes("yes"), `a generated malformed value was saved: ${JSON.stringify(sent)}`);
+});
+
 test("a button whose press reaches nothing, or whose proof can't tell before from after, is red", async () => {
   // Shorten Long Titles, pressed through a route that answers and does nothing: the long title stays.
   const d = S["summaries.shorten-titles"];

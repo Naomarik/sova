@@ -18,6 +18,7 @@ import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
 import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
+import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -34,6 +35,7 @@ export const SERVER_BINDINGS: Table = {
   ...ACCOUNTS_BINDINGS,
   ...MESH_BINDINGS,
   ...PUBLIC_LINKS_BINDINGS,
+  ...THEMES_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -162,12 +164,6 @@ export const SERVER_BINDINGS: Table = {
   "outreach.check": pending("a button: its effect and refusal"),
   "outreach.link-phone": pending("a button: its effect and refusal"),
   "outreach.unlink": pending("a button: its effect and refusal"),
-  "themes.mode": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
-  "themes.light": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
-  "themes.dark": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
-  "themes.text-font": pending("Themes: this browser's faces and size over the theme: next"),
-  "themes.code-font": pending("Themes: this browser's faces and size over the theme: next"),
-  "themes.text-size": pending("Themes: this browser's faces and size over the theme: next"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
   "keyboard.set": pending("Keyboard: the keys in force on a page: next"),

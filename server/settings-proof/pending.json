@@ -73,7 +73,6 @@
     "general.restart",
     "general.upgrade",
     "general.check-now",
-    "accounts.tab",
     "accounts.claude-logins",
     "accounts.claude-order",
     "accounts.pool-keeper",

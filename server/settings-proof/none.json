@@ -5,6 +5,7 @@
     "extensions.installed × extensions: a page asks the server at each request; nothing it holds from before the save serves the extension",
     "profiles.default × project-sessions: the pick starts nothing: the carry-on chat it names is started in that mode and pinned there, as every coding session is",
     "mesh.host-name × mesh: a peer probes this host afresh for each hello; nothing it holds from before the save answers it",
-    "public-links.log-visitors × public-links: each visit reads the switch as it arrives; no visit made before the save is recorded after it"
+    "public-links.log-visitors × public-links: each visit reads the switch as it arrives; no visit made before the save is recorded after it",
+    "accounts.tab × page: each opening of Accounts reads it; a screen already open stays on the tab the person is on"
   ]
 }

@@ -70,4 +70,30 @@ const REMOVE_KEY: ActionBinding = {
   confirm: { pending: "its question (\"Remove the <provider> key from this computer?\") is asked by src/components/ProviderKeys.tsx" },
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, "accounts.remove-key": REMOVE_KEY };
+/**
+ * The tab Accounts opens on, at the page: chosen as the screen's tab buttons save it (src/components/ProviderKeys.tsx
+ * `choose`: this browser's storage under the page's own key), and read as the screen reads it when it opens with no
+ * link naming a tab (its storedTab, then src/lib/provider-keys.ts initialAccountTab).
+ */
+const TAB = {
+  "accounts.tab": {
+    save: async (v: string) => {
+      const { ACCOUNT_TAB_STORAGE } = await import("../../../src/lib/provider-keys");
+      localStorage.setItem(ACCOUNT_TAB_STORAGE, v);
+      return new Response("{}");
+    },
+    places: {
+      page: {
+        seam: "src/components/ProviderKeys.tsx (Accounts opening with no tab named): src/lib/provider-keys.ts initialAccountTab over the stored tab",
+        observe: async () => {
+          const { ACCOUNT_TAB_STORAGE, initialAccountTab } = await import("../../../src/lib/provider-keys");
+          return initialAccountTab(null, localStorage.getItem(ACCOUNT_TAB_STORAGE));
+        },
+        expect: (v: string) => v,
+        opened: { none: "each opening of Accounts reads it; a screen already open stays on the tab the person is on" },
+      },
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, "accounts.remove-key": REMOVE_KEY };

@@ -105,7 +105,6 @@ export const SERVER_BINDINGS: Table = {
   "memory.size-uniichat": pending("a chat's and an overseer's memory choice: next"),
   "memory.size-zoomable": pending("a chat's and an overseer's memory choice: next"),
   "memory.new-chats-type": pending("a new chat's memory choice with no record of its own: next"),
-  "accounts.tab": pending("Accounts: the tab this browser opens on: next"),
   "accounts.claude-logins": pending("Accounts: a Claude process's login, and each view of which login runs: next"),
   "accounts.claude-order": pending("Accounts: a Claude process's login, and each view of which login runs: next"),
   "accounts.pool-keeper": pending("Accounts: the pool agent's keeper and lending: next"),

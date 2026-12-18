@@ -223,6 +223,8 @@ interface SettingSpec<T> extends Common {
    */
   resolves?: Readonly<Partial<Record<"overridden" | "inherited", string>>>;
   save: "staged" | "immediate" | "own-confirm";
+  /** It asks first, in these words, before a change that undoes work (turning a project's queue off with branches in line). */
+  confirm?: string;
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the

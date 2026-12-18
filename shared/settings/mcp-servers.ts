@@ -117,6 +117,8 @@ export const MCP_SERVERS = screen("mcp-servers", {
     id: "mcp-servers.approve",
     label: "Approve",
     words: ["Waiting for You", "needs your approval again"],
+    // The row asks before anything runs: Approve is the answer.
+    confirm: "This server runs nothing until you approve it.",
     store: "mcp-trust",
     effects: [
       { context: "open-chats", when: "at-once", note: "the approved version may start", by: ["server/mcp/resolve.ts"] },

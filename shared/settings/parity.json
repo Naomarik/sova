@@ -1636,7 +1636,7 @@
     "MCP-036": {
       "kind": "confirm",
       "text": "Waiting non-refused server: “This server runs nothing until you approve it.” or “This server changed, so it needs your approval again.” — saves: n/a; kept: computer; src/components/McpServerRow.tsx:299",
-      "to": "mcp-servers.approve#why"
+      "to": "mcp-servers.approve#confirm"
     },
     "MCP-037": {
       "kind": "fact",
@@ -3901,7 +3901,7 @@
     "MQ-019": {
       "kind": "confirm",
       "text": "“Turn off the merge queue?” when work in line, lists counts, branches and outstanding requests; stops queue work, preserves branches, commits and spec drafts. Turning on does not restore their places — saves: n/a; kept: computer; src/lib/queue-switch.ts:51",
-      "to": "merge-queue.on#confirm-off"
+      "to": "merge-queue.on#confirm"
     },
     "MQ-020": {
       "kind": "keyboard",

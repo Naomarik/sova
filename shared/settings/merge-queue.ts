@@ -34,6 +34,8 @@ export const MERGE_QUEUE = screen("merge-queue", {
     store: "merge-queue-switch",
     key: "on",
     save: "immediate",
+    // Only turning it off with work in line asks (src/lib/queue-switch.ts switchRefusal, the server's needs-confirm).
+    confirm: "Turn off the merge queue?",
     followers: [
       {
         context: "merge-queue",

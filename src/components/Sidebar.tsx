@@ -74,6 +74,8 @@ import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
+import { RowLabels, rowLabelItems } from "./ShownLabels";
+import { LabelShowContext } from "../lib/label-show-page";
 import { ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, type OwnerOfRow } from "../lib/list-place";
 import { ListTopContext } from "../lib/list-top-door";
 import { ARCHIVE_FILTERED_NOTE, emptyWords, FILTER_ON, FOLDERS_FILTERED_NOTE, groupOutsideNote, hiddenLine, offersAll, outsideLine, spokenCount, type TopFacts } from "../lib/list-top-words";
@@ -282,6 +284,8 @@ export function SessionRow(props: {
       there only while an extension declares people. Without it nothing is made: no computation. */
   const owners = useContext(OwnerContext);
   const ownerSlot = owners ? <Show when={owners(s())}>{(o) => <OwnerMark person={o().person} self={o().self} />}</Show> : undefined;
+  /** The labels its extensions ask Sova to show (lib/label-show): one line under the facts, any host's row. */
+  const shownLabels = rowLabelItems(useContext(LabelShowContext), s);
   /** The row's own remote mark: one row answers for itself, never its
       group's first row. */
   const mark = () => remoteMarkOf(s());
@@ -450,6 +454,7 @@ export function SessionRow(props: {
       context: rowContext(s()),
       defaultListing: defaultListingOf(h),
       host: h ? `${hostLabel(h)}${hs ? `, ${hs.word}` : ""}` : null,
+      labels: shownLabels(),
     };
   };
   onMount(() => {
@@ -697,6 +702,8 @@ export function SessionRow(props: {
               <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} />
             </p>
           </div>
+          {/* The labels extensions show on sessions: the values only, under the facts; none, no line. */}
+          <RowLabels items={shownLabels()} tip={tip} />
         </div>
         {/* The right side: only the sigil, centred in the row's height (an empty box of its size when there is
             nothing to draw, so titles line up down the list). */}

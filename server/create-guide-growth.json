@@ -448,7 +448,8 @@
    "card": "extensions",
    "list": "extensions",
    "list-top": "extensions",
-   "new-session": "extensions"
+   "new-session": "extensions",
+   "labels": "extensions"
   },
   "doc": {
    "settings:sova/settings.json": "computers",

@@ -192,3 +192,23 @@
 @media (min-width: 768px) {
   .model-menu.action-menu.person-menu-panel { max-width: min(320px, calc(100vw - var(--space-6))); }
 }
+
+/* ---- LABELS ON SESSIONS (src/components/ShownLabels.tsx). The labels an extension asks Sova to show: one line
+   under a row's other lines, one under the open session's folder. The facts' muted voice, never the accent: plain
+   text, one line, each value its own item cut with an ellipsis, so a long value can't push the others off. ---- */
+.shown-labels { margin: 0; min-width: 0; color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; }
+.shown-labels-values { display: flex; align-items: baseline; gap: var(--space-1); min-width: 0; overflow: hidden; }
+.shown-labels-sep { flex: none; }
+/* Each value its own item, cut with an ellipsis; a later one gives way first (ShownLabels' giveWay), down to a few
+   characters, so every one keeps a mark on the line. */
+.shown-labels-values > .shown-labels-value { flex: 0 1 auto; min-width: 2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shown-labels-values > .shown-labels-item { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The sessions pane's row: the facts line's micro size and whole-pixel line box, its 2px top margin (.list-line). */
+.shown-labels-row { margin-top: 2px; }
+.session-row .shown-labels-row { font-size: var(--fs-micro); line-height: var(--session-micro-line); }
+.session-row .shown-labels-row > .shown-labels-values { flex: 1; }
+/* The Agents board's and a project's rows: their muted caption line (.psess-by). */
+.psess-row .shown-labels-row { display: flex; margin-top: 1px; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* The open session's head: under the folder line, at its size; the names muted, the values one step stronger. */
+.shown-labels-head { margin-top: 2px; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.shown-labels-head .shown-labels-value { color: var(--color-ink-2); }

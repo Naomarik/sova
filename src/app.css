@@ -1658,7 +1658,8 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* The head: Back (where it shows) and the title, one line. */
 .app[data-focus="on"] > .app-main:has(> .transcript-wrap) > .session-head { min-height: var(--tap-min); }
 .app[data-focus="on"] > .app-main:has(> .transcript-wrap) > .session-head > :not(.app-back, .session-head-main),
-.app[data-focus="on"] > .app-main:has(> .transcript-wrap) > .session-head .session-head-meta { display: none; }
+.app[data-focus="on"] > .app-main:has(> .transcript-wrap) > .session-head .session-head-meta,
+.app[data-focus="on"] > .app-main:has(> .transcript-wrap) > .session-head .shown-labels-head { display: none; }
 /* Under the head, and the composer: collapsed out of sight, still mounted. A project overseer's
    status strip stays while it says its status couldn't be read. */
 .app[data-focus="on"] > .app-main:has(> .transcript-wrap) > :is(.composer, .outline, .baton-strip, .po-status:not(.po-status-error)) {

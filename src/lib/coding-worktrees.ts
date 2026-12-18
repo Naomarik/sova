@@ -101,7 +101,8 @@ export function codingRows(recorded: readonly CodingSession[] | undefined, fromL
   const out: CodingRow[] = base.map((r) => {
     const t = byId.get(r.sessionId);
     byId.delete(r.sessionId);
-    return t ? { ...t, running: r.running, workers: r.workers, title: r.title || t.title, facts: true } : { ...r, facts: false };
+    // The record's labels (the overseer read's, lib/label-show) ride along: the branch read carries none.
+    return t ? { ...t, running: r.running, workers: r.workers, title: r.title || t.title, ...(r.labels ? { labels: r.labels } : {}), facts: true } : { ...r, facts: false };
   });
   if (recorded) for (const t of byId.values()) out.push({ ...t, facts: true });
   return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

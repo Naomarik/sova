@@ -3,7 +3,9 @@
 // `sessions`). A's extension sets a label with its key; it reaches B's row of A's chat only while
 // B's request names that label pair, and B's rows are byte-identical otherwise, as are A's own rows
 // for every request that names none (a malformed declaration included). No linked computer writes
-// A's labels, and A's event stream tells `session.labelled`.
+// A's labels, and A's event stream tells `session.labelled`. A label an extension shows (§app.extensions/shown-labels)
+// crosses the same way: written on A, read on B by B's own extension's pair, and drawn there by the page's rules, a
+// value with a direction-changing character never.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
@@ -15,6 +17,7 @@ import { EXTENSION_CONTRACT } from "../../shared/extension-contract";
 import type { MeshSessionsView } from "../../shared/mesh-access";
 import type { SessionSummary } from "../../shared/protocol";
 import { type HermeticServer, startHermeticServer } from "../testing/hermetic-server";
+import { rowItems, headLabelsText, rowLabelsText, validateShowAnswer, headItems } from "../../src/lib/label-show";
 
 const EXT = "lab-labels";
 const PAIR = `${EXT}:owner`;
@@ -176,5 +179,26 @@ describe("labels across two linked copies", { timeout: 180_000 }, () => {
     // And straight after, undeclared again: the label never sticks to B's plain answer.
     assert.equal(JSON.stringify(byId(await peerRows())), plainB);
     assert.equal(existsSync(join(B.agentDir, "sova", "session-labels.json")), false);
+  });
+
+  test("a shown label written on A is drawn on B's row of A's chat by B's declaration; a direction-changing value never", async () => {
+    const [, s2] = made;
+    await ok(A, "POST", "/api/sessions/labels", { id: s2!.id, labels: { project: "web-shop", branch: "\u202egnidnuor-xif" } }, { "x-sova-token": key });
+    const pairs = `${EXT}:project,${EXT}:branch`;
+    const row = await until("A's labelled chat on B", async () =>
+      (await peerRows(`?labels=${encodeURIComponent(pairs)}`)).find((r) => r.id === s2!.id && r.labels?.[EXT]?.project));
+    // The link carries what A stores, the bidi override included: what B draws is the page's to decide.
+    assert.deepEqual(row.labels, { [EXT]: { project: "web-shop", branch: "\u202egnidnuor-xif" } });
+    // B's own extension of the same id names the labels; one of another id reads none of A's.
+    const show = { show: [{ key: "project", name: "Project", on: ["row", "head"] }, { key: "branch", name: "Branch", on: ["row", "head"] }] };
+    const mine = validateShowAnswer(show, { id: EXT, title: "Labels lab" }).answer;
+    const reads = (p: string) => pairs.split(",").includes(p);
+    assert.equal(rowLabelsText(rowItems(mine, row, { reads })), "web-shop");
+    assert.equal(headLabelsText(headItems(mine, row, { reads })), "Project web-shop");
+    const theirs = validateShowAnswer(show, { id: "other-labels", title: "Other" }).answer;
+    assert.deepEqual(rowItems(theirs, row, { reads: () => true }), []);
+    // Without the pair in B's request, B's row carries nothing to draw.
+    const plain = (await peerRows()).find((r) => r.id === s2!.id)!;
+    assert.deepEqual(rowItems(mine, plain, { reads }), []);
   });
 });

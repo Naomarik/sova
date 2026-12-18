@@ -81,6 +81,17 @@ Limits: 3 chips per extension and 6 under a reply; 1 chip per extension and 2 on
 - Live: now. A slow backend keeps its last controls; three answers in a row that aren't one take them away until a good one comes.
 - Check: see the controls above the list, choose an option, and Show All brings every chat back.
 
+## Its labels shown on sessions
+
+- Change: up to 4 of the extension's own chat labels shown as one extra muted line on every session row that carries one (the values, `web-shop · fix-rounding`), a linked computer's rows too, and as one line under the folder in the open session's head (`Project web-shop · Branch fix-rounding`).
+- Lives: `"screens": ["labels"]` in its description file (keep `needsContract` at `"1.25"`: an older Sova then leaves only this place out and runs the rest); its backend answers `/api/screens/labels` with `{"show": [{"key": "project", "name": "Project", "on": ["row", "head"]}]}`, and sets the values as chat labels. The rules and limits are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Shows its labels on sessions". They hide them with Hide Labels on Sessions on the extension's page.
+- By: OK.
+- Live: now. Three bad answers in a row stop Sova asking until the page reloads.
+- Check: set a label on a chat, see its value on the chat's row and in its head.
+
+Limits: 4 labels per extension, a name of 16 plain characters; 4 values on a row and 6 in a head from every extension together; a page reads 16 labels in all. A value with an invisible or direction-changing character, or one of Sova's own row words, isn't drawn.
+
 ## A tab of its own in New Session
 
 - Change: a tab after Project, This Computer and Remote that shows the extension's own page, runs its own steps (pick something, wake a machine, show progress), sets the dialog's main button, and then asks Sova to create the session and open it, on this computer or a linked one, in a folder or on a target.

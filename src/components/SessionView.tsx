@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, Match, on, onCleanup, Show, Switch, useContext, type JSX } from "solid-js";
 import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { MovedPanel } from "./TransportDialog";
 import { TransportHeadStatus } from "./TransportProgress";
@@ -44,6 +44,8 @@ import { withKey } from "../commands/keys";
 import { Banner, Chip, Icon } from "./ui";
 import { hostOf, sendingOff, updateNeededFor } from "../lib/mesh";
 import { HostStateMark } from "./HostStateMark";
+import { HeadLabels, headLabelItems, paneLabelsTitle } from "./ShownLabels";
+import { LabelShowContext } from "../lib/label-show-page";
 import { HostDisplayBar } from "./HostStateNotices";
 import { HostUpdatePage } from "./HostUpdatePage";
 import { HostScopeProvider } from "../lib/host-scope";
@@ -164,6 +166,8 @@ export function SessionView(props: {
   const path = props.path;
   trackSessionView(path, props.front);
   const s = () => props.summary();
+  /** The labels its extensions ask Sova to show in the head (lib/label-show): a line under the folder, or a pane head's hover text. */
+  const shownLabels = headLabelItems(useContext(LabelShowContext), s);
   let titleEl: HTMLHeadingElement | undefined;
   const titleRef = (el: HTMLHeadingElement) => {
     titleEl = el;
@@ -287,7 +291,7 @@ export function SessionView(props: {
   const memberSpend = props.paneId ? createSessionSpend(() => s()?.id ?? sessionIdOfPath(path)) : null;
   const paneTitle = () => {
     const cost = paneTitleCost(memberSpend?.data());
-    return [paneName(), cwdLabel(s(), null), ...(cost ? [cost] : [])].filter(Boolean).join(" · ");
+    return [paneName(), cwdLabel(s(), null), paneLabelsTitle(shownLabels()), ...(cost ? [cost] : [])].filter(Boolean).join(" · ");
   };
 
   // A transport of this chat under way from here (§app.transport/dialog): its line under the title, read from the
@@ -331,6 +335,8 @@ export function SessionView(props: {
             </span>
           </Show>
         </p>
+        {/* The labels extensions show on sessions (lib/label-show): each with its name, under the folder; none, no line. */}
+        <HeadLabels items={shownLabels()} />
         <TransportHeadStatus t={liveTransport()} onOpen={() => openTransport(path)} />
       </div>
       {/* The chat's project, first of the head's actions: its page, on the host that holds the chat. */}

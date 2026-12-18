@@ -53,12 +53,18 @@ test("the owner mark is drawn once, on the row, and the person menu in the foot,
   assert.doesNotMatch(place, /innerHTML|outerHTML|insertAdjacentHTML|<iframe/);
 });
 
-test("a chat's labels are read only through a key this computer's extensions name: the declaration's, or an option's at the top of the list", () => {
+test("a chat's labels are read only through a key this computer's extensions name: the declaration's, an option's at the top of the list, or a shown label's", () => {
   const readers = files.filter((x) => /\.labels\?\.\[/.test(x.src)).map((x) => x.f);
   assert.deepEqual(readers, ["lib/list-place.ts"], "one reader for both, and nothing else on the page reads row.labels");
   assert.match(src("lib/list-place.ts"), /labelValue\(s, decl\.ownerExt, decl\.ownerKey, parentOf\)/);
   // A helper chat's owner is its parent's, followed through `workerOf` with a bound.
   assert.match(src("lib/list-place.ts"), /hops >= OWNER_HOPS_MAX/);
+  // A shown label is read through the same reader, by the pair of the extension that declared it (never one it names
+  // for another), and only while the page reads that pair.
+  const show = src("lib/label-show.ts");
+  assert.match(show, /labelValue\(s, l\.extension, l\.key, r\.parentOf\)/);
+  assert.match(show, /return \{ extension: ext\.id, extensionTitle: ext\.title, key: r\.key,/);
+  assert.match(show, /!r\.reads\(`\$\{l\.extension\}:\$\{l\.key\}`\)/);
   // Today's answered chips stay this host's only.
   assert.match(src("lib/row-place.ts"), /return chips && hostOf\(s\.path\) === null \? chips : undefined;/);
 });
@@ -80,6 +86,8 @@ test("labels ride on the row reads only through lib/labels-ask", () => {
   assert.match(api, /withLabels\("\/api\/mesh\/sessions"\)/);
   assert.match(src("lib/session-feed.ts"), /createReconnectingSocket<SessionFeedMessage>\(\(\) => withLabels\(url\)/);
   const setters = files.filter((x) => /\bsetLabelsAsk\b/.test(x.src)).map((x) => x.f).sort();
+  const shown = files.filter((x) => /\bsetShownLabelsAsk\b/.test(x.src)).map((x) => x.f).sort();
+  assert.deepEqual(shown, ["lib/label-show-page.ts", "lib/labels-ask.ts"], "the shown labels' lane alone names theirs");
   assert.deepEqual(setters, ["lib/labels-ask.ts", "lib/list-place.ts"], "the list place alone names the owner's pair");
   const top = files.filter((x) => /\bsetTopLabelsAsk\b/.test(x.src)).map((x) => x.f).sort();
   assert.deepEqual(top, ["lib/labels-ask.ts", "lib/list-top-page.ts"], "the top of the list alone names the rest");
@@ -94,4 +102,18 @@ test("the top of the list has one lane for the whole page, made by App; nothing 
   assert.deepEqual(statics, ["components/ExtensionView.tsx"], "a screen of its own");
   const askers = files.filter((x) => /screenPath\("list-top"\)|screens\/list-top/.test(x.src)).map((x) => x.f);
   assert.deepEqual(askers, ["lib/list-top-page.ts"]);
+});
+
+test("the labels Sova shows have one lane for the whole page, made by App; nothing else asks the place", () => {
+  const makers = files.filter((x) => /\bcreateLabelShow\(/.test(x.src)).map((x) => x.f).sort();
+  assert.deepEqual(makers, ["App.tsx", "lib/label-show-page.ts"]);
+  assert.equal(src("App.tsx").match(/\bcreateLabelShow\(/g)?.length, 1);
+  assert.equal(files.filter((x) => /<LabelShowContext\.Provider[\s>]/.test(x.src)).map((x) => x.f).join(), "App.tsx");
+  const askers = files.filter((x) => /screenPath\("labels"\)|screens\/labels/.test(x.src)).map((x) => x.f);
+  assert.deepEqual(askers, ["lib/label-show-page.ts"]);
+  // The one path it asks: no session in it. Its pacing, timeout, mute and switch are the row place's lane, not a copy.
+  const lane = src("lib/label-show-page.ts");
+  assert.match(lane, /fetch\(`\/ext\/\$\{encodeURIComponent\(id\)\}\$\{screenPath\("labels"\)\}`,/);
+  assert.match(lane, /createPlaceAnswers\(policy, validateShowAnswer,/);
+  assert.doesNotMatch(lane, /\bsetTimeout\(|\bsetInterval\(/);
 });

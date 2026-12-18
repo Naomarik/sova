@@ -15,6 +15,10 @@ import { absoluteTime } from "./spend";
 import { summaryLineOf } from "./summary-row";
 import { contextClause } from "./waiting";
 
+/** Every name the card gives one of Sova's own facts: a label an extension shows (lib/label-show) may take none of
+    them, so its value never reads as Sova's. Each fact below is pushed under one of these. */
+export const CARD_FACT_NAMES = ["Context", "Open questions", "Topics", "Worktree", "Worktrees", "Model", "Profile", "Folder", "Computer", "Last active"] as const;
+
 /** How many branches the card names before "and N more". */
 export const CARD_BRANCHES_MAX = 6;
 
@@ -68,6 +72,8 @@ export interface RowCardOptions {
   home: string | null;
   /** How many branches to name before "and N more" (the folded strip, which can't scroll, names fewer). */
   branchesMax?: number;
+  /** The labels extensions show on the row (lib/label-show rowItems), each a fact under its own name. */
+  labels?: readonly { name: string; value: string }[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -135,6 +141,7 @@ export function rowCardOf(s: SessionSummary, o: RowCardOptions): RowCard {
   const folder = s.cwd || s.remoteCwd ? cwdLabel(s, o.home) : "";
   if (folder) facts.push({ label: "Folder", value: folder });
   if (o.host) facts.push({ label: "Computer", value: o.host });
+  for (const l of o.labels ?? []) facts.push({ label: l.name, value: l.value });
   const ago = relativeTime(s.lastActiveAt, o.now);
   const exact = absoluteTime(s.lastActiveAt, o.now);
   if (ago || exact) facts.push({ label: "Last active", value: [ago, exact].filter(Boolean).join(" · ") });

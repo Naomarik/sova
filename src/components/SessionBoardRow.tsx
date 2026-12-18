@@ -6,7 +6,7 @@
  * line, its branches' queue reading, its Land, its ⋯ items and their notes. On the board, another host's session names
  * its host before the project and has no spend, no tokens a minute, no Land and no branch summary: those are this host's.
  */
-import { createMemo, type JSX, Show } from "solid-js";
+import { createMemo, type JSX, Show, useContext } from "solid-js";
 import type { WorktreeStatus } from "../../shared/protocol";
 import {
   type BoardGroupKey,
@@ -31,6 +31,8 @@ import { localRunning } from "../lib/ui-state";
 import type { ActionMenuApi } from "./ActionMenu";
 import { BranchLines, createRowLand, QUIET_TITLE, SessionActivity, SessionLine, SessionRow, type SessionListState, SessionTitle, TitleLine } from "./SessionList";
 import { HostMark, hostClause } from "./HostMark";
+import { paneLabelsTitle, RowLabels, rowLabelItems } from "./ShownLabels";
+import { LabelShowContext } from "../lib/label-show-page";
 import { RowMenu } from "./SessionRowMenu";
 import { TitleField } from "./TitleField";
 import { Icon } from "./ui";
@@ -121,6 +123,14 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   const spent = () => (host() ? null : spendLine(props.ctx.spendOf(s().id)));
   /** Why it needs you: in place of the summary, where the page lists it under Needs you. */
   const why = () => ((props.page ? props.page.needsYou : r().state === "needs-you") ? r().reason : null);
+  /** The labels its extensions ask Sova to show, any host's row (lib/label-show). */
+  const shownLabels = rowLabelItems(useContext(LabelShowContext), s);
+  /** The title link covers the row, so its hover carries the labels' names and whose they are too. */
+  const titleHover = () => {
+    const base = s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title;
+    const labels = paneLabelsTitle(shownLabels());
+    return labels ? `${base}\n${labels}` : base;
+  };
 
   return (
     <SessionRow
@@ -134,7 +144,7 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
             <Show
               when={props.ctx.renaming(s().path)}
               fallback={
-                <SessionTitle title={s().title} href={sessionHrefOn(hostOf(s().path), s().path)} hover={s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title}>
+                <SessionTitle title={s().title} href={sessionHrefOn(hostOf(s().path), s().path)} hover={titleHover()}>
                   {s().title}
                   {/* The group's name shows the state; this says it to a screen reader. */}
                   <span class="visually-hidden">, {props.page ? props.page.stateWord : rowStateWord(r(), props.group)}</span>
@@ -186,6 +196,8 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           >
             {(p) => p().by}
           </Show>
+          {/* The labels extensions show on sessions (lib/label-show), as in the sessions pane; none, no line. */}
+          <RowLabels items={shownLabels()} />
         </>
       }
       activity={

@@ -1,5 +1,6 @@
 // Run: pnpm test -- src/lib/labels-ask.test.ts
-// The label pairs this page reads (src/lib/labels-ask.ts) are kept per browser: a load where an extension
+// The label pairs this page reads (src/lib/labels-ask.ts), for the list place, the top of the list and the labels
+// Sova shows, are kept per browser: a load where an extension
 // declared them last time starts with them, so its first list read and socket already carry labels and the
 // declaration arriving changes nothing. A browser that never had one starts from null: today's URLs.
 import assert from "node:assert/strict";
@@ -34,25 +35,37 @@ test("the same pairs again change nothing; new ones are kept; none clears the ke
   off();
 });
 
-test("one set for both places, 16 at most: the owner's first, a shared pair once, what is over not asked; each place keeps its own", () => {
+test("one set for the three places, 16 at most: the owner's, then the top's, then the shown labels'; a shared pair once, what is over not asked; each place keeps its own", () => {
   let heard = 0;
   const off = ask.onLabelsAsk(() => heard++);
-  const top = ["desk:client", "team-bar:owner", ...Array.from({ length: 16 }, (_, i) => `desk:k${i}`)];
+  const top = ["desk:client", "team-bar:owner", ...Array.from({ length: 12 }, (_, i) => `desk:k${i}`)];
+  const shown = ["boxes:project", "desk:client", "boxes:branch", "boxes:box"];
+  ask.setShownLabelsAsk(shown);
   ask.setTopLabelsAsk(top);
   ask.setLabelsAsk("team-bar:owner");
   const asked = ask.labelsAsk()!.split(",");
-  assert.deepEqual([asked.length, asked.slice(0, 3)], [LABEL_PAIRS_MAX, ["team-bar:owner", "desk:client", "desk:k0"]]);
-  assert.deepEqual([ask.readsPair("desk:k13"), ask.readsPair("desk:k14")], [true, false]);
-  assert.deepEqual([kept.get(ask.LABELS_READ_KEY), kept.get(ask.LABELS_READ_TOP_KEY)], ["team-bar:owner", top.join(",")]);
-  assert.equal(heard, 2);
+  assert.deepEqual(asked, ["team-bar:owner", "desk:client", ...top.slice(2), "boxes:project", "boxes:branch"]);
+  assert.equal(asked.length, LABEL_PAIRS_MAX);
+  assert.deepEqual([ask.readsPair("boxes:branch"), ask.readsPair("boxes:box")], [true, false], "a shown label past the 16 isn't read");
+  assert.deepEqual(
+    [kept.get(ask.LABELS_READ_KEY), kept.get(ask.LABELS_READ_TOP_KEY), kept.get(ask.LABELS_READ_SHOW_KEY)],
+    ["team-bar:owner", top.join(","), shown.join(",")],
+  );
+  assert.equal(heard, 3);
+  ask.setShownLabelsAsk([...shown]);
+  assert.equal(heard, 3, "the same shown pairs again change nothing");
   ask.setLabelsAsk(null);
   assert.equal(ask.ownerPairKept(), false);
   ask.setTopLabelsAsk([]);
+  assert.equal(ask.labelsAsk(), shown.join(","), "the shown labels alone, once the others name none");
+  ask.setShownLabelsAsk([]);
   assert.deepEqual([ask.labelsAsk(), kept.size], [null, 0]);
   // One bad pair would make the server answer everyone's labels with none.
   ask.setTopLabelsAsk([`${"x".repeat(65)}:client`, "..:client", "ab", "desk:client"]);
-  assert.equal(ask.labelsAsk(), "desk:client");
+  ask.setShownLabelsAsk(["boxes:Project", "boxes:project"]);
+  assert.equal(ask.labelsAsk(), "desk:client,boxes:project");
   ask.setTopLabelsAsk([]);
+  ask.setShownLabelsAsk([]);
   off();
 });
 

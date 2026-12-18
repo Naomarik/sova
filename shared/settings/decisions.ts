@@ -4,9 +4,8 @@
  * `decisions.json` (server/decide-settings.ts), the Jev key in its own secret file. Every switch here is
  * followed by the Decisions checks themselves, from the next one.
  */
-import { EXCLUSIONS_RULE } from "../decision-limits";
+import { EXCLUSIONS_RULE, storedExclusions } from "../decision-limits";
 import { RECONCILE_DEFAULT } from "../decisions";
-import { problemOf } from "../form-rules";
 import type { WorkerChoice } from "../protocol";
 import { action, fact, screen, setting } from "./declare";
 
@@ -57,6 +56,7 @@ export const DECISIONS = screen("decisions", {
     label: "Fallback model",
     words: ["model", "local model"],
     default: null,
+    ownerParse: true,
     store: "decisions",
     key: "fallback",
     save: "staged",
@@ -113,7 +113,7 @@ export const DECISIONS = screen("decisions", {
     words: ["exclude", "excluded folders", "privacy"],
     default: [],
     rule: EXCLUSIONS_RULE,
-    parse: (raw) => (Array.isArray(raw) && raw.every((e) => typeof e === "string") && problemOf(EXCLUSIONS_RULE, raw.join("\n")) === null ? raw : undefined),
+    parse: storedExclusions,
     store: "decisions",
     key: "exclusions",
     save: "staged",

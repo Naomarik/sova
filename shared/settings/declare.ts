@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import type { StoreId } from "./stores";
+import { STORES, type Store, type StoreId } from "./stores";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -175,6 +175,12 @@ interface SettingSpec<T> extends Common {
    * is then in force). Without it a value is read by its kind (shared/settings/in-force.ts `byKind`).
    */
   parse?: (raw: unknown) => T | undefined;
+  /**
+   * Only its owner can read it (its parser lives where the declarations can't import it: a pi-config
+   * extension, a server module that touches files). The value in force is then resolved with the owner's
+   * parse handed in (shared/settings/in-force.ts `Situation.parse`), never guessed by kind.
+   */
+  ownerParse?: true;
   /** A number kept in smaller units than it is typed in: stored = typed × scale (MB typed, bytes kept). */
   scale?: number;
   store: StoreId;
@@ -227,10 +233,25 @@ function followersOk(id: string, list: readonly Follower[] | undefined): void {
   }
 }
 
+/**
+ * "This browser's page" alone can't stand for a place that follows a value kept anywhere but the browser:
+ * that would let a control no one reads declare itself followed. A value kept elsewhere names what in Sova
+ * acts on it.
+ */
+function notOnlyPage(id: string, store: StoreId | undefined, list: readonly Follower[]): void {
+  if (store === undefined || (STORES[store] as Store).place === "browser") return;
+  if (list.every((f) => f.context === "page")) throw new Error(`settings: ${id} is kept in ${store} and names only this browser's page as following it`);
+}
+
 /** Declare a setting: a value the person sets, kept in a store, followed by at least one place. */
 export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   common(spec);
   followersOk(spec.id, spec.followers);
+  if (!(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  notOnlyPage(spec.id, spec.store, spec.followers);
+  // A project's own file changes by a commit its screen confirms (§app.merge-queue/settings-save), never by Save Changes.
+  const projectFile = (STORES[spec.store] as Store).place === "project-file";
+  if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
@@ -239,6 +260,8 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
 export function action(spec: ActionSpec): Action {
   common(spec);
   followersOk(spec.id, spec.effects);
+  if (spec.store !== undefined && !(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
+  notOnlyPage(spec.id, spec.store, spec.effects);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 

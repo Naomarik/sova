@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 import type { DecisionSettings, WorkerChoice } from "../shared/protocol";
-import { EXCLUSIONS_RULE, MAX_EXCLUSIONS } from "../shared/decision-limits";
+import { EXCLUSIONS_RULE, MAX_EXCLUSIONS, cleanExclusion, storedExclusions } from "../shared/decision-limits";
 import { problemOf } from "../shared/form-rules";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
@@ -32,13 +32,7 @@ export function decisionSuggestions(): WorkerChoice[] {
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** One exclusion: absolute or `~/`-relative, no trailing slash. Null when unusable. */
-function cleanPrefix(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  let p = v.trim();
-  if (!p || p.length > 1024 || !(p.startsWith("/") || p === "~" || p.startsWith("~/"))) return null;
-  while (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
-  return p;
-}
+const cleanPrefix = cleanExclusion;
 
 /** Strict: the whole shape, or the first reason it isn't one. */
 export function parseDecisionSettings(value: unknown): DecisionSettings | { error: string } {
@@ -95,7 +89,7 @@ export function normalizeDecisionSettings(value: unknown): DecisionSettings {
       ...(isRecord(value.features) && typeof value.features.reconcile === "boolean" ? { reconcile: value.features.reconcile } : {}),
       ...(isRecord(value.features) && typeof value.features.messageLabels === "boolean" ? { messageLabels: value.features.messageLabels } : {}),
     },
-    exclusions: Array.isArray(value.exclusions) ? [...new Set(value.exclusions.map(cleanPrefix).filter((p): p is string => !!p))].slice(0, MAX_EXCLUSIONS) : [],
+    exclusions: storedExclusions(value.exclusions),
     neverSendTui: value.neverSendTui === true,
   };
 }

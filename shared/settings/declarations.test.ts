@@ -25,6 +25,8 @@ import {
   valueAt,
   type Decl,
   type Setting,
+  type Store,
+  whereKept,
 } from "./index";
 import { check } from "../form-rules";
 
@@ -57,8 +59,8 @@ describe("every declaration", () => {
       const store = isSetting(d) ? d.store : isAction(d) ? d.store : d.source === "probe" ? undefined : d.source;
       if (store !== undefined) assert.ok(store in STORES, `${d.id}: ${store}`);
       if (!isSetting(d)) continue;
-      if (d.default === null || (d.kind === "text" && d.secret)) continue;
-      const doc = d.key === "" ? d.default : d.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), d.default);
+      if (d.default === null || d.ownerParse || (d.kind === "text" && d.secret)) continue;
+      const doc = d.key === "" ? d.default : { ...(STORES[d.store] as Store).requires, ...(d.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), d.default) as object) };
       assert.deepEqual(storedValue(d, doc), d.default, `${d.id}'s default doesn't read back as itself`);
       if (d.kind === "number" && d.rule) assert.ok(check(d.rule, (d.default as number) / (d.scale ?? 1)).ok, `${d.id}'s default breaks its rule`);
       if (d.kind === "choice") assert.ok(d.choices!.includes(d.default), d.id);
@@ -94,6 +96,19 @@ describe("the factories refuse a declaration that isn't one", () => {
     assert.throws(() => setting({ ...base, id: "Decisions" }), /isn't a declaration id/);
     assert.throws(() => setting({ ...base, id: "nowhere.x" }), /names no screen/);
     assert.throws(() => fact({ id: "decisions.z", label: " ", source: "probe" }), /no label/);
+  });
+  test("this browser's page alone can't follow a value kept anywhere else", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once" }] }), /names only this browser's page/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", store: "decisions", effects: [{ context: "page", when: "at-once" }] }), /names only this browser's page/);
+    assert.ok(setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once" }, { context: "decisions", when: "next-check" }] }));
+  });
+  test("only a project's file saves by its own confirm, and it always does", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);
+    for (const [id, store] of Object.entries(STORES) as [string, Store][])
+      if (store.place === "project-file") assert.throws(() => setting({ ...base, id: "decisions.x", store: id as "decisions", save: "staged" }), /must save by its own confirm/, id);
+  });
+  test("an unknown store", () => {
+    assert.throws(() => setting({ ...base, id: "decisions.x", store: "nowhere" as "decisions" }), /unknown store/);
   });
   test("a choice with no choices", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", kind: "choice", choices: [] }), /no choices/);
@@ -154,12 +169,21 @@ describe("the value in force", () => {
   test("a switch reads only a boolean", () => {
     const sw = declOf("decisions.attention") as Setting<boolean>;
     for (const [raw, want] of [[true, true], [false, false], ["true", false], [1, false], [null, false]] as const)
-      assert.equal(inForce(sw, { doc: { features: { attention: raw } } }).value, want, String(raw));
+      assert.equal(inForce(sw, { doc: { version: 1, features: { attention: raw } } }).value, want, String(raw));
+    assert.equal(inForce(sw, { doc: { version: 2, features: { attention: true } } }).why, "default", "a file of another version reads as nothing stored");
   });
   test("valueAt walks own keys only", () => {
     assert.equal(valueAt({ a: { b: 1 } }, "a.b"), 1);
     assert.equal(valueAt({ a: [1] }, "a.0"), undefined);
     assert.equal(valueAt({}, "toString"), undefined);
+  });
+});
+
+describe("where a value is kept", () => {
+  test("shared with other computers only while Mesh syncs its category", () => {
+    assert.deepEqual(whereKept("web", () => true), { place: "host", label: "This host", synced: true });
+    assert.deepEqual(whereKept("web", (c) => c !== "settings"), { place: "host", label: "This host", synced: false });
+    assert.equal(whereKept("decisions", () => true).synced, false, "a store nothing syncs is never shared");
   });
 });
 
@@ -179,8 +203,8 @@ describe("retired values", () => {
   test("a retired key is never read into a setting's value", () => {
     for (const r of RETIRED)
       for (const d of all.filter((d): d is Setting => isSetting(d) && d.store === r.store)) {
-        const doc = r.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), true);
-        assert.equal(storedValue(d, doc), undefined, `${d.id} reads ${r.key}`);
+        const doc = { ...(STORES[r.store] as Store).requires, ...(r.key.split(".").reduceRight<unknown>((v, k) => ({ [k]: v }), true) as object) };
+        assert.equal(storedValue(d, doc, d.ownerParse ? (raw) => raw : undefined), undefined, `${d.id} reads ${r.key}`);
       }
   });
 });

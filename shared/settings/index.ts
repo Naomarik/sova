@@ -9,7 +9,7 @@ import { DECISIONS } from "./decisions";
 import { ORGANIZATIONS } from "./organizations";
 
 export * from "./declare";
-export { PLACES, STORES, STORE_IDS, storeOf, type Place, type Store, type StoreId } from "./stores";
+export { PLACES, STORES, STORE_IDS, storeOf, whereKept, type Place, type Store, type StoreId, type SyncCategory } from "./stores";
 export { RETIRED, isRetired, retiredIn, type Retired } from "./retired";
 export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InForceWhy, type Situation } from "./in-force";
 

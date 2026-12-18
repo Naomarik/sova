@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { FILE_MB, MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS, type BatonFileSettings, type BatonPhotoSettings, type BatonSettings } from "../shared/baton";
+import { FILE_MB, MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS, assistantPickOf, type BatonFileSettings, type BatonPhotoSettings, type BatonSettings } from "../shared/baton";
 import { BATON_RULES } from "../shared/baton-limits";
 import { problemOf } from "../shared/form-rules";
 import type { ModelPick } from "../shared/powers";
@@ -27,12 +27,7 @@ export const FILE_DEFAULTS: BatonFileSettings = { maxBytes: FILE_MB.default * MB
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** A stored or sent default model: "provider/model" and an optional thinking level, else null. */
-export function assistantPickOf(v: unknown): ModelPick | null {
-  if (!isRecord(v) || typeof v.model !== "string" || !/^[^\s/]+\/\S+$/.test(v.model.trim())) return null;
-  const t = v.thinking;
-  return { model: v.model.trim(), ...(typeof t === "string" && (THINKING_LEVELS as readonly string[]).includes(t) ? { thinking: t as ThinkingLevel } : {}) };
-}
+export { assistantPickOf };
 
 /** A PUT's `assistant`: absent keeps what is stored, null clears it, a bad pick is an error. */
 function assistantOf(v: unknown): ModelPick | null | { error: string } | undefined {

@@ -4,7 +4,7 @@
  * default model. Kept in `baton-settings.json` (server/baton-settings.ts); the limits are its rules
  * (shared/baton-limits.ts), sizes kept in bytes and typed in MB.
  */
-import { MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS } from "../baton";
+import { MB, MESSAGES_DEFAULT, PHOTO_DEFAULTS, assistantPickOf } from "../baton";
 import { BATON_RULES, FILE_MB } from "../baton-limits";
 import type { ModelPick } from "../powers";
 import { fact, screen, setting } from "./declare";
@@ -95,6 +95,7 @@ export const ORGANIZATIONS = screen("organizations", {
     label: "Default model",
     words: ["Project Assistant", "thinking"],
     default: null,
+    parse: (raw) => assistantPickOf(raw) ?? null,
     store: "baton",
     key: "assistant",
     save: "staged",

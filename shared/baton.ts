@@ -35,6 +35,8 @@
 import type { LinkWarningCode, ShareState } from "./public-links";
 import type { Person } from "./orgs";
 import type { PricedPick } from "./project-assistant";
+import type { ModelPick } from "./powers";
+import { THINKING_LEVELS, type ThinkingLevel } from "./profiles";
 
 /** `customType` of the marker a baton session's file carries (data `BatonMarkerData`). */
 export const BATON_ENTRY = "sova-baton";
@@ -658,3 +660,12 @@ export const CUT_REPLY_MAX = SHARE_TEXT_MAX;
 export const LIMIT_QUESTION = "The message limit is reached. Extend it to go on, or close the session.";
 /** What the people in the conversation read on that hand-off instead. */
 export const LIMIT_REACHED_FOR_PEOPLE = "This conversation reached its message limit.";
+
+/** A stored or sent Project Assistant default model (server/baton-settings.ts): "provider/model" and an optional thinking level, else null. */
+export function assistantPickOf(v: unknown): ModelPick | null {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.model !== "string" || !/^[^\s/]+\/\S+$/.test(r.model.trim())) return null;
+  const t = r.thinking;
+  return { model: r.model.trim(), ...(typeof t === "string" && (THINKING_LEVELS as readonly string[]).includes(t) ? { thinking: t as ThinkingLevel } : {}) };
+}

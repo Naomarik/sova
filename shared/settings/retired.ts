@@ -3,8 +3,8 @@
  * anything. A stored key is a declared setting's, a store's own (`internal`, shared/settings/stores.ts),
  * a declared setting's old name it still reads when the new one is missing (`oldKeys` on the setting),
  * or one of these; anything else under a store's known sections is unexplained and a unit check fails
- * (shared/settings/index.test.ts). Owners leave a retired value in its file exactly as it is: removing it
- * is nobody's job, ignoring it is everybody's.
+ * (server/settings-stores.test.ts). Whether a retired value stays in its file is its owner's, unchanged
+ * (`kept`); either way nothing reads it into a setting or a decision.
  * Pure.
  */
 import type { StoreId } from "./stores";
@@ -17,6 +17,8 @@ export interface Retired {
   why: string;
   /** The commit it stopped counting at. */
   since: string;
+  /** The owner leaves it in the file on its next save (true), or drops it then (false). */
+  kept: boolean;
 }
 
 export const RETIRED: readonly Retired[] = [
@@ -25,36 +27,42 @@ export const RETIRED: readonly Retired[] = [
     key: "experimental.slimTools",
     why: "Slim tools: every main chat Sova hosts gets the slim tools now, so the Experimental switch went and a saved value is ignored.",
     since: "60a613b58",
+    kept: true,
   },
   {
     store: "web",
     key: "experimental.claudeCodeProvider",
     why: "The Claude Code provider is always on; its Experimental switch went and a saved value is ignored, never written.",
     since: "e8b75b7db",
+    kept: true,
   },
   {
     store: "web",
     key: "experimental.sovaModes",
     why: "Sova always runs chat modes; a saved \"Sova runs chat modes\" value, false included, is ignored.",
     since: "3201d9801",
+    kept: true,
   },
   {
     store: "web",
     key: "storage.autoCompress",
     why: "Every archived chat is compressed at Archive; the Compress archived chats switch went and a saved value is ignored.",
     since: "8e541f143",
+    kept: true,
   },
   {
     store: "project-overseer",
     key: "tokenBudget",
     why: "A project overseer's coding token budget is gone; an old value is ignored and dropped on the next save.",
     since: "320042f02",
+    kept: false,
   },
   {
     store: "decisions",
     key: "features.tags",
     why: "Automatic session tags were removed; a value saved while they existed counts for nothing, the Decisions \"nobody can answer\" warning included (decided Dec 18: stop counting it).",
     since: "3ea84c533",
+    kept: true,
   },
 ];
 

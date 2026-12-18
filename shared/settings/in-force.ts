@@ -13,6 +13,7 @@
  */
 import { check, type Rule } from "../form-rules";
 import type { Setting } from "./declare";
+import { STORES, type Store } from "./stores";
 
 export type InForceWhy = "unavailable" | "overridden" | "stored" | "inherited" | "default";
 
@@ -32,6 +33,8 @@ export interface Situation<T> {
   override?: { value: T; from: string };
   /** Why this computer can't have it, when it can't. */
   unavailable?: string;
+  /** The owner's own reading of one stored value, for a setting only its owner can read (`ownerParse`). */
+  parse?: (raw: unknown) => T | undefined;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -82,8 +85,11 @@ export function byKind<T>(decl: Setting<T>, raw: unknown): T | undefined {
 }
 
 /** The stored value of a setting in its store's document: its key when it holds a value, else the first old key that does; undefined when none does. */
-export function storedValue<T>(decl: Setting<T>, doc: unknown): T | undefined {
-  const read = decl.parse ?? ((raw: unknown) => byKind(decl, raw));
+export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw: unknown) => T | undefined): T | undefined {
+  if (decl.ownerParse && !ownerParse) throw new Error(`settings: only its owner reads ${decl.id}: pass the owner's parse`);
+  const requires = (STORES[decl.store] as Store).requires;
+  if (requires && !Object.entries(requires).every(([k, v]) => Object.is(valueAt(doc, k), v))) return undefined;
+  const read = ownerParse ?? decl.parse ?? ((raw: unknown) => byKind(decl, raw));
   for (const key of [decl.key, ...(decl.oldKeys ?? [])]) {
     if (!hasKey(doc, key)) continue;
     const v = read(valueAt(doc, key));
@@ -94,7 +100,7 @@ export function storedValue<T>(decl: Setting<T>, doc: unknown): T | undefined {
 
 /** The value in force and why (see the file's header). */
 export function inForce<T>(decl: Setting<T>, at: Situation<T> = {}): InForce<T> {
-  const stored = storedValue(decl, at.doc);
+  const stored = storedValue(decl, at.doc, at.parse);
   if (at.unavailable) return { value: decl.default, why: "unavailable", stored, from: at.unavailable };
   if (at.override) return { value: at.override.value, why: "overridden", stored, from: at.override.from };
   if (stored !== undefined) return { value: stored, why: "stored", stored };

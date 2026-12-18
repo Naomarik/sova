@@ -181,7 +181,9 @@ const dropNote = (id: string) => {
   program.forgetStartNotesForTest();
 };
 const pidOf = async (id: string): Promise<number | null> => (await program.programStatus(id)).pid;
-/** One that reads chats, so the chats folder Sova hands it is part of what it was started with. */
+/** One that reads chats, so the chats folder Sova hands it is part of what it was started with. The case that
+    installs one removes it when it ends: a Chats folder move holds every chats reader on the list, whichever driver
+    started it, and the other driver's cases share this list. */
 function chatsReader(id: string): string {
   const d = folder(id, "program");
   const desc = JSON.parse(readFileSync(join(d, "sova-extension.json"), "utf8"));
@@ -238,19 +240,27 @@ for (const driver of DRIVERS) {
     use(driver);
     const id = `heldnote-${driver}`;
     await install(chatsReader(id));
-    await running(id);
-    assert.deepEqual(await loader.holdChatReaders(), [id]);
-    assert.ok(!up(await state(id)), "the hold stopped it");
-    // As if its stop had failed: it runs during the hold, with no note matching what Sova would hand it now.
-    const l = ext.listedExtension(id)!;
-    await program.startProgram({ id, run: l.raw.run as string[], folder: l.raw.folder as string, api: l.raw.api as string });
-    const during = await running(id);
-    dropNote(id);
-    for (let i = 0; i < 2; i++) await loader.loaderPass();
-    assert.equal(await pidOf(id), during, "held: left as it is");
-    await loader.releaseChatReaders();
-    const after = await running(id);
-    assert.notEqual(after, during, "released: started again with the chats folder in force");
+    try {
+      await running(id);
+      // The hold takes every program on the list that reads chats: here only this case's own, since every case that
+      // installs one removes it when it ends.
+      assert.deepEqual(await loader.holdChatReaders(), [id]);
+      assert.ok(!up(await state(id)), "the hold stopped it");
+      // As if its stop had failed: it runs during the hold, with no note matching what Sova would hand it now.
+      const l = ext.listedExtension(id)!;
+      await program.startProgram({ id, run: l.raw.run as string[], folder: l.raw.folder as string, api: l.raw.api as string });
+      const during = await running(id);
+      dropNote(id);
+      for (let i = 0; i < 2; i++) await loader.loaderPass();
+      assert.equal(await pidOf(id), during, "held: left as it is");
+      await loader.releaseChatReaders();
+      const after = await running(id);
+      assert.notEqual(after, during, "released: started again with the chats folder in force");
+    } finally {
+      await loader.releaseChatReaders();
+      // A removal that failed shows as the next driver's hold taking this id too.
+      await loader.removeExtension(id, true).catch(() => {});
+    }
   });
 
   test(`a note that never matches restarts a program at most 5 times a minute, on ${driver}`, { timeout: 90_000, skip }, async () => {
@@ -273,6 +283,8 @@ for (const driver of DRIVERS) {
     } finally {
       if (was === undefined) delete process.env.SOVA_CHAT_HOMES_ROOT;
       else process.env.SOVA_CHAT_HOMES_ROOT = was;
+      // A removal that failed shows as the next driver's hold taking this id too.
+      await loader.removeExtension(id, true).catch(() => {});
     }
   });
 

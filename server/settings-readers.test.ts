@@ -89,6 +89,21 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   "merge-queue-strategy": [{ module: "merge-queue/strategy", names: ["readOverride", "effectiveHow", "landHowSetting"] }],
   "merge-queue-scan": [{ module: "merge-queue/scan-level", names: ["readScanOverride", "scanSetting", "scanLevelOf"] }],
   "merge-queue-models": [{ module: "merge-queue/models", names: ["readModels", "startingModel", "effectiveModel", "openingOf"] }],
+  // The registry is read through its resolver, which every Claude spawn and every view of which login runs makes anew.
+  "claude-accounts": [
+    { module: "pi-config/extensions/claude-code/accounts", names: ["readAccounts", "ClaudeLogins", "hostLogins", "loginEnabled", "deviceEntry", "deviceOrder"] },
+    { module: "pi-config/extensions/subagents/builtin-profiles", names: ["readAccountsAt"] },
+  ],
+  // The pool is read through its running agent (imported as ./claude-pool or ./claude-pool/index).
+  "claude-pool": [
+    { module: "claude-pool", names: ["poolAgent"] },
+    { module: "claude-pool/index", names: ["poolAgent"] },
+  ],
+  // pi's credentials as Sova reads them itself (each chat's pi runtime reads the file on its own).
+  auth: [
+    { module: "harness/pi/sign-in", names: ["storedKeyOf", "piProviderKeys", "piProviderSignIn"] },
+    { module: "auth-status", names: ["readAuthStatus", "readOpenAiSignIn"] },
+  ],
   memory: [
     {
       module: "memory/settings",
@@ -144,6 +159,8 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
     only: ['const scan = (JSON.parse(text ?? "null") as { merge?: { scan?: unknown } } | null)?.merge?.scan;'],
   },
   "server/approvals-routes.ts": { why: "Settings → General's own GET and PUT of New context files and skills start on (its body's field has the switch's name)" },
+  "server/claude-accounts.ts": { why: "Settings → Accounts' Claude logins service: shows the pool beside the registry, and writes a pooled login's name and Use switch through the pool agent" },
+  "server/claude-pool/pool-test-fixtures.ts": { why: "the pool's test fixtures (a module the integration tests load), never run by Sova" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

@@ -59,8 +59,19 @@ function choosable(to: string): boolean {
   const d = declOf(id!);
   return part === CHOOSE && !!d && isSetting(d) && (d.save === "staged" || d.save === "immediate") && CHOOSE_KINDS.includes(d.kind);
 }
-/** Whether an item holds the setting `id`: a control mapped to it, or a button that chooses it. */
-const holds = (t: Item, id: string): boolean => (t.kind === "control" && t.to === id) || (t.kind === "button" && t.to === `${id}#${CHOOSE}` && choosable(t.to));
+/**
+ * A button may hold a list setting only as the way its order is set today (Accounts' Up and Down on the pool's
+ * accounts): mapped to `<id>#order`, on a list setting that saves at once or with the form.
+ */
+const ORDER = "order";
+function orderable(to: string): boolean {
+  const [id, part] = to.split("#");
+  const d = declOf(id!);
+  return part === ORDER && !!d && isSetting(d) && (d.save === "staged" || d.save === "immediate") && d.kind === "list";
+}
+/** Whether an item holds the setting `id`: a control mapped to it, or a button that chooses it or sets its order. */
+const holds = (t: Item, id: string): boolean =>
+  (t.kind === "control" && t.to === id) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to))));
 
 /** Why a target is no target, or null when it names something real. */
 function targetProblem(item: Item, to: string): string | null {
@@ -87,6 +98,7 @@ function targetProblem(item: Item, to: string): string | null {
   if (item.kind === "control" && (part !== undefined || !isSetting(d))) return "a control maps to a setting itself";
   if (item.kind === "button" && part === undefined && !isAction(d)) return "a button maps to an action, or to a part of a setting";
   if (item.kind === "button" && part === CHOOSE && !choosable(to)) return `a button chooses only a staged or immediate ${CHOOSE_KINDS.join(", ")} setting`;
+  if (item.kind === "button" && part === ORDER && !orderable(to)) return "a button sets the order only of a staged or immediate list setting";
   return null;
 }
 
@@ -155,6 +167,18 @@ test("the check itself: a button holds a setting only by choosing a staged one-p
   assert.ok(!holds(button("profiles.yours#choose"), "profiles.yours"));
   // A control is still never a part.
   assert.ok(targetProblem({ kind: "control", text: "x", to: "profiles.default#choose" }, "profiles.default#choose"));
+});
+
+test("the check itself: a button holds a list only by setting its order", () => {
+  const button = (to: string): Item => ({ kind: "button", text: "x", to });
+  assert.equal(targetProblem(button("accounts.pool-order#order"), "accounts.pool-order#order"), null);
+  assert.ok(holds(button("accounts.pool-order#order"), "accounts.pool-order"));
+  assert.ok(!holds(button("accounts.pool-order#account"), "accounts.pool-order"));
+  // Only a list's order: an editor over many values, or a one-pick setting, isn't held by Up and Down.
+  assert.ok(targetProblem(button("accounts.claude-order#order"), "accounts.claude-order#order"));
+  assert.ok(!holds(button("accounts.claude-order#order"), "accounts.claude-order"));
+  assert.ok(targetProblem(button("accounts.pool-keeper#order"), "accounts.pool-keeper#order"));
+  assert.ok(targetProblem({ kind: "control", text: "x", to: "accounts.pool-order#order" }, "accounts.pool-order#order"));
 });
 
 test("the check itself: a scope that says it is kept is a setting, unless reviewed", () => {

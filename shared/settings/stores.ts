@@ -97,6 +97,16 @@ export const STORES = {
   "context-approval": s({ file: "~s/context-approval.json", place: "host", owner: "server/context-approval-setting.ts" }),
   "agent-cpu": s({ file: "~s/agent-cpu.json", place: "host", owner: "server/agent-cpu.ts" }),
   updates: s({ file: "~s/updates.json", place: "host", owner: "server/updates/state.ts", internal: ["lastCheck", "lastUpgrade", "releases", "holdAfter"] }),
+  // Claude logins: pi-config's claude-code registry, each added login and each device's order. Absent or malformed: only
+  // Claude Code's own login, and a malformed one is never written over.
+  "claude-accounts": s({ file: "~a/claude-accounts.json", place: "computer", owner: "pi-config/extensions/claude-code/accounts.ts", internal: ["version"], requires: { version: 1 } }),
+  // The pool of Claude logins while the mesh is on: one document every device keeps, merged field by field by the pool
+  // agent with linked devices' (not Mesh's sync); each value beside when and by which device it was last set.
+  "claude-pool": s({ file: "~s/claude-pool.json", place: "host", owner: "server/claude-pool/agent.ts", internal: ["version", "keeper.at", "keeper.by", "order.at", "order.by"], requires: { version: 1 } }),
+  // pi's credentials, one per provider (an API key, or a sign-in such as OpenAI's), written only through pi's own login
+  // and logout under its lock; login sync carries it to the mesh computers that get logins. One secret value to Settings.
+  auth: s({ file: "~a/auth.json", place: "computer", owner: "server/harness/pi/sign-in.ts", sync: { category: "logins", doc: "logins:pi (server/sync/logins.ts)" }, single: true }),
+  "browser-accounts-tab": s({ file: "browser:sova.settings.accountsTab", place: "browser", owner: "src/lib/provider-keys.ts", single: true }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

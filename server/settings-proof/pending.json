@@ -93,6 +93,24 @@
     "general.move-chats",
     "general.restart",
     "general.upgrade",
-    "general.check-now"
+    "general.check-now",
+    "accounts.tab",
+    "accounts.claude-logins",
+    "accounts.claude-order",
+    "accounts.pool-keeper",
+    "accounts.pool-order",
+    "accounts.pool-logins",
+    "accounts.api-keys",
+    "accounts.add-login",
+    "accounts.sign-in-again",
+    "accounts.clear-login",
+    "accounts.remove-login",
+    "accounts.return-login",
+    "accounts.take-back",
+    "accounts.remove-key",
+    "accounts.test-key",
+    "accounts.openai-sign-in",
+    "accounts.openai-sign-out",
+    "accounts.antigravity-check"
   ]
 }

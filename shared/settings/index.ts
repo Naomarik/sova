@@ -5,6 +5,7 @@
  * missing row fails the type check. Pure.
  */
 import { SCREENS, type Decl, type Screen } from "./declare";
+import { ACCOUNTS } from "./accounts";
 import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
@@ -27,6 +28,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 const BY_SCREEN = {
   general: GENERAL,
   models: MODELS,
+  accounts: ACCOUNTS,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

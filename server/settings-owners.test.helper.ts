@@ -48,6 +48,9 @@ import { parseRowHoverCard } from "../src/lib/row-hover-card";
 import { allowWithoutAsking, contextApprovalPath } from "./context-approval-setting";
 import { AgentCpu } from "./agent-cpu";
 import { parseSource, readUpdatesFile } from "./updates/state";
+import { readAccounts } from "../pi-config/extensions/claude-code/accounts.ts";
+import { emptyDoc, newPoolLogin, parseDoc } from "./claude-pool/doc";
+import { initialAccountTab } from "../src/lib/provider-keys";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -171,7 +174,32 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     base: {},
   },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
+  // The registry as every reader reads it: absent or malformed is no added login and no device entry.
+  "claude-accounts": { read: (doc) => accountsOf(doc).value, base: { version: 1, logins: [], devices: {} } },
+  // The pool document as the pool agent reads its file: one it refuses is the empty pool.
+  "claude-pool": { read: (doc) => parseDoc(doc) ?? emptyDoc(), base: { version: 1, keeper: { value: "dev-a", at: 1, by: "dev-a" }, order: { value: [], at: 1, by: "dev-a" }, logins: {} } },
+  // The tab last open, as Accounts opens on it with no link asking for one.
+  "browser-accounts-tab": { read: (doc) => initialAccountTab(null, typeof doc === "string" ? doc : null), base: {} },
 };
+
+/** The Claude registry read from a file holding `doc`, as its owner reads it. */
+function accountsOf(doc: unknown) {
+  const agentDir = join(dir, `agent${++n}`);
+  mkdirSync(agentDir, { recursive: true });
+  if (doc !== undefined) writeFileSync(join(agentDir, "claude-accounts.json"), JSON.stringify(doc));
+  return readAccounts(agentDir);
+}
+/** One value of the registry, or undefined while the registry is absent or malformed (no added login, no device entry). */
+const registry = (pick: (v: ReturnType<typeof accountsOf>["value"]) => unknown) => (_raw: unknown, doc: unknown) => {
+  const r = accountsOf(doc);
+  return r.state === "ok" ? pick(r.value) : undefined;
+};
+/** One value of the pool, or undefined while the document is refused (the empty pool). */
+const pooled = (pick: (d: NonNullable<ReturnType<typeof parseDoc>>) => unknown) => (_raw: unknown, doc: unknown) => {
+  const d = parseDoc(doc);
+  return d ? pick(d) : undefined;
+};
+const POOL_LOGIN = newPoolLogin({ addedAt: 1, identity: null, label: "Work", enabled: true, device: "dev-a", now: 1 });
 
 /** Your profiles as the listings read the file (server/profiles-store.ts), or undefined when it is refused. */
 function mineOf(doc: unknown) {
@@ -481,6 +509,31 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "organizations.photos-per-conversation": baton((s) => s.photos.perConversation),
   "organizations.file-mb": baton((s) => s.files.maxBytes),
   "organizations.assistant-model": baton((s) => s.assistant, { samples: [{ model: "prov/m" }, { model: "prov/m", thinking: "high" }] }),
+  "accounts.tab": { store: "browser-accounts-tab", pick: (s) => s },
+  "accounts.claude-logins": {
+    store: "claude-accounts",
+    pick: (s) => s.logins,
+    samples: [
+      [{ id: "l-0000000a", label: "Work", addedAt: 1, enabled: false, device: "local", identity: null }],
+      [{ id: "l-0000000a", addedAt: 1, enabled: true, device: null, identity: { email: "a@b.c" } }],
+      [{ id: "bad", addedAt: 1, enabled: true, device: null, identity: null }],
+    ],
+    parse: registry((v) => v.logins),
+  },
+  "accounts.claude-order": {
+    store: "claude-accounts",
+    pick: (s) => s.devices,
+    samples: [{ local: { order: ["default"], defaultEnabled: false } }, { local: { order: ["l-0000000a", "default"] } }, { "Bad Device": { order: [] } }],
+    parse: registry((v) => v.devices),
+  },
+  "accounts.pool-keeper": { store: "claude-pool", pick: (s) => s.keeper.value, parse: pooled((d) => d.keeper.value) },
+  "accounts.pool-order": { store: "claude-pool", pick: (s) => s.order.value, samples: [["l-0000000a", "l-0000000b"], ["bad"]], parse: pooled((d) => d.order.value) },
+  "accounts.pool-logins": {
+    store: "claude-pool",
+    pick: (s) => s.logins,
+    samples: [{ "l-0000000a": POOL_LOGIN }, { "l-0000000a": { ...POOL_LOGIN, pin: { value: "dev-b", at: 2, by: "dev-a" } } }, { bad: POOL_LOGIN }, { "l-0000000b": { addedAt: 1 } }],
+    parse: pooled((d) => d.logins),
+  },
 };
 
 /** A valid value of a setting that isn't its default: the other switch state, the rule's far edge, another choice, its first sample. */

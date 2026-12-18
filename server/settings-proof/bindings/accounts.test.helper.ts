@@ -260,6 +260,38 @@ async function chip(): Promise<Pick | null> {
   const login = claudeLoginMessage([]).login;
   return login ? { id: login.id, name: login.name } : null;
 }
+/** A chat page kept open before a save: a chat made as the page makes one, held, its tabs' claude_login messages heard. */
+type OpenPage = { said: () => Pick | null | undefined };
+let pages = 0;
+async function openPage(env: ProofEnv): Promise<OpenPage> {
+  const cwd = join(env.agentDir, "proof-logins-cwd");
+  mkdirSync(cwd, { recursive: true });
+  const res = await env.request("/api/sessions", json("POST", { cwd }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a chat for page ${++pages}: ${res.status} ${out.error}`);
+  const { acquireChat } = await import("../../chat-manager");
+  let last: Pick | null | undefined;
+  (await acquireChat(out.path)).attach({
+    wire: 1,
+    send: (m: { type?: string; login?: Pick | null }) => {
+      if (m.type === "claude_login") last = m.login ? { id: m.login.id, name: m.login.name } : null;
+    },
+  } as never);
+  return { said: () => last };
+}
+/**
+ * The chip that page shows now: the last claude_login it was told, once it says what a chat with no login recorded is
+ * on now (chip), or after LOGIN_WAIT_MS whatever it last said (a page told nothing keeps what it showed).
+ */
+const LOGIN_WAIT_MS = 2_000;
+async function pageChip(page: OpenPage): Promise<Pick | null | undefined> {
+  const want = await chip();
+  for (const until = Date.now() + LOGIN_WAIT_MS; Date.now() < until; await new Promise((r) => setTimeout(r, 25)))
+    if (JSON.stringify(page.said()) === JSON.stringify(want)) break;
+  return page.said();
+}
+const OPEN_PAGE = { take: openPage, observe: (h: unknown) => pageChip(h as OpenPage) };
+
 /** An organization here, made once: its Claude login card's options are the picker's. */
 let orgId: string | undefined;
 async function pickerOptions(env: ProofEnv): Promise<Pick[]> {
@@ -314,14 +346,14 @@ const CLAUDE_LOGINS = {
     places: {
       "open-chats": [
         {
-          seam: "PATCH /api/claude/accounts/:id → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded: the first ready login it may use, by its name",
+          seam: "PATCH /api/claude/accounts/:id → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded: the first ready login it may use, by its name; a page already open is told it again when the file changes (followClaudeLogins)",
           observe: chip,
           // Claude Code's own login is last in the order and used when no added one is.
           expect: (v: Login[]) => {
             const first = v.find((l) => l.enabled);
             return first ? { id: first.id, name: first.label ?? first.id } : { id: OWN, name: OWN };
           },
-          opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
+          opened: OPEN_PAGE,
         },
         CLAUDE_ELSEWHERE.turn,
       ],
@@ -380,14 +412,14 @@ const CLAUDE_ORDER = {
     places: {
       "open-chats": [
         {
-          seam: "PUT /api/claude/accounts/order, PATCH /api/claude/accounts/default → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded",
+          seam: "PUT /api/claude/accounts/order, PATCH /api/claude/accounts/default → the registry → server/claude-login-state.ts claudeLoginMessage for a chat with no login recorded; a page already open is told it again when the file changes (followClaudeLogins)",
           observe: chip,
           expect: (v: Record<string, Device>) => {
             if (here(v)?.defaultEnabled !== false) return { id: OWN, name: OWN };
             const first = triedOf(v)[0]!;
             return { id: first, name: NAMES[first]! };
           },
-          opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
+          opened: OPEN_PAGE,
         },
         CLAUDE_ELSEWHERE.turn,
       ],

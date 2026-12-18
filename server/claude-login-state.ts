@@ -10,7 +10,8 @@ import { stateViewOf } from "./harness/pi/state";
 import { CLAUDE_LOGIN } from "./harness/state-kinds";
 import { setPoolLoginName } from "./claude-login-names";
 import { loginContextForCwd } from "./projects/claude-login";
-import { loginContextFromEnv, NO_LOGIN_ID, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
+import { ACCOUNTS_FILE_NAME, loginContextFromEnv, NO_LOGIN_ID, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
+import { followFolder } from "./folder-follow";
 import { claudeReserved, groupLabel } from "../pi-config/extensions/claude-code/login-reservations.ts";
 
 // A chat's Claude login (§app.claude-logins/active-login): the login its newest `claude-login`
@@ -153,6 +154,30 @@ export const claudeLoginMessage = (branch: readonly unknown[], logins?: ClaudeLo
 export function claudeLoginAfterHello(branch: readonly unknown[], logins?: ClaudeLogins, extra?: ChatLoginExtra): Extract<ChatServerMessage, { type: "claude_login" }> {
   const login = chatClaudeLogin(branch, logins, extra);
   return { type: "claude_login", login: login?.several ? login : null };
+}
+
+/** How long writes to the logins file gather before `followClaudeLogins` tells of them (a write is a temp file and a rename). */
+export const LOGINS_SETTLE_MS = 150;
+
+/**
+ * Tells `changed`, once per burst, when this host's Claude logins file (the registry chatClaudeLogin reads: a login's
+ * name, its Use, the device's order, a login added or removed) is written by any process. Returns the stop.
+ */
+export function followClaudeLogins(changed: () => void, settleMs = LOGINS_SETTLE_MS): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const stop = followFolder(agentRoot(), (name) => {
+    if ((name !== null && name !== ACCOUNTS_FILE_NAME) || timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      changed();
+    }, settleMs);
+    timer.unref?.();
+  });
+  return () => {
+    stop();
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
 }
 
 /**

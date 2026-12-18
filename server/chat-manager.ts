@@ -42,7 +42,7 @@ import { claudeSpawnModels, WorkerContextReader, withWorkerContext } from "./wor
 import { resumeWorker, type ResumeOutcome } from "./worker-resume";
 import { applySandbox, onSandboxAppend, sandboxInfo, sandboxMessage, type SandboxHost } from "./sandbox-state";
 import type { SandboxState } from "../pi-config/extensions/sandbox/state.ts";
-import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, loginReservationRefusal, pullStep, type LoginPool } from "./claude-login-state";
+import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, followClaudeLogins, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, loginReservationRefusal, pullStep, type LoginPool } from "./claude-login-state";
 
 import { rowsOfEntry } from "./transcript";
 import { encodedRows, rowsOfBranch } from "./transcript-rows";
@@ -4921,6 +4921,24 @@ const sessions = new Map<string, Promise<ChatSession>>();
 /** Fully opened runtimes by canonical path (pending opens are not here), for sync busy lookups. */
 const held = new Map<string, ChatSession>();
 
+/**
+ * The Claude logins file, followed from the first chat this process holds (server/claude-login-state.ts
+ * followClaudeLogins): when it changes (a login renamed, its Use switched, the order, a login added or removed), every
+ * held chat tells its tabs its login again, as a login entry does, so a page already open shows the new one.
+ */
+let loginsFollow: { dir: string; stop: () => void } | null = null;
+function followLogins(): void {
+  const dir = agentRoot();
+  if (loginsFollow?.dir === dir) return;
+  loginsFollow?.stop();
+  loginsFollow = {
+    dir,
+    stop: followClaudeLogins(() => {
+      for (const chat of heldChats()) chat.broadcast(chat.loginMessage());
+    }),
+  };
+}
+
 /** Close a held runtime for good (archive/close): any open tab is told to reconnect, and the
     session reopens on demand. A running turn is aborted and its workers die with it. */
 export async function disposeHeldChat(path: string, message: string): Promise<boolean> {
@@ -5497,6 +5515,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
         throw err;
       }
       held.set(path, chat);
+      followLogins();
       sessionsChanged();
       return chat;
     }
@@ -5539,6 +5558,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       if (local) await localSpecials?.opened?.(kind, chat);
     }
     held.set(path, chat);
+    followLogins();
     sessionsChanged(); // its row now carries `chat` (heldChatState)
     return chat;
   } catch (err) {

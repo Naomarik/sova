@@ -116,18 +116,6 @@
     "public-links.setup-chat",
     "public-links.verify",
     "public-links.resync",
-    "outreach.sender",
-    "outreach.numbers",
-    "outreach.labels",
-    "outreach.accept-from",
-    "outreach.paused",
-    "outreach.org-senders",
-    "outreach.reconnect",
-    "outreach.pause-sender",
-    "outreach.start-sender",
-    "outreach.check",
-    "outreach.link-phone",
-    "outreach.unlink",
     "themes.theme-fonts",
     "themes.refresh",
     "keyboard.new-set",
@@ -167,6 +155,8 @@
     "voice.delete-model × confirm",
     "voice.forget-device × confirm",
     "voice.delete-clips × confirm",
-    "voice.find-best#stop"
+    "voice.find-best#stop",
+    "outreach.reconnect × confirm",
+    "outreach.unlink × confirm"
   ]
 }

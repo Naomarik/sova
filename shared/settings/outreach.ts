@@ -5,23 +5,25 @@
  * at once. Each organization's own sender is picked on its page. The sender itself (a separate program) is linked,
  * paused, started and reconnected by the buttons; its WhatsApp keys are its own.
  */
-import { action, screen, setting, type Followers } from "./declare";
+import { action, screen, setting, type Follower, type Followers } from "./declare";
 
-/** Every send reads the file whole: where it goes from, through which number, and whether it may go at all. */
-const SENDS: Followers = [
-  { context: "outreach", when: "next-send", note: "a gathering link's send: the sender it goes from, the number, and whether it may go", by: ["server/outreach/core.ts", "server/outreach/targets.ts", "server/outreach/senders.ts"] },
-  { context: "outreach", when: "next-send", note: "a peer's send through this host's sender", by: ["server/outreach/relay.ts"] },
-  { context: "overseer", when: "at-once", note: "the Overseer's WhatsApp sends, and the sender's files hidden from its file tools", by: ["server/overseer-whatsapp.ts", "server/outreach/protected-paths.ts"] },
-];
-const outreach = (id: string, label: string, key: string, words: readonly string[], defaultValue: unknown, save: "staged" | "immediate" = "staged") =>
-  setting<unknown>({ id, kind: "composite", label, words, default: defaultValue, ownerParse: true, store: "outreach", key, save, followers: SENDS });
+/** A send reads the file whole when it runs: the sender it goes from, the number, and whether it may go at all. */
+const SEND: Follower = { context: "outreach", when: "next-send", note: "a gathering link's send: the sender it goes from, the number, and whether it may go", by: ["server/outreach/core.ts", "server/outreach/targets.ts", "server/outreach/senders.ts"] };
+/** A peer's send through this host goes through this host's default sender, for the peers it accepts. */
+const RELAY: Follower = { context: "outreach", when: "next-send", note: "a peer's send through this host's sender", by: ["server/outreach/relay.ts"] };
+/** The overseers' sova_whatsapp reads the file at each call: which sender, its label, and this host's pause. */
+const TOOL: Follower = { context: "overseer", when: "at-once", note: "the overseers' sova_whatsapp: the sender it reads and starts, by its label, and whether sending from this host is paused", by: ["server/overseer-whatsapp.ts"] };
+/** Each added number's folder is hidden from the Overseer's file tools from its next call. */
+const SECRETS: Follower = { context: "overseer", when: "at-once", note: "each added number's folder hidden from the Overseer's file tools", by: ["server/outreach/protected-paths.ts"] };
+const outreach = (id: string, label: string, key: string, words: readonly string[], defaultValue: unknown, followers: Followers, save: "staged" | "immediate" = "staged") =>
+  setting<unknown>({ id, kind: "composite", label, words, default: defaultValue, ownerParse: true, store: "outreach", key, save, followers });
 
 export const OUTREACH = screen("outreach", {
   // No file, or one it ignores: off.
-  "outreach.sender": outreach("outreach.sender", "Sender", "sender", ["default sender", "This host", "Off", "Socket", "WhatsApp"], "off"),
-  "outreach.numbers": outreach("outreach.numbers", "Add a Number", "numbers", ["Name", "Socket", "another number", "Remove Number"], []),
-  "outreach.labels": outreach("outreach.labels", "Label", "labels", ["a short name for this number", "Office"], {}),
-  "outreach.accept-from": outreach("outreach.accept-from", "Accept sends from", "acceptFrom", ["No other host", "All peers", "peers"], []),
+  "outreach.sender": outreach("outreach.sender", "Sender", "sender", ["default sender", "This host", "Off", "Socket", "WhatsApp"], "off", [SEND, RELAY, TOOL]),
+  "outreach.numbers": outreach("outreach.numbers", "Add a Number", "numbers", ["Name", "Socket", "another number", "Remove Number"], [], [SEND, TOOL, SECRETS]),
+  "outreach.labels": outreach("outreach.labels", "Label", "labels", ["a short name for this number", "Office"], {}, [SEND, TOOL]),
+  "outreach.accept-from": outreach("outreach.accept-from", "Accept sends from", "acceptFrom", ["No other host", "All peers", "peers"], [], [RELAY]),
   "outreach.paused": setting<boolean>({
     id: "outreach.paused",
     kind: "switch",
@@ -32,7 +34,7 @@ export const OUTREACH = screen("outreach", {
     store: "outreach",
     key: "paused",
     save: "immediate",
-    followers: SENDS,
+    followers: [SEND, TOOL],
   }),
   "outreach.org-senders": setting<Record<string, string>>({
     id: "outreach.org-senders",
@@ -46,7 +48,7 @@ export const OUTREACH = screen("outreach", {
     key: "orgs",
     save: "immediate",
     setElsewhere: { where: "an organization's page, its own sender", by: ["server/outreach/routes.ts"] },
-    followers: SENDS,
+    followers: [SEND, TOOL],
   }),
   "outreach.reconnect": action({
     id: "outreach.reconnect",

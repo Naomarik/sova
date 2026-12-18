@@ -21,6 +21,8 @@ import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
 import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
+import { OUTREACH_BINDINGS } from "./bindings/outreach.test.helper";
+import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
@@ -44,6 +46,8 @@ export const SERVER_BINDINGS: Table = {
   ...KEYBOARD_BINDINGS,
   ...MERGE_QUEUE_BINDINGS,
   ...VOICE_BINDINGS,
+  ...OUTREACH_BINDINGS,
+  ...OUTREACH_ACTIONS,
   ...MERGE_QUEUE_ACTIONS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
@@ -147,18 +151,6 @@ export const SERVER_BINDINGS: Table = {
   "public-links.setup-chat": pending("a button: its effect and refusal"),
   "public-links.verify": pending("a button: its effect and refusal"),
   "public-links.resync": pending("a button: its effect and refusal"),
-  "outreach.sender": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.numbers": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.labels": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.accept-from": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.paused": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.org-senders": pending("Outreach: a send's sender, number and permission: next"),
-  "outreach.reconnect": pending("a button: its effect and refusal"),
-  "outreach.pause-sender": pending("a button: its effect and refusal"),
-  "outreach.start-sender": pending("a button: its effect and refusal"),
-  "outreach.check": pending("a button: its effect and refusal"),
-  "outreach.link-phone": pending("a button: its effect and refusal"),
-  "outreach.unlink": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
   "keyboard.new-set": pending("a button: its effect and refusal"),

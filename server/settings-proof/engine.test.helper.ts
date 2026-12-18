@@ -73,6 +73,12 @@ export interface SettingBinding<T = any> {
   malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
+  /**
+   * The owner reads its store without this key as no store at all (a required key, as outreach.json's sender: the
+   * file is then ignored and every save refused until it is fixed or removed), why in `noFile`. "Missing means the
+   * default" is then proven with the store's file gone, and `prepare` runs again after it.
+   */
+  missing?: { noFile: string };
   places: Partial<Record<Context, PlaceEntry<T>>>;
   /**
    * Its confirmation, required exactly when the declaration says it asks first (`confirm`, as Merge Queue's switch
@@ -385,9 +391,11 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   // decides this one's outcome; what it needs set first is its binding's `prepare`.
   removeKey(env.files, decl.store, "");
   await binding.prepare?.(env);
-  // Missing means the default.
-  removeKey(env.files, decl.store, decl.key);
+  // Missing means the default: the key gone, or the whole store where the owner reads it as none without the key.
+  removeKey(env.files, decl.store, binding.missing ? "" : decl.key);
+  if (binding.missing && snapshotFile(env.files, decl.store) !== null) fails.push(`${id}: its store's file is still there after its removal, so the default isn't proven with it missing`);
   for (const c of ctxs) await act(c, decl.default, "with nothing stored");
+  if (binding.missing) await binding.prepare?.(env);
 
   let prev: unknown = decl.default;
   const followers = isSetting(decl) ? decl.followers : [];

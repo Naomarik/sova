@@ -289,6 +289,21 @@ test("a button on a setting's part is proven by the save's route or a value the 
   assert.match((await proveSetting(d, bound({ save, reset: { by: "value", value: d.default, route: "DELETE /api/baton/settings", note: "" } }), env)).join("\n"), new RegExp(`photos#reset: proven by saving ${JSON.stringify(d.default)}, and that save sent .*not its own DELETE /api/baton/settings`));
 });
 
+test("a key its owner can't do without is proven missing with the store's file gone: left out as a key, every later save is refused, red", async () => {
+  const [d, b] = SUBJECTS[0];
+  const { readKey, storeFile } = await import("./store-io.test.helper");
+  const { existsSync } = await import("node:fs");
+  // A stand-in owner that reads its file without the key as unreadable, and refuses to save over it (outreach.json's sender).
+  const strict: Binding = {
+    ...b,
+    // What it needs first is saved through it, so its file holds the key.
+    prepare: async (e) => void (await b.save(d.default, e)),
+    save: async (v, e) => (existsSync(storeFile(e.files, d.store)) && !readKey(e.files, d.store, d.key).found ? new Response("can't be read: fix or remove it first", { status: 400 }) : b.save(v, e)),
+  };
+  assert.match((await proveSetting(d, strict, env)).join("\n"), /was refused \(400: can't be read/);
+  assert.deepEqual(await proveSetting(d, { ...strict, missing: { noFile: "the stand-in owner" } }, env), []);
+});
+
 test("a switch is tried on and off: a default that is neither (absent: it follows something else) is the missing step's, never saved", () => {
   const d = S["organizations.photos"];
   assert.deepEqual(edgesOf(d), [!d.default, d.default]);

@@ -39,9 +39,8 @@ export const MCP_SERVERS = screen("mcp-servers", {
     kind: "switch",
     label: "New Chats",
     words: ["on for new chats", "server"],
+    // A value that isn't true or false reads as on (server/mcp/store.ts readRow).
     default: true,
-    // Its owner keeps whatever the file holds and acts on its truth.
-    parse: (raw) => !!raw,
     store: "mcp-rows",
     key: "settings.newChats",
     save: "immediate",
@@ -52,9 +51,9 @@ export const MCP_SERVERS = screen("mcp-servers", {
     kind: "list",
     label: "Use tool",
     words: ["Tools", "tool", "switch off"],
-    // Every tool the last Check found is on.
+    // Every tool the last Check found is on; a value that isn't a list of names reads as that too.
     default: [],
-    ownerParse: true,
+    parse: (raw) => (Array.isArray(raw) && raw.every((t) => typeof t === "string") ? (raw as string[]) : undefined),
     store: "mcp-rows",
     key: "settings.offTools",
     save: "immediate",

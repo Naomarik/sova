@@ -44,13 +44,33 @@ function writeJson(path: string, value: unknown): void {
   renameSync(tmp, path);
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * The row as the file holds it, each field Sova can't use read as its default (a New Chats that isn't true or false
+ * is on; switched-off tools that aren't a list of names are none; records or a last Check of the wrong shape are
+ * none), the rest kept as written. Reading never rewrites the file; a later change writes the row as read.
+ */
 export function readRow(owner: McpOwner, name: string): RowFile {
+  let raw: unknown;
   try {
-    const raw = JSON.parse(readFileSync(rowPath(owner, name), "utf8")) as RowFile;
-    return { ...empty(), ...raw, settings: { ...empty().settings, ...raw.settings } };
+    raw = JSON.parse(readFileSync(rowPath(owner, name), "utf8"));
   } catch {
     return empty();
   }
+  if (!isRecord(raw)) return empty();
+  const s = isRecord(raw.settings) ? raw.settings : {};
+  const row: RowFile = {
+    ...(raw as Partial<RowFile>),
+    settings: {
+      ...s,
+      newChats: typeof s.newChats === "boolean" ? s.newChats : true,
+      offTools: Array.isArray(s.offTools) && s.offTools.every((t) => typeof t === "string") ? (s.offTools as string[]) : [],
+    },
+    versions: Array.isArray(raw.versions) ? (raw.versions as RowFile["versions"]) : [],
+  };
+  if (!isRecord(raw.last)) delete row.last;
+  return row;
 }
 
 export const changeRow = (owner: McpOwner, name: string, change: (row: RowFile) => void): RowFile => {

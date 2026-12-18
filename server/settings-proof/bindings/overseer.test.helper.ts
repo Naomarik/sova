@@ -515,6 +515,11 @@ async function notesBeforePause(h: Awaited<ReturnType<typeof aPairing>>): Promis
 // ---- quick actions: the composer's list -------------------------------------------------------------------
 
 const QA = (id: string, label: string, prompt: string): OverseerSettings["quickActions"][number] => ({ id, label, description: `${label}, from the proof.`, prompt });
+/** The Overseer composer's Quick Actions as the page takes them: GET /api/settings/overseer, read again when Settings closes. */
+async function composerQuickActions(env: ProofEnv): Promise<{ label: string; prompt: string }[]> {
+  const info = (await (await env.request("/api/settings/overseer")).json()) as { settings: OverseerSettings };
+  return info.settings.quickActions.map((a) => ({ label: a.label, prompt: a.prompt }));
+}
 
 // ---- the Overseer's memory -----------------------------------------------------------------------------
 
@@ -575,9 +580,12 @@ export const OVERSEER_BINDINGS = {
     values: [[QA("tidy", "Tidy My Sessions", "Archive what's done.")], [QA("plan", "Plan The Day", "List what's next."), QA("land", "Land What's Ready", "Land each ready branch.")]],
     save: (v, env) => saveForm(env, (s) => (s.quickActions = v)),
     places: {
-      // A read of the saved list back proves nothing of the composer: what it offers, and its re-read when Settings
-      // closes, live in the component until they move into a src/lib module it uses (approved, next).
-      overseer: { pending: "the composer's list and its re-read when Settings closes: to be moved into src/lib and proven there", by: "src/components/OverseerView.tsx" },
+      overseer: {
+        seam: "GET /api/settings/overseer (server/overseer.ts overseerSettingsInfo) → src/components/OverseerView.tsx quickActions(), the composer's list",
+        observe: composerQuickActions,
+        expect: (v: OverseerSettings["quickActions"]) => v.map((a) => ({ label: a.label, prompt: a.prompt })),
+        opened: { none: "the composer reads GET /api/settings/overseer again when Settings closes and the server keeps no copy: nothing made before a save answers after it" },
+      },
     },
   },
   "overseer.pair-notes": {

@@ -24,6 +24,7 @@ import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
+import { GENERAL_BINDINGS } from "./bindings/general.test.helper";
 import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
 import { OUTREACH_BINDINGS } from "./bindings/outreach.test.helper";
 import { MCP_BINDINGS } from "./bindings/mcp-servers.test.helper";
@@ -53,6 +54,7 @@ export const SERVER_BINDINGS: Table = {
   ...PUBLIC_LINKS_BINDINGS,
   ...THEMES_BINDINGS,
   ...KEYBOARD_BINDINGS,
+  ...GENERAL_BINDINGS,
   ...MERGE_QUEUE_BINDINGS,
   ...VOICE_BINDINGS,
   ...OUTREACH_BINDINGS,
@@ -90,10 +92,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "general.recent-count": pending("General: next"),
-  "general.compress-work": pending("General: next"),
-  "general.summary-line": pending("General: next"),
-  "general.hover-details": pending("General: next"),
   "general.chat-homes": pending("General: next"),
   "general.context-approval": pending("General: next"),
   "general.agent-cpu": pending("General: next"),
@@ -104,8 +102,6 @@ export const SERVER_BINDINGS: Table = {
   "general.restart": pending("a button: its effect and refusal"),
   "general.upgrade": pending("a button: its effect and refusal"),
   "general.check-now": pending("a button: its effect and refusal"),
-  "accounts.pool-keeper": pending("Accounts: the pool agent's keeper and lending: next"),
-  "accounts.pool-order": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.pool-logins": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.add-login": pending("a button: its effect and refusal"),
   "accounts.sign-in-again": pending("a button: its effect and refusal"),

@@ -68,6 +68,12 @@
     "accounts.claude-logins × project-sessions: the card's options are listed anew at each ask",
     "accounts.claude-logins × server: the Transport agent asks at each check",
     "accounts.claude-order × project-sessions: the card's options are listed anew at each ask",
-    "profiles.yours × new-chats: each look runs the approvals given before any save, as they were given: the approval that outlives a save is what this path looks at"
+    "accounts.pool-keeper × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-order × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "profiles.yours × new-chats: each look runs the approvals given before any save, as they were given: the approval that outlives a save is what this path looks at",
+    "general.recent-count × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
+    "general.compress-work × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
+    "general.summary-line × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
+    "general.hover-details × page: a page loading next reads the storage as it loads; one loaded before the save is the page above"
   ]
 }

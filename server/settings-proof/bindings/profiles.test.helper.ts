@@ -44,7 +44,7 @@ type Id = keyof typeof PROFILES;
 const NONE = { model: PROOF_PI_BASE, thinking: "off", mode: "normal", minorModes: [] as string[] };
 
 /** A folder the proof's chats work in, outside Sova's state. */
-const cwdOf = (env: ProofEnv) => join(env.agentDir, "proof-profiles-cwd");
+export const cwdOf = (env: ProofEnv) => join(env.agentDir, "proof-profiles-cwd");
 
 /** Both profiles made through the screen's own route (POST /api/profiles/mine), once per run; nothing chosen as default. */
 async function profilesHere(env: ProofEnv): Promise<void> {
@@ -68,7 +68,7 @@ async function profilesHere(env: ProofEnv): Promise<void> {
 }
 
 /** What a chat runs on and in, read from the chat (its model, effort and modes as it holds them). */
-async function chatState(path: string): Promise<{ model: string; thinking: string; mode: string; minorModes: string[] }> {
+export async function chatState(path: string): Promise<{ model: string; thinking: string; mode: string; minorModes: string[] }> {
   const { acquireChatHandle } = await import("../../chat-handle");
   const m = (await acquireChatHandle(path)).mirror;
   return { model: m.model?.ref ?? "(none)", thinking: m.thinking ?? "(none)", mode: m.mode.mode, minorModes: [...m.mode.minorModes].sort() };
@@ -86,7 +86,7 @@ async function startedOn(path: string): Promise<{ profile: string | null; model:
 }
 
 /** A new chat as the page makes one: no profile named, so it starts on the default. */
-async function newChat(env: ProofEnv, body: Record<string, unknown> = {}): Promise<string> {
+export async function newChat(env: ProofEnv, body: Record<string, unknown> = {}): Promise<string> {
   const res = await env.request("/api/sessions", json("POST", { cwd: cwdOf(env), ...body }));
   const out = (await res.json()) as { path?: string; error?: string; defaultNotApplied?: string };
   if (!res.ok || !out.path) throw new Error(`a new chat: ${res.status} ${out.error}`);
@@ -98,7 +98,7 @@ async function heldChat(env: ProofEnv, body: Record<string, unknown> = {}): Prom
   return hold(await newChat(env, body));
 }
 /** Keep the chat at `path` open, as a page showing it does. */
-async function hold(path: string): Promise<string> {
+export async function hold(path: string): Promise<string> {
   const { acquireChat } = await import("../../chat-manager");
   (await acquireChat(path)).attach({ send: () => {} } as never);
   return path;
@@ -189,7 +189,7 @@ async function codingSession(env: ProofEnv): Promise<string> {
   return made.path;
 }
 /** A to-do of the project's, to start a session from (an organization's coding session starts from an item). */
-async function aTodo(env: ProofEnv): Promise<string> {
+export async function aTodo(env: ProofEnv): Promise<string> {
   const { theWorld } = await import("./organizations.test.helper");
   const p = (await import("../../project-overseer-store")).projectOverseerPaths((await theWorld(env)).projectId);
   return (await import("../../overseer-todos")).addTodo({ text: "Prove the default" }, p.todos, p.ideas).id;
@@ -275,19 +275,26 @@ async function toldAlign(body: string): Promise<{ eagerness: string; style: stri
 
 /**
  * One turn of the chat at `path` (a message sent as POST /api/sessions/prompt sends it): the request its model is sent,
- * caught at the stand-in provider's address (no request leaves the process), and the turn waited out.
+ * caught at the stand-in provider's address (no request leaves the process), and the turn waited out. The message is
+ * numbered, and the request caught is the one that carries it: another chat's turn running meanwhile (a coding
+ * session's brief) sends its own.
  */
-async function aTurn(env: ProofEnv, path: string): Promise<string> {
+let turns = 0;
+export async function aTurn(env: ProofEnv, path: string): Promise<string> {
   const [{ acquireChatHandle }, { until }] = await Promise.all([import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
   const was = globalThis.fetch;
   let body: string | undefined;
+  const text = `Go on. (proof turn ${++turns})`;
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (url.startsWith("http://127.0.0.1:9/") && body === undefined) body = typeof init?.body === "string" ? init.body : await new Request(input, init).text();
+    if (url.startsWith("http://127.0.0.1:9/") && body === undefined) {
+      const sent = typeof init?.body === "string" ? init.body : await new Request(input, init).text();
+      if (sent.includes(text)) body = sent;
+    }
     return was(input, init);
   }) as typeof fetch;
   try {
-    const res = await env.request("/api/sessions/prompt", json("POST", { path, text: "Go on." }));
+    const res = await env.request("/api/sessions/prompt", json("POST", { path, text }));
     if (!res.ok) throw new Error(`a message: ${res.status} ${await res.text()}`);
     await until(() => body, "the turn's model request");
     const h = await acquireChatHandle(path);
@@ -563,6 +570,9 @@ async function libProfile(model: string): Promise<unknown> {
 async function replacedByAnother(env: ProofEnv): Promise<void> {
   const [{ DocSync }, { LIBRARY_KEY }, { writeSubagentProfiles }] = await Promise.all([import("../../sync/docs"), import("../../sync/kept"), import("../../../pi-config/extensions/subagents/subagent-profiles.ts")]);
   rmSync(join(env.agentDir, "sova", "sync-kept"), { recursive: true, force: true });
+  // Both computers fresh at each arrange: a record this one kept from the last would date its library's rewrite now,
+  // as an edit made after the other computer's (whose copy then reads as older).
+  rmSync(join(env.agentDir, "sova", "proof-doc-sync.json"), { force: true });
   writeSubagentProfiles(env.agentDir, { version: 1, profiles: [await libProfile(PROOF_PI_SEER)] } as never);
   const past = new Date(Date.now() - 60_000);
   (await import("node:fs")).utimesSync(join(env.agentDir, "subagent-profiles.json"), past, past);

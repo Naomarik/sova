@@ -12,6 +12,7 @@ import { DECISIONS_BINDINGS } from "./bindings/decisions.test.helper";
 import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
 import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 import { PROFILES_ACTIONS, PROFILES_BINDINGS, PROFILES_LIBRARY_ACTIONS } from "./bindings/profiles.test.helper";
+import { PROFILES_YOURS_BINDINGS } from "./bindings/profiles-yours.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
@@ -38,6 +39,7 @@ export const SERVER_BINDINGS: Table = {
   ...PROFILES_BINDINGS,
   ...PROFILES_ACTIONS,
   ...PROFILES_LIBRARY_ACTIONS,
+  ...PROFILES_YOURS_BINDINGS,
   ...SEARCH_BINDINGS,
   ...EXTENSIONS_BINDINGS,
   ...ACCOUNTS_BINDINGS,
@@ -81,7 +83,6 @@ export const SERVER_BINDINGS: Table = {
   "models.request-limits": pending("Models: next"),
   "models.check-ollama": pending("a button: its effect and refusal"),
   "models.check-fireworks": pending("a button: its effect and refusal"),
-  "profiles.yours": pending("Profiles: a chat started on a profile, and the places that list or start one: next"),
   "profiles.helpers": pending("Profiles: a worker's, a team's and an open chat's helpers: next"),
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),

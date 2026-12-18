@@ -136,6 +136,10 @@ async function freeMoving(env: ProofEnv): Promise<Record<string, string>> {
 let orgId: string | undefined;
 async function heldInCardOrder(env: ProofEnv): Promise<string[]> {
   await pass();
+  return (await cardOptions(env)).map((o) => o.id).filter((id) => (HELD as readonly string[]).includes(id));
+}
+/** The organization's Claude login card's options (GET /api/orgs/:id/claude-login), as its Settings card lists them. */
+async function cardOptions(env: ProofEnv): Promise<{ id: string; name: string }[]> {
   if (!orgId) {
     const made = await env.request("/api/orgs", json("POST", { name: "Proof Pool", dir: join(env.agentDir, "proof-pool-org") }));
     orgId = ((await made.json()) as { id?: string }).id;
@@ -143,7 +147,7 @@ async function heldInCardOrder(env: ProofEnv): Promise<string[]> {
   }
   const res = await env.request(`/api/orgs/${orgId}/claude-login`);
   if (!res.ok) throw new Error(`the login card answered ${res.status}`);
-  return ((await res.json()) as { options: { id: string }[] }).options.map((o) => o.id).filter((id) => (HELD as readonly string[]).includes(id));
+  return ((await res.json()) as { options: { id: string; name: string }[] }).options;
 }
 
 const NO_DOC = "the pool agent reads its document without this key as no document (server/claude-pool/doc.ts parseDoc): an empty pool, with no keeper";
@@ -224,4 +228,73 @@ const ORDER = {
   },
 } satisfies Record<string, SettingBinding>;
 
-export const POOL_BINDINGS = { ...KEEPER, ...ORDER };
+/** One pooled login as Settings → Accounts' row sets it: its pin (Always give to), its name (Rename) and its Use switch. */
+type PoolLogin = { pin: string | null; label: string | null; enabled: boolean };
+type PoolLogins = Record<string, PoolLogin>;
+
+/** A pass of the agent the screen's save started (PATCH /api/claude/pool/:id ticks it) ends before anything is looked at. */
+async function settled(): Promise<void> {
+  const busy = (await agent()) as unknown as { ticking: boolean };
+  while (busy.ticking) await new Promise((r) => setTimeout(r, 5));
+}
+
+/** The login lent to b first, by the pins, the Use switches and the pool's order (by age: F1, then F2). */
+const lentFirstOf = (v: PoolLogins): string => {
+  const usable = FREE.filter((id) => v[id]?.enabled !== false);
+  return [...usable.filter((id) => v[id]?.pin === B.id), ...usable.filter((id) => v[id]?.pin !== B.id)][0] ?? "none: no free login";
+};
+
+const LOGINS = {
+  "accounts.pool-logins": {
+    // The two logins kept free here, as their rows set them; the two held here keep theirs (a pin elsewhere on a held login
+    // sends it there, which this world's wire to b doesn't carry). Pins only to b or none: a pin to this host takes a free
+    // login here at the next pass.
+    values: [
+      { [F1]: { pin: null, label: "Pool One", enabled: true }, [F2]: { pin: B.id, label: null, enabled: true } },
+      { [F1]: { pin: null, label: null, enabled: false }, [F2]: { pin: null, label: "Pool Two", enabled: true } },
+      { [F1]: { pin: B.id, label: "First", enabled: true }, [F2]: { pin: null, label: "Second", enabled: false } },
+    ] as PoolLogins[],
+    prepare: poolWorld,
+    missing: { noFile: NO_DOC },
+    // As the row saves each: the select by PATCH /api/claude/pool/:id { pin }, Rename and Use by PATCH /api/claude/accounts/:id.
+    save: async (v: PoolLogins, env) => {
+      let last: Response | undefined;
+      for (const id of FREE) {
+        const l = v[id] ?? { pin: null, label: null, enabled: true };
+        const pinned = await env.request(`/api/claude/pool/${id}`, json("PATCH", { pin: l.pin }));
+        await settled();
+        if (!pinned.ok) return pinned;
+        last = await env.request(`/api/claude/accounts/${id}`, json("PATCH", { label: l.label, enabled: l.enabled }));
+        if (!last.ok) return last;
+      }
+      return last!;
+    },
+    malformed: [
+      { body: { pin: "c" }, error: "Expected { pin } naming a device, or null", send: (b, env) => env.request(`/api/claude/pool/${F1}`, json("PATCH", b)) },
+      { body: { enabled: "yes" }, error: "enabled must be true or false", send: (b, env) => env.request(`/api/claude/accounts/${F1}`, json("PATCH", b)) },
+    ],
+    places: {
+      mesh: [
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's lend (POST /api/peer/claude-pool/lend from b, through the peer listener's gate, as a borrowing peer asks the keeper): the login lent first, a login pinned to b before the others, never one whose Use is off",
+          observe: lentToB,
+          // With no document there is no keeper: nothing is lent.
+          expect: (v: PoolLogins) => (Object.keys(v).length ? lentFirstOf(v) : "none: not the keeper"),
+          opened: { none: AGENT_AFRESH },
+        },
+        { pending: "a login moved to a linked Sova leaves the pool and comes back to it: no linked Sova in this world", by: "server/claude-handover.ts" },
+      ],
+      "project-sessions": {
+        seam: "server/claude-login-known.ts loginOptions (GET /api/orgs/:id/claude-login, as an organization's Claude login card lists them): the pool's logins kept free here, each by its name in the pool, else its id",
+        observe: async (env: ProofEnv) => Object.fromEntries((await cardOptions(env)).filter((o) => (FREE as readonly string[]).includes(o.id)).map((o) => [o.id, o.name])),
+        // With no document the pool lists none, and this device's order holds only the logins it holds.
+        expect: (v: PoolLogins) => Object.fromEntries(Object.keys(v).length ? FREE.map((id) => [id, v[id]?.label ?? id]) : []),
+        opened: { none: "the card's options are listed anew at each ask" },
+      },
+      "open-chats": { pending: "a chat's name for a login kept free here reads this device's registry first, which takes the pool's name at the agent's next pass (followDoc), not at once; and whether a pick can be asked for is of a login another device holds, which no device holds in this world" },
+      accounts: { pending: "the Connect an account card counts a pooled login whatever its pin, name or Use (as F3: it follows sign-in only), and this host's own held logins answer it first in this world" },
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+export const POOL_BINDINGS = { ...KEEPER, ...ORDER, ...LOGINS };

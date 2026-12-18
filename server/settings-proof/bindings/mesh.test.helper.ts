@@ -9,6 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MeshInfoView } from "../../../shared/mesh-access";
+import type { MeshResync } from "../../../shared/mesh-resync";
 import type { ClaudeAccountsInfo, ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
@@ -310,8 +311,21 @@ export const MESH_BINDINGS = {
         { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshView.tsx" },
         { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/components/MeshHostMenu.tsx" },
         { pending: "a component's own words: shows the name it polls; an open page updates at its next poll", by: "src/App.tsx" },
-        { pending: "the words a linked agent's host is shown under (linkHostLabel over GET /api/mesh): next", by: "src/lib/links.ts" },
-        { pending: "the Update hosts sheet's words (over GET /api/mesh/resync): next", by: "src/lib/mesh-resync.ts" },
+        { pending: "the name a linked agent on this host is shown under (linkHostLabel over GET /api/mesh) needs the mesh's state to name this host's node, which only a running listener learns: this world runs none", by: "src/lib/links.ts" },
+        {
+          seam: "src/lib/mesh-resync.ts sheetText (over GET /api/mesh/resync, as the Update hosts sheet loads it): the host its job runs from",
+          observe: async (env) => {
+            const res = await env.request("/api/mesh/resync");
+            if (!res.ok) throw new Error(`the resync sheet answered ${res.status}`);
+            const info = (await res.json()) as MeshResync;
+            const b = info.hosts.find((h) => h.id === B.id);
+            if (!b) throw new Error("the resync sheet lists no b");
+            const { sheetText } = await import("../../../src/lib/mesh-resync");
+            return sheetText(b, info.self).job.split(":")[0];
+          },
+          expect: (v: string | null) => `The job runs from ${v ?? hostId}`,
+          opened: { pending: "an Update hosts sheet already open says the name it loaded until it loads again: the page's modules load once per process here" },
+        },
       ],
     },
   },
@@ -369,7 +383,12 @@ export const MESH_BINDINGS = {
           expect: (v: boolean) => ({ keys: both(v), subscriptions: both(v) }),
           opened: { none: ASKED_AFRESH },
         },
-        { pending: "whether this host's details list the logins it syncs (GET /api/peer/details): next", by: "server/mesh/details.ts" },
+        {
+          seam: "server/mesh/details.ts mountDetails's ownDetails (GET /api/peer/details, b asking this host's details through the peer listener's gate, as a peer's Mesh page fills its row): whether they list the logins this host syncs",
+          observe: async (env) => "logins" in (await fromBPeer<{ sync: object }>(env, "GET", "/api/peer/details")).sync,
+          expect: (v: boolean) => v,
+          opened: { none: "each details answer is built anew at b's ask, from the mesh read then" },
+        },
       ],
       accounts: [
         {

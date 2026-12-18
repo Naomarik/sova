@@ -58,6 +58,7 @@
     "mesh.host-name × mesh: each details answer is built anew at b's ask, from the mesh read then",
     "mesh.host-name × mesh: the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save",
     "mesh.host-name × mesh: the sheet is built anew at each ask, from the mesh read then",
-    "mesh.host-name × mesh: each link listed names its members' hosts anew at each listing, from the mesh read then"
+    "mesh.host-name × mesh: each link listed names its members' hosts anew at each listing, from the mesh read then",
+    "mesh.sync-logins × mesh: each details answer is built anew at b's ask, from the mesh read then"
   ]
 }

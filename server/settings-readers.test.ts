@@ -210,6 +210,10 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   },
   "server/attention-signals-wiring.ts": { why: "hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
   "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },
+  "server/projects/runtime-routes.ts": {
+    why: "a verb run's carry-on chat whose build recorded no mode starts in the host's coding default (playbookRunMode over hostDefaultMode, codingDefaultProfile): your profiles and the helper library reach it only as the default profile, so it is profiles.default's place, never theirs",
+    only: ["playbookRunMode(hostDefaultMode())"],
+  },
   "server/web-settings.ts": {
     why: "Settings → Experimental's GET and PUT: reads the team briefing's and the plan hand-off's own files for the screen",
     only: ["const read = readTeamBriefing(agentDir);", "alignWorkerCardOn(agentRoot())"],

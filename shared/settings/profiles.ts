@@ -29,7 +29,6 @@ const STARTS: Followers = [
   { context: "overseer", when: "at-once", note: "whether the Overseer may start a chat on it, and the profiles it may name", by: ["server/overseer-tools.ts"] },
   { context: "overseer", when: "at-once", note: "the profile it names for a project's coding session it starts", by: ["server/overseer-org-tools.ts"] },
   { context: "project-sessions", when: "next-session", note: "a project's coding session the project overseer starts on the default, or on a profile named", by: ["server/project-overseer.ts", "server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
-  { context: "project-sessions", when: "next-session", note: "a playbook run's chat, on the default's mode with align", by: ["server/projects/runtime-routes.ts"] },
   { context: "project-overseer", when: "next-turn", note: "the profiles it may start a coding session on, and a project's settings list of its profile files", by: ["server/project-overseer.ts", "server/project-settings.ts"] },
   { context: "mesh", when: "at-once", note: "carried whole to linked computers granted sessions, checked with the owner's strict parse", by: ["server/sync/docs.ts"] },
 ];
@@ -54,14 +53,15 @@ const HELPERS: Followers = [
     note: "the spec writer, the reviewer, and the alignment overrides of a chat on it",
     by: ["server/modes/engine.ts", "server/align-settings.ts", "server/chat-manager.ts"],
   },
+  // A chat started on a profile holds its helper profile's id as its pick and reads the library at each message,
+  // so one started before a save follows it from its next message.
   {
     context: "new-chats",
-    when: "next-new-chat",
-    note: "a chat started on a profile takes its helpers as its pick; with no default chosen, the default follows the library's",
+    when: "next-message",
+    note: "a chat started on a profile takes its helpers as its pick, read again at each message; with no default chosen, the default follows the library's",
     by: ["server/session-profile-routes.ts", "server/session-profile.ts", "server/default-profile.ts"],
   },
-  { context: "project-sessions", when: "next-session", note: "the helpers a project's coding session the project overseer starts follows", by: ["server/project-overseer.ts", "server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
-  { context: "project-sessions", when: "next-session", note: "a playbook run's chat, on the default's mode", by: ["server/projects/runtime-routes.ts"] },
+  { context: "project-sessions", when: "next-message", note: "the helpers a project's coding session the project overseer starts follows, read again at each message", by: ["server/project-overseer.ts", "server/coding-default-profile.ts", "server/project-coding-mode.ts"] },
   { context: "project-overseer", when: "next-turn", note: "the helpers it names for a coding session it starts", by: ["server/project-overseer.ts"] },
   { context: "open-chats", when: "next-turn", note: "a chat switching to a profile mid-chat takes its helpers", by: ["server/profile-switch.ts"] },
   { context: "overseer", when: "at-once", note: "the helpers of a chat it starts on a profile, and the helper profile it names when it starts a project's coding session", by: ["server/overseer-tools.ts", "server/overseer-org-tools.ts"] },

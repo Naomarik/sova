@@ -99,6 +99,19 @@ async function chatOnMine(env: ProofEnv): Promise<Started> {
 const toldRoutes = async (env: ProofEnv, s: Started) => (typeof s === "string" ? routesOf(await aTurn(env, s)) : s);
 const toldAlignOf = async (env: ProofEnv, s: Started) => (typeof s === "string" ? toldAlign(await aTurn(env, s)) : s);
 const held = async (s: Started): Promise<Started> => (typeof s === "string" ? hold(s) : s);
+/**
+ * A chat or session started on Proof Mine before the save, held open with a turn told the helpers as they were: its next
+ * turn is told the library as it is now. Before the first save none can be on it (its helpers aren't here): that step's
+ * is started after the save.
+ */
+const openedOn = (start: (env: ProofEnv) => Promise<Started>, told: (env: ProofEnv, s: Started) => Promise<unknown>) => ({
+  take: async (env: ProofEnv) => {
+    const s = await held(await start(env));
+    if (typeof s === "string") await aTurn(env, s);
+    return s;
+  },
+  observe: async (h: unknown, env: ProofEnv) => told(env, typeof h === "string" ? h : await start(env)),
+});
 
 /** A chat on no profile, align on, that switches to Proof Mine (the picker's pick), then its next turn. */
 async function onNoneAligned(env: ProofEnv): Promise<string> {
@@ -194,7 +207,8 @@ export const PROFILES_HELPERS_BINDINGS = {
         seam: "server/session-profile.ts (POST /api/sessions naming it: its helpers as the chat's pick) → the routes the new chat's first turn names",
         observe: async (env) => toldRoutes(env, await chatOnMine(env)),
         expect: routesExpect(NOT_PICKED),
-        opened: { pending: "a chat started on it before the save follows the library at its next turn (its pick is the profile's id), while this follower's moment says next-new-chat: asked" },
+        // Its pick is the helper profile's id, read again at each message.
+        opened: openedOn(chatOnMine, toldRoutes),
       },
       "open-chats": [
         {
@@ -203,14 +217,7 @@ export const PROFILES_HELPERS_BINDINGS = {
           expect: alignExpect(NOT_PICKED),
           // A chat open before the save, with a turn told the earlier ones: its next turn is told the new ones. Before
           // the first save no chat can be on it (its helpers aren't here): that step's chat is started after the save.
-          opened: {
-            take: async (env) => {
-              const s = await held(await chatOnMine(env));
-              if (typeof s === "string") await aTurn(env, s);
-              return s;
-            },
-            observe: async (h, env) => toldAlignOf(env, typeof h === "string" ? h : await chatOnMine(env)),
-          },
+          opened: openedOn(chatOnMine, toldAlignOf),
         },
         {
           seam: "server/profile-switch.ts (POST /api/sessions/profile-switch naming it, from a chat on none with align on) → the Eagerness and style its next turn gives",
@@ -224,9 +231,9 @@ export const PROFILES_HELPERS_BINDINGS = {
           seam: "server/project-overseer.ts itemCodeMode (POST …/overseer/items/code naming it) → the routes the coding session's turn names",
           observe: async (env) => toldRoutes(env, await itemCoded(env)),
           expect: routesExpect(`${NAME} can't be used here: ${NOT_HERE_YET}`),
-          opened: { pending: "a coding session started on it before the save follows the library at its next turn, while this follower's moment says next-session: asked" },
+          // Its pick is the helper profile's id, read again at each message.
+          opened: openedOn(itemCoded, toldRoutes),
         },
-        { pending: "a verb run's chat takes the default's helpers: reached through the default only (profiles.default)", by: "server/projects/runtime-routes.ts" },
       ],
       "project-overseer": {
         seam: "server/project-overseer.ts toolHost codingMode (the project overseer's sova_create_session naming it) → the routes the coding session's turn names",

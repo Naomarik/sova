@@ -289,7 +289,6 @@ export const PROFILES_YOURS_BINDINGS = {
           // A coding session started on it before the save keeps what it started on.
           opened: { take: async (env) => (async (p) => (typeof p === "string" ? hold(p) : p))(await itemCoded(env)), observe: async (h) => codingOutcome(h as string | { refused: string }) },
         },
-        { pending: "a verb run's chat takes the default's modes: proven under profiles.default; an edit of the default profile's own modes reaching it waits: next", by: "server/projects/runtime-routes.ts" },
       ],
       "project-overseer": {
         seam: "server/project-overseer.ts toolHost codingMode (the project overseer's sova_create_session naming it) → the coding session's model, effort and modes, or the refusal",

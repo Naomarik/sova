@@ -27,6 +27,8 @@ const TOOLS = ["read_notes", "write_notes"];
 /** The server the rows' switches are proven on, and the one whose secret is. */
 const ALPHA = { name: "alpha", command: "node alpha.js" };
 const BETA = { name: "beta", command: "node beta.js" };
+/** beta's row id as server/mcp/ids.ts rowId makes it for a server of this computer: its route's own path. */
+const BETA_ID = Buffer.from(JSON.stringify(["c", BETA.name])).toString("base64url");
 const SECRET = "BETA_TOKEN";
 
 /** What each Check ran, as the child would have been handed it. */
@@ -261,8 +263,19 @@ const EDIT: ActionBinding = {
 const REMOVE: ActionBinding = {
   press: async (env) => env.request(`/api/mcp/rows/${await idOf(BETA.name)}`, { method: "DELETE" }),
   refusals: [{ what: "a server that isn't on the list", send: async (env) => env.request(`/api/mcp/rows/${await idOf("nobody")}`, { method: "DELETE" }), error: "No such server." }],
-  confirm: { pending: "its question (Remove … ? Its approval, secrets and sign-in go with it.) is built in src/components/McpServerRow.tsx: no src/lib step builds it" },
-  parts: { "confirm-button": { pending: "the press its question ends in: it waits with the question, built in src/components/McpServerRow.tsx" } },
+  // The screen's step: Remove on the row shows src/lib/mcp.ts's question for the row's name (GET /api/mcp/rows/<id>), above
+  // Remove and Keep; only that Remove sends the press.
+  confirm: {
+    seam: "src/lib/mcp.ts removeQuestion (src/components/McpServerRow.tsx's confirm) → DELETE /api/mcp/rows/<id> on Remove",
+    step: async (answer, env) => {
+      const { removeQuestion } = await import("../../../src/lib/mcp");
+      const id = await idOf(BETA.name);
+      const row = (await (await env.request(`/api/mcp/rows/${id}`)).json()) as { name: string };
+      if (answer) await ok(await env.request(`/api/mcp/rows/${id}`, { method: "DELETE" }), "removing beta");
+      return { asked: removeQuestion(row.name), sent: answer };
+    },
+  },
+  parts: { "confirm-button": { by: "press", route: `DELETE /api/mcp/rows/${BETA_ID}`, note: "Remove in the question sends the press's own route" } },
   places: {
     mcp: {
       // The same entry put back from a terminal: removed, its approval and its secret went with it.
@@ -307,7 +320,19 @@ const APPROVE: ActionBinding = {
   prepare: async (env) => void (waitingVersion = await changedFromTerminal(env)),
   press: async (env) => env.request(`/api/mcp/rows/${await idOf(ALPHA.name)}/approve`, json("POST", { version: waitingVersion })),
   refusals: [{ what: "a version other than the one shown", send: async (env) => env.request(`/api/mcp/rows/${await idOf(ALPHA.name)}/approve`, json("POST", { version: "not-this" })), error: "This server changed since you looked." }],
-  confirm: { pending: "its words (This server runs nothing until you approve it.) are the row's, shown in src/components/McpServerRow.tsx: no src/lib step builds them" },
+  // The screen's step: a server waiting for Approve shows src/lib/mcp.ts's line for it (new, or changed since approved:
+  // GET /api/mcp/rows/<id>'s changed) beside Approve; only Approve sends the press.
+  confirm: {
+    seam: "src/lib/mcp.ts waitingLine (src/components/McpServerRow.tsx, beside Approve) → POST /api/mcp/rows/<id>/approve on Approve",
+    step: async (answer, env) => {
+      const { waitingLine } = await import("../../../src/lib/mcp");
+      const id = await idOf(ALPHA.name);
+      const row = (await (await env.request(`/api/mcp/rows/${id}`)).json()) as { changed?: boolean };
+      const built = waitingLine(!!row.changed);
+      if (answer) await ok(await env.request(`/api/mcp/rows/${id}/approve`, json("POST", { version: waitingVersion })), "approving alpha");
+      return { asked: built, sent: answer, built };
+    },
+  },
   places: {
     "open-chats": {
       seam: "server/mcp/resolve.ts readyToRun: a chat's start of the server, checked as it starts",

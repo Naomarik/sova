@@ -118,7 +118,8 @@ export const MCP_SERVERS = screen("mcp-servers", {
     label: "Approve",
     words: ["Waiting for You", "needs your approval again"],
     // The row asks before anything runs: Approve is the answer.
-    confirm: "This server runs nothing until you approve it.",
+    confirm: "This server runs nothing until you approve it. (One changed since it was approved: This server changed, so it needs your approval again.)",
+    confirmBy: { module: "src/lib/mcp.ts", name: "waitingLine" },
     store: "mcp-trust",
     effects: [
       { context: "open-chats", when: "at-once", note: "the approved version may start", by: ["server/mcp/resolve.ts"] },

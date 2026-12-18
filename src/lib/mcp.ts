@@ -21,6 +21,10 @@ export const RESERVED_FIELD = SERVER_NAME_RULE.issue("sova")!;
 export const RESERVED_ROW = "This entry uses the name sova, which is Sova's own, so it won't run.";
 export const WAITING_LEAD = "This server runs nothing until you approve it.";
 export const WAITING_CHANGED = "This server changed, so it needs your approval again.";
+/** The line a server waiting for Approve shows beside it: why it waits (new to this computer, or changed since approved). */
+export function waitingLine(changed: boolean): string {
+  return changed ? WAITING_CHANGED : WAITING_LEAD;
+}
 export const UNPINNED = "Runs the newest version each start.";
 export const APPROVE_CHANGED = "This server changed since you looked. Check what it runs, then approve it again.";
 export const NO_ERRORS = "No errors from the last Check.";

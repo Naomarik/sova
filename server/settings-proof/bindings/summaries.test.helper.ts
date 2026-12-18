@@ -310,6 +310,29 @@ async function freshSetNamed(env: ProofEnv): Promise<number[]> {
   return quietOnesNamed(env, quietSet(env));
 }
 
+/**
+ * Minutes from a titles save until the sweep runs again by its own timer (it runs once at the save itself): the
+ * save re-arms it (AutoTitleSweep.reschedule → arm, on mock timers), then the clock moves a minute at a time.
+ */
+async function minutesToNextSweep(env: ProofEnv): Promise<number | null> {
+  await recordCompletions();
+  await sweepsEnded();
+  const info = (await (await env.request("/api/settings/session-titles")).json()) as { settings: SessionTitleSettings };
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    await env.request("/api/settings/session-titles", json("PUT", info.settings));
+    await sweepsEnded();
+    for (let minute = 1; minute <= 1500; minute++) {
+      mock.timers.tick(60_000);
+      if (sweeps.length) return minute;
+    }
+    return null;
+  } finally {
+    mock.timers.reset();
+    await sweepsEnded();
+  }
+}
+
 /** The title models in this world: the proof's own pi model first (the defaults name models it can't run here). */
 async function titleModelsHere(env: ProofEnv): Promise<void> {
   await saveTitles(env, (s) => {
@@ -363,6 +386,20 @@ export const SUMMARIES_BINDINGS = {
     },
     [{ backend: "pi", model: PROOF_PI_MODEL, effort: "off" }, { backend: "pi", model: PROOF_PI_OTHER, effort: "low" }, null],
   ),
+  "summaries.titles-interval": {
+    prepare: titleModelsHere,
+    values: [5, 30],
+    save: (v, env) => saveTitles(env, (s) => (s.intervalMinutes = v)),
+    places: {
+      titles: {
+        seam: "server/session-autotitle.ts AutoTitleSweep.reschedule → arm (its timer) → run",
+        observe: minutesToNextSweep,
+        expect: (v: number) => v,
+        // The sweep the app built at its start is re-armed with the new interval.
+        opened: { take: async () => null, observe: (_h, env) => minutesToNextSweep(env) },
+      },
+    },
+  },
   "summaries.line-models": {
     values: [
       { primary: { backend: "pi", model: PROOF_PI_MODEL }, fallback: null },

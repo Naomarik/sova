@@ -16,6 +16,9 @@ import { json } from "../harness.test.helper";
 const ID = "proof-ext";
 const TITLE = "Proof Extension";
 const PAGE = "<!doctype html><title>Proof Extension</title>";
+/** The card type it offers chats: a question, drawn by Sova. */
+const CARD = { name: "ask", title: "Ask", when: "When stuck.", draws: "question", answer: "at-once", toolkit: 1 };
+const CARD_TYPE = `${ID}.ask`;
 
 /** An extension's folder: its description and its page, no program. Outside the agent dir, as a user's folder is. */
 let root: string | undefined;
@@ -24,7 +27,7 @@ function folderOf(name: string, title = TITLE): string {
   const folder = join(root, name);
   mkdirSync(join(folder, "dist"), { recursive: true });
   writeFileSync(join(folder, "dist", "index.html"), PAGE);
-  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.20", page: "dist" }));
+  writeFileSync(join(folder, "sova-extension.json"), JSON.stringify({ version: 1, id: ID, title, needsContract: "1.20", page: "dist", cards: [CARD] }));
   return folder;
 }
 
@@ -34,10 +37,28 @@ const ok = async (res: Response, what: string): Promise<Response> => {
 };
 /** Review: the version the screen shows, for a folder or for an entry on the list. */
 async function reviewed(env: ProofEnv, body: { folder: string; id?: string } | { id: string }): Promise<string> {
-  const r = (await (await ok(await env.request("/api/extensions/inspect", json("POST", body)), "Review")).json()) as { ok: boolean; review?: { version: string }; reason?: string };
-  if (!r.ok || !r.review) throw new Error(`Review can't read it: ${r.reason}`);
-  return r.review.version;
+  return (await review(env, body)).version;
 }
+/** Review's answer: the version and the title its question names. */
+async function review(env: ProofEnv, body: { folder: string; id?: string } | { id: string }): Promise<{ version: string; title: string }> {
+  const r = (await (await ok(await env.request("/api/extensions/inspect", json("POST", body)), "Review")).json()) as { ok: boolean; review?: { version: string; title: string }; reason?: string };
+  if (!r.ok || !r.review) throw new Error(`Review can't read it: ${r.reason}`);
+  return r.review;
+}
+/**
+ * The screen's step before a press: it asks the question src/lib/extensions-settings.ts builds (the dialog shows exactly
+ * that), and presses only on yes.
+ */
+const asking =
+  (seam: string, question: (env: ProofEnv) => Promise<string>, press: (env: ProofEnv) => Promise<Response>) => ({
+    seam,
+    step: async (answer: boolean, env: ProofEnv) => {
+      const asked = await question(env);
+      if (answer) await ok(await press(env), "the press after yes");
+      return { asked, sent: answer };
+    },
+  });
+const words = () => import("../../../src/lib/extensions-settings");
 /** Add Extension's Install and Turn On, of a folder after its Review. */
 async function install(env: ProofEnv, folder: string): Promise<Response> {
   return env.request("/api/extensions/install", json("POST", { folder, version: await reviewed(env, { folder }) }));
@@ -61,6 +82,26 @@ async function gone(env: ProofEnv): Promise<void> {
 }
 
 type Entry = { id: string; off?: true };
+
+/** A chat by its id and transcript's path, as the cards know one (no transcript yet: it hasn't talked). */
+type Chat = { id: string; path: string };
+let chats = 0;
+function aChat(): Chat {
+  const id = `01b00000-0000-7000-8000-${String(++chats).padStart(12, "0")}`;
+  root ??= scratchRoot("sova-proof-ext-");
+  return { id, path: join(root, `chat_${id}.jsonl`) };
+}
+/** Does the chat's snapshot offer the extension's card? Its first ask takes the snapshot. */
+async function offersCard(c: Chat): Promise<boolean> {
+  const snap = await (await import("../../transcript-cards")).offeredCardSnapshot(c.id, c.path, root);
+  return !!snap?.types.some((t) => t.type === CARD_TYPE);
+}
+/** A chat started before the save: its snapshot taken then. */
+async function aStartedChat(): Promise<Chat> {
+  const c = aChat();
+  await offersCard(c);
+  return c;
+}
 const INSTALLED = {
   "extensions.installed": {
     // The list as it stands: the one extension, on, then off.
@@ -79,15 +120,20 @@ const INSTALLED = {
         // A browser tab on its page asks again with its next request, and gets what is in force then.
         opened: { none: "a page asks the server at each request; nothing it holds from before the save serves the extension" },
       },
-      "new-chats": { pending: "the cards a chat started after the change can use (server/transcript-cards.ts)" },
+      "new-chats": {
+        // A chat's cards are its snapshot, taken at its start: one started after the change offers the extension's card
+        // while it is on; one started before keeps what it took.
+        seam: "server/transcript-cards.ts cardSnapshotFor (a chat's start): the card types a chat may raise",
+        observe: async () => offersCard(await aChat()),
+        expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
+        opened: { take: aStartedChat, observe: (h) => offersCard(h as Chat) },
+      },
       "open-chats": { pending: "an earlier card of an extension that's off says it's no longer installed (server/transcript-cards-routes.ts)" },
       overseer: { pending: "the extension commands the Overseer may call (server/overseer-ext-tools.ts)" },
       mesh: { pending: "linked computers list this computer's extensions (server/sync/extensions.ts)" },
     },
   },
 } satisfies Record<string, SettingBinding>;
-
-const QUESTION_IN_COMPONENT = { pending: "its question is src/lib/extensions-settings.ts's; the dialog that asks it, and presses only on yes, lives in src/components/ExtensionsSettings.tsx" };
 
 const ADD: ActionBinding = {
   press: (env) => install(env, folderOf("main")),
@@ -108,7 +154,11 @@ const ADD: ActionBinding = {
       error: /changed/i,
     },
   ],
-  confirm: QUESTION_IN_COMPONENT,
+  confirm: asking(
+    "src/lib/extensions-settings.ts reviewTitle (Add Extension's review asks it of the folder reviewed)",
+    async (env) => (await words()).reviewTitle("install", (await review(env, { folder: folderOf("main") })).title),
+    (env) => install(env, folderOf("main")),
+  ),
 };
 
 /** On the list, written there by hand (added outside this screen): Waiting for You, nothing served. */
@@ -132,7 +182,11 @@ const APPROVE: ActionBinding = {
     },
   },
   refusals: [{ what: "an approval at a version Review didn't show", send: (env) => env.request(`/api/extensions/${ID}/approve`, json("POST", { version: "not-the-reviewed-one" })), error: /changed/i }],
-  confirm: QUESTION_IN_COMPONENT,
+  confirm: asking(
+    "src/lib/extensions-settings.ts reviewTitle (Review asks it of the entry on the list)",
+    async (env) => (await words()).reviewTitle("approve", (await review(env, { id: ID })).title),
+    async (env) => env.request(`/api/extensions/${ID}/approve`, json("POST", { version: await reviewed(env, { id: ID }) })),
+  ),
 };
 
 /** Installed from a folder that is then gone: Folder Not Found, nothing served. */
@@ -162,7 +216,14 @@ const CHOOSE_FOLDER: ActionBinding = {
     writeFileSync(join(other, "sova-extension.json"), JSON.stringify({ version: 1, id: "someone-else", title: "Else", needsContract: "1.20", page: "dist" }));
     return env.request(`/api/extensions/${ID}/folder`, json("POST", { folder: other, version: "x" }));
   }, error: `describes someone-else, not ${ID}` }],
-  confirm: QUESTION_IN_COMPONENT,
+  confirm: asking(
+    "src/lib/extensions-settings.ts reviewTitle (Choose Folder's review asks it of the new folder)",
+    async (env) => (await words()).reviewTitle("folder", (await review(env, { folder: folderOf("found-again"), id: ID })).title),
+    async (env) => {
+      const folder = folderOf("found-again");
+      return env.request(`/api/extensions/${ID}/folder`, json("POST", { folder, version: await reviewed(env, { folder, id: ID }) }));
+    },
+  ),
 };
 
 const REMOVE: ActionBinding = {
@@ -181,8 +242,12 @@ const REMOVE: ActionBinding = {
     "open-chats": { pending: "its old cards say it's no longer installed (server/transcript-cards-routes.ts)" },
   },
   refusals: [{ what: "removing one that isn't on the list", send: (env) => env.request("/api/extensions/not-installed", json("DELETE", {})), error: "No such extension." }],
-  confirm: QUESTION_IN_COMPONENT,
-  parts: { "confirm-button": { pending: "the press its question ends in: waits with its confirmation" } },
+  confirm: asking(
+    "src/lib/extensions-settings.ts removeQuestion (Remove asks it of the row's title)",
+    async (env) => (await words()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
+    (env) => env.request(`/api/extensions/${ID}`, json("DELETE", {})),
+  ),
+  parts: { "confirm-button": { by: "confirm", note: "Remove in its question is the press the question ends in" } },
 };
 
 export const EXTENSIONS_BINDINGS = {

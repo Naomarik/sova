@@ -381,6 +381,54 @@ export const MERGE_QUEUE_BINDINGS = {
       clear: { by: "value", value: null, get route() { return `DELETE ${mq("/land-how/override")}` as Route; }, note: "Clear Override (DELETE …/land-how/override): the project's own choice again, proven as the value null" },
     },
   },
+  "merge-queue.reuse": {
+    save: saveProject("reuse"),
+    prepare: (env) => fresh(env),
+    places: {
+      "merge-queue": [
+        {
+          seam: "server/merge-queue/checks.ts freshOf with reuseEnvOf (what each check's process is told, run.ts runCheck, over the target's project file as the queue reads it) → whether a check may reuse passes from identical code",
+          observe: async () => {
+            const { freshOf, reuseEnvOf } = await import("../../merge-queue/checks");
+            return reuseEnvOf(freshOf(await targetDef(), {}));
+          },
+          expect: (v: boolean) => (v === false ? { SOVA_FRESH: "1" } : { SOVA_REUSE_SAMPLE: "0.05" }),
+          opened: LANDING_OPENED,
+        },
+        ONCE_MERGED,
+      ],
+    },
+  },
+  "merge-queue.review": {
+    save: saveProject("review"),
+    // A review kit on the target: turning the review on names its folder (server/merge-queue/settings-edit.ts).
+    prepare: async (env) => {
+      await fresh(env);
+      const w = await world!;
+      const { sh } = await import("../../merge-queue/testing/queue-kit");
+      if (!existsSync(join(w.repo.root, ".sova", "playbook-config", "review", "PLAYBOOK.md"))) {
+        w.repo.commitOn(w.repo.root, { ".sova/playbook-config/review/PLAYBOOK.md": "---\ntitle: Review\n---\nReview the landing.\n" }, "A review kit");
+        sh(w.repo.root, "push", "-q", "origin", w.repo.target);
+        await verb(env, "merge.pause", { why: "proof" });
+        await verb(env, "merge.resume");
+      }
+    },
+    places: {
+      "merge-queue": [
+        {
+          seam: "server/merge-queue/queue.ts declared (the target's project file at its head, as a run starts with it) → the run's input, server/merge-queue/run.ts review: whether the landing starts its review step",
+          observe: async () => {
+            const w = await world!;
+            const { mergeQueues } = await import("../../merge-queue/wire");
+            return (await (await mergeQueues()!.get(w.repo.root)).declared()).review;
+          },
+          expect: (v: boolean) => v,
+          opened: LANDING_OPENED,
+        },
+        ONCE_MERGED,
+      ],
+    },
+  },
   "merge-queue.review-model": {
     save: saveModel("review"),
     prepare: (env) => fresh(env),

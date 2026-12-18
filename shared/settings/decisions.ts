@@ -65,6 +65,7 @@ export const DECISIONS = screen("decisions", {
     words: ["probe", "check"],
     effects: [{ context: "decisions", when: "at-once", note: "one canned check through the saved chain" }],
   }),
+  "decisions.jev-status": fact({ id: "decisions.jev-status", label: "Jev's status", words: ["key", "credit"], source: "probe" }),
   "decisions.chain": fact({ id: "decisions.chain", label: "Who answers", words: ["status", "ready"], source: "probe" }),
   "decisions.fallback": setting<WorkerChoice | null>({
     id: "decisions.fallback",

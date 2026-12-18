@@ -1,5 +1,5 @@
 {
-  "about": "The Settings screens whose settings aren't declared yet (shared/settings/). Only shrinks: a screen leaves once its module is in shared/settings/index.ts, and the list must reach empty.",
+  "about": "The Settings screens whose settings aren't declared yet (shared/settings/), and the parts of the dialog outside any screen (its shell, the ways into it) whose inventory items aren't mapped yet. Only shrinks: a screen leaves once its module is in shared/settings/index.ts and its items are mapped (shared/settings/parity.json); both lists must reach empty.",
   "screens": [
     "general",
     "models",
@@ -21,5 +21,9 @@
     "outreach",
     "voice",
     "experimental"
+  ],
+  "frames": [
+    "shell",
+    "ways"
   ]
 }

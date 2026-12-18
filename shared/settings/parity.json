@@ -1,0 +1,5060 @@
+{
+  "about": "Every item of the parity inventory of today's Settings (read from the code at 989e982 by the planners of the Settings rebuild), with where it maps: a declaration id, a part of one (\"<id>#<part>\"), or the screen's frame (\"frame:<screen>#<part>\"). shared/settings/parity.test.ts refuses an unmapped item on a screen that has its declarations, a mapping to nothing, and a declaration no item maps to. Items arrive with scripts/settings-parity-import.mjs; one leaves only by the user's decision, written in dropped.",
+  "screens": {
+    "SHL": "shell",
+    "WAY": "ways",
+    "GEN": "general",
+    "MOD": "models",
+    "ACC": "accounts",
+    "MCP": "mcp-servers",
+    "SRC": "search",
+    "EXT": "extensions",
+    "ALN": "alignment",
+    "PRF": "profiles",
+    "OVR": "overseer",
+    "NOT": "notifications",
+    "DEC": "decisions",
+    "SUM": "summaries",
+    "MEM": "memory",
+    "ORG": "organizations",
+    "MQ": "merge-queue",
+    "THM": "themes",
+    "KEY": "keyboard",
+    "MSH": "mesh",
+    "PUB": "public-links",
+    "OUT": "outreach",
+    "VOI": "voice",
+    "EXP": "experimental"
+  },
+  "dropped": {},
+  "items": {
+    "SHL-001": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-002": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-003": {
+      "kind": "fact",
+      "to": null
+    },
+    "SHL-004": {
+      "kind": "control",
+      "to": null
+    },
+    "SHL-005": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-006": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "SHL-007": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-008": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-009": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-010": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-011": {
+      "kind": "button",
+      "to": null
+    },
+    "SHL-012": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-013": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-014": {
+      "kind": "warning",
+      "to": null
+    },
+    "SHL-015": {
+      "kind": "warning",
+      "to": null
+    },
+    "SHL-016": {
+      "kind": "button",
+      "to": null
+    },
+    "SHL-017": {
+      "kind": "button",
+      "to": null
+    },
+    "SHL-018": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "SHL-019": {
+      "kind": "confirm",
+      "to": null
+    },
+    "SHL-020": {
+      "kind": "button",
+      "to": null
+    },
+    "SHL-021": {
+      "kind": "button",
+      "to": null
+    },
+    "SHL-022": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-023": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-024": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-025": {
+      "kind": "state",
+      "to": null
+    },
+    "SHL-026": {
+      "kind": "state",
+      "to": null
+    },
+    "WAY-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-002": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-003": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-004": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-005": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-006": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-007": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-008": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-009": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-010": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-011": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-012": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-013": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-014": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-015": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-016": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-017": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-018": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-019": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-020": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-021": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-022": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-023": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-024": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-025": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-026": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-027": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-028": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-029": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-030": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-031": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-032": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-033": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-034": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-035": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-036": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-037": {
+      "kind": "way-in",
+      "to": null
+    },
+    "WAY-038": {
+      "kind": "way-in",
+      "to": null
+    },
+    "GEN-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "GEN-002": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-003": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-004": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-005": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-006": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-007": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-008": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-010": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-013": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-014": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-015": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-016": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-017": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-018": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-019": {
+      "kind": "confirm",
+      "to": null
+    },
+    "GEN-020": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "GEN-021": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-022": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-023": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-024": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-025": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-026": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-027": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-028": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-029": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-030": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-031": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-032": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-033": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-034": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-035": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-036": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-037": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-038": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-039": {
+      "kind": "confirm",
+      "to": null
+    },
+    "GEN-040": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-041": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-042": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-043": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-044": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-045": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-046": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-047": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-048": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-049": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-050": {
+      "kind": "fact",
+      "to": null
+    },
+    "GEN-051": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-052": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-053": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-054": {
+      "kind": "confirm",
+      "to": null
+    },
+    "GEN-055": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-056": {
+      "kind": "confirm",
+      "to": null
+    },
+    "GEN-057": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-058": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-059": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-060": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-061": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-062": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-063": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-064": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-065": {
+      "kind": "option",
+      "to": null
+    },
+    "GEN-066": {
+      "kind": "option",
+      "to": null
+    },
+    "GEN-067": {
+      "kind": "option",
+      "to": null
+    },
+    "GEN-068": {
+      "kind": "option",
+      "to": null
+    },
+    "GEN-069": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-070": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-071": {
+      "kind": "empty",
+      "to": null
+    },
+    "GEN-072": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-073": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-074": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-075": {
+      "kind": "control",
+      "to": null
+    },
+    "GEN-076": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-077": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-078": {
+      "kind": "warning",
+      "to": null
+    },
+    "GEN-079": {
+      "kind": "button",
+      "to": null
+    },
+    "GEN-080": {
+      "kind": "state",
+      "to": null
+    },
+    "GEN-081": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-002": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "MOD-004": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-005": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-006": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-007": {
+      "kind": "empty",
+      "to": null
+    },
+    "MOD-008": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "MOD-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "MOD-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "MOD-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "MOD-013": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-014": {
+      "kind": "button",
+      "to": null
+    },
+    "MOD-015": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-016": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-017": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-018": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-019": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-020": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-021": {
+      "kind": "button",
+      "to": null
+    },
+    "MOD-022": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-023": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-024": {
+      "kind": "button",
+      "to": null
+    },
+    "MOD-025": {
+      "kind": "button",
+      "to": null
+    },
+    "MOD-026": {
+      "kind": "button",
+      "to": null
+    },
+    "MOD-027": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-028": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-029": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-030": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-031": {
+      "kind": "fact",
+      "to": null
+    },
+    "MOD-032": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-033": {
+      "kind": "control",
+      "to": null
+    },
+    "MOD-034": {
+      "kind": "state",
+      "to": null
+    },
+    "MOD-035": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MOD-036": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-001": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-002": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-003": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-004": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "ACC-005": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-006": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-008": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-009": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-010": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-014": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-015": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-016": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-017": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-018": {
+      "kind": "empty",
+      "to": null
+    },
+    "ACC-019": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-020": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-021": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-022": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-023": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-024": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-025": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-026": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-027": {
+      "kind": "confirm",
+      "to": null
+    },
+    "ACC-028": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-029": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-030": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-031": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-032": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "ACC-033": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-034": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-035": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-036": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-037": {
+      "kind": "confirm",
+      "to": null
+    },
+    "ACC-038": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-039": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-040": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-041": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-042": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-043": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-044": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-045": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-046": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-047": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-048": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-049": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-050": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-051": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "ACC-052": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-053": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-054": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-055": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-056": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-057": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-058": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-059": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-060": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "ACC-061": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-062": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-063": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-064": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-065": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-066": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-067": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-068": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-069": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-070": {
+      "kind": "confirm",
+      "to": null
+    },
+    "ACC-071": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-072": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-073": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-074": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-075": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-076": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-077": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-078": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-079": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-080": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-081": {
+      "kind": "control",
+      "to": null
+    },
+    "ACC-082": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-083": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-084": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-085": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-086": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-087": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-088": {
+      "kind": "confirm",
+      "to": null
+    },
+    "ACC-089": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-090": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-091": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-092": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "ACC-093": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-094": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-095": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-096": {
+      "kind": "state",
+      "to": null
+    },
+    "ACC-097": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-098": {
+      "kind": "warning",
+      "to": null
+    },
+    "ACC-099": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-100": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-101": {
+      "kind": "button",
+      "to": null
+    },
+    "ACC-102": {
+      "kind": "fact",
+      "to": null
+    },
+    "ACC-103": {
+      "kind": "way-in",
+      "to": null
+    },
+    "ACC-104": {
+      "kind": "way-in",
+      "to": null
+    },
+    "ACC-105": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MCP-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MCP-002": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-003": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-004": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-005": {
+      "kind": "empty",
+      "to": null
+    },
+    "MCP-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-007": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-008": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "MCP-009": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-010": {
+      "kind": "option",
+      "to": null
+    },
+    "MCP-011": {
+      "kind": "option",
+      "to": null
+    },
+    "MCP-012": {
+      "kind": "option",
+      "to": null
+    },
+    "MCP-013": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-014": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-015": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-016": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-017": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-018": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-019": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-020": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-021": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-022": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-023": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-024": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-025": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-026": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-027": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-028": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-029": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-030": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-031": {
+      "kind": "state",
+      "to": null
+    },
+    "MCP-032": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-033": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-034": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-035": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-036": {
+      "kind": "confirm",
+      "to": null
+    },
+    "MCP-037": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-038": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-039": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-040": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-041": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-042": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-043": {
+      "kind": "empty",
+      "to": null
+    },
+    "MCP-044": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-045": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-046": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-047": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-048": {
+      "kind": "empty",
+      "to": null
+    },
+    "MCP-049": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-050": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-051": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-052": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-053": {
+      "kind": "confirm",
+      "to": null
+    },
+    "MCP-054": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-055": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-056": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-057": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-058": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-059": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-060": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-061": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-062": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-063": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-064": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "MCP-065": {
+      "kind": "fact",
+      "to": null
+    },
+    "MCP-066": {
+      "kind": "control",
+      "to": null
+    },
+    "MCP-067": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-068": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-069": {
+      "kind": "button",
+      "to": null
+    },
+    "MCP-070": {
+      "kind": "warning",
+      "to": null
+    },
+    "MCP-071": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "SRC-002": {
+      "kind": "fact",
+      "to": null
+    },
+    "SRC-003": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-004": {
+      "kind": "warning",
+      "to": null
+    },
+    "SRC-005": {
+      "kind": "control",
+      "to": null
+    },
+    "SRC-006": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "SRC-008": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-009": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-010": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-011": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-012": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-013": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-014": {
+      "kind": "warning",
+      "to": null
+    },
+    "SRC-015": {
+      "kind": "button",
+      "to": null
+    },
+    "SRC-016": {
+      "kind": "warning",
+      "to": null
+    },
+    "SRC-017": {
+      "kind": "fact",
+      "to": null
+    },
+    "SRC-018": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-019": {
+      "kind": "warning",
+      "to": null
+    },
+    "SRC-020": {
+      "kind": "state",
+      "to": null
+    },
+    "SRC-021": {
+      "kind": "fact",
+      "to": null
+    },
+    "SRC-022": {
+      "kind": "fact",
+      "to": null
+    },
+    "SRC-023": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "EXT-002": {
+      "kind": "way-in",
+      "to": null
+    },
+    "EXT-003": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-004": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-005": {
+      "kind": "empty",
+      "to": null
+    },
+    "EXT-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-007": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-008": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-009": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-011": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-012": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-013": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "EXT-014": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-015": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-016": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "EXT-017": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-018": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-019": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-020": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-021": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-022": {
+      "kind": "confirm",
+      "to": null
+    },
+    "EXT-023": {
+      "kind": "confirm",
+      "to": null
+    },
+    "EXT-024": {
+      "kind": "confirm",
+      "to": null
+    },
+    "EXT-025": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-026": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "EXT-027": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-028": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-029": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-030": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-031": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-032": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-033": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-034": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-035": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-036": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-037": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-038": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-039": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-040": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-041": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-042": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-043": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-044": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-045": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-046": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-047": {
+      "kind": "fact",
+      "to": null
+    },
+    "EXT-048": {
+      "kind": "control",
+      "to": null
+    },
+    "EXT-049": {
+      "kind": "control",
+      "to": null
+    },
+    "EXT-050": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-051": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-052": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-053": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-054": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-055": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-056": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-057": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-058": {
+      "kind": "state",
+      "to": null
+    },
+    "EXT-059": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-060": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-061": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-062": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-063": {
+      "kind": "empty",
+      "to": null
+    },
+    "EXT-064": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-065": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-066": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXT-067": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-068": {
+      "kind": "confirm",
+      "to": null
+    },
+    "EXT-069": {
+      "kind": "option",
+      "to": null
+    },
+    "EXT-070": {
+      "kind": "button",
+      "to": null
+    },
+    "EXT-071": {
+      "kind": "button",
+      "to": null
+    },
+    "ALN-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "ALN-002": {
+      "kind": "state",
+      "to": null
+    },
+    "ALN-003": {
+      "kind": "state",
+      "to": null
+    },
+    "ALN-004": {
+      "kind": "warning",
+      "to": null
+    },
+    "ALN-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "ALN-006": {
+      "kind": "fact",
+      "to": null
+    },
+    "ALN-007": {
+      "kind": "control",
+      "to": null
+    },
+    "ALN-008": {
+      "kind": "option",
+      "to": null
+    },
+    "ALN-009": {
+      "kind": "option",
+      "to": null
+    },
+    "ALN-010": {
+      "kind": "fact",
+      "to": null
+    },
+    "ALN-011": {
+      "kind": "control",
+      "to": null
+    },
+    "ALN-012": {
+      "kind": "option",
+      "to": null
+    },
+    "ALN-013": {
+      "kind": "option",
+      "to": null
+    },
+    "ALN-014": {
+      "kind": "option",
+      "to": null
+    },
+    "ALN-015": {
+      "kind": "fact",
+      "to": null
+    },
+    "ALN-016": {
+      "kind": "control",
+      "to": null
+    },
+    "ALN-017": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-002": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-004": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-008": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-009": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-010": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-012": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-014": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-015": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-016": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-017": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-018": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-019": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-020": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-021": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-022": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-023": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-024": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-025": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-026": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-027": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-028": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-029": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-030": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-031": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-032": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-033": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-034": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-035": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-036": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-037": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "PRF-038": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-039": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-040": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-041": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-042": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-043": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-044": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-045": {
+      "kind": "empty",
+      "to": null
+    },
+    "PRF-046": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-047": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-048": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-049": {
+      "kind": "empty",
+      "to": null
+    },
+    "PRF-050": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-051": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-052": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-053": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-054": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-055": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-056": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-057": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-058": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-059": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-060": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-061": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-062": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-063": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-064": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-065": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-066": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-067": {
+      "kind": "warning",
+      "to": null
+    },
+    "PRF-068": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-069": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-070": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-071": {
+      "kind": "button",
+      "to": null
+    },
+    "PRF-072": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-073": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-074": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-075": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-076": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-077": {
+      "kind": "control",
+      "to": null
+    },
+    "PRF-078": {
+      "kind": "state",
+      "to": null
+    },
+    "PRF-079": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PRF-080": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PRF-081": {
+      "kind": "fact",
+      "to": null
+    },
+    "PRF-082": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-002": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-004": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-005": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-006": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-008": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-010": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-011": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-012": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-013": {
+      "kind": "option",
+      "to": null
+    },
+    "OVR-014": {
+      "kind": "option",
+      "to": null
+    },
+    "OVR-015": {
+      "kind": "option",
+      "to": null
+    },
+    "OVR-016": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-017": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-018": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-019": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-020": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-021": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-022": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-023": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-024": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-025": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-026": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-027": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-028": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-029": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-030": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-031": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-032": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-033": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-034": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-035": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-036": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-037": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-038": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-039": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-040": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-041": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-042": {
+      "kind": "button",
+      "to": null
+    },
+    "OVR-043": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-044": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-045": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-046": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-047": {
+      "kind": "fact",
+      "to": null
+    },
+    "OVR-048": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-049": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-050": {
+      "kind": "state",
+      "to": null
+    },
+    "OVR-051": {
+      "kind": "warning",
+      "to": null
+    },
+    "OVR-052": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-053": {
+      "kind": "control",
+      "to": null
+    },
+    "OVR-054": {
+      "kind": "way-in",
+      "to": null
+    },
+    "OVR-055": {
+      "kind": "way-in",
+      "to": null
+    },
+    "OVR-056": {
+      "kind": "state",
+      "to": null
+    },
+    "NOT-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "NOT-002": {
+      "kind": "fact",
+      "to": null
+    },
+    "NOT-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-004": {
+      "kind": "button",
+      "to": null
+    },
+    "NOT-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-008": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-010": {
+      "kind": "state",
+      "to": null
+    },
+    "NOT-011": {
+      "kind": "button",
+      "to": null
+    },
+    "NOT-012": {
+      "kind": "button",
+      "to": null
+    },
+    "NOT-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-014": {
+      "kind": "empty",
+      "to": null
+    },
+    "NOT-015": {
+      "kind": "fact",
+      "to": null
+    },
+    "NOT-016": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-017": {
+      "kind": "button",
+      "to": null
+    },
+    "NOT-018": {
+      "kind": "button",
+      "to": null
+    },
+    "NOT-019": {
+      "kind": "state",
+      "to": null
+    },
+    "NOT-020": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-021": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-022": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-023": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-024": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-025": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-026": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-027": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-028": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-029": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-030": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-031": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-032": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-033": {
+      "kind": "control",
+      "to": null
+    },
+    "NOT-034": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-035": {
+      "kind": "warning",
+      "to": null
+    },
+    "NOT-036": {
+      "kind": "fact",
+      "to": null
+    },
+    "NOT-037": {
+      "kind": "state",
+      "to": null
+    },
+    "DEC-001": {
+      "kind": "fact",
+      "to": "frame:decisions#heading"
+    },
+    "DEC-002": {
+      "kind": "state",
+      "to": "frame:decisions#form"
+    },
+    "DEC-003": {
+      "kind": "warning",
+      "to": "frame:decisions#load-error"
+    },
+    "DEC-004": {
+      "kind": "fact",
+      "to": "frame:decisions#intro"
+    },
+    "DEC-005": {
+      "kind": "warning",
+      "to": "frame:decisions#save-error"
+    },
+    "DEC-006": {
+      "kind": "warning",
+      "to": "frame:decisions#save-notes"
+    },
+    "DEC-007": {
+      "kind": "fact",
+      "to": "frame:decisions#stored-in"
+    },
+    "DEC-008": {
+      "kind": "fact",
+      "to": "decisions.jev#about"
+    },
+    "DEC-009": {
+      "kind": "control",
+      "to": "decisions.jev"
+    },
+    "DEC-010": {
+      "kind": "fact",
+      "to": "decisions.jev-status"
+    },
+    "DEC-011": {
+      "kind": "fact",
+      "to": "decisions.jev-status"
+    },
+    "DEC-012": {
+      "kind": "state",
+      "to": "decisions.jev-key#from-env"
+    },
+    "DEC-013": {
+      "kind": "control",
+      "to": "decisions.jev-key"
+    },
+    "DEC-014": {
+      "kind": "keyboard",
+      "to": "decisions.jev-key#enter"
+    },
+    "DEC-015": {
+      "kind": "button",
+      "to": "decisions.jev-key#save"
+    },
+    "DEC-016": {
+      "kind": "warning",
+      "to": "decisions.jev-key#refused"
+    },
+    "DEC-017": {
+      "kind": "fact",
+      "to": "decisions.jev-key#about"
+    },
+    "DEC-018": {
+      "kind": "button",
+      "to": "decisions.jev-key#cancel"
+    },
+    "DEC-019": {
+      "kind": "button",
+      "to": "decisions.jev-key#replace"
+    },
+    "DEC-020": {
+      "kind": "button",
+      "to": "decisions.remove-key"
+    },
+    "DEC-021": {
+      "kind": "confirm",
+      "to": "decisions.remove-key#confirm"
+    },
+    "DEC-022": {
+      "kind": "button",
+      "to": "decisions.test"
+    },
+    "DEC-023": {
+      "kind": "fact",
+      "to": "decisions.test#result"
+    },
+    "DEC-024": {
+      "kind": "fact",
+      "to": "decisions.fallback#about"
+    },
+    "DEC-025": {
+      "kind": "control",
+      "to": "decisions.fallback"
+    },
+    "DEC-026": {
+      "kind": "option",
+      "to": "decisions.fallback#none"
+    },
+    "DEC-027": {
+      "kind": "option",
+      "to": "decisions.fallback#model"
+    },
+    "DEC-028": {
+      "kind": "warning",
+      "to": "decisions.fallback#options-unchecked"
+    },
+    "DEC-029": {
+      "kind": "warning",
+      "to": "decisions.fallback#refused"
+    },
+    "DEC-030": {
+      "kind": "warning",
+      "to": "decisions.fallback#notes"
+    },
+    "DEC-031": {
+      "kind": "button",
+      "to": "decisions.fallback#suggested"
+    },
+    "DEC-032": {
+      "kind": "fact",
+      "to": "decisions.chain"
+    },
+    "DEC-033": {
+      "kind": "control",
+      "to": "decisions.attention"
+    },
+    "DEC-034": {
+      "kind": "control",
+      "to": "decisions.reconcile"
+    },
+    "DEC-035": {
+      "kind": "control",
+      "to": "decisions.message-labels"
+    },
+    "DEC-036": {
+      "kind": "warning",
+      "to": "decisions.chain#unavailable"
+    },
+    "DEC-037": {
+      "kind": "warning",
+      "to": "frame:decisions#save-notes"
+    },
+    "DEC-038": {
+      "kind": "state",
+      "to": "retired:decisions:features.tags"
+    },
+    "DEC-039": {
+      "kind": "control",
+      "to": "decisions.never-send-tui"
+    },
+    "DEC-040": {
+      "kind": "control",
+      "to": "decisions.exclusions"
+    },
+    "DEC-041": {
+      "kind": "state",
+      "to": "frame:decisions#form"
+    },
+    "SUM-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-002": {
+      "kind": "state",
+      "to": null
+    },
+    "SUM-003": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-004": {
+      "kind": "button",
+      "to": null
+    },
+    "SUM-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-007": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-008": {
+      "kind": "state",
+      "to": null
+    },
+    "SUM-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-010": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-011": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-014": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-015": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-016": {
+      "kind": "state",
+      "to": null
+    },
+    "SUM-017": {
+      "kind": "button",
+      "to": null
+    },
+    "SUM-018": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-019": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-020": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-021": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-022": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-023": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-024": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-025": {
+      "kind": "control",
+      "to": null
+    },
+    "SUM-026": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-027": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-028": {
+      "kind": "button",
+      "to": null
+    },
+    "SUM-029": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-030": {
+      "kind": "warning",
+      "to": null
+    },
+    "SUM-031": {
+      "kind": "fact",
+      "to": null
+    },
+    "SUM-032": {
+      "kind": "state",
+      "to": null
+    },
+    "MEM-001": {
+      "kind": "fact",
+      "to": null
+    },
+    "MEM-002": {
+      "kind": "state",
+      "to": null
+    },
+    "MEM-003": {
+      "kind": "button",
+      "to": null
+    },
+    "MEM-004": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "MEM-005": {
+      "kind": "button",
+      "to": null
+    },
+    "MEM-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "MEM-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "MEM-008": {
+      "kind": "control",
+      "to": null
+    },
+    "MEM-009": {
+      "kind": "control",
+      "to": null
+    },
+    "MEM-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "MEM-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "MEM-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "MEM-013": {
+      "kind": "fact",
+      "to": null
+    },
+    "MEM-014": {
+      "kind": "button",
+      "to": null
+    },
+    "MEM-015": {
+      "kind": "control",
+      "to": null
+    },
+    "MEM-016": {
+      "kind": "control",
+      "to": null
+    },
+    "MEM-017": {
+      "kind": "fact",
+      "to": null
+    },
+    "MEM-018": {
+      "kind": "way-in",
+      "to": null
+    },
+    "ORG-001": {
+      "kind": "way-in",
+      "to": "frame:organizations#way-in"
+    },
+    "ORG-002": {
+      "kind": "fact",
+      "to": "frame:organizations#intro"
+    },
+    "ORG-003": {
+      "kind": "state",
+      "to": "frame:organizations#loading"
+    },
+    "ORG-004": {
+      "kind": "warning",
+      "to": "frame:organizations#load-error"
+    },
+    "ORG-005": {
+      "kind": "button",
+      "to": "frame:organizations#load-error"
+    },
+    "ORG-006": {
+      "kind": "control",
+      "to": "organizations.messages-max"
+    },
+    "ORG-007": {
+      "kind": "control",
+      "to": "organizations.photos"
+    },
+    "ORG-008": {
+      "kind": "control",
+      "to": "organizations.photos-per-message"
+    },
+    "ORG-009": {
+      "kind": "control",
+      "to": "organizations.photo-mb"
+    },
+    "ORG-010": {
+      "kind": "control",
+      "to": "organizations.photos-per-conversation"
+    },
+    "ORG-011": {
+      "kind": "warning",
+      "to": "frame:organizations#field-problems"
+    },
+    "ORG-012": {
+      "kind": "control",
+      "to": "organizations.file-mb"
+    },
+    "ORG-013": {
+      "kind": "fact",
+      "to": "organizations.assistant-model#value"
+    },
+    "ORG-014": {
+      "kind": "button",
+      "to": "organizations.assistant-model#pick"
+    },
+    "ORG-015": {
+      "kind": "control",
+      "to": "organizations.assistant-model"
+    },
+    "ORG-016": {
+      "kind": "option",
+      "to": "organizations.assistant-model#thinking"
+    },
+    "ORG-017": {
+      "kind": "keyboard",
+      "to": "organizations.assistant-model#keyboard"
+    },
+    "ORG-018": {
+      "kind": "fact",
+      "to": "organizations.assistant-price"
+    },
+    "ORG-019": {
+      "kind": "warning",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-020": {
+      "kind": "warning",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-021": {
+      "kind": "warning",
+      "to": "organizations.assistant-model#warning"
+    },
+    "ORG-022": {
+      "kind": "warning",
+      "to": "frame:organizations#save-error"
+    },
+    "MQ-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MQ-002": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-003": {
+      "kind": "confirm",
+      "to": null
+    },
+    "MQ-004": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-005": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-006": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-008": {
+      "kind": "empty",
+      "to": null
+    },
+    "MQ-009": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-011": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-012": {
+      "kind": "empty",
+      "to": null
+    },
+    "MQ-013": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-014": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-015": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-016": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-017": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-018": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-019": {
+      "kind": "confirm",
+      "to": null
+    },
+    "MQ-020": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "MQ-021": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-022": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-023": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-024": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-025": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-026": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-027": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-028": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-029": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-030": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-031": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-032": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-033": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-034": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-035": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-036": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-037": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-038": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-039": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-040": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-041": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-042": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-043": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-044": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-045": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-046": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-047": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-048": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-049": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-050": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-051": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-052": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-053": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-054": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-055": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-056": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-057": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-058": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-059": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-060": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-061": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-062": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-063": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-064": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-065": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-066": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-067": {
+      "kind": "option",
+      "to": null
+    },
+    "MQ-068": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-069": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-070": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-071": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-072": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-073": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-074": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-075": {
+      "kind": "control",
+      "to": null
+    },
+    "MQ-076": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-077": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-078": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-079": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-080": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-081": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-082": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-083": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-084": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-085": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-086": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-087": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-088": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-089": {
+      "kind": "fact",
+      "to": null
+    },
+    "MQ-090": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-091": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-092": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-093": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-094": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-095": {
+      "kind": "confirm",
+      "to": null
+    },
+    "MQ-096": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-097": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-098": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-099": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-100": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-101": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-102": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-103": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-104": {
+      "kind": "state",
+      "to": null
+    },
+    "MQ-105": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-106": {
+      "kind": "button",
+      "to": null
+    },
+    "MQ-107": {
+      "kind": "warning",
+      "to": null
+    },
+    "MQ-108": {
+      "kind": "state",
+      "to": null
+    },
+    "THM-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "THM-002": {
+      "kind": "control",
+      "to": null
+    },
+    "THM-003": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-004": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-005": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-006": {
+      "kind": "control",
+      "to": null
+    },
+    "THM-007": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-008": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-009": {
+      "kind": "state",
+      "to": null
+    },
+    "THM-010": {
+      "kind": "fact",
+      "to": null
+    },
+    "THM-011": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "THM-012": {
+      "kind": "warning",
+      "to": null
+    },
+    "THM-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "THM-014": {
+      "kind": "warning",
+      "to": null
+    },
+    "THM-015": {
+      "kind": "warning",
+      "to": null
+    },
+    "THM-016": {
+      "kind": "button",
+      "to": null
+    },
+    "THM-017": {
+      "kind": "fact",
+      "to": null
+    },
+    "THM-018": {
+      "kind": "button",
+      "to": null
+    },
+    "THM-019": {
+      "kind": "control",
+      "to": null
+    },
+    "THM-020": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-021": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-022": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-023": {
+      "kind": "button",
+      "to": null
+    },
+    "THM-024": {
+      "kind": "control",
+      "to": null
+    },
+    "THM-025": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-026": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-027": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-028": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-029": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-030": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-031": {
+      "kind": "control",
+      "to": null
+    },
+    "THM-032": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-033": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-034": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-035": {
+      "kind": "option",
+      "to": null
+    },
+    "THM-036": {
+      "kind": "fact",
+      "to": null
+    },
+    "THM-037": {
+      "kind": "way-in",
+      "to": null
+    },
+    "THM-038": {
+      "kind": "state",
+      "to": null
+    },
+    "THM-039": {
+      "kind": "state",
+      "to": null
+    },
+    "KEY-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "KEY-002": {
+      "kind": "fact",
+      "to": null
+    },
+    "KEY-003": {
+      "kind": "control",
+      "to": null
+    },
+    "KEY-004": {
+      "kind": "state",
+      "to": null
+    },
+    "KEY-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-008": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-009": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-011": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-012": {
+      "kind": "state",
+      "to": null
+    },
+    "KEY-013": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-014": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-015": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-016": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-017": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-018": {
+      "kind": "control",
+      "to": null
+    },
+    "KEY-019": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-020": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "KEY-021": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-022": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-023": {
+      "kind": "confirm",
+      "to": null
+    },
+    "KEY-024": {
+      "kind": "control",
+      "to": null
+    },
+    "KEY-025": {
+      "kind": "empty",
+      "to": null
+    },
+    "KEY-026": {
+      "kind": "fact",
+      "to": null
+    },
+    "KEY-027": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-028": {
+      "kind": "state",
+      "to": null
+    },
+    "KEY-029": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "KEY-030": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-031": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-032": {
+      "kind": "confirm",
+      "to": null
+    },
+    "KEY-033": {
+      "kind": "confirm",
+      "to": null
+    },
+    "KEY-034": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-035": {
+      "kind": "warning",
+      "to": null
+    },
+    "KEY-036": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-037": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-038": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-039": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-040": {
+      "kind": "confirm",
+      "to": null
+    },
+    "KEY-041": {
+      "kind": "button",
+      "to": null
+    },
+    "KEY-042": {
+      "kind": "state",
+      "to": null
+    },
+    "MSH-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MSH-002": {
+      "kind": "way-in",
+      "to": null
+    },
+    "MSH-003": {
+      "kind": "fact",
+      "to": null
+    },
+    "MSH-004": {
+      "kind": "state",
+      "to": null
+    },
+    "MSH-005": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-006": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-008": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-009": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-010": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-011": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-012": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-013": {
+      "kind": "state",
+      "to": null
+    },
+    "MSH-014": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-015": {
+      "kind": "state",
+      "to": null
+    },
+    "MSH-016": {
+      "kind": "control",
+      "to": null
+    },
+    "MSH-017": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-018": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-019": {
+      "kind": "warning",
+      "to": null
+    },
+    "MSH-020": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PUB-002": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PUB-003": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PUB-004": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PUB-005": {
+      "kind": "way-in",
+      "to": null
+    },
+    "PUB-006": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-007": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-008": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-009": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-010": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-012": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-013": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-014": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-015": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-016": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-017": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-018": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-019": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-020": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-021": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-022": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-023": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-024": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-025": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-026": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-027": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-028": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-029": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-030": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-031": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-032": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-033": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-034": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-035": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-036": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-037": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-038": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-039": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-040": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-041": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-042": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-043": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-044": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-045": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-046": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-047": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-048": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-049": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-050": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-051": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-052": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-053": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-054": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-055": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-056": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-057": {
+      "kind": "confirm",
+      "to": null
+    },
+    "PUB-058": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-059": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-060": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-061": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-062": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-063": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-064": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-065": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-066": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-067": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-068": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-069": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-070": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-071": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-072": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-073": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-074": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-075": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-076": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-077": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-078": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-079": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-080": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-081": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-082": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-083": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-084": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-085": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-086": {
+      "kind": "option",
+      "to": null
+    },
+    "PUB-087": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-088": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-089": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-090": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-091": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-092": {
+      "kind": "empty",
+      "to": null
+    },
+    "PUB-093": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-094": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-095": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-096": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-097": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-098": {
+      "kind": "state",
+      "to": null
+    },
+    "PUB-099": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-100": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-101": {
+      "kind": "fact",
+      "to": null
+    },
+    "PUB-102": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-103": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-104": {
+      "kind": "control",
+      "to": null
+    },
+    "PUB-105": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-106": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-107": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-108": {
+      "kind": "warning",
+      "to": null
+    },
+    "PUB-109": {
+      "kind": "button",
+      "to": null
+    },
+    "PUB-110": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "OUT-002": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-004": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-005": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-006": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-007": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-008": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-009": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-010": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-011": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-012": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-013": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-014": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-015": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-016": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-017": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-018": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-019": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-020": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-021": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-022": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-023": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-024": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-025": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-026": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-027": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-028": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-029": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-030": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-031": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-032": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-033": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-034": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-035": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-036": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-037": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-038": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-039": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-040": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-041": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-042": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-043": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-044": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-045": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-046": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-047": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-048": {
+      "kind": "confirm",
+      "to": null
+    },
+    "OUT-049": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-050": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-051": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-052": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-053": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-054": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-055": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-056": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-057": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-058": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-059": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-060": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-061": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-062": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-063": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-064": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-065": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-066": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-067": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-068": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-069": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-070": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-071": {
+      "kind": "confirm",
+      "to": null
+    },
+    "OUT-072": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-073": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-074": {
+      "kind": "button",
+      "to": null
+    },
+    "OUT-075": {
+      "kind": "state",
+      "to": null
+    },
+    "OUT-076": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-077": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-078": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-079": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-080": {
+      "kind": "option",
+      "to": null
+    },
+    "OUT-081": {
+      "kind": "control",
+      "to": null
+    },
+    "OUT-082": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-083": {
+      "kind": "fact",
+      "to": null
+    },
+    "OUT-084": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-085": {
+      "kind": "warning",
+      "to": null
+    },
+    "OUT-086": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "VOI-002": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-004": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-005": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-006": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-007": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-008": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-009": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-010": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-011": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-012": {
+      "kind": "empty",
+      "to": null
+    },
+    "VOI-013": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-014": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-015": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-016": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-017": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-018": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-019": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-020": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-021": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-022": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-023": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-024": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-025": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-026": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-027": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-028": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-029": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-030": {
+      "kind": "confirm",
+      "to": null
+    },
+    "VOI-031": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-032": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-033": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-034": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-035": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-036": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-037": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-038": {
+      "kind": "option",
+      "to": null
+    },
+    "VOI-039": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-040": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-041": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-042": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-043": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-044": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-045": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-046": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-047": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-048": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-049": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-050": {
+      "kind": "confirm",
+      "to": null
+    },
+    "VOI-051": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-052": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-053": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-054": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-055": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-056": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-057": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-058": {
+      "kind": "keyboard",
+      "to": null
+    },
+    "VOI-059": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-060": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-061": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-062": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-063": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-064": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-065": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-066": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-067": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-068": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-069": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-070": {
+      "kind": "state",
+      "to": null
+    },
+    "VOI-071": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-072": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-073": {
+      "kind": "warning",
+      "to": null
+    },
+    "VOI-074": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-075": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-076": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-077": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-078": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-079": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-080": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-081": {
+      "kind": "confirm",
+      "to": null
+    },
+    "VOI-082": {
+      "kind": "fact",
+      "to": null
+    },
+    "VOI-083": {
+      "kind": "button",
+      "to": null
+    },
+    "VOI-084": {
+      "kind": "confirm",
+      "to": null
+    },
+    "EXP-001": {
+      "kind": "way-in",
+      "to": null
+    },
+    "EXP-002": {
+      "kind": "state",
+      "to": null
+    },
+    "EXP-003": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXP-004": {
+      "kind": "button",
+      "to": null
+    },
+    "EXP-005": {
+      "kind": "control",
+      "to": null
+    },
+    "EXP-006": {
+      "kind": "warning",
+      "to": null
+    },
+    "EXP-007": {
+      "kind": "control",
+      "to": null
+    },
+    "EXP-008": {
+      "kind": "control",
+      "to": null
+    },
+    "EXP-009": {
+      "kind": "option",
+      "to": null
+    },
+    "EXP-010": {
+      "kind": "option",
+      "to": null
+    },
+    "EXP-011": {
+      "kind": "control",
+      "to": null
+    },
+    "EXP-012": {
+      "kind": "warning",
+      "to": null
+    }
+  }
+}

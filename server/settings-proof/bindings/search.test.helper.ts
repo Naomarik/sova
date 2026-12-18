@@ -123,8 +123,31 @@ async function cantStart(env: ProofEnv): Promise<SearchTool> {
   return aSearchTool();
 }
 
+/**
+ * Try Again while the switch is off: refused in the route's words, and nothing started (the engine runs no container);
+ * a press that starts one anyway answers as accepted, so the proof turns red. Then on again, unable to start, as arranged.
+ */
+async function startWhileOff(env: ProofEnv): Promise<Response> {
+  const e = engine;
+  await ok(await env.request("/api/settings/search", json("PUT", { localService: false })), "switching it off");
+  const res = await env.request("/api/settings/search/local/start", { method: "POST" });
+  await settled();
+  const started = e.container !== null;
+  e.buildFails = "Cannot connect to the Docker daemon";
+  e.image = false;
+  await ok(await env.request("/api/settings/search", json("PUT", { localService: true })), "switching it on");
+  await settled();
+  e.buildFails = undefined;
+  return started ? new Response("a container started while the service was off", { status: 200 }) : res;
+}
+const ok = async (res: Response, what: string): Promise<Response> => {
+  if (!res.ok) throw new Error(`${what} was refused (${res.status}): ${await res.clone().text()}`);
+  return res;
+};
+
 const TRY_AGAIN: ActionBinding = {
   press: (env) => env.request("/api/settings/search/local/start", { method: "POST" }),
+  refusals: [{ what: "Try Again while the service is off", send: startWhileOff, error: "The local search service is off: turn it on first." }],
   places: {
     search: {
       // Within a failed start's minute a search goes to Exa alone; Try Again starts it now, so the next search falls back to it.

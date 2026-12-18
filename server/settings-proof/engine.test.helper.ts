@@ -171,7 +171,7 @@ const names = (seam: string, module: string): boolean => seam.split(/\s+/).inclu
  * context lists. A module two start paths share (an intermediate both call) proves neither: the bug may be
  * in which value a caller hands it.
  */
-const ownModules = (f: Follower, all: readonly Follower[]): string[] =>
+export const ownModules = (f: Follower, all: readonly Follower[]): string[] =>
   (f.by ?? []).filter((m) => !all.some((o) => o !== f && o.context === f.context && o.by?.includes(m)));
 const waitsFor = (f: Follower, q: Pending): boolean => !q.by || !!f.by?.includes(q.by);
 const who = (f: Follower): string => (f.by?.length ? ` (${f.by.join(", ")})` : "");

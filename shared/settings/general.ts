@@ -71,7 +71,7 @@ export const GENERAL = screen("general", {
     save: "immediate",
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "where a new chat's conversation, helpers and records are kept", by: ["server/app.ts", "server/chat-homes/place.ts"] },
-      { context: "new-chats", when: "next-new-chat", note: "a chat a loadout builds (Create with its settings)", by: ["server/build-loadout.ts"] },
+      { context: "new-chats", when: "next-new-chat", note: "a project's coding-session build (New Coding Session, a to-do's coding session)", by: ["server/build-loadout.ts"] },
       { context: "new-chats", when: "next-new-chat", note: "a fork of a chat", by: ["server/session-fork-routes.ts"] },
       { context: "workers", when: "next-worker", note: "a worker's records beside its chat", by: ["server/chat-workers.ts"] },
     ],
@@ -88,7 +88,7 @@ export const GENERAL = screen("general", {
     key: "allowWithoutAsking",
     save: "immediate",
     followers: [
-      { context: "new-chats", when: "next-new-chat", note: "a new chat's build and first send: its context files and skills load, or ask first", by: ["server/build-loadout.ts", "server/approvals.ts"] },
+      { context: "new-chats", when: "next-new-chat", note: "chats that haven't sent their first message: their context files and skills load, or ask first", by: ["server/chat-manager.ts", "server/projects/folder-rule.ts", "server/approvals.ts"] },
       { context: "project-sessions", when: "next-session", note: "a project folder's own files", by: ["server/projects/folder-rule.ts", "server/project-settings.ts"] },
     ],
   }),

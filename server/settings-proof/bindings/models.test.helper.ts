@@ -331,6 +331,32 @@ async function summaryAsked(): Promise<string> {
   }
 }
 
+/** Decisions' fallback set to PROOF_PI_MODEL and Jev off, as Settings → Decisions saves it (PUT /api/settings/decisions). */
+async function fallbackOnModel(env: ProofEnv): Promise<void> {
+  const { settings } = (await (await env.request("/api/settings/decisions")).json()) as { settings: { jev: Record<string, unknown> } & Record<string, unknown> };
+  const res = await env.request("/api/settings/decisions", json("PUT", { ...settings, jev: { ...settings.jev, enabled: false }, fallback: { backend: "pi", model: PROOF_PI_MODEL, effort: "off" } }));
+  if (!res.ok) throw new Error(`the fallback wasn't saved: ${await res.text()}`);
+}
+/** A decision runtime as the server makes it (server/decide-runtime.ts createDecisionRuntime, its own model deps), Jev unreachable. */
+const aDecisionRuntime = async () =>
+  (await import("../../decide-runtime")).createDecisionRuntime({
+    fetch: (async () => {
+      throw new Error("Jev unreachable (the proof's stand-in)");
+    }) as unknown as typeof fetch,
+    callsFile: null,
+    log: () => {},
+  });
+/** One check through it: "refused" in the policy's words before the fallback's model is asked, else "allowed" (asked:
+    the test file refuses the request, so it fails after). */
+async function checkAsked(rt: Awaited<ReturnType<typeof aDecisionRuntime>>): Promise<string> {
+  try {
+    await rt.provider.decide({ purpose: "attention", state: { assistant_last: "Shall I push?" }, questions: { asks: { type: "boolean", instructions: "Does it ask?" } } } as never);
+    return "allowed";
+  } catch (e) {
+    return (e as Error).message.includes(TURNED_OFF) ? "refused" : "allowed";
+  }
+}
+
 /** An organization with no reply model of its own: it answers on the default. */
 const PROOF_ORG = "proof-policy-org";
 
@@ -348,6 +374,13 @@ const GLOBAL_PLACES = {
     expect: (_v: string[]) => "allowed",
     // The check is asked as a landing starts; a landing started before the save keeps the models it started with.
     opened: { pending: "a landing started before the save, its checks and merge thread already on their models: the merge queue's own world (Merge Queue's proof)" },
+  },
+  decisions: {
+    seam: "PUT /api/settings/models → server/decide-runtime.ts createDecisionRuntime, the fallback's denial in its own model deps, before server/decide-llm.ts asks the model: one check with Jev off",
+    observe: async () => checkAsked(await aDecisionRuntime()),
+    expect: (_v: string[]) => "allowed",
+    // A decision runtime made before the save (the server's one, made at its start) asks the policy at its next check.
+    opened: { take: aDecisionRuntime, observe: (h: unknown) => checkAsked(h as Awaited<ReturnType<typeof aDecisionRuntime>>) },
   },
   summaries: {
     seam: "PUT /api/settings/models → server/memory/chat.ts summarizeForChat, the summarizer as every chat runs it, its denied check, before server/memory/summarizer.ts asks the model",
@@ -382,6 +415,7 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
       await titlesOnModel(env);
       await assistantOnModel(env);
       await summarizerOnModel(env);
+      await fallbackOnModel(env);
     },
     places: {
       models: [
@@ -402,7 +436,6 @@ const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
 
 /** The places of the global lists not driven yet, each with why. */
 const GLOBAL_NEXT = {
-  decisions: { pending: "the fallback model's denial (server/decide-runtime.ts) is wired only into the decision runtime's own model deps, which call pi's model runtime: the proof's decision runtime takes deps of its own" },
   overseer: ON_LATER("the Overseer's model and its idea explorer"),
   "open-chats": ON_LATER("a design run's model choices, and describing an image for a model that can't see"),
 } satisfies SettingBinding<string[]>["places"];

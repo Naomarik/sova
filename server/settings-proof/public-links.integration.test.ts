@@ -7,7 +7,9 @@
 //   binds only tailnet addresses: SOVA_PEER_HOST names one of the tailnet's range that isn't this computer's, so each
 //   listen is refused (nothing binds) and the proof records the port each was asked on; the
 //   via gateway is a peer through the gateway client's own dependency hook (nothing leaves the process);
-// - the share listener (server/share/listener.ts): where it answers on loopback, for the route;
+// - the share listener (server/share/listener.ts): where it answers on loopback, for the route and this host's gateway
+//   port, and which Account hosts its Host gate lets through (a visitor's request with each Host); it follows saves
+//   only, so the missing step restarts it as Sova's start does (the engine's `restart`);
 // - the share tunnel's wiring (server/share/tunnel/wiring.ts) and Try Again (tunnel/routes.ts): the in-process tunnels
 //   (no program), with the listener started, as the server starts both;
 // - a preview's forwarded address (server/share/preview-proxy.ts): a visitor's request through a share edge to an app
@@ -209,6 +211,92 @@ test("public-links.route is followed by the share listener", async () => {
     values: ["off", "self", "quick", "account"],
     save: (v, e) => putLinks(e, v === "account" ? { route: v, account: A1 } : { route: v }),
   }, { seam: LISTENER_SEAM, observe: listenerAt, expect: (v) => (v === "self" ? [P] : []), opened: oneListener } satisfies PlaceProof<unknown>, env);
+  assert.deepEqual(fails, []);
+});
+
+/**
+ * The share listener follows saves only (their change event: "a saved change rebinds", §mesh.public/setting), never
+ * public-links.json edited by hand, so the missing step's file removed by hand reaches it at Sova's next start: made
+ * again there, as the server's start makes it.
+ */
+const listenerRestart = {
+  why: "the share listener rebinds on a save's change event only; a file removed by hand reaches it at its next start",
+  run: async () => {
+    listener.stopShareListener();
+    await listener.startShareListener(process.env);
+  },
+};
+
+test("public-links.gateway is followed by the share listener", async () => {
+  const fails = await proveOnePlace(SETTINGS["public-links.gateway"], "public-links", "server/share/listener.ts", {
+    ...(B["public-links.gateway"] as SettingBinding),
+    prepare: async () => {
+      await wired(false);
+      await saved(await putLinks(env, { route: "self", gateway: gateway(P) }), "this host as the gateway");
+    },
+    values: [gateway(P + 1), gateway(P + 2), gateway(P + 3)],
+  }, { seam: LISTENER_SEAM, observe: listenerAt, expect: (v: { sharePort: number } | null) => (v ? [v.sharePort] : []), opened: oneListener, restart: listenerRestart } satisfies PlaceProof<unknown>, env);
+  assert.deepEqual(fails, []);
+});
+
+/** The Account addresses the Host gate is asked about. */
+const ACCOUNTS = ["https://acct-zero.example.com", A1.publicUrl, "https://acct-two.example.com"].map((publicUrl) => ({ publicUrl }));
+const hostOf = (url: string) => new URL(url).hostname;
+/** One visitor's request to a share route on the listener at `port` with Host `host`: its status and body, or null when nothing listens. */
+function visit(port: number, host: string): Promise<string | null> {
+  return new Promise((done) => {
+    const r = request({ host: "127.0.0.1", port, path: `/api/h/${"x".repeat(43)}`, agent: false, timeout: 2000, headers: { host } }, (res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => done(`${res.statusCode} ${body}`));
+    });
+    r.on("error", () => done(null));
+    r.on("timeout", () => (r.destroy(), done(null)));
+    r.end();
+  });
+}
+/**
+ * The Account hosts the share listener's Host gate lets reach the share routes: those answered as loopback is (always
+ * let through), not with the gate's plain 404. Nothing listening on the Account's share port: none.
+ */
+async function admitted(): Promise<string[]> {
+  await listener.shareListenerSettled();
+  const own = await visit(P, "127.0.0.1");
+  if (own === null) return [];
+  if (own === '404 {"error":"Not found"}') throw new Error("loopback's answer is the gate's own refusal: the proof can't tell admitted from refused");
+  const out: string[] = [];
+  for (const a of ACCOUNTS) if ((await visit(P, hostOf(a.publicUrl))) === own) out.push(hostOf(a.publicUrl));
+  return out;
+}
+
+test("public-links.account is followed by the share listener's Host gate", async () => {
+  const { stopTunnel } = await import("../share/tunnel/manager");
+  const stopShare = () => stopTunnel({ kind: "share" }, "proof: a fresh start").catch(() => undefined);
+  const fails = await proveOnePlace(SETTINGS["public-links.account"], "public-links", "server/share/listener.ts", {
+    ...(B["public-links.account"] as SettingBinding),
+    // Wired as the server wires it, its door the share listener on the gateway block's port (the Account's share port),
+    // then the token pasted and Account chosen: the Account tunnel starts and the listener binds for it.
+    prepare: async () => {
+      await wired(false);
+      await stopShare();
+      rmSync(join(env.files.stateDir, "tunnels", "account-token.env"), { force: true });
+      await saved(await putLinks(env, { route: "quick", gateway: gateway(P), account: ACCOUNTS[0] }), "the Account's share port and address");
+      await wired(true, { listener: P });
+      await saved(await pasteToken(env, links.T0), "the Account token");
+      await saved(await putLinks(env, { route: "account", account: ACCOUNTS[0] }), "Cloudflare Account");
+      assert.equal(await tunnelSettled(), "account", JSON.stringify((await import("../share/tunnel/manager")).tunnelStatus({ kind: "share" })));
+    },
+    values: [ACCOUNTS[1], ACCOUNTS[2]],
+  }, {
+    seam: "server/share/listener.ts shareServer's shareHost (shareHostAllowed, read at each request): which Account hosts a visitor's request reaches the share routes from",
+    observe: admitted,
+    expect: (v: { publicUrl: string } | null) => (v ? [hostOf(v.publicUrl)] : []),
+    opened: { none: "the Host gate reads the setting at each request" },
+    // Sova's start with no file runs no Account: the tunnel and its wiring stopped, the listener made again.
+    restart: { ...listenerRestart, run: async () => (await wired(false), await stopShare(), await listenerRestart.run()) },
+  } satisfies PlaceProof<unknown>, env);
+  await wired(false);
+  await stopShare();
   assert.deepEqual(fails, []);
 });
 

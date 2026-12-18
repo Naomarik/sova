@@ -52,14 +52,17 @@ export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFile
  * change starting or stopping it), its door the port's number only; or not wired. Wired only while the route is Free or
  * Account: a gateway's route moves the share listener to its port (a socket: share-port.integration.test.ts's). Wired
  * with no token saved, so the wiring's own start-up start of an Account tunnel stops at "no token" before its door.
+ * `{listener}`: its door the share listener, as the server wires it (bindForTunnel), and the Account dashboard routing
+ * to that port, for a proof of what the listener admits; the next `wired(true)` puts the port's number back.
  */
-export async function wired(on: boolean): Promise<void> {
+export async function wired(on: boolean, door: "port" | { listener: number } = "port"): Promise<void> {
   const wiring = await import("../../share/tunnel/wiring");
   wiring.stopTunnelWiring();
   if (!on) return;
   if ((await import("../../share/tunnel/account-token")).readAccountToken()) throw new Error("wire the share tunnel with no token saved");
   await wiring.startTunnelWiring({ env: process.env });
-  (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
+  fake!.dashboard.service = `http://127.0.0.1:${door === "port" ? TARGET : door.listener}`;
+  if (door === "port") (await import("../../share/tunnel/manager")).configureTunnels({ shareTarget: async () => TARGET });
 }
 export async function stopPublicLinksWorld(): Promise<void> {
   if (realFetch) globalThis.fetch = realFetch;
@@ -217,10 +220,7 @@ const GATEWAY: SettingBinding<Gateway | null> = {
   places: {
     "public-links": [
       { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "setting", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
-      {
-        pending: "the share listener's port: it follows saves only (their change event, as promised), so the file removed for the missing case reaches it at its next start; the engine's restart step for such a place is being agreed",
-        by: "server/share/listener.ts",
-      },
+      { provenIn: INTEGRATION, by: "server/share/listener.ts" },
     ],
     mesh: { seam: REGISTRY, observe: asGateway, expect: (v) => (v ? { publicUrl: v.publicUrl, previewUrl: v.previewUrl ?? null, takes: v.acceptFrom === "all" || v.acceptFrom.includes(NODE) } : notGateway), opened: atEachMint },
     "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => (v ? { url: v.previewUrl ?? null, mode: null } : { url: null, mode: "tunnel" }), opened: atEachMint },
@@ -247,10 +247,7 @@ const ACCOUNT: SettingBinding<Account | null> = {
   places: {
     "public-links": [
       { seam: SHARE_STATE, observe: linkAddress, expect: (v) => (v ? { source: "account", publicUrl: v.publicUrl } : { source: "quick", publicUrl: null }), opened: atEachMint },
-      {
-        pending: "the share listener's Host gate admits the Account's address (shareHostAllowed): a visitor's request through the listener bound on the Account tunnel's port, integration tier: not yet written",
-        by: "server/share/listener.ts",
-      },
+      { provenIn: INTEGRATION, by: "server/share/listener.ts" },
       {
         pending: "the Account tunnel's address (accountTunnel's publicUrl, taken at each start): whether a tunnel running across a save of a new address follows it is not yet driven",
         by: "server/share/tunnel/account-token.ts",

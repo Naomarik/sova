@@ -5,7 +5,8 @@
 // and in the row's words; a linked computer's row the same. The head's line gives each value its name. The extension
 // page's switch and the review's line are in the words below. Drawn as src/lib/list-place-row.test.ts draws a row.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 // @ts-expect-error untyped .mjs import
@@ -13,6 +14,8 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const solid = await import("solid-js");
 const { renderToString } = await import("solid-js/web");
 const { SessionRow } = await importSsr(new URL("../components/Sidebar.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { SessionBoardRow } = await importSsr(new URL("../components/SessionBoardRow.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { createSessionListState } = await importSsr(new URL("../components/SessionList.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const { HeadLabels, RowLabels, sameLabelItems } = await importSsr(new URL("../components/ShownLabels.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const mesh = await import("./mesh");
 const { LabelShowContext, NO_LABEL_SHOW } = await import("./label-show-page");
@@ -81,6 +84,8 @@ test("values: one line after the facts, the values only, and nothing else on the
   assert.equal(row.replace(ROW_LINE, ""), SNAPSHOT.plain);
   const summed = drawRow(session({ outlineGist: "Fixing the CI build", outlineTopics: 3 }), showing([PROJECT, BRANCH]));
   assert.equal(summed.replace(ROW_LINE, ""), SNAPSHOT["summary, nothing else"]);
+  // An archived session keeps its labels, and its row shows them.
+  assert.equal(drawRow(session({ archived: true }), showing([PROJECT, BRANCH])).split(ROW_LINE).length, 2);
 });
 
 test("a linked computer's row shows its values the same way", () => {
@@ -130,4 +135,63 @@ test("the review says it shows its labels on sessions", () => {
 test("the extension page's switch reads Hide Labels on Sessions, Show Labels on Sessions while hidden", () => {
   const view = readFileSync(new URL("../components/ExtensionView.tsx", import.meta.url), "utf8");
   assert.match(view, /<Show when=\{offersPlace\(props\.info\?\.offers, "labels"\)\}>\s*<button type="button" class="button button-sm button-ghost" onClick=\{\(\) => labelShowPolicy\.setOff\(props\.id, !labelShowOff\(props\.id\)\)\}>\s*\{labelShowOff\(props\.id\) \? "Show Labels on Sessions" : "Hide Labels on Sessions"\}/);
+});
+
+// ---- another list of session rows: the Agents board's (and a project's Sessions tab, the same row) ----------------
+
+const boardRow = (s: SessionSummary) => ({ session: s, agent: null, state: "idle", reason: null, word: "Idle", live: false, working: 0, total: 0, teams: [], lastActive: NOW, branches: [] });
+const drawBoard = (s: SessionSummary, show?: LabelShow): string =>
+  clean(
+    renderToString(() => {
+      const ctx = {
+        now: NOW,
+        list: createSessionListState(),
+        renaming: () => false,
+        setRenaming() {},
+        spendOf: () => null,
+        rateOf: () => undefined,
+        tokensReported: true,
+        detailsPath: null,
+        onOpenDetails() {},
+        onOpenAgents() {},
+        onOpenSubagents() {},
+        onRefresh() {},
+        onArchiveChanged() {},
+      };
+      const row = () => solid.createComponent(SessionBoardRow as never, { row: boardRow(s), ctx, group: "idle", whereLine: "sova" } as never);
+      return (show ? solid.createComponent(LabelShowContext.Provider, { value: show, get children() { return row() as never; } }) : row()) as never;
+    }),
+  );
+
+test("the Agents board's row: the same line under its where line, the labels in the title's hover; none, the row as before", () => {
+  const plain = drawBoard(session());
+  assert.equal(drawBoard(session(), showing([])), plain, "nothing to show: the board row is unchanged");
+  const labelled = drawBoard(session(), showing([PROJECT, BRANCH]));
+  assert.equal(labelled.split(ROW_LINE).length, 2, labelled);
+  assert.ok(labelled.indexOf("board-where") < labelled.indexOf("shown-labels-row"), "under where it belongs");
+  assert.match(labelled, /class="psess-title psess-link"[^>]*title="Fix the build\nProject web-shop · Branch fix-rounding · From Boxes"/);
+  const peer = drawBoard(session({ id: "s-p", path: "/peer/sessions/labelled.jsonl" }), showing([PROJECT]));
+  assert.match(peer, /<div class="list-line shown-labels shown-labels-row" title="Project web-shop · From Boxes">/, "another host's row too");
+});
+
+// ---- the rule: one component draws each line, and only through it are the values drawn --------------------------
+
+const root = join(import.meta.dirname, "..");
+const walk = (dir: string): string[] =>
+  readdirSync(join(root, dir), { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? walk(join(dir, d.name)) : /\.tsx?$/.test(d.name) && !d.name.includes(".test.") ? [join(dir, d.name)] : [],
+  );
+const sources = walk(".").map((f) => ({ f, src: readFileSync(join(root, f), "utf8") }));
+const using = (re: RegExp) => sources.filter((x) => re.test(x.src)).map((x) => x.f).sort();
+
+test("one component draws each line: RowLabels on the rows, HeadLabels in the head, and no one else draws a value", () => {
+  assert.deepEqual(using(/class="[^"]*shown-labels-row/), ["components/ShownLabels.tsx"]);
+  assert.deepEqual(using(/class="[^"]*shown-labels-head/), ["components/ShownLabels.tsx"]);
+  assert.deepEqual(using(/<HeadLabels[\s>]/), ["components/SessionView.tsx"]);
+  assert.equal(sources.find((x) => x.f === "components/SessionView.tsx")!.src.match(/<HeadLabels[\s>]/g)?.length, 1, "the full head only");
+  // Rows: the sessions pane's and the board's (the board's row is also a project's Sessions tab row), each once.
+  for (const f of using(/<RowLabels[\s>]/)) assert.equal(sources.find((x) => x.f === f)!.src.match(/<RowLabels[\s>]/g)?.length, 1, f);
+  assert.ok(using(/<RowLabels[\s>]/).includes("components/Sidebar.tsx") && using(/<RowLabels[\s>]/).includes("components/SessionBoardRow.tsx"));
+  // Values are text: the component sets no HTML.
+  assert.doesNotMatch(sources.find((x) => x.f === "components/ShownLabels.tsx")!.src, /innerHTML|outerHTML|insertAdjacentHTML|<a[\s>]|<button[\s>]|onClick/);
 });

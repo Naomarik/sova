@@ -23,7 +23,7 @@ process.env.PATH = pathWithoutClaude();
 mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
 await import("../testing/in-process-chats");
 const { SETTINGS, setting } = await import("../../shared/settings");
-const { edgesOf, partsFailures, proveAction, proveSetting } = await import("./engine.test.helper");
+const { edgesOf, partsFailures, proveAction, proveOnePlace, proveSetting } = await import("./engine.test.helper");
 type Binding = import("./engine.test.helper").SettingBinding;
 type MutantKind = import("./engine.test.helper").MutantKind;
 const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
@@ -302,6 +302,44 @@ test("a key its owner can't do without is proven missing with the store's file g
   };
   assert.match((await proveSetting(d, strict, env)).join("\n"), /was refused \(400: can't be read/);
   assert.deepEqual(await proveSetting(d, { ...strict, missing: { noFile: "the stand-in owner" } }, env), []);
+});
+
+test("a place that follows saves only is restarted before it is looked at with nothing stored, and only then: one that ignores saves stays red", async () => {
+  const [d, b] = SUBJECTS[0];
+  type Place = import("./engine.test.helper").PlaceProof<boolean, boolean>;
+  const p = b.places["gathering-sessions"] as Place;
+  // A stand-in place that takes the switch when it is made and on each save's change event, never from its file
+  // edited by hand (the share listener's promise): `held` is what it acts on, taken through the real place.
+  let held: boolean | undefined;
+  const make = async (e: typeof env) => void (held = await p.observe(e));
+  const standIn = (followsSaves: boolean): Binding => ({
+    ...b,
+    // Made while the other value is saved, so a key removed by hand that it never sees leaves it on that one.
+    prepare: async (e) => {
+      await b.prepare?.(e);
+      assert.ok((await b.save(!d.default, e)).ok);
+      await make(e);
+    },
+    save: async (v, e) => {
+      const res = await b.save(v, e);
+      if (followsSaves) await make(e);
+      return res;
+    },
+  });
+  const restart = { why: "the stand-in follows saves only", run: make };
+  // One place, its first module: the gathering sessions' (the other place has a rate limit of its own).
+  const prove = (x: Binding, place: Place) => proveOnePlace(d, "gathering-sessions", "server/baton-images.ts", x, place, env);
+  const followsSavesOnly: Place = { ...p, observe: async () => held! };
+  // Without it, the key removed by hand isn't seen: red with nothing stored, and only there.
+  const bare = await prove(standIn(true), followsSavesOnly);
+  assert.ok(bare.length > 0 && bare.every((f) => /with nothing stored/.test(f)), `without a restart: ${JSON.stringify(bare)}`);
+  assert.deepEqual(await prove(standIn(true), { ...followsSavesOnly, restart }), []);
+  // A place that ignores saves isn't rescued by its restart: every save after the missing step is red.
+  const deaf = await prove(standIn(false), { ...followsSavesOnly, restart });
+  assert.ok(deaf.some((f) => /after saving/.test(f)), `a place ignoring saves passed with a restart: ${JSON.stringify(deaf)}`);
+  // A restart that throws is red.
+  const threw = await prove(standIn(true), { ...p, restart: { ...restart, run: () => Promise.reject(new Error("no start")) } });
+  assert.ok(threw.some((f) => /its restart threw: no start/.test(f)), JSON.stringify(threw));
 });
 
 test("a switch is tried on and off: a default that is neither (absent: it follows something else) is the missing step's, never saved", () => {

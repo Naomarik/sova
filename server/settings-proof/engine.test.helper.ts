@@ -57,6 +57,13 @@ export interface PlaceProof<T, O = unknown> {
    * `{pending: why}`, counted in settings-proof/pending.json as "<id> × <context> × opened".
    */
   opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string } | { pending: string };
+  /**
+   * A place that follows saves only (a save's change event, as the share listener rebinds on one), never its store edited
+   * by hand, where that is its promise (`why`): the missing step removes the key by hand, so the place is made again
+   * as Sova's start makes it (`run`) just before it is looked at with nothing stored. Run there only: every save after
+   * it must still reach the place with no restart, so a place that ignores saves stays red.
+   */
+  restart?: { why: string; run(env: ProofEnv): Promise<void> };
 }
 
 /**
@@ -372,11 +379,18 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     }
   if (fails.length) return fails;
 
-  const act = async (c: Context, value: unknown, what: string): Promise<void> => {
-    for (const p of pathsOf(binding.places[c])) await actOn(c, p, value, what);
+  const act = async (c: Context, value: unknown, what: string, restarted = false): Promise<void> => {
+    for (const p of pathsOf(binding.places[c])) await actOn(c, p, value, what, restarted);
   };
-  const actOn = async (c: Context, p: PlaceProof<unknown, unknown>, value: unknown, what: string): Promise<void> => {
+  const actOn = async (c: Context, p: PlaceProof<unknown, unknown>, value: unknown, what: string, restarted = false): Promise<void> => {
     let got: unknown;
+    if (restarted && p.restart)
+      try {
+        await p.restart.run(env);
+      } catch (e) {
+        fails.push(`${id} × ${c} (${p.seam}) ${what}: its restart threw: ${(e as Error).message}`);
+        return;
+      }
     try {
       got = await p.observe(env);
     } catch (e) {
@@ -394,7 +408,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   // Missing means the default: the key gone, or the whole store where the owner reads it as none without the key.
   removeKey(env.files, decl.store, binding.missing ? "" : decl.key);
   if (binding.missing && snapshotFile(env.files, decl.store) !== null) fails.push(`${id}: its store's file is still there after its removal, so the default isn't proven with it missing`);
-  for (const c of ctxs) await act(c, decl.default, "with nothing stored");
+  for (const c of ctxs) await act(c, decl.default, "with nothing stored", true);
   if (binding.missing) await binding.prepare?.(env);
 
   let prev: unknown = decl.default;

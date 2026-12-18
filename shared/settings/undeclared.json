@@ -7,7 +7,6 @@
     "mcp-servers",
     "search",
     "extensions",
-    "alignment",
     "profiles",
     "notifications",
     "merge-queue",
@@ -16,8 +15,7 @@
     "mesh",
     "public-links",
     "outreach",
-    "voice",
-    "experimental"
+    "voice"
   ],
   "frames": [
     "shell",

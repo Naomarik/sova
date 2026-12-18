@@ -5,7 +5,9 @@
  * missing row fails the type check. Pure.
  */
 import { SCREENS, type Decl, type Screen } from "./declare";
+import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
+import { EXPERIMENTAL } from "./experimental";
 import { MEMORY } from "./memory";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
@@ -18,11 +20,13 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 
 /** Each screen's declarations, keyed by screen; a screen not yet declared is absent (shared/settings/undeclared.json counts them). */
 const BY_SCREEN = {
+  alignment: ALIGNMENT,
   overseer: OVERSEER,
   decisions: DECISIONS,
   summaries: SUMMARIES,
   memory: MEMORY,
   organizations: ORGANIZATIONS,
+  experimental: EXPERIMENTAL,
 } as const satisfies Partial<Record<Screen, Record<string, Decl>>>;
 
 type Joined = (typeof BY_SCREEN)[keyof typeof BY_SCREEN];

@@ -5,7 +5,7 @@
  * owners are today's (server/*-settings.ts, pi-config's parsers): nothing here reads a file the owner
  * doesn't, and nothing changes one.
  */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { valueAt, type Setting, type SettingId, type StoreId } from "../shared/settings";
@@ -20,6 +20,11 @@ import type { OverseerCaps, OverseerSettings } from "../shared/protocol";
 import { readSummarizerSettings } from "./topic-outline-settings";
 import { normalizeSessionTitleSettings } from "./session-titles-settings";
 import { sameChoice } from "../pi-config/extensions/mode/delegate.ts";
+import { readWebSettings } from "./web-settings";
+import { stateRoot } from "./state-root";
+import { eagernessOf, parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
+import { parseTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
+import { parseAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -57,6 +62,24 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   // What the owner reads from the file is the chain it runs: kept here under the key it lives at.
   "topic-outline": { read: (doc) => ({ summarizers: viaFile(readSummarizerSettings)(doc).settings }), base: {} },
   "session-titles": { read: normalizeSessionTitleSettings, base: { version: 1 } },
+  // Sova's settings.json is read from its one place (a path fixed when the module loads, under the scratch state dir);
+  // only this file's keys come back: the plan hand-off and team briefing ride the same answer from files of their own.
+  // storage.chatHomes is General's, read back once General declares it.
+  web: {
+    read: (doc) => {
+      const file = join(stateRoot(), "settings.json");
+      mkdirSync(stateRoot(), { recursive: true });
+      if (doc === undefined) rmSync(file, { force: true });
+      else writeFileSync(file, JSON.stringify(doc));
+      const r = readWebSettings();
+      return { version: 1, experimental: { antigravity: r.experimental.antigravity }, alignment: r.alignment };
+    },
+    base: { version: 1 },
+  },
+  // The extension's whole-file strict read: one refused field and every field is its default.
+  align: { read: (doc) => strictOr(parseAlignSettings, doc, { version: 1, style: "pm", visuals: false }), base: { version: 1, style: "pm", visuals: false } },
+  "team-briefing": { read: (doc) => strictOr(parseTeamBriefing, doc, { version: 1, on: false, mode: "all" }), base: { version: 1, on: false } },
+  "align-worker-card": { read: (doc) => strictOr(parseAlignWorkerCard, doc, { version: 1, on: false }), base: { version: 1 } },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -82,6 +105,18 @@ type Baton = ReturnType<typeof readBatonSettings>;
 type Mem = ReturnType<typeof normalizeMemorySettings>;
 const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, ...more });
 const WORKERS = [{ backend: "pi", model: "prov/m", effort: "off" }, { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" }, { backend: "pi", model: "m", effort: "nope" }];
+/** A whole-file strict parse, its defaults when it refuses. */
+const strictOr = <T>(parse: (v: unknown) => T | { error: string }, doc: unknown, defaults: T): T => {
+  const r = parse(doc);
+  return r && typeof r === "object" && "error" in (r as object) ? defaults : (r as T);
+};
+/** One field of a whole-file strict parse: undefined when the file is refused (every field is then its default). */
+const fieldOf =
+  <T>(parse: (v: unknown) => T | { error: string }, pick: (v: T) => unknown) =>
+  (_raw: unknown, doc: unknown) => {
+    const r = parse(doc);
+    return r && typeof r === "object" && "error" in (r as object) ? undefined : pick(r as T);
+  };
 type Titles = ReturnType<typeof normalizeSessionTitleSettings>;
 const titles = (pick: (s: Titles) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "session-titles", pick, ...more });
 type Ovr = OverseerSettings;
@@ -182,6 +217,14 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       return sameChoice(fb, primary) ? null : fb;
     },
   }),
+  "alignment.eagerness": { store: "align", pick: (s) => eagernessOf(s), parse: fieldOf(parseAlignSettings, (v) => eagernessOf(v)) },
+  "alignment.style": { store: "align", pick: (s) => s.style, parse: fieldOf(parseAlignSettings, (v) => v.style) },
+  "alignment.visuals": { store: "align", pick: (s) => s.visuals, parse: fieldOf(parseAlignSettings, (v) => v.visuals) },
+  "alignment.review": { store: "web", pick: (s) => s.alignment.review },
+  "experimental.antigravity": { store: "web", pick: (s) => s.experimental.antigravity },
+  "experimental.team-briefing": { store: "team-briefing", pick: (s) => s.on, parse: fieldOf(parseTeamBriefing, (v) => v.on) },
+  "experimental.briefing-mode": { store: "team-briefing", pick: (s) => s.mode, parse: fieldOf(parseTeamBriefing, (v) => v.mode) },
+  "experimental.plan-to-workers": { store: "align-worker-card", pick: (s) => s.on, parse: fieldOf(parseAlignWorkerCard, (v) => v.on) },
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

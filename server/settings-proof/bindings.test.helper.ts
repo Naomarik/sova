@@ -79,7 +79,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.push": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.delete-branches": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),

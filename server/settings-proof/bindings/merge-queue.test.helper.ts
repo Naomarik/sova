@@ -9,7 +9,7 @@
  * commits and its run's steps. Product modules are imported when a place first acts, after the test file set the
  * scratch agent dir. Test code only.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ProofEnv, Route, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
@@ -105,6 +105,10 @@ let landings = 0;
 const SETTLED = ["landed", "cancelled", "needs-fix", "pushed", "closed", "requested", "behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "request-review", "needs-user"];
 /** A branch of two commits, Landed as the page lands one, and what its landing did. */
 async function landing(env: ProofEnv): Promise<Landing> {
+  return (await landed(env)).landing;
+}
+/** As `landing`, with the branch and its worktree. */
+async function landed(env: ProofEnv): Promise<{ landing: Landing; branch: string; path: string }> {
   const w = await world!;
   const [{ sh, until }, { mergeQueues }, { SCAN_STEP_ID }] = await Promise.all([import("../../merge-queue/testing/queue-kit"), import("../../merge-queue/wire"), import("../../merge-queue/names-step")]);
   const n = ++landings;
@@ -113,7 +117,7 @@ async function landing(env: ProofEnv): Promise<Landing> {
   w.repo.commitOn(wt.path, { [`landing-${n}-more.txt`]: "two\n" }, "And more");
   const res = await verb(env, "merge.add", { branch, commit: w.repo.head(branch) });
   const out = (await res.json()) as { merge?: { entry?: { id: string } }; error?: { message: string } };
-  if (!out.merge?.entry) return { state: `refused: ${out.error?.message ?? res.status}` };
+  if (!out.merge?.entry) return { landing: { state: `refused: ${out.error?.message ?? res.status}` }, branch, path: wt.path };
   const id = out.merge.entry.id;
   const q = await mergeQueues()!.get(w.repo.root);
   const e = await until(() => {
@@ -123,12 +127,29 @@ async function landing(env: ProofEnv): Promise<Landing> {
   const run = e.run ? q.store.readRun(e.run) : null;
   const scan = run?.steps.find((s) => s.id === SCAN_STEP_ID);
   const tip = e.landed?.sha;
-  return {
+  const landing: Landing = {
     state: e.state,
     ...(tip ? { oneCommit: sh(w.repo.root, "rev-list", "--parents", "-n", "1", tip).split(" ").length === 2 } : {}),
     scan: !scan ? "none" : /: private names and secrets,/.test(scan.why ?? "") ? "names and secrets" : /: secrets \(/.test(scan.why ?? "") ? "secrets only" : (scan.why as never),
     ...(tip ? { pushed: sh(w.repo.root, "ls-remote", "origin", `refs/heads/${w.repo.target}`).startsWith(tip) } : {}),
   };
+  return { landing, branch, path: wt.path };
+}
+
+/**
+ * A landed branch's worktree, cleaned up as the automatic cleanup pass cleans one (worktree-retire.ts retirePass calls
+ * retireTree for each tree it finds done, at its head), once a brand-new folder's grace is past: whether its folder went,
+ * and its branch with it.
+ */
+async function cleanedUp(env: ProofEnv): Promise<{ folder: string; branch: string }> {
+  const w = await world!;
+  const { landing: l, branch, path } = await landed(env);
+  if (l.state !== "landed") throw new Error(`the branch didn't land: ${l.state}`);
+  const [{ retireTree, realRetireDeps, NEW_TREE_GRACE_MS }, { sh }] = await Promise.all([import("../../worktree-retire"), import("../../merge-queue/testing/queue-kit")]);
+  const later = Date.now() + NEW_TREE_GRACE_MS + 60_000;
+  const out = await retireTree({ ...realRetireDeps(), now: () => later }, w.repo.root, path, { expectHead: sh(path, "rev-parse", "HEAD") });
+  if (out.state !== "retired") throw new Error(`the cleanup didn't remove it: ${JSON.stringify(out)}`);
+  return { folder: existsSync(path) ? "kept" : "removed", branch: sh(w.repo.root, "branch", "--list", branch) ? "kept" : "deleted" };
 }
 
 /** A project-file value saved through Save to <target>'s own confirm: one commit on the target. */
@@ -214,6 +235,21 @@ export const MERGE_QUEUE_BINDINGS = {
           observe: async (env) => (({ state, oneCommit }) => ({ state, oneCommit }))(await landing(env)),
           expect: (v: boolean) => ({ state: "landed", oneCommit: v }),
           opened: LANDING_OPENED,
+        },
+        ONCE_MERGED,
+      ],
+    },
+  },
+  "merge-queue.delete-branches": {
+    save: saveProject("deleteBranches"),
+    prepare: (env) => fresh(env),
+    places: {
+      "merge-queue": [
+        {
+          seam: "server/worktree-retire.ts retireTree (the automatic cleanup's step for a landed branch's worktree) → whether the branch goes with its folder",
+          observe: cleanedUp,
+          expect: (v: boolean) => ({ folder: "removed", branch: v ? "deleted" : "kept" }),
+          opened: { none: "each cleanup reads the project file at the target's head as it removes a folder, and records the branch's fate before it starts: one done before the save is done" },
         },
         ONCE_MERGED,
       ],

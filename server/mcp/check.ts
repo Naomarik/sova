@@ -57,6 +57,11 @@ export interface McpChecker {
   (ready: Extract<McpReady, { ok: true }>, cwd: string): Promise<CheckAnswer>;
 }
 const childCheck: McpChecker = (ready, cwd) => run({ action: "check", entry: ready.entry, cwd, timeoutMs: 30_000 });
+/** Tests only: what a Check runs instead of its child process (a recording stand-in); undefined puts the child back. */
+let checkerForTests: McpChecker | undefined;
+export function setMcpCheckerForTests(check: McpChecker | undefined): void {
+  checkerForTests = check;
+}
 
 const linesOf = (errors: string[], values: readonly string[]) =>
   errors.flatMap((e) => withoutSecrets(e, values).split("\n")).map((l) => l.trimEnd()).filter(Boolean).slice(-ERROR_LINES);
@@ -65,7 +70,7 @@ const linesOf = (errors: string[], values: readonly string[]) =>
  * Check one server and record what it found. Never runs a server that isn't approved as it stands now. A server
  * with an unsaved secret fails here and says which. Two Checks of one server join.
  */
-export function checkServer(owner: McpOwner, name: string, check: McpChecker = childCheck): Promise<void> {
+export function checkServer(owner: McpOwner, name: string, check: McpChecker = checkerForTests ?? childCheck): Promise<void> {
   const k = key(owner, name);
   const joined = running.get(k);
   if (joined) return joined;

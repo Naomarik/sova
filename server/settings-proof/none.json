@@ -21,6 +21,13 @@
     "outreach.labels × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
     "outreach.accept-from × outreach: the relay reads outreach.json at each peer's request; none made before the save is answered after it",
     "outreach.paused × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
-    "outreach.org-senders × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save"
+    "outreach.org-senders × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
+    "mcp-servers.servers × new-chats: a chat's list is taken at its first message and kept as a copy in its session (server/harness/pi/mcp.ts before_agent_start); a chat that has begun never reads it again",
+    "mcp-servers.servers × mcp: a Check reads the entry, approval and values when it runs (server/mcp/check.ts checkServer → readyToRun); nothing holds them between Checks",
+    "mcp-servers.servers × open-chats: each start of a server checks its entry, approval and values again as the files stand (server/harness/pi/mcp.ts launchOf → readyToRun); a chat holds its list's tools, never the entry, approval or values",
+    "mcp-servers.new-chats × new-chats: a chat's list is taken at its first message and kept as a copy in its session (server/harness/pi/mcp.ts before_agent_start); a chat that has begun never reads it again",
+    "mcp-servers.tools × new-chats: a chat's list is taken at its first message and kept as a copy in its session (server/harness/pi/mcp.ts before_agent_start); a chat that has begun never reads it again",
+    "mcp-servers.secrets × mcp: a Check reads the entry, approval and values when it runs (server/mcp/check.ts checkServer → readyToRun); nothing holds them between Checks",
+    "mcp-servers.secrets × open-chats: each start of a server checks its entry, approval and values again as the files stand (server/harness/pi/mcp.ts launchOf → readyToRun); a chat holds its list's tools, never the entry, approval or values"
   ]
 }

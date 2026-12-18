@@ -85,17 +85,7 @@
     "accounts.openai-sign-in",
     "accounts.openai-sign-out",
     "accounts.antigravity-check",
-    "mcp-servers.servers",
-    "mcp-servers.new-chats",
-    "mcp-servers.tools",
-    "mcp-servers.secrets",
     "mcp-servers.sign-ins",
-    "mcp-servers.add-server",
-    "mcp-servers.edit-server",
-    "mcp-servers.remove-server",
-    "mcp-servers.approve",
-    "mcp-servers.check",
-    "mcp-servers.remove-secret",
     "extensions.link-trust",
     "extensions.program",
     "mesh.sync-settings",
@@ -157,6 +147,10 @@
     "voice.delete-clips × confirm",
     "voice.find-best#stop",
     "outreach.reconnect × confirm",
-    "outreach.unlink × confirm"
+    "outreach.unlink × confirm",
+    "mcp-servers.remove-server × confirm",
+    "mcp-servers.remove-server × open-chats",
+    "mcp-servers.approve × confirm",
+    "mcp-servers.remove-server#confirm-button"
   ]
 }

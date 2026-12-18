@@ -22,6 +22,7 @@ import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
 import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
 import { OUTREACH_BINDINGS } from "./bindings/outreach.test.helper";
+import { MCP_BINDINGS } from "./bindings/mcp-servers.test.helper";
 import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 
@@ -47,6 +48,7 @@ export const SERVER_BINDINGS: Table = {
   ...MERGE_QUEUE_BINDINGS,
   ...VOICE_BINDINGS,
   ...OUTREACH_BINDINGS,
+  ...MCP_BINDINGS,
   ...OUTREACH_ACTIONS,
   ...MERGE_QUEUE_ACTIONS,
   "alignment.eagerness": pending("Alignment: next"),
@@ -120,17 +122,6 @@ export const SERVER_BINDINGS: Table = {
   "accounts.openai-sign-in": pending("a button: its effect and refusal"),
   "accounts.openai-sign-out": pending("a button: its effect and refusal"),
   "accounts.antigravity-check": pending("a button: its effect and refusal"),
-  "mcp-servers.servers": pending("MCP Servers: a chat's list at its first message, and a server's start: next"),
-  "mcp-servers.new-chats": pending("MCP Servers: a chat's list at its first message: next"),
-  "mcp-servers.tools": pending("MCP Servers: a chat's list at its first message: next"),
-  "mcp-servers.secrets": pending("a secret file per value: its proof saves through the row's secret route"),
-  "mcp-servers.sign-ins": pending("a secret in pi's mcp-auth.json: its proof signs in through the row's sign-in routes"),
-  "mcp-servers.add-server": pending("a button: its effect and refusal"),
-  "mcp-servers.edit-server": pending("a button: its effect and refusal"),
-  "mcp-servers.remove-server": pending("a button: its effect and refusal"),
-  "mcp-servers.approve": pending("a button: its effect and refusal"),
-  "mcp-servers.check": pending("a button: its effect and refusal"),
-  "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.program": pending("a button: its effect and refusal"),
   "mesh.sync-settings": pending("Mesh: a sync category's documents with peers: next"),

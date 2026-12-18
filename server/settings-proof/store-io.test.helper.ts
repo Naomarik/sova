@@ -18,6 +18,8 @@ export interface StoreFiles {
   project?: string;
   /** That project's key in Sova's state (server/merge-queue/store.ts projectKey), for `~s/…/<project key>/…` stores. */
   projectKey?: string;
+  /** Every other `<slot>` a store's file names (MCP's `<row key>`, `<row prefix>`, `<name>`): the one this proof opens. */
+  slots?: Readonly<Record<string, string>>;
   /** This browser's storage, for `browser:` stores: the stand-in the proof installs as the page's localStorage. */
   browser?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 }
@@ -54,13 +56,22 @@ export function storeFile(f: StoreFiles, store: StoreId): string {
   if (file.startsWith("~s/")) {
     const keyed = file.includes("<project key>");
     if (keyed && !f.projectKey) throw new Error(`settings proof: ${store} is kept per project and the proof names no project key`);
-    return join(f.stateDir, (keyed ? file.replace("<project key>", f.projectKey!) : file).slice(3));
+    return join(f.stateDir, filled(f, store, keyed ? file.replace("<project key>", f.projectKey!) : file).slice(3));
   }
   if (file.startsWith("<project>/")) {
     if (!f.project) throw new Error(`settings proof: ${store} is a project's file and the proof names no project`);
     return join(f.project, file.slice("<project>/".length));
   }
   throw new Error(`settings proof: ${store} (${file}) isn't a file the proof can open`);
+}
+
+/** The file with each `<slot>` the proof names filled; one it doesn't name is refused by store and slot. */
+function filled(f: StoreFiles, store: StoreId, file: string): string {
+  return file.replace(/<([^>]+)>/g, (_, slot: string) => {
+    const v = f.slots?.[slot];
+    if (v === undefined) throw new Error(`settings proof: ${store} is kept per ${slot} and the proof names none`);
+    return v;
+  });
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

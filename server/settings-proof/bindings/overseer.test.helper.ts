@@ -222,7 +222,15 @@ interface Conversation {
 let calls = 0;
 async function aConversation(env: ProofEnv): Promise<Conversation> {
   const ov = await import("../../overseer");
-  ov.setOverseerDispatch(async () => new Response(JSON.stringify({ error: "refused by the settings proof" }), { status: 409, headers: { "content-type": "application/json" } }));
+  ov.setOverseerDispatch(async (route, init) => {
+    const body = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+    // An organization made (so the act that takes an organization write keeps it); every other act refused.
+    if (route === "/api/orgs" && init?.method === "POST") {
+      const name = String((JSON.parse(String(init.body ?? "{}")) as { name?: unknown }).name ?? "Org");
+      return body(201, { id: `org-${++made}`, name, dir: join(env.agentDir, "orgs", String(made)) });
+    }
+    return body(409, { error: "refused by the settings proof" });
+  });
   const dir = join(env.agentDir, "sessions", "--proof-overseer--");
   mkdirSync(dir, { recursive: true });
   const id = `proof-overseer-${++made}`;
@@ -274,6 +282,7 @@ const ACTS = {
     return toolCall(c, "sova_idea", { op: "explore", id });
   },
   link: (c: Conversation) => toolCall(c, "sova_link", { members: [{ session: "a" }, { host: "peer-x", session: "b" }] }),
+  org: (c: Conversation) => toolCall(c, "sova_org", { op: "create", name: `Proof Org ${++made}` }),
 };
 const targets = new Map<string, string>();
 /** A session the Overseer may message, beside its conversation. */
@@ -656,6 +665,7 @@ export const OVERSEER_BINDINGS = {
   "overseer.sessions-archived": capBinding("archivesPerTurn", ACTS.archive, "sova_archive"),
   "overseer.ideas-explored": capBinding("explorePerTurn", ACTS.explore, "sova_idea explore"),
   "overseer.links-made": capBinding("linksPerTurn", ACTS.link, "sova_link"),
+  "overseer.organization-changes": capBinding("orgWritesPerTurn", ACTS.org, "sova_org create"),
   "overseer.running-at-once": {
     values: [2, 3],
     save: (v, env) => saveForm(env, (s) => (s.caps.concurrentSessions = v)),

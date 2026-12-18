@@ -28,7 +28,6 @@ export const SERVER_BINDINGS: Table = {
   "decisions.reconcile": pending("reconcile's enabled(): next"),
   "decisions.never-send-tui": pending("maySend through the attention pass: next"),
   "decisions.exclusions": pending("maySend through the attention pass: next"),
-  "overseer.organization-changes": pending("the Overseer's settings: next"),
   "overseer.gatherings-started": pending("the Overseer's settings: next"),
   "overseer.extension-commands": pending("the Overseer's settings: next"),
   "summaries.line-models": pending("Summaries: next"),

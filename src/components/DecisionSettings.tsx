@@ -42,6 +42,7 @@ import {
   unansweredIssue,
   type DecisionDraft,
   reconcileOn,
+  REMOVE_KEY_QUESTION,
 } from "../lib/decision-form";
 import { sameChoice, type DraftChoice } from "../lib/delegate-form";
 import { tildePath } from "../lib/format";
@@ -251,9 +252,7 @@ export function DecisionSettingsSection() {
                       </>
                     }
                   >
-                    <span class="field-hint">
-                      The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.
-                    </span>
+                    <span class="field-hint">{REMOVE_KEY_QUESTION}</span>
                     <button type="button" class="button button-sm button-ghost" disabled={keyBusy()} onClick={() => setConfirmRemove(false)}>
                       Cancel
                     </button>

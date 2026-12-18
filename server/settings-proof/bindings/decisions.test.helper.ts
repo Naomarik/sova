@@ -679,8 +679,19 @@ const DECISIONS_BUTTONS = {
     places: {
       decisions: { seam: "DELETE /api/settings/decisions/key → server/decide-runtime.ts (Jev can't answer)", arrange: () => storedKey(KEY_B), observe: () => keyJevGets(), before: KEY_B, after: null },
     },
-    // Its question is asked in the component (src/components/DecisionSettings.tsx), not yet a step of src/lib.
-    confirm: { pending: "the Remove Key question lives in the component" },
+    // The screen's step: the first Remove Key shows src/lib/decision-form.ts's question beside a second Remove Key and
+    // Cancel; only the second sends the press.
+    confirm: {
+      seam: "src/lib/decision-form.ts REMOVE_KEY_QUESTION (src/components/DecisionSettings.tsx shows it) → DELETE /api/settings/decisions/key on the second Remove Key",
+      step: async (answer: boolean, env: ProofEnv) => {
+        const { REMOVE_KEY_QUESTION } = await import("../../../src/lib/decision-form");
+        if (answer) {
+          const res = await env.request("/api/settings/decisions/key", { method: "DELETE" });
+          if (!res.ok) throw new Error(`the second Remove Key: ${res.status} ${await res.text()}`);
+        }
+        return { asked: REMOVE_KEY_QUESTION, sent: answer };
+      },
+    },
   },
   "decisions.test": {
     prepare: async (env) => (await jevOn(env), await storedKey(KEY_A)),

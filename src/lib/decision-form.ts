@@ -160,6 +160,9 @@ export function unansweredIssue(d: DecisionDraft, key: DecisionKeyInfo): string 
 }
 
 /** A key as pasted: trimmed; 20 to 512 characters with no spaces, like the server's own rule. */
+/** What Remove Key asks before it deletes the stored key: shown beside a second Remove Key and Cancel, the press sent only by the second. */
+export const REMOVE_KEY_QUESTION = "The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.";
+
 export function keyInputIssue(text: string): string | null {
   const t = text.trim();
   if (!t) return "Paste a key.";

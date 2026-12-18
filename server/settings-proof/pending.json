@@ -1,7 +1,6 @@
 {
   "//": "Declarations whose proof is not bound yet (settings-proof/bindings.test.ts): only ever shrinks.",
   "pending": [
-    "decisions.remove-key × confirm",
     "overseer.explorer × workers × opened",
     "memory.summarizer",
     "memory.fallback",

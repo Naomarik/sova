@@ -42,8 +42,8 @@ function theWorld(env: ProofEnv) {
   return world;
 }
 
-/** A new hand-off session, as Start Hand-off makes one, with no limit of its own. */
-async function newSession(env: ProofEnv, abilities?: Record<string, boolean>) {
+/** A new hand-off session, as Start Hand-off makes one, with no limit of its own (nor a model). */
+export async function newSession(env: ProofEnv, abilities?: Record<string, boolean>) {
   const w = await theWorld(env);
   const baton = await import("../../baton");
   const c = await baton.createBaton({ orgId: w.orgId, projectId: w.projectId, to: w.personId, publicTitle: "Proof", goal: "Prove the setting", ...(abilities ? { abilities } : {}) });

@@ -13,17 +13,19 @@
  *   the new user's (written only for that start, so no other place sees them);
  * - merge-queue × merge-queue/models.ts: with no model picked for the project, the merge thread opens on defaults.json's
  *   model and effort (startingModel at its own start: thread.ts), and the reviewer says it ran on them (reviewerModel);
+ * - gathering-sessions × baton-loadout.ts and baton-images.ts: a gathering session with no model of its own opens on
+ *   defaults.json's model and effort, and its writing link may send photos only while that model sees images;
  * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
+import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 
-/** The two profiles of yours the default moves between: each sets a model, an effort and modes of its own. */
+/** The two profiles of yours the default moves between: each sets a model (A's sees images), an effort and modes of its own. */
 const PROFILES = {
-  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_MODEL, thinking: "high", mode: "delegate", minorModes: [] as string[] },
+  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_SEER, thinking: "high", mode: "delegate", minorModes: [] as string[] },
   "proof-default-b": { name: "Proof Default B", model: PROOF_PI_OTHER, thinking: "low", mode: "normal", minorModes: ["align"] },
 } as const;
 type Id = keyof typeof PROFILES;
@@ -127,6 +129,19 @@ async function queueChats(env: ProofEnv): Promise<{ path: string; review: unknow
 }
 const queueOutcome = async (q: { path: string; review: unknown }) => (({ model, thinking }) => ({ thread: { model, thinking }, review: q.review }))(await chatState(q.path));
 
+/**
+ * A gathering session with no model of its own, as Start Hand-off makes one (organizations' newSession): whether a
+ * writing link may send photos now, before it opens (server/baton-images.ts photosFor, photos on: the model it would
+ * run on sees images), then the model and effort it opens on (server/baton-loadout.ts, the baton host's start).
+ */
+async function gathering(env: ProofEnv): Promise<{ photos: boolean; path: string }> {
+  const [{ newSession }, { photosFor }, { readBatonSettings }, { sessionPathOf }] = await Promise.all([import("./organizations.test.helper"), import("../../baton-images"), import("../../baton-settings"), import("../../baton")]);
+  const hit = await newSession(env);
+  const photos = (await photosFor(hit.row, hit.dir, { ...readBatonSettings().photos, enabled: true })) !== null;
+  return { photos, path: sessionPathOf(hit.dir, hit.row) };
+}
+const gatheringOutcome = async (g: { photos: boolean; path: string }) => (({ model, thinking }) => ({ photos: g.photos, model, thinking }))(await chatState(g.path));
+
 /** Picking no profile in the chat at `path` (the page sends OFF_KEY): the profile it is then on, and its model and effort. */
 async function pickedNone(env: ProofEnv, path: string): Promise<unknown> {
   const { OFF_KEY } = await import("../../../shared/profiles");
@@ -181,7 +196,25 @@ export const PROFILES_BINDINGS = {
           opened: { take: async (env) => hold(await automationChat(env)), observe: async (h) => modesOf(h as string) },
         },
       ],
-      "gathering-sessions": { pending: "the model a gathering session with none of its own opens on, and its photos' check" },
+      "gathering-sessions": {
+        seam: "server/baton-loadout.ts and server/baton-images.ts (defaults.json, written to match) → the model and effort a gathering session with none of its own opens on, and whether its writing link may send photos",
+        observe: async (env) => gatheringOutcome(await gathering(env)),
+        expect: (v: Id | null) => ({ photos: v === "proof-default-a", model: onDefault(v).model, thinking: onDefault(v).thinking }),
+        // One opened before the save runs on what it opened on, and its photos follow that model.
+        opened: {
+          take: async (env) => {
+            const g = await gathering(env);
+            await hold(g.path);
+            return g;
+          },
+          observe: async (h) => {
+            const g = h as { path: string };
+            const [{ photosFor }, { readBatonSettings }, { batonOfPath }] = await Promise.all([import("../../baton-images"), import("../../baton-settings"), import("../../baton")]);
+            const hit = batonOfPath(g.path)!;
+            return gatheringOutcome({ path: g.path, photos: (await photosFor(hit.row, hit.dir, { ...readBatonSettings().photos, enabled: true })) !== null });
+          },
+        },
+      },
       "merge-queue": {
         seam: "server/merge-queue/models.ts startingModel and reviewerModel (no pick: defaults.json, written to match) → the model the merge thread opens on and the reviewer says it ran on",
         observe: async (env) => queueOutcome(await queueChats(env)),

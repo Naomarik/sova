@@ -17,6 +17,8 @@ export const PROOF_PI_MODEL = "proof-pi/thinker";
 /** Two more of its models: another pick, and one a conversation already runs on before a save. */
 export const PROOF_PI_OTHER = "proof-pi/plain";
 export const PROOF_PI_BASE = "proof-pi/base";
+/** One that sees images (its `input` lists "image"): where a place asks whether a model sees photos. */
+export const PROOF_PI_SEER = "proof-pi/seer";
 const PROOF_MODELS = {
   providers: {
     "proof-pi": {
@@ -24,12 +26,12 @@ const PROOF_MODELS = {
       api: "openai-completions",
       apiKey: "proof-key",
       // Every thinking level, so a level set is a level kept (none clamped).
-      models: ["thinker", "plain", "base"].map((id) => ({
+      models: ["thinker", "plain", "base", "seer"].map((id) => ({
         id,
         name: id,
         reasoning: true,
         thinkingLevelMap: { xhigh: "xhigh", max: "max" },
-        input: ["text"],
+        input: id === "seer" ? ["text", "image"] : ["text"],
         contextWindow: 32000,
         maxTokens: 4000,
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

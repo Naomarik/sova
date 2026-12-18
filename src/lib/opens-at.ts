@@ -46,6 +46,12 @@ export const SECTION_TITLES: Readonly<Record<OpensAtSectionId, string>> = {
 /** The line under every list of options: the choice is the computer's, not the link's. */
 export const APPLIES_TO_ALL = "Applies to every link from this computer.";
 
+/** Turn On's question (the first public Free tunnel waits for this one click): the banner's title, then its body. */
+export const TURN_ON_QUESTION = {
+  title: "Turn on public links?",
+  body: "Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on.",
+} as const;
+
 export const throughNote = (computer: string): string => `${computer} serves these with its own web server (Your own domain).`;
 
 /** The option a setting is, read from the file (the effective one GET answers, or a draft's route

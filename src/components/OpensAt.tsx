@@ -16,6 +16,7 @@ import {
   type OpensAtKey,
   type OpensAtOption,
   type OpensAtSetupKind,
+  TURN_ON_QUESTION,
 } from "../lib/opens-at";
 import {
   acceptPublicLinksInfo,
@@ -326,10 +327,10 @@ export function TurnOnBanner() {
   return (
     <Banner
       tone="info"
-      title="Turn on public links?"
+      title={TURN_ON_QUESTION.title}
       body={
         <>
-          Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on.
+          {TURN_ON_QUESTION.body}
           <Show when={error()}>{(e) => <span class="field-error"> {sentence(e())}</span>}</Show>
         </>
       }

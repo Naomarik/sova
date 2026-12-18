@@ -424,7 +424,18 @@ const TURN_ON: ActionBinding = {
       error: "Cloudflare Free is turned off on this computer (SOVA_QUICK_TUNNEL=off).",
     },
   ],
-  confirm: { pending: "its question (Turn on public links?, the consent sheet) is built in the component (src/components/PublicLinks*.tsx)" },
+  // The screen's step: the banner asks src/lib/opens-at.ts's question above Turn On; only Turn On sends the press.
+  confirm: {
+    seam: "src/lib/opens-at.ts TURN_ON_QUESTION (src/components/OpensAt.tsx TurnOnBanner) → POST /api/public-links/turn-on on Turn On",
+    step: async (answer, env) => {
+      const { TURN_ON_QUESTION } = await import("../../../src/lib/opens-at");
+      if (answer) {
+        const res = await env.request("/api/public-links/turn-on", { method: "POST" });
+        if (!res.ok) throw new Error(`Turn On: ${res.status} ${await res.text()}`);
+      }
+      return { asked: `${TURN_ON_QUESTION.title} ${TURN_ON_QUESTION.body}`, sent: answer };
+    },
+  },
   places: {
     "public-links": {
       seam: "server/public-links-routes.ts publicLinksInfo (GET /api/public-links, Free's address as the page and every mint read it): its warning",

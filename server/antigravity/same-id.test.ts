@@ -83,6 +83,7 @@ const REVIEWED: Record<string, string> = {
   "src/components/VoiceCalibration.tsx": "voice models, not chat models",
   "src/components/VoiceModels.tsx": "voice models, not chat models",
   "src/lib/voice/format.ts": "voice models, not chat models",
+  "server/settings-proof/bindings/voice.test.helper.ts": "voice models, not chat models",
   "src/lib/memory-ui.ts": "memory types, not models",
   "server/link-reach/carry.ts": "link destinations, not models",
   "server/projects/registry.ts": "project registry entries, not models",

@@ -340,7 +340,98 @@ async function runsOn(path: string): Promise<{ model: string | null; thinking: s
   return { model: m?.model?.ref ?? null, thinking: m?.thinking ?? null };
 }
 
+// ---- the Overseer's prompt and run note: what a run of it is told ----------------------------------------
+
+/** A live part of the Overseer's prompt as a run reads it: its key in the opening values, its title in a run note. */
+interface Part {
+  key: "EXTRA" | "NOTES";
+  title: string;
+  /** The bare text from the opening value (EXTRA carries its own heading there). */
+  bare(opening: string): string;
+}
+const EXTRA_PART: Part = { key: "EXTRA", title: "The user's extra instructions for you", bare: (t) => t.replace(/^# The user's extra instructions for you\n\n/, "") };
+const NOTES_PART: Part = { key: "NOTES", title: "Standing notes", bare: (t) => t };
+
+type RunStart = { append: string[]; message: { customType: string; content: string; details?: { opening?: Record<string, string> } } };
+/** One run of the Overseer's conversation at `path`, as its special host starts it (server/overseer.ts runStart). */
+async function runStart(path: string, branch: unknown[]): Promise<RunStart> {
+  const { specialHostOf } = await import("../../chat-handle");
+  return (specialHostOf("overseer") as unknown as { runStart(p: string, ctx: { branch(): unknown[] }): Promise<RunStart> }).runStart(path, { branch: () => branch });
+}
+/** A conversation of the Overseer's own (a session file of its); its chat isn't opened. */
+function overseerFile(env: ProofEnv): string {
+  const dir = join(env.agentDir, "sessions", "--proof-overseer-runs--");
+  mkdirSync(dir, { recursive: true });
+  const id = `proof-overseer-run-${++made}`;
+  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd: env.agentDir })}\n`);
+  return path;
+}
+/** A new conversation's first run: the part as its prompt was written with it (and found in that prompt). */
+async function newConversationReads(env: ProofEnv, part: Part): Promise<string> {
+  const r = await runStart(overseerFile(env), []);
+  const text = part.bare(r.message.details?.opening?.[part.key] ?? "");
+  if (text && !r.append.join("\n\n").includes(text)) return `not in its prompt: ${text}`;
+  return text;
+}
+/** A conversation that opened and ran before the save: its runs so far, as its branch keeps their notes. */
+interface Running {
+  path: string;
+  branch: unknown[];
+  told: string;
+}
+async function runningConversation(env: ProofEnv, part: Part): Promise<Running> {
+  const path = overseerFile(env);
+  const branch: unknown[] = [];
+  const r = await runStart(path, branch);
+  branch.push(noteEntry(r, branch.length));
+  return { path, branch, told: part.bare(r.message.details?.opening?.[part.key] ?? "") };
+}
+const noteEntry = (r: RunStart, n: number) => ({ type: "custom_message", kind: "custom_message", id: `note-${n}`, parentId: null, timestamp: new Date().toISOString(), customType: r.message.customType, content: r.message.content, display: false, details: r.message.details });
+/** Its next run: the part as it now reads it (what the run note says changed, else what it was told before). */
+async function nextRunReads(c: Running, part: Part): Promise<string> {
+  const r = await runStart(c.path, c.branch);
+  c.branch.push(noteEntry(r, c.branch.length));
+  const head = `## ${part.title} (now)\n\n`;
+  const at = r.message.content.indexOf(head);
+  if (at >= 0) {
+    const rest = r.message.content.slice(at + head.length);
+    // Up to the next part, or the note's next section ("[sessions in play] …", "Any other session …").
+    const end = rest.search(/\n\n(## |\[[a-z][a-z -]*\] |Any other session)/);
+    const text = end >= 0 ? rest.slice(0, end) : rest;
+    c.told = text === "(now empty)" ? "" : text;
+  }
+  return c.told;
+}
+function partBinding(part: Part, save: (v: string, env: ProofEnv) => Promise<Response>, expect: (v: string) => string, seam: string): SettingBinding<string> {
+  return {
+    values: ["Prefer small steps.", "Ask before archiving anything."],
+    save,
+    places: {
+      overseer: {
+        seam,
+        observe: (env) => newConversationReads(env, part),
+        expect,
+        // A conversation already open is told the new text in its next run's note (its prompt keeps its opening).
+        opened: { take: (env) => runningConversation(env, part), observe: (h) => nextRunReads(h as Running, part) },
+      },
+    },
+  };
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.extra-instructions": partBinding(
+    EXTRA_PART,
+    (v, env) => saveForm(env, (s) => (s.extraSystemPrompt = v)),
+    (v) => v.trim(),
+    "server/overseer.ts its special host's runStart: the prompt's EXTRA part, and a run note's [changed] part",
+  ),
+  "overseer.notes": partBinding(
+    NOTES_PART,
+    (v, env) => env.request("/api/overseer/notes", json("PUT", { text: v })),
+    (v) => (v.trim() ? v.trim() : "(none yet)"),
+    "server/overseer.ts its special host's runStart: the prompt's NOTES part, and a run note's [changed] part",
+  ),
   "overseer.model": {
     values: [PROOF_PI_MODEL, PROOF_PI_OTHER],
     save: (v, env) => saveForm(env, (s) => (s.model = v)),

@@ -34,8 +34,6 @@ export const SERVER_BINDINGS: Table = {
   "overseer.extension-commands": pending("the Overseer's settings: next"),
   "overseer.pair-notes": pending("the Overseer's settings: next"),
   "overseer.quick-actions": pending("the Overseer's settings: next"),
-  "overseer.notes": pending("the Overseer's settings: next"),
-  "overseer.extra-instructions": pending("the Overseer's settings: next"),
   "overseer.memory": pending("the Overseer's settings: next"),
   "summaries.line-models": pending("Summaries: next"),
   "summaries.titles-on": pending("Summaries: next"),

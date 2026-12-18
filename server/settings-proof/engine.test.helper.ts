@@ -94,6 +94,12 @@ export interface SettingBinding<T = any> {
   values?: readonly T[];
   /** Values the route must refuse, each with the refusal's words. */
   malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
+  /**
+   * Values of the declaration's own (a choice) that the save refuses in this proof's world, by a rule of the setting's
+   * (`why`): How it lands refuses a request strategy the project's origin can't serve, and one origin never serves both.
+   * They aren't tried as values; each is saved through `save`, refused in its words, and every place stays as it was.
+   */
+  refusedHere?: readonly { value: unknown; error: string | RegExp; why: string }[];
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
   /**
@@ -301,7 +307,7 @@ export function malformedOf(decl: Setting<any>): { raw: unknown; words?: string 
 /** Every value to try, in an order where each differs from the one before. */
 export function valuesOf(decl: Setting<any>, binding: SettingBinding): unknown[] {
   const out: unknown[] = [];
-  for (const v of [...edgesOf(decl), ...(binding.values ?? [])]) if (!out.some((o) => isDeepStrictEqual(o, v))) out.push(v);
+  for (const v of [...edgesOf(decl), ...(binding.values ?? [])]) if (!out.some((o) => isDeepStrictEqual(o, v)) && !binding.refusedHere?.some((r) => isDeepStrictEqual(r.value, v))) out.push(v);
   return out;
 }
 
@@ -523,6 +529,13 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     if (res.ok) fails.push(`${id}: ${show(m.body)} was accepted; it must be refused`);
     else if (typeof m.error === "string" ? !text.includes(m.error) : !m.error.test(text)) fails.push(`${id}: ${show(m.body)} was refused in other words: ${text}`);
     for (const c of ctxs) await act(c, prev, `after refusing ${show(m.body)}`);
+  }
+  for (const r of binding.refusedHere ?? []) {
+    const res = await binding.save(r.value, env);
+    const text = await res.text().catch(() => "");
+    if (res.ok) fails.push(`${id}: ${show(r.value)} was accepted here; it is listed as refused (${r.why})`);
+    else if (typeof r.error === "string" ? !text.includes(r.error) : !r.error.test(text)) fails.push(`${id}: ${show(r.value)} was refused in other words: ${text}`);
+    for (const c of ctxs) await act(c, prev, `after refusing ${show(r.value)}`);
   }
   // Its confirmation, last: an accepted one saves.
   const asks = confirmBound(decl, binding.confirm);

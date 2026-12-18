@@ -368,6 +368,8 @@ export const MERGE_QUEUE_BINDINGS = {
     // The project's own choice is to push the branch only, so this computer's is seen to win over it, and Clear Override to give it back.
     prepare: (env) => fresh(env, { ...BASE_DEF, merge: { ...BASE_DEF.merge, land: "push-branch" } }),
     values: [null],
+    // The world's origin is a folder on this computer, on no host: a request strategy is refused where it's picked.
+    refusedHere: (["github-pr", "gitlab-mr"] as const).map((value) => ({ value, error: /^\{"error":\{"code":"invalid-request","message":"How it lands wasn't saved: origin isn't on (GitHub|GitLab), so Sova can't open a (pull|merge) request there\./, why: "origin isn't on that host" })),
     places: {
       "merge-queue": {
         seam: "server/merge-queue/strategy.ts effectiveHow (this computer's choice over the target's project file, as the queue reads them at a run's start) → how a tested branch lands",

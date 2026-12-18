@@ -106,7 +106,7 @@ import { approvalHow, effectiveHow, landHowSetting, opensRequest, publishes, typ
 import { checkPublishText, draftText, type Hosting, hostMismatch, pollRequest, publishEntry, type PublishOutcome, publishSettings as publishSettingsRequest, reconcilePublish, requestInfo } from "./strategy-run";
 import { fetchTarget, localBehind, updateLocalMain as updateMainTip } from "./publish";
 import type { Drafter } from "./hosts/request-kit";
-import { type HostAdapter, type HostKind, type HostRepo, NO_HOST_WORDS, noRemoteWords } from "./hosts/types";
+import { HOST_NAME, type HostAdapter, type HostKind, type HostRepo, NO_HOST_WORDS, noRemoteWords } from "./hosts/types";
 import { githubAdapter } from "./hosts/github";
 import { gitlabAdapter } from "./hosts/gitlab";
 import { suggestLanding } from "./hosts/repo";
@@ -1502,6 +1502,8 @@ export class ProjectQueue {
   saveSettings(changes: MergeSettingsChange): Promise<MergeSettingsSaveResult> {
     return this.serial(async () => {
       if (isEmptyChange(changes)) throw new MergeFailure("invalid-request", "the change names nothing to save");
+      const unserved = changes.land ? await this.unservedHow(changes.land) : null;
+      if (unserved) throw new MergeFailure("invalid-request", unserved);
       const head = await this.targetHead();
       if (!head) throw new MergeFailure("not-found", `no branch ${this.q.target} in ${this.root}`);
       // Checked now, so a change that can't apply is refused at once, not when it is due.
@@ -6384,6 +6386,8 @@ export class ProjectQueue {
     if (where === "computer") {
       return this.serial(async () => {
         this.refuseHowChangeWhileHeld();
+        const unserved = await this.unservedHow(how);
+        if (unserved) throw new MergeFailure("invalid-request", unserved);
         writeOverride(this.store.dir, how);
         this.settingsChanged();
         this.save();
@@ -6391,6 +6395,24 @@ export class ProjectQueue {
       });
     }
     return this.saveSettings({ land: how }) as Promise<{ state: "saved"; commit?: string } | { state: "waiting"; release?: string }>;
+  }
+
+  /**
+   * Why How it lands can't be saved as `how` here, or null: a request strategy whose host origin isn't on. Once in
+   * effect, every settings save would go as that request and be refused, the save back included, so it is refused
+   * here, where it's picked (§app.merge-queue/strategies).
+   */
+  private async unservedHow(how: LandHow): Promise<string | null> {
+    if (!opensRequest(how)) return null;
+    const want: HostKind = how === "github-pr" ? "github" : "gitlab";
+    const request = want === "github" ? "pull request" : "merge request";
+    const host = await this.hosting();
+    if (host?.repo.kind === want) return null;
+    if (host) {
+      const other = host.repo.kind === "github" ? "Pull request on GitHub" : "Merge request on GitLab";
+      return `How it lands wasn't saved: origin is on ${HOST_NAME[host.repo.kind]}, not ${HOST_NAME[want]}, so Sova can't open a ${request} there. Pick ${other} instead.`;
+    }
+    return `How it lands wasn't saved: origin isn't on ${HOST_NAME[want]}, so Sova can't open a ${request} there. Keep Merge locally or Push branch only, or point origin at ${HOST_NAME[want]} first.`;
   }
 
   /** The private names and secrets scan (scan-level.ts), saved on this computer (wins over the project file; no commit)

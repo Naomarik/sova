@@ -581,24 +581,113 @@ const RETURN_LOGIN: ActionBinding = {
  * The buttons whose effect is somewhere this world doesn't reach, each pressed as its screen presses it (src/lib/api.ts) and
  * waiting at each place for the reason given.
  */
-const OPENAI_STAND_IN = "OpenAI's sign-in (auth.openai.com) is stood in only by a fetch preloaded into a server of its own (server/openai-login.integration.fixture.ts)";
 const TAKE_BACK: ActionBinding = {
   press: (env) => env.request(`/api/claude/accounts/${LOGIN_A}/take-back`, { method: "POST" }),
   places: { mesh: { pending: "the login is asked back of the linked Sova it moved to (server/claude-handover.ts), another Sova this world doesn't run" } },
 };
+/**
+ * OpenAI's sign-in, stood in in-process: server/openai-login.integration.fixture.ts answers OpenAI's device-code, token and
+ * usage calls in place of globalThis.fetch once imported with FAKE_OPENAI_LOGIN set (pi's openai-codex login reads the
+ * global fetch at each call), and approves the device code once FAKE_OPENAI_APPROVE's file exists. Its code route opens no
+ * port. Every other request goes to the fetch it found.
+ */
+const OPENAI = "/api/settings/accounts/openai";
+const approveFile = (env: ProofEnv) => join(env.agentDir, "openai-approve");
+async function openAiStandIn(env: ProofEnv): Promise<void> {
+  process.env.FAKE_OPENAI_LOGIN = "code";
+  process.env.FAKE_OPENAI_APPROVE = approveFile(env);
+  await import("../../openai-login.integration.fixture");
+}
+/** Not signed in to OpenAI here (pi's auth.json without the openai-codex sign-in), and OpenAI not yet approving. */
+function signedOutOfOpenAi(env: ProofEnv): void {
+  rmSync(approveFile(env), { force: true });
+  const auth = join(env.agentDir, "auth.json");
+  if (!existsSync(auth)) return;
+  const held = JSON.parse(readFileSync(auth, "utf8")) as Record<string, unknown>;
+  delete held["openai-codex"];
+  writeFileSync(auth, JSON.stringify(held));
+}
+/** Does the model menu (GET /api/models) offer the ChatGPT models? */
+const chatGptOffered = async (env: ProofEnv): Promise<boolean> =>
+  ((await (await env.request("/api/models")).json()) as { provider: string }[]).some((m) => m.provider === "openai-codex");
 const OPENAI_SIGN_IN: ActionBinding = {
-  press: (env) => env.request("/api/settings/accounts/openai/login", { method: "POST" }),
-  places: {
-    "open-chats": { pending: `a chat on a ChatGPT model sending with the new sign-in: ${OPENAI_STAND_IN}` },
-    models: { pending: `the ChatGPT models joining the menu once signed in: ${OPENAI_STAND_IN}` },
+  prepare: openAiStandIn,
+  // As the tab presses it (src/lib/api.ts startOpenAiLogin), then OpenAI approves the code and the tab's poll
+  // (getOpenAiLogin) reads the flow's end.
+  press: async (env) => {
+    const res = await env.request(`${OPENAI}/login`, { method: "POST" });
+    if (!res.ok) return res;
+    writeFileSync(approveFile(env), "yes");
+    for (const until = Date.now() + 20_000; Date.now() < until; await new Promise((r) => setTimeout(r, 100))) {
+      const flow = (await (await env.request(`${OPENAI}/login`)).json()) as { state?: string; error?: string } | null;
+      if (flow?.state === "done") return res;
+      if (flow?.state === "failed") return new Response(JSON.stringify({ error: flow.error }), { status: 500 });
+    }
+    return new Response(JSON.stringify({ error: "the sign-in never finished" }), { status: 500 });
   },
+  places: {
+    "open-chats": { pending: "a chat on a ChatGPT model sending with the new sign-in from its next message (server/harness/pi/open.ts): a chat's turn to OpenAI's Codex endpoint, which the stand-in doesn't answer" },
+    models: {
+      seam: "POST /api/settings/accounts/openai/login → server/openai-login.ts (pi's openai-codex login stores the sign-in; afterChange) → the model menu: server/models.ts listModels, GET /api/models",
+      arrange: async (env) => signedOutOfOpenAi(env),
+      observe: (_h, env) => chatGptOffered(env),
+      before: false,
+      after: true,
+    },
+  },
+  refusals: [
+    {
+      what: "a second Sign In while one waits for its code",
+      send: async (env) => {
+        const first = await env.request(`${OPENAI}/login`, { method: "POST" });
+        if (!first.ok) throw new Error(`the first sign-in didn't start: ${first.status} ${await first.text()}`);
+        try {
+          return await env.request(`${OPENAI}/login`, { method: "POST" });
+        } finally {
+          await env.request(`${OPENAI}/login`, { method: "DELETE" });
+        }
+      },
+      error: "A sign-in is already in progress; finish or cancel it first",
+    },
+  ],
 };
 const OPENAI_SIGN_OUT: ActionBinding = {
-  press: (env) => env.request("/api/settings/accounts/openai", { method: "DELETE" }),
+  prepare: openAiStandIn,
+  press: (env) => env.request(OPENAI, { method: "DELETE" }),
   places: {
-    "open-chats": { pending: `a chat on a ChatGPT model stopping at its next message: ${OPENAI_STAND_IN}` },
+    "open-chats": { pending: "a chat on a ChatGPT model stopping at its next message (server/openai-login.ts): a chat's turn to OpenAI's Codex endpoint, which the stand-in doesn't answer" },
+    models: {
+      seam: "DELETE /api/settings/accounts/openai → server/openai-login.ts signOut (pi's openai-codex logout; afterChange) → the model menu: server/models.ts listModels, GET /api/models",
+      arrange: async (env) => {
+        signedOutOfOpenAi(env);
+        const { fakeAccessToken, FAKE_ACCOUNT_ID, FAKE_REFRESH } = await import("../../openai-login.integration.fixture");
+        const auth = join(env.agentDir, "auth.json");
+        const held = existsSync(auth) ? (JSON.parse(readFileSync(auth, "utf8")) as Record<string, unknown>) : {};
+        // As pi's openai-codex login leaves it (server/openai-login.integration.test.ts reads the same fields).
+        const signIn = { type: "oauth", access: fakeAccessToken(), refresh: FAKE_REFRESH, expires: Date.now() + 864_000_000, accountId: FAKE_ACCOUNT_ID };
+        writeFileSync(auth, JSON.stringify({ ...held, "openai-codex": signIn }));
+      },
+      observe: (_h, env) => chatGptOffered(env),
+      before: true,
+      after: false,
+    },
     mesh: { pending: "login sync carrying the sign-out as a logout to a device that gets sign-ins (mesh-peer.test.helper.ts loginExchange carries a sign-in, not yet a sign-out)" },
   },
+  refusals: [
+    {
+      what: "Sign Out while a sign-in waits for its code",
+      send: async (env) => {
+        const flow = await env.request(`${OPENAI}/login`, { method: "POST" });
+        if (!flow.ok) throw new Error(`the sign-in didn't start: ${flow.status} ${await flow.text()}`);
+        try {
+          return await env.request(OPENAI, { method: "DELETE" });
+        } finally {
+          await env.request(`${OPENAI}/login`, { method: "DELETE" });
+        }
+      },
+      error: "A sign-in is in progress; finish or cancel it first",
+    },
+  ],
   confirm: { pending: "its question is asked by the OpenAI tab's own step: the confirms batch" },
 };
 

@@ -146,7 +146,6 @@
     "accounts.remove-login × confirm",
     "accounts.take-back × mesh",
     "accounts.openai-sign-in × open-chats",
-    "accounts.openai-sign-in × models",
     "accounts.openai-sign-out × open-chats",
     "accounts.openai-sign-out × mesh",
     "accounts.openai-sign-out × confirm",

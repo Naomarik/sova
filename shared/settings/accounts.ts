@@ -244,6 +244,7 @@ export const ACCOUNTS = screen("accounts", {
     store: "auth",
     effects: [
       { context: "open-chats", when: "next-message", note: "chats on ChatGPT models stop until a sign-in", by: ["server/openai-login.ts"] },
+      { context: "models", when: "at-once", note: "the ChatGPT models leave the model menu", by: ["server/models.ts"] },
       { context: "mesh", when: "at-once", note: "signed out on the other devices that share sign-ins too", by: ["server/sync/logins.ts"] },
     ],
   }),

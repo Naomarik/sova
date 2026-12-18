@@ -176,7 +176,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
       "return c.json({ ...modeInfo(readMode()), defaultProfile });",
     ],
   },
-  "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
+  "server/attention-signals-wiring.ts": { why: "hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
   "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },
   "server/web-settings.ts": {
     why: "Settings → Experimental's GET and PUT: reads the team briefing's and the plan hand-off's own files for the screen",

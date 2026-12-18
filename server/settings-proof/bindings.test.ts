@@ -7,8 +7,9 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
+import { ACTION_PARTS } from "../../shared/settings/action-parts.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { confirmOf, followersOf, isPending, nonePlaces, ownModules, pendingPlaces, provenElsewhere, type Bound } from "./engine.test.helper";
+import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
@@ -72,4 +73,13 @@ test("a place proven in a test file of its own is proven there: the file runs pr
     return !readFileSync(file, "utf8").includes(`proveOnePlace(SETTINGS["${e.id}"], "${e.context}", "${e.by}",`);
   });
   assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace call");
+});
+
+test("a bound setting proves every button that sits as a part of it and does something, or waits for it as pending", () => {
+  // shared/settings/action-parts.test.helper.ts lists them from today's Settings ("<id>#<part>"); a wholly pending
+  // binding waits for them with the rest of it.
+  const bad = Object.entries(rows).flatMap(([id, b]) => {
+    return b && !isPending(b) && !isActionBinding(b) ? partsFailures(id, b, ACTION_PARTS) : [];
+  });
+  assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons that do something");
 });

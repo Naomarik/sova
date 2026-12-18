@@ -78,15 +78,29 @@ export interface SettingBinding<T = any> {
    * before turning off): proven through the screen's own step, or pending, counted as "<id> × confirm".
    */
   confirm?: ConfirmProof | Pending;
+  /**
+   * The buttons that sit as parts of this setting and do something (shared/settings/action-parts.test.helper.ts
+   * ACTION_PARTS, "<id>#<part>"), each by its part name: required for every one of this setting's, and only those.
+   * Each is proven by what this binding already proves, or waits as pending, counted as "<id>#<part>".
+   */
+  parts?: Readonly<Record<string, PartProof | Pending>>;
 }
+
+/**
+ * How a button on a setting's part is proven by its setting's binding:
+ * - `save`: the button sends the setting's own save: every save the proof makes sends `route` ("PUT /api/…", its path
+ *   without the query), checked as it runs, so every value proven went through the button's route.
+ * - `value`: the button saves one value the binding tries (Clear Override: the value meaning "inherited"), so the
+ *   places' outcome for `value` is the button's, proven with the rest.
+ */
+export type PartProof = { by: "save"; route: `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string}`; note: string } | { by: "value"; value: unknown; note: string };
 
 /** One context's proofs: one path, several (one per follower or start path), pending, or a mix. */
 export type PlaceEntry<T> = PlaceProof<T, any> | Pending | ProvenIn | readonly (PlaceProof<T, any> | Pending | ProvenIn)[];
 /**
  * One follower proven by a test file of its own (`in`), which calls proveOnePlace for exactly this setting, context and
- * module: a proof whose code mustn't sit in a helper every screen loads (it drives a pi-config extension on a stand-in
- * pi host, which the harness boundary allows in a test file only). settings-proof/bindings.test.ts checks the file holds
- * that call.
+ * module: a proof that must run in a tier of its own (real chats with pi-config's extensions and a stand-in provider on
+ * a loopback port: the integration tier). settings-proof/bindings.test.ts checks the file holds that call.
  */
 export interface ProvenIn {
   provenIn: string;
@@ -109,7 +123,9 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
   Object.entries(b.places).flatMap(([c, p]) => [
     ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
     ...pathsOf(p as PlaceEntry<unknown>).filter((q) => "opened" in q && "pending" in q.opened).map(() => `${id} × ${c} × opened`),
-  ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : []);
+  ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : [], partsOf(b).filter(([, p]) => isPendingEntry(p)).map(([part]) => `${id}#${part}`));
+/** A binding's setting parts (none for a button's binding), as [part, its proof]. */
+export const partsOf = (b: SettingBinding | ActionBinding): [string, PartProof | Pending][] => Object.entries(("parts" in b ? b.parts : undefined) ?? {});
 /** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
@@ -178,6 +194,20 @@ export interface Mutant {
   kind: MutantKind;
   /** For wrong-scope: another declaration in the same store, which takes the value instead. */
   sibling?: Setting<any>;
+}
+
+/**
+ * Whether a setting binding's parts are exactly the buttons on its setting's parts that do something (`actionParts`,
+ * "<id>#<part>"): one such button not listed, or one listed that isn't such a button. What each proves is checked as
+ * the proof runs (proveSetting).
+ */
+export function partsFailures(id: string, b: SettingBinding, actionParts: readonly string[]): string[] {
+  const want = actionParts.filter((p) => p.startsWith(`${id}#`)).map((p) => p.slice(id.length + 1));
+  const has = partsOf(b).map(([part]) => part);
+  return [
+    ...want.filter((w) => !has.includes(w)).map((w) => `${id}#${w}: a button of today's Settings that does something, and its binding doesn't prove it (parts)`),
+    ...has.filter((h) => !want.includes(h)).map((h) => `${id}#${h}: in its binding's parts, and no button of today's Settings that does something`),
+  ];
 }
 
 /** The values a declaration's kind and rule call for. */
@@ -298,6 +328,8 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
 
   const values = valuesOf(decl, binding);
   if (values.length < 2) return [`${id}: fewer than 2 values to try (give the binding its values)`];
+  for (const [part, p] of partsOf(binding))
+    if (!isPendingEntry(p) && p.by === "value" && !values.some((v) => isDeepStrictEqual(v, p.value))) fails.push(`${id}#${part}: proven by ${show(p.value)}, a value its binding never tries`);
   for (const c of ctxs)
     for (const p of pathsOf(binding.places[c])) {
     const outs = values.map((v) => p.expect(v));
@@ -344,7 +376,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
         handles.push({ c: f.context, p, h, keeps: later(f), ...(mutant?.kind === "cached-at-start" ? { cached } : {}) });
       }
     const before = snapshotFile(env.files, decl.store);
-    const res = await binding.save(v, env);
+    const sent: string[] = [];
+    const res = await binding.save(v, { ...env, request: (path, init) => (sent.push(`${(init?.method ?? "GET").toUpperCase()} ${path.split("?")[0]}`), env.request(path, init)) });
+    for (const [part, p] of partsOf(binding)) if (!isPendingEntry(p) && p.by === "save" && !sent.includes(p.route)) fails.push(`${id}#${part}: proven as its save, and saving ${show(v)} sent ${sent.length ? sent.join(", ") : "nothing"}, not ${p.route}`);
     if (!res.ok) {
       fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
       continue;

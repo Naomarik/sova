@@ -23,7 +23,7 @@ process.env.PATH = pathWithoutClaude();
 mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
 await import("../testing/in-process-chats");
 const { SETTINGS, setting } = await import("../../shared/settings");
-const { proveAction, proveSetting } = await import("./engine.test.helper");
+const { partsFailures, proveAction, proveSetting } = await import("./engine.test.helper");
 type Binding = import("./engine.test.helper").SettingBinding;
 type MutantKind = import("./engine.test.helper").MutantKind;
 const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
@@ -199,6 +199,23 @@ test("a setting that asks before a change is proven asking, nothing saved when d
   assert.ok(ignoresNo.some((f) => /declined: the save was sent/.test(f)), JSON.stringify(ignoresNo));
   assert.ok(ignoresNo.some((f) => /after a declined confirmation: expected/.test(f)), JSON.stringify(ignoresNo));
   assert.ok((await proveSetting(asking, b, env)).some((f) => /asks first .*nothing proves it does/.test(f)));
+});
+
+test("a button on a setting's part is proven by the save's route or a value the binding tries; missing, stray, a route the saves never send, or a value never tried, is red", async () => {
+  const d = S["organizations.photos"];
+  const b = B["organizations.photos"] as Binding;
+  const bound = (parts: Binding["parts"]): Binding => ({ ...b, parts });
+  // Which buttons a binding must list: exactly its setting's ("<id>#<part>"), a pending one waiting.
+  const parts = ["organizations.photos#save", "organizations.photos#reset", "organizations.messages-max#save"];
+  const save = { by: "save", route: "PUT /api/baton/settings", note: "" } as const;
+  assert.deepEqual(partsFailures(d.id, bound({ save, reset: { pending: "later" } }), parts), []);
+  assert.match(partsFailures(d.id, bound({ save }), parts).join("\n"), /photos#reset: .*doesn't prove it/);
+  assert.match(partsFailures(d.id, bound({ save, reset: { pending: "" }, extra: { pending: "" } }), parts).join("\n"), /photos#extra: .*no button/);
+  // What each proves, as the proof runs.
+  assert.deepEqual(await proveSetting(d, bound({ save, reset: { by: "value", value: d.default, note: "" } }), env), []);
+  const wrongRoute = await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const } }), env);
+  assert.match(wrongRoute.join("\n"), /photos#save: proven as its save, and saving .* sent GET \/api\/baton\/settings, PUT \/api\/baton\/settings, not PUT \/api\/elsewhere/);
+  assert.match((await proveSetting(d, bound({ reset: { by: "value", value: "never", note: "" } }), env)).join("\n"), /photos#reset: proven by "never", a value its binding never tries/);
 });
 
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {

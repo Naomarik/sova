@@ -47,7 +47,7 @@ const API_KEYS = {
       usage: { pending: "each provider's standing and usage in the usage view" },
       mesh: { pending: "login sync carries a save as a login and a removal as a logout" },
     },
-    parts: { save: { by: "value", value: { [PROVIDER]: "gsk-proof-key-one" }, note: "Save on a key's row saves the key pasted (PUT on the provider's path), a value tried" } },
+    parts: { save: { by: "value", value: { [PROVIDER]: "gsk-proof-key-one" }, route: `PUT ${KEYS}` as const, note: "Save on a key's row saves the key pasted (PUT on the provider's path), a value tried" } },
   },
 } satisfies Record<string, SettingBinding>;
 

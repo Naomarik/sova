@@ -279,7 +279,7 @@ export const MERGE_QUEUE_BINDINGS = {
         return { asked, sent };
       },
     },
-    parts: { "turn-off": { by: "value", value: false, note: "Turn Off Queue, the question's own press, saves off (POST …/switch, confirm: true), proven as the accepted confirmation, and off as every other value is" } },
+    parts: { "turn-off": { by: "value", value: false, get route() { return `POST ${mq("/switch")}` as Route; }, note: "Turn Off Queue, the question's own press, saves off (POST …/switch, confirm: true), proven as the accepted confirmation, and off as every other value is" } },
   },
   "merge-queue.squash": {
     save: saveProject("squash"),
@@ -343,7 +343,7 @@ export const MERGE_QUEUE_BINDINGS = {
     },
     parts: {
       save: { by: "save", get route() { return `PUT ${mq("/scan")}` as Route; }, note: "Save on This Computer: every value but Clear Override's goes through it" },
-      clear: { by: "value", value: null, note: "Clear Override (DELETE …/scan/override): the project's own choice again, proven as the value null" },
+      clear: { by: "value", value: null, get route() { return `DELETE ${mq("/scan/override")}` as Route; }, note: "Clear Override (DELETE …/scan/override): the project's own choice again, proven as the value null" },
     },
   },
   "merge-queue.push": {

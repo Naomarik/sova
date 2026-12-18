@@ -266,7 +266,7 @@ const DEVICE_SETTINGS: SettingBinding<Record<string, string>> = {
   },
   parts: {
     entry: { by: "save", route: "POST /api/voice/calibration/apply", note: "Use These Settings: every row proven was saved through it" },
-    revert: { by: "value", value: {}, note: "Revert to Previous after the device's first saved settings: back to the defaults" },
+    revert: { by: "value", value: {}, route: "POST /api/voice/calibration/revert", note: "Revert to Previous after the device's first saved settings: back to the defaults" },
   },
 };
 

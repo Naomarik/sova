@@ -92,10 +92,10 @@ export interface SettingBinding<T = any> {
  * - `save`: the button sends the setting's own save: every save the proof makes sends `route` ("PUT /api/…", its path
  *   without the query), checked as it runs, so every value proven went through the button's route; but for a value a
  *   `value` part of the binding saves (Clear Override's, through its own route).
- * - `value`: the button saves one value the binding tries (Clear Override: the value meaning "inherited"), so the
- *   places' outcome for `value` is the button's, proven with the rest.
+ * - `value`: the button saves one value the binding tries (Clear Override: the value meaning "inherited"), through its
+ *   own `route`, checked as that value is saved, so the places' outcome for `value` is the button's, proven with the rest.
  */
-export type PartProof = { by: "save"; route: Route; note: string } | { by: "value"; value: unknown; note: string };
+export type PartProof = { by: "save"; route: Route; note: string } | { by: "value"; value: unknown; route: Route; note: string };
 /** A route as a proof records it: its method and its path without the query. */
 export type Route = `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string}`;
 /**
@@ -412,6 +412,8 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     // A value another part saves (Clear Override's) goes through that button's own route, not the save's.
     const anotherButtons = partsOf(binding).some(([, p]) => !isPendingEntry(p) && p.by === "value" && isDeepStrictEqual(p.value, v));
     for (const [part, p] of partsOf(binding)) if (!isPendingEntry(p) && p.by === "save" && !anotherButtons && !sent.includes(p.route)) fails.push(`${id}#${part}: proven as its save, and saving ${show(v)} sent ${sent.length ? sent.join(", ") : "nothing"}, not ${p.route}`);
+    for (const [part, p] of partsOf(binding))
+      if (!isPendingEntry(p) && p.by === "value" && isDeepStrictEqual(p.value, v) && !sent.includes(p.route)) fails.push(`${id}#${part}: proven by saving ${show(v)}, and that save sent ${sent.length ? sent.join(", ") : "nothing"}, not its own ${p.route}`);
     if (!res.ok) {
       fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
       continue;

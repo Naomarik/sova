@@ -277,14 +277,16 @@ test("a button on a setting's part is proven by the save's route or a value the 
   assert.match(partsFailures(d.id, bound({ save }), parts).join("\n"), /photos#reset: .*doesn't prove it/);
   assert.match(partsFailures(d.id, bound({ save, reset: { pending: "" }, extra: { pending: "" } }), parts).join("\n"), /photos#extra: .*no button/);
   // What each proves, as the proof runs.
-  assert.deepEqual(await proveSetting(d, bound({ save, reset: { by: "value", value: d.default, note: "" } }), env), []);
+  assert.deepEqual(await proveSetting(d, bound({ save, reset: { by: "value", value: d.default, route: "PUT /api/baton/settings", note: "" } }), env), []);
   const wrongRoute = await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const } }), env);
   assert.match(wrongRoute.join("\n"), /photos#save: proven as its save, and saving .* sent GET \/api\/baton\/settings, PUT \/api\/baton\/settings, not PUT \/api\/elsewhere/);
-  assert.match((await proveSetting(d, bound({ reset: { by: "value", value: "never", note: "" } }), env)).join("\n"), /photos#reset: proven by "never", a value its binding never tries/);
+  assert.match((await proveSetting(d, bound({ reset: { by: "value", value: "never", route: "PUT /api/baton/settings", note: "" } }), env)).join("\n"), /photos#reset: proven by "never", a value its binding never tries/);
   // A value another part saves (Clear Override's, through its own route) isn't held to the save's route; every other value is.
-  const cleared = (await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const }, reset: { by: "value", value: d.default, note: "" } }), env)).join("\n");
+  const cleared = (await proveSetting(d, bound({ save: { ...save, route: "PUT /api/elsewhere" as const }, reset: { by: "value", value: d.default, route: "PUT /api/baton/settings", note: "" } }), env)).join("\n");
   assert.match(cleared, new RegExp(`photos#save: proven as its save, and saving ${JSON.stringify(!d.default)} sent`));
   assert.doesNotMatch(cleared, new RegExp(`saving ${JSON.stringify(d.default)} sent`));
+  // And that value must go through the button's own route.
+  assert.match((await proveSetting(d, bound({ save, reset: { by: "value", value: d.default, route: "DELETE /api/baton/settings", note: "" } }), env)).join("\n"), new RegExp(`photos#reset: proven by saving ${JSON.stringify(d.default)}, and that save sent .*not its own DELETE /api/baton/settings`));
 });
 
 test("a switch is tried on and off: a default that is neither (absent: it follows something else) is the missing step's, never saved", () => {

@@ -17,7 +17,7 @@ import {
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
 import { accountSetup, addLoginWords, followAccountSetup, readAccountSetup } from "../lib/account-setup";
-import { accountUsage, holderChip, keysOnlyNote, movingText, poolActions } from "../lib/claude-pool";
+import { accountUsage, holderChip, keysOnlyNote, movingText, poolActions, removeLoginQuestion } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
 import { closeSettings } from "../lib/settings-nav";
 import { movedLoginRow, takeBackError, takeBackLogin, takeBacksEnded, takingBack } from "../lib/take-back";
@@ -151,8 +151,8 @@ function LoginRow(props: {
   clearable: boolean;
   onClear: () => void;
   onRename: (label: string | null) => void;
-  /** What Remove's confirmation says goes away and what stays. */
-  removeText: string;
+  /** A pooled login (Remove's confirmation says it leaves the pool on every device), else one of this device's. */
+  pooled: boolean;
   onRemove: () => void;
   /** The projects and organizations that use it (§app.claude-logins/project-login). */
   usedBy?: string[];
@@ -267,8 +267,7 @@ function LoginRow(props: {
       <Show when={confirm()}>
         <div class="accounts-login-confirm" role="group" aria-label={`Remove ${called()}`}>
           <p class="field-hint">
-            {props.usedBy?.length ? `Used by ${props.usedBy.join(", ")}: they go back to No preference. ` : ""}
-            {props.removeText}
+            {removeLoginQuestion(props.name, props.pooled, props.usedBy)}
           </p>
           <span class="button-row">
             <button type="button" class="button button-sm button-ghost" onClick={() => setConfirm(false)}>
@@ -454,7 +453,7 @@ function PoolLogins(props: LoginActions & {
                         clearable={l.standing.state !== "ready"}
                         onClear={() => props.onClear(l.id)}
                         onRename={(label) => props.onRename(l.id, label)}
-                        removeText={`${name()} leaves the pool on every device: the device that has it stops its Claude processes on it and deletes its copy. Transcripts stay.`}
+                        pooled
                         onRemove={() => props.onRemove(l.id)}
                       />
                     );
@@ -510,7 +509,7 @@ function LocalLogins(props: LoginActions & { logins: ClaudeLoginRow[]; onOrder: 
                       clearable={l.standing.state !== "ready"}
                       onClear={() => props.onClear(l.id)}
                       onRename={(label) => props.onRename(l.id, label)}
-                      removeText={`Sova signs ${name()} out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.`}
+                      pooled={false}
                       onRemove={() => props.onRemove(l.id)}
                     />
                   );

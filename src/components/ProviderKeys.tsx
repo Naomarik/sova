@@ -16,8 +16,7 @@ import {
   maskKey,
   type ProviderKeyRow,
   type ProviderKeysInfo,
-  removeDetail,
-  removeQuestion,
+  removeConfirmText,
   sourceText,
   tabMark,
 } from "../lib/provider-keys";
@@ -404,7 +403,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       <Show when={confirm()}>
         <div class="accounts-login-confirm" role="group" aria-label={`Remove the ${r().name} key`}>
           <p class="field-hint">
-            {removeQuestion(r(), props.info.meshSharesLogins)} {removeDetail(r())}
+            {removeConfirmText(r(), props.info.meshSharesLogins)}
           </p>
           <span class="button-row">
             <button type="button" class="button button-sm button-ghost" onClick={() => setConfirm(false)}>

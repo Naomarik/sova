@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProviderKeyRow, ProviderKeysInfo } from "../../shared/protocol";
-import { chipOf, createReveal, initialAccountTab, lastCheckedText, maskKey, removeDetail, removeQuestion, REVEAL_MS, sourceText, tabMark } from "./provider-keys";
+import { chipOf, createReveal, initialAccountTab, lastCheckedText, maskKey, removeConfirmText, removeDetail, removeQuestion, REVEAL_MS, sourceText, tabMark } from "./provider-keys";
 
 const NOW = Date.UTC(2026, 10, 5, 12, 0, 0);
 const row = (over: Partial<ProviderKeyRow> = {}): ProviderKeyRow => ({
@@ -36,6 +36,8 @@ test("last checked: when, then what came of it", () => {
 test("Remove asks with the mesh named when it reaches it, and says what the model menu loses", () => {
   assert.equal(removeQuestion(row(), true), "Remove the DeepSeek key here and on your mesh computers?");
   assert.equal(removeQuestion(row(), false), "Remove the DeepSeek key from this computer?");
+  // The row shows the two as one paragraph, the question first.
+  assert.equal(removeConfirmText(row(), false), "Remove the DeepSeek key from this computer? DeepSeek's models leave the model menu until a key is saved again.");
   assert.equal(removeDetail(row()), "DeepSeek's models leave the model menu until a key is saved again.");
   assert.equal(removeDetail(row({ envSet: true })), "DEEPSEEK_API_KEY still serves DeepSeek, so its models stay in the model menu.");
   const fw = row({ provider: "fireworks", name: "Fireworks", tab: "fireworks", envName: "FIREWORKS_API_KEY" });

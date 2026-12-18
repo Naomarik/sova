@@ -91,7 +91,23 @@ const REMOVE_KEY: ActionBinding = {
     },
   },
   refusals: [{ what: "removing the key of a provider that takes none", send: (env) => env.request("/api/settings/accounts/keys/no-such-provider", { method: "DELETE" }), error: "That provider takes no API key here." }],
-  confirm: { pending: "its question (\"Remove the <provider> key from this computer?\") is asked by src/components/ProviderKeys.tsx" },
+  // The screen's step: Remove on the key's row shows src/lib/provider-keys.ts's question, for the row and the mesh's
+  // sharing as GET /api/settings/accounts/keys reads them, above Cancel and Remove Key; only Remove Key sends the press.
+  confirm: {
+    seam: "src/lib/provider-keys.ts removeConfirmText (src/components/ProviderKeys.tsx shows it) → DELETE /api/settings/accounts/keys/:provider on Remove Key",
+    step: async (answer, env) => {
+      const { removeConfirmText } = await import("../../../src/lib/provider-keys");
+      const info = (await (await env.request("/api/settings/accounts/keys")).json()) as { rows: { provider: string; name: string; envSet: boolean; envName?: string }[]; meshSharesLogins: boolean };
+      const row = info.rows.find((r) => r.provider === PROVIDER);
+      if (!row) throw new Error(`no ${PROVIDER} row`);
+      const built = removeConfirmText(row, info.meshSharesLogins);
+      if (answer) {
+        const res = await env.request(KEYS, { method: "DELETE" });
+        if (!res.ok) throw new Error(`Remove Key: ${res.status} ${await res.text()}`);
+      }
+      return { asked: built, sent: answer, built };
+    },
+  },
 };
 
 /**
@@ -152,7 +168,7 @@ const TEST_KEY: ActionBinding = {
       before: "Not checked yet",
       after: "Key refused",
     },
-    models: { pending: "Ollama Cloud's Test is Settings → Models' model list check (server/harness/pi/model-sync.ts), proven with that button (models.check-ollama); such checks are off in this world (modelFetchEnabled), where Test checks the key alone" },
+    models: { pending: "Ollama Cloud's Test is Settings → Models' model list round (server/harness/pi/model-sync.ts), to be proven with that button (models.check-ollama) on one set of stand-ins: the round's check is a process singleton whose switch (modelFetchEnabled) also turns on the Claude table and pi's own catalog fetches, which the unit tier refuses, and this world's model runtime reads models.json, with no Ollama Cloud in it, once" },
     decisions: {
       seam: "POST /api/settings/accounts/keys/:provider/test → provider-keys.json rewritten → server/decide-availability.ts watchDecisionProviders tells of a change (server/index.ts: breakers reset, what waited on a provider runs again)",
       arrange: async (env) => {
@@ -472,7 +488,28 @@ const REMOVE_LOGIN: ActionBinding = {
     { what: "removing a login no device has", send: (env) => env.request("/api/claude/accounts/l-00000fff", { method: "DELETE" }), error: "No such login" },
     { what: "removing this computer's own login", send: (env) => env.request("/api/claude/accounts/default", { method: "DELETE" }), error: "The default login cannot be removed" },
   ],
-  confirm: { pending: "its question is asked by the row's own step: the confirms batch" },
+  // The screen's step: Remove on the login's row shows src/lib/claude-pool.ts's question, for the login as Settings →
+  // Accounts lists it (this device's, or the pool's, with who uses it: GET /api/claude/accounts) and named as the row
+  // names it, above Cancel and Remove Login; only Remove Login sends the press.
+  confirm: {
+    seam: "src/lib/claude-pool.ts removeLoginQuestion (src/components/AccountsSettings.tsx LoginRow shows it) → DELETE /api/claude/accounts/:id on Remove Login",
+    step: async (answer, env) => {
+      const [{ removeLoginQuestion }, { loginName }] = await Promise.all([import("../../../src/lib/claude-pool"), import("../../../src/lib/claude-login-groups")]);
+      type Row = { id: string; label?: string; addedAt?: number };
+      const info = (await (await env.request("/api/claude/accounts")).json()) as { logins: Row[]; pool?: { logins: Row[] }; usedBy?: Record<string, string[]> };
+      const local = info.logins.find((l) => l.id === removing);
+      const list = local ? info.logins : (info.pool?.logins ?? []);
+      const row = list.find((l) => l.id === removing);
+      if (!row) throw new Error(`${removing} isn't listed`);
+      const facts = (l: Row) => ({ id: l.id, ...(l.label ? { label: l.label } : {}), ...(l.addedAt !== undefined ? { addedAt: l.addedAt } : {}) });
+      const built = removeLoginQuestion(loginName(facts(row), list.map(facts)), !local, info.usedBy?.[row.id]);
+      if (answer) {
+        const res = await env.request(`/api/claude/accounts/${removing}`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`Remove Login: ${res.status} ${await res.text()}`);
+      }
+      return { asked: built, sent: answer, built };
+    },
+  },
 };
 
 /**
@@ -720,7 +757,20 @@ const OPENAI_SIGN_OUT: ActionBinding = {
       error: "A sign-in is in progress; finish or cancel it first",
     },
   ],
-  confirm: { pending: "its question is asked by the OpenAI tab's own step: the confirms batch" },
+  // The screen's step: Sign Out shows src/lib/openai-login.ts's question, for the account as the tab reads it (GET
+  // /api/settings/accounts/openai), above Cancel and Sign Out of OpenAI; only Sign Out of OpenAI sends the press.
+  confirm: {
+    seam: "src/lib/openai-login.ts signOutText (src/components/OpenAiAccount.tsx shows it) → DELETE /api/settings/accounts/openai on Sign Out of OpenAI",
+    step: async (answer, env) => {
+      const { signOutText } = await import("../../../src/lib/openai-login");
+      const built = signOutText((await (await env.request(OPENAI)).json()) as Parameters<typeof signOutText>[0]);
+      if (answer) {
+        const res = await env.request(OPENAI, { method: "DELETE" });
+        if (!res.ok) throw new Error(`Sign Out of OpenAI: ${res.status} ${await res.text()}`);
+      }
+      return { asked: built, sent: answer, built };
+    },
+  },
 };
 
 /**

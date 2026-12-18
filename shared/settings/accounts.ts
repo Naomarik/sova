@@ -185,7 +185,8 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.remove-login",
     label: "Remove Login",
     words: ["Remove", "signs out", "leaves the pool"],
-    confirm: "Sova signs <login> out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login.",
+    confirm: "Sova signs <login> out of Claude Code and deletes its directory. Its sessions' transcripts stay; work on it moves to the next login. (A pooled login leaves the pool on every device instead; whoever uses it goes back to No preference.)",
+    confirmBy: { module: "src/lib/claude-pool.ts", name: "removeLoginQuestion" },
     store: "claude-accounts",
     effects: [
       { context: "accounts", when: "at-once", note: "the login is signed out and gone; projects and organizations that used it go back to No preference", by: ["server/claude-accounts.ts"] },
@@ -209,7 +210,8 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.remove-key",
     label: "Remove Key",
     words: ["Remove", "API key"],
-    confirm: "Remove the <provider> key from this computer?",
+    confirm: "Remove the <provider> key from this computer? (Here and on your mesh computers, when the mesh shares logins.) Then whether its models leave the model menu.",
+    confirmBy: { module: "src/lib/provider-keys.ts", name: "removeConfirmText" },
     store: "auth",
     effects: [
       { context: "models", when: "at-once", note: "the provider's models leave the model menu, unless its environment variable still serves it", by: ["server/provider-keys.ts"] },
@@ -240,7 +242,8 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.openai-sign-out",
     label: "Sign Out of OpenAI",
     words: ["Sign Out", "ChatGPT"],
-    confirm: "Sova signs <email | OpenAI> out on this device.",
+    confirm: "Sova signs <email | OpenAI> out on this device (or here and on the other devices that share sign-ins). Chats on ChatGPT models stop until a sign-in; the Codex app's sign-in and other providers' stay.",
+    confirmBy: { module: "src/lib/openai-login.ts", name: "signOutText" },
     store: "auth",
     effects: [
       { context: "open-chats", when: "next-message", note: "chats on ChatGPT models stop until a sign-in", by: ["server/openai-login.ts"] },

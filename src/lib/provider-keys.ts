@@ -72,6 +72,11 @@ export function removeQuestion(row: Pick<ProviderKeyRow, "name">, meshSharesLogi
   return meshSharesLogins ? `Remove the ${row.name} key here and on your mesh computers?` : `Remove the ${row.name} key from this computer?`;
 }
 
+/** Remove Key's confirmation, as the row shows it above Cancel and Remove Key: the question, then what else Remove does. */
+export function removeConfirmText(row: Pick<ProviderKeyRow, "provider" | "name" | "envSet" | "envName">, meshSharesLogins: boolean): string {
+  return `${removeQuestion(row, meshSharesLogins)} ${removeDetail(row)}`;
+}
+
 /** What else Remove does: the models leave the menu, unless the environment's key still serves the provider.
     Fireworks' leave either way: the environment's is another key, and its own models are checked first. */
 export function removeDetail(row: Pick<ProviderKeyRow, "provider" | "name" | "envSet" | "envName">): string {

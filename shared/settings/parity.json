@@ -2371,412 +2371,412 @@
     "PRF-001": {
       "kind": "fact",
       "text": "Heading \"Profiles\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:364",
-      "to": null
+      "to": "frame:profiles#heading"
     },
     "PRF-002": {
       "kind": "state",
       "text": "One form for all of your profiles, footer name \"Profiles\"; a save may write several files, and a failure after some landed reads \"Some profiles were saved, then this failed: <reason>\" — saves: footer; kept: computer, two files named at the screen's foot (session-profiles.json and ~a/subagent-profiles.json; the library half syncs to linked computers when sync is on), the default in ~a/subagent-profiles-default.json; a chat on a profile follows a change from its next turn, a new default from the next new chat; src/lib/profiles-draft.ts:103, :130, shared/sova-settings-reference.ts:79-80",
-      "to": null
+      "to": "frame:profiles#form"
     },
     "PRF-003": {
       "kind": "warning",
       "text": "\"Couldn't load profiles.\" + reason + \"Your profiles are unchanged.\", \"Try Again\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:367",
-      "to": null
+      "to": "frame:profiles#load-error"
     },
     "PRF-004": {
       "kind": "state",
       "text": "\"Checking which models each backend offers…\" while the lists load — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:370",
-      "to": null
+      "to": "frame:profiles#loading"
     },
     "PRF-005": {
       "kind": "warning",
       "text": "\"Couldn't check which models are offered.\" \"Your saved choices stay, marked not verified.\", \"Check Again\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:375",
-      "to": null
+      "to": "profiles.helpers#models-unchecked"
     },
     "PRF-006": {
       "kind": "warning",
       "text": "\"Couldn't save profiles.\" + reason — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:378",
-      "to": null
+      "to": "frame:profiles#save-error"
     },
     "PRF-007": {
       "kind": "warning",
       "text": "\"Saved, with notes.\" + the notes — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:379",
-      "to": null
+      "to": "frame:profiles#save-notes"
     },
     "PRF-008": {
       "kind": "fact",
       "text": "Foot: \"Stored in <file> and <file>.\" and the link \"File Format\" (opens the profiles document on GitHub in a new tab) — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:518, :46",
-      "to": null
+      "to": "frame:profiles#stored-in"
     },
     "PRF-009": {
       "kind": "state",
       "text": "Layout: the list beside the editor, under it on a narrow panel — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:51-55, :384",
-      "to": null
+      "to": "profiles.list#layout"
     },
     "PRF-010": {
       "kind": "state",
       "text": "Which profile is open: the one picked or asked for, else the one this chat runs on, else the default, else the first — saves: n/a; kept: not kept; src/components/ProfilesSettings.tsx:119-123",
-      "to": null
+      "to": "profiles.list#open-profile"
     },
     "PRF-011": {
       "kind": "warning",
       "text": "Another computer's copy changed the library in the last day: info banner titled \"Replaced by <computer>'s copy at <time>.\" or \"<computer>'s copy added <names> at <time>.\", body \"<Added …; changed …; removed …>. Your previous library is kept on this device.\" — saves: n/a; kept: n/a; src/lib/subagent-replaced.ts:12-22, src/components/ProfilesSettings.tsx:387",
-      "to": null
+      "to": "profiles.restore-library#notice"
     },
     "PRF-012": {
       "kind": "button",
       "text": "\"Restore Previous Library\" (\"Restoring…\") on that banner: puts the kept library back at once; disabled while Profiles has unsaved edits, with the tooltip \"Save or discard your Profiles changes first\" — saves: action; kept: computer; src/components/ProfilesSettings.tsx:272-288, :396",
-      "to": null
+      "to": "profiles.restore-library"
     },
     "PRF-013": {
       "kind": "warning",
       "text": "\"Couldn't restore your previous library.\" + reason + \"Your library is unchanged.\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:386",
-      "to": null
+      "to": "profiles.restore-library#error"
     },
     "PRF-014": {
       "kind": "button",
       "text": "\"New Profile\": adds a profile named \"New profile\" (then \"New profile 2\", …) starting from the models of the profile open in the editor, opens it at Models and puts the cursor in its name; disabled while saving or while your profiles can't be read — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:202-220, :411, src/lib/profiles-settings.ts:355",
-      "to": null
+      "to": "profiles.yours#new"
     },
     "PRF-015": {
       "kind": "fact",
       "text": "A line saying why the default isn't the one chosen (it names no profile here, or its file can't be read), when the server sends one — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:417",
-      "to": null
+      "to": "profiles.default#note"
     },
     "PRF-016": {
       "kind": "fact",
       "text": "Group \"Yours\": one row per profile of yours; \"None yet.\" when empty — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:418-425",
-      "to": null
+      "to": "profiles.list#yours"
     },
     "PRF-017": {
       "kind": "warning",
       "text": "\"Your profiles couldn't be read.\" + reason, in place of the Yours list — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:419",
-      "to": null
+      "to": "profiles.yours#unreadable"
     },
     "PRF-018": {
       "kind": "fact",
       "text": "Group \"This project (<name>)\" or \"This project\": the project's profile files; empty lines \"None yet. A profile here is a file in <folder>.\", \"Open a session to see its project's profiles.\", or the server's message, else \"This session's folder has no project profiles.\" — saves: n/a; kept: project file; src/components/ProfilesSettings.tsx:353-360, :426",
-      "to": null
+      "to": "profiles.list#project"
     },
     "PRF-019": {
       "kind": "fact",
       "text": "Group \"Built in\": Sova's own profiles, shown only when there are any; a built-in you edited is listed in its place as yours — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:427, :95-98",
-      "to": null
+      "to": "profiles.list#built-in"
     },
     "PRF-020": {
       "kind": "button",
       "text": "A list row: opens that profile in the editor; shows its name, chips and a one-line footprint — saves: n/a; kept: not kept; src/components/ProfilesSettings.tsx:295-327",
-      "to": null
+      "to": "profiles.list#row"
     },
     "PRF-021": {
       "kind": "fact",
       "text": "Row chips: \"Yours\" (your version of a built-in), \"Default\", \"This chat\", \"Needs approval\", \"Hidden\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:309-323",
-      "to": null
+      "to": "profiles.list#chips"
     },
     "PRF-022": {
       "kind": "warning",
       "text": "A profile file that can't be read: its file name with the chip \"Can't be read\", its path and the error — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:329-339",
-      "to": null
+      "to": "profiles.list#unreadable-file"
     },
     "PRF-023": {
       "kind": "control",
       "text": "Text box \"Profile name\" (label hidden): 1 to 48 characters, trimmed (an older longer name, up to 60, stays until renamed); editable only for a profile of yours; problems \"Profile name must be one line, with no spaces at either end.\", \"Profile name can't be \"Off\".\", \"Another profile has this name.\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:597, shared/profile-limits.ts, src/lib/profiles-settings.ts:448",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-024": {
       "kind": "button",
       "text": "\"Make Default\" (a chip \"Default\" in its place on the default): makes this the profile new chats start on — saves: footer; kept: ~a/subagent-profiles-default.json; src/components/ProfilesSettings.tsx:578-589",
-      "to": null
+      "to": "profiles.default#choose"
     },
     "PRF-025": {
       "kind": "fact",
       "text": "Chip \"This chat\" and the line \"This chat's helpers run on this profile.\" when Settings was opened from a chat on it — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:609-615",
-      "to": null
+      "to": "profiles.this-chat"
     },
     "PRF-026": {
       "kind": "fact",
       "text": "On a built-in: \"Built in for your <Claude | OpenAI | Ollama Cloud> account. Your changes make it yours.\" or \"Built in. Your changes make it yours.\" — saves: n/a; kept: n/a; src/lib/profiles-settings.ts:220-226",
-      "to": null
+      "to": "profiles.list#built-in-note"
     },
     "PRF-027": {
       "kind": "state",
       "text": "A built-in edits in place: its first change makes a copy of yours in its place, with no remount of the editor (focus and open rows stay) — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:165-176, :124-130",
-      "to": null
+      "to": "profiles.yours#edit-built-in"
     },
     "PRF-028": {
       "kind": "fact",
       "text": "On your version of a built-in: \"Your version of the built-in <name>. It no longer changes with Sova updates. Reset to Defaults brings back what Sova ships now, models and modes included.\" — saves: n/a; kept: n/a; src/lib/profiles-settings.ts:230",
-      "to": null
+      "to": "profiles.yours#your-version"
     },
     "PRF-029": {
       "kind": "warning",
       "text": "On a project's profile: \"This profile is a file in the project, so an agent or you change it there.\" and, when it needs approval, \"It asks to <read other sessions, message other sessions, see all Sova sessions and be started by the Overseer>.\"; everything in the editor is read-only — saves: n/a; kept: project file; src/components/ProfilesSettings.tsx:622-635, shared/profiles.ts:585",
-      "to": null
+      "to": "profiles.approve#banner"
     },
     "PRF-030": {
       "kind": "button",
       "text": "\"Approve Profile\" on that banner (only while it needs approval and a project folder is known): approves it at once; a failure shows a toast \"Couldn't approve <name>. <reason>\" — saves: at once; kept: computer; src/components/ProfilesSettings.tsx:628, :506",
-      "to": null
+      "to": "profiles.approve"
     },
     "PRF-031": {
       "kind": "button",
       "text": "\"Duplicate\" (yours only): adds \"<name> copy\" and opens it — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:639, src/lib/profiles-settings.ts:388",
-      "to": null
+      "to": "profiles.yours#duplicate"
     },
     "PRF-032": {
       "kind": "button",
       "text": "\"Hide From Picker\" / \"Show In Picker\" (any saved profile): saved at once; a failure shows a toast \"Couldn't change <name>. <reason>\" — saves: at once; kept: computer; src/components/ProfilesSettings.tsx:643, :505",
-      "to": null
+      "to": "profiles.hide"
     },
     "PRF-033": {
       "kind": "button",
       "text": "\"Reset to Defaults\" (your version of a built-in only): drops your version, and the built-in is back in its place, open in the editor — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:240-248, :648",
-      "to": null
+      "to": "profiles.yours#reset"
     },
     "PRF-034": {
       "kind": "button",
       "text": "\"Delete\" (yours, not a built-in's version; destructive, no confirm): removes it from the unsaved form; disabled on the default with the tooltip \"Make another profile the default first.\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:653, src/lib/profiles-settings.ts:397",
-      "to": null
+      "to": "profiles.yours#delete"
     },
     "PRF-035": {
       "kind": "warning",
       "text": "An error banner for an action that was refused (its sentence as the title) — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:636",
-      "to": null
+      "to": "profiles.list#action-refused"
     },
     "PRF-036": {
       "kind": "control",
       "text": "Two parts as tabs: \"Models\" and \"When a Chat Starts\" — saves: n/a; kept: not kept; src/components/ProfilesSettings.tsx:666",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-037": {
       "kind": "keyboard",
       "text": "Left or Right arrow on a part's tab moves to the other part and focuses it — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:678",
-      "to": null
+      "to": "profiles.yours#part-keys"
     },
     "PRF-038": {
       "kind": "fact",
       "text": "\"A chat can switch to these any time.\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:695",
-      "to": null
+      "to": "profiles.helpers#intro"
     },
     "PRF-039": {
       "kind": "fact",
       "text": "\"Also used by <name>\" / \"… <a> and <b>\" / \"… <a> and <n> others\" + \". An edit here changes it for each.\" when other profiles share these helpers — saves: n/a; kept: n/a; src/lib/profiles-settings.ts:94-99, src/components/ProfilesSettings.tsx:696",
-      "to": null
+      "to": "profiles.helpers#shared"
     },
     "PRF-040": {
       "kind": "button",
       "text": "\"Jump to\" row: \"Delegate\", \"Teams\", \"Review\", \"Alignment\"; each scrolls its heading to the top of the panel and focuses it; shown only when the profile has helpers — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:126-133, :526",
-      "to": null
+      "to": "profiles.helpers#jump-to"
     },
     "PRF-041": {
       "kind": "control",
       "text": "Select \"Set All To\" with \"Pick a model\": Claude Code's models by name first, then pi's by id, leaving out models turned off for subagents; a pick sets every role's model at once and the select goes back to \"Pick a model\"; not offered on a project's profile; disabled until the model lists are in — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:381-389, :539-558, src/components/ProfilesSettings.tsx:483",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-042": {
       "kind": "fact",
       "text": "\"Showing the last known Claude models: Sova couldn't read Claude Code's model table.\" — saves: n/a; kept: n/a; src/lib/claude-catalog.ts:17, src/components/SubagentProfilesSettings.tsx:560",
-      "to": null
+      "to": "profiles.helpers#claude-catalog"
     },
     "PRF-043": {
       "kind": "control",
       "text": "Row \"This chat\": select \"This chat model\" with first option \"Keeps the chat's own model\", then every model (a Claude model as \"<name> · Claude Code\"); a saved model no longer listed stays shown — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:315-352",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-044": {
       "kind": "control",
       "text": "Row \"This chat\": select \"This chat effort\" with \"Its default\" and the levels the model takes; disabled until a model is chosen; \"Choose\" when a model change left the effort unset, and then Save waits with \"<name>'s This chat rows each need a model and an effort.\" — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:353-377, src/lib/profiles-settings.ts:468",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-045": {
       "kind": "empty",
       "text": "A profile with no helpers of its own: \"No helpers of its own: a chat on it takes them from this computer's default.\" (or the server's reason for a missing link), with \"Choose Helpers\" (yours only: gives it helper rows of its own from the template) and \"Open <default's name>\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:575, src/components/SubagentProfilesSettings.tsx:566-587",
-      "to": null
+      "to": "profiles.helpers#no-helpers"
     },
     "PRF-046": {
       "kind": "fact",
       "text": "Group \"Delegate\": \"Without a fallback, the agent asks you which model to use when a route's primary can't run.\" — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:592-595",
-      "to": null
+      "to": "profiles.helpers#delegate"
     },
     "PRF-047": {
       "kind": "control",
       "text": "Delegate rows \"Planning\", \"Investigation\", \"Routine\", \"Complex\": each a label that expands the row, a model select and an effort select; \"Not set\" when it has none — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:22-27, :391-407",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-048": {
       "kind": "fact",
       "text": "Group \"Teams\" with rows \"Coordinator\" and \"Monitor\", then \"Members run on the Delegate model for their kind of work.\" — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:598-603",
-      "to": null
+      "to": "profiles.helpers#teams"
     },
     "PRF-049": {
       "kind": "empty",
       "text": "A team role with no model of its own: \"Uses the chat's own model\", with \"Choose Models\" in the open row (gives both roles models from the team defaults; disabled when none are known) — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:430-441",
-      "to": null
+      "to": "profiles.helpers#team-no-model"
     },
     "PRF-050": {
       "kind": "control",
       "text": "Monitor, open: number boxes \"Wrap-up context %\" (1 to 100; \"Start wrap-up when a member's context is this full.\") and \"Check every (minutes)\" (1 to 1,440; \"How often the monitor checks in.\") — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:447-452, shared/subagent-limits.ts:13-28",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-051": {
       "kind": "control",
       "text": "Monitor, open: switch \"Pause the team near a usage limit\"; when on, number boxes \"Pause usage %\" (1 to 100; \"Pause the team when a provider is this close to its limit.\") and \"Resume margin (minutes)\" (0 to 1,440; \"Wait this long after the limit resets before resuming.\") — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:453-466",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-052": {
       "kind": "control",
       "text": "Coordinator, open: under \"Handover\", number box \"Retire timeout (minutes)\" (1 to 1,440; \"How long a replaced member has to hand over.\") — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:469-474",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-053": {
       "kind": "control",
       "text": "Each team role, open: fold \"Instructions\" with the summary \"<role name | No role name> · <extra instructions set | no extra instructions>\"; inside, text box \"Role name\" (1 to 64 characters; blank says \"Name the role.\") and text box \"<Coordinator | Monitor> instructions\" (up to 4,000 characters; \"Added to the <role>'s standing instructions in every new team.\"); the fold opens itself when the role name goes blank — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:413-417, :475-509, shared/subagent-limits.ts:9-10",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-054": {
       "kind": "button",
       "text": "Each team role, open: \"Use Default Model\": the role goes back to using the chat's own model — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:510-515",
-      "to": null
+      "to": "profiles.helpers#use-default-model"
     },
     "PRF-055": {
       "kind": "fact",
       "text": "Group \"Review\" — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:605",
-      "to": null
+      "to": "profiles.helpers#review"
     },
     "PRF-056": {
       "kind": "control",
       "text": "Row \"Spec writer\": \"Off · the session writes it\" when off; open: switch \"Use a spec writer while spec is on\"; off says \"The session writes the spec itself.\"; on says \"Without a fallback, the session writes the spec itself when the writer can't run.\" and shows its worker rows — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:608-635",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-057": {
       "kind": "control",
       "text": "Row \"Reviewer\", shown only while Alignment's Adversarial review is saved on: \"Off · no review\" when off; open: switch \"Review alignments with a reviewer\"; off says \"No review.\"; on says \"Without a fallback, the review is recorded incomplete when the reviewer can't run.\" and shows its worker rows — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:636-666",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-058": {
       "kind": "control",
       "text": "Group \"Alignment\": selects \"Eagerness\" (Use host default, Eager, Careful), \"Writing style\" (Use host default, Project manager, Simplified, Technical) and \"Visuals\" (Use host default, On, Off); \"Use host default\" stores nothing — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:670-714",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-059": {
       "kind": "fact",
       "text": "\"An eagerness or style change reaches this profile's open chats at their next message; Visuals, sessions started after saving.\" — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:715",
-      "to": null
+      "to": "profiles.helpers#alignment-note"
     },
     "PRF-060": {
       "kind": "state",
       "text": "A row that comes to hold something Save waits for opens itself once; the user can fold it again — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:102-124",
-      "to": null
+      "to": "profiles.helpers#row-opens"
     },
     "PRF-061": {
       "kind": "state",
       "text": "Opened with \"Configure Spec\" from a chat's mode menu: the Spec writer's row is open and scrolled into view — saves: n/a; kept: n/a; src/components/SubagentProfilesSettings.tsx:134-144",
-      "to": null
+      "to": "profiles.helpers#configure-spec"
     },
     "PRF-062": {
       "kind": "control",
       "text": "Select \"Backend\": the backends this computer has; changing it keeps or clears the model as the new backend allows — saves: footer; kept: the screen's own file; src/components/WorkerSlotRow.tsx:43",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-063": {
       "kind": "control",
       "text": "Select \"Model\": every model the backend offers (a Claude model by name with its id in the tooltip, others by id); \"Choose a model\" when none is picked, \"Checking…\" while the lists load; a model turned off for subagents is marked \" — off for subagents\" and can still be chosen; a saved pick not in the list stays shown as \"<name> — not verified\" or \"<name> — not offered\" — saves: footer; kept: the screen's own file; src/components/WorkerSlotRow.tsx:52-75, src/lib/delegate-form.ts:127-146",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-064": {
       "kind": "control",
       "text": "Select \"Effort\": the efforts the model takes; \"Choose\" when none; disabled until a model is chosen; a model change clears an effort the new model doesn't take — saves: footer; kept: the screen's own file; src/components/WorkerSlotRow.tsx:76-96, src/lib/delegate-form.ts:60",
-      "to": null
+      "to": "profiles.helpers"
     },
     "PRF-065": {
       "kind": "fact",
       "text": "Row labels: \"Primary\" only while a fallback is set; \"Fallback\" on the second row; in Profiles' compact rows the Backend, Model and Effort names are for screen readers only — saves: n/a; kept: n/a; src/components/WorkerSlotRow.tsx:36-41",
-      "to": null
+      "to": "profiles.helpers#row-labels"
     },
     "PRF-066": {
       "kind": "button",
       "text": "In Profiles: \"Add Fallback\" / \"Remove Fallback\", one button whose label flips so focus stays on it — saves: footer; kept: as above; src/components/SubagentProfilesSettings.tsx:189-201",
-      "to": null
+      "to": "profiles.helpers#fallback"
     },
     "PRF-067": {
       "kind": "warning",
       "text": "Under a row, one of: \"Choose a model.\", \"Choose an effort.\", \"Same as the primary. Choose another worker, or no fallback.\", \"Not verified: <backend> couldn't list its models.\", \"Not verified: <provider> models exist only in sessions started with that provider on.\", \"Not verified: <model> is not in Sova's Claude catalog. It will still be used.\", \"<backend> doesn't offer <model>.\", \"<model> doesn't take <effort> effort.\", \"<why it is off>. <Owner> uses the fallback, or <what happens otherwise>.\" (owner and ending differ by screen; a row with no fallback says only why it is off) — saves: n/a; kept: n/a; src/lib/delegate-form.ts:164-194",
-      "to": null
+      "to": "profiles.helpers#row-problems"
     },
     "PRF-068": {
       "kind": "fact",
       "text": "\"Mode and add-ons are where a chat begins; you can still change them in its mode menu. Tools and powers lock at the first message.\" — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:721",
-      "to": null
+      "to": "profiles.yours#starts-intro"
     },
     "PRF-069": {
       "kind": "control",
       "text": "Select \"Mode\": \"This computer's default\", \"Normal\", \"Delegate\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:778",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-070": {
       "kind": "control",
       "text": "Group \"Add-ons\": checkboxes \"Align\", \"Spec\", \"Visuals\"; while none was ever set: \"Not set: a chat starts with this computer's default add-ons.\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:796-806, :47",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-071": {
       "kind": "button",
       "text": "\"Use Default Add-Ons\": back to not set — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:807",
-      "to": null
+      "to": "profiles.yours#default-add-ons"
     },
     "PRF-072": {
       "kind": "control",
       "text": "Group \"Tools\": switches \"Shell\", \"Edit files\", \"Workers & teams\", \"Web\", \"Worktrees\", \"Timers\", \"MCP Servers\", all on by default; turning off any but MCP Servers also turns off Workers & teams, whose switch is then disabled with \"Workers would get every tool back, so removing anything removes them too.\" (also shown as a line) — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:742-751, :814-833, shared/profiles.ts:12, :55-62",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-073": {
       "kind": "control",
       "text": "Group \"Session powers\": switches \"Read other sessions\", \"Message other sessions\", \"See all Sova sessions\", all off by default; turning on Message or See all turns Read on; turning Read off turns the other two off — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:752-768, :834-838",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-074": {
       "kind": "control",
       "text": "While any power is on, number boxes, each a whole number 1 to 10,000: \"Hops\" (default 3), \"Sends per message you send\" (10), \"Sends a day on its own\" (40), \"Sessions per run\" (5), \"Sends to one session per 10 min\" (6); a problem names the profile (\"<name>'s Hops\") — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:839-855, shared/profiles.ts:105-113, src/lib/profiles-settings.ts:427, :469",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-075": {
       "kind": "control",
       "text": "Switch \"One at a time\": \"Only one chat on this profile runs at once.\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:857",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-076": {
       "kind": "control",
       "text": "Text box \"First message\", 3 rows: \"Sent as the chat's first message when it starts on this profile.\" — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:858",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-077": {
       "kind": "control",
       "text": "Switch \"The Overseer may start it\", default off — saves: footer; kept: as above; src/components/ProfilesSettings.tsx:872, shared/profiles.ts:431",
-      "to": null
+      "to": "profiles.yours"
     },
     "PRF-078": {
       "kind": "state",
       "text": "Every control here is read-only on a project's profile — saves: n/a; kept: n/a; src/components/ProfilesSettings.tsx:735",
-      "to": null
+      "to": "profiles.list#project-read-only"
     },
     "PRF-079": {
       "kind": "way-in",
       "text": "A chat's mode menu (its gears and \"Manage Profiles…\", \"Configure Spec\"), the profile picker's button, the profile chip's button, and the \"out of usage\" limit row open this screen on that chat's profile, at Models or at the Spec writer's row — saves: n/a; kept: n/a; src/components/ModeMenu.tsx:610, src/components/ProfilePicker.tsx:205, src/components/ProfileChip.tsx:93, src/components/SubagentLimitRow.tsx:118, src/lib/settings-nav.ts:117",
-      "to": null
+      "to": "frame:profiles#way-in"
     },
     "PRF-080": {
       "kind": "way-in",
       "text": "The retired \"subagents\" tab id opens Profiles — saves: n/a; kept: n/a; src/lib/settings-nav.ts:143",
-      "to": null
+      "to": "frame:profiles#way-in"
     },
     "PRF-081": {
       "kind": "fact",
       "text": "Model footprint: distinct models, chat’s first, up to 3 then +N; no specified pick means chat’s own model — saves: n/a; kept: computer; src/lib/profiles-settings.test.ts:176",
-      "to": null
+      "to": "profiles.list#footprint"
     },
     "PRF-082": {
       "kind": "state",
       "text": "Deleting last reference removes shared Models part, deleting one of several leaves it available — saves: footer; kept: computer; src/lib/profiles-settings.test.ts:272",
-      "to": null
+      "to": "profiles.helpers#shared-delete"
     },
     "OVR-001": {
       "kind": "fact",

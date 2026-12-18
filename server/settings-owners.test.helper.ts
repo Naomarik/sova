@@ -30,6 +30,10 @@ import { stateRoot } from "./state-root";
 import { eagernessOf, parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
 import { parseTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
 import { parseAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
+import { readProfiles } from "./profiles-store";
+import { parseSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
+import { builtinHelpers } from "../pi-config/extensions/subagents/builtin-profiles.ts";
+import { readDefaultProfileFile } from "./default-profile";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -97,8 +101,31 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     },
     base: { version: 1, limits: {} },
   },
+  // Yours as the listings read the file: one profile it refuses and none of yours is listed.
+  "session-profiles": { read: (doc) => ({ version: 1, profiles: mineOf(doc) ?? [] }), base: { version: 1, profiles: [] } },
+  // The library as every reader reads it: absent or refused is an empty one (a refused one sends chats to the older
+  // helper files instead, which no setting here keeps).
+  "subagent-profiles": { read: (doc) => ({ version: 1, profiles: libraryOf(doc) ?? [] }), base: { version: 1, profiles: [] } },
+  // The chosen default: none while the file is missing or refused, or an older build's "off".
+  "default-profile": { read: (doc) => ({ version: 1, profile: chosenDefault(doc) ?? null }), base: { version: 1, profile: "mine" } },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
+
+/** Your profiles as the listings read the file (server/profiles-store.ts), or undefined when it is refused. */
+function mineOf(doc: unknown) {
+  const r = viaFile(readProfiles)(doc);
+  return r.ok ? r.file.profiles : undefined;
+}
+/** The helper library as its owner parses the file, or undefined when it is refused. */
+function libraryOf(doc: unknown) {
+  const r = parseSubagentProfiles(doc);
+  return r.ok ? r.value.profiles : undefined;
+}
+/** The default chosen in default-profile.json (server/default-profile.ts), or undefined when none is. */
+function chosenDefault(doc: unknown) {
+  const r = viaFile(readDefaultProfileFile)(doc);
+  return r.state === "ok" && r.profile !== "off" ? r.profile : undefined;
+}
 
 /** One setting as its owner reads it. */
 export interface Owner {
@@ -288,6 +315,29 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       return r.ok ? r.value.limits : undefined;
     },
   },
+  "profiles.yours": {
+    store: "session-profiles",
+    pick: (s) => s.profiles,
+    samples: [
+      [{ id: "mine", label: "Mine", mode: "delegate", minorModes: ["align"], remove: ["web"], grant: ["sessions.read"], limits: { hops: 2 }, firstMessage: "hi", overseerMayStart: true }],
+      [{ id: "a", label: "A" }, { id: "a", label: "B" }],
+      [{ id: "default", label: "Mine" }],
+      [{ id: "x", label: "X", minorModes: ["memory"] }],
+      [{ id: "y", label: "Y", limits: { hops: 0 } }],
+    ],
+    parse: (_raw, doc) => mineOf(doc),
+  },
+  "profiles.helpers": {
+    store: "subagent-profiles",
+    pick: (s) => s.profiles,
+    samples: [
+      [{ ...builtinHelpers("claude"), id: "mine", name: "Mine" }],
+      [{ ...builtinHelpers("openai"), id: "a", name: "A" }, { ...builtinHelpers("claude"), id: "a", name: "B" }],
+      [{ id: "bad", name: "Bad" }],
+    ],
+    parse: (_raw, doc) => libraryOf(doc),
+  },
+  "profiles.default": { store: "default-profile", pick: (s) => s.profile, samples: ["mine", "off"], parse: (_raw, doc) => chosenDefault(doc) },
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

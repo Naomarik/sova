@@ -32,6 +32,21 @@ const NOT_SCREENS = ["shell", "ways"];
 
 const screenOfItem = (id: string): string => parity.screens[id.split("-")[0]!]!;
 
+/**
+ * A button may hold a setting only as the way it is chosen today (Profiles' Make Default, staged with the form):
+ * mapped to `<id>#choose`, on a setting that saves with the form or at once and whose value is one pick
+ * (a choice, a model, or a text naming one thing). Any other button stays an action or a part of a setting.
+ */
+const CHOOSE = "choose";
+const CHOOSE_KINDS: readonly string[] = ["choice", "model", "text"];
+function choosable(to: string): boolean {
+  const [id, part] = to.split("#");
+  const d = declOf(id!);
+  return part === CHOOSE && !!d && isSetting(d) && (d.save === "staged" || d.save === "immediate") && CHOOSE_KINDS.includes(d.kind);
+}
+/** Whether an item holds the setting `id`: a control mapped to it, or a button that chooses it. */
+const holds = (t: Item, id: string): boolean => (t.kind === "control" && t.to === id) || (t.kind === "button" && t.to === `${id}#${CHOOSE}` && choosable(t.to));
+
 /** Why a target is no target, or null when it names something real. */
 function targetProblem(item: Item, to: string): string | null {
   if (to.startsWith("frame:")) {
@@ -55,6 +70,7 @@ function targetProblem(item: Item, to: string): string | null {
   if (part !== undefined && !/^[a-z][a-z0-9-]*$/.test(part)) return `bad part "${part}"`;
   if (item.kind === "control" && (part !== undefined || !isSetting(d))) return "a control maps to a setting itself";
   if (item.kind === "button" && part === undefined && !isAction(d)) return "a button maps to an action, or to a part of a setting";
+  if (item.kind === "button" && part === CHOOSE && !choosable(to)) return `a button chooses only a staged or immediate ${CHOOSE_KINDS.join(", ")} setting`;
   return null;
 }
 
@@ -99,11 +115,27 @@ describe("every declaration is something today's screen shows", () => {
       const shown = (id: string) => targets.some((t) => t.to === id || t.to?.startsWith(`${id}#`));
       const elsewhere = (d: (typeof decls)[number]) => isSetting(d) && d.setElsewhere !== undefined;
       assert.deepEqual(decls.filter((d) => !elsewhere(d) && !shown(d.id)).map((d) => d.id), [], "declared, and no inventory item shows it");
-      const controlled = (id: string) => targets.some((t) => t.kind === "control" && t.to === id);
+      const controlled = (id: string) => targets.some((t) => holds(t, id));
       // A setting saved today but set outside Settings (setElsewhere) has no control here to hold it.
       const held = (d: (typeof decls)[number]) => !isSetting(d) || d.setElsewhere !== undefined || controlled(d.id);
       assert.deepEqual(decls.filter((d) => !held(d)).map((d) => d.id), [], "a setting no control of today's screen holds");
     });
+});
+
+test("the check itself: a button holds a setting only by choosing a staged one-pick setting", () => {
+  const button = (to: string): Item => ({ kind: "button", text: "x", to });
+  assert.equal(targetProblem(button("profiles.default#choose"), "profiles.default#choose"), null);
+  assert.ok(holds(button("profiles.default#choose"), "profiles.default"));
+  // A plain button, or one on another part, holds nothing.
+  assert.ok(!holds(button("profiles.default#make-default"), "profiles.default"));
+  assert.ok(!holds(button("profiles.default"), "profiles.default"));
+  // An action done at once can't be chosen; nor can an editor over many values.
+  assert.ok(targetProblem(button("profiles.restore-library#choose"), "profiles.restore-library#choose"));
+  assert.ok(!holds(button("profiles.restore-library#choose"), "profiles.restore-library"));
+  assert.ok(targetProblem(button("profiles.yours#choose"), "profiles.yours#choose"));
+  assert.ok(!holds(button("profiles.yours#choose"), "profiles.yours"));
+  // A control is still never a part.
+  assert.ok(targetProblem({ kind: "control", text: "x", to: "profiles.default#choose" }, "profiles.default#choose"));
 });
 
 test("the screens left to declare are the ones whose items may still be unmapped", () => {

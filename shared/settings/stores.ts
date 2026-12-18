@@ -65,6 +65,15 @@ export const STORES = {
   "provider-limits": s({ file: "~a/provider-limits.json", place: "computer", owner: "pi-config/extensions/provider-limits/gate.ts", sync: { category: "settings", doc: "settings:provider-limits.json" }, internal: ["version"], requires: { version: 1 } }),
   memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),
+  // Your profiles' session half ("Yours"), synced whole only with peers also granted sessions (a first message runs there).
+  "session-profiles": s({ file: "~s/session-profiles.json", place: "host", owner: "server/profiles-store.ts", sync: { category: "settings", doc: "settings:sova/session-profiles.json" }, internal: ["version"], requires: { version: 1 } }),
+  // The helper library, pi-config's subagents extension's file, merged profile by profile by Mesh.
+  "subagent-profiles": s({ file: "~a/subagent-profiles.json", place: "computer", owner: "pi-config/extensions/subagents/subagent-profiles.ts", sync: { category: "settings", doc: "settings:subagent-profiles.json" }, internal: ["version"], requires: { version: 1 } }),
+  // This computer's default profile, never synced; choosing one also keeps the older default files written to match.
+  "default-profile": s({ file: "~s/default-profile.json", place: "host", owner: "server/default-profile.ts", internal: ["version"], requires: { version: 1 } }),
+  "profile-hidden": s({ file: "~s/profile-hidden.json", place: "host", owner: "server/profile-sources.ts", internal: ["version"], requires: { version: 1 } }),
+  // What a project's profile may do, as approved here.
+  "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;
 
 export type StoreId = keyof typeof STORES;

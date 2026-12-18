@@ -13,6 +13,7 @@ import { MODELS } from "./models";
 import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
+import { PROFILES } from "./profiles";
 import { SUMMARIES } from "./summaries";
 
 export * from "./declare";
@@ -24,6 +25,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 const BY_SCREEN = {
   models: MODELS,
   alignment: ALIGNMENT,
+  profiles: PROFILES,
   overseer: OVERSEER,
   notifications: NOTIFICATIONS,
   decisions: DECISIONS,

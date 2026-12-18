@@ -46,6 +46,20 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
     { module: "pi-config/extensions/subagents/policy", names: ["readPolicy"] },
   ],
   "provider-limits": [{ module: "pi-config/extensions/provider-limits/gate", names: ["readProviderLimits", "limitsInEffect", "effectiveLimit"] }],
+  // A profile is read through the listings that join yours with the built-in, project and library ones.
+  "session-profiles": [
+    { module: "profiles-store", names: ["readProfiles", "parseProfilesFile"] },
+    { module: "profile-sources", names: ["profileSources", "findProfile", "profileRefusedWhy"] },
+    { module: "joined-profiles", names: ["joinedProfiles", "findJoined", "buildJoined"] },
+  ],
+  "subagent-profiles": [
+    { module: "pi-config/extensions/subagents/subagent-profiles", names: ["loadSubagentProfiles", "readSubagentProfiles", "parseSubagentProfiles", "profilesReader", "resolveSubagents"] },
+    { module: "joined-profiles", names: ["joinedProfiles", "findJoined", "buildJoined"] },
+    { module: "subagent-profiles", names: ["subagentProfilesInfo", "restoreReplacedProfiles"] },
+  ],
+  "default-profile": [{ module: "default-profile", names: ["readDefaultProfileFile", "resolveDefaultProfile"] }],
+  "profile-hidden": [{ module: "profile-sources", names: ["readHidden", "setHidden"] }],
+  "profile-trust": [{ module: "profile-trust", names: ["readTrust", "approvalOf", "approve"] }],
   memory: [
     {
       module: "memory/settings",
@@ -64,7 +78,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/sova-settings.ts": { why: "a Create chat's settings card reads and writes the file as the screen does" },
   "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
   "server/app.ts": {
-    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs; the mode menu's GET shows the memory choice new chats start on",
+    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on",
     only: [
       "{ settings: decisionSettings,",
       "modeInfo(readMode(), defaultMemoryChoice())",
@@ -73,6 +87,9 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
       "sessionTitleSettingsInfo(titleModelProblem)",
       'app.get("/api/settings/summarizer", (c) => c.json(readSummarizerSettings()));',
       'app.get("/api/settings/align", (c) => c.json(alignSettingsInfo()));',
+      "return c.json(subagentProfilesInfo(restorePick((await deps.extensionEntriesOf(path)) as Parameters<typeof restorePick>[0])));",
+      "return c.json(subagentProfilesInfo());",
+      "const result = restoreReplacedProfiles(file);",
     ],
   },
   "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
@@ -84,6 +101,9 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/push-routes.ts": { why: "Settings → Notifications' own GET", only: ["settings: readPushSettings(),"] },
   "server/provider-limits.ts": { why: "Settings → Models' At once GET and PUT", only: ["const stored = readProviderLimits(agentDir);"] },
   "server/testing/overseer-memory.ts": { why: "a test server's seam that turns the Overseer's memory off, writing the file as its switch does" },
+  "server/profile-editor.ts": { why: "Settings → Profiles' editor: reads both halves and the default to write them" },
+  "server/profile-editor-routes.ts": { why: "Settings → Profiles' save routes, and the mode menu's Save Current As Profile, Update and Make Default: they write the files" },
+  "server/coding-default-profile.ts": { why: "hands the hidden marks into the joined list it reads the default from; a hidden profile is still listed and may be the default", only: ["hidden: readHidden(),"] },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

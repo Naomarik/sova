@@ -65,6 +65,12 @@
     "models.subagent-models-off",
     "models.request-limits",
     "models.check-ollama",
-    "models.check-fireworks"
+    "models.check-fireworks",
+    "profiles.yours",
+    "profiles.helpers",
+    "profiles.default",
+    "profiles.hide",
+    "profiles.approve",
+    "profiles.restore-library"
   ]
 }

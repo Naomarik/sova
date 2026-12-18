@@ -327,9 +327,15 @@ test("a place that follows saves only is restarted before it is looked at with n
     },
   });
   const restart = { why: "the stand-in follows saves only", run: make };
+  const followsSavesOnlyOf = (): Place => ({ ...p, observe: async () => held! });
+  const followsSavesOnly = followsSavesOnlyOf();
   // One place, its first module: the gathering sessions' (the other place has a rate limit of its own).
-  const prove = (x: Binding, place: Place) => proveOnePlace(d, "gathering-sessions", "server/baton-images.ts", x, place, env);
-  const followsSavesOnly: Place = { ...p, observe: async () => held! };
+  // The engine's own rule, proven on the setting narrowed to that one follower (as proveOnePlace narrows it): a real
+  // proof's restart must be reviewed (settings-proof/restart.json), and proveOnePlace refuses this stand-in's.
+  const one = { ...d, followers: d.followers.filter((f) => f.context === "gathering-sessions" && f.by?.includes("server/baton-images.ts")) } as unknown as typeof d;
+  const prove = (x: Binding, place: Place) => proveSetting(one, { ...x, places: { "gathering-sessions": place } }, env);
+  const unreviewed = await proveOnePlace(d, "gathering-sessions", "server/baton-images.ts", standIn(true), { ...followsSavesOnlyOf(), restart }, env);
+  assert.match(unreviewed.join("\n"), /a restart not reviewed: list it in settings-proof\/restart.json/);
   // Without it, the key removed by hand isn't seen: red with nothing stored, and only there.
   const bare = await prove(standIn(true), followsSavesOnly);
   assert.ok(bare.length > 0 && bare.every((f) => /with nothing stored/.test(f)), `without a restart: ${JSON.stringify(bare)}`);

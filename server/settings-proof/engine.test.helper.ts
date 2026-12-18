@@ -24,6 +24,7 @@
  * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
  * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
  */
+import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
@@ -563,10 +564,24 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
 }
 
 /**
+ * The reviewed reasons a place may be restarted before it is looked at with nothing stored (PlaceProof.restart), each
+ * "<id> × <context> (<module>): <why>" (settings-proof/restart.json). A binding's restart names its module as its seam's
+ * first word; one proven in a test file of its own, the module that file proves (proveOnePlace refuses one not listed).
+ * settings-proof/bindings.test.ts checks the list both ways.
+ */
+const REVIEWED_RESTARTS: readonly string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
+export const restartEntry = (id: string, context: string, by: string, why: string): string => `${id} × ${context} (${by}): ${why}`;
+/** The restarts a binding's places use, as restart.json lists them. */
+export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
+  Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => (q.restart ? [restartEntry(id, c, q.seam.split(/\s+/)[0]!, q.restart.why)] : [])));
+
+/**
  * Prove one follower of a setting in a test file of its own (see ProvenIn): the declaration narrowed to the follower in
  * `context` whose modules include `by`, with `proof` its place; the rest of the binding (save, values, prepare) as bound.
  */
 export function proveOnePlace(decl: Setting<any>, context: Context, by: string, binding: SettingBinding, proof: PlaceProof<any, any>, env: ProofEnv): Promise<string[]> {
+  if (proof.restart && !REVIEWED_RESTARTS.includes(restartEntry(decl.id, context, by, proof.restart.why)))
+    return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart.json, word for word`]);
   const followers = decl.followers.filter((f) => f.context === context && f.by?.includes(by));
   if (followers.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one follower there names ${by}`]);
   const one = { ...decl, followers } as unknown as Setting<any>;

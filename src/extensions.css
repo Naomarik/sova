@@ -211,6 +211,18 @@
 .session-row .shown-labels-row > .shown-labels-values { flex: 1; }
 /* The Agents board's and a project's rows: their muted caption line (.psess-by). */
 .psess-row .shown-labels-row { display: flex; margin-top: 1px; font-size: var(--fs-caption); line-height: var(--lh-caption); }
-/* The open session's head: under the folder line, at its size; the names muted, the values one step stronger. */
-.shown-labels-head { margin-top: 2px; font-size: var(--fs-caption); line-height: var(--lh-caption); }
+/* The open session's head: its own last line, under the title, folder and chips, across the head's whole width (a
+   sibling of .session-head, outside its one-row flex), at the folder line's size; the names muted, the values one
+   step stronger. The head's ground and side padding, so the two read as one head; the head's bottom edge moves to
+   the line, and the row gives up its bottom padding and its least height (its 44px buttons still hold it), so the
+   line sits about where it sat inside the row and the head keeps about its height. */
+.shown-labels-head {
+  flex: none;
+  padding: 2px var(--space-3) var(--space-2) var(--space-4);
+  border-bottom: var(--stroke-thin) solid var(--color-border);
+  background: var(--color-surface);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+.session-head:has(+ .shown-labels-head) { min-height: 0; padding-bottom: 0; border-bottom: 0; }
 .shown-labels-head .shown-labels-value { color: var(--color-ink-2); }

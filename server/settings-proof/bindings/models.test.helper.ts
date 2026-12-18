@@ -367,5 +367,66 @@ const SUBAGENT_MODELS_OFF = subagentList("subagentDisabledModels", [["proof-pi/t
   helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER)),
 );
 
-export const MODELS_BINDINGS = { "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF, "models.subagent-providers-off": SUBAGENT_PROVIDERS_OFF, "models.subagent-models-off": SUBAGENT_MODELS_OFF } satisfies Record<string, SettingBinding<string[]>>;
+// ---- At once: how many requests each provider may have at once on this device ----------------------------------
+
+/** Requests sent at once in each look: more than any limit tried, so a limit shows as the number running together. */
+const AT_ONCE_ASKED = 3;
+/** A decision runtime's one-shot provider on PROOF_PI_MODEL (server/decide-llm.ts createLlmProvider, as Decisions'
+    fallback makes it), its model a stand-in that holds every request until let go, counting those running together. */
+function heldOneShots(env: ProofEnv) {
+  return (async () => {
+    const { createLlmProvider } = await import("../../decide-llm");
+    const state = { running: 0, most: 0, waiting: [] as (() => void)[] };
+    const runtime = {
+      getModel: (provider: string, id: string) => ({ id, provider, reasoning: false }),
+      hasConfiguredAuth: () => true,
+      completeSimple: async () => {
+        state.running++;
+        state.most = Math.max(state.most, state.running);
+        await new Promise<void>((r) => state.waiting.push(r));
+        state.running--;
+        return { content: [{ type: "text", text: JSON.stringify({ asks: true }) }], stopReason: "stop", usage: { input: 1, output: 1 } };
+      },
+    };
+    const provider = createLlmProvider({ backend: "pi", model: PROOF_PI_MODEL, effort: "off" }, { runtime: async () => runtime as never, agentDir: () => env.agentDir });
+    return { provider, state };
+  })();
+}
+/** AT_ONCE_ASKED decisions at once through `h`: how many reached the model together, once that stopped growing. */
+async function mostAtOnce(h: Awaited<ReturnType<typeof heldOneShots>>): Promise<number> {
+  const { provider, state } = h;
+  state.most = 0;
+  const stop = new AbortController();
+  const asks = Array.from({ length: AT_ONCE_ASKED }, () =>
+    provider.decide({ signal: stop.signal, purpose: "attention", state: { assistant_last: "Shall I push?" }, questions: { asks: { type: "boolean", instructions: "Does it ask?" } } } as never).catch(() => undefined),
+  );
+  // Settled: no new request reached the model for a while (the gate hands a free slot on within milliseconds).
+  let seen = -1;
+  for (let quiet = 0, until = Date.now() + 5_000; quiet < 4 && Date.now() < until; await new Promise((r) => setTimeout(r, 25))) {
+    quiet = state.most === seen ? quiet + 1 : 0;
+    seen = state.most;
+  }
+  const most = state.most;
+  // Those still waiting for a slot are called off; those at the model answer.
+  stop.abort();
+  state.waiting.splice(0).forEach((r) => r());
+  await Promise.all(asks);
+  return most;
+}
+
+const REQUEST_LIMITS: SettingBinding<Record<string, number>> = {
+  values: [{ "proof-pi": 1 }, { "proof-pi": 2, zai: 5 }, { zai: 3 }],
+  save: (v, env) => env.request("/api/settings/provider-limits", json("PUT", { limits: v })),
+  places: {
+    models: {
+      seam: "PUT /api/settings/provider-limits, server/provider-limits.ts saveProviderLimits → server/decide-llm.ts createLlmProvider, a one-shot's slot of its provider: the most requests to it running at once",
+      observe: async (env) => mostAtOnce(await heldOneShots(env)),
+      expect: (v) => Math.min(v["proof-pi"] ?? AT_ONCE_ASKED, AT_ONCE_ASKED),
+      // A one-shot provider made before the save, asked after it: it takes its slots as the file says then.
+      opened: { take: heldOneShots, observe: (h) => mostAtOnce(h as Awaited<ReturnType<typeof heldOneShots>>) },
+    },
+  },
+};
+
+export const MODELS_BINDINGS = { "models.request-limits": REQUEST_LIMITS, "models.providers-off": PROVIDERS_OFF, "models.models-off": MODELS_OFF, "models.subagent-providers-off": SUBAGENT_PROVIDERS_OFF, "models.subagent-models-off": SUBAGENT_MODELS_OFF } satisfies Record<string, SettingBinding>;
 export const MODELS_ACTIONS = { "models.check-ollama": CHECK_OLLAMA, "models.check-fireworks": CHECK_FIREWORKS } satisfies Record<string, ActionBinding>;

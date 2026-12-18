@@ -16,7 +16,6 @@
     "models.models-off × merge-queue",
     "models.models-off × project-assistant",
     "models.models-off × open-chats",
-    "models.request-limits",
     "profiles.helpers × workers × opened",
     "profiles.helpers × teams",
     "merge-queue.on × merge-queue × server/project-services/release-wire.ts",

@@ -69,7 +69,6 @@ export const SERVER_BINDINGS: Table = {
   ...EXPERIMENTAL_BINDINGS,
   ...MODELS_ACTIONS,
   ...MODELS_BINDINGS,
-  "models.request-limits": pending("Models: next"),
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),

@@ -6,6 +6,9 @@
     "profiles.default × project-sessions: the pick starts nothing: the carry-on chat it names is started in that mode and pinned there, as every coding session is",
     "mesh.host-name × mesh: a peer probes this host afresh for each hello; nothing it holds from before the save answers it",
     "public-links.log-visitors × public-links: each visit reads the switch as it arrives; no visit made before the save is recorded after it",
-    "accounts.tab × page: each opening of Accounts reads it; a screen already open stays on the tab the person is on"
+    "accounts.tab × page: each opening of Accounts reads it; a screen already open stays on the tab the person is on",
+    "merge-queue.on × merge-queue: each Land press asks the switch as it comes; a branch in line when it turns off is taken out at the confirmed press, and turning it on puts nothing back",
+    "merge-queue.squash × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts",
+    "merge-queue.scan × merge-queue: a landing reads it when its run starts: a landing run before the save is done, and a branch Landed before it lands with what is saved when its run starts"
   ]
 }

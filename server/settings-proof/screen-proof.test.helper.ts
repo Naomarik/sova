@@ -8,6 +8,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Context, Screen, Setting } from "../../shared/settings";
+import type { ProofEnv } from "./engine.test.helper";
+import type { StoreFiles } from "./store-io.test.helper";
 import { PARTS } from "./parts.test.helper";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { pathWithoutClaude } from "../testing/path-without-claude";
@@ -17,8 +19,10 @@ import { pathWithoutClaude } from "../testing/path-without-claude";
  * Prove a screen's bound settings and buttons. With `part`, a setting PARTS lists is proven only at that part's
  * contexts (its followers there and their places; its confirmation in part 0), once the whole binding's coverage is
  * checked, so no follower is left out of every part; any other setting or button of the screen is proven in part 0.
+ * With `world`, what the screen's settings act on is made first, once (a project, its queue), and the store files it
+ * names (a project's folder and key) are known before any setting's store is cleared.
  */
-export async function proveScreen(screen: Screen, part?: number): Promise<void> {
+export async function proveScreen(screen: Screen, part?: number, world?: (env: ProofEnv) => Promise<Partial<StoreFiles>>): Promise<void> {
   // A claude-code pick's checks would run the runner's stand-in `claude`; with none on PATH they answer
   // without a spawn (the unit tier starts no program).
   process.env.PATH = pathWithoutClaude();
@@ -30,6 +34,7 @@ export async function proveScreen(screen: Screen, part?: number): Promise<void> 
   const { proofEnv } = await import("./harness.test.helper");
   const { disposeAllChats } = await import("../chat-manager");
   const env = await proofEnv(scratchAgentDir);
+  if (world) Object.assign(env.files, await world(env));
   after(async () => {
     await disposeAllChats();
     dropScratchAgentDir();

@@ -20,6 +20,7 @@ import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
+import { MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -38,6 +39,7 @@ export const SERVER_BINDINGS: Table = {
   ...PUBLIC_LINKS_BINDINGS,
   ...THEMES_BINDINGS,
   ...KEYBOARD_BINDINGS,
+  ...MERGE_QUEUE_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -73,19 +75,14 @@ export const SERVER_BINDINGS: Table = {
   "profiles.hide": pending("a button: its effect and refusal"),
   "profiles.approve": pending("a button: its effect and refusal"),
   "profiles.restore-library": pending("a button: its effect and refusal"),
-  "merge-queue.on": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
+  "merge-queue.scan-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.squash": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.push": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.delete-branches": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.scan": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.scan-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.review-model": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.thread-model": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.save-project": pending("a button: its effect and refusal"),
   "merge-queue.setup-chat": pending("a button: its effect and refusal"),
   "general.recent-count": pending("General: next"),

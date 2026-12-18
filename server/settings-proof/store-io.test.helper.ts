@@ -16,6 +16,8 @@ export interface StoreFiles {
   stateDir: string;
   /** A project's root, for `<project>/` stores. */
   project?: string;
+  /** That project's key in Sova's state (server/merge-queue/store.ts projectKey), for `~s/…/<project key>/…` stores. */
+  projectKey?: string;
   /** This browser's storage, for `browser:` stores: the stand-in the proof installs as the page's localStorage. */
   browser?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 }
@@ -49,7 +51,11 @@ function browserOf(f: StoreFiles, store: StoreId): NonNullable<StoreFiles["brows
 export function storeFile(f: StoreFiles, store: StoreId): string {
   const file = STORES[store].file;
   if (file.startsWith("~a/")) return join(f.agentDir, file.slice(3));
-  if (file.startsWith("~s/")) return join(f.stateDir, file.slice(3));
+  if (file.startsWith("~s/")) {
+    const keyed = file.includes("<project key>");
+    if (keyed && !f.projectKey) throw new Error(`settings proof: ${store} is kept per project and the proof names no project key`);
+    return join(f.stateDir, (keyed ? file.replace("<project key>", f.projectKey!) : file).slice(3));
+  }
   if (file.startsWith("<project>/")) {
     if (!f.project) throw new Error(`settings proof: ${store} is a project's file and the proof names no project`);
     return join(f.project, file.slice("<project>/".length));

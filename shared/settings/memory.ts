@@ -18,12 +18,17 @@ const SUMMARIES: Followers = [
 /** A type's size: a chat's own record of its type at Settings' size, an overseer's switch at Settings' size. */
 const SIZED: Followers = [
   { context: "open-chats", when: "next-message", note: "UniiChat from the next message, Zoomable from the next compaction", by: ["server/memory/chat.ts"] },
+  { context: "open-chats", when: "at-once", note: "the memory outline of a chat no one holds", by: ["server/memory/routes.ts"] },
   { context: "overseer", when: "next-message", note: "the size its type reads", by: ["server/chat-manager.ts", "server/overseer.ts"] },
+  { context: "overseer", when: "at-once", note: "its memory outline while no one holds its conversation", by: ["server/memory/routes.ts"] },
   { context: "project-overseer", when: "next-message", note: "the size its type reads", by: ["server/chat-manager.ts"] },
+  { context: "project-overseer", when: "at-once", note: "its memory outline while no one holds its conversation", by: ["server/memory/routes.ts"] },
 ];
 
 /** The sizes the select offers; the owner keeps any whole number of KB in [MEMORY_SIZE_MIN, MEMORY_SIZE_MAX]. */
 const SIZES = [16, 32, 64, 128, 256] as const;
+/** An older file's size kept beside its default type: that type's size, while `sizes` names none for it. */
+const olderSize = (type: MemoryType) => [{ key: "default.size", while: { key: "default.type", equals: type } }];
 const sizeOf = (raw: unknown): number | undefined =>
   typeof raw === "number" && Number.isInteger(raw) && raw >= MEMORY_SIZE_MIN && raw <= MEMORY_SIZE_MAX ? raw : undefined;
 
@@ -62,6 +67,7 @@ export const MEMORY = screen("memory", {
     parse: sizeOf,
     store: "memory",
     key: "sizes.uniichat",
+    oldKeys: olderSize("uniichat"),
     save: "staged",
     followers: SIZED,
   }),
@@ -75,6 +81,7 @@ export const MEMORY = screen("memory", {
     parse: sizeOf,
     store: "memory",
     key: "sizes.zoomable",
+    oldKeys: olderSize("zoomable"),
     save: "staged",
     followers: SIZED,
   }),
@@ -88,9 +95,13 @@ export const MEMORY = screen("memory", {
     store: "memory",
     key: "default.type",
     save: "staged",
-    setElsewhere: "a chat's memory menu, saving its choice as the default (and a profile's When a Chat Starts)",
+    setElsewhere: {
+      where: "a chat's mode menu, saving its choice as the default, and a profile's When a Chat Starts",
+      by: ["server/chat-manager.ts", "server/mode.ts", "server/profile-editor-routes.ts"],
+    },
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "a chat with no memory choice of its own", by: ["server/memory/chat.ts", "server/playbook-payload.ts"] },
+      { context: "open-chats", when: "at-once", note: "the memory outline of a chat no one holds that has no choice of its own", by: ["server/memory/routes.ts"] },
     ],
   }),
   "memory.how-it-works": fact({ id: "memory.how-it-works", label: "How memory works", words: ["help", "UniiChat", "Zoomable"], source: "memory" }),

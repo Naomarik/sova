@@ -12,7 +12,7 @@
  * Pure.
  */
 import { check, type Rule } from "../form-rules";
-import type { Setting } from "./declare";
+import { oldKeyPath, type Setting } from "./declare";
 import { STORES, type Store } from "./stores";
 
 export type InForceWhy = "unavailable" | "overridden" | "stored" | "inherited" | "default";
@@ -90,8 +90,10 @@ export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw
   const requires = (STORES[decl.store] as Store).requires;
   if (requires && !Object.entries(requires).every(([k, v]) => Object.is(valueAt(doc, k), v))) return undefined;
   const read = ownerParse ?? decl.parse ?? ((raw: unknown, _doc: unknown) => byKind(decl, raw));
-  for (const key of [decl.key, ...(decl.oldKeys ?? [])]) {
+  for (const k of [decl.key, ...(decl.oldKeys ?? [])]) {
+    const key = oldKeyPath(k);
     if (!hasKey(doc, key)) continue;
+    if (typeof k !== "string" && (hasKey(doc, decl.key) || !Object.is(valueAt(doc, k.while.key), k.while.equals))) continue;
     const v = read(valueAt(doc, key), doc);
     if (v !== undefined) return v;
   }

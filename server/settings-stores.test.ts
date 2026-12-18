@@ -8,7 +8,7 @@
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
-import { RETIRED, STORES, STORE_IDS, hasKey, isSetting, settingsList, type Setting, type Store, type StoreId } from "../shared/settings";
+import { RETIRED, STORES, STORE_IDS, hasKey, isSetting, oldKeyPath, settingsList, type Setting, type Store, type StoreId } from "../shared/settings";
 import { OWNERS, STORE_OWNERS, cleanupOwners, otherValue, setAt } from "./settings-owners.test.helper";
 
 after(cleanupOwners);
@@ -26,7 +26,7 @@ const settingsOf = (store: StoreId) => settingsList().filter((d): d is Setting =
 /** Why a stored key is there, or null when nothing explains it. */
 function explained(store: StoreId, key: string): string | null {
   const within = (owned: string) => key === owned || key.startsWith(`${owned}.`);
-  for (const d of settingsOf(store)) if ([d.key, ...(d.oldKeys ?? [])].some(within)) return d.id;
+  for (const d of settingsOf(store)) if ([d.key, ...(d.oldKeys ?? []).map(oldKeyPath)].some(within)) return d.id;
   if ((STORES[store] as Store).internal?.some(within)) return "internal";
   if (RETIRED.some((r) => r.store === store && within(r.key))) return "retired";
   return null;

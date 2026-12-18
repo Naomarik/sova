@@ -70,7 +70,7 @@ export const DECISIONS = screen("decisions", {
     id: "decisions.test",
     label: "Test Decisions",
     words: ["probe", "check"],
-    effects: [{ context: "decisions", when: "at-once", note: "one canned check through the saved chain" }],
+    effects: [{ context: "decisions", when: "at-once", note: "one canned check through the saved chain", by: ["server/decide-routes.ts"] }],
   }),
   "decisions.jev-status": fact({ id: "decisions.jev-status", label: "Jev's status", words: ["key", "credit"], source: "probe" }),
   "decisions.chain": fact({ id: "decisions.chain", label: "Who answers", words: ["status", "ready"], source: "probe" }),

@@ -6,7 +6,7 @@
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
-import { inForce, isSetting, settingsList, type Setting, type SettingId } from "../shared/settings";
+import { inForce, isSetting, oldKeyPath, settingsList, type Setting, type SettingId } from "../shared/settings";
 import { OWNERS, STORE_OWNERS, cleanupOwners, setAt, without, type Owner } from "./settings-owners.test.helper";
 
 after(cleanupOwners);
@@ -48,7 +48,16 @@ describe("the value in force is what the owner reads", () => {
       // A store of one value (key "") is a raw file: the document is the value itself, written as text.
       const docs: unknown[] =
         d.key === "" ? [undefined, ...edges(d, o).filter((v) => typeof v === "string")] : [undefined, {}, without(base, d.key), ...edges(d, o).map((v) => setAt(base, d.key, v))];
-      for (const old of d.oldKeys ?? []) for (const v of edges(d, o)) docs.push(setAt(without(base, d.key), old, v), setAt(setAt(base, old, v), d.key, "not-a-value"));
+      for (const old of d.oldKeys ?? [])
+        for (const v of edges(d, o)) {
+          const at = oldKeyPath(old);
+          docs.push(setAt(without(base, d.key), at, v), setAt(setAt(base, at, v), d.key, "not-a-value"));
+          // A conditional old key: with its condition, without it, and beside a key that holds nothing usable.
+          if (typeof old !== "string") {
+            const met = (doc: Record<string, unknown>) => setAt(doc, old.while.key, old.while.equals);
+            docs.push(met(setAt(without(base, d.key), at, v)), met(setAt(setAt(base, at, v), d.key, "not-a-value")), setAt(setAt(without(base, d.key), at, v), old.while.key, "another"));
+          }
+        }
       if ("version" in base) docs.push(setAt(setAt(base, d.key, edges(d, o)[0]), "version", 2));
       const parse = o.parse as ((raw: unknown, doc: unknown) => unknown) | undefined;
       for (const doc of docs) assert.deepEqual(inForce(d, { doc, parse }).value, o.pick(store.read(doc)), `${d.id} over ${JSON.stringify(doc)?.slice(0, 200)}`);

@@ -84,7 +84,7 @@ export const OVERSEER = screen("overseer", {
     save: "staged",
     followers: [
       { context: "overseer", when: "next-turn", note: "a free slot before starting or messaging a session", by: ["server/overseer.ts"] },
-      { context: "open-chats", when: "after-restart", note: "cut-off sessions resume only into free slots", by: ["server/overseer.ts"] },
+      { context: "open-chats", when: "at-once", note: "a session cut off when its process died resumes only into a free slot", by: ["server/overseer.ts"] },
     ],
   }),
   "overseer.running-now": fact({ id: "overseer.running-now", label: "Running now", words: ["slots", "running"], source: "probe" }),
@@ -176,9 +176,16 @@ export const OVERSEER = screen("overseer", {
     store: "overseer",
     key: "autoResume",
     save: "staged",
+    // Read when a chat's or a worker's process dies (server/chat-runtime/crash.ts, per call): a chat or worker
+    // started before the save follows the new value when it later dies.
     followers: [
-      { context: "open-chats", when: "after-restart", note: "a session whose turn the restart cut off gets one message to continue", by: ["server/overseer.ts"] },
-      { context: "workers", when: "after-restart", note: "a worker the restart cut off", by: ["server/chat-runtime/crash.ts", "server/chat-workers.ts"] },
+      {
+        context: "open-chats",
+        when: "at-once",
+        note: "a session whose turn its process's death cut off gets one message to continue",
+        by: ["server/chat-host.ts", "server/chat-runtime/crash.ts", "server/overseer.ts"],
+      },
+      { context: "workers", when: "at-once", note: "a worker whose process died", by: ["server/chat-runtime/crash.ts", "server/chat-workers.ts"] },
     ],
   }),
   "overseer.memory": setting<OverseerMemory | null>({
@@ -195,7 +202,10 @@ export const OVERSEER = screen("overseer", {
     store: "overseer",
     key: "memory",
     save: "immediate",
-    setElsewhere: "the Overseer chat's own memory switch (none means on, UniiChat)",
-    followers: [{ context: "overseer", when: "next-message", note: "whether it keeps memory, and its type", by: ["server/chat-manager.ts", "server/overseer.ts"] }],
+    setElsewhere: { where: "the Overseer chat's own memory switch (none means on, UniiChat)", by: ["server/memory/routes.ts"] },
+    followers: [
+      { context: "overseer", when: "next-message", note: "whether it keeps memory, and its type", by: ["server/chat-manager.ts", "server/overseer.ts"] },
+      { context: "overseer", when: "at-once", note: "its memory outline while no one holds its conversation", by: ["server/memory/routes.ts"] },
+    ],
   }),
 });

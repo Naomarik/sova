@@ -132,7 +132,8 @@ export interface Follower {
   context: Context;
   when: Moment;
   note?: string;
-  by?: readonly string[];
+  /** The modules that act on it there, by path from the repo root: at least one, so its proof has a seam to name. */
+  by: readonly string[];
 }
 /** At least one: a setting nothing follows can't be declared. */
 export type Followers = readonly [Follower, ...Follower[]];
@@ -197,8 +198,12 @@ interface SettingSpec<T> extends Common {
   store: StoreId;
   /** Where in the store: a dotted path ("features.messageLabels"), or "" for the whole document. */
   key: string;
-  /** Older paths of the same value its owner still reads when `key` is missing (a renamed key). */
-  oldKeys?: readonly string[];
+  /**
+   * Older paths of the same value its owner still reads when `key` holds nothing (a renamed key); one with
+   * `while` is read only while `key` is absent and another key holds a value (an older file's size kept with
+   * its default type, for that type alone).
+   */
+  oldKeys?: readonly (string | OldKey)[];
   /**
    * The ways its value in force can differ from what is stored (shared/settings/in-force.ts), each with
    * what causes it: an environment variable that overrides it, a wider value it inherits (a computer
@@ -210,10 +215,18 @@ interface SettingSpec<T> extends Common {
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
-   * parity gate doesn't look for one (shared/settings/parity.test.ts). Says where it is set.
+   * parity gate doesn't look for one (shared/settings/parity.test.ts). Where it is set, and the modules that write it.
    */
-  setElsewhere?: string;
+  setElsewhere?: { where: string; by: readonly string[] };
 }
+
+/** An older path of a setting's value its owner reads only while another key holds a value (see `oldKeys`). */
+export interface OldKey {
+  key: string;
+  while: { key: string; equals: unknown };
+}
+/** An old key's path. */
+export const oldKeyPath = (k: string | OldKey): string => (typeof k === "string" ? k : k.key);
 
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
@@ -251,6 +264,7 @@ function followersOk(id: string, list: readonly Follower[] | undefined): void {
   // The type already wants one; this holds a cast or a spread of an empty list to it too.
   if (!Array.isArray(list) || list.length === 0) throw new Error(`settings: ${id} names no place that follows it`);
   for (const f of list) {
+    if (!Array.isArray(f.by) || f.by.length === 0) throw new Error(`settings: ${id} names a place (${f.context}) with no module that acts on it (by)`);
     if (!(f.context in CONTEXTS)) throw new Error(`settings: ${id} names an unknown place "${f.context}"`);
     if (!(f.when in MOMENTS)) throw new Error(`settings: ${id} names an unknown moment "${f.when}"`);
   }
@@ -277,6 +291,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   // A project's own file changes by a commit its screen confirms (§app.merge-queue/settings-save), never by Save Changes.
   const projectFile = (STORES[spec.store] as Store).place === "project-file";
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
+  if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }

@@ -1,7 +1,7 @@
 // The declarations of Settings (shared/settings/): each one well formed, each setting followed by at least
 // one place, its default a value it can hold, the value-in-force rule over its edges, and the retired values.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import {
@@ -17,6 +17,7 @@ import {
   inForce,
   isAction,
   isSetting,
+  oldKeyPath,
   placesOf,
   screen,
   setting,
@@ -54,6 +55,15 @@ describe("every declaration", () => {
     }
   });
 
+  test("every module a place names (by), and every module that writes a value set elsewhere, exists", () => {
+    const root = join(import.meta.dirname, "../..");
+    const missing = all.flatMap((d) => {
+      const mods = [...placesOf(d).flatMap((p) => p.by), ...(isSetting(d) && d.setElsewhere ? d.setElsewhere.by : [])];
+      return mods.filter((m) => !existsSync(join(root, m))).map((m) => `${d.id}: ${m}`);
+    });
+    assert.deepEqual(missing, []);
+  });
+
   test("names a store that exists, and a setting's default is a value it can hold", () => {
     for (const d of all) {
       const store = isSetting(d) ? d.store : isAction(d) ? d.store : d.source === "probe" ? undefined : d.source;
@@ -82,7 +92,7 @@ describe("every declaration", () => {
 });
 
 describe("the factories refuse a declaration that isn't one", () => {
-  const base = { kind: "switch", label: "X", default: false, store: "decisions", key: "x", save: "staged", followers: [{ context: "decisions", when: "next-check" }] } as const;
+  const base = { kind: "switch", label: "X", default: false, store: "decisions", key: "x", save: "staged", followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }] } as const;
   test("no place that follows it", () => {
     // @ts-expect-error: a setting with no follower doesn't type check
     assert.throws(() => setting({ ...base, id: "decisions.x", followers: [] }), /names no place/);
@@ -91,16 +101,18 @@ describe("the factories refuse a declaration that isn't one", () => {
     assert.throws(() => action({ id: "decisions.y", label: "Y", effects: [] }), /names no place/);
   });
   test("an unknown place or moment, a bad id, no screen, no label", () => {
-    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "nowhere" as "decisions", when: "next-check" }] }), /unknown place/);
-    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "decisions", when: "someday" as "next-check" }] }), /unknown moment/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "nowhere" as "decisions", when: "next-check", by: ["server/x.ts"] }] }), /unknown place/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "decisions", when: "someday" as "next-check", by: ["server/x.ts"] }] }), /unknown moment/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "decisions", when: "next-check", by: [] }] }), /no module that acts on it/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", setElsewhere: { where: "a menu", by: [] } }), /say where, and the modules that write it/);
     assert.throws(() => setting({ ...base, id: "Decisions" }), /isn't a declaration id/);
     assert.throws(() => setting({ ...base, id: "nowhere.x" }), /names no screen/);
     assert.throws(() => fact({ id: "decisions.z", label: " ", source: "probe" }), /no label/);
   });
   test("this browser's page alone can't follow a value kept anywhere else", () => {
-    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once" }] }), /names only this browser's page/);
-    assert.throws(() => action({ id: "decisions.y", label: "Y", store: "decisions", effects: [{ context: "page", when: "at-once" }] }), /names only this browser's page/);
-    assert.ok(setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once" }, { context: "decisions", when: "next-check" }] }));
+    assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", store: "decisions", effects: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);
+    assert.ok(setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }, { context: "decisions", when: "next-check", by: ["server/x.ts"] }] }));
   });
   test("only a project's file saves by its own confirm, and it always does", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);
@@ -136,7 +148,7 @@ describe("the value in force", () => {
     key: "a.n",
     oldKeys: ["n"],
     save: "staged",
-    followers: [{ context: "gathering-sessions", when: "next-message" }],
+    followers: [{ context: "gathering-sessions", when: "next-message", by: ["server/x.ts"] }],
   });
   test("nothing stored, or nothing that holds a value: the default", () => {
     for (const doc of [undefined, null, {}, { a: {} }, { a: { n: 0 } }, { a: { n: 9 } }, { a: { n: 2.5 } }, { a: { n: "3" } }, { a: 5 }])
@@ -193,7 +205,7 @@ describe("where a value is kept", () => {
 
 describe("retired values", () => {
   test("each names a store, is no declared setting's key, and is listed once", () => {
-    const keys = new Set(all.filter(isSetting).flatMap((d) => [d.key, ...(d.oldKeys ?? [])].map((k) => `${d.store}:${k}`)));
+    const keys = new Set(all.filter(isSetting).flatMap((d) => [d.key, ...(d.oldKeys ?? []).map(oldKeyPath)].map((k) => `${d.store}:${k}`)));
     const seen = new Set<string>();
     for (const r of RETIRED) {
       const at = `${r.store}:${r.key}`;

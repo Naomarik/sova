@@ -127,7 +127,7 @@ export const OVERSEER = screen("overseer", {
     store: "overseer",
     key: "quickActions",
     save: "staged",
-    followers: [{ context: "overseer", when: "at-once", note: "its composer's Quick Actions list, read again when Settings closes", by: ["src/components/OverseerView.tsx"] }],
+    followers: [{ context: "overseer", when: "at-once", note: "its composer's Quick Actions list, read again when Settings closes", by: ["src/lib/overseer-quick-actions.ts", "src/components/OverseerView.tsx"] }],
   }),
   "overseer.notes": setting<string>({
     id: "overseer.notes",

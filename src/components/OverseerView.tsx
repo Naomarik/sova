@@ -7,7 +7,7 @@ import { focusHeadingOnArrival } from "../lib/screen-focus";
 import { historyRows, nextProactivity, OVERSEER_HASH, overseerHistoryHref, PROACTIVITY, PROACTIVITY_HINT, PROACTIVITY_LABEL } from "../lib/overseer";
 import { headIdeasCount } from "../lib/ideas";
 import { isMainThread } from "../lib/regions";
-import { settingsOpenAt } from "../lib/settings-nav";
+import { createOverseerSettingsRead } from "../lib/overseer-quick-actions";
 import { announce, toast } from "../lib/ui-state";
 import { sessionWorking } from "../lib/workers";
 import { approvalsNote, overseerActionsLabel, schedulesMenuLabel, waitingSchedules } from "../lib/overseer-approvals";
@@ -47,11 +47,8 @@ export function OverseerView(props: {
   wiring: PaneWiring;
   titleRef?: (el: HTMLHeadingElement) => void;
 }) {
-  // Quick actions and proactivity come from the settings file. Re-read whenever the Settings
-  // dialog closes: that is the one place they are edited besides the head's own control.
-  const [settings, { refetch: refetchSettings, mutate: setSettings }] = createResource(getOverseerSettings);
-  createEffect(on(settingsOpenAt, (open) => open === null && void refetchSettings(), { defer: true }));
-  const quickActions = () => (settings.error ? [] : (settings()?.settings.quickActions ?? []));
+  // Quick actions and proactivity come from the settings file, read again whenever the Settings dialog closes.
+  const { settings, setSettings, quickActions } = createOverseerSettingsRead();
 
   /** A reload of the runtime (another tab cleared) remounts the chat even when the path is the same. */
   const [mount, setMount] = createSignal(0);

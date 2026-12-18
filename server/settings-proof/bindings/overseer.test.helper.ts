@@ -13,7 +13,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, mock } from "node:test";
-import type { OverseerSettings, WorkerChoice } from "../../../shared/protocol";
+import type { OverseerSettings, OverseerSettingsInfo, WorkerChoice } from "../../../shared/protocol";
+import type { OverseerSettingsRead } from "../../../src/lib/overseer-quick-actions";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
@@ -514,6 +515,14 @@ async function notesBeforePause(h: Awaited<ReturnType<typeof aPairing>>): Promis
 
 // ---- quick actions: the composer's list -------------------------------------------------------------------
 
+/** The Overseer page's read of its settings, as the composer holds it: its answer, or the read's failure. */
+async function pageRead(env: ProofEnv): Promise<OverseerSettingsRead> {
+  const res = await env.request("/api/settings/overseer");
+  if (!res.ok) return Object.assign(() => undefined, { error: new Error(await res.text()) });
+  const info = (await res.json()) as OverseerSettingsInfo;
+  return () => info;
+}
+const quickActionsLib = () => import("../../../src/lib/overseer-quick-actions");
 const QA = (id: string, label: string, prompt: string): OverseerSettings["quickActions"][number] => ({ id, label, description: `${label}, from the proof.`, prompt });
 
 // ---- the Overseer's memory -----------------------------------------------------------------------------
@@ -575,9 +584,20 @@ export const OVERSEER_BINDINGS = {
     values: [[QA("tidy", "Tidy My Sessions", "Archive what's done.")], [QA("plan", "Plan The Day", "List what's next."), QA("land", "Land What's Ready", "Land each ready branch.")]],
     save: (v, env) => saveForm(env, (s) => (s.quickActions = v)),
     places: {
-      // A read of the saved list back proves nothing of the composer: what it offers, and its re-read when Settings
-      // closes, live in the component until they move into a src/lib module it uses (approved, next).
-      overseer: { pending: "the composer's list and its re-read when Settings closes: to be moved into src/lib and proven there", by: "src/components/OverseerView.tsx" },
+      overseer: {
+        seam: "src/lib/overseer-quick-actions.ts createOverseerSettingsRead: offeredQuickActions over the page's read (GET /api/settings/overseer), read again when rereadsOn says (Settings closed)",
+        observe: async (env) => (await quickActionsLib()).offeredQuickActions(await pageRead(env)),
+        expect: (v: OverseerSettings["quickActions"]) => v,
+        // The Overseer's page is open while its list is edited in Settings: closing Settings has it read again and offer the
+        // new list (the reactive re-read itself: src/lib/overseer-quick-actions.browser.test.ts).
+        opened: {
+          take: pageRead,
+          observe: async (h, env) => {
+            const { offeredQuickActions, rereadsOn } = await quickActionsLib();
+            return offeredQuickActions(rereadsOn(null) ? await pageRead(env) : (h as Awaited<ReturnType<typeof pageRead>>));
+          },
+        },
+      },
     },
   },
   "overseer.pair-notes": {

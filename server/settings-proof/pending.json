@@ -15,7 +15,6 @@
     "organizations.photos-per-conversation × project-assistant",
     "organizations.assistant-model × project-assistant × opened",
     "overseer.explorer × workers × opened",
-    "overseer.quick-actions × overseer × src/components/OverseerView.tsx",
     "memory.summarizer",
     "memory.fallback",
     "memory.size-uniichat",

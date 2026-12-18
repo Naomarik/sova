@@ -264,7 +264,7 @@ async function chip(): Promise<Pick | null> {
   return login ? { id: login.id, name: login.name } : null;
 }
 /** A chat page kept open before a save: a chat made as the page makes one, held, its tabs' claude_login messages heard. */
-type OpenPage = { said: () => Pick | null | undefined };
+type OpenPage = { said: () => Pick | null | undefined; heard: Set<() => void> };
 let pages = 0;
 async function openPage(env: ProofEnv): Promise<OpenPage> {
   const cwd = join(env.agentDir, "proof-logins-cwd");
@@ -274,23 +274,34 @@ async function openPage(env: ProofEnv): Promise<OpenPage> {
   if (!res.ok || !out.path) throw new Error(`a chat for page ${++pages}: ${res.status} ${out.error}`);
   const { acquireChat } = await import("../../chat-manager");
   let last: Pick | null | undefined;
+  const heard = new Set<() => void>();
   (await acquireChat(out.path)).attach({
     wire: 1,
     send: (m: { type?: string; login?: Pick | null }) => {
-      if (m.type === "claude_login") last = m.login ? { id: m.login.id, name: m.login.name } : null;
+      if (m.type !== "claude_login") return;
+      last = m.login ? { id: m.login.id, name: m.login.name } : null;
+      for (const fn of heard) fn();
     },
   } as never);
-  return { said: () => last };
+  return { said: () => last, heard };
 }
 /**
- * The chip that page shows now: the last claude_login it was told, once it says what a chat with no login recorded is
- * on now (chip), or after LOGIN_WAIT_MS whatever it last said (a page told nothing keeps what it showed).
+ * The chip that page shows now: the last claude_login it was told, once it is what a chat with no login recorded is on
+ * now (chip), or, told nothing such within LOGIN_WAIT_MS, what it last said (a page told nothing keeps what it showed).
  */
 const LOGIN_WAIT_MS = 2_000;
 async function pageChip(page: OpenPage): Promise<Pick | null | undefined> {
-  const want = await chip();
-  for (const until = Date.now() + LOGIN_WAIT_MS; Date.now() < until; await new Promise((r) => setTimeout(r, 25)))
-    if (JSON.stringify(page.said()) === JSON.stringify(want)) break;
+  const want = JSON.stringify(await chip());
+  const now = () => JSON.stringify(page.said()) === want;
+  if (!now()) {
+    let hear = () => {};
+    await new Promise<void>((done) => {
+      const t = setTimeout(done, LOGIN_WAIT_MS);
+      hear = () => now() && (clearTimeout(t), done());
+      page.heard.add(hear);
+    });
+    page.heard.delete(hear);
+  }
   return page.said();
 }
 const OPEN_PAGE = { take: openPage, observe: (h: unknown) => pageChip(h as OpenPage) };

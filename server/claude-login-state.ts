@@ -156,8 +156,8 @@ export function claudeLoginAfterHello(branch: readonly unknown[], logins?: Claud
   return { type: "claude_login", login: login?.several ? login : null };
 }
 
-/** How long writes to the logins file gather before `followClaudeLogins` tells of them (a write is a temp file and a rename). */
-export const LOGINS_SETTLE_MS = 150;
+/** How long writes to the logins file gather before `followClaudeLogins` tells of them (each write is one rename into place). */
+export const LOGINS_SETTLE_MS = 50;
 
 /**
  * Tells `changed`, once per burst, when this host's Claude logins file (the registry chatClaudeLogin reads: a login's

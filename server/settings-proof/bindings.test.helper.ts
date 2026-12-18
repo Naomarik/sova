@@ -13,6 +13,7 @@ import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
 import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 import { PROFILES_BINDINGS } from "./bindings/profiles.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
+import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -24,6 +25,7 @@ export const SERVER_BINDINGS: Table = {
   ...OVERSEER_BINDINGS,
   ...SUMMARIES_BINDINGS,
   ...PROFILES_BINDINGS,
+  ...SEARCH_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -122,8 +124,6 @@ export const SERVER_BINDINGS: Table = {
   "mcp-servers.approve": pending("a button: its effect and refusal"),
   "mcp-servers.check": pending("a button: its effect and refusal"),
   "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
-  "search.local-service": pending("Search: a search's fallback and Read, and the container's start: next"),
-  "search.start": pending("a button: its effect and refusal"),
   "extensions.installed": pending("Extensions: a new chat's cards, an extension's page, commands and key, the Overseer's commands: next"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.add": pending("a button: its effect and refusal"),

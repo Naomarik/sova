@@ -589,5 +589,10 @@ export function localWebService(): LocalService {
   return shared;
 }
 
+/** Tests: make `s` the server's one service (built with a stand-in engine and transport); null: the real one again. */
+export function setLocalWebServiceForTests(s: LocalService | null): void {
+  shared = s;
+}
+
 /** Settings' view of it. */
 export const localServiceState = (): Promise<LocalSearchState> => localWebService().state();

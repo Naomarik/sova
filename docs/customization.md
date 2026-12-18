@@ -625,8 +625,8 @@ once per row. Answer within 2 seconds, with at most 64 KB of JSON:
   a row's details card or in the head (`Context`, `Open questions`, `Topics`, `Worktree`, `Worktrees`,
   `Model`, `Profile`, `Folder`, `Computer`, `Last active`, `Host`; case ignored) is refused. `on` is `row`, `head` or both;
   a word Sova doesn't know is ignored, so a later place can be added. At most 4 entries are read. A bad
-  entry, or a second one for the same key, is left out alone, and the answer then counts as a bad one,
-  as one with more than 4 entries does. Answer `204` (or `null`) when you show nothing: that is no fault.
+  entry, a second one for the same key, or one past the first 4 is left out quietly, and your good
+  entries keep showing. Answer `204` (or `null`) when you show nothing: that is no fault.
 - **On a row**, a chat carrying any label named for `row` gets one more line under its facts line: the
   values only, joined by ` · `, in the facts' muted voice, on one line, each value cut with an ellipsis
   when too long (`web-shop · fix-rounding`). Hovering shows each value with its name and "From
@@ -647,7 +647,7 @@ once per row. Answer within 2 seconds, with at most 64 KB of JSON:
 - **Only plain text.** A value is drawn as text, never markup or a link, and does nothing when pressed. A
   value holding an invisible or direction-changing character (a Unicode format character such as a
   zero-width space or a bidi override), or one that reads as one of Sova's own row words, is not drawn.
-- A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 bad answers
+- A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 such answers
   in a row Sova stops asking until the page reloads. The user can hide your labels from your extension's
   page (`Hide Labels on Sessions`), and the review before approval says "Shows its labels on sessions".
 - **Older Sovas.** Keep `needsContract` at `1.25` (or lower, if the rest of your extension needs less),

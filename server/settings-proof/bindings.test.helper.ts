@@ -76,7 +76,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
-  "extensions.program": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
   "keyboard.new-set": pending("a button: its effect and refusal"),

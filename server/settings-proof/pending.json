@@ -46,7 +46,6 @@
     "general.move-chats#cancel",
     "mcp-servers.sign-ins",
     "extensions.link-trust",
-    "extensions.program",
     "themes.theme-fonts",
     "themes.refresh",
     "keyboard.new-set",
@@ -112,6 +111,7 @@
     "accounts.openai-sign-out × open-chats",
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
     "accounts.return-login × mesh × server/claude-pool/agent.ts",
-    "extensions.installed × mesh × server/extension-link-trust.ts"
+    "extensions.installed × mesh × server/extension-link-trust.ts",
+    "extensions.program#restart"
   ]
 }

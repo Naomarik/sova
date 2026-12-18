@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { scratchRoot } from "../../test-scratch";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
+import { PROGRAM } from "./extensions-program.test.helper";
 import { fromBPeer, meshWorld } from "./mesh-peer.test.helper";
 
 const ID = "proof-ext";
@@ -325,4 +326,5 @@ export const EXTENSIONS_BINDINGS = {
   "extensions.approve": APPROVE,
   "extensions.choose-folder": CHOOSE_FOLDER,
   "extensions.remove": REMOVE,
+  "extensions.program": PROGRAM,
 };

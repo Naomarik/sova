@@ -11,6 +11,7 @@ import type { Bound } from "./engine.test.helper";
 import { DECISIONS_BINDINGS } from "./bindings/decisions.test.helper";
 import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
 import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
+import { PROFILES_BINDINGS } from "./bindings/profiles.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
@@ -22,6 +23,7 @@ export const SERVER_BINDINGS: Table = {
   ...DECISIONS_BINDINGS,
   ...OVERSEER_BINDINGS,
   ...SUMMARIES_BINDINGS,
+  ...PROFILES_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -54,7 +56,6 @@ export const SERVER_BINDINGS: Table = {
   "models.check-fireworks": pending("a button: its effect and refusal"),
   "profiles.yours": pending("Profiles: a chat started on a profile, and the places that list or start one: next"),
   "profiles.helpers": pending("Profiles: a worker's, a team's and an open chat's helpers: next"),
-  "profiles.default": pending("Profiles: a new chat with no profile named, and a project's coding session: next"),
   "profiles.hide": pending("a button: its effect and refusal"),
   "profiles.approve": pending("a button: its effect and refusal"),
   "profiles.restore-library": pending("a button: its effect and refusal"),

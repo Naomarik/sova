@@ -249,6 +249,8 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   // owner's upkeep of every value alike, and would hide which value is in force.
   "keyboard-sets": { read: (doc) => keyboardSetsOf(doc), base: { version: 2, revision: 3, sets: [{ id: "default", name: "Default", defaults: {}, overrides: {} }] } },
   "browser-keyboard-set": { read: (doc) => parseKeyboardPick(typeof doc === "string" ? doc : null), base: {} },
+  // The keys last in force, kept as the set in force's table is written (src/lib/keyboard-sets.ts putInForce): action ids.
+  "browser-keyboard-keys": { read: (doc) => (doc !== null && typeof doc === "object" && !Array.isArray(doc) ? doc : {}), base: {} },
   "voice-settings": { read: (doc) => voiceOf(doc), base: { version: 1, models: {}, devices: {} } },
 };
 

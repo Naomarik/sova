@@ -146,6 +146,8 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "voice/settings", names: ["readSettings", "activeModelId", "updateSettings", "decodeFor"] },
     { module: "voice/install", names: ["activeModel"] },
   ],
+  // The keys last in force in this browser, a mirror of the keyboard sets: the modules that open its key.
+  "browser-keyboard-keys": [{ access: /\bREMEMBERED_KEY\b/ }],
   // The keyboard sets: GET and PUT read them through the owner's own routes alone.
   "keyboard-sets": [{ module: "keybindings", names: ["readKeyboardSets", "writeKeyboardSets", "parseKeyboardSetsFile", "keyboardSetsPath"] }],
   memory: [

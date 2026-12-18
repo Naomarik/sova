@@ -7,6 +7,7 @@ import {
   canResetAll,
   changedIn,
   clashSentence,
+  recordingQuestion,
   createAboutSet,
   deleteQuestion,
   deleteRefusal,
@@ -679,7 +680,7 @@ export function KeyboardSettingsSection() {
                                   {(ok) => (
                                     <>
                                       <p class="kb-clash" role="alert">
-                                        {ok().warn}
+                                        {recordingQuestion(ok(), set()!, r.chord, mac)}
                                       </p>
                                       <div class="kb-name-actions">
                                         <button type="button" class="button button-sm" onClick={() => accept(id, ok())}>
@@ -696,10 +697,7 @@ export function KeyboardSettingsSection() {
                                   {(c) => (
                                     <>
                                       <p class="kb-clash" role="alert">
-                                        {clashSentence(c(), set()!, mac)} {c().warn ? `${c().warn} ` : ""}
-                                        {c().swaps
-                                          ? `Swap, and ${c().others[0]!.label} takes ${fmt(r.chord)}.`
-                                          : `Use it here, and ${c().others.length === 1 ? c().others[0]!.label : "those"} lose${c().others.length === 1 ? "s" : ""} ${c().others.length === 1 ? "its key" : "their keys"}.`}
+                                        {recordingQuestion(c(), set()!, r.chord, mac)}
                                       </p>
                                       <div class="kb-name-actions">
                                         <button type="button" class="button button-sm" onClick={() => accept(id, c())}>

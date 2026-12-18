@@ -121,6 +121,19 @@ describe("the factories refuse a declaration that isn't one", () => {
       assert.notEqual((STORES[s] as Store).place, "browser", `${s} is the browser's own: pagesOnly says nothing`);
     }
   });
+  test("a question built by a function names the function, and says what it asks", () => {
+    const by = { module: "src/lib/keyboard-edits.ts", name: "recordingQuestion" };
+    assert.throws(() => setting({ ...base, id: "decisions.x", confirmBy: by }), /say what it asks/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmBy: { module: "nowhere", name: "f" }, effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] }), /name a module/);
+    assert.ok(setting({ ...base, id: "decisions.x", confirm: "the key's warning", confirmBy: by }));
+    // Every declared one is a function its module exports.
+    for (const d of settingsList()) {
+      const c = (d as { confirmBy?: { module: string; name: string } }).confirmBy;
+      if (!c) continue;
+      const text = readFileSync(join(import.meta.dirname, "..", "..", c.module), "utf8");
+      assert.match(text, new RegExp(`export function ${c.name}\\(`), `${d.id}: ${c.module} exports no function ${c.name}`);
+    }
+  });
   test("only a project's file saves by its own confirm, and it always does", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);
     for (const [id, store] of Object.entries(STORES) as [string, Store][])

@@ -225,6 +225,8 @@ interface SettingSpec<T> extends Common {
   save: "staged" | "immediate" | "own-confirm";
   /** It asks first, in these words, before a change that undoes work (turning a project's queue off with branches in line). */
   confirm?: string;
+  /** The pure function that builds its question, when the words depend on what is asked about: see ConfirmBy. */
+  confirmBy?: ConfirmBy;
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
@@ -241,12 +243,24 @@ export interface OldKey {
 /** An old key's path. */
 export const oldKeyPath = (k: string | OldKey): string => (typeof k === "string" ? k : k.key);
 
+/**
+ * Where a question's words come from when they depend on what is asked about (a key's clash, its warning): the pure
+ * function the screen shows them by, `module` from the repo root and its export `name`. `confirm` then describes them,
+ * and the proof checks the words asked equal that function's output, never a pattern.
+ */
+export interface ConfirmBy {
+  module: string;
+  name: string;
+}
+
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
   store?: StoreId;
   /** It asks first, in these words. */
   confirm?: string;
+  /** The pure function that builds its question (see ConfirmBy). */
+  confirmBy?: ConfirmBy;
   effects: Followers;
 }
 
@@ -268,6 +282,9 @@ export type Fact = Readonly<FactSpec & { kind: "fact"; save: "read-only" }> & Br
 export type Decl = Setting<any> | Action | Fact;
 
 const ID = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
+function confirmByOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined): void {
+  if (by && (!confirm?.trim() || !/^[\w./-]+\.tsx?$/.test(by.module) || !/^\w+$/.test(by.name))) throw new Error(`settings: ${id}'s question is built by ${by.module}#${by.name}: say what it asks (confirm), and name a module and its export`);
+}
 function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
   if (!(SCREENS as readonly string[]).includes(c.id.slice(0, c.id.indexOf(".")))) throw new Error(`settings: "${c.id}" names no screen`);
@@ -307,6 +324,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
+  confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 
@@ -316,6 +334,7 @@ export function action(spec: ActionSpec): Action {
   followersOk(spec.id, spec.effects);
   if (spec.store !== undefined && !(spec.store in STORES)) throw new Error(`settings: ${spec.id} names an unknown store "${spec.store}"`);
   notOnlyPage(spec.id, spec.store, spec.effects);
+  confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 

@@ -38,8 +38,9 @@ export const KEYBOARD = screen("keyboard", {
     store: "keyboard-sets",
     key: "sets",
     save: "immediate",
-    // A key another action has, or one the browser or the system keeps, asks first; the words are the key's own.
-    confirm: "{the key's clash or warning, and what using it does}",
+    // A key another action has, or one the browser or the system keeps, asks first, in the words its judging builds.
+    confirm: "the key's warning, or who has it, its warning and what Swap Keys or Use It Here does",
+    confirmBy: { module: "src/lib/keyboard-edits.ts", name: "recordingQuestion" },
     followers: keysInForce("each action's key in every set"),
   }),
   "keyboard.new-set": action({

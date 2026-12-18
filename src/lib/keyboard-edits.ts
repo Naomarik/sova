@@ -251,6 +251,21 @@ export function clashSentence(r: Extract<Recording, { kind: "clash" }>, set: Key
   return same ? `${key} is ${list}.` : `${key} clashes with ${list}: one key starts the other.`;
 }
 
+/**
+ * What Settings → Keyboard asks before it saves a judged key, above Use It Anyway (or Reset Anyway), Swap Keys or Use It
+ * Here: the warning of a key this system's browser or the system keeps, or the clash, its warning and what taking it
+ * does (`current`: the row's key now, which Swap gives the other row). Null: nothing to ask. Settings' declaration of
+ * the keys names this as the words it asks in (shared/settings/keyboard.ts).
+ */
+export function recordingQuestion(rec: Recording, set: KeyboardSet, current: string | null, mac: boolean = keyPlatform.mac, release: Release = RELEASE): string | null {
+  if (rec.kind === "ok") return rec.warn ?? null;
+  if (rec.kind !== "clash") return null;
+  const then = rec.swaps
+    ? `Swap, and ${rec.others[0]!.label} takes ${formatChord(current, mac)}.`
+    : `Use it here, and ${rec.others.length === 1 ? rec.others[0]!.label : "those"} lose${rec.others.length === 1 ? "s" : ""} ${rec.others.length === 1 ? "its key" : "their keys"}.`;
+  return `${clashSentence(rec, set, mac, release)} ${rec.warn ? `${rec.warn} ` : ""}${then}`;
+}
+
 // ---- edits (pure: each returns a new document, or the refusal's sentence) ----
 
 type Edit = { doc: KeyboardSets } | { error: string };

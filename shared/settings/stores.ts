@@ -204,6 +204,15 @@ export const STORES = {
     pagesOnly: "the keys are the page's own: each open page puts its set's keys in force, and nothing on the server acts on a key",
   }),
   "browser-keyboard-set": s({ file: "browser:sova:keyboard-set", place: "browser", owner: "src/lib/keyboard-sets.ts", single: true }),
+  // The keys last in force in this browser, in force again from the moment a page opens until the sets arrive: a second
+  // copy of the keyboard sets' value in force, written whole by the set in force (its keys are action ids).
+  "browser-keyboard-keys": s({
+    file: "browser:sova:keyboard-keys",
+    place: "browser",
+    owner: "src/lib/keyboard-sets.ts",
+    single: true,
+    mirror: { of: "keyboard.sets", keys: [], by: "src/lib/keyboard-sets.ts", write: "putInForce" },
+  }),
   "browser-keyboard-dismissed": s({ file: "browser:sova:keyboard-defaults-dismissed", place: "browser", owner: "src/lib/keyboard-edits.ts", single: true }),
   // Settings → Voice: the model this host dictates with, and each device's decoding settings per model, beside each
   // downloaded model's self-test record (the owner's own). A missing or unreadable file is the defaults.

@@ -133,8 +133,6 @@
     "outreach.unlink",
     "themes.theme-fonts",
     "themes.refresh",
-    "keyboard.set",
-    "keyboard.sets",
     "keyboard.new-set",
     "keyboard.rename-set",
     "keyboard.delete-set",
@@ -172,6 +170,9 @@
     "themes.dark × page × opened",
     "themes.text-font × page × opened",
     "themes.code-font × page × opened",
-    "themes.text-size × page × opened"
+    "themes.text-size × page × opened",
+    "keyboard.sets × page × opened",
+    "keyboard.set × page × opened",
+    "keyboard.sets × confirm"
   ]
 }

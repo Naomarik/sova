@@ -19,6 +19,7 @@ import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
 import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
 import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
+import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -36,6 +37,7 @@ export const SERVER_BINDINGS: Table = {
   ...MESH_BINDINGS,
   ...PUBLIC_LINKS_BINDINGS,
   ...THEMES_BINDINGS,
+  ...KEYBOARD_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -165,8 +167,6 @@ export const SERVER_BINDINGS: Table = {
   "outreach.unlink": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
-  "keyboard.set": pending("Keyboard: the keys in force on a page: next"),
-  "keyboard.sets": pending("Keyboard: the keys in force on a page: next"),
   "keyboard.new-set": pending("a button: its effect and refusal"),
   "keyboard.rename-set": pending("a button: its effect and refusal"),
   "keyboard.delete-set": pending("a button: effect, refusal and confirmation"),

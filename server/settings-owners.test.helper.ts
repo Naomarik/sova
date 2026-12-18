@@ -17,6 +17,9 @@ import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { normalizeMemorySettings } from "./memory/settings";
 import { parseSettings, readNotes, readOverseerSettings } from "./overseer-store";
 import type { OverseerCaps, OverseerSettings } from "../shared/protocol";
+import { readSummarizerSettings } from "./topic-outline-settings";
+import { normalizeSessionTitleSettings } from "./session-titles-settings";
+import { sameChoice } from "../pi-config/extensions/mode/delegate.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -51,6 +54,9 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     },
     base: {},
   },
+  // What the owner reads from the file is the chain it runs: kept here under the key it lives at.
+  "topic-outline": { read: (doc) => ({ summarizers: viaFile(readSummarizerSettings)(doc).settings }), base: {} },
+  "session-titles": { read: normalizeSessionTitleSettings, base: { version: 1 } },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -61,7 +67,7 @@ export interface Owner {
   /** Valid values of a model, list or editor kind, the first not its default. */
   samples?: unknown[];
   /** The owner's reading of one value, for a setting only its owner reads (`ownerParse`). */
-  parse?: (raw: unknown) => unknown;
+  parse?: (raw: unknown, doc: unknown) => unknown;
 }
 
 /** A worker choice as Decisions reads its fallback (pi-config's parser). */
@@ -76,6 +82,8 @@ type Baton = ReturnType<typeof readBatonSettings>;
 type Mem = ReturnType<typeof normalizeMemorySettings>;
 const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, ...more });
 const WORKERS = [{ backend: "pi", model: "prov/m", effort: "off" }, { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" }, { backend: "pi", model: "m", effort: "nope" }];
+type Titles = ReturnType<typeof normalizeSessionTitleSettings>;
+const titles = (pick: (s: Titles) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "session-titles", pick, ...more });
 type Ovr = OverseerSettings;
 const ovr = (pick: (s: Ovr) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "overseer", pick, ...more });
 /** One overseer.json key as its owner's strict parse reads it alone (undefined: refused). */
@@ -145,6 +153,35 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "overseer.extra-instructions": ovr((s) => s.extraSystemPrompt),
   "overseer.auto-resume": ovr((s) => s.autoResume !== false),
   "overseer.memory": ovr((s) => s.memory ?? null, { samples: [{ on: false, type: "zoomable" }, { on: true, type: "uniichat", size: 64 }, { on: true, type: "uniichat", size: 9999 }, { on: "yes", type: "uniichat" }] }),
+  "summaries.line-models": {
+    store: "topic-outline",
+    pick: (s) => s.summarizers,
+    samples: [
+      [{ backend: "pi", model: "p/m" }],
+      [{ backend: "claude-code", model: "claude-sonnet-4-5", timeoutMs: 1 }, { backend: "pi", model: "a/b" }, { backend: "pi", model: "c/d" }],
+      [{ backend: "x", model: "y" }, { backend: "pi", model: "" }],
+      [],
+    ],
+    // The chain the extension keeps (an entry it can't run skipped), or nothing when it keeps none.
+    parse: (raw) => {
+      const info = viaFile(readSummarizerSettings)({ summarizers: raw });
+      return info.usingDefaults ? undefined : info.settings;
+    },
+  },
+  "summaries.titles-on": titles((s) => s.enabled),
+  "summaries.titles-interval": titles((s) => s.intervalMinutes),
+  "summaries.titles-quiet": titles((s) => s.quietMinutes),
+  "summaries.titles-primary": titles((s) => s.primary, { samples: WORKERS, parse: workerOf }),
+  "summaries.titles-fallback": titles((s) => s.fallback, {
+    samples: [...WORKERS, { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" }],
+    // A fallback that is the same model as the primary in force is none.
+    parse: (raw, doc) => {
+      const fb = choiceOf(raw);
+      if (!fb) return fb;
+      const primary = workerOf((doc as { primary?: unknown } | undefined)?.primary) ?? normalizeSessionTitleSettings({ version: 1 }).primary;
+      return sameChoice(fb, primary) ? null : fb;
+    },
+  }),
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

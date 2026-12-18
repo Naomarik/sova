@@ -36,6 +36,13 @@
     "overseer.explorer",
     "overseer.extra-instructions",
     "overseer.auto-resume",
-    "overseer.memory"
+    "overseer.memory",
+    "summaries.line-models",
+    "summaries.titles-on",
+    "summaries.titles-interval",
+    "summaries.titles-quiet",
+    "summaries.titles-primary",
+    "summaries.titles-fallback",
+    "summaries.shorten-titles"
   ]
 }

@@ -24,6 +24,8 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
     { module: "project-assistant", names: ["assistantPhotoLimits"] },
   ],
   overseer: [{ module: "overseer-store", names: ["readOverseerSettings", "pairNotesSetting", "parseSettings", "patchOverseerSettings"] }],
+  "topic-outline": [{ module: "topic-outline-settings", names: ["readSummarizerSettings", "summarizerChainEntries"] }],
+  "session-titles": [{ module: "session-titles-settings", names: ["readSessionTitleSettings", "normalizeSessionTitleSettings", "sessionTitleSettingsInfo"] }],
   memory: [
     {
       module: "memory/settings",
@@ -42,8 +44,15 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/sova-settings.ts": { why: "a Create chat's settings card reads and writes the file as the screen does" },
   "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
   "server/app.ts": {
-    why: "composition root: hands decisionSettings to alignment triage and worker checks, both declared; the mode menu's GET shows the memory choice new chats start on",
-    only: ["{ settings: decisionSettings,", "modeInfo(readMode(), defaultMemoryChoice())"],
+    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' own GETs; the mode menu's GET shows the memory choice new chats start on",
+    only: [
+      "{ settings: decisionSettings,",
+      "modeInfo(readMode(), defaultMemoryChoice())",
+      "settings: () => readSessionTitleSettings(),",
+      "summaryFromChain(readSessionTitleSettings(), prompt, titleDeps())",
+      "sessionTitleSettingsInfo(titleModelProblem)",
+      'app.get("/api/settings/summarizer", (c) => c.json(readSummarizerSettings()));',
+    ],
   },
   "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
   "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },

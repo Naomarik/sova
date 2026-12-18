@@ -33,8 +33,8 @@ export interface Situation<T> {
   override?: { value: T; from: string };
   /** Why this computer can't have it, when it can't. */
   unavailable?: string;
-  /** The owner's own reading of one stored value, for a setting only its owner can read (`ownerParse`). */
-  parse?: (raw: unknown) => T | undefined;
+  /** The owner's own reading of one stored value, for a setting only its owner can read (`ownerParse`); `doc` is the whole document, for a value read against its siblings. */
+  parse?: (raw: unknown, doc: unknown) => T | undefined;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -85,14 +85,14 @@ export function byKind<T>(decl: Setting<T>, raw: unknown): T | undefined {
 }
 
 /** The stored value of a setting in its store's document: its key when it holds a value, else the first old key that does; undefined when none does. */
-export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw: unknown) => T | undefined): T | undefined {
+export function storedValue<T>(decl: Setting<T>, doc: unknown, ownerParse?: (raw: unknown, doc: unknown) => T | undefined): T | undefined {
   if (decl.ownerParse && !ownerParse) throw new Error(`settings: only its owner reads ${decl.id}: pass the owner's parse`);
   const requires = (STORES[decl.store] as Store).requires;
   if (requires && !Object.entries(requires).every(([k, v]) => Object.is(valueAt(doc, k), v))) return undefined;
-  const read = ownerParse ?? decl.parse ?? ((raw: unknown) => byKind(decl, raw));
+  const read = ownerParse ?? decl.parse ?? ((raw: unknown, _doc: unknown) => byKind(decl, raw));
   for (const key of [decl.key, ...(decl.oldKeys ?? [])]) {
     if (!hasKey(doc, key)) continue;
-    const v = read(valueAt(doc, key));
+    const v = read(valueAt(doc, key), doc);
     if (v !== undefined) return v;
   }
   return undefined;

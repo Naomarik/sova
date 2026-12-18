@@ -183,8 +183,9 @@ interface SettingSpec<T> extends Common {
   /**
    * The stored value read the way its owner reads it, or undefined when it doesn't hold one (the default
    * is then in force). Without it a value is read by its kind (shared/settings/in-force.ts `byKind`).
+   * `doc` is the store's whole document, for a value its owner reads against its siblings.
    */
-  parse?: (raw: unknown) => T | undefined;
+  parse?: (raw: unknown, doc: unknown) => T | undefined;
   /**
    * Only its owner can read it (its parser lives where the declarations can't import it: a pi-config
    * extension, a server module that touches files). The value in force is then resolved with the owner's

@@ -50,6 +50,10 @@ export const STORES = {
   web: s({ file: "~s/settings.json", place: "host", owner: "server/web-settings.ts", sync: { category: "settings", doc: "settings:sova/settings.json" }, internal: ["version"], requires: { version: 1 } }),
   overseer: s({ file: "~s/overseer.json", place: "host", owner: "server/overseer-store.ts", internal: ["version"] }),
   "overseer-notes": s({ file: "~s/overseer-notes.md", place: "host", owner: "server/overseer-store.ts", single: true }),
+  // pi-config's topic-outline extension's file, shared with pi in the terminal: Settings writes only `summarizers`;
+  // the extension's other keys (and each entry's timeout and budget) are the person's, kept exactly as they are.
+  "topic-outline": s({ file: "~a/topic-outline.json", place: "computer", owner: "server/topic-outline-settings.ts", internal: ["trigger", "limits", "claudeBin", "shareWithSessions", "shareLastHeading"] }),
+  "session-titles": s({ file: "~s/session-titles-settings.json", place: "host", owner: "server/session-titles-settings.ts", internal: ["version"], requires: { version: 1 } }),
   memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),
 } as const satisfies Record<string, Store>;

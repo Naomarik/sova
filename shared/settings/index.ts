@@ -9,6 +9,7 @@ import { DECISIONS } from "./decisions";
 import { MEMORY } from "./memory";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
+import { SUMMARIES } from "./summaries";
 
 export * from "./declare";
 export { PLACES, STORES, STORE_IDS, storeOf, whereKept, type Place, type Store, type StoreId, type SyncCategory } from "./stores";
@@ -19,6 +20,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 const BY_SCREEN = {
   overseer: OVERSEER,
   decisions: DECISIONS,
+  summaries: SUMMARIES,
   memory: MEMORY,
   organizations: ORGANIZATIONS,
 } as const satisfies Partial<Record<Screen, Record<string, Decl>>>;

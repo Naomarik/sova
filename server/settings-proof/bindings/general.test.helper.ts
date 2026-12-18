@@ -11,7 +11,7 @@ import { mkdirSync, readdirSync, utimesSync, writeFileSync, existsSync } from "n
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { SessionSummary } from "../../../shared/protocol";
-import { json } from "../harness.test.helper";
+import { json, PROOF_PI_BASE } from "../harness.test.helper";
 
 const done = () => new Response("{}");
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
@@ -170,6 +170,57 @@ const workerExpect = (v: boolean) => (v ? "its own home, its record beside it" :
 /** A thing made before the save: where it is written stays where it was. */
 const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({ take: make, observe: async (path: unknown) => layoutOf(path as string) });
 
+// ---- New context files and skills start on ---------------------------------------------------------------------
+
+/**
+ * Whether a context file no one has decided loads into a new chat (context-approval.json), saved as the screen's
+ * switch saves it (src/lib/api.ts setContextApproval: PUT /api/settings/context-approval). The folder's AGENTS.md
+ * holds a marker; the place is a new chat's first turn: whether the marker is in the model request it sends.
+ */
+const MARKER = "PROOF-CONTEXT-MARKER-7f3a";
+const withContextFile = (dir: string): string => (mkdirSync(dir, { recursive: true }), writeFileSync(join(dir, "AGENTS.md"), `# Proof\n\n${MARKER}\n`), dir);
+const loaded = (v: boolean) => (v ? "its context file loaded" : "its context file off");
+const markerIn = (body: string) => loaded(body.includes(MARKER));
+/** A new chat in a folder of its own with an undecided AGENTS.md (POST /api/sessions). */
+async function aChatBesideAFile(env: ProofEnv): Promise<string> {
+  const res = await env.request("/api/sessions", json("POST", { cwd: withContextFile(join(env.agentDir, "proof-context-cwd")) }));
+  const out = (await res.json()) as { path?: string; error?: string };
+  if (!res.ok || !out.path) throw new Error(`a new chat: ${res.status} ${out.error}`);
+  return out.path;
+}
+/** New Coding Session in a project whose root holds an undecided AGENTS.md. */
+async function aCodingSessionBesideAFile(env: ProofEnv): Promise<string> {
+  const { theWorld } = await import("./organizations.test.helper");
+  const { readProject } = await import("../../projects/spaces");
+  withContextFile(readProject((await theWorld(env)).projectId).root);
+  return aCodingSession(env);
+}
+/** New chats start on the proof's own pi model (its address answers nothing: a turn fails offline once its request is made), Claude Code off. */
+function onTheProofModel(env: ProofEnv): void {
+  const [provider, model] = PROOF_PI_BASE.split("/");
+  writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: provider, defaultModel: model, defaultThinkingLevel: "off", retry: { enabled: false } }));
+  writeFileSync(join(env.agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: ["claude-code"], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] }));
+}
+/** A turn of the chat at `path`: whether the folder's context file is in the model request it sends. */
+const aTurnOf = async (env: ProofEnv, path: string) => markerIn(await (await import("./profiles.test.helper")).aTurn(env, path));
+/**
+ * A chat whose first message went before the save: its next turn, on a build made after it. (One opened but not sent yet is still a new chat: its
+ * build reads the switch again at its first send, and the save tells such chats, server/projects/skills-chats.ts.)
+ */
+const startedBefore = (make: (env: ProofEnv) => Promise<string>) => ({
+  take: async (env: ProofEnv) => {
+    const path = await (await import("./profiles.test.helper")).hold(await make(env));
+    await aTurnOf(env, path);
+    return path;
+  },
+  // Its next turn on a build made after the save (the chat let go and opened again): its first message fixed what loads.
+  observe: async (path: unknown, env: ProofEnv) => {
+    const p = path as string;
+    await (await import("../../chat-manager")).disposeHeldChat(p, "the settings proof let it go");
+    return aTurnOf(env, await (await import("./profiles.test.helper")).hold(p));
+  },
+});
+
 export const GENERAL_BINDINGS = {
   "general.recent-count": {
     prepare: async () => void (await import("../../../src/lib/recent")).setRecentCount(5),
@@ -281,6 +332,24 @@ export const GENERAL_BINDINGS = {
         expect: workerExpect,
         // A chat made before the save: its worker started after it is written where that chat's helpers always were.
         opened: { take: aNewChat, observe: (parent, env) => aWorkerOf(env, parent as string) },
+      },
+    },
+  },
+  "general.context-approval": {
+    prepare: async (env) => onTheProofModel(env),
+    save: (v: boolean, env) => env.request("/api/settings/context-approval", json("PUT", { allowWithoutAsking: v })),
+    places: {
+      "new-chats": {
+        seam: "server/chat-manager.ts a new chat's build (folderRuleFor) → server/approvals.ts approvalLookupForCwd: whether an undecided context file reaches its first turn",
+        observe: async (env) => aTurnOf(env, await aChatBesideAFile(env)),
+        expect: loaded,
+        opened: startedBefore(aChatBesideAFile),
+      },
+      "project-sessions": {
+        seam: "server/projects/folder-rule.ts folderRuleForCwd (New Coding Session in a project) → whether the project's undecided context file reaches its first turn",
+        observe: async (env) => aTurnOf(env, await aCodingSessionBesideAFile(env)),
+        expect: loaded,
+        opened: startedBefore(aCodingSessionBesideAFile),
       },
     },
   },

@@ -92,7 +92,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "general.context-approval": pending("General: next"),
   "general.agent-cpu": pending("General: next"),
   "general.update-source": pending("General: next"),
   "general.auto-check": pending("General: next"),

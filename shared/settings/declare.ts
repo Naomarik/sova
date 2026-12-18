@@ -199,6 +199,11 @@ interface SettingSpec<T> extends Common {
    * (shared/settings/in-force.ts `Situation.adjust`) and applied to what is stored or to the default alike.
    */
   dependsOn?: string;
+  /**
+   * What its owner acts on when the store is there but holds no usable value (an unreadable file, no switch in it):
+   * a value that fails closed, never the default, which then holds only while there is no store at all.
+   */
+  failsClosed?: T;
   /** A number kept in smaller units than it is typed in: stored = typed × scale (MB typed, bytes kept). */
   scale?: number;
   store: StoreId;

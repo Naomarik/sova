@@ -80,6 +80,20 @@
     "merge-queue.review-model",
     "merge-queue.thread-model",
     "merge-queue.save-project",
-    "merge-queue.setup-chat"
+    "merge-queue.setup-chat",
+    "general.recent-count",
+    "general.compress-work",
+    "general.summary-line",
+    "general.hover-details",
+    "general.chat-homes",
+    "general.context-approval",
+    "general.agent-cpu",
+    "general.update-source",
+    "general.auto-check",
+    "general.auto-upgrade",
+    "general.move-chats",
+    "general.restart",
+    "general.upgrade",
+    "general.check-now"
   ]
 }

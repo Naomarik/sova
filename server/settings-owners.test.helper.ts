@@ -41,6 +41,13 @@ import { projectKey } from "./merge-queue/store";
 import { readOverride } from "./merge-queue/strategy";
 import { readScanOverride } from "./merge-queue/scan-level";
 import { readModels } from "./merge-queue/models";
+import { normalizeRecentCount } from "../src/lib/recent";
+import { parseCompressWork } from "../src/lib/work-compression";
+import { parseShowSummaries } from "../src/lib/summary-line";
+import { parseRowHoverCard } from "../src/lib/row-hover-card";
+import { allowWithoutAsking, contextApprovalPath } from "./context-approval-setting";
+import { AgentCpu } from "./agent-cpu";
+import { parseSource, readUpdatesFile } from "./updates/state";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -80,7 +87,6 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "session-titles": { read: normalizeSessionTitleSettings, base: { version: 1 } },
   // Sova's settings.json is read from its one place (a path fixed when the module loads, under the scratch state dir);
   // only this file's keys come back: the plan hand-off and team briefing ride the same answer from files of their own.
-  // storage.chatHomes is General's, read back once General declares it.
   web: {
     read: (doc) => {
       const file = join(stateRoot(), "settings.json");
@@ -88,7 +94,7 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
       if (doc === undefined) rmSync(file, { force: true });
       else writeFileSync(file, JSON.stringify(doc));
       const r = readWebSettings();
-      return { version: 1, experimental: { antigravity: r.experimental.antigravity }, alignment: r.alignment };
+      return { version: 1, experimental: { antigravity: r.experimental.antigravity }, alignment: r.alignment, storage: r.storage };
     },
     base: { version: 1 },
   },
@@ -132,6 +138,38 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "merge-queue-strategy": { read: (doc) => ({ how: readOverride(inQueueDir("strategy.json", doc))?.how ?? null }), base: {} },
   "merge-queue-scan": { read: (doc) => ({ v: 1, level: readScanOverride(inQueueDir("scan.json", doc))?.level ?? null }), base: { v: 1 } },
   "merge-queue-models": { read: (doc) => readModels(inQueueDir("models.json", doc)), base: {} },
+  // This browser's values, each one stored string read by its module's own parse (src/lib).
+  "browser-recent-count": { read: (doc) => normalizeRecentCount(doc ?? null), base: {} },
+  "browser-compress-work": { read: (doc) => parseCompressWork(typeof doc === "string" ? doc : null), base: {} },
+  "browser-show-summaries": { read: (doc) => parseShowSummaries(typeof doc === "string" ? doc : null), base: {} },
+  "browser-row-hover-card": { read: (doc) => parseRowHoverCard(typeof doc === "string" ? doc : null), base: {} },
+  // Read from its one place under the scratch state dir: absent is on, anything unreadable asks first.
+  "context-approval": {
+    read: (doc) => {
+      mkdirSync(stateRoot(), { recursive: true });
+      if (doc === undefined) rmSync(contextApprovalPath(), { force: true });
+      else writeFileSync(contextApprovalPath(), JSON.stringify(doc));
+      return { allowWithoutAsking: allowWithoutAsking() };
+    },
+    base: {},
+  },
+  // The saved ceiling only (no cgroup, no command: what it reads from its file).
+  "agent-cpu": {
+    read: (doc) => {
+      const file = join(dir, `cpu${++n}.json`);
+      if (doc !== undefined) writeFileSync(file, JSON.stringify(doc));
+      return { maxCores: new AgentCpu({ file: () => file, tree: {} as never, legacyBusy: () => false }).saved() };
+    },
+    base: {},
+  },
+  updates: {
+    read: (doc) => {
+      const file = join(dir, `u${++n}.json`);
+      if (doc !== undefined) writeFileSync(file, JSON.stringify(doc));
+      return readUpdatesFile(file);
+    },
+    base: {},
+  },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -413,6 +451,29 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     samples: [{ model: "prov/m", thinking: "low" }, { model: "prov/m" }, { model: "x" }],
     parse: (_raw, doc) => readModels(inQueueDir("models.json", doc)).thread,
   },
+  "general.recent-count": { store: "browser-recent-count", pick: (s) => s, samples: ["7", "3", "20", "50", "1", "7.5"], parse: (raw) => normalizeRecentCount(raw) },
+  "general.compress-work": { store: "browser-compress-work", pick: (s) => s, samples: ["true", "false"] },
+  "general.summary-line": { store: "browser-show-summaries", pick: (s) => s, samples: ["true", "false"] },
+  "general.hover-details": { store: "browser-row-hover-card", pick: (s) => s, samples: ["true", "false"] },
+  "general.chat-homes": { store: "web", pick: (s) => s.storage.chatHomes },
+  "general.context-approval": {
+    store: "context-approval",
+    pick: (s) => s.allowWithoutAsking,
+  },
+  "general.agent-cpu": {
+    store: "agent-cpu",
+    pick: (s) => s.maxCores,
+    samples: [4, 1, 0, 2.5, "4", null],
+    parse: (raw) => (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? raw : null),
+  },
+  "general.update-source": {
+    store: "updates",
+    pick: (s) => s.source,
+    samples: [{ kind: "master" }, { kind: "branch", branch: "feat/x" }, { kind: "release", tag: "v1.2.3" }, { kind: "release", tag: "nope" }, { kind: "branch", branch: "" }],
+    parse: (raw) => parseSource(raw) ?? undefined,
+  },
+  "general.auto-check": { store: "updates", pick: (s) => s.autoCheck },
+  "general.auto-upgrade": { store: "updates", pick: (s) => s.autoUpgrade },
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

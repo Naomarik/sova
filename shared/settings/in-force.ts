@@ -6,6 +6,8 @@
  * - `overridden`: something above the person's choice sets it (an environment variable, a project's own
  *   value); the stored preference is kept as it is, never overwritten, and returns once the override goes;
  * - `stored`: the stored value, read by the setting's own parse or by its kind;
+ * - `fails-closed`: a document is there but holds no usable value, and its owner then acts on the setting's
+ *   `failsClosed` value, never its default (a switch whose unreadable file asks first);
  * - `inherited`: nothing stored here, so a wider value counts (a project following its host);
  * - `default`: nothing stored, or what is stored doesn't hold a value.
  * A retired key never reaches this: only a declared setting's `key`, then its `oldKeys`, are read.
@@ -15,7 +17,7 @@ import { check, type Rule } from "../form-rules";
 import { oldKeyPath, type Setting } from "./declare";
 import { STORES, type Store } from "./stores";
 
-export type InForceWhy = "unavailable" | "overridden" | "stored" | "inherited" | "default";
+export type InForceWhy = "unavailable" | "overridden" | "stored" | "fails-closed" | "inherited" | "default";
 
 export interface InForce<T> {
   value: T;
@@ -110,6 +112,7 @@ export function inForce<T>(decl: Setting<T>, at: Situation<T> = {}): InForce<T> 
   if (at.override) return { value: at.override.value, why: "overridden", stored, from: at.override.from };
   const own = (v: T) => (at.adjust ? at.adjust(v, at.doc) : v);
   if (stored !== undefined) return { value: own(stored), why: "stored", stored };
+  if (decl.failsClosed !== undefined && at.doc !== undefined) return { value: decl.failsClosed, why: "fails-closed", stored };
   if (at.inherited) return { value: at.inherited.value, why: "inherited", stored, from: at.inherited.from };
   return { value: own(decl.default), why: "default", stored };
 }

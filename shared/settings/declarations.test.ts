@@ -242,3 +242,21 @@ test("the screens not yet declared only shrink (shared/settings/undeclared.json)
 // Keep the type of a whole list usable by a proof table.
 const _decls: readonly Decl[] = all;
 void _decls;
+
+test("a value that fails closed holds only while its store is there with nothing usable in it", () => {
+  const d = setting<boolean>({
+    id: "general.x-fails-closed",
+    kind: "switch",
+    label: "X",
+    default: true,
+    failsClosed: false,
+    store: "context-approval",
+    key: "allowWithoutAsking",
+    save: "immediate",
+    followers: [{ context: "new-chats", when: "next-new-chat", by: ["server/build-loadout.ts"] }],
+  });
+  assert.deepEqual(inForce(d, {}), { value: true, why: "default", stored: undefined });
+  assert.deepEqual(inForce(d, { doc: {} }), { value: false, why: "fails-closed", stored: undefined });
+  assert.deepEqual(inForce(d, { doc: { allowWithoutAsking: "yes" } }), { value: false, why: "fails-closed", stored: undefined });
+  assert.equal(inForce(d, { doc: { allowWithoutAsking: true } }).value, true);
+});

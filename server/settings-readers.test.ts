@@ -39,8 +39,17 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "align-settings", names: ["alignSettingsInfo", "alignNow", "alignForPick"] },
     { module: "pi-config/extensions/mode/align-settings", names: ["loadAlignSettings", "alignSettingsReader"] },
   ],
-  // chatHomesOn (storage.chatHomes) is General's: listed here once General declares it.
-  web: [{ module: "web-settings", names: ["readWebSettings", "reviewSaved", "antigravityOn"] }],
+  // A new chat's place is read through chat-homes/place.ts, which reads the chat homes switch itself.
+  web: [
+    { module: "web-settings", names: ["readWebSettings", "reviewSaved", "antigravityOn", "chatHomesOn"] },
+    { module: "chat-homes/place", names: ["newChatPlace", "createNewChatFile", "newChatPlacer"] },
+  ],
+  "context-approval": [{ module: "context-approval-setting", names: ["allowWithoutAsking"] }],
+  "agent-cpu": [{ module: "agent-cpu", names: ["agentCpu", "AgentCpu"] }],
+  updates: [
+    { module: "updates/state", names: ["readUpdatesFile"] },
+    { module: "updates/routes", names: ["updates"] },
+  ],
   "team-briefing": [{ module: "pi-config/extensions/subagents/briefing", names: ["readTeamBriefing", "teamBriefingOf", "teamBriefingOn", "briefingMode"] }],
   "align-worker-card": [{ module: "pi-config/extensions/mode/align-worker-card", names: ["readAlignWorkerCard", "alignWorkerCardOn"] }],
   push: [{ module: "push-store", names: ["readPushSettings", "parsePushSettings", "inQuietHours"] }],
@@ -134,6 +143,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
     why: "a project's settings page (the project overseer's) shows the queue's scan from the project file, and proposes changes as cards the user applies",
     only: ['const scan = (JSON.parse(text ?? "null") as { merge?: { scan?: unknown } } | null)?.merge?.scan;'],
   },
+  "server/approvals-routes.ts": { why: "Settings → General's own GET and PUT of New context files and skills start on (its body's field has the switch's name)" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

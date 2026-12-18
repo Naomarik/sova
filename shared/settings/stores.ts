@@ -88,6 +88,15 @@ export const STORES = {
   "merge-queue-strategy": s({ file: "~s/merge-queue/<project key>/strategy.json", place: "host", owner: "server/merge-queue/strategy.ts", internal: ["at"] }),
   "merge-queue-scan": s({ file: "~s/merge-queue/<project key>/scan.json", place: "host", owner: "server/merge-queue/scan-level.ts", internal: ["v", "at"], requires: { v: 1 } }),
   "merge-queue-models": s({ file: "~s/merge-queue/<project key>/models.json", place: "host", owner: "server/merge-queue/models.ts" }),
+  // This browser's preferences: one localStorage value each, the text "true"/"false" or a number.
+  "browser-recent-count": s({ file: "browser:sova:recent-count", place: "browser", owner: "src/lib/recent.ts", single: true }),
+  "browser-compress-work": s({ file: "browser:sova:compress-work", place: "browser", owner: "src/lib/work-compression.ts", single: true }),
+  "browser-show-summaries": s({ file: "browser:sova:show-summaries", place: "browser", owner: "src/lib/summary-line.ts", single: true }),
+  "browser-row-hover-card": s({ file: "browser:sova:row-hover-card", place: "browser", owner: "src/lib/row-hover-card.ts", single: true }),
+  // No file: on. One that can't be read, or holds no switch, fails closed: asking first.
+  "context-approval": s({ file: "~s/context-approval.json", place: "host", owner: "server/context-approval-setting.ts" }),
+  "agent-cpu": s({ file: "~s/agent-cpu.json", place: "host", owner: "server/agent-cpu.ts" }),
+  updates: s({ file: "~s/updates.json", place: "host", owner: "server/updates/state.ts", internal: ["lastCheck", "lastUpgrade", "releases", "holdAfter"] }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

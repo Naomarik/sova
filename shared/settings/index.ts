@@ -8,6 +8,7 @@ import { SCREENS, type Decl, type Screen } from "./declare";
 import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
+import { GENERAL } from "./general";
 import { MEMORY } from "./memory";
 import { MERGE_QUEUE } from "./merge-queue";
 import { MODELS } from "./models";
@@ -24,6 +25,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 
 /** Each screen's declarations, keyed by screen; a screen not yet declared is absent (shared/settings/undeclared.json counts them). */
 const BY_SCREEN = {
+  general: GENERAL,
   models: MODELS,
   alignment: ALIGNMENT,
   profiles: PROFILES,

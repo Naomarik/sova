@@ -89,11 +89,6 @@
     "mcp-servers.sign-ins",
     "extensions.link-trust",
     "extensions.program",
-    "mesh.sync-settings",
-    "mesh.sync-themes",
-    "mesh.sync-extensions",
-    "mesh.sync-logins",
-    "mesh.subscriptions",
     "mesh.front-door",
     "themes.theme-fonts",
     "themes.refresh",
@@ -147,6 +142,9 @@
     "public-links.verify × public-links × server/share/candidate.ts",
     "public-links.download × public-links × server/share/tunnel/download.ts",
     "public-links.resync × mesh × server/mesh/build-id.ts",
-    "public-links.verify#cancel"
+    "public-links.verify#cancel",
+    "mesh.sync-logins × accounts × server/openai-login.ts",
+    "mesh.subscriptions × mesh × server/claude-pool/index.ts",
+    "mesh.subscriptions × accounts × server/openai-login.ts"
   ]
 }

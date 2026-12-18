@@ -36,6 +36,11 @@
     "public-links.gateway × mesh: each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it",
     "public-links.gateway × project-sessions: each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it",
     "public-links.account × public-links: each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it",
-    "public-links.account × project-sessions: each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it"
+    "public-links.account × project-sessions: each mint, gateway answer and preview reads the setting as it runs; nothing made before the save holds it",
+    "mesh.sync-settings × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
+    "mesh.sync-themes × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
+    "mesh.sync-extensions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
+    "mesh.sync-logins × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through",
+    "mesh.subscriptions × mesh: a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through"
   ]
 }

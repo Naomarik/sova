@@ -40,6 +40,14 @@ const PROOF_MODELS = {
   },
 };
 
+/** The app proofEnv built: for a seam that is reached as another caller than the page (a paired peer through the peer
+    listener's gate, which hands each request to the app's fetch itself). */
+let builtApp: { fetch(req: Request, env?: unknown): Response | Promise<Response> } | null = null;
+export function proofApp(): { fetch(req: Request, env?: unknown): Response | Promise<Response> } {
+  if (!builtApp) throw new Error("proofApp: proofEnv has not built the app yet");
+  return builtApp;
+}
+
 /** The port this listener would be bound to: no socket is opened (as server/auth-gate.test.ts). */
 const PORT = 47_915;
 
@@ -48,6 +56,7 @@ export async function proofEnv(agentDir: string): Promise<ProofEnv> {
   if (!existsSync(join(agentDir, "models.json"))) writeFileSync(join(agentDir, "models.json"), JSON.stringify(PROOF_MODELS));
   const { testApp } = await import("../mesh/app-test-fixtures");
   const app = await testApp();
+  builtApp = app;
   const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = await import("../auth");
   initAuthToken();
   setAuthPort(PORT);

@@ -97,13 +97,15 @@ test("a context two followers share is proven once per follower: one proven, one
   // presses and landings (server/message-labels.ts) follow it. A proof of the first doesn't cover the second.
   const d = S["decisions.message-labels"];
   const b = D["decisions.message-labels"] as Binding;
-  const entries = b.places["open-chats"] as readonly unknown[];
-  const proven = entries.filter((e) => !(e as object).hasOwnProperty("pending")) as import("./engine.test.helper").PlaceProof<boolean>[];
+  type Proof = import("./engine.test.helper").PlaceProof<boolean>;
+  const entries = b.places["open-chats"] as readonly Proof[];
+  const proven = entries.filter((e) => e.seam.startsWith("server/message-labeller.ts"));
+  assert.equal(proven.length, 1);
   const one = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": proven } }, env);
   assert.deepEqual(one, ["decisions.message-labels: open-chats (server/message-labels.ts) must follow it, and nothing proves it does"]);
   // A proof whose seam names none of the context's modules covers nobody, even beside proofs that do.
   const stray = { ...proven[0]!, seam: "server/somewhere-else.ts f" };
-  const off = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...entries, stray] as Binding["places"]["open-chats"] } }, env);
+  const off = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...entries, stray] } }, env);
   assert.ok(off.some((f) => f.startsWith("decisions.message-labels × open-chats: proven at server/somewhere-else.ts f, which names no module")), JSON.stringify(off));
   // A follower waiting by name must be one of the context's.
   const wrong = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...proven, { pending: "x", by: "server/usage-routes.ts" }] } }, env);

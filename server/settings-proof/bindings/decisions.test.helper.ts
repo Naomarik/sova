@@ -7,7 +7,10 @@
  * - open-chats: whether a message you type in a chat is labelled (server/message-labeller.ts, driven
  *   through the server's own wiring, server/message-labeller-wiring.ts, with only the decision model
  *   and the session list replaced): only messages sent while the switch is on are;
- * - usage: a chat's Time Spent shows Your Messages only while it is on.
+ * - open-chats, also: a queued message's press, a program's message, a Land press and a button's press are
+ *   recorded only while it is on (server/message-labels.ts);
+ * - usage: a chat's Time Spent shows Your Messages only while it is on, and the usage view's Time Spent tab
+ *   offers Your Messages only while it is on (server/usage-routes.ts, through the usage helper in-process).
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -63,6 +66,56 @@ async function typedAndLabelled(path: string, env: ProofEnv): Promise<boolean> {
   return model.calls.some((c) => c.purpose === "message-label");
 }
 
+let recorded = 0;
+/**
+ * In a chat already open, a queued message's press, a program's message, a Land press and a button's press,
+ * each recorded the way the server records them (server/message-labels.ts): which of them were kept.
+ */
+async function recordsKept(path: string): Promise<string[]> {
+  const ml = await import("../../message-labels");
+  const session = path.split("_").pop()!.replace(/\.jsonl$/, "");
+  const before = ml.messageLabelStore().read(session);
+  const n = ++recorded;
+  const now = Date.now();
+  ml.recordPress(path, `press-${n}`, now - 5000, now);
+  ml.recordProgram(path, `program-${n}`);
+  ml.recordLand(session, now + n);
+  ml.recordActed(path, `answer ${n}`, now);
+  const after = ml.messageLabelStore().read(session);
+  return [
+    ...(after.presses.size > before.presses.size ? ["press"] : []),
+    ...(after.program.size > before.program.size ? ["program"] : []),
+    ...(after.lands.length > before.lands.length ? ["land"] : []),
+    ...(after.acted.length > before.acted.length ? ["acted"] : []),
+  ];
+}
+const ALL_RECORDS = ["press", "program", "land", "acted"];
+
+/**
+ * The usage helper answering in-process, built as the child builds it (server/usage-helper/service.ts) on
+ * the scratch agent dir: the route's outer port. A helper made before a save is the long-lived one.
+ */
+async function usageHelper(env: ProofEnv): Promise<unknown> {
+  const { createService } = await import("../../usage-helper/service");
+  const { chatStateRoot } = await import("../../state-root");
+  const root = join(env.agentDir, "usage-proof", String(++recorded));
+  mkdirSync(join(root, "sova"), { recursive: true });
+  return createService({ usageRoot: join(root, "usage", "v1"), stateDir: join(root, "sova", "usage-ledger"), pricesPath: join(root, "sova", "model-prices.json"), labelsDir: join(chatStateRoot(), "message-labels"), log: () => {}, prices: { enabled: false } });
+}
+/** The Time Spent tab as the page loads it (GET /api/usage/time), through that helper: is Your Messages offered? */
+async function yourMessagesOffered(helper: unknown, env: ProofEnv): Promise<boolean> {
+  const svc = helper as { answer(req: Record<string, unknown>): Promise<unknown> };
+  const { setUsageAsker } = await import("../../usage-helper/client");
+  setUsageAsker(async (op, params) => ({ status: 200, body: Buffer.from(JSON.stringify(await svc.answer({ ...params, op }))) }));
+  try {
+    const res = await env.request("/api/usage/time?range=7d");
+    if (!res.ok) throw new Error(`GET /api/usage/time: ${res.status} ${await res.text()}`);
+    return ((await res.json()) as { messages: { enabled: boolean } }).messages.enabled;
+  } finally {
+    setUsageAsker(null);
+  }
+}
+
 const HAIKU: WorkerChoice = { backend: "claude-code", model: "claude-haiku-4-5", effort: "low" };
 
 export const DECISIONS_BINDINGS = {
@@ -95,7 +148,13 @@ export const DECISIONS_BINDINGS = {
         expect: (v: boolean) => v,
         // A chat already open labels its next message by the switch as it is then.
         opened: { take: async (env) => openChat(env), observe: (h, env) => typedAndLabelled(h as string, env) },
-      }, { pending: "presses, programs, landings and acted-on messages recorded only while it is on: not yet proven", by: "server/message-labels.ts" }],
+      }, {
+        // What tells your messages apart later: kept only while the switch is on.
+        seam: "server/message-labels.ts recordPress, recordProgram, recordLand, recordActed",
+        observe: (env) => recordsKept(openChat(env)),
+        expect: (v: boolean) => (v ? ALL_RECORDS : []),
+        opened: { take: async (env) => openChat(env), observe: (h) => recordsKept(h as string) },
+      }],
       // The Time Spent tab's Your Messages (server/time-spent-routes.ts readTimeSpent).
       usage: [{
         seam: "server/time-spent-routes.ts readTimeSpent",
@@ -114,7 +173,14 @@ export const DECISIONS_BINDINGS = {
             return ((await (await import("../../time-spent-routes")).readTimeSpent(h as string)).messages !== undefined);
           },
         },
-      }, { pending: "the usage view's labels flag (labelsOn, handed to the usage helper): not yet proven", by: "server/usage-routes.ts" }],
+      }, {
+        // The Time Spent tab offers Your Messages only while it is on: the route hands the switch to the helper.
+        seam: "server/usage-routes.ts GET /api/usage/time labelsOn → server/usage-helper/service.ts time",
+        observe: async (env) => yourMessagesOffered(await usageHelper(env), env),
+        expect: (v: boolean) => v,
+        // The helper runs for the server's life: one started before the save shows the next load by the new value.
+        opened: { take: usageHelper, observe: (h, env) => yourMessagesOffered(h, env) },
+      }],
     },
   },
 } satisfies Record<string, SettingBinding>;

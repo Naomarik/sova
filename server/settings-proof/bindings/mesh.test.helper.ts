@@ -5,6 +5,9 @@
  * host's sessions and in New Session's Host field. Product modules are imported when a place first acts, after the
  * test file set the scratch agent dir.
  */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { MeshInfoView } from "../../../shared/mesh-access";
 import type { OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
@@ -82,6 +85,62 @@ const toldSync = (category: string) => ({
 
 /** This host's id: the name with none saved. */
 let hostId = "";
+/** A name as a sentence starts with it (shared/wire-areas.ts writes it so). */
+const sentenceStart = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
+
+/**
+ * The host a refused send names: a page stating a newer writing number than this host's posts a message (POST
+ * /api/sessions/prompt, a writing route), and this host's writing gate refuses it in its words.
+ */
+async function sendRefusalNames(env: ProofEnv): Promise<string> {
+  const { COMPOSER_HEADER, WIRE_AREAS } = await import("../../../shared/wire-areas");
+  const res = await env.request("/api/sessions/prompt", { method: "POST", headers: { [COMPOSER_HEADER]: String(WIRE_AREAS.composer + 1) }, body: "{}" });
+  if (res.status !== 409) throw new Error(`a send from a newer page answered ${res.status}`);
+  const { error } = (await res.json()) as { error: string };
+  const host = /^(.+) needs an update before it can take sends from this page\.$/.exec(error)?.[1];
+  if (!host) throw new Error(`a send from a newer page was refused otherwise: ${error}`);
+  return host;
+}
+
+/** The Transport agent's dependencies as the server wires them (server/transport/agent-wire.ts liveAgentDeps), made
+    once before any save as the server makes them at its start; only its outer ports are stand-ins. */
+let transportDeps: unknown = null;
+async function wireTransport(): Promise<void> {
+  const { liveAgentDeps } = await import("../../transport/agent-wire");
+  const home = mkdtempSync(join(tmpdir(), "sova-proof-transport-"));
+  const past = async (): Promise<never> => {
+    throw new Error("the proof's transport went past its first Needs you");
+  };
+  transportDeps = {
+    ...liveAgentDeps(proofApp() as never),
+    home: () => home,
+    which: async (ps: string[]) => new Set(ps),
+    git: async () => ({ code: 1, stdout: "" }),
+    doctor: async () => null,
+    // No model offered here, so the transport waits on this device as Needs you, in words naming it.
+    offeredModels: async () => [],
+    claudeUsable: () => false,
+    confine: async () => null,
+    startChat: past,
+    link: past,
+    tell: past,
+    busy: () => false,
+    sleep: async () => undefined,
+  };
+}
+let transports = 0;
+/** The device a transport arriving here names when it waits for you (server/transport/agent.ts prepareDestination). */
+async function transportNames(): Promise<string> {
+  const { prepareDestination } = await import("../../transport/agent");
+  const deps = transportDeps as Parameters<typeof prepareDestination>[1];
+  const r = await prepareDestination(
+    { tid: `tr_proof_${++transports}`, sourcePeer: B.id, sourceLabel: B.label, sourceChatId: "chat-b", title: "Proof", project: { remotes: ["https://example.invalid/acme/proof.git"], path: join(deps.home(), `proof-${transports}`) }, worktrees: [] },
+    deps,
+  );
+  const device = "needsYou" in r ? /^(.+) offers no model for the Transport agent/.exec(r.needsYou)?.[1] : undefined;
+  if (!device) throw new Error(`the transport answered otherwise: ${JSON.stringify(r)}`);
+  return device;
+}
 
 /** Two front doors: the first is b's own browser address (its serve URL, listed as the Mesh page lists it), the second
     no host's. Neither is a name this host answers to by itself (not loopback, ts.net, its hostname or an address). */
@@ -117,7 +176,12 @@ async function loopWarned(env: ProofEnv): Promise<string | null> {
 export const MESH_BINDINGS = {
   "mesh.host-name": {
     values: ["proof-host-a", "proof-host-b"],
-    prepare: async () => void (hostId = (await import("../../mesh/index")).meshSelf().id),
+    prepare: async (env) => {
+      // The mesh on (b listed): a refusal names this host by its name only then.
+      await meshWorld(env);
+      hostId = (await import("../../mesh/index")).meshSelf().id;
+      await wireTransport();
+    },
     save: (v: string | null, env) => env.request("/api/mesh/settings", json("PUT", { hostLabel: v })),
     // Its rule's own words (shared/mesh-limits.ts HOST_LABEL_RULE), which the form shows too.
     malformed: [
@@ -131,8 +195,18 @@ export const MESH_BINDINGS = {
         expect: (v: string | null) => v ?? hostId,
         opened: { none: "a peer probes this host afresh for each hello; nothing it holds from before the save answers it" },
       },
-      "open-chats": { pending: "the host a refusal to write here names (server/wire-gate.ts)" },
-      server: { pending: "the Transport agent names this device by it (server/transport/agent-wire.ts)" },
+      "open-chats": {
+        seam: "server/wire-gate.ts writingGate's refusingHost (POST /api/sessions/prompt from a page stating a newer writing number): the host the refusal names",
+        observe: sendRefusalNames,
+        expect: (v: string | null) => sentenceStart(v ?? hostId),
+        opened: { none: "each refused send names the host anew, read from the mesh at that send" },
+      },
+      server: {
+        seam: "server/transport/agent-wire.ts liveAgentDeps's device (server/transport/agent.ts prepareDestination, a transport arriving here that waits for you): the device the Needs you names",
+        observe: transportNames,
+        expect: (v: string | null) => v ?? hostId,
+        opened: { none: "the Transport agent's dependencies, made once before any save as at Sova's start, name the device anew at each sentence" },
+      },
     },
   },
   "mesh.sync-settings": {

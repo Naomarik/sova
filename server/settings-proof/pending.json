@@ -113,8 +113,6 @@
     "accounts.api-keys × mesh",
     "accounts.remove-key × mesh",
     "accounts.remove-key × confirm",
-    "mesh.host-name × open-chats",
-    "mesh.host-name × server",
     "themes.mode × page × opened",
     "themes.light × page × opened",
     "themes.dark × page × opened",

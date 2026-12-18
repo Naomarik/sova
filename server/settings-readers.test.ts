@@ -15,6 +15,7 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
   decisions: [
     { module: "decide-settings", names: ["readDecisionSettings", "normalizeDecisionSettings", "maySend", "isExcluded"] },
     { module: "attention-signals", names: ["exclusionReason"] },
+    { module: "decide-runtime", names: ["decisionSettings"] },
   ],
   baton: [
     { module: "baton-settings", names: ["readBatonSettings", "assistantDefault"] },
@@ -29,6 +30,9 @@ const NOT_PLACES: Record<string, string> = {
   "server/decide-routes.ts": "Settings → Decisions' own GET and PUT, and the screen's warning",
   "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
   "server/project-assistant-routes.ts": "Settings → Organizations' own GET and the assistant default's route",
+  "server/app.ts": "composition root: hands decisionSettings to alignment triage and worker checks, both declared",
+  "server/index.ts": "composition root: hands decisionSettings to the attention signals, declared",
+  "server/message-labeller-wiring.ts": "hands decisionSettings to the message labeller, declared",
 };
 
 function files(dir: string): string[] {
@@ -40,15 +44,24 @@ function files(dir: string): string[] {
 }
 const sources = ["server", "src", "shared", "pi-config/extensions"].flatMap((d) => files(join(ROOT, d))).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, "utf8") }));
 
-/** The modules that import one of a store's readers from its module and call it. */
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const from = (module: string) => `["'][./]*(?:[\\w-]+/)*${esc(module)}(?:\\.ts)?["']`;
+
+/**
+ * The modules that import one of a store's readers from its module and use it: a named or destructured
+ * import used beyond its import (called, or handed on), or a namespace (`import * as m`, `m = await import(…)`)
+ * whose member it reaches (`m.reader`).
+ */
 function readersOf(store: StoreId): string[] {
   const found = new Set<string>();
   for (const { module, names } of READERS[store] ?? [])
     for (const f of sources) {
-      const imports = new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*["'][./]*(?:[\\w-]+/)*${module}(?:\\.ts)?["']`, "g");
-      const dynamic = new RegExp(`\\{([^}]*)\\}\\s*=\\s*await\\s+import\\(\\s*["'][./]*(?:[\\w-]+/)*${module}(?:\\.ts)?["']`, "g");
-      const imported = [...f.text.matchAll(imports), ...f.text.matchAll(dynamic)].flatMap((m) => m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!));
-      if (names.some((n) => imported.includes(n) && new RegExp(`\\b${n}\\(`).test(f.text))) found.add(f.path);
+      const named = [new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*${from(module)}`, "g"), new RegExp(`\\{([^}]*)\\}\\s*=\\s*await\\s+import\\(\\s*${from(module)}`, "g")];
+      const imported = named.flatMap((re) => [...f.text.matchAll(re)]).flatMap((m) => m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!));
+      const uses = (n: string) => (f.text.match(new RegExp(`\\b${esc(n)}\\b`, "g")) ?? []).length >= 2;
+      const spaces = [new RegExp(`import\\s*\\*\\s*as\\s+(\\w+)\\s+from\\s*${from(module)}`, "g"), new RegExp(`(\\w+)\\s*=\\s*await\\s+import\\(\\s*${from(module)}`, "g")];
+      const ns = spaces.flatMap((re) => [...f.text.matchAll(re)]).map((m) => m[1]!);
+      if (names.some((n) => (imported.includes(n) && uses(n)) || ns.some((m) => new RegExp(`\\b${m}\\.${esc(n)}\\b`).test(f.text)))) found.add(f.path);
     }
   return [...found].sort();
 }
@@ -71,5 +84,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/overseer.ts"));
   assert.ok(readersOf("baton").includes("server/baton.ts"));
   assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
+  assert.ok(readersOf("decisions").includes("server/reconcile.ts"), "a namespace's member counts");
+  assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
 });

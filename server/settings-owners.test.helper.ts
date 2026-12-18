@@ -58,6 +58,8 @@ import { readSearchSettings } from "./web/local-service";
 import { listedExtensions } from "./extensions";
 import { readLinkTrustFile } from "./extension-link-trust";
 import { readSavedMode } from "./mode-state";
+import { loadDefaults } from "./web-defaults";
+import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -192,6 +194,17 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   extensions: { read: (doc) => ({ version: 1, extensions: extensionsOf(doc) ?? [] }), base: { version: 1, extensions: [] } },
   // The modes saved for new sessions, read from a file holding `doc` (no new user's starting modes beside it).
   "mode-default": { read: viaFile((file) => readSavedMode(file)), base: { version: 1, mode: "delegate", strict: true, minorModes: ["align"], shortcut: "alt+h", viewerShortcut: "alt+v", minorShortcuts: { align: "alt+a" } } },
+  "web-defaults": { read: viaFile((file) => loadDefaults(file)), base: { version: 1, model: "prov/model", thinking: "high" } },
+  "subagent-profiles-default": {
+    read: (doc) => {
+      const agentDir = join(dir, `agent${++n}`);
+      mkdirSync(agentDir, { recursive: true });
+      if (doc !== undefined) writeFileSync(join(agentDir, "subagent-profiles-default.json"), JSON.stringify(doc));
+      const r = readProfilesDefault(agentDir);
+      return r.state === "ok" ? r.value : {};
+    },
+    base: { version: 1, default: "mine" },
+  },
   // The link trusts as their owner reads them: one it can't read trusts none.
   "extension-link-trust": { read: (doc) => inState("extension-link-trust.json", doc, readLinkTrustFile), base: { version: 1, trusted: {} } },
   // The list as every reader reads it: one that can't be read, or has no mcpServers object, lists no server.

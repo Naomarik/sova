@@ -44,7 +44,7 @@ export interface Store {
    * chosen default), by the module named. Its keys are these, and every module that reads it is one of that
    * setting's places (server/settings-readers.test.ts), so a new key or a new reader is caught all the same.
    */
-  mirror?: { of: string; keys: readonly string[]; by: string };
+  mirror?: { of: string; keys: readonly string[]; by: string; write: string };
   /** Values the whole document must hold to be read at all (`version: 1`); otherwise every setting in it reads as unset. */
   requires?: Readonly<Record<string, unknown>>;
 }
@@ -138,7 +138,25 @@ export const STORES = {
     owner: "server/mode-state.ts",
     internal: ["version"],
     foreign: ["shortcut", "viewerShortcut", "minorShortcuts"],
-    mirror: { of: "profiles.default", keys: ["mode", "strict", "minorModes"], by: "server/default-profile.ts" },
+    mirror: { of: "profiles.default", keys: ["mode", "strict", "minorModes"], by: "server/default-profile.ts", write: "writeMode" },
+  }),
+  // The model and effort a new session with no messages opens on. Choosing a default profile writes them to match; a model
+  // or effort changed in a session still new writes them outside Settings.
+  "web-defaults": s({
+    file: "~s/defaults.json",
+    place: "host",
+    owner: "server/web-defaults.ts",
+    internal: ["version"],
+    mirror: { of: "profiles.default", keys: ["model", "thinking"], by: "server/default-profile.ts", write: "saveDefaults" },
+  }),
+  // This computer's default helper profile, the older file the helpers read while no default profile is chosen. Choosing a
+  // default profile writes it to match; the mode menu's helper default writes it outside Settings. Never synced.
+  "subagent-profiles-default": s({
+    file: "~a/subagent-profiles-default.json",
+    place: "computer",
+    owner: "pi-config/extensions/subagents/subagent-profiles.ts",
+    internal: ["version"],
+    mirror: { of: "profiles.default", keys: ["default"], by: "server/default-profile.ts", write: "writeProfilesDefault" },
   }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),

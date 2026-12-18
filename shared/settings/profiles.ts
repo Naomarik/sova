@@ -114,6 +114,11 @@ export const PROFILES = screen("profiles", {
       // Choosing a default also writes its modes into mode.json (the store mode-default, a mirror of this setting).
       { context: "new-chats", when: "next-new-chat", note: "the modes a new chat starts in where nothing names them (mode.json, written to match)", by: ["server/modes/engine.ts"] },
       { context: "new-chats", when: "next-new-chat", note: "an automation's session nobody sits at: the saved modes for each field it leaves unnamed", by: ["server/automation-session.ts"] },
+      // And its model and effort into defaults.json, its helpers into subagent-profiles-default.json (mirrors too).
+      { context: "new-chats", when: "next-new-chat", note: "the model and effort a new chat with no messages opens on (defaults.json, written to match)", by: ["server/chat-manager.ts"] },
+      { context: "gathering-sessions", when: "next-session", note: "the model a gathering session with none of its own opens on, and the one its photos are checked against", by: ["server/baton-loadout.ts", "server/baton-images.ts"] },
+      { context: "merge-queue", when: "next-review", note: "the model the review and the merge thread fall back to when none is picked", by: ["server/merge-queue/models.ts"] },
+      { context: "open-chats", when: "next-message", note: "the alignment overrides of a chat with no helper pick, from the default helper profile (subagent-profiles-default.json, written to match)", by: ["server/align-settings.ts"] },
       // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
       { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
       { context: "project-sessions", when: "next-session", note: "a playbook run's chat: the default's mode with align", by: ["server/projects/runtime-routes.ts"] },

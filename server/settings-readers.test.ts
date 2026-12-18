@@ -117,6 +117,12 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "mode-state", names: ["readMode", "readSavedMode", "hasNewUserModes"] },
     { module: "pi-config/extensions/mode/state", names: ["loadState", "loadSavedState"] },
   ],
+  // The other two older default files, mirrors of Profiles' default too.
+  "web-defaults": [{ module: "web-defaults", names: ["loadDefaults"] }],
+  "subagent-profiles-default": [
+    { module: "pi-config/extensions/subagents/subagent-profiles", names: ["readProfilesDefault"] },
+    { module: "subagent-profiles", names: ["subagentProfilesInfo"] },
+  ],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],

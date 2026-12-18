@@ -74,7 +74,7 @@ describe("a mirror keeps only the keys it mirrors, and the module named writes i
       assert.deepEqual(leaves(read).filter((k) => !within(k)), [], "kept by the owner, and neither mirrored, internal nor foreign");
       assert.deepEqual(mirror!.keys.filter((k) => !hasKey(read, k)), [], "mirrored on a key the owner neither reads nor keeps");
       assert.ok(settingsList().some((d) => d.id === mirror!.of && isSetting(d)), `${mirror!.of} isn't a declared setting`);
-      assert.match(readFileSync(join(import.meta.dirname, "..", mirror!.by), "utf8"), /\bwriteMode\(/, `${mirror!.by} no longer writes it`);
+      assert.match(readFileSync(join(import.meta.dirname, "..", mirror!.by), "utf8"), new RegExp(`\\b${mirror!.write}\\(`), `${mirror!.by} no longer writes it (${mirror!.write})`);
     });
 });
 

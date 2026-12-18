@@ -1,0 +1,220 @@
+/**
+ * Settings → Accounts' Claude pool (shared/settings/accounts.ts: the keeper, the pool's order and each pooled login),
+ * proven with the mesh on: this host and b, as Settings → Mesh's sync proofs have them (mesh-peer.test.helper.ts
+ * meshWorld: b listed, its calls reaching this host through the peer listener's own gate, this host's calls to b
+ * answered 404 by the test wire, so a login sent there stays here, on its way). The pool agent is this host's one, made
+ * at the mesh's start; nothing listens on a port and nothing is spawned.
+ *
+ * Four logins are in the pool before each look, as the pool leaves them: b gives each back to this host as the keeper
+ * (POST /api/peer/claude-pool/return, as a holder's give-back sends it), so each is kept free here (FREE); two are then
+ * taken here for this host's own Claude processes, as a want a Claude process writes is served by one pass of the agent
+ * (HELD). Their ids and ages are fixed, so an order is a value. Saved as the screen saves them: the keeper by PUT
+ * /api/claude/pool/keeper `{ device }`, the order by PUT /api/claude/pool/order `{ order }`.
+ *
+ * The agent reads its document (claude-pool.json) without the keeper or the order as no document at all (server/claude-pool/
+ * doc.ts parseDoc): an empty pool, with no keeper; so "nothing stored" is proven with the file gone.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import { json } from "../harness.test.helper";
+import { B, bAsks, meshWorld } from "./mesh-peer.test.helper";
+
+const F1 = "l-0000c0f1";
+const F2 = "l-0000c0f2";
+const H1 = "l-0000c0e1";
+const H2 = "l-0000c0e2";
+const FREE = [F1, F2] as const;
+const HELD = [H1, H2] as const;
+/** Their ages, oldest first: an order not listed is by age. */
+const ADDED_AT: Record<string, number> = { [F1]: 1_000, [F2]: 2_000, [H1]: 3_000, [H2]: 4_000 };
+/** This host, as the keeper's value: its mesh id, read when saved (it is the machine's own name). */
+const HERE = "this host";
+
+const self = async (): Promise<string> => (await import("../../mesh/index")).meshSelf().id;
+const agent = async () => {
+  const a = (await import("../../claude-pool")).poolAgent();
+  if (!a) throw new Error("the mesh's pool agent isn't running");
+  return a;
+};
+/** One pass of this host's pool agent that is ours: a pass already running (its own timer's) ends first. */
+async function pass(): Promise<void> {
+  const a = await agent();
+  const busy = a as unknown as { ticking: boolean };
+  while (busy.ticking) await new Promise((r) => setTimeout(r, 5));
+  await a.tick();
+}
+
+// A sign-in file with no access token: the pool moves it as any other, and the usage poller asks nothing with it.
+const files = (id: string) => ({ credentials: JSON.stringify({ claudeAiOauth: { proof: id } }), claudeJson: {} });
+/** b gives `id` back to this host, as a holder's give-back sends it: what this host answered. */
+async function giveBack(env: ProofEnv, id: string, seq = 1): Promise<{ ok?: true; refused?: string }> {
+  const r = await bAsks(env, "POST", "/api/peer/claude-pool/return", { id, seq, files: files(id), standing: null, identity: null, addedAt: ADDED_AT[id] });
+  if (r.status !== 200) throw new Error(`b's give-back of ${id} answered ${r.status}: ${JSON.stringify(r.body)}`);
+  return r.body as { ok?: true; refused?: string };
+}
+
+/** The pool as Settings → Accounts lists it (GET /api/claude/accounts, its `pool`). */
+async function poolView(env: ProofEnv): Promise<import("../../../shared/protocol").ClaudePoolInfo> {
+  const res = await env.request("/api/claude/accounts");
+  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+  const pool = ((await res.json()) as { pool?: import("../../../shared/protocol").ClaudePoolInfo }).pool;
+  if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
+  return pool;
+}
+
+/**
+ * The pool's world before each look: b listed, this host the keeper, F1 and F2 kept free here and H1 and H2 held here
+ * (a want naming each, as a Claude process here writes one, served by a pass). Its document is gone before (each
+ * setting's proof starts from no store), so every login enters it anew.
+ */
+async function poolWorld(env: ProofEnv): Promise<void> {
+  await meshWorld(env);
+  const keeper = await env.request("/api/claude/pool/keeper", json("PUT", { device: await self() }));
+  if (!keeper.ok) throw new Error(`making this host the keeper answered ${keeper.status}: ${await keeper.text()}`);
+  for (const id of [...FREE, ...HELD]) {
+    const r = await giveBack(env, id);
+    if (!r.ok) throw new Error(`b's give-back of ${id} was refused: ${r.refused}`);
+  }
+  const { wantsDir } = await import("../../../pi-config/extensions/claude-code/accounts");
+  const dir = wantsDir(env.agentDir);
+  mkdirSync(dir, { recursive: true });
+  for (const id of HELD) {
+    writeFileSync(join(dir, `${process.pid}-proof-pool-${id}.json`), JSON.stringify({ v: 1, at: Date.now(), pid: process.pid, only: id }));
+    await pass();
+  }
+  const here = await self();
+  const pool = await poolView(env);
+  for (const id of [...FREE, ...HELD]) {
+    const l = pool.logins.find((x) => x.id === id);
+    const want = (HELD as readonly string[]).includes(id) ? "held" : "free";
+    const got = !l ? "missing" : l.holder.device !== here ? `at ${l.holder.device}` : l.holder.free ? "free" : "held";
+    if (got !== want) throw new Error(`${id} should be ${want} here before the look, and is ${got}`);
+  }
+}
+
+/**
+ * b asks this host for a login, as a borrowing peer's agent asks the keeper (POST /api/peer/claude-pool/lend through the
+ * peer listener's gate): the login offered, or why none. Then the pool is put back as it was: b takes the offer
+ * (POST …/lend/commit, as its agent commits a staged copy) and gives it straight back (POST …/return), so it is kept free
+ * here again for the next look.
+ */
+let asked = 0;
+async function lentToB(env: ProofEnv): Promise<string> {
+  const requestId = `proof-pool-${++asked}`;
+  const r = await bAsks(env, "POST", "/api/peer/claude-pool/lend", { requestId });
+  if (r.status !== 200) throw new Error(`b's ask for a login answered ${r.status}: ${JSON.stringify(r.body)}`);
+  const reply = r.body as { offer?: { id: string; seq: number }; none?: string };
+  if (!reply.offer) return `none: ${reply.none}`;
+  const { id, seq } = reply.offer;
+  const c = await bAsks(env, "POST", "/api/peer/claude-pool/commit", { id, seq, requestId });
+  if (c.status !== 200 || !(c.body as { ok?: true }).ok) throw new Error(`b's commit of ${id} answered ${c.status}: ${JSON.stringify(c.body)}`);
+  const back = await giveBack(env, id, seq);
+  if (!back.ok) throw new Error(`b's give-back of ${id} after its borrow was refused: ${back.refused}`);
+  return id;
+}
+
+/** Whether b, asking this host as a keeper, gets past the keeper's check: a lend asked with no request, and a give-back. */
+async function keeperAnswers(env: ProofEnv): Promise<{ lend: string; giveBack: string }> {
+  const lend = await bAsks(env, "POST", "/api/peer/claude-pool/lend", {});
+  if (lend.status !== 200) throw new Error(`b's ask answered ${lend.status}`);
+  // F1, given back again: kept free here already when this host is the keeper (its answer is then ok, nothing changes).
+  const back = await giveBack(env, F1, 1);
+  return { lend: (lend.body as { none?: string }).none ?? "offered", giveBack: back.ok ? "kept" : back.refused ?? "?" };
+}
+
+/** The logins kept free here that are on their way to another device after one pass of the agent, each to where. */
+async function freeMoving(env: ProofEnv): Promise<Record<string, string>> {
+  await pass();
+  const out: Record<string, string> = {};
+  for (const l of (await poolView(env)).logins)
+    if ((FREE as readonly string[]).includes(l.id) && l.moving?.op === "leave") out[l.id] = `${l.moving.reason} → ${l.moving.peer ?? "?"}`;
+  return out;
+}
+
+/** An organization here, made once: its Claude login card lists this device's logins in its order, then the pool's others. */
+let orgId: string | undefined;
+async function heldInCardOrder(env: ProofEnv): Promise<string[]> {
+  await pass();
+  if (!orgId) {
+    const made = await env.request("/api/orgs", json("POST", { name: "Proof Pool", dir: join(env.agentDir, "proof-pool-org") }));
+    orgId = ((await made.json()) as { id?: string }).id;
+    if (!orgId) throw new Error(`making the organization: ${made.status}`);
+  }
+  const res = await env.request(`/api/orgs/${orgId}/claude-login`);
+  if (!res.ok) throw new Error(`the login card answered ${res.status}`);
+  return ((await res.json()) as { options: { id: string }[] }).options.map((o) => o.id).filter((id) => (HELD as readonly string[]).includes(id));
+}
+
+const NO_DOC = "the pool agent reads its document without this key as no document (server/claude-pool/doc.ts parseDoc): an empty pool, with no keeper";
+const AGENT_AFRESH = "every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each";
+
+const KEEPER = {
+  "accounts.pool-keeper": {
+    // This host by name (its mesh id, the machine's own, read as it is saved), then b.
+    values: [HERE, B.id],
+    prepare: poolWorld,
+    missing: { noFile: NO_DOC },
+    save: async (v: string | null, env) => env.request("/api/claude/pool/keeper", json("PUT", { device: v === HERE ? await self() : v })),
+    malformed: [{ body: { device: "c" }, error: "Expected { device } naming this host or a peer", send: (b, env) => env.request("/api/claude/pool/keeper", json("PUT", b)) }],
+    places: {
+      mesh: [
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's lend and receiveReturn (POST /api/peer/claude-pool/lend and /return from b, through the peer listener's gate): whether this host answers as the keeper, lending and keeping logins given back",
+          observe: keeperAnswers,
+          // As the keeper, a lend asked with no request id is refused as malformed (after the keeper's check).
+          expect: (v: string | null) => (v === HERE ? { lend: "bad request", giveBack: "kept" } : { lend: "not the keeper", giveBack: "not the keeper" }),
+          opened: { none: AGENT_AFRESH },
+        },
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's decide and progressLeave (one pass, as Settings → Accounts lists the pool after it, GET /api/claude/accounts): the logins kept free here go to a new keeper",
+          observe: freeMoving,
+          expect: (v: string | null) => (v === B.id ? { [F1]: `keeper → ${B.id}`, [F2]: `keeper → ${B.id}` } : {}),
+          opened: { none: AGENT_AFRESH },
+        },
+      ],
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+/** What the order decides: the login the keeper lends b first, and the order of this device's own (held) logins. */
+const lentFirst = (order: readonly string[]): string => (order.length ? order : Object.keys(ADDED_AT)).find((id) => (FREE as readonly string[]).includes(id))!;
+const heldOrder = (order: readonly string[]): string[] => (order.length ? order : Object.keys(ADDED_AT)).filter((id) => (HELD as readonly string[]).includes(id));
+
+const ORDER = {
+  "accounts.pool-order": {
+    // Every login of the pool, each once, as Up and Down leave them.
+    values: [
+      [F2, H2, F1, H1],
+      [H1, F1, H2, F2],
+      [H2, H1, F2, F1],
+    ],
+    prepare: poolWorld,
+    missing: { noFile: NO_DOC },
+    save: (v: string[], env) => env.request("/api/claude/pool/order", json("PUT", { order: v })),
+    malformed: [
+      { body: { order: [F1, F2, H1] }, error: "The order must list every login of the pool, each once", send: (b, env) => env.request("/api/claude/pool/order", json("PUT", b)) },
+      { body: { order: [F1, F1, H1, H2] }, error: "The order must list every login of the pool, each once", send: (b, env) => env.request("/api/claude/pool/order", json("PUT", b)) },
+    ],
+    places: {
+      mesh: [
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's lend (POST /api/peer/claude-pool/lend from b, through the peer listener's gate, as a borrowing peer asks the keeper): the login lent first",
+          observe: lentToB,
+          // With no document there is no keeper: nothing is lent.
+          expect: (v: string[]) => (v.length ? lentFirst(v) : "none: not the keeper"),
+          opened: { none: AGENT_AFRESH },
+        },
+        {
+          seam: "server/claude-pool/agent.ts PoolAgent's followDoc (one pass), into this device's order, as an organization's Claude login card lists it (GET /api/orgs/:id/claude-login): this device's own logins in the pool's order",
+          observe: heldInCardOrder,
+          // With no document, this device's order stays as it was: by age, as the world made it.
+          expect: (v: string[]) => heldOrder(v),
+          opened: { none: AGENT_AFRESH },
+        },
+      ],
+    },
+  },
+} satisfies Record<string, SettingBinding>;
+
+export const POOL_BINDINGS = { ...KEEPER, ...ORDER };

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
+import { POOL_BINDINGS } from "./accounts-pool.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -283,4 +284,4 @@ const CLAUDE_ORDER = {
   },
 } satisfies Record<string, SettingBinding>;
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, "accounts.remove-key": REMOVE_KEY };
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY };

@@ -8,6 +8,7 @@
  */
 import type { Fact, SettingId, SETTINGS } from "../../shared/settings";
 import type { Bound } from "./engine.test.helper";
+import { DECISIONS_BINDINGS } from "./bindings/decisions.test.helper";
 import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
@@ -16,11 +17,10 @@ const pending = (why: string) => ({ pending: why });
 
 export const SERVER_BINDINGS: Table = {
   ...ORGANIZATIONS_BINDINGS,
-  "decisions.jev": pending("the Decisions chain's provider order: next"),
+  ...DECISIONS_BINDINGS,
   "decisions.jev-key": pending("a secret file, not JSON: its proof saves through PUT /api/settings/decisions/key"),
   "decisions.remove-key": pending("a button: effect, refusal and confirmation"),
   "decisions.test": pending("a button: effect, refusal and confirmation"),
-  "decisions.fallback": pending("the Decisions chain's provider order: next"),
   "decisions.attention": pending("the attention pass: next"),
   "decisions.reconcile": pending("reconcile's enabled(): next"),
   "decisions.message-labels": pending("the message labeller's pass: next"),

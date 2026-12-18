@@ -1,11 +1,9 @@
 {
   "//": "Declarations whose proof is not bound yet (settings-proof/bindings.test.ts): only ever shrinks.",
   "pending": [
-    "decisions.jev",
     "decisions.jev-key",
     "decisions.remove-key",
     "decisions.test",
-    "decisions.fallback",
     "decisions.attention",
     "decisions.reconcile",
     "decisions.message-labels",

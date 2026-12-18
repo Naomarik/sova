@@ -160,6 +160,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}) ${what}: expected ${show(want)}, got ${show(got)}`);
   };
 
+  // Each setting is proven from a store that holds nothing else, so another setting's last value never
+  // decides this one's outcome; what it needs set first is its binding's `prepare`.
+  removeKey(env.files, decl.store, "");
   await binding.prepare?.(env);
   // Missing means the default.
   removeKey(env.files, decl.store, decl.key);

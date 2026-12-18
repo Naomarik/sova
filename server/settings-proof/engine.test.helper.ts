@@ -93,7 +93,25 @@ export interface SettingBinding<T = any> {
  * - `value`: the button saves one value the binding tries (Clear Override: the value meaning "inherited"), so the
  *   places' outcome for `value` is the button's, proven with the rest.
  */
-export type PartProof = { by: "save"; route: `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string}`; note: string } | { by: "value"; value: unknown; note: string };
+export type PartProof = { by: "save"; route: Route; note: string } | { by: "value"; value: unknown; note: string };
+/** A route as a proof records it: its method and its path without the query. */
+export type Route = `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string}`;
+/**
+ * How a button that is a step of an action (shared/settings/action-parts.test.helper.ts PARTS_OF_ACTIONS: Resume Move,
+ * Cancel Download, a Remove's own confirm press) is proven by its action's binding:
+ * - `confirm`: it is the press the action's question ends in, so the binding's confirmation, accepted, proves it (a
+ *   confirmation that waits leaves it waiting too: make it pending);
+ * - `press`: it sends the action's own press route, checked as every press the proof makes runs;
+ * - `effect`: it does a step of its own on its own route: made fresh (`proof.arrange`), the place shows exactly
+ *   `proof.before`, then `proof.after` once the step is pressed (`press`), at one of the action's places (`context`, its
+ *   seam naming a module of that place's own, as a place's proof does);
+ * - `refusal`: it is a route the action refuses in its words, one of the binding's `refusals` (by `what`), proven there.
+ */
+export type StepProof =
+  | { by: "confirm"; note: string }
+  | { by: "press"; route: Route; note: string }
+  | { by: "effect"; context: Context; press(env: ProofEnv): Promise<Response>; proof: EffectProof; note: string }
+  | { by: "refusal"; what: string; note: string };
 
 /** One context's proofs: one path, several (one per follower or start path), pending, or a mix. */
 export type PlaceEntry<T> = PlaceProof<T, any> | Pending | ProvenIn | readonly (PlaceProof<T, any> | Pending | ProvenIn)[];
@@ -124,8 +142,8 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
     ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
     ...pathsOf(p as PlaceEntry<unknown>).filter((q) => "opened" in q && "pending" in q.opened).map(() => `${id} × ${c} × opened`),
   ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : [], partsOf(b).filter(([, p]) => isPendingEntry(p)).map(([part]) => `${id}#${part}`));
-/** A binding's setting parts (none for a button's binding), as [part, its proof]. */
-export const partsOf = (b: SettingBinding | ActionBinding): [string, PartProof | Pending][] => Object.entries(("parts" in b ? b.parts : undefined) ?? {});
+/** A binding's parts (a setting's buttons, or an action's steps), as [part, its proof]. */
+export const partsOf = (b: SettingBinding | ActionBinding): [string, PartProof | StepProof | Pending][] => Object.entries(b.parts ?? {});
 /** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
@@ -167,6 +185,12 @@ export interface ActionBinding {
    * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending.json.
    */
   confirm?: ConfirmProof | Pending;
+  /**
+   * The buttons that are steps of this action and do something (shared/settings/action-parts.test.helper.ts
+   * PARTS_OF_ACTIONS, "<id>#<part>"), each by its part name: required for every one of this action's, and only those.
+   * Each is proven (StepProof) or waits as pending, counted as "<id>#<part>".
+   */
+  parts?: Readonly<Record<string, StepProof | Pending>>;
 }
 /**
  * A button's confirmation, driven through the screen's own step with the answer given: what it asked (null: it
@@ -197,11 +221,11 @@ export interface Mutant {
 }
 
 /**
- * Whether a setting binding's parts are exactly the buttons on its setting's parts that do something (`actionParts`,
- * "<id>#<part>"): one such button not listed, or one listed that isn't such a button. What each proves is checked as
- * the proof runs (proveSetting).
+ * Whether a binding's parts are exactly the buttons that do something on its setting's parts, or as its action's steps
+ * (`actionParts`, "<id>#<part>"): one such button not listed, or one listed that isn't such a button. What each proves
+ * is checked as the proof runs (proveSetting, proveAction).
  */
-export function partsFailures(id: string, b: SettingBinding, actionParts: readonly string[]): string[] {
+export function partsFailures(id: string, b: SettingBinding | ActionBinding, actionParts: readonly string[]): string[] {
   const want = actionParts.filter((p) => p.startsWith(`${id}#`)).map((p) => p.slice(id.length + 1));
   const has = partsOf(b).map(([part]) => part);
   return [
@@ -501,11 +525,15 @@ function applyMutant(m: Mutant, decl: Setting<any>, env: ProofEnv, at: { before:
  */
 export async function proveAction(decl: Decl, binding: ActionBinding, env: ProofEnv, pressInstead?: (env: ProofEnv) => Promise<Response>): Promise<string[]> {
   const id = decl.id;
-  const fails = coverageOf(decl, binding);
+  const fails = [...coverageOf(decl, binding), ...stepsBound(decl, binding)];
   if (fails.length) return fails;
   await binding.prepare?.(env);
-  const press = pressInstead ?? binding.press;
-  fails.push(...(await proveConfirm(decl, binding, env)));
+  // Every route the action's own press sends, as the screen presses it (through its confirmation too).
+  const sent: string[] = [];
+  const recording: ProofEnv = { ...env, request: (path, init) => (sent.push(`${(init?.method ?? "GET").toUpperCase()} ${path.split("?")[0]}`), env.request(path, init)) };
+  const press = (_e: ProofEnv) => (pressInstead ?? binding.press)(recording);
+  const c = binding.confirm;
+  fails.push(...(await proveConfirm(decl, c && !isPendingEntry(c) ? { ...binding, confirm: { ...c, step: (answer) => c.step(answer, recording) } } : binding, env)));
   for (const [c, entry] of Object.entries(binding.places)) {
     for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) {
       if (isDeepStrictEqual(p.before, p.after)) {
@@ -535,6 +563,46 @@ export async function proveAction(decl: Decl, binding: ActionBinding, env: Proof
         await look(h2, `after refusing ${r.what}`, p.before);
       }
     }
+  }
+  // Its steps, last: one sending the press's route, and one with an effect of its own, pressed on a thing made fresh.
+  for (const [part, s] of partsOf(binding)) {
+    if (isPendingEntry(s)) continue;
+    if (s.by === "press" && !sent.includes(s.route)) fails.push(`${id}#${part}: proven as its press, and pressing sent ${sent.length ? [...new Set(sent)].join(", ") : "nothing"}, not ${s.route}`);
+    if (s.by !== "effect") continue;
+    const p = s.proof;
+    const look = async (h: unknown, what: string, want: unknown) => {
+      const got = await p.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
+      if (!isDeepStrictEqual(got, want)) fails.push(`${id}#${part} × ${s.context} (${p.seam}) ${what}: expected ${show(want)}, got ${show(got)}`);
+    };
+    const h = await p.arrange(env);
+    await look(h, "before the step", p.before);
+    const res = await s.press(env);
+    if (!res.ok) fails.push(`${id}#${part}: the step was refused (${res.status}: ${await res.text().catch(() => "")})`);
+    await look(h, "after the step", p.after);
+  }
+  return fails;
+}
+
+/**
+ * What an action's steps (`parts`) can be checked for before anything runs: proven by a confirmation that is bound
+ * and proven, by a refusal the binding has and runs (a place proven), by an effect at a place of the action's own (its
+ * seam naming a module of that place's own) whose before and after differ, or a press the proof makes.
+ */
+function stepsBound(decl: Decl, binding: ActionBinding): string[] {
+  const id = decl.id;
+  const fails: string[] = [];
+  const followers = followersOf(decl);
+  const proven = Object.values(binding.places).some((e) => pathsOf(e as PlaceEntry<unknown>).length > 0);
+  for (const [part, s] of partsOf(binding)) {
+    if (isPendingEntry(s)) continue;
+    if (s.by === "confirm" && (!binding.confirm || isPendingEntry(binding.confirm))) fails.push(`${id}#${part}: proven as its confirmation's accepted press, and its confirmation ${binding.confirm ? "waits" : "isn't bound"} (make the part pending too)`);
+    if (s.by === "refusal" && !binding.refusals?.some((r) => r.what === s.what)) fails.push(`${id}#${part}: proven by the refusal "${s.what}", which its binding doesn't have`);
+    if ((s.by === "refusal" || s.by === "press") && !proven) fails.push(`${id}#${part}: proven by its ${s.by === "press" ? "press" : "refusal"}, which runs only at a proven place, and every place waits`);
+    if (s.by !== "effect") continue;
+    const here = followers.filter((f) => f.context === s.context);
+    if (!here.length) fails.push(`${id}#${part}: proven in ${s.context}, which its declaration doesn't name`);
+    else if (!here.some((f) => ownModules(f, followers).some((m) => names(s.proof.seam, m)))) fails.push(`${id}#${part} × ${s.context}: proven at ${s.proof.seam}, which names no module that acts there${here.map(who).join("")}`);
+    if (isDeepStrictEqual(s.proof.before, s.proof.after)) fails.push(`${id}#${part} × ${s.context} (${s.proof.seam}): before and after are the same (${show(s.proof.before)}), so a step that does nothing would pass`);
   }
   return fails;
 }

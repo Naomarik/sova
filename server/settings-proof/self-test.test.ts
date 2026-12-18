@@ -218,6 +218,48 @@ test("a button on a setting's part is proven by the save's route or a value the 
   assert.match((await proveSetting(d, bound({ reset: { by: "value", value: "never", note: "" } }), env)).join("\n"), /photos#reset: proven by "never", a value its binding never tries/);
 });
 
+test("a button that is a step of an action is proven by its press's route, a refusal, its confirmation or an effect of its own; missing, stray, or one that proves nothing, is red", async () => {
+  type ActionBinding = import("./engine.test.helper").ActionBinding;
+  type EffectProof = import("./engine.test.helper").EffectProof;
+  const d = S["summaries.shorten-titles"];
+  const b = SB["summaries.shorten-titles"] as ActionBinding;
+  const bound = (parts: ActionBinding["parts"]): ActionBinding => ({ ...b, parts });
+  // Which steps a binding must list: exactly its action's ("<id>#<part>"), a pending one waiting.
+  const steps = ["summaries.shorten-titles#again", "summaries.shorten-titles#stop", "summaries.titles-on#save"];
+  const again = { by: "press", route: "POST /api/sessions/shorten-titles", note: "" } as const;
+  assert.deepEqual(partsFailures(d.id, bound({ again, stop: { pending: "later" } }), steps), []);
+  assert.match(partsFailures(d.id, bound({ again }), steps).join("\n"), /shorten-titles#stop: .*doesn't prove it/);
+  assert.match(partsFailures(d.id, bound({ again, stop: { pending: "" }, extra: { pending: "" } }), steps).join("\n"), /shorten-titles#extra: .*no button/);
+  // A step with an effect of its own, pressed on a fresh thing: one that does the work passes, one that does nothing is red.
+  const titles = b.places.titles as EffectProof;
+  const own = { by: "effect", context: "titles", proof: titles, note: "" } as const;
+  const refusal = { by: "refusal", what: "a dryRun that isn't true or false", note: "" } as const;
+  assert.deepEqual(await proveAction(d, bound({ again, stop: { ...own, press: b.press }, no: refusal }), env), []);
+  const dead = await proveAction(d, bound({ stop: { ...own, press: async () => new Response("{}") } }), env);
+  assert.match(dead.join("\n"), /shorten-titles#stop × titles .* after the step: expected "Proof Titled Session"/);
+  // What each proves, checked: a route the press never sends, a refusal it doesn't have, a confirmation it doesn't bind,
+  // an effect at a place it doesn't name, at a seam naming no module of that place, or one that can't tell before from after.
+  const wrongRoute = await proveAction(d, bound({ again: { ...again, route: "POST /api/elsewhere" as const } }), env);
+  assert.match(wrongRoute.join("\n"), /shorten-titles#again: proven as its press, and pressing sent POST \/api\/sessions\/shorten-titles, not POST \/api\/elsewhere/);
+  const unchecked = await proveAction(d, bound({
+    no: { ...refusal, what: "something it never refuses" },
+    yes: { by: "confirm", note: "" },
+    off: { ...own, context: "overseer" as const, press: b.press },
+    stray: { ...own, proof: { ...titles, seam: "server/somewhere-else.ts f" }, press: b.press },
+    same: { ...own, proof: { ...titles, after: titles.before }, press: b.press },
+  }), env);
+  assert.deepEqual(unchecked, [
+    'summaries.shorten-titles#no: proven by the refusal "something it never refuses", which its binding doesn\'t have',
+    "summaries.shorten-titles#yes: proven as its confirmation's accepted press, and its confirmation isn't bound (make the part pending too)",
+    "summaries.shorten-titles#off: proven in overseer, which its declaration doesn't name",
+    "summaries.shorten-titles#stray × titles: proven at server/somewhere-else.ts f, which names no module that acts there (server/session-autotitle.ts)",
+    `summaries.shorten-titles#same × titles (${titles.seam}): before and after are the same (${JSON.stringify(titles.before)}), so a step that does nothing would pass`,
+  ]);
+  // A press or refusal runs only at a proven place: with every place waiting, it proves nothing.
+  const waiting = await proveAction(d, { ...bound({ again }), places: { titles: { pending: "later" } } }, env);
+  assert.ok(waiting.includes("summaries.shorten-titles#again: proven by its press, which runs only at a proven place, and every place waits"), JSON.stringify(waiting));
+});
+
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;

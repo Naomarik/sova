@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
-import { ACTION_PARTS } from "../../shared/settings/action-parts.test.helper";
+import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, type Bound } from "./engine.test.helper";
 
@@ -75,11 +75,9 @@ test("a place proven in a test file of its own is proven there: the file runs pr
   assert.deepEqual(missing.map((e) => `${e.id} × ${e.context} × ${e.by}: ${e.file}`), [], "named as proven in a test file that doesn't hold its proveOnePlace call");
 });
 
-test("a bound setting proves every button that sits as a part of it and does something, or waits for it as pending", () => {
-  // shared/settings/action-parts.test.helper.ts lists them from today's Settings ("<id>#<part>"); a wholly pending
-  // binding waits for them with the rest of it.
-  const bad = Object.entries(rows).flatMap(([id, b]) => {
-    return b && !isPending(b) && !isActionBinding(b) ? partsFailures(id, b, ACTION_PARTS) : [];
-  });
-  assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons that do something");
+test("a bound setting or button proves every button that sits as a part or a step of it and does something, or waits for it as pending", () => {
+  // shared/settings/action-parts.test.helper.ts lists them from today's Settings ("<id>#<part>"): a setting's parts
+  // (ACTION_PARTS), an action's steps (PARTS_OF_ACTIONS); a wholly pending binding waits for them with the rest of it.
+  const bad = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? partsFailures(id, b, isActionBinding(b) ? PARTS_OF_ACTIONS : ACTION_PARTS) : []));
+  assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons, or its action's steps, that do something");
 });

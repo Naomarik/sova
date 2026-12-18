@@ -56,11 +56,12 @@ async function newSession(env: ProofEnv, abilities?: Record<string, boolean>) {
 /** A branch whose model sees images, so only the setting decides whether photos may be sent. */
 const seeingBranch = (): HEntry[] => [{ kind: "setting", what: "model", provider: "anthropic", modelId: "claude-opus-5-5" } as unknown as HEntry];
 
-async function photosNow(env: ProofEnv) {
-  const hit = await newSession(env);
+type Hit = Awaited<ReturnType<typeof newSession>>;
+async function photosOf(hit: Hit) {
   const { photosFor } = await import("../../baton-images");
   return photosFor(hit.row, hit.dir, undefined, seeingBranch());
 }
+const photosNow = async (env: ProofEnv) => photosOf(await newSession(env));
 
 const photosOn = (env: ProofEnv) => saveDraft(env, (d) => (d.photos.enabled = true)).then(() => undefined);
 
@@ -84,6 +85,8 @@ export const ORGANIZATIONS_BINDINGS = {
         seam: "server/baton-images.ts photosFor",
         observe: async (env) => (await photosNow(env)) !== null,
         expect: (v: boolean) => v,
+        // A session already open follows it from its next message.
+        opened: { take: (env) => newSession(env), observe: async (h) => (await photosOf(h as Hit)) !== null },
       },
     },
   },

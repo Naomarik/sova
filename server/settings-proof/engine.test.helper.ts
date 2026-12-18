@@ -12,15 +12,16 @@
  *  3. Missing means the default: with the key gone from its store, every place acts as for `default`.
  *  4. Each value, saved through the screen's own route and read back from storage, makes every place act
  *     as `expect(value)` says. Consecutive values differ, so a place that keeps the earlier one fails.
- *  5. Takes effect when it says: a place that names a later moment ("new chats only") and has an
- *     `opened` handle still acts on the earlier value through a handle taken before the save.
+ *  5. Takes effect when it says: through a handle taken before the save (an `opened` session, chat or
+ *     run), a place whose moment names a new thing ("new chats only") still acts on the earlier value,
+ *     and any other place already acts on the new one (a value cached at start fails).
  *  6. A malformed value is refused in the route's words, and every place still acts on the last good one.
  *
  * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
  * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
  */
 import { isDeepStrictEqual } from "node:util";
-import type { Context, Decl, Follower, Setting } from "../../shared/settings/declare";
+import type { Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
 import type { Rule } from "../../shared/form-rules";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
@@ -50,7 +51,11 @@ export interface PlaceProof<T, O = unknown> {
   opened?: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> };
 }
 
-/** How one setting is proven. `places` keys must be exactly the declaration's followers' contexts. */
+/**
+ * How one setting is proven. `places` keys must be exactly the declaration's followers' contexts. A place
+ * reached by more than one production path (a new chat made cold or taken from warm-up, a project's
+ * coding session started by the Overseer or by a playbook run) lists one proof per path.
+ */
 export interface SettingBinding<T = any> {
   /** Save `value` the way the screen saves it (its route, its body). */
   save(value: T, env: ProofEnv): Promise<Response>;
@@ -60,8 +65,10 @@ export interface SettingBinding<T = any> {
   malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
-  places: Partial<Record<Context, PlaceProof<T, any>>>;
+  places: Partial<Record<Context, PlaceProof<T, any> | readonly PlaceProof<T, any>[]>>;
 }
+
+const pathsOf = <T>(p: PlaceProof<T, any> | readonly PlaceProof<T, any>[] | undefined): readonly PlaceProof<T, any>[] => (p === undefined ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any>]);
 
 /** A declaration not yet bound: why. A shrinking list (settings-proof/bindings.ts). */
 export interface Pending {
@@ -109,8 +116,13 @@ const show = (v: unknown): string => {
 /** The contexts a declaration must be proven in, once each. */
 export const contextsOf = (decl: Decl): Context[] => [...new Set((isSetting(decl) ? decl.followers : isAction(decl) ? decl.effects : ([] as Follower[])).map((f) => f.context))];
 
-/** A follower whose moment is later than the save itself. */
-const later = (f: Follower): boolean => f.when !== "at-once" && f.when !== "next-request" && f.when !== "next-turn";
+/**
+ * Moments that name a new thing (a new chat, session, worker, run, a restart): what existed before the
+ * save keeps the earlier value. At every other moment a thing that already exists follows the change
+ * from its next use (its next turn, message, check, upload).
+ */
+const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "next-session", "next-worker", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged"]);
+const later = (f: Follower): boolean => KEEPS_EARLIER.has(f.when);
 
 /**
  * Prove one setting. Returns the failures, each a sentence naming the setting, the place and the value;
@@ -120,21 +132,23 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   const fails: string[] = [];
   const id = decl.id;
   const ctxs = contextsOf(decl);
-  for (const c of ctxs) if (!binding.places[c]) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
+  for (const c of ctxs) if (!pathsOf(binding.places[c]).length) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
   for (const c of Object.keys(binding.places)) if (!ctxs.includes(c as Context)) fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
   if (fails.length) return fails;
 
   const values = valuesOf(decl, binding);
   if (values.length < 2) return [`${id}: fewer than 2 values to try (give the binding its values)`];
-  for (const c of ctxs) {
-    const p = binding.places[c]!;
+  for (const c of ctxs)
+    for (const p of pathsOf(binding.places[c])) {
     const outs = values.map((v) => p.expect(v));
-    if (outs.every((o) => isDeepStrictEqual(o, outs[0]))) fails.push(`${id} × ${c}: every value tried is expected to come out the same (${show(outs[0])}), so a place that ignores it would pass`);
-  }
+    if (outs.every((o) => isDeepStrictEqual(o, outs[0]))) fails.push(`${id} × ${c} (${p.seam}): every value tried is expected to come out the same (${show(outs[0])}), so a place that ignores it would pass`);
+    }
   if (fails.length) return fails;
 
   const act = async (c: Context, value: unknown, what: string): Promise<void> => {
-    const p = binding.places[c]!;
+    for (const p of pathsOf(binding.places[c])) await actOn(c, p, value, what);
+  };
+  const actOn = async (c: Context, p: PlaceProof<unknown, unknown>, value: unknown, what: string): Promise<void> => {
     let got: unknown;
     try {
       got = await p.observe(env);
@@ -154,11 +168,11 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   let prev: unknown = decl.default;
   const followers = isSetting(decl) ? decl.followers : [];
   for (const v of [...values, values[0]]) {
-    const handles = new Map<Context, unknown>();
-    for (const f of followers) {
-      const o = binding.places[f.context]?.opened;
-      if (o && later(f)) handles.set(f.context, await o.take(env));
-    }
+    // Handles on things that exist before the save: a later moment keeps the earlier value on them; an
+    // at-once or next-turn place must show the new value through them too (a value cached at start fails).
+    const handles: { c: Context; p: PlaceProof<unknown, unknown>; h: unknown; keeps: boolean }[] = [];
+    for (const f of followers)
+      for (const p of pathsOf(binding.places[f.context])) if (p.opened) handles.push({ c: f.context, p, h: await p.opened.take(env), keeps: later(f) });
     const before = snapshotFile(env.files, decl.store);
     const res = await binding.save(v, env);
     if (!res.ok) {
@@ -167,11 +181,10 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     }
     if (mutant) applyMutant(mutant, decl, env, { before, value: v, other: prev });
     for (const c of ctxs) await act(c, v, `after saving ${show(v)}`);
-    for (const [c, h] of handles) {
-      const p = binding.places[c]!;
+    for (const { c, p, h, keeps } of handles) {
       const got = await p.opened!.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
-      const want = p.expect(prev);
-      if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}): one made before saving ${show(v)} should keep ${show(want)}, got ${show(got)}`);
+      const want = p.expect(keeps ? prev : v);
+      if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}): one made before saving ${show(v)} should ${keeps ? "keep" : "follow it to"} ${show(want)}, got ${show(got)}`);
     }
     prev = v;
   }

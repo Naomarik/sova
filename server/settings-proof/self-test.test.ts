@@ -60,6 +60,17 @@ test("a broken link between the save and the place turns the proof red, every wa
   assert.ok(fails.length > 0, "the per-message limit stayed green when its value landed on the per-conversation one");
 });
 
+test("a place that keeps the value it had when it started, where the promise is from its next use, is red", async () => {
+  // Photos are followed by every session from its next message: a session that took the switch once,
+  // at its start, and kept it is the stale cache this catches.
+  const d = S["organizations.photos"];
+  const b = B["organizations.photos"] as Binding;
+  const p = b.places["gathering-sessions"] as import("./engine.test.helper").PlaceProof<boolean, boolean>;
+  const stale = { take: async (e: typeof env) => p.observe(e), observe: async (h: unknown) => h as boolean };
+  const fails = await proveSetting(d, { ...b, places: { "gathering-sessions": { ...p, opened: stale } } }, env);
+  assert.ok(fails.some((f) => /should follow it to/.test(f)), `a stale session passed: ${JSON.stringify(fails)}`);
+});
+
 test("a place the declaration names but the binding doesn't prove, or the reverse, is red", async () => {
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;

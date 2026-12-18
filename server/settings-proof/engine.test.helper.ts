@@ -5,8 +5,10 @@
  * opens a socket or starts a program (the proof runs in the unit tier).
  *
  * The rule, per setting:
- *  1. Coverage: the binding proves exactly the places the declaration names (shared/settings/declare.ts
- *     `followers`), no fewer and no more.
+ *  1. Coverage, per follower: every follower the declaration names (shared/settings/declare.ts
+ *     `followers`) has a proof whose `seam` names one of the modules it says act on it (`by`), or waits
+ *     as pending by name; a context the declaration doesn't name, or a proof no follower of its context
+ *     names, is red. A context two followers share is proven once per follower, not once.
  *  2. The values tried tell themselves apart: for every place, at least two of them must be expected to
  *     come out differently, or a place that ignores the setting would pass.
  *  3. Missing means the default: with the key gone from its store, every place acts as for `default`.
@@ -67,18 +69,30 @@ export interface SettingBinding<T = any> {
   malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
-  places: Partial<Record<Context, PlaceProof<T, any> | readonly PlaceProof<T, any>[] | Pending>>;
+  places: Partial<Record<Context, PlaceEntry<T>>>;
 }
 
-type PlaceEntry<T> = PlaceProof<T, any> | readonly PlaceProof<T, any>[] | Pending | undefined;
-const pathsOf = <T>(p: PlaceEntry<T>): readonly PlaceProof<T, any>[] => (p === undefined || isPendingPlace(p) ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any>]);
-const isPendingPlace = (p: PlaceEntry<unknown>): p is Pending => !!p && !Array.isArray(p) && "pending" in (p as object);
-/** The places of a binding still waiting for their proof, as "<id> × <context>" (counted by settings-proof/pending.json). */
-export const pendingPlaces = (id: string, b: SettingBinding): string[] => Object.entries(b.places).filter(([, p]) => isPendingPlace(p)).map(([c]) => `${id} × ${c}`);
+/** One context's proofs: one path, several (one per follower or start path), pending, or a mix. */
+export type PlaceEntry<T> = PlaceProof<T, any> | Pending | readonly (PlaceProof<T, any> | Pending)[];
+const entriesOf = <T>(p: PlaceEntry<T> | undefined): readonly (PlaceProof<T, any> | Pending)[] => (p === undefined ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any> | Pending]);
+const isPendingEntry = (p: unknown): p is Pending => !!p && typeof p === "object" && "pending" in p;
+const pathsOf = <T>(p: PlaceEntry<T> | undefined): readonly PlaceProof<T, any>[] => entriesOf(p).filter((e): e is PlaceProof<T, any> => !isPendingEntry(e));
+const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entriesOf(p).filter(isPendingEntry);
+/**
+ * The followers of a binding still waiting for their proof, counted by settings-proof/pending.json: a whole
+ * context as "<id> × <context>", one follower of it as "<id> × <context> × <module>".
+ */
+export const pendingPlaces = (id: string, b: SettingBinding): string[] =>
+  Object.entries(b.places).flatMap(([c, p]) => pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)));
 
-/** A declaration not yet bound: why. A shrinking list (settings-proof/bindings.ts). */
+/**
+ * A declaration not yet bound, or one place of it: why. A shrinking list (settings-proof/bindings.ts).
+ * In a place, `by` names the one follower that waits (one of the modules its `by` lists); without it, every
+ * follower in that context waits.
+ */
 export interface Pending {
   pending: string;
+  by?: string;
 }
 export type Bound = SettingBinding | Pending;
 export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending" in b;
@@ -136,8 +150,42 @@ const show = (v: unknown): string => {
   return s === undefined ? String(v) : s.length > 160 ? `${s.slice(0, 157)}...` : s;
 };
 
+/** The followers a declaration must be proven in (a button's: its effects). */
+export const followersOf = (decl: Decl): readonly Follower[] => (isSetting(decl) ? decl.followers : isAction(decl) ? decl.effects : []);
 /** The contexts a declaration must be proven in, once each. */
-export const contextsOf = (decl: Decl): Context[] => [...new Set((isSetting(decl) ? decl.followers : isAction(decl) ? decl.effects : ([] as Follower[])).map((f) => f.context))];
+export const contextsOf = (decl: Decl): Context[] => [...new Set(followersOf(decl).map((f) => f.context))];
+
+/** Does a proof's seam ("server/x.ts fn over server/y.ts") name this module? Whole words only. */
+const names = (seam: string, module: string): boolean => seam.split(/\s+/).includes(module);
+const servedBy = (f: Follower, seam: string): boolean => !f.by?.length || f.by.some((m) => names(seam, m));
+const waitsFor = (f: Follower, q: Pending): boolean => !q.by || !!f.by?.includes(q.by);
+const who = (f: Follower): string => (f.by?.length ? ` (${f.by.join(", ")})` : "");
+
+/**
+ * Coverage (rule 1), per follower: each is proven by a path whose seam names one of its modules, or waits as
+ * pending; no context beyond the declaration's, no path and no pending that serves none of its context's
+ * followers. Returns the failures.
+ */
+export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
+  const fails: string[] = [];
+  const id = decl.id;
+  const followers = followersOf(decl);
+  const ctxs = contextsOf(decl);
+  for (const f of followers) {
+    const e = binding.places[f.context];
+    if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does`);
+  }
+  for (const [c, e] of Object.entries(binding.places)) {
+    if (!ctxs.includes(c as Context)) {
+      fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
+      continue;
+    }
+    const here = followers.filter((f) => f.context === c);
+    for (const p of pathsOf(e)) if (!here.some((f) => servedBy(f, p.seam))) fails.push(`${id} × ${c}: proven at ${p.seam}, which names no module that follows it there${here.map(who).join("")}`);
+    for (const q of pendsOf(e)) if (!here.some((f) => waitsFor(f, q))) fails.push(`${id} × ${c}: pending for ${q.by}, which no follower there names`);
+  }
+  return fails;
+}
 
 /**
  * Moments that name a new thing (a new chat, session, worker, run, a restart): what existed before the
@@ -155,8 +203,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   const fails: string[] = [];
   const id = decl.id;
   const ctxs = contextsOf(decl);
-  for (const c of ctxs) if (!pathsOf(binding.places[c]).length && !isPendingPlace(binding.places[c])) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
-  for (const c of Object.keys(binding.places)) if (!ctxs.includes(c as Context)) fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
+  fails.push(...coverageOf(decl, binding));
   if (fails.length) return fails;
 
   const values = valuesOf(decl, binding);

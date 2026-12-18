@@ -9,9 +9,16 @@
     "decisions.reconcile",
     "decisions.never-send-tui",
     "decisions.exclusions",
+    "decisions.message-labels × open-chats × server/message-labels.ts",
+    "decisions.message-labels × usage × server/usage-routes.ts",
     "organizations.photos × project-assistant",
     "organizations.photos-per-message × project-assistant",
     "organizations.photo-mb × project-assistant",
-    "organizations.photos-per-conversation × project-assistant"
+    "organizations.photos-per-conversation × project-assistant",
+    "memory.summarizer",
+    "memory.fallback",
+    "memory.size-uniichat",
+    "memory.size-zoomable",
+    "memory.new-chats-type"
   ]
 }

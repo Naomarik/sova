@@ -87,9 +87,27 @@ test("a place the declaration names but the binding doesn't prove, or the revers
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
   const none = await proveSetting(d, { ...b, places: {} }, env);
-  assert.ok(none.includes("organizations.photos: gathering-sessions must follow it, and nothing proves it does"), JSON.stringify(none));
+  assert.ok(none.some((f) => f.startsWith("organizations.photos: gathering-sessions (") && f.endsWith("must follow it, and nothing proves it does")), JSON.stringify(none));
   const extra = await proveSetting(d, { ...b, places: { ...b.places, overseer: b.places["gathering-sessions"] } }, env);
   assert.deepEqual(extra, ["organizations.photos: proven in overseer, which its declaration doesn't name"]);
+});
+
+test("a context two followers share is proven once per follower: one proven, one not, is red", async () => {
+  // Label your messages: in open chats both the labeller (server/message-labeller.ts) and the recorder of
+  // presses and landings (server/message-labels.ts) follow it. A proof of the first doesn't cover the second.
+  const d = S["decisions.message-labels"];
+  const b = D["decisions.message-labels"] as Binding;
+  const entries = b.places["open-chats"] as readonly unknown[];
+  const proven = entries.filter((e) => !(e as object).hasOwnProperty("pending")) as import("./engine.test.helper").PlaceProof<boolean>[];
+  const one = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": proven } }, env);
+  assert.deepEqual(one, ["decisions.message-labels: open-chats (server/message-labels.ts) must follow it, and nothing proves it does"]);
+  // A proof whose seam names none of the context's modules covers nobody, even beside proofs that do.
+  const stray = { ...proven[0]!, seam: "server/somewhere-else.ts f" };
+  const off = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...entries, stray] as Binding["places"]["open-chats"] } }, env);
+  assert.ok(off.some((f) => f.startsWith("decisions.message-labels × open-chats: proven at server/somewhere-else.ts f, which names no module")), JSON.stringify(off));
+  // A follower waiting by name must be one of the context's.
+  const wrong = await proveSetting(d, { ...b, places: { ...b.places, "open-chats": [...proven, { pending: "x", by: "server/usage-routes.ts" }] } }, env);
+  assert.ok(wrong.includes("decisions.message-labels × open-chats: pending for server/usage-routes.ts, which no follower there names"), JSON.stringify(wrong));
 });
 
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {

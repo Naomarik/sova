@@ -89,16 +89,15 @@ export const DECISIONS_BINDINGS = {
   "decisions.message-labels": {
     save: (v, env) => saveForm(env, (s) => (s.features.messageLabels = v)),
     places: {
-      "open-chats": {
+      "open-chats": [{
         seam: "server/message-labeller.ts MessageLabeller.tick over server/message-labeller-wiring.ts",
         observe: (env) => typedAndLabelled(openChat(env), env),
         expect: (v: boolean) => v,
         // A chat already open labels its next message by the switch as it is then.
         opened: { take: async (env) => openChat(env), observe: (h, env) => typedAndLabelled(h as string, env) },
-      },
-      // The Time Spent tab's Your Messages (server/time-spent-routes.ts readTimeSpent). Not yet proven: the usage
-      // view's labels flag (server/usage-routes.ts labelsOn, handed to the usage helper).
-      usage: {
+      }, { pending: "presses, programs, landings and acted-on messages recorded only while it is on: not yet proven", by: "server/message-labels.ts" }],
+      // The Time Spent tab's Your Messages (server/time-spent-routes.ts readTimeSpent).
+      usage: [{
         seam: "server/time-spent-routes.ts readTimeSpent",
         observe: async (env) => {
           const path = openChat(env);
@@ -115,7 +114,7 @@ export const DECISIONS_BINDINGS = {
             return ((await (await import("../../time-spent-routes")).readTimeSpent(h as string)).messages !== undefined);
           },
         },
-      },
+      }, { pending: "the usage view's labels flag (labelsOn, handed to the usage helper): not yet proven", by: "server/usage-routes.ts" }],
     },
   },
 } satisfies Record<string, SettingBinding>;

@@ -467,3 +467,37 @@ test("known red: Slim tools at 0090cc094, saved while the chat's start set the f
   }, env);
   assert.ok(fails.some((f) => /expected false, got true/.test(f)), `the dead switch passed: ${JSON.stringify(fails)}`);
 });
+
+test("a handle is taken only where something outlives the save under the value stored then: one never taken before any save is red", async () => {
+  // As a merge queue step under the agents' limit: started while off, it holds nothing a save could reach.
+  const held = setting<boolean>({
+    id: "experimental.held",
+    kind: "switch",
+    label: "Held",
+    default: false,
+    store: "web",
+    key: "experimental.held",
+    save: "immediate",
+    followers: [{ context: "merge-queue", when: "at-once", by: ["server/step.ts"] }],
+  });
+  const { NOTHING_OPEN } = await import("./engine.test.helper");
+  let saved = false;
+  const taken: boolean[] = [];
+  const save = async (v: boolean) => (typeof v !== "boolean" ? new Response("not a switch", { status: 400 }) : ((saved = v), new Response("{}")));
+  const prepare = async () => void ((saved = false), (taken.length = 0));
+  const place = (take: () => Promise<unknown>) => ({ seam: "server/step.ts hold", observe: async () => saved, expect: (v: boolean) => v, opened: { take, observe: async () => saved } });
+  const run = (take: () => Promise<unknown>) => proveSetting(held, { save, prepare, places: { "merge-queue": place(take) } }, env);
+  // Open only while on: the saves made while it was on take a handle, the others none.
+  assert.deepEqual(await run(async () => (taken.push(saved), saved ? "a step" : NOTHING_OPEN)), []);
+  assert.ok(taken.includes(true) && taken.includes(false), JSON.stringify(taken));
+  // Never open: red, whatever the place does.
+  assert.deepEqual(await run(async () => NOTHING_OPEN), ["experimental.held (server/step.ts hold): its opened handle found nothing open before every save, so nothing proves what a thing made before a save does"]);
+  // A handle that is taken still judges: one that keeps the earlier value where the moment is at once is red.
+  const keeps = await proveSetting(held, { save, prepare, places: { "merge-queue": { ...place(async () => (saved ? saved : NOTHING_OPEN)), opened: { take: async () => (saved ? saved : NOTHING_OPEN), observe: async (h: unknown) => h as boolean } } } }, env);
+  assert.ok(keeps.some((f) => /one made before saving false should follow it to false, got true/.test(f)), JSON.stringify(keeps));
+  // The merge queue's next step is driven as a pass is: a proof that drives none is refused.
+  const nextStep = { ...held, followers: [{ ...held.followers[0]!, when: "next-step" }] } as typeof held;
+  assert.deepEqual(await proveSetting(nextStep, { save, prepare, places: { "merge-queue": { ...place(async () => NOTHING_OPEN), opened: { none: "a stand-in" } } } }, env), [
+    "experimental.held × merge-queue (server/step.ts hold): follows it from its next step, and its proof drives no step (step), so a place that follows at once, or never, would pass",
+  ]);
+});

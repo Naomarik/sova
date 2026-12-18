@@ -110,9 +110,12 @@ export const GENERAL = screen("general", {
     save: "immediate",
     followers: [
       { context: "server", when: "at-once", note: "the ceiling on agents together, their background jobs and project services", by: ["server/agent-cpu.ts", "server/chat-host.ts", "server/resource-monitor.ts"] },
-      { context: "merge-queue", when: "at-once", note: "while the queue checks a branch, its checks go first", by: ["server/merge-queue/cpu-limit.ts", "server/merge-queue/queue.ts"] },
-      { context: "server", when: "after-restart", note: "the saved ceiling applied again when Sova starts", by: ["server/index.ts", "server/agent-cpu-wiring.ts"] },
+      // Before the queue's followers: its proof looks at the step running across a save before any new step starts.
       { context: "open-chats", when: "at-once", note: "a chat's slow-start note says the agents are held", by: ["server/ws.ts"] },
+      // A step's place is fixed as it starts: one started while the limit was off runs on plainly, holding nothing.
+      { context: "merge-queue", when: "next-step", note: "while the queue checks a branch, its checks go first: each step runs in the checks' slice under the limit, or plainly", by: ["server/merge-queue/cpu-limit.ts"] },
+      { context: "merge-queue", when: "at-once", note: "the agents held to three quarters of the limit while a step runs under it: a new number, or Off, reaches a step already holding them", by: ["server/agent-cpu.ts", "server/merge-queue/queue.ts"] },
+      { context: "server", when: "after-restart", note: "the saved ceiling applied again when Sova starts", by: ["server/index.ts", "server/agent-cpu-wiring.ts"] },
     ],
   }),
   "general.update-source": setting<{ kind: string; tag?: string; branch?: string }>({

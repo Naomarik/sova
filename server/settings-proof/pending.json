@@ -52,8 +52,6 @@
     "general.compress-work × page × src/components/Thread.tsx",
     "general.summary-line × page × opened",
     "general.hover-details × page × opened",
-    "general.agent-cpu × merge-queue × opened",
-    "general.agent-cpu × open-chats × opened",
     "general.update-source",
     "general.auto-check",
     "general.auto-upgrade",

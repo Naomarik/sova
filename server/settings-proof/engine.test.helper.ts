@@ -45,6 +45,13 @@ export interface ProofEnv {
  * One place's proof: drive the real place through its in-process seam with its outer port faked, and
  * say what it did. `expect` is the promise as a small pure mapping from the saved value to that outcome.
  */
+/**
+ * What an `opened.take` answers when nothing of the place outlives a save under the value stored now (a merge queue step
+ * started while the agents' limit was off holds nothing a save could reach): that save takes no handle there. A path whose
+ * take answers it before every save is red: nothing would prove what a thing made before a save does.
+ */
+export const NOTHING_OPEN: unique symbol = Symbol("nothing open under the value stored now");
+
 export interface PlaceProof<T, O = unknown> {
   /** Where it is proven: "file → function", as the seam list names it. */
   seam: string;
@@ -68,9 +75,9 @@ export interface PlaceProof<T, O = unknown> {
   restart?: { why: string; run(env: ProofEnv): Promise<void> };
   /**
    * A place that follows from the next pass of something that runs by itself (the pool agent's, on its own timer: the
-   * `next-pass` moment): one such pass, driven here (`run`), and what it is (`name`). After each save the place is looked
+   * `next-pass` moment; a merge queue step, the `next-step` one): one such pass, driven here (`run`), and what it is (`name`). After each save the place is looked
    * at before the step, still acting on the earlier value, then after it, on the new one; so a place that already follows
-   * at once, or never, is red. Required on, and only on, a path of a `next-pass` follower.
+   * at once, or never, is red. Required on, and only on, a path of a `next-pass` or `next-step` follower.
    */
   step?: { name: string; run(env: ProofEnv): Promise<void> };
 }
@@ -357,9 +364,10 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
     for (const p of pathsOf(e)) {
       const served = here.filter((f) => servedBy(f, p.seam));
       if (!served.length || !("seam" in p)) continue;
-      const passes = served.some((f) => f.when === "next-pass");
+      const stepped = served.find((f) => STEPPED.has(f.when));
+      const passes = !!stepped;
       const step = (p as PlaceProof<unknown>).step;
-      if (passes && !step) fails.push(`${id} × ${c} (${p.seam}): follows it from its next pass, and its proof drives no pass (step), so a place that follows at once, or never, would pass`);
+      if (passes && !step) fails.push(`${id} × ${c} (${p.seam}): follows it from its next ${stepped?.when === "next-step" ? "step" : "pass"}, and its proof drives no ${stepped?.when === "next-step" ? "step" : "pass"} (step), so a place that follows at once, or never, would pass`);
       if (!passes && step) fails.push(`${id} × ${c} (${p.seam}): its proof drives ${step.name} (step), and no follower it proves waits for one, so a place promised at once would pass while it lags`);
     }
     for (const q of pendsOf(e)) if (!here.some((f) => waitsFor(f, q))) fails.push(`${id} × ${c}: pending for ${q.by}, which no follower there names`);
@@ -375,6 +383,8 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
  */
 const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "first-message", "next-session", "next-worker", "next-process", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged"]);
 const later = (f: Follower): boolean => KEEPS_EARLIER.has(f.when);
+/** Moments that wait for a step of something that runs by itself (the pool agent's pass, the merge queue's next step): proven either side of one (PlaceProof.step). */
+const STEPPED: ReadonlySet<Moment> = new Set<Moment>(["next-pass", "next-step"]);
 
 /**
  * Prove one setting. Returns the failures, each a sentence naming the setting, the place and the value;
@@ -451,6 +461,9 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   if (binding.missing) await binding.prepare?.(env);
 
   let prev: unknown = decl.default;
+  // The opened paths offered a handle before some save, and those that took one (NOTHING_OPEN takes none).
+  const offered = new Set<PlaceProof<unknown, unknown>>();
+  const took = new Set<PlaceProof<unknown, unknown>>();
   const followers = isSetting(decl) ? decl.followers : [];
   for (const v of [...values, values[0]]) {
     // Handles on things that exist before the save: a later moment keeps the earlier value on them; an
@@ -462,7 +475,10 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
       for (const p of pathsOf(binding.places[f.context]).filter((q) => ownModules(f, followers).some((m) => names(q.seam, m)))) {
         const o = p.opened;
         if ("none" in o || "pending" in o) continue;
+        offered.add(p);
         const h = await o.take(env);
+        if (h === NOTHING_OPEN) continue;
+        took.add(p);
         // The cached-at-start mutant: the thing keeps what it did when it was made, whatever is saved later.
         const cached = mutant?.kind === "cached-at-start" ? await o.observe(h, env) : undefined;
         handles.push({ c: f.context, p, h, keeps: later(f), ...(mutant?.kind === "cached-at-start" ? { cached } : {}) });
@@ -489,6 +505,8 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     }
     prev = v;
   }
+
+  for (const p of offered) if (!took.has(p)) fails.push(`${id} (${p.seam}): its opened handle found nothing open before every save, so nothing proves what a thing made before a save does`);
 
   // A setting kept in the browser is saved by the page's own call with what its control offers: nothing between them
   // refuses, so the generated values aren't sent (a binding's own `malformed` still is).

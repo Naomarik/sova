@@ -10,7 +10,7 @@
 import { mkdirSync, readdirSync, utimesSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import { NOTHING_OPEN, type ProofEnv, type SettingBinding } from "../engine.test.helper";
 import type { Exec } from "../../project-services/drivers";
 import type { SessionSummary } from "../../../shared/protocol";
 import { json, PROOF_PI_BASE } from "../harness.test.helper";
@@ -233,7 +233,7 @@ const startedBefore = (make: (env: ProofEnv) => Promise<string>) => ({
  */
 const TREE_OF = async () => (await import("../../agent-slices")).sliceTree({});
 /** What systemd holds on each slice: CPUQuotaPerSecUSec and CPUWeight as `systemctl show` prints them. */
-const slices = new Map<string, { quota: string; weight: string }>();
+let slices = new Map<string, { quota: string; weight: string }>();
 const sliceOf = (name: string) => (slices.has(name) ? slices : slices.set(name, { quota: "infinity", weight: "[not set]" })).get(name)!;
 const said = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 const standInSystemd: Exec = async (file, args) => {
@@ -270,38 +270,85 @@ const installedCpu = async () =>
 /** A ceiling systemd holds that no save of the proof makes (what a start must replace with the saved one). */
 const STALE_CORES = 3;
 /**
- * One merge queue step run as the queue runs it (server/merge-queue/cpu-limit.ts runInLimit, its program stood in for),
- * `during` looked at while it runs: where it ran (a scope in the checks' slice, or plainly), what `during` saw, and
- * whether the agents' hold is lifted once it ends.
+ * The merge queue's steps, run as the queue runs them (server/merge-queue/cpu-limit.ts runInLimit, its program stood in
+ * for, held open until the proof ends it). Its parts are set once, in the binding's prepare, never while a step runs
+ * (setChecksLimitForTest resets its count of running steps).
  */
-async function aStep<T>(during: () => T | Promise<T>): Promise<{ ran: string; during: T; after: number | null }> {
-  const { runInLimit, setChecksLimitForTest } = await import("../../merge-queue/cpu-limit");
-  const tree = await TREE_OF();
-  let ran = "";
-  let seen: T | undefined;
-  setChecksLimitForTest({
-    exec: standInSystemd,
-    platform: "linux",
-    sample: () => null,
-    bindsTo: () => null,
-    run: async (argv) => {
-      ran = argv[0] === "systemd-run" ? `in ${argv.find((a) => a.startsWith("--slice="))?.slice(8)}` : "plainly";
-      seen = await during();
-      return { code: 0, timedOut: false, aborted: false, ms: 1, out: "" };
-    },
-  });
-  try {
-    await runInLimit(["true"], { label: "proof", cwd: tmpdir(), env: {}, timeoutMs: 10_000 } as Parameters<typeof runInLimit>[1]);
-  } finally {
-    setChecksLimitForTest(null);
-  }
-  return { ran, during: seen as T, after: coresOn(tree.agents) };
+interface Step {
+  /** Where it runs: "in <the checks' slice>" (a scope under the limit), or "plainly". */
+  ran: string;
+  end(): Promise<void>;
 }
+let starting: ((argv: string[]) => Promise<void>) | null = null;
+const stepsDeps = () => ({
+  exec: standInSystemd,
+  platform: "linux" as const,
+  sample: () => null,
+  bindsTo: () => null,
+  run: async (argv: string[]) => {
+    const s = starting!;
+    starting = null;
+    await s(argv);
+    return { code: 0, timedOut: false, aborted: false, ms: 1, out: "" };
+  },
+});
+/** Start one step and wait until its program runs (the hold, if any, placed). */
+async function startStep(): Promise<Step> {
+  const { runInLimit } = await import("../../merge-queue/cpu-limit");
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  return new Promise<Step>((started) => {
+    let done: Promise<unknown> = Promise.resolve();
+    starting = async (argv) => {
+      started({ ran: argv[0] === "systemd-run" ? `in ${argv.find((a) => a.startsWith("--slice="))?.slice(8)}` : "plainly", end: async () => (open(), void (await done)) });
+      await gate;
+    };
+    done = runInLimit(["true"], { label: "proof", cwd: tmpdir(), env: {}, timeoutMs: 60_000 } as Parameters<typeof runInLimit>[1]);
+  });
+}
+/**
+ * The step running across a save (taken before it while the limit is on, at most one per save: `taken`), ended before the
+ * next save's is taken; and where the last step started by the next-step place ran.
+ */
+let across: { step: Step; at: number } | null = null;
+let saves = 0;
+let lastRan = "no step yet";
+const endAcross = async () => {
+  const a = across;
+  across = null;
+  await a?.step.end();
+};
 /** Three quarters of the limit, at least a hundredth of a core: the agents' hold while a step runs (§app.load-priority/checks). */
 const heldCores = (max: number): number => Math.max(1, Math.round(max * 75)) / 100;
-const NO_STEP_OPENED = {
-  pending: "a step running across the save: one placed follows a new limit at once (AgentCpu.set places its hold again), one started while the limit was off runs on plainly with no hold (each step reads the setting when it starts)",
-} as const;
+/**
+ * The hold a place reads (`read`), now: while the step running since before the save holds the agents, that step's (a save
+ * reaches it at once); with none (the limit was off as it started, so it holds nothing), during a step started now, and
+ * once that ends the hold must be lifted.
+ */
+async function holdNow<T>(read: () => T | Promise<T>, said: (t: T) => string): Promise<string> {
+  if (across) return said(await read());
+  const step = await startStep();
+  const during = said(await read());
+  await step.end();
+  const left = coresOn((await TREE_OF()).agents);
+  return left === null ? during : `${during}; still held to ${left} cores after it ended`;
+}
+const agentsSaid = (cores: number | null) => (cores === null ? "the agents not held" : `the agents held to ${cores} cores`);
+const agentsExpect = (v: number | null) => agentsSaid(v === null ? null : heldCores(v));
+const noteOf = async () => (await import("../../ws")).slowStartNote.hold();
+const noteSaid = (h: { cores: number; max: number } | null) => (h ? `the note: the agents held to ${h.cores} of ${h.max} cores` : "no note");
+const noteExpect = (v: number | null) => noteSaid(v === null ? null : { cores: heldCores(v), max: v });
+/** A step running since before the save, while the limit is on (one for the save, whichever place takes it first); off, nothing open. */
+const acrossTheSave = <O>(observe: () => Promise<O>) => ({
+  take: async (): Promise<unknown> => {
+    if (across?.at === saves) return across.step;
+    await endAcross();
+    if ((await import("../../agent-cpu")).agentCpu().saved() === null) return NOTHING_OPEN;
+    across = { step: await startStep(), at: saves };
+    return across.step;
+  },
+  observe: async () => observe(),
+});
 
 export const GENERAL_BINDINGS = {
   "general.recent-count": {
@@ -439,12 +486,16 @@ export const GENERAL_BINDINGS = {
   },
   "general.agent-cpu": {
     prepare: async () => {
+      await endAcross();
+      (await import("../../merge-queue/cpu-limit")).setChecksLimitForTest(stepsDeps());
       slices.clear();
+      saves = 0;
+      lastRan = "no step yet";
       (await import("../../agent-cpu")).setAgentCpuForTest(await installedCpu());
     },
     // Off, saved as the section's Off saves it.
     values: [null],
-    save: (v: number | null, env) => env.request("/api/settings/agent-cpu", json("PUT", { maxCores: v })),
+    save: (v: number | null, env) => (saves++, env.request("/api/settings/agent-cpu", json("PUT", { maxCores: v }))),
     places: {
       server: [
         {
@@ -455,37 +506,56 @@ export const GENERAL_BINDINGS = {
         },
         {
           seam: "server/agent-cpu-wiring.ts applyAgentCpuAtStart (server/index.ts at Sova's start) on a server made now (its own AgentCpu), with systemd holding sova.slice to another ceiling: the one it holds after",
+          // A server of its own on a systemd of its own, so the running server's steps and hold are left as they are.
           observe: async () => {
             const tree = await TREE_OF();
-            sliceOf(tree.ceiling).quota = `${STALE_CORES}s`;
-            (await import("../../agent-cpu")).setAgentCpuForTest(await installedCpu());
-            await (await import("../../agent-cpu-wiring")).applyAgentCpuAtStart();
-            return coresOn(tree.ceiling);
+            const cpu = await import("../../agent-cpu");
+            const [running, machine] = [cpu.agentCpu(), slices];
+            slices = new Map();
+            try {
+              sliceOf(tree.ceiling).quota = `${STALE_CORES}s`;
+              cpu.setAgentCpuForTest(await installedCpu());
+              await (await import("../../agent-cpu-wiring")).applyAgentCpuAtStart();
+              return coresOn(tree.ceiling);
+            } finally {
+              slices = machine;
+              cpu.setAgentCpuForTest(running);
+            }
           },
           expect: (v: number | null) => v,
           opened: { none: "a start applies the saved ceiling once; one before the save applied what was saved then, and the save itself reaches sova.slice at once (the place above)" },
         },
       ],
-      "merge-queue": {
-        seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where it runs, and the agents' hold on sova-agents.slice while it runs and after",
-        observe: async () => {
-          const tree = await TREE_OF();
-          const s = await aStep(() => coresOn(tree.agents));
-          return `${s.ran}; the agents ${s.during === null ? "not held" : `held to ${s.during} cores`}; ${s.after === null ? "no hold after" : `still held to ${s.after} after`}`;
-        },
-        expect: (v: number | null) => (v === null ? "plainly; the agents not held; no hold after" : `in sova-checks.slice; the agents held to ${heldCores(v)} cores; no hold after`),
-        opened: NO_STEP_OPENED,
-      },
+      // Looked at first after a save (its follower is declared first): the step running since before it is still
+      // the only one, so a hold a save places on it is the save's own, not a new step's.
       "open-chats": {
         seam: "server/ws.ts slowStartNote.hold (a starting chat's note that the agents are held, start_slow) → server/agent-cpu.ts holdFact, while a merge queue step runs",
-        observe: async () => {
-          const { slowStartNote } = await import("../../ws");
-          const s = await aStep(() => slowStartNote.hold());
-          return s.during ? `the note: the agents held to ${s.during.cores} of ${s.during.max} cores` : "no note";
-        },
-        expect: (v: number | null) => (v === null ? "no note" : `the note: the agents held to ${heldCores(v)} of ${v} cores`),
-        opened: NO_STEP_OPENED,
+        observe: async () => holdNow(noteOf, noteSaid),
+        expect: noteExpect,
+        opened: acrossTheSave(async () => noteSaid(await noteOf())),
       },
+      "merge-queue": [
+        {
+          seam: "server/agent-cpu.ts holdAgents (placed as a merge queue step starts under the limit; AgentCpu.set places it again): the agents' hold on sova-agents.slice while a step runs",
+          observe: async () => holdNow(async () => coresOn((await TREE_OF()).agents), agentsSaid),
+          expect: agentsExpect,
+          opened: acrossTheSave(async () => agentsSaid(coresOn((await TREE_OF()).agents))),
+        },
+        {
+          seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where the queue's latest step runs",
+          observe: async () => lastRan,
+          expect: (v: number | null) => (v === null ? "plainly" : "in sova-checks.slice"),
+          step: {
+            name: "the queue's next step",
+            run: async () => {
+              const step = await startStep();
+              lastRan = step.ran;
+              await step.end();
+            },
+          },
+          opened: { none: "a step's place is fixed as it starts (its program runs in a scope or plainly to its end): the step running across a save is the before of the queue's next step, proven above" },
+        },
+      ],
     },
   },
 } satisfies Record<string, SettingBinding>;

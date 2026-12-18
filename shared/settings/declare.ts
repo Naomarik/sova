@@ -110,6 +110,7 @@ export const MOMENTS = {
   "next-request": "from its next request",
   "next-check": "from the next check",
   "next-pass": "from the pool's next pass",
+  "next-step": "from the queue's next step",
   "next-sweep": "from the next sweep",
   "next-send": "from the next send",
   "next-notification": "from the next notification",

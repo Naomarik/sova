@@ -6,7 +6,6 @@
     "decisions.save-key",
     "decisions.test",
     "decisions.attention",
-    "decisions.reconcile",
     "decisions.never-send-tui",
     "decisions.exclusions",
     "overseer.explorer × workers × opened",

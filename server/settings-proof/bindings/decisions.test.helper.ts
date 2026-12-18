@@ -180,7 +180,48 @@ async function fallbackRan(h: Awaited<ReturnType<typeof fallbackRuntime>>): Prom
 /** What a pick runs as: its backend, its model (stored canonical, and handed on as stored) and its effort. */
 const ranAs = (v: WorkerChoice | null): Ran | null => (v ? { backend: v.backend, model: v.model, effort: v.effort ?? null } : null);
 
+/** An organization with a project, its reconciler open: made once. */
+let reconWorld: Promise<{ orgId: string; projectId: string }> | undefined;
+function aReconciler(): Promise<{ orgId: string; projectId: string }> {
+  reconWorld ??= (async () => {
+    const orgs = await import("../../orgs");
+    const { scratchRoot } = await import("../../test-scratch");
+    const root = scratchRoot("sova-proof-reconcile-");
+    const org = await orgs.createOrg({ name: "Reconcile Proof", dir: join(root, "ws") });
+    mkdirSync(join(root, "proj"), { recursive: true });
+    const project = await orgs.addProject(org.id, { name: "Reconcile Proof", root: join(root, "proj") });
+    return { orgId: org.id, projectId: project.id };
+  })();
+  return reconWorld;
+}
+/**
+ * The operator asks the project's reconciler to compare its decisions (POST …/reconcile's call): refused while the switch
+ * is off, else run (with no provider ready, the run ends at once and records why).
+ */
+async function reconcileAsked(w: { orgId: string; projectId: string }): Promise<"refused" | "ran"> {
+  const { reconcileProject } = await import("../../reconcile");
+  try {
+    await reconcileProject(w.orgId, w.projectId);
+    return "ran";
+  } catch (e) {
+    if ((e as { status?: number }).status === 409) return "refused";
+    throw e;
+  }
+}
+
 export const DECISIONS_BINDINGS = {
+  "decisions.reconcile": {
+    save: (v, env) => saveForm(env, (s) => (s.features.reconcile = v)),
+    places: {
+      "gathering-sessions": {
+        seam: "server/reconcile.ts reconcileProject → syncReconcileSwitch → the reconciler statechart",
+        observe: async () => reconcileAsked(await aReconciler()),
+        expect: (v: boolean) => (v ? "ran" : "refused"),
+        // A project's reconciler outlives a save: it goes by the switch at its next request.
+        opened: { take: aReconciler, observe: (h) => reconcileAsked(h as { orgId: string; projectId: string }) },
+      },
+    },
+  },
   "decisions.jev": {
     prepare: keyed,
     save: (v, env) => saveForm(env, (s) => (s.jev.enabled = v)),

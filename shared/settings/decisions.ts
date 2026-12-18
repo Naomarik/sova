@@ -52,6 +52,13 @@ export const DECISIONS = screen("decisions", {
     available: { when: "jev-key-not-from-env", because: "The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here." },
     followers: [{ ...chain, note: "Jev can answer only with a key" }],
   }),
+  "decisions.save-key": action({
+    id: "decisions.save-key",
+    label: "Save Key",
+    store: "decisions-key",
+    words: ["Jev key"],
+    effects: [{ ...chain, note: "checked with Jev, then stored; a key Jev refuses isn't stored" }],
+  }),
   "decisions.remove-key": action({
     id: "decisions.remove-key",
     label: "Remove Key",

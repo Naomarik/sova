@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Bring the parity inventory of today's Settings into shared/settings/parity.json: one entry per numbered
-// item (`- [ ] GEN-001 (control) …`), its kind, and where it maps (`to`). Mappings already made are kept;
+// item (`- [ ] GEN-001 (control) …`), its kind and wording, and where it maps (`to`). Mappings already made are
+// kept while the item's kind and wording stay the same (a changed item is cleared for review);
 // a new item arrives unmapped (`to: null`), which the parity gate (shared/settings/parity.test.ts) refuses
 // on any screen that has its declarations. An item that is gone from the inventory is kept and reported:
 // an item leaves only by a decision the user made, written in `dropped` by hand.
@@ -21,16 +22,17 @@ const items = { ...current.items };
 const seen = new Set();
 let added = 0;
 for (const line of readFileSync(src, "utf8").split("\n")) {
-  const m = /^- \[[ x]\] ([A-Z]+-\d{3}) \(([a-z-]+)\)/.exec(line);
+  const m = /^- \[[ x]\] ([A-Z]+-\d{3}) \(([a-z-]+)\) (.*)$/.exec(line);
   if (!m) continue;
-  const [, id, kind] = m;
+  const [, id, kind, text] = m;
   seen.add(id);
   if (!items[id]) {
-    items[id] = { kind, to: null };
+    items[id] = { kind, text, to: null };
     added++;
-  } else if (items[id].kind !== kind) {
-    console.log(`${id}: its kind changed from ${items[id].kind} to ${kind}; its mapping is cleared`);
-    items[id] = { kind, to: null };
+  } else if (items[id].kind !== kind || items[id].text !== text) {
+    // Same id, another thing: its old mapping isn't reviewed for the new one.
+    console.log(`${id}: its ${items[id].kind !== kind ? "kind" : "wording"} changed; its mapping is cleared`);
+    items[id] = { kind, text, to: null };
   }
 }
 const gone = Object.keys(items).filter((id) => !seen.has(id) && !(current.dropped ?? {})[id]);

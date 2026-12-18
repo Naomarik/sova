@@ -91,6 +91,61 @@ const startedExpect = (v: Yours): unknown => {
   return { model: m.model, effort: m.thinking, shell: !m.remove.includes("shell"), readsSessions: m.grant.includes("sessions.read"), align: m.minorModes.includes("align"), mode: m.mode, minorModes: [...m.minorModes].sort(), first: "firstMessage" in m ? m.firstMessage : null };
 };
 
+/**
+ * A playbook run on a schedule whose header names Proof Mine (§chat/schedules): the keeper with the server's own
+ * dependencies (server/schedule-routes.ts startScheduleKeeper's: the profile found as profile-sources finds it, the
+ * run's chat made through POST /api/sessions naming it), on a clock and a store of the proof's own, so it fires when
+ * the proof ticks it. Each run approves the schedule as it stands (the approval pins the profile's powers: a save that
+ * changes them needs a new one, as the chip asks), moves the clock past its next fire and ticks once.
+ */
+const SCHEDULED = "proof-scheduled";
+const keepers = new WeakMap<ProofEnv, { keeper: import("../../schedules").ScheduleKeeper; clock: { t: number }; root: string; file: string; log: string }>();
+async function scheduleWorld(env: ProofEnv) {
+  const had = keepers.get(env);
+  if (had) return had;
+  const [{ ScheduleKeeper }, { startScheduleKeeper }] = await Promise.all([import("../../schedules"), import("../../schedule-routes")]);
+  const root = join(env.agentDir, "proof-scheduled-project");
+  mkdirSync(join(root, ".git"), { recursive: true });
+  mkdirSync(join(root, ".sova", "playbooks", SCHEDULED), { recursive: true });
+  writeFileSync(join(root, ".sova", "playbooks", SCHEDULED, "PLAYBOOK.md"), `---\ntitle: Proof Scheduled\nprofile: ${ID}\nwhen: every 30m\ntz: UTC\n---\n\nProve the profile you run on.\n`);
+  const wired = startScheduleKeeper((p, i) => env.request(p, i));
+  const clock = { t: Date.parse("2026-12-16T08:50:00Z") };
+  const file = join(root, "proof-schedules.json");
+  const log = join(root, "proof-schedule-runs.jsonl");
+  const keeper = new ScheduleKeeper({ ...wired.deps, file, logFile: log, now: () => clock.t, realNow: () => clock.t });
+  const w = { keeper, clock, root, file, log };
+  keepers.set(env, w);
+  return w;
+}
+/** One fire of the schedule: the path of the chat it started, or why it didn't run (its view's reason, or the run log's). */
+async function scheduledRun(env: ProofEnv): Promise<string | { refused: string }> {
+  const [w, { listProjectPlaybooks }, { readStore }] = await Promise.all([scheduleWorld(env), import("../../playbooks"), import("../../schedules")]);
+  await w.keeper.discover([w.root], listProjectPlaybooks);
+  const view = (await w.keeper.list()).find((s) => s.root === w.root && s.playbook === SCHEDULED);
+  if (!view?.pin) return { refused: `${view?.state ?? "unknown"}: ${view?.reason ?? ""}` };
+  const ok = await w.keeper.approve(w.root, { playbook: SCHEDULED }, view.pin);
+  if (!ok.ok) return { refused: ok.error };
+  const fired = readStore(w.file).schedules.find((s) => s.root === w.root && s.playbook === SCHEDULED)?.fires.length ?? 0;
+  w.clock.t += 31 * 60_000;
+  await w.keeper.tick();
+  const s = readStore(w.file).schedules.find((x) => x.root === w.root && x.playbook === SCHEDULED);
+  const fire = s && s.fires.length > fired ? s.fires.at(-1) : undefined;
+  if (fire?.path) return fire.path;
+  const lines = (await import("node:fs")).readFileSync(w.log, "utf8").trim().split("\n");
+  return { refused: String((JSON.parse(lines.at(-1) ?? "{}") as { why?: string }).why) };
+}
+async function scheduledOutcome(env: ProofEnv, s: string | { refused: string }): Promise<unknown> {
+  if (typeof s !== "string") return s;
+  const { mode, minorModes } = await chatState(s);
+  return { ...ran(await aTurn(env, s)), mode, minorModes };
+}
+const scheduledExpect = (v: Yours): unknown => {
+  const m = mineOf(v);
+  // No profile of that name: the schedule is invalid, in its view's words, and nothing fires.
+  if (!m) return { refused: `invalid: No profile "${ID}" for proof-scheduled-project.` };
+  return { model: m.model, effort: m.thinking, shell: !m.remove.includes("shell"), readsSessions: m.grant.includes("sessions.read"), align: m.minorModes.includes("align"), mode: m.mode, minorModes: [...m.minorModes].sort() };
+};
+
 /** A chat on no profile switching to Proof Mine (the picker's pick): the profile it is then on, its model and effort. */
 async function switchToMine(env: ProofEnv, path: string): Promise<unknown> {
   const res = await env.request(`/api/sessions/profile-switch?path=${encodeURIComponent(path)}`, json("POST", { profile: KEY }));
@@ -254,7 +309,16 @@ export const PROFILES_YOURS_BINDINGS = {
             observe: async (h, env) => startedOutcome(env, h as { path: string; first: string | null }),
           },
         },
-        { pending: "a scheduled run's chat on a profile needs a playbook with a schedule header, its approval pinned to the profile's powers, and the keeper's fire: next", by: "server/schedules.ts" },
+        {
+          seam: "server/schedules.ts ScheduleKeeper (a playbook whose schedule header names it, approved as the permits chip approves it, then the keeper's fire) → the model, effort and tools a turn of the run's chat sends, and its modes, or why the schedule can't run",
+          observe: async (env) => scheduledOutcome(env, await scheduledRun(env)),
+          expect: scheduledExpect,
+          // A chat a fire started before the save keeps the snapshot it started on.
+          opened: {
+            take: async (env) => (async (s) => (typeof s === "string" ? hold(s) : s))(await scheduledRun(env)),
+            observe: async (h, env) => scheduledOutcome(env, h as string | { refused: string }),
+          },
+        },
       ],
       "open-chats": {
         seam: "server/profile-switch.ts (POST /api/sessions/profile-switch naming it, from a chat on none) → the profile the chat is then on, its model and effort",

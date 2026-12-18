@@ -33,7 +33,6 @@
     "models.request-limits",
     "models.check-ollama",
     "models.check-fireworks",
-    "profiles.yours × new-chats × server/schedules.ts",
     "profiles.helpers × workers × opened",
     "profiles.helpers × teams",
     "profiles.default × open-chats × opened",

@@ -68,7 +68,7 @@ export const KEYBOARD = screen("keyboard", {
   "keyboard.reset-all": action({
     id: "keyboard.reset-all",
     label: "Reset All Keys",
-    words: ["defaults", "Undo"],
+    words: ["Undo", "defaults"],
     store: "keyboard-sets",
     confirm: "{what goes to Sova's defaults} Your other sets stay. To keep a copy of these keys, use New Set first.",
     effects: [{ context: "page", when: "at-once", note: "every key of the set in force back to Sova's defaults, Undo giving them back", by: ["src/components/KeyboardSettings.tsx", "src/lib/keyboard-sets.ts"] }],

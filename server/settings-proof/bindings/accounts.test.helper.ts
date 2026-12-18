@@ -315,12 +315,10 @@ const CLAUDE_ELSEWHERE = {
   // A chat's and a worker's Claude process: real chats and workers on the runner's stand-in `claude`, in the integration tier.
   turn: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
   workers: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
-  "new-chats": { pending: "the built-in Claude profile follows whether a login is signed in, which only Add Login's sign-in and Remove Login (each a `claude` run) change" },
   // A researched answer's helper and a summary on a Claude Code line: each a recorded `claude -p` run, in the same file.
   search: { provenIn: CLAUDE_PROCESSES, by: "server/web/depth.ts" },
   summaries: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/topic-outline/summarizers/claude-cli.ts" },
   usage: { pending: "the usage view's Claude logins are fetched in pi-config's usage-status extension, in a chat's pi process" },
-  accounts: { pending: "the Connect an account card follows whether a login is signed in, which only Add Login's sign-in and Remove Login change" },
   mesh: { pending: "the pool agent mirrors the registry only with the mesh on (proven with the pool's settings)" },
 } as const;
 
@@ -371,11 +369,9 @@ const CLAUDE_LOGINS = {
         opened: { none: "the Transport agent asks at each check" },
       },
       workers: CLAUDE_ELSEWHERE.workers,
-      "new-chats": CLAUDE_ELSEWHERE["new-chats"],
       search: CLAUDE_ELSEWHERE.search,
       summaries: CLAUDE_ELSEWHERE.summaries,
       usage: CLAUDE_ELSEWHERE.usage,
-      accounts: CLAUDE_ELSEWHERE.accounts,
       mesh: CLAUDE_ELSEWHERE.mesh,
     },
   },
@@ -431,11 +427,9 @@ const CLAUDE_ORDER = {
       },
       server: { pending: "only Claude Code's own login's Use changes whether a login can run here with the order's logins off, and its sign-in lives in the home's ~/.claude, which a test never writes" },
       workers: CLAUDE_ELSEWHERE.workers,
-      "new-chats": CLAUDE_ELSEWHERE["new-chats"],
       search: CLAUDE_ELSEWHERE.search,
       summaries: CLAUDE_ELSEWHERE.summaries,
       usage: CLAUDE_ELSEWHERE.usage,
-      accounts: CLAUDE_ELSEWHERE.accounts,
       mesh: CLAUDE_ELSEWHERE.mesh,
     },
   },
@@ -501,7 +495,11 @@ const REMOVE_LOGIN: ActionBinding = {
     },
     // A login signed in is signed out first (`claude auth logout` in its directory): a program, so in CLAUDE_SIGN_IN.
     { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" },
+    // The last login signed in, signed out: Claude no longer reads as connected, whatever the Use switches (in CLAUDE_SIGN_IN).
+    { provenIn: CLAUDE_SIGN_IN, by: "server/account-setup.ts" },
+    { pending: "the pooled half: the card counts a pooled login this device can borrow (account-setup.ts borrowable), and reading it with none here asks the `claude` program, which the unit tier's mesh world can't run", by: "server/account-setup.ts" },
   ],
+    "new-chats": { provenIn: CLAUDE_SIGN_IN, by: "pi-config/extensions/subagents/builtin-profiles.ts" },
     mesh: [{
       seam: "DELETE /api/claude/accounts/:id → server/claude-pool/agent.ts PoolAgent's remove, as b pulls the pool (GET /api/peer/claude-pool/doc, its agent's syncWith): a login b holds leaves the pool",
       arrange: async (env) => {
@@ -562,6 +560,50 @@ async function listedSignedIn(env: ProofEnv, email: string): Promise<boolean> {
 }
 
 /**
+ * Whether Claude reads as connected here, read twice: with each login's Use as it is, then with every login of this
+ * device's registry switched off (PATCH /api/claude/accounts/:id `{ enabled: false }`, as its Use switch saves it), and
+ * back. Connected means signed in (the user's decision): Use moves neither reading.
+ */
+async function withUseOff<T>(env: ProofEnv, read: () => Promise<T>): Promise<{ asIs: T; useOff: T }> {
+  const file = join(env.agentDir, "claude-accounts.json");
+  const raw = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { logins?: { id: string; enabled?: boolean }[] }) : {};
+  const on = (raw.logins ?? []).filter((l) => l.enabled !== false).map((l) => l.id);
+  const use = async (id: string, enabled: boolean) => {
+    const res = await env.request(`/api/claude/accounts/${id}`, json("PATCH", { enabled }));
+    if (!res.ok) throw new Error(`switching ${id}'s Use ${enabled ? "on" : "off"} answered ${res.status}: ${await res.text()}`);
+  };
+  const asIs = await read();
+  for (const id of on) await use(id, false);
+  try {
+    return { asIs, useOff: await read() };
+  } finally {
+    for (const id of on) await use(id, true);
+  }
+}
+/** The Connect an account card's reading (GET /api/settings/accounts/setup): Claude signed in. */
+const cardSignedIn = async (env: ProofEnv): Promise<boolean> => ((await (await env.request("/api/settings/accounts/setup")).json()) as { claude?: { signedIn?: boolean | null } }).claude?.signedIn === true;
+/** The built-in profiles a new chat is offered (readConnectedAccounts, as server/joined-profiles.ts reads it): Claude's among them. */
+async function claudeProfileOffered(env: ProofEnv): Promise<boolean> {
+  const { builtinsFor, readConnectedAccounts } = await import("../../../pi-config/extensions/subagents/builtin-profiles");
+  return builtinsFor(readConnectedAccounts(env.agentDir)).includes("claude");
+}
+const CARD_SEAM = "server/account-setup.ts claudeLoginHere, as the Connect an account card reads it (GET /api/settings/accounts/setup claude.signedIn), with each login's Use as it is and with every Use off";
+const PROFILE_SEAM = "pi-config/extensions/subagents/builtin-profiles.ts readConnectedAccounts → builtinsFor: whether a new chat is offered the built-in Claude profile, with each login's Use as it is and with every Use off";
+const NOBODY = { asIs: false, useOff: false };
+const SIGNED_IN = { asIs: true, useOff: true };
+/**
+ * A, held here and on, the only login of this device's registry, and not signed in (its directory has no credentials),
+ * with Claude Code's own never signed in (the file's CLAUDE_CONFIG_DIR): nothing connected, though a login is listed.
+ */
+async function onlyAUnsigned(env: ProofEnv, also: object[] = []): Promise<void> {
+  const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+  const a = { id: LOGIN_A, addedAt: ADDED_AT[LOGIN_A]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null };
+  writeFileSync(join(env.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins: [a, ...also], devices: {} }));
+  mkdirSync(join(env.agentDir, "claude-accounts", LOGIN_A), { recursive: true });
+  rmSync(join(env.agentDir, "claude-accounts", LOGIN_A, ".credentials.json"), { force: true });
+}
+
+/**
  * Add Login, each sign-in to an account of its own (`adding`, made fresh by each place's arrange): its press is the panel's
  * sign-in, so a place sees the account it arranged. Proven in CLAUDE_SIGN_IN, as its sign-in runs `claude`.
  */
@@ -574,6 +616,20 @@ export const ADD_LOGIN_PLACES = {
     observe: async (name, env) => listedSignedIn(env, `${name as string}@example.com`),
     before: false,
     after: true,
+  },
+  connected: {
+    seam: `POST /api/claude/accounts/flow, then …/flow/code, with a login listed but none signed in before → ${CARD_SEAM}`,
+    arrange: async (env) => (await onlyAUnsigned(env), (adding = `proof-add-${++added}`)),
+    observe: async (_h, env) => withUseOff(env, () => cardSignedIn(env)),
+    before: NOBODY,
+    after: SIGNED_IN,
+  },
+  profile: {
+    seam: `POST /api/claude/accounts/flow, then …/flow/code, with a login listed but none signed in before → ${PROFILE_SEAM}`,
+    arrange: async (env) => (await onlyAUnsigned(env), (adding = `proof-add-${++added}`)),
+    observe: async (_h, env) => withUseOff(env, () => claudeProfileOffered(env)),
+    before: NOBODY,
+    after: SIGNED_IN,
   },
   mesh: {
     seam: "POST /api/claude/accounts/flow, then …/flow/code → server/claude-pool/agent.ts PoolAgent's addedHere, as b pulls the pool (GET /api/peer/claude-pool/doc, its agent's syncWith): a login of the account signed in to, held by this host",
@@ -594,7 +650,11 @@ export const ADD_LOGIN_PLACES = {
 } satisfies Record<string, EffectProof>;
 const ADD_LOGIN: ActionBinding = {
   press: (env) => signIn(env, null, adding),
-  places: { accounts: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" }, mesh: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-pool/agent.ts" } },
+  places: {
+    accounts: [{ provenIn: CLAUDE_SIGN_IN, by: "server/claude-accounts.ts" }, { provenIn: CLAUDE_SIGN_IN, by: "server/account-setup.ts" }],
+    "new-chats": { provenIn: CLAUDE_SIGN_IN, by: "pi-config/extensions/subagents/builtin-profiles.ts" },
+    mesh: { provenIn: CLAUDE_SIGN_IN, by: "server/claude-pool/agent.ts" },
+  },
   refusals: [
     {
       what: "a second sign-in while one waits for its code",
@@ -863,5 +923,19 @@ export const REMOVE_SIGNED_IN_PLACE: EffectProof = {
   before: { signedOut: false, listed: true, directory: true },
   after: { signedOut: true, listed: false, directory: false },
 };
+
+/** B the only login signed in (A listed, not signed in), to be removed: Remove Login signs it out first. */
+async function onlyBSignedIn(env: ProofEnv): Promise<void> {
+  const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+  await onlyAUnsigned(env, [{ id: LOGIN_B, addedAt: ADDED_AT[LOGIN_B]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null }]);
+  mkdirSync(join(env.agentDir, "claude-accounts", LOGIN_B), { recursive: true });
+  writeFileSync(join(env.agentDir, "claude-accounts", LOGIN_B, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fake", refreshToken: "fake", expiresAt: Date.now() + 3_600_000 } }));
+  removing = LOGIN_B;
+}
+/** Remove Login of the last login signed in, at the Connect an account card and at the built-in Claude profile. */
+export const REMOVE_LAST_PLACES = {
+  connected: { seam: `DELETE /api/claude/accounts/:id, the last login signed in → ${CARD_SEAM}`, arrange: onlyBSignedIn, observe: async (_h, env) => withUseOff(env, () => cardSignedIn(env)), before: SIGNED_IN, after: NOBODY },
+  profile: { seam: `DELETE /api/claude/accounts/:id, the last login signed in → ${PROFILE_SEAM}`, arrange: onlyBSignedIn, observe: async (_h, env) => withUseOff(env, () => claudeProfileOffered(env)), before: SIGNED_IN, after: NOBODY },
+} satisfies Record<string, EffectProof>;
 
 export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.test-key": TEST_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING, "accounts.return-login": RETURN_LOGIN, "accounts.take-back": TAKE_BACK, "accounts.openai-sign-in": OPENAI_SIGN_IN, "accounts.openai-sign-out": OPENAI_SIGN_OUT };

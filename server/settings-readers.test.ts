@@ -187,6 +187,10 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
 const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/decide-routes.ts": { why: "Settings → Decisions' own GET and PUT", only: ["settings: readDecisionSettings(),", "const stored = readDecisionSettings();"] },
   "server/sova-settings.ts": { why: "a Create chat's settings card reads and writes the file as the screen does" },
+  "server/account-setup.ts": {
+    why: "the Connect an account card counts a pooled login this device can borrow whatever its pin, name or Use (connected means signed in, the user's decision): no setting of the pool moves it, only a login leaving the pool (Remove Login's, declared there)",
+    only: ["const pool = poolAgent()?.view();"],
+  },
   "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
   "server/app.ts": {
     why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on, and its Save as Default answers with the modes new chats then start in",

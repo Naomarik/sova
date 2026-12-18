@@ -24,7 +24,7 @@ process.env.FAKE_CLAUDE_LOGOUTS = join(scratchAgentDir, "claude-logouts.txt");
 await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
 const { SETTINGS } = await import("../../shared/settings");
 const { proveOneEffect } = await import("./engine.test.helper");
-const { ACCOUNTS_BINDINGS, ADD_LOGIN_PLACES, REMOVE_SIGNED_IN_PLACE, SIGN_IN_AGAIN_PLACE } = await import("./bindings/accounts.test.helper");
+const { ACCOUNTS_BINDINGS, ADD_LOGIN_PLACES, REMOVE_LAST_PLACES, REMOVE_SIGNED_IN_PLACE, SIGN_IN_AGAIN_PLACE } = await import("./bindings/accounts.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const { disposeAllChats } = await import("../chat-manager");
 const env = await proofEnv(scratchAgentDir);
@@ -47,6 +47,18 @@ test("Add Login lists the new login signed in; a second sign-in while one waits 
 test("Remove Login of a login signed in signs it out in its directory, then it is gone with the directory", async () => {
   const fails = await proveOneEffect(SETTINGS["accounts.remove-login"], "accounts", "server/claude-accounts.ts", bound("accounts.remove-login"), REMOVE_SIGNED_IN_PLACE, env);
   assert.deepEqual(fails, []);
+});
+
+// Connected means signed in (the user's decision): a sign-in here moves the Connect an account card and the built-in
+// Claude profile, whatever the logins' Use switches; Remove Login of the last one signed in moves them back.
+test("Add Login, with nobody signed in before, connects Claude at the card and the built-in profile, whatever its Use", async () => {
+  assert.deepEqual(await proveOneEffect(SETTINGS["accounts.add-login"], "accounts", "server/account-setup.ts", bound("accounts.add-login"), ADD_LOGIN_PLACES.connected, env), []);
+  assert.deepEqual(await proveOneEffect(SETTINGS["accounts.add-login"], "new-chats", "pi-config/extensions/subagents/builtin-profiles.ts", bound("accounts.add-login"), ADD_LOGIN_PLACES.profile, env), []);
+});
+
+test("Remove Login of the last login signed in leaves Claude unconnected at the card and the built-in profile, whatever its Use", async () => {
+  assert.deepEqual(await proveOneEffect(SETTINGS["accounts.remove-login"], "accounts", "server/account-setup.ts", bound("accounts.remove-login"), REMOVE_LAST_PLACES.connected, env), []);
+  assert.deepEqual(await proveOneEffect(SETTINGS["accounts.remove-login"], "new-chats", "pi-config/extensions/subagents/builtin-profiles.ts", bound("accounts.remove-login"), REMOVE_LAST_PLACES.profile, env), []);
 });
 
 // Last: the mesh stays on once it is.

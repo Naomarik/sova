@@ -332,7 +332,6 @@ const LOGINS = {
         },
         { pending: "whether a chat's pick of a login can be asked for is of a login another device holds, which no device holds in this world", by: "server/claude-login-state.ts" },
       ],
-      accounts: { pending: "the Connect an account card counts a pooled login whatever its pin, name or Use (as F3: it follows sign-in only), and this host's own held logins answer it first in this world" },
     },
   },
 } satisfies Record<string, SettingBinding>;

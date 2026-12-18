@@ -23,12 +23,6 @@ const CLAUDE: Followers = [
     by: ["pi-config/extensions/claude-code/provider/index.ts", "pi-config/extensions/claude-code/provider/session-bridge.ts"],
   },
   {
-    context: "new-chats",
-    when: "next-new-chat",
-    note: "the built-in profile the connected Claude logins give a chat with no profile named",
-    by: ["pi-config/extensions/subagents/builtin-profiles.ts"],
-  },
-  {
     context: "workers",
     when: "next-process",
     note: "a worker's Claude process, in its own pi process on the same registry, takes it when it starts; a running worker keeps its login while it is usable",
@@ -39,9 +33,17 @@ const CLAUDE: Followers = [
   { context: "search", when: "next-request", note: "a researched answer's Claude helper", by: ["server/web/depth.ts"] },
   { context: "summaries", when: "next-request", note: "a summary or a chat's memory made with the Claude Code CLI", by: ["pi-config/extensions/topic-outline/summarizers/claude-cli.ts"] },
   { context: "usage", when: "next-check", note: "the usage view's Claude logins, in this order, and which one is in use", by: ["pi-config/extensions/usage-status/index.ts", "pi-config/extensions/usage-status/fetch.ts"] },
-  { context: "accounts", when: "at-once", note: "the Connect an account card says Claude is signed in while a login is ready", by: ["server/account-setup.ts"] },
   { context: "server", when: "at-once", note: "the Transport agent's check that a Claude login can run here", by: ["server/transport/agent-wire.ts"] },
   { context: "mesh", when: "at-once", note: "the pool agent mirrors the registry into the pool and back, and a login moved to a linked Sova is taken back from it", by: ["server/claude-pool/agent.ts", "server/claude-handover.ts"] },
+];
+
+/**
+ * Where "Claude is connected" follows: a login signed in here, whatever its Use switch (connected means signed in, the
+ * user's decision), so Add Login's sign-in and Remove Login's sign-out move it, and no login's Use, name or order does.
+ */
+const CONNECTED = (verb: string, pooled = ""): Followers => [
+  { context: "accounts", when: "at-once", note: `the Connect an account card says Claude is signed in while a login here is signed in${pooled}, whatever its Use: ${verb}`, by: ["server/account-setup.ts"] },
+  { context: "new-chats", when: "next-new-chat", note: `the built-in Claude profile a chat with no profile named is offered while a login here is signed in, whatever its Use: ${verb}`, by: ["pi-config/extensions/subagents/builtin-profiles.ts"] },
 ];
 
 export const ACCOUNTS = screen("accounts", {
@@ -132,7 +134,6 @@ export const ACCOUNTS = screen("accounts", {
       { context: "mesh", when: "at-once", note: "a pinned login is lent to its device first; a login that isn't used is never lent; its name on every device; a login moved to a linked Sova leaves the pool and comes back to it", by: ["server/claude-pool/agent.ts", "server/claude-handover.ts"] },
       { context: "open-chats", when: "next-pass", note: "a chat's login chip and whether its picked login can be asked for", by: ["server/claude-login-state.ts"] },
       { context: "project-sessions", when: "at-once", note: "a pooled login may be given to a project or an organization", by: ["server/claude-login-known.ts"] },
-      { context: "accounts", when: "at-once", note: "the Connect an account card counts a pooled login this device can use", by: ["server/account-setup.ts"] },
     ],
   }),
   "accounts.api-keys": setting<Record<string, unknown>>({
@@ -166,6 +167,7 @@ export const ACCOUNTS = screen("accounts", {
     effects: [
       { context: "accounts", when: "at-once", note: "the new login joins this device's order, or the pool, and Claude processes may run on it", by: ["server/claude-accounts.ts"] },
       { context: "mesh", when: "at-once", note: "a login added with the mesh on starts on this device and joins the pool", by: ["server/claude-pool/agent.ts"] },
+      ...CONNECTED("the new login, signed in, counts"),
     ],
   }),
   "accounts.sign-in-again": action({
@@ -191,6 +193,7 @@ export const ACCOUNTS = screen("accounts", {
     effects: [
       { context: "accounts", when: "at-once", note: "the login is signed out and gone; projects and organizations that used it go back to No preference", by: ["server/claude-accounts.ts"] },
       { context: "mesh", when: "at-once", note: "a pooled login leaves the pool on every device; the device that has it stops its Claude processes on it", by: ["server/claude-pool/agent.ts"] },
+      ...CONNECTED("the last one signed out, or the last pooled one this device could borrow gone, it no longer is", ", or the pool has one this device can borrow"),
     ],
   }),
   "accounts.return-login": action({

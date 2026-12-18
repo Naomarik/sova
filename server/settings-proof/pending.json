@@ -94,17 +94,12 @@
     "mesh.front-door × page × src/lib/mesh-details.ts",
     "mesh.host-name × page × opened",
     "mesh.host-name × mesh × server/sync/docs.ts",
-    "accounts.claude-logins × new-chats",
     "accounts.claude-logins × usage",
-    "accounts.claude-logins × accounts",
     "accounts.claude-logins × mesh",
-    "accounts.claude-order × new-chats",
     "accounts.claude-order × usage",
-    "accounts.claude-order × accounts",
     "accounts.claude-order × mesh",
     "accounts.claude-order × server",
     "accounts.pool-logins × mesh × server/claude-handover.ts",
-    "accounts.pool-logins × accounts",
     "accounts.pool-logins × open-chats × server/claude-login-state.ts",
     "accounts.take-back × mesh",
     "accounts.openai-sign-in × open-chats",
@@ -112,6 +107,7 @@
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
     "accounts.return-login × mesh × server/claude-pool/agent.ts",
     "accounts.test-key × models",
-    "extensions.installed × mesh × server/extension-link-trust.ts"
+    "extensions.installed × mesh × server/extension-link-trust.ts",
+    "accounts.remove-login × accounts × server/account-setup.ts"
   ]
 }

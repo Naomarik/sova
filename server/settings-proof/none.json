@@ -74,6 +74,8 @@
     "general.recent-count × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
     "general.compress-work × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
     "general.summary-line × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
-    "general.hover-details × page: a page loading next reads the storage as it loads; one loaded before the save is the page above"
+    "general.hover-details × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
+    "accounts.pool-keeper × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-order × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each"
   ]
 }

@@ -95,7 +95,10 @@ export const ACCOUNTS = screen("accounts", {
     store: "claude-pool",
     key: "keeper.value",
     save: "immediate",
-    followers: [{ context: "mesh", when: "at-once", note: "which device keeps the free logins and lends them; a login moves to the new keeper", by: ["server/claude-pool/agent.ts"] }],
+    followers: [
+      { context: "mesh", when: "at-once", note: "which device keeps the free logins and lends them, and takes logins given back", by: ["server/claude-pool/agent.ts"] },
+      { context: "accounts", when: "next-pass", note: "the logins kept free on this device leave for the new keeper", by: ["server/claude-pool/agent.ts"] },
+    ],
   }),
   "accounts.pool-order": setting<string[]>({
     id: "accounts.pool-order",
@@ -108,7 +111,10 @@ export const ACCOUNTS = screen("accounts", {
     store: "claude-pool",
     key: "order.value",
     save: "immediate",
-    followers: [{ context: "mesh", when: "at-once", note: "the order the keeper lends in; each device's own order follows it", by: ["server/claude-pool/agent.ts"] }],
+    followers: [
+      { context: "mesh", when: "at-once", note: "the order the keeper lends in", by: ["server/claude-pool/agent.ts"] },
+      { context: "accounts", when: "next-pass", note: "this device's own login order follows it, for the pool's logins it has", by: ["server/claude-pool/agent.ts"] },
+    ],
   }),
   "accounts.pool-logins": setting<Record<string, unknown>>({
     id: "accounts.pool-logins",

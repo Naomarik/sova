@@ -148,6 +148,7 @@ async function heldInCardOrder(env: ProofEnv): Promise<string[]> {
 
 const NO_DOC = "the pool agent reads its document without this key as no document (server/claude-pool/doc.ts parseDoc): an empty pool, with no keeper";
 const AGENT_AFRESH = "every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each";
+const PASS_AFRESH = "every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each";
 
 const KEEPER = {
   "accounts.pool-keeper": {
@@ -166,11 +167,14 @@ const KEEPER = {
           expect: (v: string | null) => (v === HERE ? { lend: "bad request", giveBack: "kept" } : { lend: "not the keeper", giveBack: "not the keeper" }),
           opened: { none: AGENT_AFRESH },
         },
+      ],
+      // At the agent's next pass (one pass here), not at once.
+      accounts: [
         {
           seam: "server/claude-pool/agent.ts PoolAgent's decide and progressLeave (one pass, as Settings → Accounts lists the pool after it, GET /api/claude/accounts): the logins kept free here go to a new keeper",
           observe: freeMoving,
           expect: (v: string | null) => (v === B.id ? { [F1]: `keeper → ${B.id}`, [F2]: `keeper → ${B.id}` } : {}),
-          opened: { none: AGENT_AFRESH },
+          opened: { none: PASS_AFRESH },
         },
       ],
     },
@@ -205,12 +209,15 @@ const ORDER = {
           expect: (v: string[]) => (v.length ? lentFirst(v) : "none: not the keeper"),
           opened: { none: AGENT_AFRESH },
         },
+      ],
+      // At the agent's next pass (one pass here), not at once.
+      accounts: [
         {
           seam: "server/claude-pool/agent.ts PoolAgent's followDoc (one pass), into this device's order, as an organization's Claude login card lists it (GET /api/orgs/:id/claude-login): this device's own logins in the pool's order",
           observe: heldInCardOrder,
           // With no document, this device's order stays as it was: by age, as the world made it.
           expect: (v: string[]) => heldOrder(v),
-          opened: { none: AGENT_AFRESH },
+          opened: { none: PASS_AFRESH },
         },
       ],
     },

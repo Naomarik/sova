@@ -338,3 +338,29 @@ const LOGINS = {
 } satisfies Record<string, SettingBinding>;
 
 export const POOL_BINDINGS = { ...KEEPER, ...ORDER, ...LOGINS };
+
+/**
+ * A login b holds, new to the pool, as b's agent tells this host of one (POST /api/peer/claude-pool/doc, b's document with
+ * it added: syncWith's push); its id, fresh each time (a removed login stays in the document, marked).
+ */
+let heldThere = 0;
+export async function heldByB(env: ProofEnv): Promise<string> {
+  await meshWorld(env);
+  const id = `l-0000d0${(++heldThere).toString(16).padStart(2, "0")}`;
+  const pulled = await bAsks(env, "GET", "/api/peer/claude-pool/doc");
+  if (pulled.status !== 200) throw new Error(`b's pull of the pool answered ${pulled.status}`);
+  const { newPoolLogin } = await import("../../claude-pool/doc");
+  const doc = pulled.body as { logins: Record<string, unknown> };
+  doc.logins[id] = newPoolLogin({ addedAt: 10_000 + heldThere, identity: null, enabled: true, device: B.id, now: Date.now() });
+  const pushed = await bAsks(env, "POST", "/api/peer/claude-pool/doc", doc);
+  if (pushed.status !== 200) throw new Error(`b's push of the pool answered ${pushed.status}: ${JSON.stringify(pushed.body)}`);
+  if (!(await inPoolAsBPulls(env, id))) throw new Error(`${id}, held by b, isn't in the pool b pulls`);
+  return id;
+}
+/** Whether `id` is in the pool, not removed, as b pulls it (GET /api/peer/claude-pool/doc, its agent's syncWith). */
+export async function inPoolAsBPulls(env: ProofEnv, id: string): Promise<boolean> {
+  const r = await bAsks(env, "GET", "/api/peer/claude-pool/doc");
+  if (r.status !== 200) throw new Error(`b's pull of the pool answered ${r.status}`);
+  const l = (r.body as { logins?: Record<string, { removed?: { value: boolean } }> }).logins?.[id];
+  return !!l && l.removed?.value !== true;
+}

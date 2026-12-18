@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
-import { POOL_BINDINGS } from "./accounts-pool.test.helper";
+import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -311,4 +311,51 @@ const CLEAR_LOGIN: ActionBinding = {
   refusals: [{ what: "clearing a login this device doesn't have", send: (env) => env.request("/api/claude/accounts/l-00000fff/clear", { method: "POST" }), error: "No such login on this device" }],
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN };
+/**
+ * Remove Login (DELETE /api/claude/accounts/:id), pressed on the row of the login each place arranged (`removing`): the
+ * press is the row's own, so the login is whichever row it sits on. Its question waits for the confirms batch.
+ */
+let removing = LOGIN_B;
+const REMOVE_LOGIN: ActionBinding = {
+  press: (env) => env.request(`/api/claude/accounts/${removing}`, { method: "DELETE" }),
+  places: {
+    accounts: {
+      seam: "DELETE /api/claude/accounts/:id → server/claude-accounts.ts remove: whether Settings → Accounts lists the login (GET /api/claude/accounts), and an organization's Claude login set to it, as its card reads it (GET /api/orgs/:id/claude-login)",
+      arrange: async (env) => {
+        // B, with no sign-in (so nothing is run to sign it out), held here, and an organization's projects set to use it.
+        const { thisDeviceId } = await import("../../../pi-config/extensions/claude-code/accounts");
+        const logins = [LOGIN_A, LOGIN_B].map((id) => ({ id, addedAt: ADDED_AT[id]!, enabled: true, device: thisDeviceId(env.agentDir), identity: null }));
+        writeFileSync(join(env.agentDir, "claude-accounts.json"), JSON.stringify({ version: 1, logins, devices: {} }));
+        addedLogins(env, true);
+        await pickerOptions(env);
+        const set = await env.request(`/api/orgs/${orgId}/claude-login`, json("PUT", { login: LOGIN_B }));
+        if (!set.ok) throw new Error(`setting the organization's login answered ${set.status}: ${await set.text()}`);
+        removing = LOGIN_B;
+      },
+      observe: async (_h, env) => {
+        const list = (await (await env.request("/api/claude/accounts")).json()) as { logins?: { id: string }[] };
+        const card = (await (await env.request(`/api/orgs/${orgId}/claude-login`)).json()) as { setting?: string };
+        return { listed: !!list.logins?.some((l) => l.id === LOGIN_B), organization: card.setting };
+      },
+      before: { listed: true, organization: LOGIN_B },
+      after: { listed: false, organization: "none" },
+    },
+    mesh: {
+      seam: "DELETE /api/claude/accounts/:id → server/claude-pool/agent.ts PoolAgent's remove, as b pulls the pool (GET /api/peer/claude-pool/doc, its agent's syncWith): a login b holds leaves the pool",
+      arrange: async (env) => {
+        removing = await heldByB(env);
+        return removing;
+      },
+      observe: async (id, env) => inPoolAsBPulls(env, id as string),
+      before: true,
+      after: false,
+    },
+  },
+  refusals: [
+    { what: "removing a login no device has", send: (env) => env.request("/api/claude/accounts/l-00000fff", { method: "DELETE" }), error: "No such login" },
+    { what: "removing this computer's own login", send: (env) => env.request("/api/claude/accounts/default", { method: "DELETE" }), error: "The default login cannot be removed" },
+  ],
+  confirm: { pending: "its question is asked by the row's own step: the confirms batch" },
+};
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN };

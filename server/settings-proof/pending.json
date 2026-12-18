@@ -62,7 +62,6 @@
     "general.check-now",
     "accounts.add-login",
     "accounts.sign-in-again",
-    "accounts.remove-login",
     "accounts.return-login",
     "accounts.take-back",
     "accounts.test-key",
@@ -153,6 +152,7 @@
     "accounts.claude-order × server",
     "accounts.pool-logins × mesh × server/claude-handover.ts",
     "accounts.pool-logins × accounts",
-    "accounts.pool-logins × open-chats × server/claude-login-state.ts"
+    "accounts.pool-logins × open-chats × server/claude-login-state.ts",
+    "accounts.remove-login × confirm"
   ]
 }

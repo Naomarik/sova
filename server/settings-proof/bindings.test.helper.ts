@@ -16,6 +16,7 @@ import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
+import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -30,6 +31,7 @@ export const SERVER_BINDINGS: Table = {
   ...SEARCH_BINDINGS,
   ...EXTENSIONS_BINDINGS,
   ...ACCOUNTS_BINDINGS,
+  ...MESH_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -128,7 +130,6 @@ export const SERVER_BINDINGS: Table = {
   "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.program": pending("a button: its effect and refusal"),
-  "mesh.host-name": pending("Mesh: the name peers are told, and where it shows: next"),
   "mesh.sync-settings": pending("Mesh: a sync category's documents with peers: next"),
   "mesh.sync-themes": pending("Mesh: a sync category's documents with peers: next"),
   "mesh.sync-extensions": pending("Mesh: a sync category's documents with peers: next"),

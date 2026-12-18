@@ -104,7 +104,6 @@
     "mcp-servers.remove-secret",
     "extensions.link-trust",
     "extensions.program",
-    "mesh.host-name",
     "mesh.sync-settings",
     "mesh.sync-themes",
     "mesh.sync-extensions",
@@ -181,6 +180,8 @@
     "accounts.api-keys × usage",
     "accounts.api-keys × mesh",
     "accounts.remove-key × mesh",
-    "accounts.remove-key × confirm"
+    "accounts.remove-key × confirm",
+    "mesh.host-name × open-chats",
+    "mesh.host-name × server"
   ]
 }

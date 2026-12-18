@@ -16,6 +16,7 @@ import { PROFILES_YOURS_BINDINGS } from "./bindings/profiles-yours.test.helper";
 import { PROFILES_HELPERS_BINDINGS } from "./bindings/profiles-helpers.test.helper";
 import { ALIGNMENT_BINDINGS } from "./bindings/alignment.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
+import { MEMORY_BINDINGS } from "./bindings/memory.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
@@ -38,6 +39,7 @@ export const SERVER_BINDINGS: Table = {
   ...DECISIONS_BINDINGS,
   ...OVERSEER_BINDINGS,
   ...SUMMARIES_BINDINGS,
+  ...MEMORY_BINDINGS,
   ...PROFILES_BINDINGS,
   ...PROFILES_ACTIONS,
   ...PROFILES_LIBRARY_ACTIONS,
@@ -102,11 +104,6 @@ export const SERVER_BINDINGS: Table = {
   "general.restart": pending("a button: its effect and refusal"),
   "general.upgrade": pending("a button: its effect and refusal"),
   "general.check-now": pending("a button: its effect and refusal"),
-  "memory.summarizer": pending("the summarizer a chat's and an overseer's ChatMemory calls: next"),
-  "memory.fallback": pending("the summarizer a chat's and an overseer's ChatMemory calls: next"),
-  "memory.size-uniichat": pending("a chat's and an overseer's memory choice: next"),
-  "memory.size-zoomable": pending("a chat's and an overseer's memory choice: next"),
-  "memory.new-chats-type": pending("a new chat's memory choice with no record of its own: next"),
   "accounts.pool-keeper": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.pool-order": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.pool-logins": pending("Accounts: the pool agent's keeper and lending: next"),

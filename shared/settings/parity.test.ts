@@ -75,9 +75,26 @@ function orderable(to: string): boolean {
  */
 const INPUT = "input";
 const feedsAction = (item: Item): boolean => /saves: action; kept: /.test(item.text);
-/** Whether an item holds the setting `id`: a control mapped to it, or a button that chooses it or sets its order. */
-const holds = (t: Item, id: string): boolean =>
-  (t.kind === "control" && t.to === id) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to))));
+/**
+ * An inventory item that is two controls of today's screen written as one (Themes' Light and Dark lists, side by side):
+ * the other settings it holds besides the one it maps to, each reviewed against the code. Only a control mapped to a
+ * setting of the same screen may list them, and each must be a setting of that screen.
+ */
+const ALSO_HOLDS: Record<string, { ids: readonly string[]; why: string }> = {
+  "THM-006": { ids: ["themes.dark"], why: "src/components/SettingsDialog.tsx: one single-choice list per base, Light's and Dark's; the item names both" },
+};
+/** Why an ALSO_HOLDS row is wrong, or null. */
+function alsoProblem(id: string, item: Item | undefined): string | null {
+  const also = ALSO_HOLDS[id];
+  if (!also) return null;
+  if (!item || item.kind !== "control" || !item.to || item.to.includes("#") || item.to.includes(":")) return "only a control mapped to a setting holds others";
+  const screen = item.to.split(".")[0];
+  const bad = also.ids.filter((o) => o === item.to || o.split(".")[0] !== screen || !declOf(o) || !isSetting(declOf(o)!));
+  return bad.length || !also.why.trim() ? `holds what it can't: ${bad.join(", ") || "no why"}` : null;
+}
+/** Whether an item holds the setting `id`: a control mapped to it (or reviewed as holding it too), or a button that chooses it or sets its order. */
+const holds = (t: Item, id: string, itemId?: string): boolean =>
+  (t.kind === "control" && (t.to === id || (itemId !== undefined && alsoProblem(itemId, t) === null && !!ALSO_HOLDS[itemId]?.ids.includes(id)))) || (t.kind === "button" && ((t.to === `${id}#${CHOOSE}` && choosable(t.to)) || (t.to === `${id}#${ORDER}` && orderable(t.to))));
 
 /** Why a target is no target, or null when it names something real. */
 function targetProblem(item: Item, to: string): string | null {
@@ -148,16 +165,30 @@ describe("on every screen with its declarations, every item maps to something re
 describe("every declaration is something today's screen shows", () => {
   for (const screen of DECLARED_SCREENS)
     test(screen, () => {
-      const targets = Object.entries(parity.items).filter(([id]) => screenOfItem(id) === screen).map(([, i]) => i);
+      const entries = Object.entries(parity.items).filter(([id]) => screenOfItem(id) === screen);
+      const targets = entries.map(([, i]) => i);
       const decls = settingsList().filter((d) => d.id.startsWith(`${screen}.`));
-      const shown = (id: string) => targets.some((t) => t.to === id || t.to?.startsWith(`${id}#`));
+      const shown = (id: string) => entries.some(([itemId, t]) => t.to === id || t.to?.startsWith(`${id}#`) || holds(t, id, itemId));
       const elsewhere = (d: (typeof decls)[number]) => isSetting(d) && d.setElsewhere !== undefined;
       assert.deepEqual(decls.filter((d) => !elsewhere(d) && !shown(d.id)).map((d) => d.id), [], "declared, and no inventory item shows it");
-      const controlled = (id: string) => targets.some((t) => holds(t, id));
+      const controlled = (id: string) => entries.some(([itemId, t]) => holds(t, id, itemId));
       // A setting saved today but set outside Settings (setElsewhere) has no control here to hold it.
       const held = (d: (typeof decls)[number]) => !isSetting(d) || d.setElsewhere !== undefined || controlled(d.id);
       assert.deepEqual(decls.filter((d) => !held(d)).map((d) => d.id), [], "a setting no control of today's screen holds");
     });
+});
+
+test("each item reviewed as two controls is a control mapped to a setting, holding only settings of its own screen", () => {
+  assert.deepEqual(Object.keys(ALSO_HOLDS).flatMap((id) => (alsoProblem(id, parity.items[id]) ? [`${id}: ${alsoProblem(id, parity.items[id])}`] : [])), []);
+  // The check itself: a button, a part, another screen's setting or the item's own target can't be listed.
+  const control = (to: string): Item => ({ kind: "control", text: "x", to });
+  assert.equal(alsoProblem("THM-006", control("themes.light")), null);
+  assert.ok(alsoProblem("THM-006", { kind: "button", text: "x", to: "themes.light" }));
+  assert.ok(alsoProblem("THM-006", control("themes.light#part")));
+  assert.ok(alsoProblem("THM-006", control("themes.dark")), "its own target");
+  assert.ok(alsoProblem("THM-006", control("general.recent-count")), "another screen's");
+  assert.ok(holds(control("themes.light"), "themes.dark", "THM-006"));
+  assert.ok(!holds(control("themes.light"), "themes.dark", "THM-007"));
 });
 
 test("the check itself: a button holds a setting only by choosing a staged one-pick setting", () => {

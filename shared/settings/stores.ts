@@ -179,6 +179,12 @@ export const STORES = {
   outreach: s({ file: "~s/outreach.json", place: "host", owner: "server/outreach/settings.ts", internal: ["version", "senderAuthDir"], foreign: ["authDir"] }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
+  // This browser's look (Settings → Themes): the mode and each base's pick, one record whose picks carry the theme's
+  // resolved tokens so the pre-paint script can wear it before the list arrives; a record without `v` is the single theme
+  // stored before there were two picks, read as its base's pick. The fonts, one record; the text size, one value.
+  "browser-theme": s({ file: "browser:sova:theme", place: "browser", owner: "src/lib/theme.ts", internal: ["v"] }),
+  "browser-typography": s({ file: "browser:sova:typography", place: "browser", owner: "src/lib/theme.ts" }),
+  "browser-text-size": s({ file: "browser:sova:text-size", place: "browser", owner: "src/lib/theme.ts", single: true }),
 } as const satisfies Record<string, Store>;
 
 export type StoreId = keyof typeof STORES;

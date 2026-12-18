@@ -137,6 +137,10 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
   "mcp-rows": [{ module: "mcp/store", names: ["readRow"] }],
   "mcp-trust": [{ module: "mcp/trust", names: ["isApproved", "approvedVersions"] }],
+  // This browser's look: the modules that open its localStorage keys (the page's own modules, read through no server reader).
+  // The key's own definition, and every import of it (pi's theme has a THEME_KEY of its own, a symbol: not this one).
+  "browser-theme": [{ access: /\bTHEME_KEY = "sova:theme"|import\s*\{[^}]*\bTHEME_KEY\b[^}]*\}\s*from\s*["'][^"']*\/theme(-prepaint)?["']/ }],
+  "browser-typography": [{ access: /\bTYPOGRAPHY_KEY\b/ }],
   memory: [
     {
       module: "memory/settings",
@@ -205,6 +209,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/public-links-routes.ts": { why: "Settings → Public links' own GET and PUT, its visitor switches, and its Turn On, Verify and Cancel" },
   "server/outreach/routes.ts": { why: "Settings → Outreach's own GET and PUT, an organization's sender pick, and the sender's buttons" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
+  "src/lib/typography.ts": { why: "names the fonts' key and parses it; src/lib/theme.ts, its owner, opens it", only: ['export const TYPOGRAPHY_KEY = "sova:typography";'] },
 };
 
 function files(dir: string): string[] {

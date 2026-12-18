@@ -148,6 +148,14 @@
     "outreach.start-sender",
     "outreach.check",
     "outreach.link-phone",
-    "outreach.unlink"
+    "outreach.unlink",
+    "themes.mode",
+    "themes.light",
+    "themes.dark",
+    "themes.text-font",
+    "themes.code-font",
+    "themes.text-size",
+    "themes.theme-fonts",
+    "themes.refresh"
   ]
 }

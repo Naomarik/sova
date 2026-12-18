@@ -4351,197 +4351,197 @@
     "THM-001": {
       "kind": "way-in",
       "text": "Themes tab or #/settings/themes; starts refreshing only while mounted — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:364",
-      "to": null
+      "to": "frame:themes#way-in"
     },
     "THM-002": {
       "kind": "control",
       "text": "“Appearance” announces selected mode, separate remembered light and dark picks — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1082",
-      "to": null
+      "to": "themes.mode"
     },
     "THM-003": {
       "kind": "option",
       "text": "“Light” shows light pick — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1089",
-      "to": null
+      "to": "themes.mode#light"
     },
     "THM-004": {
       "kind": "option",
       "text": "“Dark” default, shows dark pick — saves: at once; kept: browser; src/lib/theme.ts:52",
-      "to": null
+      "to": "themes.mode#dark"
     },
     "THM-005": {
       "kind": "option",
       "text": "“Auto” follows system light/dark setting — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1093",
-      "to": null
+      "to": "themes.mode#auto"
     },
     "THM-006": {
       "kind": "control",
       "text": "Light and Dark lists, each single selection. Current list applies immediately, other one when its mode shows — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1215",
-      "to": null
+      "to": "themes.light"
     },
     "THM-007": {
       "kind": "option",
       "text": "Built-in light and dark defaults for each base unless displaced by same identifier — saves: at once; kept: browser; src/lib/theme.ts:122",
-      "to": null
+      "to": "themes.files#built-in"
     },
     "THM-008": {
       "kind": "option",
       "text": "Each usable user file, name, base, user source, path on hover — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1278",
-      "to": null
+      "to": "themes.files#user-file"
     },
     "THM-009": {
       "kind": "state",
       "text": "“Showing now”, “Shows while your system is {base}” or “Shows in {mode}” — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:1141",
-      "to": null
+      "to": "themes.mode#showing"
     },
     "THM-010": {
       "kind": "fact",
       "text": "Swatches for page, surface, accent, error, text; “Aa” and “0x1F” typesample — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:1306",
-      "to": null
+      "to": "themes.files#swatches"
     },
     "THM-011": {
       "kind": "keyboard",
       "text": "One tab stop per list: checked or first usable; Left/Right cycles, Up/Down follows columns; Home/End first/last, skipping broken cards — saves: at once; kept: browser; src/components/SettingsDialog.tsx:1169",
-      "to": null
+      "to": "themes.files#keys"
     },
     "THM-012": {
       "kind": "warning",
       "text": "Broken card disabled, “We couldn't read this theme.” plus error and “can't be used” — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:1301",
-      "to": null
+      "to": "themes.files#broken"
     },
     "THM-013": {
       "kind": "warning",
       "text": "Lost, broken or changed-base pick reports why and falls back to built-in theme — saves: at once; kept: browser; src/lib/theme.ts:109",
-      "to": null
+      "to": "themes.light#dropped"
     },
     "THM-014": {
       "kind": "warning",
       "text": "“We couldn't read {folder}/.” User themes absent; built-ins still work; retry or check permissions — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:1228",
-      "to": null
+      "to": "themes.files#folder-error"
     },
     "THM-015": {
       "kind": "warning",
       "text": "“Couldn't load the theme list” keeps worn theme; reports reason — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:1242",
-      "to": null
+      "to": "frame:themes#load-error"
     },
     "THM-016": {
       "kind": "button",
       "text": "“Retry” refreshes after folder or list error — saves: action; kept: browser; src/components/SettingsDialog.tsx:1246",
-      "to": null
+      "to": "frame:themes#load-error"
     },
     "THM-017": {
       "kind": "fact",
       "text": "“Drop a .json file in {folder}/ and it shows up here.” path only after first list — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:1331",
-      "to": null
+      "to": "themes.files#folder"
     },
     "THM-018": {
       "kind": "button",
       "text": "“Refresh” reloads list with busy state — saves: action; kept: browser; src/components/SettingsDialog.tsx:1337",
-      "to": null
+      "to": "themes.refresh"
     },
     "THM-019": {
       "kind": "control",
       "text": "“Text size” for all page text, announces chosen size — saves: at once; kept: browser; src/components/TypographySection.tsx:56",
-      "to": null
+      "to": "themes.text-size"
     },
     "THM-020": {
       "kind": "option",
       "text": "“Small” — saves: at once; kept: browser; src/lib/typography.ts:143",
-      "to": null
+      "to": "themes.text-size#small"
     },
     "THM-021": {
       "kind": "option",
       "text": "“Medium” default — saves: at once; kept: browser; src/lib/typography.ts:144",
-      "to": null
+      "to": "themes.text-size#medium"
     },
     "THM-022": {
       "kind": "option",
       "text": "“Large” — saves: at once; kept: browser; src/lib/typography.ts:145",
-      "to": null
+      "to": "themes.text-size#large"
     },
     "THM-023": {
       "kind": "button",
       "text": "“Use Theme Fonts” clears both overrides, announces reset, disabled if already default — saves: at once; kept: browser; src/components/TypographySection.tsx:82",
-      "to": null
+      "to": "themes.theme-fonts"
     },
     "THM-024": {
       "kind": "control",
       "text": "“Text” font for sidebar, messages and headings across themes — saves: at once; kept: browser; src/components/TypographySection.tsx:88",
-      "to": null
+      "to": "themes.text-font"
     },
     "THM-025": {
       "kind": "option",
       "text": "“Theme default” initial for each font — saves: at once; kept: browser; src/components/TypographySection.tsx:39",
-      "to": null
+      "to": "themes.text-font#theme-default"
     },
     "THM-026": {
       "kind": "option",
       "text": "“Inter” — saves: at once; kept: browser; src/lib/typography.ts:35",
-      "to": null
+      "to": "themes.text-font#inter"
     },
     "THM-027": {
       "kind": "option",
       "text": "“Source Sans 3” — saves: at once; kept: browser; src/lib/typography.ts:36",
-      "to": null
+      "to": "themes.text-font#source-sans-3"
     },
     "THM-028": {
       "kind": "option",
       "text": "“Atkinson Hyperlegible Next” — saves: at once; kept: browser; src/lib/typography.ts:37",
-      "to": null
+      "to": "themes.text-font#atkinson-hyperlegible-next"
     },
     "THM-029": {
       "kind": "option",
       "text": "“IBM Plex Sans” — saves: at once; kept: browser; src/lib/typography.ts:38",
-      "to": null
+      "to": "themes.text-font#ibm-plex-sans"
     },
     "THM-030": {
       "kind": "option",
       "text": "“Noto Sans” — saves: at once; kept: browser; src/lib/typography.ts:39",
-      "to": null
+      "to": "themes.text-font#noto-sans"
     },
     "THM-031": {
       "kind": "control",
       "text": "“Code” font for paths, IDs, diffs and code — saves: at once; kept: browser; src/components/TypographySection.tsx:89",
-      "to": null
+      "to": "themes.code-font"
     },
     "THM-032": {
       "kind": "option",
       "text": "“JetBrains Mono” — saves: at once; kept: browser; src/lib/typography.ts:44",
-      "to": null
+      "to": "themes.code-font#jetbrains-mono"
     },
     "THM-033": {
       "kind": "option",
       "text": "“Fira Code” — saves: at once; kept: browser; src/lib/typography.ts:45",
-      "to": null
+      "to": "themes.code-font#fira-code"
     },
     "THM-034": {
       "kind": "option",
       "text": "“IBM Plex Mono”; static medium and display render one step heavier — saves: at once; kept: browser; src/lib/typography.ts:46",
-      "to": null
+      "to": "themes.code-font#ibm-plex-mono"
     },
     "THM-035": {
       "kind": "option",
       "text": "“Source Code Pro” — saves: at once; kept: browser; src/lib/typography.ts:47",
-      "to": null
+      "to": "themes.code-font#source-code-pro"
     },
     "THM-036": {
       "kind": "fact",
       "text": "“Preview of the current fonts” live heading, prose and aligned code lines — saves: n/a; kept: browser; src/components/TypographySection.tsx:94",
-      "to": null
+      "to": "themes.text-font#preview"
     },
     "THM-037": {
       "kind": "way-in",
       "text": "?theme=default recovery clears theme choices to Dark and built-ins and both font overrides — saves: at once; kept: browser; src/lib/theme.test.ts:133",
-      "to": null
+      "to": "frame:themes#way-in"
     },
     "THM-038": {
       "kind": "state",
       "text": "An unreadable folder alone never drops a pick. Edits made elsewhere reapply, keeping font overrides — saves: n/a; kept: browser; src/lib/theme.test.ts:186",
-      "to": null
+      "to": "themes.light#kept"
     },
     "THM-039": {
       "kind": "state",
       "text": "Fonts and text size applied before first paint; unknown font falls back to theme, bad size to Medium — saves: n/a; kept: browser; src/lib/theme.test.ts:261",
-      "to": null
+      "to": "themes.text-size#first-paint"
     },
     "KEY-001": {
       "kind": "way-in",

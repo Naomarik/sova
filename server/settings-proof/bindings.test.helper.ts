@@ -169,4 +169,12 @@ export const SERVER_BINDINGS: Table = {
   "outreach.check": pending("a button: its effect and refusal"),
   "outreach.link-phone": pending("a button: its effect and refusal"),
   "outreach.unlink": pending("a button: its effect and refusal"),
+  "themes.mode": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
+  "themes.light": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
+  "themes.dark": pending("Themes: this browser's look, worn at once and before the next first paint: next"),
+  "themes.text-font": pending("Themes: this browser's faces and size over the theme: next"),
+  "themes.code-font": pending("Themes: this browser's faces and size over the theme: next"),
+  "themes.text-size": pending("Themes: this browser's faces and size over the theme: next"),
+  "themes.theme-fonts": pending("a button: its effect and refusal"),
+  "themes.refresh": pending("a button: its effect and refusal"),
 };

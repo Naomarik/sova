@@ -66,6 +66,8 @@ import { utimesSync } from "node:fs";
 import { SHARE_PORT_DEFAULT } from "../shared/public-links";
 import { loadDefaults } from "./web-defaults";
 import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
+import { parseStoredThemes } from "../src/lib/theme";
+import { MONO_FONTS, TEXT_FONTS, parseTextSize, parseTypography } from "../src/lib/typography";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -235,7 +237,18 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     },
     base: { settings: { newChats: true, offTools: [] }, versions: [] },
   },
+  // This browser's look: each record the stored text its owner parses (src/lib/theme.ts, src/lib/typography.ts).
+  "browser-theme": { read: (doc) => themesOf(doc), base: { v: 2 } },
+  "browser-typography": { read: (doc) => parseTypography(doc === undefined ? null : JSON.stringify(doc)), base: {} },
+  "browser-text-size": { read: (doc) => parseTextSize(typeof doc === "string" ? doc : null), base: {} },
 };
+
+/** The theme record as its owner reads the stored text. */
+const themesOf = (doc: unknown) => parseStoredThemes(doc === undefined ? null : JSON.stringify(doc)).record;
+/** The single theme stored before there were two picks, as old records hold it: each becomes its base's pick, or nothing. */
+const OLD_THEMES = [{ id: "solar", base: "light", tokens: { bg: "#fff" } }, { id: "nord", base: "dark", tokens: {} }, { id: "", base: "light" }, { id: "x", base: "dusk" }];
+/** Every face the owner's catalogue has: a face the declaration doesn't list would read as the theme's own there and as the face here. */
+const faces = (key: "text" | "mono", list: readonly { id: string }[]) => list.map((f) => ({ [key]: f.id }));
 
 /** A store under the scratch state dir holding `doc` (none when undefined), read by its owner. */
 function inState<T>(name: string, doc: unknown, read: () => T): T {
@@ -701,6 +714,24 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     samples: [{ "l-0000000a": POOL_LOGIN }, { "l-0000000a": { ...POOL_LOGIN, pin: { value: "dev-b", at: 2, by: "dev-a" } } }, { bad: POOL_LOGIN }, { "l-0000000b": { addedAt: 1 } }],
     parse: pooled((d) => d.logins),
   },
+  "themes.mode": { store: "browser-theme", pick: (s) => s.mode, parse: (_raw, doc) => themesOf(doc).mode, docs: OLD_THEMES },
+  "themes.light": {
+    store: "browser-theme",
+    pick: (s) => s.light,
+    samples: [{ id: "solar", base: "light", tokens: { bg: "#fff" } }, { id: "nord", base: "dark", tokens: {} }, { id: "" }],
+    parse: (_raw, doc) => themesOf(doc).light,
+    docs: OLD_THEMES,
+  },
+  "themes.dark": {
+    store: "browser-theme",
+    pick: (s) => s.dark,
+    samples: [{ id: "nord", base: "dark", tokens: {} }, { id: "solar", base: "light", tokens: {} }, { id: "x", tokens: "no" }],
+    parse: (_raw, doc) => themesOf(doc).dark,
+    docs: OLD_THEMES,
+  },
+  "themes.text-font": { store: "browser-typography", pick: (s) => s.text, docs: faces("text", TEXT_FONTS) },
+  "themes.code-font": { store: "browser-typography", pick: (s) => s.mono, docs: faces("mono", MONO_FONTS) },
+  "themes.text-size": { store: "browser-text-size", pick: (s) => s },
 };
 
 /** A valid value of a setting that isn't its default: the other switch state, the rule's far edge, another choice, its first sample. */

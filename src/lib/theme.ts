@@ -282,7 +282,16 @@ const EMPTY: StoredThemes = { v: 2, mode: DEFAULT_THEME_MODE, light: null, dark:
  */
 function readStoredThemes(): { record: StoredThemes; migrated: boolean } {
   try {
-    const raw = readKey(localStorage, THEME_KEY);
+    return parseStoredThemes(readKey(localStorage, THEME_KEY));
+  } catch {
+    // A blocked, full or hand-edited localStorage means the default theme, never a broken boot.
+    return { record: EMPTY, migrated: false };
+  }
+}
+
+/** The stored text under `THEME_KEY` read as `readStoredThemes` reads it (Settings' declarations check their rule against this). */
+export function parseStoredThemes(raw: string | null): { record: StoredThemes; migrated: boolean } {
+  try {
     if (!raw) return { record: EMPTY, migrated: false };
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== "object") return { record: EMPTY, migrated: false };

@@ -184,6 +184,8 @@ function titleModelBinding(slot: "primary" | "fallback", prepare: (env: ProofEnv
 interface OutlineSession {
   fire(event: string): Promise<void>;
   asked: string[];
+  /** Completions answered in the current run: the first one refuses, as a primary that can't answer. */
+  answered: number;
 }
 let outlined = 0;
 async function anOutlineSession(env: ProofEnv): Promise<OutlineSession> {
@@ -215,18 +217,27 @@ async function anOutlineSession(env: ProofEnv): Promise<OutlineSession> {
     modelRegistry: {
       find: (provider: string, model: string) => (asked.push(`${provider}/${model}`), { provider, id: model }),
       hasConfiguredAuth: () => true,
-      complete: async () => ({ content: [{ type: "text", text: JSON.stringify({ now: "Resizing the header and footer", overall: "Smaller header and footer" }) }], stopReason: "stop" }),
+      // The first model a run asks can't answer, so the chain goes on to the next; any later one answers an outline.
+      complete: async () =>
+        session.answered++ === 0
+          ? { content: [], stopReason: "error", errorMessage: "the provider refused (settings proof)" }
+          : { content: [{ type: "text", text: JSON.stringify({ now: "Resizing the header and footer", overall: "Smaller header and footer" }) }], stopReason: "stop" },
     },
   };
   const fire = async (event: string) => {
     for (const fn of handlers.get(event) ?? []) await fn({}, ctx);
   };
+  const session: OutlineSession = { fire, asked, answered: 0 };
   await fire("session_start");
-  return { fire, asked };
+  return session;
 }
-/** A turn of that session settles: its outline's next run (after the extension's debounce, on mock timers). What its chain asked first. */
-async function outlineAsksFirst(s: OutlineSession): Promise<string | null> {
+/**
+ * A turn of that session settles: its outline's next run (after the extension's debounce, on mock timers). The
+ * models its chain asked, in order: the first refuses, so a fallback is asked too.
+ */
+async function outlineAsks(s: OutlineSession): Promise<string[]> {
   const before = s.asked.length;
+  s.answered = 0;
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     await s.fire("agent_settled");
@@ -234,8 +245,13 @@ async function outlineAsksFirst(s: OutlineSession): Promise<string | null> {
   } finally {
     mock.timers.reset();
   }
-  for (let i = 0; i < 50 && s.asked.length === before; i++) await new Promise((r) => setImmediate(r));
-  return s.asked[before] ?? null;
+  // The run's model calls resolve at once: a few turns of the event loop let it reach the end of its chain.
+  for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+  return s.asked.slice(before);
+}
+/** In this proof's world Claude Code is turned off (Settings → Models), so a chain's Claude Code step is refused at its gate and never runs `claude`. */
+function claudeCodeOff(env: ProofEnv): void {
+  writeFileSync(join(env.agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: ["claude-code"], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] }));
 }
 type Line = { primary: { backend: string; model: string }; fallback: { backend: string; model: string } | null };
 
@@ -324,16 +340,18 @@ export const SUMMARIES_BINDINGS = {
     values: [
       { primary: { backend: "pi", model: PROOF_PI_MODEL }, fallback: null },
       { primary: { backend: "pi", model: PROOF_PI_OTHER }, fallback: { backend: "pi", model: PROOF_PI_MODEL } },
+      { primary: { backend: "pi", model: PROOF_PI_MODEL }, fallback: { backend: "pi", model: PROOF_PI_OTHER } },
     ],
+    prepare: async (env) => claudeCodeOff(env),
     save: (v, env) => env.request("/api/settings/summarizer", json("PUT", v)),
     places: {
       summaries: {
-        seam: "pi-config/extensions/topic-outline/index.ts session_start (config.ts loadConfig → its chain) → a summary run's first model",
-        observe: async (env) => outlineAsksFirst(await anOutlineSession(env)),
-        // The chain asks its primary first (a pi model's id as "provider/model").
-        expect: (v: Line) => v.primary.model,
+        seam: "pi-config/extensions/topic-outline/index.ts session_start (config.ts loadConfig → its chain) → the models a summary run asks",
+        observe: async (env) => outlineAsks(await anOutlineSession(env)),
+        // The primary, then the fallback (a Claude Code one is refused at the gate here, so it asks no model).
+        expect: (v: Line) => [v.primary.model, ...(v.fallback?.backend === "pi" ? [v.fallback.model] : [])],
         // A session started before the save keeps the chain it started with.
-        opened: { take: anOutlineSession, observe: (h) => outlineAsksFirst(h as OutlineSession) },
+        opened: { take: anOutlineSession, observe: (h) => outlineAsks(h as OutlineSession) },
       },
       "merge-queue": { pending: "its next branch summary: the summary-line writer the app hands branch-summaries.ts, next", by: "server/merge-queue/branch-summaries.ts" },
     },

@@ -60,6 +60,10 @@
     "mesh.host-name × mesh: each link listed names its members' hosts anew at each listing, from the mesh read then",
     "mesh.sync-logins × mesh: each details answer is built anew at b's ask, from the mesh read then",
     "mesh.host-name × mesh: the sheet is built anew at each ask, and each start names this host anew, from the mesh read then",
-    "public-links.ingress-port × project-sessions: each preview gathers Sova's ports as it is asked for; none is gathered before the save"
+    "public-links.ingress-port × project-sessions: each preview gathers Sova's ports as it is asked for; none is gathered before the save",
+    "mesh.sync-settings × mesh: the status lines are built anew at each ask, from the switches read then",
+    "mesh.sync-themes × mesh: the status lines are built anew at each ask, from the switches read then",
+    "mesh.sync-extensions × mesh: the status lines are built anew at each ask, from the switches read then",
+    "mesh.sync-logins × mesh: the status lines are built anew at each ask, from the switches read then"
   ]
 }

@@ -6,10 +6,22 @@
 import { FRONT_DOOR_RULE, HOST_LABEL_RULE } from "../mesh-limits";
 import { screen, setting, type Followers } from "./declare";
 
-/** What syncing one category with peers reaches: the sync of its documents, both ways, and what a Create chat is told. */
-const syncs = (what: string): Followers => [
+/**
+ * What syncing one category with peers reaches: the sync of its documents, both ways, what a Create chat is told, and its
+ * line in this host's sync status (server/sync/index.ts's status lines, handed on by the mesh's runtime and this host's
+ * details). Logins' details have a follower of their own, so their status line there is that one's.
+ */
+const syncs = (what: string, statusBy: readonly string[] = ["server/mesh/index.ts", "server/mesh/details.ts"]): Followers => [
   { context: "mesh", when: "at-once", note: `${what} sent to and taken from peers`, by: ["server/sync/index.ts"] },
   { context: "open-chats", when: "at-once", note: "whether it syncs, as a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
+  {
+    context: "mesh",
+    when: "at-once",
+    note: statusBy.includes("server/mesh/details.ts")
+      ? "its sync status line says off exactly while it is off: on the Mesh page here, and in this host's details for a peer's Mesh page"
+      : "its sync status line on the Mesh page here says off exactly while it is off",
+    by: statusBy,
+  },
 ];
 const category = (id: string, label: string, key: string, what: string, words: readonly string[]) =>
   setting<boolean>({ id, kind: "switch", label, words: ["keep in sync", "peers", ...words], default: true, ownerParse: true, store: "peers", key, save: "staged", followers: syncs(what) });
@@ -65,10 +77,10 @@ export const MESH = screen("mesh", {
     key: "sync.logins",
     save: "staged",
     followers: [
-      ...syncs("provider sign-ins and API keys"),
+      ...syncs("provider sign-ins and API keys", ["server/mesh/index.ts"]),
       { context: "accounts", when: "at-once", note: "whether the ChatGPT sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
       { context: "accounts", when: "at-once", note: "whether the Keys tab's Remove asks to remove a key here and on the computers that get logins", by: ["server/provider-keys.ts"] },
-      { context: "mesh", when: "at-once", note: "whether this host's details list the logins it syncs, for a peer's Mesh page", by: ["server/mesh/details.ts"] },
+      { context: "mesh", when: "at-once", note: "whether this host's details list the logins it syncs, and their sync status line says off exactly while it is off, for a peer's Mesh page", by: ["server/mesh/details.ts"] },
     ] as unknown as Followers,
   }),
   "mesh.subscriptions": setting<string>({

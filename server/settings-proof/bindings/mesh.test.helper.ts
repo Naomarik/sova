@@ -98,6 +98,24 @@ const toldSync = (category: string) => ({
   opened: { none: TOLD_AT_GET },
 });
 
+/** Whether `category`'s line in this host's sync status says off: on the Mesh page here (GET /api/mesh), and in this host's details as b asks for them. */
+async function syncLineOff(env: ProofEnv, category: string): Promise<{ page: boolean; peer: boolean }> {
+  const res = await env.request("/api/mesh");
+  if (!res.ok) throw new Error(`the Mesh page's state answered ${res.status}`);
+  const page = ((await res.json()) as { sync: { category: string; state: string }[] }).sync.find((l) => l.category === category);
+  const peer = (await fromBPeer<{ sync: { categories: { category: string; state: string }[] } }>(env, "GET", "/api/peer/details")).sync.categories.find((l) => l.category === category);
+  if (!page || !peer) throw new Error(`no ${category} line in this host's sync status (page ${!!page}, details ${!!peer})`);
+  return { page: page.state === "off", peer: peer.state === "off" };
+}
+const STATUS_AFRESH = "the status lines are built anew at each ask, from the switches read then";
+/** A sync switch's line in this host's sync status: off exactly while it is off. */
+const syncLine = (category: string) => ({
+  seam: "server/mesh/index.ts meshInfo's sync and server/mesh/details.ts ownDetails's sync.categories (GET /api/mesh, the Mesh page's sync lines; GET /api/peer/details, b asking through the peer listener's gate, as a peer's Mesh page fills this host's row), over the sync's status lines: whether its line says off",
+  observe: (env: ProofEnv) => syncLineOff(env, category),
+  expect: (v: boolean) => ({ page: !v, peer: !v }),
+  opened: { none: STATUS_AFRESH },
+});
+
 /** A peer on a newer host-to-host number, refused in shared/wire-areas.ts peerRefusal's words, naming this host. */
 const newerPeerRefusal = (host: string) => `${sentenceStart(host)} needs an update before it can take this.`;
 const PEER_REFUSAL_AFRESH = "each of b's calls is refused anew, naming the host read from the mesh at that call";
@@ -343,12 +361,15 @@ export const MESH_BINDINGS = {
     save: saveSync("settings"),
     places: {
       "open-chats": toldSync("settings"),
-      mesh: {
-        seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of settings documents with this host",
-        observe: async (env) => (await docExchange(env)).settings,
-        expect: both,
-        opened: { none: ASKED_AFRESH },
-      },
+      mesh: [
+        {
+          seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of settings documents with this host",
+          observe: async (env) => (await docExchange(env)).settings,
+          expect: both,
+          opened: { none: ASKED_AFRESH },
+        },
+        syncLine("settings"),
+      ],
     },
   },
   "mesh.sync-themes": {
@@ -356,12 +377,15 @@ export const MESH_BINDINGS = {
     save: saveSync("themes"),
     places: {
       "open-chats": toldSync("themes"),
-      mesh: {
-        seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of themes with this host",
-        observe: async (env) => (await docExchange(env)).themes,
-        expect: both,
-        opened: { none: ASKED_AFRESH },
-      },
+      mesh: [
+        {
+          seam: "server/sync/index.ts mountSync (its categoryEnabled, over server/sync/docs.ts DocSync at GET /api/peer/sync/manifest, /doc and POST /push, reached through the peer listener's gate): a peer's exchange of themes with this host",
+          observe: async (env) => (await docExchange(env)).themes,
+          expect: both,
+          opened: { none: ASKED_AFRESH },
+        },
+        syncLine("themes"),
+      ],
     },
   },
   "mesh.sync-extensions": {
@@ -369,12 +393,15 @@ export const MESH_BINDINGS = {
     save: saveSync("extensions"),
     places: {
       "open-chats": toldSync("extensions"),
-      mesh: {
-        seam: "server/sync/index.ts mountSync (its ExtensionSync's enabled, at GET and POST /api/peer/sync/extensions through the peer listener's gate, and Settings → Extensions' list of other computers' extensions): the installed extensions' listing with a peer",
-        observe: extensionExchange,
-        expect: both,
-        opened: { none: ASKED_AFRESH },
-      },
+      mesh: [
+        {
+          seam: "server/sync/index.ts mountSync (its ExtensionSync's enabled, at GET and POST /api/peer/sync/extensions through the peer listener's gate, and Settings → Extensions' list of other computers' extensions): the installed extensions' listing with a peer",
+          observe: extensionExchange,
+          expect: both,
+          opened: { none: ASKED_AFRESH },
+        },
+        syncLine("extensions"),
+      ],
     },
   },
   "mesh.sync-logins": {
@@ -393,10 +420,21 @@ export const MESH_BINDINGS = {
           opened: { none: ASKED_AFRESH },
         },
         {
-          seam: "server/mesh/details.ts mountDetails's ownDetails (GET /api/peer/details, b asking this host's details through the peer listener's gate, as a peer's Mesh page fills its row): whether they list the logins this host syncs",
-          observe: async (env) => "logins" in (await fromBPeer<{ sync: object }>(env, "GET", "/api/peer/details")).sync,
-          expect: (v: boolean) => v,
+          seam: "server/mesh/details.ts mountDetails's ownDetails (GET /api/peer/details, b asking this host's details through the peer listener's gate, as a peer's Mesh page fills its row): whether they list the logins this host syncs, and whether their logins status line says off",
+          observe: async (env) => {
+            const { sync } = await fromBPeer<{ sync: { categories: { category: string; state: string }[] } }>(env, "GET", "/api/peer/details");
+            const line = sync.categories.find((l) => l.category === "logins");
+            if (!line) throw new Error("no logins line in this host's details");
+            return { listed: "logins" in sync, off: line.state === "off" };
+          },
+          expect: (v: boolean) => ({ listed: v, off: !v }),
           opened: { none: "each details answer is built anew at b's ask, from the mesh read then" },
+        },
+        {
+          seam: "server/mesh/index.ts meshInfo's sync (GET /api/mesh, the Mesh page's sync lines), over the sync's status lines: whether the logins line says off",
+          observe: async (env) => (await syncLineOff(env, "logins")).page,
+          expect: (v: boolean) => !v,
+          opened: { none: STATUS_AFRESH },
         },
       ],
       accounts: [

@@ -28,6 +28,8 @@ const SHARE = { kind: "share" } as const;
 const TARGET = 48_124;
 let fake: import("../../share/tunnel/fake-tunnels.test.helper").FakeTunnels | null = null;
 let realFetch: typeof fetch | null = null;
+/** The hosts whose address reaches this Sova from outside (the world's stand-in internet). */
+const outside = new Set<string>();
 export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFiles>> {
   process.env.SOVA_QUICK_TUNNEL = "on";
   for (const k of ["SOVA_SHARE_PUBLIC_URL", "SOVA_SHARE_HOST", "SOVA_SHARE_PORT", "SOVA_SHARE_PREVIEW_URL"]) delete process.env[k];
@@ -43,8 +45,15 @@ export async function publicLinksWorld(env: ProofEnv): Promise<Partial<StoreFile
   // A setup chat's first message runs a turn: its model's address is answered here, refused, and nothing leaves the process.
   realFetch = globalThis.fetch;
   const was = realFetch;
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
-    (input instanceof Request ? input.url : String(input)).startsWith("http://127.0.0.1:9/") ? Response.json({ error: "proof: no model here" }, { status: 503 }) : was(input, init)) as typeof fetch;
+  // An address in `outside` reaches this host from the internet: a link that isn't one is answered as the share edge
+  // answers it (Verify's outside check, server/share/front.ts verifyPublicUrl); nothing leaves the process.
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("http://127.0.0.1:9/")) return Response.json({ error: "proof: no model here" }, { status: 503 });
+    if (outside.has(new URL(url).host) && /^\/api\/h\/[A-Za-z0-9_-]{43}$/.test(new URL(url).pathname))
+      return Response.json({ error: "Unknown link.", code: "not-found" }, { status: 404, headers: { "x-content-type-options": "nosniff" } });
+    return was(input, init);
+  }) as typeof fetch;
   return {};
 }
 /**
@@ -365,6 +374,41 @@ const REMOVE_TOKEN: ActionBinding = {
   },
 };
 
+/** Each Verify proof's own address for this host as its gateway: a check before it (kept in memory) never answers for it. */
+let verifyN = 0;
+const VERIFY: ActionBinding = {
+  prepare: async () => wired(false),
+  press: (env) => env.request("/api/public-links/verify", { method: "POST" }),
+  places: {
+    "public-links": [
+      {
+        seam: "server/public-links-routes.ts POST /api/public-links/verify (the address in use, checked from outside, Verified recorded) → server/share/share-state.ts shareState (where a link minted here points, and its warning)",
+        // This host as the gateway at an address no Verify has checked, reaching here from outside.
+        arrange: async (env) => {
+          const publicUrl = `https://verify-${++verifyN}.example.com`;
+          outside.add(new URL(publicUrl).host);
+          await saved(await putLinks(env, { route: "off" }), "off");
+          await saved(await putLinks(env, { route: "self", gateway: { publicUrl, front: "vhost", sharePort: G1.sharePort, acceptFrom: "all" } }), "this host as the gateway");
+          return publicUrl;
+        },
+        observe: async (h) => {
+          const s = (await import("../../share/share-state")).shareState();
+          return { state: s.state, warning: s.warningCode ?? null, address: s.publicUrl === h };
+        },
+        before: { state: "configured", warning: "unverified", address: true },
+        after: { state: "verified", warning: null, address: true },
+      },
+      {
+        pending: "a new address waiting for its Verify (a candidate) is checked on a socket of its own on the share port (withCandidate) and put in use on a pass: integration tier, not yet written",
+        by: "server/share/candidate.ts",
+      },
+    ],
+  },
+  parts: {
+    cancel: { pending: "Cancel drops the address waiting for its Verify; what shows it dropped is the next Verify checking the address in use instead, which needs the candidate's own socket first: with the candidate path, integration tier" },
+  },
+};
+
 /** A message as its chat's file holds it (JSON-escaped). */
 const sentText = (text: string) => JSON.stringify(text).slice(1, -1);
 /** The chats Set Up With a Chat started, as its answer named them (the chat's file and folder). */
@@ -421,6 +465,25 @@ export const PUBLIC_LINKS_BINDINGS = {
   "public-links.account-token": ACCOUNT_TOKEN,
   "public-links.turn-on": TURN_ON,
   "public-links.remove-token": REMOVE_TOKEN,
+  "public-links.verify": VERIFY,
+  "public-links.resync": {
+    press: (env) => env.request("/api/mesh/resync/proof-gw", json("POST", {})),
+    places: {
+      mesh: {
+        pending: "a gateway behind this build is brought to it by the deploy script run against that peer (server/mesh/resync.ts: a process, then the peer's hello polled), and the app mounts resync with no stand-in for either: integration tier with a stand-in peer, not yet written",
+        by: "server/mesh/build-id.ts",
+      },
+    },
+  },
+  "public-links.download": {
+    press: (env) => env.request("/api/public-links/cloudflared/download", { method: "POST" }),
+    places: {
+      "public-links": {
+        pending: "cloudflared put in place needs the pinned release itself (its checksum is pinned, so no stand-in file passes), fetched from GitHub, and the app mounts the download with no stand-in for that fetch: the network's",
+        by: "server/share/tunnel/download.ts",
+      },
+    },
+  },
   "public-links.ingress-port": {
     save: (v: number, env) => putLinks(env, { ingressPort: v }),
     places: { "public-links": { provenIn: INTEGRATION, by: "server/share/ingress.ts" } },

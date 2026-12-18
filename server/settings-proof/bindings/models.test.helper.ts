@@ -432,12 +432,14 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
     },
   };
 }
-const ON_LATER = (what: string) => ({ pending: `${what}: next (Models)` });
 
 /** The places of the global lists not driven yet, each with why. */
 const GLOBAL_NEXT = {
-  overseer: ON_LATER("the Overseer's model and its idea explorer"),
-  "open-chats": ON_LATER("a design run's model choices, and describing an image for a model that can't see"),
+  // server/overseer.ts reads the policy only as its settings are saved (a model turned off refused, the explorer warned
+  // of); after that its conversation's next message is refused by the chat's own gate (server/chat-manager.ts, proven at
+  // models) and its explorer's spawn by the subagents extension in its process.
+  overseer: { pending: "the Overseer's model and explorer after a save of the policy: its conversation's next run and its explorer's spawn, in the Overseer's own chat process" },
+  "open-chats": { pending: "a design run's model choices (server/design/*: the coordinator's design_models, reached only through a design run's ports) and describing an image for a model that can't see (the vision-delegate extension, in the chat's process)" },
 } satisfies SettingBinding<string[]>["places"];
 
 const PROVIDERS_OFF = globalList(

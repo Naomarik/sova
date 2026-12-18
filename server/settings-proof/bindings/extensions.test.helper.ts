@@ -175,7 +175,10 @@ const INSTALLED = {
         expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
         opened: { none: "a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save" },
       }, {
-        pending: "a link trust holds only while the extension is on as approved: its proposal to add or widen a link (server/extension-link-trust.ts), which a link proposal from the extension's own page or program makes, with extensions.link-trust's own proof",
+        // extensions.link-trust's proof (server/settings-proof/extensions.integration.test.ts) proves a trust turned on and off;
+        // this half is the trust's tie to the approval, which on and off can't show: an extension that's off has no key to
+        // propose with, and on again it is the same approval, so its trust rightly holds again.
+        pending: "a link trust holds only while the extension is on as approved (server/extension-link-trust.ts approvalKey): seen only while its row reads Changed, or after Approve again, neither a value of this list",
         by: "server/extension-link-trust.ts",
       }],
     },
@@ -321,6 +324,21 @@ const REMOVE: ActionBinding = {
   parts: { "confirm-button": { by: "confirm", note: "Remove in its question is the press the question ends in" } },
 };
 
+/**
+ * Let it link computers without asking, saved as its switch saves it (POST /api/extensions/:id/link-trust { on }), this
+ * extension on as approved first. Its place, a link its program proposes, needs a program: proven in the integration
+ * tier, on the extension there that has one (bindings/extensions-program.test.helper.ts LINK_TRUST, the same route).
+ */
+const LINK_TRUST: SettingBinding<Record<string, unknown>> = {
+  values: [{ [ID]: true }, {}],
+  save: async (v, env) => {
+    if (!(await listed(env))) await ok(await install(env, folderOf("main")), "Install and Turn On");
+    await ok(await env.request(`/api/extensions/${ID}/on`, json("POST", {})), "Turn On");
+    return env.request(`/api/extensions/${ID}/link-trust`, json("POST", { on: ID in v }));
+  },
+  places: { mesh: { provenIn: PROGRAM_PROOF, by: "server/mesh/index.ts" } },
+};
+
 export const EXTENSIONS_BINDINGS = {
   ...INSTALLED,
   "extensions.add": ADD,
@@ -328,4 +346,5 @@ export const EXTENSIONS_BINDINGS = {
   "extensions.choose-folder": CHOOSE_FOLDER,
   "extensions.remove": REMOVE,
   "extensions.program": PROGRAM,
+  "extensions.link-trust": LINK_TRUST,
 };

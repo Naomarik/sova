@@ -14,7 +14,7 @@ delete process.env.SOVA_EXTENSIONS_FILE;
 
 const { SETTINGS } = await import("../../shared/settings");
 const { proveAction, proveOneEffect, proveOnePlace } = await import("./engine.test.helper");
-const { OVERSEER_INSTALLED, OVERSEER_PLACE, PROGRAM, PROGRAM_ID, PROGRAM_PLACE, RESTART_STEP } = await import("./bindings/extensions-program.test.helper");
+const { LINK_TRUST, LINK_TRUST_PLACE, OVERSEER_INSTALLED, OVERSEER_PLACE, PROGRAM, PROGRAM_ID, PROGRAM_PLACE, RESTART_STEP } = await import("./bindings/extensions-program.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const env = await proofEnv(scratchAgentDir);
 after(async () => {
@@ -34,5 +34,10 @@ test("Restart Program runs a new process of a running program", { timeout: 120_0
 
 test("the extension commands the Overseer may call follow the list: a new conversation's prompt and its About panel name the command while the extension is on, and a conversation already open is told at its next run", { timeout: 120_000 }, async () => {
   const fails = await proveOnePlace(SETTINGS["extensions.installed"], "overseer", "server/overseer.ts", OVERSEER_INSTALLED, OVERSEER_PLACE, env);
+  assert.deepEqual(fails, []);
+});
+
+test("Let it link computers without asking: a pair its program proposes is applied at once while it's on, and waits for your answer while it's off", { timeout: 120_000 }, async () => {
+  const fails = await proveOnePlace(SETTINGS["extensions.link-trust"], "mesh", "server/mesh/index.ts", LINK_TRUST, LINK_TRUST_PLACE, env);
   assert.deepEqual(fails, []);
 });

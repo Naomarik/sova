@@ -10,7 +10,7 @@
  * one command, so the same file proves the Overseer's place of the installed list (extensions.installed × overseer):
  * an extension may offer commands only with a program to answer them (server/extension-description.ts).
  */
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scratchRoot } from "../../test-scratch";
 import type { ActionBinding, EffectProof, PlaceProof, ProofEnv, SettingBinding, StepProof } from "../engine.test.helper";
@@ -205,4 +205,48 @@ export const OVERSEER_PLACE: PlaceProof<Entry[], { prompt: string[]; about: stri
     take: (env) => runningConversation(env, EXT_PART),
     observe: async (h, env) => ({ prompt: commandIds(await nextRunReads(h as Running, EXT_PART)), about: await aboutIds(env) }),
   },
+};
+
+// ---- Let it link computers without asking (extensions.link-trust) ----------------------------------------------
+
+/** Its program's key, as the program is given it (server/extension-keys.ts, the file its environment names). */
+async function programKey(): Promise<string> {
+  const { extensionKeys } = await import("../../extension-keys");
+  return readFileSync(extensionKeys.fileOf(PROGRAM_ID), "utf8").trim();
+}
+let proposed = 0;
+/**
+ * What becomes of a proposal its program sends to link a new computer (POST /api/mesh/proposals with its key, a pair
+ * that widens what this computer lets in; server/mesh/proposals.ts): applied without asking, or waiting for the person's
+ * answer in Sova's dialog. Each is a computer never proposed before; one that waits is withdrawn after.
+ */
+async function aProposal(env: ProofEnv): Promise<string> {
+  const key = await programKey();
+  const peer = `proof-peer-${++proposed}`;
+  const body = { kind: "pair", peer, role: "accept", fingerprint: (proposed.toString(16).padStart(2, "0")).repeat(16), grant: "presence", label: peer };
+  const res = await env.request("/api/mesh/proposals", { method: "POST", headers: { "content-type": "application/json", "x-sova-token": key }, body: JSON.stringify(body) });
+  const out = (await res.json()) as { proposal?: { id: string; state: string }; error?: string };
+  if (!res.ok || !out.proposal) throw new Error(`the proposal was refused (${res.status}): ${out.error}`);
+  if (out.proposal.state === "waiting") await env.request(`/api/mesh/proposals/${out.proposal.id}`, { method: "DELETE", headers: { "x-sova-token": key } });
+  return out.proposal.state === "waiting" ? "waits for your answer" : "applied without asking";
+}
+type Trust = Record<string, unknown>;
+/**
+ * Settings → Extensions' "Let it link computers without asking", saved as the switch saves it (POST
+ * /api/extensions/:id/link-trust { on }), the extension on as approved first (Add Extension, Turn On).
+ */
+export const LINK_TRUST: SettingBinding<Trust> = {
+  values: [{ [PROGRAM_ID]: true }, {}],
+  save: async (v, env) => {
+    if (!(await row(env))) await add(env);
+    await ok(await env.request(`/api/extensions/${PROGRAM_ID}/on`, json("POST", {})), "Turn On");
+    return env.request(`/api/extensions/${PROGRAM_ID}/link-trust`, json("POST", { on: PROGRAM_ID in v }));
+  },
+  places: {},
+};
+export const LINK_TRUST_PLACE: PlaceProof<Trust, string> = {
+  seam: "server/mesh/index.ts the proposals' trusted (extension-link-trust.ts linkTrusted) → server/mesh/proposals.ts propose: a pair its program proposes, applied without asking or waiting for your answer",
+  observe: aProposal,
+  expect: (v) => (PROGRAM_ID in v ? "applied without asking" : "waits for your answer"),
+  opened: { none: "each proposal reads the trust as it is made; one already waiting was put to the person, and only their answer decides it" },
 };

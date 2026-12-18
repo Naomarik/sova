@@ -32,7 +32,12 @@ const WORKERS: Followers = [
   { context: "workers", when: "next-worker", note: "a worker's model, discovery and spawn", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/overseer.ts", "server/harness/pi/modes.ts"] },
 ];
 
-/** The policy is read whole: a list it can't read makes every list empty. */
+/**
+ * The policy is read whole: a list it can't read makes every list empty. While model-policy.json is missing (or isn't
+ * JSON at all), the older helper settings file is read in its place (server/model-policy.ts readModelPolicy), its
+ * bare lists meaning "not for workers": its value is inherited.
+ */
+const LEGACY = "the older helper settings file (subagents/settings.json), read while model-policy.json is missing";
 const list = (id: string, label: string, key: string, words: readonly string[], followers: Followers, oldKeys?: { key: string; while: { key: string; equals: undefined } }[]) =>
   setting<string[]>({
     id,
@@ -44,6 +49,7 @@ const list = (id: string, label: string, key: string, words: readonly string[], 
     store: "model-policy",
     key,
     ...(oldKeys ? { oldKeys } : {}),
+    resolves: { inherited: LEGACY },
     save: "staged",
     followers,
   });

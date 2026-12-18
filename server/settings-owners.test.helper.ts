@@ -402,7 +402,7 @@ export interface Owner {
   /** The owner's correction against another value of its store (a setting that `dependsOn` one). */
   adjust?: (value: any, doc: unknown) => unknown;
   /** What it inherits when nothing usable is stored (`resolves.inherited`), as its owner works it out from the document. */
-  inherited?: (doc: unknown) => { value: unknown; from: string };
+  inherited?: (doc: unknown) => { value: unknown; from: string } | undefined;
   /** Whole documents beyond the generated edges, for the cases a dependency makes (the primary set to the default fallback). */
   docs?: unknown[];
 }
@@ -432,10 +432,16 @@ const fieldOf =
     return r && typeof r === "object" && "error" in (r as object) ? undefined : pick(r as T);
   };
 const push = (pick: (s: PushSettings) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "push", pick, ...more });
-/** The policy its owner reads from a document written in its place. */
+/**
+ * The older helper settings file the owner reads while model-policy.json is missing: its bare lists meant "not for
+ * workers". The scratch agent dir always holds one, so a missing policy is read from it.
+ */
+const LEGACY_POLICY = { version: 1, disabledProviders: ["legacy-provider"], disabledModels: ["legacy-provider/model"] };
+/** The policy its owner reads from a document written in its place (none: the older file is read instead). */
 function policyOf(doc: unknown) {
   const file = join(agentRoot(), "model-policy.json");
-  mkdirSync(agentRoot(), { recursive: true });
+  mkdirSync(join(agentRoot(), "subagents"), { recursive: true });
+  writeFileSync(join(agentRoot(), "subagents", "settings.json"), JSON.stringify(LEGACY_POLICY));
   if (doc === undefined) rmSync(file, { force: true });
   else writeFileSync(file, JSON.stringify(doc));
   return readModelPolicy();
@@ -447,6 +453,8 @@ const policy = (key: keyof Policy): Owner => ({
   samples: [["openai"], ["z", "a", "A", " b "], ["no/slash"], [1], Array.from({ length: 201 }, (_, i) => `p${i}`)],
   // The whole document is read at once: its value of this list.
   parse: (_raw, doc) => policyOf(doc)[key],
+  // Only while the file is missing does the older one count (a file that is there and unusable reads as nothing off).
+  inherited: (doc) => (doc === undefined ? { value: policyOf(undefined)[key], from: "subagents/settings.json" } : undefined),
 });
 type Titles = ReturnType<typeof normalizeSessionTitleSettings>;
 const titles = (pick: (s: Titles) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "session-titles", pick, ...more });

@@ -308,7 +308,7 @@ export async function aTurn(env: ProofEnv, path: string): Promise<string> {
  * A chat with no helper pick, in normal with align on as its mode menu turns it on: one nothing names a profile for (a
  * link member session). A chat started on the default is on it whole, its helpers its own pick, and keeps them.
  */
-async function alignChat(env: ProofEnv): Promise<string> {
+export async function alignChat(env: ProofEnv): Promise<string> {
   const path = await unnamedChat(env);
   const res = await env.request(`/api/mode?path=${encodeURIComponent(path)}`, json("POST", { mode: "normal", minorModes: ["align"] }));
   if (!res.ok) throw new Error(`align on: ${res.status} ${await res.text()}`);
@@ -316,7 +316,7 @@ async function alignChat(env: ProofEnv): Promise<string> {
 }
 const alignOf = (v: Id | null) => (v ? { eagerness: PROFILES[v].eagerness, style: PROFILES[v].style } : ALIGN_NONE);
 /** The Visuals a chat started with (its launch values, which decide its vis tools), as the chat holds them. */
-async function launchVisuals(path: string): Promise<unknown> {
+export async function launchVisuals(path: string): Promise<unknown> {
   const { acquireChat } = await import("../../chat-manager");
   return (await acquireChat(path)).alignLaunch?.data?.visuals ?? "(no launch values)";
 }

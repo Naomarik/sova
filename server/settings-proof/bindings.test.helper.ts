@@ -14,6 +14,7 @@ import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 import { PROFILES_ACTIONS, PROFILES_BINDINGS, PROFILES_LIBRARY_ACTIONS } from "./bindings/profiles.test.helper";
 import { PROFILES_YOURS_BINDINGS } from "./bindings/profiles-yours.test.helper";
 import { PROFILES_HELPERS_BINDINGS } from "./bindings/profiles-helpers.test.helper";
+import { ALIGNMENT_BINDINGS } from "./bindings/alignment.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
@@ -42,6 +43,7 @@ export const SERVER_BINDINGS: Table = {
   ...PROFILES_LIBRARY_ACTIONS,
   ...PROFILES_YOURS_BINDINGS,
   ...PROFILES_HELPERS_BINDINGS,
+  ...ALIGNMENT_BINDINGS,
   ...SEARCH_BINDINGS,
   ...EXTENSIONS_BINDINGS,
   ...ACCOUNTS_BINDINGS,
@@ -55,10 +57,6 @@ export const SERVER_BINDINGS: Table = {
   ...MCP_BINDINGS,
   ...OUTREACH_ACTIONS,
   ...MERGE_QUEUE_ACTIONS,
-  "alignment.eagerness": pending("Alignment: next"),
-  "alignment.style": pending("Alignment: next"),
-  "alignment.visuals": pending("Alignment: next"),
-  "alignment.review": pending("Alignment: next"),
   "experimental.antigravity": pending("Experimental: next"),
   "experimental.team-briefing": pending("Experimental: next"),
   "experimental.briefing-mode": pending("Experimental: next"),

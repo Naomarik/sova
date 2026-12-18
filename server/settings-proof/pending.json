@@ -41,7 +41,7 @@
     "profiles.yours",
     "profiles.helpers",
     "profiles.default × open-chats × server/modes/engine.ts",
-    "profiles.default × project-sessions × server/projects/runtime-routes.ts",
+    "profiles.default × project-sessions × server/projects/runtime.ts",
     "profiles.default × open-chats × opened",
     "profiles.hide",
     "profiles.approve",

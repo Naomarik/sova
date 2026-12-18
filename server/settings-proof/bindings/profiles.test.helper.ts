@@ -172,6 +172,8 @@ const codingState = (v: Id | null) => (({ model, thinking, mode, minorModes }) =
 const startWords = (v: Id | null) => `mode ${[codingOn(v).mode, ...codingOn(v).minorModes.map((m) => (m === "vis" ? "visuals" : m))].join(" \u00b7 ")}${v ? `, profile ${PROFILES[v].name}` : ""}.`;
 const reportWords = (text: string) => text.match(/, (mode [^.]*\.)/)?.[1] ?? text;
 
+const sortedModes = (m: { mode: string; minorModes: readonly string[] }) => ({ mode: m.mode, minorModes: [...m.minorModes].sort() });
+
 /** A project's coding session as the page's Start Coding starts it (server/project-overseer.ts startCoding), naming nothing. */
 async function codingSession(env: ProofEnv): Promise<string> {
   const [{ theWorld }, po] = await Promise.all([import("./organizations.test.helper"), import("../../project-overseer")]);
@@ -359,7 +361,13 @@ export const PROFILES_BINDINGS = {
           expect: (v: Id | null) => ({ says: startWords(v), ...codingState(v) }),
           opened: { take: async (env) => (async (o) => (await hold(o.path), o))(await projectOverseerStart(env)), observe: async (h) => overseerOutcome(h as { says: string; path: string }) },
         },
-        { pending: "a playbook run's chat: the default's mode with align", by: "server/projects/runtime-routes.ts" },
+        { pending: "a verb playbook run's first chat (its start needs a Git project and the verbs playbook)", by: "server/projects/runtime.ts" },
+        {
+          seam: "server/projects/runtime-routes.ts carryOnMode (a verb run's carry-on chat, its build having recorded no mode) → the modes the chat starts in",
+          observe: async (env) => sortedModes(await whileModeJsonDiffers(env, async () => (await import("../../projects/runtime-routes")).carryOnMode(undefined))),
+          expect: (v: Id | null) => sortedModes({ mode: codingOn(v).mode, minorModes: [...new Set([...codingOn(v).minorModes, "align"])] }),
+          opened: { none: "the pick starts nothing: the carry-on chat it names is started in that mode and pinned there, as every coding session is" },
+        },
       ],
       overseer: {
         seam: "server/overseer-org-tools.ts sova_project_overseer code (defaultProfileName, then POST …/items/code) → the default named in its report, and the modes, model and effort the session it started runs in and on",

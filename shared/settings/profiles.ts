@@ -126,7 +126,10 @@ export const PROFILES = screen("profiles", {
       { context: "open-chats", when: "next-message", note: "the Eagerness and writing style a chat with no helper pick runs each turn with, from the default helper profile", by: ["server/modes/engine.ts"] },
       // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
       { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
-      { context: "project-sessions", when: "next-session", note: "a playbook run's chat: the default's mode with align", by: ["server/projects/runtime-routes.ts"] },
+      // A verb playbook run takes the default's modes, with align, when it starts, and pins them in its build; a carry-on
+      // chat starts in what its run pinned, so it reaches the default itself only for a build that recorded none (an older one).
+      { context: "project-sessions", when: "next-session", note: "a verb playbook run's first chat: the default's modes with align, pinned for the run", by: ["server/projects/runtime.ts"] },
+      { context: "project-sessions", when: "next-session", note: "a verb run's carry-on chat whose build recorded no mode (an older build): the default's modes with align", by: ["server/projects/runtime-routes.ts"] },
       { context: "overseer", when: "at-once", note: "a project's coding session the Overseer starts, and the default's name in what it reports", by: ["server/overseer-org-tools.ts"] },
       { context: "open-chats", when: "next-turn", note: "picking no profile picks the default", by: ["server/profile-switch.ts"] },
     ],

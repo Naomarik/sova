@@ -11,8 +11,8 @@ import { fact, screen, setting } from "./declare";
 
 /** Every place photos in gathering chats reach: the gathering model's loadout and its people's attach button, and the Project Assistant's. */
 const PHOTO_PLACES = [
-  { context: "gathering-sessions", when: "next-message", by: ["server/baton-images.ts", "server/baton-loadout.ts", "server/org-routes.ts", "server/share/routes.ts"] },
-  { context: "project-assistant", when: "next-message", by: ["server/project-assistant.ts", "server/project-assistant-loadout.ts"] },
+  { context: "gathering-sessions", when: "next-message", by: ["server/baton-images.ts", "server/baton-loadout.ts", "server/baton-told.ts", "server/org-routes.ts", "server/share/hub.ts", "server/share/routes.ts"] },
+  { context: "project-assistant", when: "next-message", by: ["server/project-assistant.ts", "server/project-assistant-loadout.ts", "server/owner-page.ts"] },
 ] as const;
 
 const photosOn = { setting: "organizations.photos", equals: true, because: "Turn on People can send photos first." } as const;
@@ -93,7 +93,7 @@ export const ORGANIZATIONS = screen("organizations", {
     store: "baton",
     key: "files.maxBytes",
     save: "staged",
-    followers: [{ context: "gathering-sessions", when: "next-upload", note: "sessions that take files", by: ["server/baton-files.ts"] }],
+    followers: [{ context: "gathering-sessions", when: "next-upload", note: "sessions that take files", by: ["server/baton-files.ts", "server/share/hub.ts", "server/share/routes.ts"] }],
   }),
   "organizations.assistant-model": setting<ModelPick | null>({
     id: "organizations.assistant-model",

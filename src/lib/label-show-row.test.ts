@@ -43,7 +43,7 @@ const item = (key: string, name: string, value: string, extension = "boxes", ext
 const PROJECT = item("project", "Project", "web-shop");
 const BRANCH = item("branch", "Branch", "fix-rounding");
 /** A page's shown labels that answer these items for every row and head. */
-const showing = (items: LabelItem[]): LabelShow => ({ shown: () => [], rowItems: () => items, headItems: () => items });
+const showing = (items: LabelItem[]): LabelShow => ({ ...NO_LABEL_SHOW, rowItems: () => items, headItems: () => items });
 
 const clean = (html: string) => html.replace(/ data-hk="[^"]*"/g, "").replace(/<!--[^>]*-->/g, "");
 const drawRow = (s: SessionSummary, show?: LabelShow): string =>

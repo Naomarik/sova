@@ -211,7 +211,10 @@ export const MERGE_QUEUE = screen("merge-queue", {
     label: "Save to <target>",
     words: ["Open a PR", "Open an MR", "Push a Branch", "Save When It Finishes", "Discard Changes"],
     store: "merge-def",
-    confirm: "Confirm the save",
+    // The confirm group asks what is saved to .sova/project.json and how: one commit on the target, or the request or
+    // branch the project lands by; its words are built by the screen's own function.
+    confirm: "what is saved to .sova/project.json and how (one commit on the target, a PR, an MR or a pushed branch)",
+    confirmBy: { module: "src/lib/merge-queue-settings.ts", name: "saveConfirmWords" },
     effects: [{ context: "merge-queue", when: "at-once", note: "commits the project's merge settings to its target, or publishes them for a request; a save while a check runs waits behind it", by: ["server/merge-queue/settings-routes.ts"] }],
   }),
   "merge-queue.setup-chat": action({

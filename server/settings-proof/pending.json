@@ -55,7 +55,6 @@
     "merge-queue.checks",
     "merge-queue.reuse",
     "merge-queue.review",
-    "merge-queue.save-project × confirm",
     "merge-queue.save-project#when-it-finishes",
     "merge-queue.save-project#open-pr",
     "merge-queue.save-project#open-mr",

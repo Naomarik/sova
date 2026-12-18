@@ -152,6 +152,36 @@ export function changeLines(ch: MergeSettingsChange, s: MergeQueueSettings): str
   return lines;
 }
 
+/**
+ * Save to <target>'s confirm group, in its words: the question (its file name shown apart: `file`), the change lines,
+ * when it applies, and its press. `how` is how the project lands (a request or a pushed branch saves the same way),
+ * `running` whether a branch is being checked now, `pushesAfter` whether the target is pushed after a landing. Pure.
+ */
+export function saveConfirmWords(ch: MergeSettingsChange, s: MergeQueueSettings, o: { running: boolean; pushesAfter: boolean }): { question: string; lead: string; file: string; tail: string; lines: string[]; applies: string; press: string } {
+  const target = s.landing.target;
+  const how = s.how?.effective ?? "local";
+  const byRequest = how !== "local";
+  const saveVerb = how === "github-pr" ? "Open a PR" : how === "gitlab-mr" ? "Open an MR" : "Push a Branch";
+  const viaWords = how === "github-pr" ? ` in a PR into ${target}` : how === "gitlab-mr" ? ` in an MR into ${target}` : how === "push-branch" ? ` on a branch pushed to origin` : ` as 1 commit on ${target}`;
+  const lines = changeLines(ch, s);
+  const lead = `Save ${lines.length === 1 ? "this change" : "these changes"} to `;
+  const file = ".sova/project.json";
+  const tail = ` ${viaWords}?`;
+  return {
+    question: `${lead}${file}${tail}`,
+    lead,
+    file,
+    tail,
+    lines,
+    applies:
+      (byRequest ? `It applies once it's merged into ${target}.` : "It applies from the next landing and isn't checked first.") +
+      (ch.deleteBranches !== undefined ? " It applies from the next cleanup." : "") +
+      (o.running && !byRequest ? " A branch is being checked now, so it saves when that branch finishes." : "") +
+      (o.pushesAfter && !byRequest ? " It goes to origin with the next landing." : ""),
+    press: o.running && !byRequest ? "Save When It Finishes" : byRequest ? saveVerb : `Save to ${target}`,
+  };
+}
+
 /** Delete branches when cleaning up: what it does, under its switch. */
 export const deleteBranchesHint = (on: boolean): string =>
   on ? "Automatic cleanup removes a landed branch's folder, then the branch. Its last commit stays restorable." : "Automatic cleanup removes a landed branch's folder and keeps the branch.";

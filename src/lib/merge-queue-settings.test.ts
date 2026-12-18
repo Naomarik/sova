@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MergeQueueSettings } from "../../shared/merge-queue-settings";
 import { check as checkRule } from "../../shared/form-rules";
-import { deleteBranchesHint, squashHint, changeLines, changesOf, draftHolds, draftProblem, freshChatWords, minutesTextOf, rebaseDraft, typedMinutes, checksCaption, minutes, modelWords, minutesRule, savedWords, summaryLine, toProjectDraft } from "./merge-queue-settings";
+import { deleteBranchesHint, squashHint, changeLines, saveConfirmWords, changesOf, draftHolds, draftProblem, freshChatWords, minutesTextOf, rebaseDraft, typedMinutes, checksCaption, minutes, modelWords, minutesRule, savedWords, summaryLine, toProjectDraft } from "./merge-queue-settings";
 
 const SHA = "97927e0c0a92041da839da63093e474719f83837";
 const check = (id: string, optional = false) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), timeoutSec: 600, rerun: false, optional });
@@ -210,4 +210,18 @@ test("a time limit box keeps what was typed; a bad one holds the save and says w
   // A newer read of master keeps the typed text.
   const rebased = rebaseDraft(typedMinutes(d0, "c2", "x", s), d0, toProjectDraft(s, true));
   assert.equal(minutesTextOf(rebased, "c2", s), "x");
+});
+
+test("Save to <target>'s confirm says what is saved, where and when it applies: a commit on the target, or the request or branch the project lands by", () => {
+  const s = settings();
+  const local = saveConfirmWords({ squash: true }, s, { running: false, pushesAfter: true });
+  assert.equal(local.question, "Save this change to .sova/project.json  as 1 commit on master?");
+  assert.deepEqual([local.lines, local.applies, local.press], [["One commit per branch: on"], "It applies from the next landing and isn't checked first. It goes to origin with the next landing.", "Save to master"]);
+  const waiting = saveConfirmWords({ squash: true, deleteBranches: true }, s, { running: true, pushesAfter: false });
+  assert.equal(waiting.question, "Save these changes to .sova/project.json  as 1 commit on master?");
+  assert.deepEqual([waiting.applies, waiting.press], ["It applies from the next landing and isn't checked first. It applies from the next cleanup. A branch is being checked now, so it saves when that branch finishes.", "Save When It Finishes"]);
+  const how = (effective: "github-pr" | "gitlab-mr" | "push-branch") => saveConfirmWords({ squash: true }, { ...s, how: { effective, from: "project" } as never }, { running: true, pushesAfter: true });
+  assert.deepEqual([how("github-pr").question, how("github-pr").applies, how("github-pr").press], ["Save this change to .sova/project.json  in a PR into master?", "It applies once it's merged into master.", "Open a PR"]);
+  assert.deepEqual([how("gitlab-mr").tail, how("gitlab-mr").press], ["  in an MR into master?", "Open an MR"]);
+  assert.deepEqual([how("push-branch").tail, how("push-branch").press], ["  on a branch pushed to origin?", "Push a Branch"]);
 });

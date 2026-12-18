@@ -12,6 +12,7 @@ import { mergeChanged, readQueue } from "../../lib/merge-queue-client";
 import { showsPushToOrigin } from "../../lib/merge-queue-requests";
 import {
   changeLines,
+  saveConfirmWords,
   changesOf,
   draftProblem,
   minutesTextOf,
@@ -278,8 +279,8 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
   const how = () => s().how?.effective ?? "local";
   const byRequest = () => how() !== "local";
   const saveVerb = () => (how() === "github-pr" ? "Open a PR" : how() === "gitlab-mr" ? "Open an MR" : "Push a Branch");
-  const viaWords = () =>
-    how() === "github-pr" ? ` in a PR into ${target()}` : how() === "gitlab-mr" ? ` in an MR into ${target()}` : how() === "push-branch" ? ` on a branch pushed to origin` : ` as 1 commit on ${target()}`;
+  /** The confirm group's words (src/lib/merge-queue-settings.ts saveConfirmWords), for the changes staged. */
+  const confirmWords = () => saveConfirmWords(changes()!, s(), { running: !!props.running, pushesAfter: !!pushesAfter() });
 
   const editCheck = (id: string, next: Partial<ProjectDraft["checks"][string]>) => {
     const d = draft();
@@ -616,23 +617,20 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
               >
                 <div class="mqs-confirm" role="group" aria-label="Confirm the save">
                   <p class="text-body">
-                    Save {changeLines(changes()!, s()).length === 1 ? "this change" : "these changes"} to <span class="text-mono">.sova/project.json</span> {viaWords()}?
+                    {confirmWords().lead}
+                    <span class="text-mono">{confirmWords().file}</span>
+                    {confirmWords().tail}
                   </p>
                   <ul class="mqs-confirm-list">
-                    <For each={changeLines(changes()!, s())}>{(l) => <li>{l}</li>}</For>
+                    <For each={confirmWords().lines}>{(l) => <li>{l}</li>}</For>
                   </ul>
-                  <p class="text-caption text-muted">
-                    {byRequest() ? `It applies once it's merged into ${target()}.` : "It applies from the next landing and isn't checked first."}
-                    {changes()?.deleteBranches !== undefined ? " It applies from the next cleanup." : ""}
-                    {props.running && !byRequest() ? " A branch is being checked now, so it saves when that branch finishes." : ""}
-                    {pushesAfter() && !byRequest() ? " It goes to origin with the next landing." : ""}
-                  </p>
+                  <p class="text-caption text-muted">{confirmWords().applies}</p>
                   <div class="button-row">
                     <button type="button" class="button button-sm button-ghost" disabled={busy()} onClick={() => setConfirming(false)}>
                       Cancel
                     </button>
                     <button type="button" class="button button-sm button-primary" disabled={locked() || !!problem() || !changes()} onClick={() => { const ch = changes(); if (ch && !problem()) void save(ch); }}>
-                      {busy() ? "Saving…" : props.running && !byRequest() ? "Save When It Finishes" : byRequest() ? saveVerb() : `Save to ${target()}`}
+                      {busy() ? "Saving…" : confirmWords().press}
                     </button>
                   </div>
                 </div>

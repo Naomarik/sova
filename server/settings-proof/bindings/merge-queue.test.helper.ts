@@ -463,9 +463,19 @@ export const MERGE_QUEUE_ACTIONS = {
         error: /^\{"error":\{"code":"dirty"/,
       },
     ],
-    confirm: { pending: "its question (what will be saved, where, and when it applies) is built in the component: move it into src/lib to prove it" },
+    confirm: {
+      seam: "src/lib/merge-queue-settings.ts saveConfirmWords (the confirm group's question for the change staged, from the settings the screen read) → Cancel, or Save to <target>",
+      step: async (answer, env) => {
+        const [{ saveConfirmWords, pushes }] = await Promise.all([import("../../../src/lib/merge-queue-settings")]);
+        const s = (await (await env.request(mq("/settings"))).json()) as import("../../../shared/merge-queue-settings").MergeQueueSettings;
+        // The screen shows the question it built, above Cancel and its press.
+        const built = saveConfirmWords(SAVED_CHANGE, s, { running: false, pushesAfter: pushes(s, true) }).question;
+        if (!answer) return { asked: built, sent: false, built };
+        return { asked: built, sent: (await pressSave(env)).ok, built };
+      },
+    },
     parts: {
-      commit: { by: "press", get route() { return `POST ${mq("/settings")}` as Route; }, note: "Save to <target> in the confirm group sends the save" },
+      commit: { by: "confirm", note: "Save to <target>, the confirm group's own press, sends the save: the accepted confirmation" },
       "when-it-finishes": { pending: "a save while a branch is being checked waits behind it: needs a run held open" },
       "open-pr": { pending: "a hosted project's save opens a pull request: needs a host stand-in" },
       "open-mr": { pending: "a hosted project's save opens a merge request: needs a host stand-in" },

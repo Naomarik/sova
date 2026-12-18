@@ -102,6 +102,8 @@ type Gateway = { publicUrl: string; front: "vhost" | "caddy" | "funnel" | "cloud
 type Account = { publicUrl: string; previewUrl?: string };
 /** A routed host's StableID, accepted by G1 (all) and G2 (named), refused by G0. */
 const NODE = "proof-node-1";
+/** Peer b's node (server/settings-proof/bindings/mesh-peer.test.helper.ts B). */
+const B_NODE = "nB";
 const G0: Gateway = { publicUrl: "https://links-zero.example.com", front: "funnel", sharePort: 5810, acceptFrom: ["proof-node-2"] };
 const G1: Gateway = { publicUrl: "https://links-one.example.com", front: "vhost", sharePort: 5811, acceptFrom: "all", previewUrl: "https://*.prev-one.example.com" };
 const G2: Gateway = { publicUrl: "https://links-two.example.com", front: "caddy", sharePort: 5812, acceptFrom: [NODE] };
@@ -130,6 +132,20 @@ async function asGateway(): Promise<{ publicUrl: string | null; previewUrl: stri
 }
 const REGISTRY = "server/share/registry.ts gatewaySetting, gatewayPublicUrl, gatewayPreviewUrl and acceptsNode (what this host answers as a gateway: its hello, its edge, a routed host's push)";
 const notGateway = { publicUrl: null, previewUrl: null, takes: false };
+/**
+ * What this host's gateway routes answer peer b (listed in the mesh, its node not among G2's accepted ones), through the
+ * peer listener's gate: its info (GET /api/peer/share-gateway/info, as a routed host asks before pushing) and its
+ * push of a snapshot that isn't one (PUT /api/peer/share-gateway/links, so nothing is kept): who it says it is, and what
+ * the push is refused as.
+ */
+async function gatewayRoutesAnswer(env: ProofEnv): Promise<{ info: unknown; push: unknown }> {
+  const { bAsks } = await import("./mesh-peer.test.helper");
+  const info = await bAsks(env, "GET", "/api/peer/share-gateway/info");
+  const push = await bAsks(env, "PUT", "/api/peer/share-gateway/links", { not: "a snapshot" });
+  const pick = (b: unknown) => (b && typeof b === "object" ? { ...(b as Record<string, unknown>) } : b);
+  return { info: { status: info.status, ...(pick(info.body) as object) }, push: { status: push.status, error: (push.body as { error?: string })?.error ?? null } };
+}
+const GATEWAY_ROUTES = "server/share/gateway-routes.ts mountShareGateway's info and links routes over gatewaySetting (b, a peer listed here, asking through the peer listener's gate as a routed host asks): whether this host answers as a gateway, at which address, and whether it takes b's push";
 /** A project's preview address: a wildcard address, Free's tunnel per app, or none. */
 async function preview(): Promise<{ url: string | null; mode: string | null }> {
   const p = (await import("../../share/preview-address")).previewAddress();
@@ -249,6 +265,8 @@ const ROUTE: SettingBinding<string> = {
 const GATEWAY: SettingBinding<Gateway | null> = {
   prepare: async (env) => {
     await wired(false);
+    // The mesh on with peer b listed: the gateway's routes answer only a peer.
+    await (await import("./mesh-peer.test.helper")).meshWorld(env);
     await saved(await putLinks(env, { route: "self", gateway: G0 }), "this host as the gateway");
   },
   missing: { noFile: 'route "self" needs its gateway: without it public-links.json can\'t be read, and links are off' },
@@ -266,7 +284,18 @@ const GATEWAY: SettingBinding<Gateway | null> = {
     mesh: [
       { seam: REGISTRY, observe: asGateway, expect: (v) => (v ? { publicUrl: v.publicUrl, previewUrl: v.previewUrl ?? null, takes: v.acceptFrom === "all" || v.acceptFrom.includes(NODE) } : notGateway), opened: atEachMint },
       { pending: "the gateway's router serving visitors a routed host's links (server/share/router.ts over gatewaySetting): needs a routed host's registry rows and a visitor's request at the share listener", by: "server/share/router.ts" },
-      { pending: "the gateway's routes taking a routed host's snapshot only while this host is a gateway (server/share/gateway-routes.ts over gatewaySetting): next", by: "server/share/gateway-routes.ts" },
+      {
+        seam: GATEWAY_ROUTES,
+        observe: gatewayRoutesAnswer,
+        // b isn't among G2's accepted nodes; G1 accepts every host. A push that isn't a snapshot is refused as one.
+        expect: (v) =>
+          !v
+            ? { info: { status: 404, error: "not-gateway" }, push: { status: 404, error: "not-gateway" } }
+            : v.acceptFrom === "all" || v.acceptFrom.includes(B_NODE)
+              ? { info: { status: 200, publicUrl: v.publicUrl, accepting: true, seq: null }, push: { status: 400, error: "bad-snapshot" } }
+              : { info: { status: 200, publicUrl: v.publicUrl, accepting: false, seq: null }, push: { status: 403, error: "not-accepted" } },
+        opened: atEachMint,
+      },
     ],
     "project-sessions": { seam: PREVIEW, observe: preview, expect: (v) => (v ? { url: v.previewUrl ?? null, mode: null } : { url: null, mode: "tunnel" }), opened: atEachMint },
     "new-chats": {

@@ -150,7 +150,6 @@
     "public-links.ingress-port × mesh × server/share/registry-push.ts",
     "public-links.route × public-links × server/tour-routes.ts",
     "public-links.gateway × mesh × server/share/router.ts",
-    "public-links.gateway × mesh × server/share/gateway-routes.ts",
     "mesh.front-door × page × src/lib/mesh-details.ts",
     "mesh.host-name × page × opened",
     "mesh.host-name × mesh × server/sync/docs.ts"

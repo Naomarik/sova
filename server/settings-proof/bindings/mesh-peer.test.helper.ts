@@ -110,6 +110,19 @@ export async function newerPeerRefused(env: ProofEnv, method: string, path: stri
 /** b's call to this host as a peer's own client sends it, for a place that answers b (a JSON answer, or a throw). */
 export const fromBPeer = <T>(env: ProofEnv, method: string, path: string, body?: unknown): Promise<T> => fromB<T>(env, method, path, body);
 
+/** b's call to this host through the peer listener's gate, its answer whatever its status (a refusal is an answer here). */
+export async function bAsks(env: ProofEnv, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
+  const gate = await (built ??= build(env));
+  const res = await gate.call(method, path, body === undefined ? undefined : JSON.stringify(body), headers);
+  let parsed: unknown = res.body;
+  try {
+    parsed = JSON.parse(res.body);
+  } catch {
+    // Not JSON: the text as it came.
+  }
+  return { status: res.status, body: parsed };
+}
+
 let linked = 0;
 /**
  * The name the Links list gives this host's member of a link (GET /api/mesh/links, as the page lists links): b hands

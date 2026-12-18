@@ -54,7 +54,7 @@ function openChat(env: ProofEnv): string {
   return path;
 }
 /** Type a message in that chat now, then let the labeller run one pass: was it asked to label it? */
-async function typedAndLabelled(path: string, env: ProofEnv): Promise<boolean> {
+async function typedAndLabelled(path: string, env: ProofEnv, terminal = false): Promise<boolean> {
   const sent = Date.now() + 1000;
   const id = `m${sent}`;
   appendFileSync(path, `${JSON.stringify({ type: "message", id, parentId: null, timestamp: new Date(sent).toISOString(), message: { role: "user", timestamp: sent, content: [{ type: "text", text: "make the header smaller" }] } })}\n`);
@@ -62,8 +62,9 @@ async function typedAndLabelled(path: string, env: ProofEnv): Promise<boolean> {
   const { messageLabellerDeps } = await import("../../message-labeller-wiring");
   const { createFakeProvider } = await import("../../decide-fake");
   const model = createFakeProvider({ id: "jev", reply: { label: { probabilities: { specifying: 0, directing: 0, reworking: 0, asking: 1, unsorted: 0 } } } });
-  const row = { id: path, path, cwd: join(env.agentDir, "proof-cwd"), lastActiveAt: new Date(sent).toISOString(), origin: "web", live: null, archived: false } as unknown as SessionSummary;
-  const labeller = new MessageLabeller({ ...messageLabellerDeps(), provider: () => model, list: async () => [row], row: async () => row, held: () => true, now: () => sent + 1000 });
+  const row = { id: path, path, cwd: join(env.agentDir, "proof-cwd"), lastActiveAt: new Date(sent).toISOString(), origin: terminal ? "external" : "web", live: null, archived: false } as unknown as SessionSummary;
+  // A terminal session: started outside Sova and not held here.
+  const labeller = new MessageLabeller({ ...messageLabellerDeps(), provider: () => model, list: async () => [row], row: async () => row, held: () => !terminal, now: () => sent + 1000 });
   await labeller.tick();
   return model.calls.some((c) => c.purpose === "message-label");
 }
@@ -182,7 +183,7 @@ const ranAs = (v: WorkerChoice | null): Ran | null => (v ? { backend: v.backend,
 
 let turns = 0;
 /** A chat whose turn just ended with a question to the person: its session file and the row the list gives it. */
-function aFinishedTurn(env: ProofEnv): SessionSummary {
+function aFinishedTurn(env: ProofEnv, origin: "web" | "external" = "web"): SessionSummary {
   const dir = join(env.agentDir, "sessions", "--proof-attention--");
   mkdirSync(dir, { recursive: true });
   const id = `proof-attention-${++turns}`;
@@ -196,13 +197,13 @@ function aFinishedTurn(env: ProofEnv): SessionSummary {
     { type: "message", id: "a1", parentId: "u1", timestamp: at, message: { role: "assistant", timestamp: ms, stopReason: "stop", content: [{ type: "text", text: "Done. Shall I push it?" }] } },
   ];
   writeFileSync(path, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
-  return { id, path, cwd, title: "Header", lastActiveAt: at, origin: "web", live: null, archived: false } as unknown as SessionSummary;
+  return { id, path, cwd, title: "Header", lastActiveAt: at, origin, live: null, archived: false } as unknown as SessionSummary;
 }
 /**
  * The attention signals as the server builds them (server/attention-signals-wiring.ts), the decision chain, the list and
  * the live records replaced: one long-lived instance, as the server's.
  */
-async function attentionPass(env: ProofEnv) {
+async function attentionPass(env: ProofEnv, terminal = false) {
   const { AttentionSignals } = await import("../../attention-signals");
   const { attentionSignalsDeps } = await import("../../attention-signals-wiring");
   const { createFakeProvider } = await import("../../decide-fake");
@@ -216,15 +217,15 @@ async function attentionPass(env: ProofEnv) {
     row: async (path) => at(path),
     summary: async (path) => at(path) ?? null,
     lastReply: (path) => (at(path) ? { at: Date.parse(at(path)!.lastActiveAt), stopReason: "stop" } : undefined),
-    held: () => true,
+    held: () => !terminal,
     liveRecords: () => [],
     changed: () => {},
   });
-  return { signals, model, rows };
+  return { signals, model, rows, terminal };
 }
 /** A new turn ends in a chat, and the pass looks: was the decision model asked whether it needs the person? */
 async function askedAboutTurn(h: Awaited<ReturnType<typeof attentionPass>>, env: ProofEnv): Promise<boolean> {
-  const row = aFinishedTurn(env);
+  const row = aFinishedTurn(env, h.terminal ? "external" : "web");
   h.rows.push(row);
   const before = h.model.calls.length;
   await h.signals.tick();
@@ -307,18 +308,23 @@ async function rowMarked(path: string): Promise<boolean> {
   if (!row) throw new Error(`the chat isn't listed: ${path}`);
   return !!row.signals?.kinds.includes("asks-you");
 }
+/** A message typed and labelled in that chat; does its Time Spent tab show Your Messages? */
+async function yourMessagesShown(path: string, env: ProofEnv): Promise<boolean> {
+  await typedAndLabelled(path, env);
+  return (await (await import("../../time-spent-routes")).readTimeSpent(path)).messages !== undefined;
+}
 let merges = 0;
 /** The merge follow-ups as the server builds them (server/attention-signals-wiring.ts mergeFollowUpDeps): one, long-lived. */
 const followUps = async () => new (await import("../../merge-followup")).MergeFollowUps((await import("../../attention-signals-wiring")).mergeFollowUpDeps());
 /** A merge lands and the chat replied after it: was Jev sent the follow-up check? */
-async function followUpAsked(f: Awaited<ReturnType<typeof followUps>>, env: ProofEnv): Promise<boolean> {
+async function followUpAsked(f: Awaited<ReturnType<typeof followUps>>, env: ProofEnv, terminal = false): Promise<boolean> {
   const { sentToJev } = await import("../jev-stand-in.test.helper");
   const n = ++merges;
   const input = {
     sessionId: `proof-merge-${n}`,
     cardId: `card-${n}`,
     cwd: join(env.agentDir, "proof-cwd"),
-    terminal: false,
+    terminal,
     card: { branch: "feat/x", target: "master", commits: 1, added: 3, removed: 1 },
     reply: { id: `r${n}`, at: Date.now(), text: "Merged. Next I should update the docs for the new flag." },
     routine: { restart_pending: false, push_pending: false, cleanup: 0 },
@@ -355,7 +361,62 @@ async function reconcileAsked(w: { orgId: string; projectId: string }): Promise<
   }
 }
 
+/** Every check that sends a session's text on, for the gating settings (the attention checks and the labels). */
+const gatedOn = async (env: ProofEnv) => {
+  await keyed();
+  const res = await saveForm(env, (s) => ((s.features.attention = true), (s.features.messageLabels = true), (s.features.reconcile = true)));
+  if (!res.ok) throw new Error(`the features weren't switched on: ${await res.text()}`);
+};
+type Pass = Awaited<ReturnType<typeof attentionPass>>;
+type FollowUps = Awaited<ReturnType<typeof followUps>>;
+
 export const DECISIONS_BINDINGS = {
+  "decisions.never-send-tui": {
+    prepare: gatedOn,
+    save: (v, env) => saveForm(env, (s) => (s.neverSendTui = v)),
+    // Each place looks at a terminal session (started outside Sova, not held here): sent on unless the switch is on.
+    places: {
+      decisions: {
+        seam: "server/attention-signals.ts AttentionSignals tick (its wiring: server/attention-signals-wiring.ts attentionSignalsDeps)",
+        observe: async (env) => askedAboutTurn(await attentionPass(env, true), env),
+        expect: (v: boolean) => !v,
+        opened: { take: (env) => attentionPass(env, true), observe: (h, env) => askedAboutTurn(h as Pass, env) },
+      },
+      "open-chats": [
+        {
+          seam: "GET /api/sessions/align-triage → server/align-triage.ts alignTriage",
+          observe: async (env) => routeAsked(env, "align-triage", await aChatWithOpenCard(env)),
+          expect: (v: boolean) => !v,
+          opened: { take: aChatWithOpenCard, observe: (h, env) => routeAsked(env, "align-triage", h as string) },
+        },
+        {
+          seam: "server/message-labeller.ts MessageLabeller.tick over server/message-labeller-wiring.ts",
+          observe: (env) => typedAndLabelled(openChat(env), env, true),
+          expect: (v: boolean) => !v,
+          opened: { take: async (env) => openChat(env), observe: (h, env) => typedAndLabelled(h as string, env, true) },
+        },
+      ],
+      workers: {
+        seam: "GET /api/sessions/worker-checks → server/worker-checks.ts workerChecks",
+        observe: async (env) => routeAsked(env, "worker-checks", aChatWithWorkerReport(env)),
+        expect: (v: boolean) => !v,
+        opened: { take: async (env) => aChatWithWorkerReport(env), observe: (h, env) => routeAsked(env, "worker-checks", h as string) },
+      },
+      "merge-queue": {
+        seam: "server/merge-followup.ts MergeFollowUps check (its wiring: server/attention-signals-wiring.ts mergeFollowUpDeps)",
+        observe: async (env) => followUpAsked(await followUps(), env, true),
+        expect: (v: boolean) => !v,
+        opened: { take: followUps, observe: (h, env) => followUpAsked(h as FollowUps, env, true) },
+      },
+      usage: {
+        // Labelled while it was a web chat's message; the Time Spent tab of the terminal session shows Your Messages only while the switch is off.
+        seam: "server/time-spent-routes.ts readTimeSpent",
+        observe: async (env) => yourMessagesShown(openChat(env), env),
+        expect: (v: boolean) => !v,
+        opened: { take: async (env) => openChat(env), observe: (h, env) => yourMessagesShown(h as string, env) },
+      },
+    },
+  },
   "decisions.attention": {
     // The chain can answer (a Jev key stored; Jev itself is the file's stand-in).
     prepare: keyed,

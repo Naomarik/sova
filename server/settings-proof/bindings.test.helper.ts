@@ -26,7 +26,6 @@ export const SERVER_BINDINGS: Table = {
   "decisions.remove-key": pending("a button: effect, refusal and confirmation"),
   "decisions.save-key": pending("a button: effect (stored, the chain asks Jev) and refusal (a key Jev rejects isn't stored)"),
   "decisions.test": pending("a button: effect, refusal and confirmation"),
-  "decisions.never-send-tui": pending("maySend through the attention pass: next"),
   "decisions.exclusions": pending("maySend through the attention pass: next"),
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),

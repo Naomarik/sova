@@ -5,7 +5,6 @@
     "decisions.remove-key",
     "decisions.save-key",
     "decisions.test",
-    "decisions.never-send-tui",
     "decisions.exclusions",
     "overseer.explorer × workers × opened",
     "memory.summarizer",

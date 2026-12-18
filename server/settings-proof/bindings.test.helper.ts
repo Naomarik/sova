@@ -30,6 +30,7 @@ import { OUTREACH_BINDINGS } from "./bindings/outreach.test.helper";
 import { MCP_BINDINGS } from "./bindings/mcp-servers.test.helper";
 import { OUTREACH_ACTIONS } from "./bindings/outreach.test.helper";
 import { MERGE_QUEUE_ACTIONS, MERGE_QUEUE_BINDINGS } from "./bindings/merge-queue.test.helper";
+import { NOTIFICATIONS_ACTIONS, NOTIFICATIONS_BINDINGS } from "./bindings/notifications.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -61,25 +62,12 @@ export const SERVER_BINDINGS: Table = {
   ...MCP_BINDINGS,
   ...OUTREACH_ACTIONS,
   ...MERGE_QUEUE_ACTIONS,
+  ...NOTIFICATIONS_BINDINGS,
+  ...NOTIFICATIONS_ACTIONS,
   "experimental.antigravity": pending("Experimental: next"),
   "experimental.team-briefing": pending("Experimental: next"),
   "experimental.briefing-mode": pending("Experimental: next"),
   "experimental.plan-to-workers": pending("Experimental: next"),
-  "notifications.enabled": pending("Notifications: next"),
-  "notifications.contact": pending("Notifications: next"),
-  "notifications.needs-input": pending("Notifications: next"),
-  "notifications.open-questions": pending("Notifications: next"),
-  "notifications.error": pending("Notifications: next"),
-  "notifications.baton": pending("Notifications: next"),
-  "notifications.worker-error": pending("Notifications: next"),
-  "notifications.playbook-review": pending("Notifications: next"),
-  "notifications.whatsapp-down": pending("Notifications: next"),
-  "notifications.owner-outage": pending("Notifications: next"),
-  "notifications.quiet-hours": pending("Notifications: next"),
-  "notifications.enable-device": pending("a button: its effect and refusal"),
-  "notifications.disable-device": pending("a button: its effect and refusal"),
-  "notifications.remove-device": pending("a button: its effect and refusal"),
-  "notifications.send-test": pending("a button: its effect and refusal"),
   "models.providers-off": pending("Models: next"),
   "models.models-off": pending("Models: next"),
   "models.subagent-providers-off": pending("Models: next"),

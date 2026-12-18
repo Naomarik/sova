@@ -48,6 +48,7 @@
     "mesh.sync-themes × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
     "mesh.sync-extensions × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
     "mesh.sync-logins × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
-    "mesh.front-door × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call"
+    "mesh.front-door × open-chats: a Create chat's every sova_settings get is a new call, answered from the mesh's settings read at that call",
+    "mesh.subscriptions × mesh: every give-back is b's own call, answered by this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each one"
   ]
 }

@@ -9,7 +9,7 @@ import type { MeshInfoView } from "../../../shared/mesh-access";
 import type { OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
-import { B, docExchange, extensionExchange, loginExchange, meshWorld } from "./mesh-peer.test.helper";
+import { B, docExchange, extensionExchange, loginExchange, meshWorld, poolReturn } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -25,6 +25,8 @@ const saveSync = (category: string) => (v: boolean, env: ProofEnv) => env.reques
 /** Every exchange is b's, new each time, answered by this host's one sync runtime, made when the mesh started. */
 const ASKED_AFRESH = "a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through";
 const both = (v: boolean) => ({ sent: v, taken: v });
+/** The Claude pool's one agent, made at the mesh's start before any save, asks whether this host may hold a login at each step. */
+const POOL_ASKS_AFRESH = "every give-back is b's own call, answered by this host's one pool agent, made at the mesh's start before any save, which asks whether this host may hold a login at each one";
 /** Settings → Accounts' ChatGPT row, as the page asks for it: whether a sign-out here reaches the computers sharing
     sign-ins, and whether this host keeps its sign-in to itself (API keys only). */
 async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keysOnly: boolean; toldShared: boolean; toldKeptHere: boolean }> {
@@ -214,7 +216,12 @@ export const MESH_BINDINGS = {
           expect: (v: string) => ({ keys: both(true), subscriptions: both(v !== "api-keys") }),
           opened: { none: ASKED_AFRESH },
         },
-        { pending: "a keys-only host never borrows or keeps a pooled Claude login (server/claude-pool/index.ts): next", by: "server/claude-pool/index.ts" },
+        {
+          seam: "server/claude-pool/index.ts mountClaudePool's canHold (its PoolAgent's receiveReturn at POST /api/peer/claude-pool/return, reached through the peer listener's gate): a Claude login given back to this host as the pool's keeper, kept or refused as a device that holds no subscription login",
+          observe: poolReturn,
+          expect: (v: string) => (v === "api-keys" ? "refused" : "taken"),
+          opened: { none: POOL_ASKS_AFRESH },
+        },
       ],
       accounts: {
         seam: "server/openai-login.ts OpenAiLoginService.info over defaultApiKeysOnly (GET /api/settings/accounts/openai, Settings → Accounts' ChatGPT row, its words as src/lib/openai-login.ts builds them): a keys-only host's sign-in kept to itself",

@@ -191,3 +191,22 @@ export async function extensionExchange(env: ProofEnv): Promise<{ sent: boolean;
   const others = ((await res.json()) as { others: { id: string; from: string }[] }).others;
   return { sent: list.entries.some((e) => e.id === OURS.extension.id), taken: others.some((o) => o.id === id) };
 }
+
+let returned = 0;
+/**
+ * b gives a Claude login back to this host as the pool's keeper, as a holder's give-back sends it (POST
+ * /api/peer/claude-pool/return through the peer listener's gate), this host made the keeper first as Settings →
+ * Accounts makes it (PUT /api/claude/pool/keeper). Each time a login new to the pool, so nothing from before decides it:
+ * whether this host took it, or refused it as a device that holds no subscription login.
+ */
+export async function poolReturn(env: ProofEnv): Promise<"taken" | "refused"> {
+  const self = (await import("../../mesh/index")).meshSelf().id;
+  const keeper = await env.request("/api/claude/pool/keeper", json("PUT", { device: self }));
+  if (!keeper.ok) throw new Error(`making this host the keeper answered ${keeper.status}: ${await keeper.text()}`);
+  const id = `l-${(0xb0000000 + ++returned).toString(16)}`;
+  const files = { credentials: JSON.stringify({ claudeAiOauth: { accessToken: `b-access-${returned}` } }), claudeJson: { oauthAccount: { emailAddress: `b${returned}@proof.example` } } };
+  const r = await fromB<{ ok?: true; refused?: string }>(env, "POST", "/api/peer/claude-pool/return", { id, seq: 1, files, standing: null, identity: null, addedAt: Date.now() });
+  if (r.ok) return "taken";
+  if (r.refused === "this device holds no subscription login") return "refused";
+  throw new Error(`the give-back was refused otherwise: ${r.refused}`);
+}

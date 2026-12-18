@@ -142,7 +142,6 @@
     "public-links.download × public-links × server/share/tunnel/download.ts",
     "public-links.resync × mesh × server/mesh/build-id.ts",
     "public-links.verify#cancel",
-    "mesh.subscriptions × mesh × server/claude-pool/index.ts",
     "mesh.sync-logins × accounts × opened",
     "mesh.subscriptions × accounts × opened",
     "mesh.front-door × page × opened"

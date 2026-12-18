@@ -27,6 +27,8 @@ const asked: string[] = [];
 const prompts: string[] = [];
 /** The reasoning each was asked with ("off" when none). */
 const efforts: string[] = [];
+/** How often each branch-summary prompt has been asked. */
+const bulletAsks = new Map<string, number>();
 let recording = false;
 async function recordCompletions(): Promise<void> {
   if (recording) return;
@@ -37,8 +39,15 @@ async function recordCompletions(): Promise<void> {
     asked.push(`${model.provider}/${model.id}`);
     prompts.push(JSON.stringify(ctx));
     efforts.push((opts as { reasoning?: string } | undefined)?.reasoning ?? "off");
-    // A title for a title's request, a summary for a version's.
-    const answer = JSON.stringify(ctx).includes("business owner") ? { summary: "The header is smaller." } : { title: "Proof Titled Session" };
+    // A title for a title's request, a summary for a version's; a branch's bullets only from the second model a
+    // branch summary asks (the first answers nothing usable, so its chain goes on to the next).
+    const text = JSON.stringify(ctx);
+    const branch = text.includes("what a code branch does");
+    const answer = branch
+      ? (bulletAsks.set(text, (bulletAsks.get(text) ?? 0) + 1).get(text)! > 1 ? { bullets: ["Makes the header smaller."] } : {})
+      : text.includes("business owner")
+        ? { summary: "The header is smaller." }
+        : { title: "Proof Titled Session" };
     return { content: [{ type: "text", text: JSON.stringify(answer) }], stopReason: "stop", usage: { input: 1, output: 1 } };
   };
   // Each run the app's title sweep starts, kept so the proof can wait for the sweep itself to end.
@@ -255,6 +264,24 @@ function claudeCodeOff(env: ProofEnv): void {
 }
 type Line = { primary: { backend: string; model: string }; fallback: { backend: string; model: string } | null };
 
+/** The merge queue's branch-summary writer, as the app installs it (server/merge-queue/branch-summaries.ts summaryLineWriter). */
+async function theBranchWriter(): Promise<(prompt: string, project: string) => Promise<unknown>> {
+  await recordCompletions();
+  const w = (await import("../../merge-queue/branch-summaries")).branchBulletWriter();
+  if (!w) throw new Error("the app installed no branch-summary writer");
+  return w;
+}
+let branches = 0;
+/** One branch summary written through that writer: the models it asked, in order (a model this world can't run is skipped unasked). */
+async function branchSummaryAsks(writer: (prompt: string, project: string) => Promise<unknown>): Promise<string[]> {
+  const marker = `proof-branch-${++branches}`;
+  const since = prompts.length;
+  await writer(`Branch ${marker}: makes the header smaller.`, "proof-project");
+  return prompts.flatMap((p, i) => (i >= since && p.includes(marker) ? [asked[i]!] : []));
+}
+/** The chain's models this world can run, in order: the proof's own pi models (an unkeyed provider and Claude Code are skipped). */
+const runnableChain = (v: Line): string[] => [v.primary, ...(v.fallback ? [v.fallback] : [])].filter((m) => m.backend === "pi" && m.model.startsWith("proof-pi/")).map((m) => m.model);
+
 /** Sessions quiet this many minutes, from under a minute to longer than the longest quiet time allowed. */
 const QUIET_AGES = [0.5, 3, 10, 60, 2000];
 /** One of each of those, made now: their mark. */
@@ -353,7 +380,13 @@ export const SUMMARIES_BINDINGS = {
         // A session started before the save keeps the chain it started with.
         opened: { take: anOutlineSession, observe: (h) => outlineAsks(h as OutlineSession) },
       },
-      "merge-queue": { pending: "its next branch summary: the summary-line writer the app hands branch-summaries.ts, next", by: "server/merge-queue/branch-summaries.ts" },
+      "merge-queue": {
+        seam: "server/merge-queue/branch-summaries.ts summaryLineWriter (the app's branch-summary writer) → summaryLineChain → the models asked",
+        observe: async () => branchSummaryAsks(await theBranchWriter()),
+        expect: runnableChain,
+        // The writer the app installed at its start reads the chain at each summary.
+        opened: { take: theBranchWriter, observe: (h) => branchSummaryAsks(h as (prompt: string, project: string) => Promise<unknown>) },
+      },
     },
   },
 } satisfies Record<string, SettingBinding>;

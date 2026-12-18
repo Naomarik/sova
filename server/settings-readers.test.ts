@@ -23,6 +23,7 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
     { module: "baton-files", names: ["filesFor"] },
     { module: "project-assistant", names: ["assistantPhotoLimits"] },
   ],
+  overseer: [{ module: "overseer-store", names: ["readOverseerSettings", "pairNotesSetting", "parseSettings", "patchOverseerSettings"] }],
   memory: [
     {
       module: "memory/settings",
@@ -47,6 +48,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
   "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },
   "server/memory/routes.ts": { why: "Settings → Memory's own GET and PUT, and a chat's or overseer's memory as its menu shows it" },
+  "server/testing/overseer-memory.ts": { why: "a test server's seam that turns the Overseer's memory off, writing the file as its switch does" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

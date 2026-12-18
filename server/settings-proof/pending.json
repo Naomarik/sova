@@ -17,6 +17,25 @@
     "memory.fallback",
     "memory.size-uniichat",
     "memory.size-zoomable",
-    "memory.new-chats-type"
+    "memory.new-chats-type",
+    "overseer.proactivity",
+    "overseer.model",
+    "overseer.thinking",
+    "overseer.running-at-once",
+    "overseer.sessions-created",
+    "overseer.prompts-sent",
+    "overseer.sessions-archived",
+    "overseer.ideas-explored",
+    "overseer.links-made",
+    "overseer.organization-changes",
+    "overseer.gatherings-started",
+    "overseer.extension-commands",
+    "overseer.pair-notes",
+    "overseer.quick-actions",
+    "overseer.notes",
+    "overseer.explorer",
+    "overseer.extra-instructions",
+    "overseer.auto-resume",
+    "overseer.memory"
   ]
 }

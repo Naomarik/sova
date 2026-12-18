@@ -8,6 +8,7 @@ import { SCREENS, type Decl, type Screen } from "./declare";
 import { DECISIONS } from "./decisions";
 import { MEMORY } from "./memory";
 import { ORGANIZATIONS } from "./organizations";
+import { OVERSEER } from "./overseer";
 
 export * from "./declare";
 export { PLACES, STORES, STORE_IDS, storeOf, whereKept, type Place, type Store, type StoreId, type SyncCategory } from "./stores";
@@ -16,6 +17,7 @@ export { inForce, storedValue, valueAt, hasKey, byKind, type InForce, type InFor
 
 /** Each screen's declarations, keyed by screen; a screen not yet declared is absent (shared/settings/undeclared.json counts them). */
 const BY_SCREEN = {
+  overseer: OVERSEER,
   decisions: DECISIONS,
   memory: MEMORY,
   organizations: ORGANIZATIONS,

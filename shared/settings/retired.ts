@@ -64,6 +64,13 @@ export const RETIRED: readonly Retired[] = [
     since: "3ea84c533",
     kept: true,
   },
+  {
+    store: "overseer",
+    key: "extCommands",
+    why: "The Overseer's list of switched-on extension commands: every command an extension marks is the Overseer's now, so a saved list is ignored.",
+    since: "110113748",
+    kept: false,
+  },
 ];
 
 export const isRetired = (store: StoreId, key: string): boolean => RETIRED.some((r) => r.store === store && r.key === key);

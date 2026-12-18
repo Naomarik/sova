@@ -16,7 +16,7 @@ import { type Redactor, serverRedactor } from "./overseer-redact";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
 import { check, problemOf } from "../shared/form-rules";
-import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_RULE, NOTES_MAX, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
+import { CAP_KEYS, CAP_RULES, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer, EXTRA_PROMPT_RULE, NOTES_MAX, PAIR_NOTES_RULE, QA_RULES, qaLabel, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../shared/overseer-limits";
 
 /**
  * The Overseer's Sova-owned files under the state root. Same store rules as web-sessions.ts:
@@ -36,7 +36,7 @@ export const overseerTurnFile = () => join(stateRoot(), "overseer-turn.json");
 /** How many previous Overseer files are kept (hidden, openable read-only). Older ones are deleted. */
 export const HISTORY_MAX = 20;
 // The limits a save checks are the form's (shared/overseer-limits.ts), refused in its words.
-export { CAP_MAX, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
+export { CAP_MAX, DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer, EXTRA_PROMPT_MAX, NOTES_MAX, QUICK_ACTIONS_MAX } from "../shared/overseer-limits";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const PROACTIVITY: readonly OverseerProactivity[] = ["off", "badge", "brief"];
@@ -44,28 +44,8 @@ const PROACTIVITY: readonly OverseerProactivity[] = ["off", "badge", "brief"];
 /** Claude Opus 5 by any spelling (its catalog id, a 1M variant, a pi ref), never Opus 5.5 (`claude-opus-5-5`). */
 const isOpus5 = (model: string): boolean => resolveClaude(model)?.id === "claude-opus-5";
 
-/** The exploratory agent sova_idea `explore` launches: the Claude catalog's current Opus through Claude Code. */
-export const defaultExplorer = (): WorkerChoice => ({ backend: "claude-code", model: latestClaude("opus").id, effort: "medium" });
-
 /** The settings file's version. 2: the quick actions moved off the old five (OLD_QUICK_ACTIONS). */
 export const SETTINGS_VERSION = 2;
-
-export const DEFAULT_QUICK_ACTIONS: OverseerQuickAction[] = [
-  {
-    id: "get-moving",
-    label: "Get Things Moving",
-    description: "Every session stuck on a next step, checked now, on one card. Nothing is sent until you apply.",
-    prompt:
-      "Get things moving. Find every session from the last few days that is stuck on a next step: waiting on my go-ahead, ready to land, a failed check, a finished plan not yet built, a merge conflict, or an error that stopped its turn. Check each one now: its last reply, its branch and merge state, its last check (passed or failed, before or after the newest commit), and its open questions with their recommendations. Drop anything that has merged or moved on, and rebuild the card if a session changes while you work. Then give me one card, one row per session, under a section for why it is stuck: what it is, why it's stuck, and the exact message your Go sends. Default each row to your recommendation, and default risky ones (conflicts, publishing, failures unrelated to the work) to Not Yet. A row with a real choice gets its own options. Sessions that only wait on their own questions go in a list under the card with your recommendations, not on the card. Send nothing until I apply.",
-  },
-  {
-    id: "tidy",
-    label: "Tidy Up",
-    description: "Finished and stale sessions sorted onto one card to archive or keep. Nothing is archived until you apply.",
-    prompt:
-      "Tidy up. Look at every session started in Sova that isn't archived, and check each one now: its last reply, its branch and merge state, uncommitted changes, open questions, and whether anything is running in it. Sort them into sections. Done: the work merged, or the research or answer was delivered. Stale: it went nowhere (paused, no work done, idle with nothing built). Worth Keeping: unmerged work, uncommitted changes, open questions, or anything still running. Then give me one card, one row per session, under its section. Each row's note says what it was, what state it's in and why archiving fits, or, under Worth Keeping, what archiving would put at risk. Rows under Done and Stale default to Archive, rows under Worth Keeping to Keep. On a Done row whose work merged, offer Archive & Remove Worktree and default to it. Leave out sessions open in a terminal or working right now, and say how many you left out and why. Archive nothing until I apply.",
-  },
-];
 
 /**
  * The five quick actions Sova shipped before version 2, exactly as they shipped. A version 1 file

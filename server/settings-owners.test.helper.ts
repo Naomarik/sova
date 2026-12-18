@@ -15,6 +15,8 @@ import { reconcileOn } from "../src/lib/decision-form";
 import { RECONCILE_DEFAULT } from "../shared/decisions";
 import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { normalizeMemorySettings } from "./memory/settings";
+import { parseSettings, readNotes, readOverseerSettings } from "./overseer-store";
+import type { OverseerCaps, OverseerSettings } from "../shared/protocol";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -39,6 +41,16 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
     base: { version: 1, jev: { enabled: true }, fallback: null, features: { attention: false, tags: false }, exclusions: [], neverSendTui: false },
   },
   baton: { read: viaFile(readBatonSettings), base: {} },
+  overseer: { read: viaFile(readOverseerSettings), base: { version: 2 } },
+  // A file of one value, read as its owner reads it: its raw text, never JSON.
+  "overseer-notes": {
+    read: (doc) => {
+      const file = join(dir, `${++n}.md`);
+      if (typeof doc === "string") writeFileSync(file, doc);
+      return readNotes(file);
+    },
+    base: {},
+  },
   memory: { read: normalizeMemorySettings, base: { version: 1, summarizer: { primary: { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" }, fallback: null } } },
 };
 
@@ -64,6 +76,17 @@ type Baton = ReturnType<typeof readBatonSettings>;
 type Mem = ReturnType<typeof normalizeMemorySettings>;
 const mem = (pick: (s: Mem) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "memory", pick, ...more });
 const WORKERS = [{ backend: "pi", model: "prov/m", effort: "off" }, { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" }, { backend: "pi", model: "m", effort: "nope" }];
+type Ovr = OverseerSettings;
+const ovr = (pick: (s: Ovr) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "overseer", pick, ...more });
+/** One overseer.json key as its owner's strict parse reads it alone (undefined: refused). */
+const ovrStrict =
+  <K extends keyof Ovr>(key: K) =>
+  (raw: unknown) => {
+    const r = parseSettings({ [key]: raw }, true);
+    return "error" in r ? undefined : r[key];
+  };
+const capOf = (key: keyof OverseerCaps) => ovr((s) => s.caps[key]);
+
 /** A worker choice as Memory reads its primary: one that doesn't parse leaves the default. */
 const workerOf = (raw: unknown) => {
   const r = parseChoice(raw);
@@ -94,6 +117,34 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "memory.size-uniichat": mem((s) => s.sizes?.uniichat),
   "memory.size-zoomable": mem((s) => s.sizes?.zoomable),
   "memory.new-chats-type": mem((s) => s.default?.type ?? "uniichat"),
+  "overseer.proactivity": ovr((s) => s.proactivity),
+  "overseer.model": ovr((s) => s.model, { samples: ["prov/m", " prov/m ", "claude-code-cli/claude-sonnet-4-5", "no-slash"], parse: ovrStrict("model") }),
+  "overseer.thinking": ovr((s) => s.thinking),
+  "overseer.running-at-once": capOf("concurrentSessions"),
+  "overseer.sessions-created": capOf("createPerTurn"),
+  "overseer.prompts-sent": capOf("promptsPerTurn"),
+  "overseer.sessions-archived": capOf("archivesPerTurn"),
+  "overseer.ideas-explored": capOf("explorePerTurn"),
+  "overseer.links-made": capOf("linksPerTurn"),
+  "overseer.organization-changes": capOf("orgWritesPerTurn"),
+  "overseer.gatherings-started": capOf("gatherPerTurn"),
+  "overseer.extension-commands": capOf("extRunsPerTurn"),
+  "overseer.pair-notes": ovr((s) => s.pairNotesEachWay),
+  "overseer.quick-actions": ovr((s) => s.quickActions, {
+    samples: [
+      [{ id: "a", label: "A", description: "", prompt: "p" }],
+      [{ label: " B ", description: "d", prompt: "q" }, { label: "", prompt: "dropped" }, "x"],
+      [{ id: "same", label: "A", prompt: "p" }, { id: "same", label: "B", prompt: "q" }],
+      Array.from({ length: 13 }, (_, i) => ({ label: `L${i}`, prompt: "p" })),
+    ],
+    // The tolerant read keeps every action that parses and drops the rest.
+    parse: (raw) => (Array.isArray(raw) && raw.length <= 12 ? (parseSettings({ quickActions: raw }, false) as Ovr).quickActions : undefined),
+  }),
+  "overseer.notes": { store: "overseer-notes", pick: (s) => s },
+  "overseer.explorer": ovr((s) => s.explorer, { samples: [...WORKERS, { backend: "claude-code", model: "claude-opus-5", effort: "medium" }], parse: ovrStrict("explorer") }),
+  "overseer.extra-instructions": ovr((s) => s.extraSystemPrompt),
+  "overseer.auto-resume": ovr((s) => s.autoResume !== false),
+  "overseer.memory": ovr((s) => s.memory ?? null, { samples: [{ on: false, type: "zoomable" }, { on: true, type: "uniichat", size: 64 }, { on: true, type: "uniichat", size: 9999 }, { on: "yes", type: "uniichat" }] }),
   "organizations.messages-max": baton((s) => s.messagesMax),
   "organizations.photos": baton((s) => s.photos.enabled),
   "organizations.photos-per-message": baton((s) => s.photos.perMessage),

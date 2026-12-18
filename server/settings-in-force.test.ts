@@ -45,7 +45,9 @@ describe("the value in force is what the owner reads", () => {
     if (!o || !store) continue;
     const base = store.base;
     test(d.id, () => {
-      const docs: unknown[] = [undefined, {}, without(base, d.key), ...edges(d, o).map((v) => setAt(base, d.key, v))];
+      // A store of one value (key "") is a raw file: the document is the value itself, written as text.
+      const docs: unknown[] =
+        d.key === "" ? [undefined, ...edges(d, o).filter((v) => typeof v === "string")] : [undefined, {}, without(base, d.key), ...edges(d, o).map((v) => setAt(base, d.key, v))];
       for (const old of d.oldKeys ?? []) for (const v of edges(d, o)) docs.push(setAt(without(base, d.key), old, v), setAt(setAt(base, old, v), d.key, "not-a-value"));
       if ("version" in base) docs.push(setAt(setAt(base, d.key, edges(d, o)[0]), "version", 2));
       const parse = o.parse as ((raw: unknown) => unknown) | undefined;

@@ -220,6 +220,49 @@ export async function loginExchange(env: ProofEnv): Promise<{ keys: { sent: bool
   };
 }
 
+/** A b of its own that gets logins, kept across looks (its folder is the handle), holding none yet. */
+export function loginPeer(): string {
+  const dir = bDir();
+  writeFileSync(join(dir, "auth.json"), "{}");
+  return dir;
+}
+
+/**
+ * b (`dir`, from loginPeer) syncs logins with this host as a peer's CredentialSync does, once this host's own login sync
+ * has caught up with its auth.json for `provider` (its watch reads the file after a pause: the manifest b is answered
+ * lists the login while the file holds it, and only its logout once it doesn't); then, whether b's auth.json holds it.
+ * A login this host holds reaches b; a logout here, synced, takes it from b.
+ */
+export async function bHoldsLogin(env: ProofEnv, dir: string, provider: string): Promise<boolean> {
+  const { CredentialSync } = await import("../../sync/logins");
+  const { PiAuthStore } = await import("../../sync/logins-stores");
+  const { admissible } = await import("../../sync/logins-merge");
+  type Rec = { meta?: Parameters<typeof admissible>[0]; tombstone?: Parameters<typeof admissible>[1] };
+  const key = `pi:${provider}`;
+  const held = (file: string): boolean => provider in (JSON.parse(readOr(file) ?? "{}") as Record<string, unknown>);
+  for (const until = Date.now() + 5_000; ; await new Promise((r) => setTimeout(r, 50))) {
+    const rec = (await fromB<{ entries: Record<string, Rec> }>(env, "GET", "/api/peer/credentials/manifest")).entries[key];
+    const caughtUp = held(join(env.agentDir, "auth.json")) ? !!rec?.meta && admissible(rec.meta, rec.tombstone) : !rec?.meta;
+    if (caughtUp) break;
+    if (Date.now() > until) throw new Error(`this host's login sync never caught up with its auth.json for ${key}: ${JSON.stringify(rec)}`);
+  }
+  const auth = join(dir, "auth.json");
+  const b = new CredentialSync({ hostId: B.id, stores: [new PiAuthStore(auth)], sidecarPath: join(dir, "login-sync.json"), log: () => {} });
+  await b.start();
+  try {
+    const state = await b.syncWith({
+      id: "a",
+      manifest: () => fromB(env, "GET", "/api/peer/credentials/manifest"),
+      entry: (k) => fromB(env, "GET", `/api/peer/credentials/entry?key=${encodeURIComponent(k)}`),
+      push: (body) => fromB(env, "POST", "/api/peer/credentials/push", body),
+    });
+    if (state.state !== "ok") throw new Error(`b's exchange with this host: ${JSON.stringify(state)}`);
+  } finally {
+    b.stop();
+  }
+  return held(auth);
+}
+
 /**
  * The installed extensions' listing with b: what b is told when it asks this host for its list (sent: this host's
  * extension in it), and, once b has sent its own list as a peer's ExtensionSync notifies, whether Settings →

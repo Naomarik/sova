@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
 import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.helper";
-import { bAsks, meshWorld } from "./mesh-peer.test.helper";
+import { bAsks, bHoldsLogin, loginPeer, meshWorld } from "./mesh-peer.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -607,6 +607,15 @@ function signedOutOfOpenAi(env: ProofEnv): void {
   delete held["openai-codex"];
   writeFileSync(auth, JSON.stringify(held));
 }
+/** Signed in to OpenAI here, as pi's openai-codex login leaves it (server/openai-login.integration.test.ts reads the same fields). */
+async function signedInToOpenAi(env: ProofEnv): Promise<void> {
+  signedOutOfOpenAi(env);
+  const { fakeAccessToken, FAKE_ACCOUNT_ID, FAKE_REFRESH } = await import("../../openai-login.integration.fixture");
+  const auth = join(env.agentDir, "auth.json");
+  const held = existsSync(auth) ? (JSON.parse(readFileSync(auth, "utf8")) as Record<string, unknown>) : {};
+  const signIn = { type: "oauth", access: fakeAccessToken(), refresh: FAKE_REFRESH, expires: Date.now() + 864_000_000, accountId: FAKE_ACCOUNT_ID };
+  writeFileSync(auth, JSON.stringify({ ...held, "openai-codex": signIn }));
+}
 /** Does the model menu (GET /api/models) offer the ChatGPT models? */
 const chatGptOffered = async (env: ProofEnv): Promise<boolean> =>
   ((await (await env.request("/api/models")).json()) as { provider: string }[]).some((m) => m.provider === "openai-codex");
@@ -658,20 +667,23 @@ const OPENAI_SIGN_OUT: ActionBinding = {
     "open-chats": { pending: "a chat on a ChatGPT model stopping at its next message (server/openai-login.ts): a chat's turn to OpenAI's Codex endpoint, which the stand-in doesn't answer" },
     models: {
       seam: "DELETE /api/settings/accounts/openai → server/openai-login.ts signOut (pi's openai-codex logout; afterChange) → the model menu: server/models.ts listModels, GET /api/models",
-      arrange: async (env) => {
-        signedOutOfOpenAi(env);
-        const { fakeAccessToken, FAKE_ACCOUNT_ID, FAKE_REFRESH } = await import("../../openai-login.integration.fixture");
-        const auth = join(env.agentDir, "auth.json");
-        const held = existsSync(auth) ? (JSON.parse(readFileSync(auth, "utf8")) as Record<string, unknown>) : {};
-        // As pi's openai-codex login leaves it (server/openai-login.integration.test.ts reads the same fields).
-        const signIn = { type: "oauth", access: fakeAccessToken(), refresh: FAKE_REFRESH, expires: Date.now() + 864_000_000, accountId: FAKE_ACCOUNT_ID };
-        writeFileSync(auth, JSON.stringify({ ...held, "openai-codex": signIn }));
-      },
+      arrange: signedInToOpenAi,
       observe: (_h, env) => chatGptOffered(env),
       before: true,
       after: false,
     },
-    mesh: { pending: "login sync carrying the sign-out as a logout to a device that gets sign-ins (mesh-peer.test.helper.ts loginExchange carries a sign-in, not yet a sign-out)" },
+    mesh: {
+      seam: "DELETE /api/settings/accounts/openai → pi's openai-codex logout rewrites auth.json → server/sync/logins.ts CredentialSync (its watch: a logout, tombstoned) → b's sync with this host through the peer listener's gate: whether b's auth.json holds the ChatGPT sign-in",
+      // b, a device that gets sign-ins, takes this host's ChatGPT sign-in first (signed in here as pi's login leaves it).
+      arrange: async (env) => {
+        await meshWorld(env);
+        await signedInToOpenAi(env);
+        return loginPeer();
+      },
+      observe: (dir, env) => bHoldsLogin(env, dir as string, "openai-codex"),
+      before: true,
+      after: false,
+    },
   },
   refusals: [
     {

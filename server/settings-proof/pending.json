@@ -147,7 +147,6 @@
     "accounts.take-back × mesh",
     "accounts.openai-sign-in × open-chats",
     "accounts.openai-sign-out × open-chats",
-    "accounts.openai-sign-out × mesh",
     "accounts.openai-sign-out × confirm",
     "accounts.remove-login × mesh × server/claude-pool/agent.ts",
     "accounts.return-login × mesh × server/claude-pool/agent.ts",

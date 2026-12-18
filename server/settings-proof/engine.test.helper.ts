@@ -351,11 +351,11 @@ export function coverageOf(decl: Decl, binding: { places: SettingBinding["places
 }
 
 /**
- * Moments that name a new thing (a new chat, session, worker, run, a restart): what existed before the
+ * Moments that name a new thing (a new chat, session, worker, run, process start, a restart): what existed before the
  * save keeps the earlier value. At every other moment a thing that already exists follows the change
  * from its next use (its next turn, message, check, upload).
  */
-const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "next-session", "next-worker", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged"]);
+const KEEPS_EARLIER: ReadonlySet<Moment> = new Set<Moment>(["next-new-chat", "next-session", "next-worker", "next-process", "next-merge-thread", "next-landing", "next-review", "next-cleanup", "after-restart", "next-reload", "once-merged"]);
 const later = (f: Follower): boolean => KEEPS_EARLIER.has(f.when);
 
 /**

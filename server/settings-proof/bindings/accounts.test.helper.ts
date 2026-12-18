@@ -152,9 +152,11 @@ async function transportUsable(): Promise<boolean> {
   return liveAgentDeps({ request: () => Promise.reject(new Error("not asked")) } as never).claudeUsable();
 }
 const OWN_PICK: Pick = { id: OWN, name: "This computer's own login" };
-const CLAUDE_PENDING = {
-  turn: { pending: "a chat's next Claude process starts on the first ready login, in the chat's own pi process: a real `claude` spawn", by: "pi-config/extensions/claude-code/provider/index.ts" },
-  workers: { pending: "a worker's Claude process, in its own pi process: a real `claude` spawn" },
+const CLAUDE_PROCESSES = "server/settings-proof/claude-logins.integration.test.ts";
+const CLAUDE_ELSEWHERE = {
+  // A chat's and a worker's Claude process: real chats and workers on the runner's stand-in `claude`, in the integration tier.
+  turn: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
+  workers: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
   "new-chats": { pending: "the built-in Claude profile follows whether a login is signed in, which only Add Login's sign-in and Remove Login (each a `claude` run) change" },
   search: { pending: "a researched answer's Claude helper is a `claude` print run" },
   summaries: { pending: "a summary made with the Claude Code CLI is a `claude` run" },
@@ -194,7 +196,7 @@ const CLAUDE_LOGINS = {
           },
           opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
         },
-        CLAUDE_PENDING.turn,
+        CLAUDE_ELSEWHERE.turn,
       ],
       "project-sessions": {
         seam: "PATCH /api/claude/accounts/:id → the registry → an organization's Claude login card, GET /api/orgs/:id/claude-login, from server/claude-login-known.ts loginOptions",
@@ -209,13 +211,13 @@ const CLAUDE_LOGINS = {
         expect: (v: Login[]) => v.some((l) => l.id === LOGIN_A && l.enabled),
         opened: { none: "the Transport agent asks at each check" },
       },
-      workers: CLAUDE_PENDING.workers,
-      "new-chats": CLAUDE_PENDING["new-chats"],
-      search: CLAUDE_PENDING.search,
-      summaries: CLAUDE_PENDING.summaries,
-      usage: CLAUDE_PENDING.usage,
-      accounts: CLAUDE_PENDING.accounts,
-      mesh: CLAUDE_PENDING.mesh,
+      workers: CLAUDE_ELSEWHERE.workers,
+      "new-chats": CLAUDE_ELSEWHERE["new-chats"],
+      search: CLAUDE_ELSEWHERE.search,
+      summaries: CLAUDE_ELSEWHERE.summaries,
+      usage: CLAUDE_ELSEWHERE.usage,
+      accounts: CLAUDE_ELSEWHERE.accounts,
+      mesh: CLAUDE_ELSEWHERE.mesh,
     },
   },
 } satisfies Record<string, SettingBinding>;
@@ -260,7 +262,7 @@ const CLAUDE_ORDER = {
           },
           opened: { pending: "a chat page already open is told its chip again only at a hello, a login entry or a pick (server/chat-manager.ts loginMessage)" },
         },
-        CLAUDE_PENDING.turn,
+        CLAUDE_ELSEWHERE.turn,
       ],
       "project-sessions": {
         seam: "PUT /api/claude/accounts/order → the registry → an organization's Claude login card, GET /api/orgs/:id/claude-login, from server/claude-login-known.ts loginOptions",
@@ -269,13 +271,13 @@ const CLAUDE_ORDER = {
         opened: { none: "the card's options are listed anew at each ask" },
       },
       server: { pending: "only Claude Code's own login's Use changes whether a login can run here with the order's logins off, and its sign-in lives in the home's ~/.claude, which a test never writes" },
-      workers: CLAUDE_PENDING.workers,
-      "new-chats": CLAUDE_PENDING["new-chats"],
-      search: CLAUDE_PENDING.search,
-      summaries: CLAUDE_PENDING.summaries,
-      usage: CLAUDE_PENDING.usage,
-      accounts: CLAUDE_PENDING.accounts,
-      mesh: CLAUDE_PENDING.mesh,
+      workers: CLAUDE_ELSEWHERE.workers,
+      "new-chats": CLAUDE_ELSEWHERE["new-chats"],
+      search: CLAUDE_ELSEWHERE.search,
+      summaries: CLAUDE_ELSEWHERE.summaries,
+      usage: CLAUDE_ELSEWHERE.usage,
+      accounts: CLAUDE_ELSEWHERE.accounts,
+      mesh: CLAUDE_ELSEWHERE.mesh,
     },
   },
 } satisfies Record<string, SettingBinding>;

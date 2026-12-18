@@ -16,8 +16,10 @@ import { action, fact, screen, setting, type Followers } from "./declare";
 const CLAUDE: Followers = [
   {
     context: "open-chats",
-    when: "next-turn",
-    note: "the login a chat's next Claude process runs on: the first ready, enabled login in this device's order, and failover to the next",
+    when: "next-process",
+    // A Claude process keeps its login for its life; one starting again keeps it too while it is usable
+    // (pi-config/extensions/claude-code/provider/session-bridge.ts chooseLogin, at each child start only).
+    note: "the login a chat's Claude process takes when it starts: the first ready, enabled login in this device's order, and failover to the next; a running chat keeps its login while it is usable",
     by: ["pi-config/extensions/claude-code/provider/index.ts", "pi-config/extensions/claude-code/provider/session-bridge.ts"],
   },
   {
@@ -28,8 +30,8 @@ const CLAUDE: Followers = [
   },
   {
     context: "workers",
-    when: "next-worker",
-    note: "a worker's Claude process, in its own pi process on the same registry",
+    when: "next-process",
+    note: "a worker's Claude process, in its own pi process on the same registry, takes it when it starts; a running worker keeps its login while it is usable",
     by: ["pi-config/extensions/claude-code/provider/index.ts"],
   },
   { context: "open-chats", when: "at-once", note: "a chat's login chip, the name its notices give a login, and whether its picked login is reserved elsewhere", by: ["server/claude-login-state.ts", "server/claude-login-names.ts"] },

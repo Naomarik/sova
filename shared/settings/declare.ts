@@ -105,6 +105,7 @@ export const MOMENTS = {
   "next-new-chat": "new chats only",
   "next-session": "new sessions only",
   "next-worker": "workers started after",
+  "next-process": "when its Claude process starts",
   "next-request": "from its next request",
   "next-check": "from the next check",
   "next-sweep": "from the next sweep",

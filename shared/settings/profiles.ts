@@ -92,6 +92,8 @@ export const PROFILES = screen("profiles", {
     // An empty library: the built-in helper profiles apply (loadSubagentProfiles).
     default: [],
     ownerParse: true,
+    // A library that can't be read: chats resolve their helpers from the older files instead (resolveSubagents).
+    resolves: { inherited: "a library that can't be read: the older helper files (mode-delegate.json, team-defaults.json, mode-spec.json), as one profile" },
     store: "subagent-profiles",
     key: "profiles",
     save: "staged",

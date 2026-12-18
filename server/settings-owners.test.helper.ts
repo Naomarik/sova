@@ -65,7 +65,7 @@ import { readOutreachState } from "./outreach/settings";
 import { utimesSync } from "node:fs";
 import { SHARE_PORT_DEFAULT } from "../shared/public-links";
 import { loadDefaults } from "./web-defaults";
-import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
+import { legacyProfile, loadSubagentProfiles, readProfilesDefault, resolveSubagents } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { parseStoredThemes } from "../src/lib/theme";
 import { MONO_FONTS, TEXT_FONTS, parseTextSize, parseTypography } from "../src/lib/typography";
 import { readKeyboardSets } from "./keybindings";
@@ -142,7 +142,8 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "session-profiles": { read: (doc) => ({ version: 1, profiles: mineOf(doc) ?? [] }), base: { version: 1, profiles: [] } },
   // The library as every reader reads it: absent or refused is an empty one (a refused one sends chats to the older
   // helper files instead, which no setting here keeps).
-  "subagent-profiles": { read: (doc) => ({ version: 1, profiles: libraryOf(doc) ?? [] }), base: { version: 1, profiles: [] } },
+  // An absent library is empty (the built-ins apply); one that can't be read resolves from the older helper files.
+  "subagent-profiles": { read: (doc) => ({ version: 1, profiles: resolvesFromLegacy(doc) ? legacyHelpers() : (libraryOf(doc) ?? []) }), base: { version: 1, profiles: [] } },
   // The chosen default: none while the file is missing or refused, or an older build's "off".
   "default-profile": { read: (doc) => ({ version: 1, profile: chosenDefault(doc) ?? null }), base: { version: 1, profile: "mine" } },
   // The definition read whole and strictly, as the queue reads the target's: refused is no definition.
@@ -360,6 +361,16 @@ function mineOf(doc: unknown) {
 function libraryOf(doc: unknown) {
   const r = parseSubagentProfiles(doc);
   return r.ok ? r.value.profiles : undefined;
+}
+/** What chats resolve their helpers from while the library can't be read: the older helper files, as one profile. */
+const legacyHelpers = () => [legacyProfile(agentRoot())];
+/** Whether the owner's own resolution falls to the older files for a library holding `doc` (a chat with no pick). */
+function resolvesFromLegacy(doc: unknown): boolean {
+  if (doc === undefined) return false;
+  const agentDir = join(dir, `agent${++n}`);
+  mkdirSync(agentDir, { recursive: true });
+  writeFileSync(join(agentDir, "subagent-profiles.json"), JSON.stringify(doc));
+  return resolveSubagents(agentDir, undefined, loadSubagentProfiles(agentDir), readProfilesDefault(agentDir), null).source === "legacy";
 }
 /** The default chosen in default-profile.json (server/default-profile.ts), or undefined when none is. */
 function chosenDefault(doc: unknown) {
@@ -612,6 +623,8 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       [{ id: "bad", name: "Bad" }],
     ],
     parse: (_raw, doc) => libraryOf(doc),
+    // Only a library that is there and can't be read falls to the older files; an absent one is empty.
+    inherited: (doc) => (doc !== undefined && libraryOf(doc) === undefined ? { value: legacyHelpers(), from: "the older helper files" } : undefined),
   },
   "profiles.default": { store: "default-profile", pick: (s) => s.profile, samples: ["mine", "off"], parse: (_raw, doc) => chosenDefault(doc) },
   "merge-queue.on": { store: "merge-queue-switch", pick: (s) => s.on },

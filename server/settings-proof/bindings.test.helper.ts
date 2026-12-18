@@ -83,7 +83,6 @@ export const SERVER_BINDINGS: Table = {
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.reuse": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.review": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "merge-queue.setup-chat": pending("a button: its effect and refusal"),
   "general.recent-count": pending("General: next"),
   "general.compress-work": pending("General: next"),
   "general.summary-line": pending("General: next"),

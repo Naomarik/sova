@@ -61,7 +61,6 @@
     "merge-queue.save-project#open-mr",
     "merge-queue.save-project#push-branch",
     "merge-queue.save-project#cancel-waiting",
-    "merge-queue.setup-chat",
     "general.recent-count",
     "general.compress-work",
     "general.summary-line",

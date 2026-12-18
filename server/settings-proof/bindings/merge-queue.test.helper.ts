@@ -10,7 +10,7 @@
  * real landing (the test file's last test) shows a run doing what its plan says. Product modules are imported when a
  * place first acts, after the test file set the scratch agent dir. Test code only.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ActionBinding, ProofEnv, Route, SettingBinding } from "../engine.test.helper";
 import type { StoreFiles } from "../store-io.test.helper";
@@ -393,7 +393,35 @@ export const MERGE_QUEUE_BINDINGS = {
   },
 } satisfies Record<string, SettingBinding>;
 
+/** The project's setup chat as Settings shows it (GET /api/projects/<id>/setup), and where it works: its first record's folder. */
+async function setupChat(env: ProofEnv): Promise<{ chat: string | null; inItsOwnWorktree?: boolean }> {
+  const s = (await (await env.request(`/api/projects/${projectId}/setup`)).json()) as { chat: { title: string; path: string } | null };
+  if (!s.chat) return { chat: null };
+  const head = JSON.parse(readFileSync(s.chat.path, "utf8").split("\n")[0]!) as { cwd?: string };
+  return { chat: s.chat.title, inItsOwnWorktree: /[/]\.worktrees[/]proj-setup-/.test(head.cwd ?? "") };
+}
+/** No setup chat open: one left by an earlier press is archived, as its chat's Archive does. */
+async function noSetupChat(env: ProofEnv): Promise<void> {
+  const s = (await (await env.request(`/api/projects/${projectId}/setup`)).json()) as { chat: { path: string } | null };
+  if (s.chat) await env.request("/api/sessions/archive", json("POST", { path: s.chat.path, archived: true }));
+}
+
 export const MERGE_QUEUE_ACTIONS = {
+  "merge-queue.setup-chat": {
+    // Set Up with a Chat, on a host whose offered models don't include the playbook's: the model picked with it.
+    press: (env) => env.request(`/api/projects/${projectId}/setup`, json("POST", { model: PROOF_PI_MODEL })),
+    prepare: (env) => fresh(env),
+    places: {
+      "new-chats": {
+        seam: "server/projects/setup-chat.ts (Set Up with a Chat, POST …/setup) → the project's setup chat, started in a worktree of its own",
+        arrange: noSetupChat,
+        observe: async (_h, env) => setupChat(env),
+        before: { chat: null },
+        after: { chat: "Setup · proj", inItsOwnWorktree: true },
+      },
+    },
+    refusals: [{ what: "a start from a place that isn't one", send: (env) => env.request(`/api/projects/${projectId}/setup`, json("POST", { model: PROOF_PI_MODEL, from: "nowhere" })), error: "from is one of" }],
+  },
   "merge-queue.save-project": {
     // The confirm group's Save to <target>: the staged changes, confirmed.
     press: (env) => pressSave(env),

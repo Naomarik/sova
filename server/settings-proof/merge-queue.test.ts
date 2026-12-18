@@ -7,6 +7,9 @@ import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
+// A chat this file starts (the project's setup chat) gets no answer from outside the process.
+globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
+
 const { mergeQueueWorld, stopMergeQueueWorld, realLanding } = await import("./bindings/merge-queue.test.helper");
 // Before the screen's own `after` drops the scratch dir.
 after(stopMergeQueueWorld);

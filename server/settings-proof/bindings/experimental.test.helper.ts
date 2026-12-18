@@ -7,7 +7,8 @@
  * - open-chats × server/modes/engine.ts: whether a chat's turn tells it its workers are handed the plan (Hand a chat's
  *   plan to its workers), read at each turn.
  * The places that run agy (Antigravity's models and its Accounts tab) or the subagents extension in a chat's own process
- * (a team made after the save, the next worker a chat starts) wait for a file of their own (pending: TEAMS_NEXT).
+ * (the next worker a chat starts: EXPERIMENTAL_TEAMS) are proven in files of their own; a team made after the save waits
+ * (pending: TEAMS_NEXT).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,6 +67,8 @@ async function toldOfHandOff(env: ProofEnv, path: string): Promise<boolean> {
 
 /** To be proven in a file of its own, server/settings-proof/experimental-teams.integration.test.ts (not written yet). */
 const TEAMS_NEXT = "the subagents extension in a chat's own process makes the team or starts the worker (pi-config/extensions/subagents/index.ts): a real chat and its workers, proven next in server/settings-proof/experimental-teams.integration.test.ts (integration tier)";
+/** Proven in a file of its own: a whole hermetic server, its chats and workers each a process with the subagents extension. */
+export const EXPERIMENTAL_TEAMS = "server/settings-proof/experimental-teams.integration.test.ts";
 /** Proven in a file of its own: a save asks agy, the runner's stand-in. */
 export const EXPERIMENTAL_ANTIGRAVITY = "server/settings-proof/experimental-antigravity.integration.test.ts";
 
@@ -149,7 +152,7 @@ export const EXPERIMENTAL_BINDINGS = {
     prepare: quietTurns,
     save: (v: boolean, env) => saveForm(env, { alignWorkerCard: v }),
     places: {
-      workers: { pending: TEAMS_NEXT },
+      workers: { provenIn: EXPERIMENTAL_TEAMS, by: "pi-config/extensions/subagents/index.ts" },
       "open-chats": {
         seam: "server/modes/engine.ts modeBlock (workerCardOn, align-worker-card.json read at each turn) → whether a chat's turn's model request tells it its workers are handed the plan",
         observe: async (env) => toldOfHandOff(env, await aChatIn(env, "normal")),

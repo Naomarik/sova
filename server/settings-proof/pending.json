@@ -4,7 +4,6 @@
     "overseer.explorer × workers × opened",
     "experimental.team-briefing × teams",
     "experimental.briefing-mode × teams",
-    "experimental.plan-to-workers × workers",
     "models.providers-off",
     "models.models-off",
     "models.subagent-providers-off",

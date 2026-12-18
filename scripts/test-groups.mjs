@@ -40,7 +40,7 @@ export const GROUPS = [
     title: "Chat processes",
     // The end-to-end trial: Sova and its chats started as real programs and driven from outside, so
     // what it reaches is never in its import closure.
-    files: ["server/chat-runtime/trial-*.integration.test.ts", "server/settings-proof/project-session-modes.integration.test.ts", "server/settings-proof/team-role-fallback.integration.test.ts"],
+    files: ["server/chat-runtime/trial-*.integration.test.ts", "server/settings-proof/project-session-modes.integration.test.ts", "server/settings-proof/team-role-fallback.integration.test.ts", "server/settings-proof/experimental-teams.integration.test.ts"],
     except: [],
     landing: "triggered",
     triggers: [
@@ -55,6 +55,10 @@ export const GROUPS = [
       // And its check of a team role's fallback after start: the out-of-usage classifier, and the words the team's events read in.
       "pi-config/extensions/provider-limits/**",
       "server/reports.ts",
+      // And its check of Hand a chat's plan to its workers: the plan a worker starts with, asked of the chat's engine.
+      "shared/settings/experimental.ts",
+      "server/modes/engine*.ts",
+      "pi-config/extensions/mode/align*.ts",
       "scripts/chat-runtime-trial/**",
       "server/harness/**",
       "server/send-keys.ts",

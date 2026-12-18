@@ -14,6 +14,7 @@ import { NOTHING_OPEN, type ProofEnv, type SettingBinding } from "../engine.test
 import type { Exec } from "../../project-services/drivers";
 import type { SessionSummary } from "../../../shared/protocol";
 import { json, PROOF_PI_BASE } from "../harness.test.helper";
+import { UPDATES_BINDINGS } from "./updates.test.helper";
 
 const done = () => new Response("{}");
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
@@ -359,6 +360,7 @@ const acrossTheSave = <O>(observe: () => Promise<O>) => ({
 });
 
 export const GENERAL_BINDINGS = {
+  ...UPDATES_BINDINGS,
   "general.recent-count": {
     prepare: async () => void (await import("../../../src/lib/recent")).setRecentCount(5),
     values: [7],

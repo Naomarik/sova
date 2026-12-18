@@ -3,7 +3,8 @@
 // drivers run with no restart of their own: a driver's Restart=on-failure would bring a program back on code
 // you haven't approved, so a failed one comes back through Sova's pass (server/extension-loader.ts).
 import { execFileSync } from "node:child_process";
-import { accessSync, constants, mkdirSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { accessSync, constants, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { selectDriver } from "./project-services/adapters";
@@ -13,6 +14,7 @@ import { stateHash } from "./project-services/store";
 import { extensionKeys, keyFileName } from "./extension-keys";
 import { clearHealthOf, sovaOrigin, validExtensionId } from "./extensions";
 import { stateRoot } from "./state-root";
+import { readStore, writeJsonStore } from "./state-file";
 
 const programsRoot = (): string => join(stateRoot(), "extension-programs");
 
@@ -130,7 +132,106 @@ export class ProgramNotFound extends Error {
   }
 }
 
-/** Start it, with its key written first. Starting one already running does nothing. */
+// ---- what it was started with ------------------------------------------------------------------
+
+/** What a start hands the program, as the stamp weighs it: never the inherited environment (PATH and the like
+    change with how Sova was launched) nor the resolved executable (a changed runtime alone restarts nothing). */
+export interface StartParts {
+  run: string[];
+  folder: string;
+  port: string;
+  sovaUrl: string;
+  keyFile: string;
+  dataDir: string;
+  chatsDir: string | null;
+}
+
+/** The start stamp: equal exactly when a start would hand the program the same things. */
+export const stampOfParts = (p: StartParts): string =>
+  createHash("sha256")
+    .update(JSON.stringify([p.run, resolve(p.folder), p.port, p.sovaUrl, p.keyFile, p.dataDir, p.chatsDir]))
+    .digest("hex");
+
+/** The parts a start of `spec` would use now. */
+export const startPartsOf = (spec: ProgramSpec): StartParts => ({
+  run: spec.run,
+  folder: spec.folder,
+  port: new URL(spec.api).port,
+  sovaUrl: sovaOrigin(),
+  keyFile: extensionKeys.fileOf(spec.id),
+  dataDir: extensionDataDir(spec.id),
+  chatsDir: spec.chatsDir ?? null,
+});
+
+export const startStamp = (spec: ProgramSpec): string => stampOfParts(startPartsOf(spec));
+
+/** Sova's note of a program's last start: the stamp and the pid the driver reported for it (null: none known). */
+export interface StartNote {
+  stamp: string;
+  pid: number | null;
+}
+
+const notesDir = (): string => join(programsRoot(), "started");
+const noteFile = (id: string): string => join(notesDir(), `${id}.json`);
+/** The authority while this process lives (a note that can't be written must not restart the program each pass);
+    null: known to have none, so the file isn't read again. */
+const notes = new Map<string, StartNote | null>();
+
+function parseNote(raw: unknown): { ok: true; value: StartNote } | { ok: false; why: string; newer?: true } {
+  const r = raw as { version?: unknown; stamp?: unknown; pid?: unknown } | null;
+  if (!r || typeof r !== "object") return { ok: false, why: "not an object" };
+  if (typeof r.version === "number" && r.version > 1) return { ok: false, why: `version ${r.version}`, newer: true };
+  if (r.version !== 1 || typeof r.stamp !== "string" || !(r.pid === null || (typeof r.pid === "number" && Number.isInteger(r.pid)))) return { ok: false, why: "the wrong shape" };
+  return { ok: true, value: { stamp: r.stamp, pid: r.pid } };
+}
+
+export function startNoteOf(id: string): StartNote | null {
+  refuseBadId(id);
+  if (notes.has(id)) return notes.get(id)!;
+  const r = readStore(noteFile(id), parseNote, { label: "extension program start note" });
+  const note = r.state === "ok" ? r.value : null;
+  notes.set(id, note);
+  return note;
+}
+
+function keepNote(id: string, note: StartNote): void {
+  notes.set(id, note);
+  try {
+    mkdirSync(notesDir(), { recursive: true });
+    writeJsonStore(noteFile(id), { version: 1, ...note });
+  } catch (err) {
+    console.warn(`[extensions] ${id}: the note of its start was not written (${(err as Error).message}); kept in memory`);
+  }
+}
+
+function dropNote(id: string): void {
+  notes.set(id, null);
+  try {
+    rmSync(noteFile(id), { force: true });
+  } catch {
+    // memory says none: the file is read again only by a later process
+  }
+}
+
+const running = (st: UnitStatus): boolean => st.state === "active" || st.state === "activating";
+
+/**
+ * Whether a running unit is what a start of `spec` would run now: Sova's note of its start has the same stamp, and
+ * the same pid where both are known. No note (a program started before Sova kept them) or another pid (something
+ * outside Sova started it again) is not known to be: one restart settles it.
+ */
+export function runsAsStarted(spec: ProgramSpec, st: UnitStatus): boolean {
+  const note = startNoteOf(spec.id);
+  if (!note || note.stamp !== startStamp(spec)) return false;
+  return note.pid === null || st.pid === null || note.pid === st.pid;
+}
+
+/**
+ * Start it, with its key written first. One already running as Sova started it (runsAsStarted) is left as it is; one
+ * running with anything else is stopped first, and when it still runs after that stop nothing starts (the port is
+ * still its own): the next pass tries again. Whether a restart is due at all (approved, on, not stopped, the limit of
+ * starts) is the caller's: the loader's watch (server/extension-loader.ts).
+ */
 export async function startProgram(spec: ProgramSpec): Promise<void> {
   const exe = resolveProgram(spec.run[0]!, spec.folder);
   if (!exe) throw new ProgramNotFound(spec.run[0]!);
@@ -138,14 +239,27 @@ export async function startProgram(spec: ProgramSpec): Promise<void> {
   const dataDir = extensionDataDir(spec.id);
   mkdirSync(dataDir, { recursive: true });
   const d = await driverOf();
-  const st = await d.status(unitOf(spec.id));
-  if (st.state === "active" || st.state === "activating") return;
+  const unit = unitOf(spec.id);
+  const st = await d.status(unit);
+  if (running(st)) {
+    if (runsAsStarted(spec, st)) return;
+    await d.stop(unit);
+    clearHealthOf(spec.id);
+    if (running(await d.status(unit))) {
+      console.warn(`[extensions] ${spec.id}: still running after its stop; not started again yet`);
+      return;
+    }
+  }
   clearHealthOf(spec.id);
-  await d.start({ unit: unitOf(spec.id), argv: [exe, ...spec.run.slice(1)], cwd: spec.folder, env: programEnv(spec, new URL(spec.api).port, extensionKeys.fileOf(spec.id), dataDir) });
+  const stamp = startStamp(spec);
+  await d.start({ unit, argv: [exe, ...spec.run.slice(1)], cwd: spec.folder, env: programEnv(spec, new URL(spec.api).port, extensionKeys.fileOf(spec.id), dataDir) });
+  const now = await d.status(unit).catch((): UnitStatus => ({ state: "missing", pid: null }));
+  keepNote(spec.id, { stamp, pid: now.pid });
 }
 
 export async function stopProgram(id: string): Promise<void> {
   await (await driverOf()).stop(unitOf(id));
+  dropNote(id);
   clearHealthOf(id);
 }
 
@@ -177,4 +291,9 @@ export function freePort(): Promise<number> {
 /** Tests: choose the driver again. */
 export const resetProgramDriverForTest = (): void => {
   chosen = null;
+};
+
+/** Tests: forget the notes held in memory, as a fresh process would (the files stay). */
+export const forgetStartNotesForTest = (): void => {
+  notes.clear();
 };

@@ -1,7 +1,10 @@
 // Run: pnpm test:int -- server/extension-program-rules.integration.test.ts
 // What an approval does to a program, in this process: on both drivers where the host has both, a version with no
 // program stops the old one and the pass keeps it stopped, and Choose Folder gives a new program a port as Install and
-// Approve do. On the detached driver, whose paths they read: an id reaches no file outside what the list and units name.
+// Approve do; a running program is started again when Sova's note of its start doesn't match (no note, once), never one
+// that reads Changed, you stopped or a Chats folder move holds, at most 5 starts a minute, and a note it can't write
+// restarts nothing. On the detached driver, whose paths they read: an id reaches no file outside what the list and
+// units name.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -166,6 +169,129 @@ for (const driver of DRIVERS) {
     await until("stopped", async () => !up(await state(`gainsprogram-${driver}`)));
     await loader.programAction(`gainsprogram-${driver}`, "start");
     await until("Start runs it", async () => (await pid().catch(() => 0)) > 0);
+  });
+}
+
+// ---- a running program checked against Sova's note of its start (§app.extensions/program) ----------------------
+
+const notePath = (id: string) => join(root, "agent", "sova", "extension-programs", "started", `${id}.json`);
+/** A program started before Sova kept notes: its note gone, from the file and from this process's memory. */
+const dropNote = (id: string) => {
+  rmSync(notePath(id), { force: true });
+  program.forgetStartNotesForTest();
+};
+const pidOf = async (id: string): Promise<number | null> => (await program.programStatus(id)).pid;
+/** One that reads chats, so the chats folder Sova hands it is part of what it was started with. */
+function chatsReader(id: string): string {
+  const d = folder(id, "program");
+  const desc = JSON.parse(readFileSync(join(d, "sova-extension.json"), "utf8"));
+  writeFileSync(join(d, "sova-extension.json"), JSON.stringify({ ...desc, needsContract: "1.21", reads: ["chats"] }));
+  return d;
+}
+const running = async (id: string): Promise<number> => {
+  await until(`${id} runs`, async () => up(await state(id)) && (await pidOf(id)) !== null);
+  return (await pidOf(id))!;
+};
+
+for (const driver of DRIVERS) {
+  const skip = driver === "systemd" && !hasSystemd ? "no systemd user manager" : false;
+
+  test(`a running program with no note of its start is started again once, then left running, on ${driver}`, { timeout: 60_000, skip }, async () => {
+    use(driver);
+    const id = `nonote-${driver}`;
+    await install(folder(id, "program"));
+    const first = await running(id);
+    for (let i = 0; i < 2; i++) await loader.loaderPass();
+    assert.equal(await pidOf(id), first, "a program with its note is left as it is");
+    dropNote(id);
+    await loader.loaderPass();
+    const second = await running(id);
+    assert.notEqual(second, first, "no note: started again");
+    assert.ok(existsSync(notePath(id)), "and noted");
+    for (let i = 0; i < 3; i++) await loader.loaderPass();
+    assert.equal(await pidOf(id), second, "once only");
+  });
+
+  test(`a program that reads Changed, or that you stopped, is never started again for its note, on ${driver}`, { timeout: 60_000, skip }, async () => {
+    use(driver);
+    const id = `changednote-${driver}`;
+    const d = folder(id, "program");
+    await install(d);
+    const first = await running(id);
+    writeFileSync(join(d, "s.mjs"), `${PROGRAM}// changed in place\n`);
+    dropNote(id);
+    await loader.loaderPass();
+    assert.equal(ext.listedExtension(id)?.state, "changed");
+    for (let i = 0; i < 2; i++) await loader.loaderPass();
+    assert.equal(await pidOf(id), first, "Changed: the old program keeps running, untouched");
+
+    const sid = `stoppednote-${driver}`;
+    await install(folder(sid, "program"));
+    await running(sid);
+    await loader.programAction(sid, "stop");
+    dropNote(sid);
+    for (let i = 0; i < 2; i++) await loader.loaderPass();
+    assert.ok(!up(await state(sid)), "a program you stopped stays stopped");
+  });
+
+  test(`a program held for a Chats folder move is not started again before the release, on ${driver}`, { timeout: 60_000, skip }, async () => {
+    use(driver);
+    const id = `heldnote-${driver}`;
+    await install(chatsReader(id));
+    await running(id);
+    assert.deepEqual(await loader.holdChatReaders(), [id]);
+    assert.ok(!up(await state(id)), "the hold stopped it");
+    // As if its stop had failed: it runs during the hold, with no note matching what Sova would hand it now.
+    const l = ext.listedExtension(id)!;
+    await program.startProgram({ id, run: l.raw.run as string[], folder: l.raw.folder as string, api: l.raw.api as string });
+    const during = await running(id);
+    dropNote(id);
+    for (let i = 0; i < 2; i++) await loader.loaderPass();
+    assert.equal(await pidOf(id), during, "held: left as it is");
+    await loader.releaseChatReaders();
+    const after = await running(id);
+    assert.notEqual(after, during, "released: started again with the chats folder in force");
+  });
+
+  test(`a note that never matches restarts a program at most 5 times a minute, on ${driver}`, { timeout: 90_000, skip }, async () => {
+    use(driver);
+    const id = `burst-${driver}`;
+    const homes = [join(root, `homes-a-${driver}`), join(root, `homes-b-${driver}`)];
+    for (const h of homes) mkdirSync(h, { recursive: true });
+    const was = process.env.SOVA_CHAT_HOMES_ROOT;
+    process.env.SOVA_CHAT_HOMES_ROOT = homes[0]!;
+    try {
+      await install(chatsReader(id));
+      const pids = new Set([await running(id)]);
+      // Each pass hands it the other chats folder: every pass finds it running with something else.
+      for (let i = 1; i <= 8; i++) {
+        process.env.SOVA_CHAT_HOMES_ROOT = homes[i % 2]!;
+        await loader.loaderPass();
+        pids.add(await running(id));
+      }
+      assert.equal(pids.size, 5, "the install's start and 4 restarts: the limit of 5 starts in 60 s holds");
+    } finally {
+      if (was === undefined) delete process.env.SOVA_CHAT_HOMES_ROOT;
+      else process.env.SOVA_CHAT_HOMES_ROOT = was;
+    }
+  });
+
+  test(`a note that can't be written is kept in memory and restarts nothing, on ${driver}`, { timeout: 60_000, skip }, async () => {
+    use(driver);
+    const id = `unwritable-${driver}`;
+    const dir = dirname(notePath(id));
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dirname(dir), { recursive: true });
+    writeFileSync(dir, "a file where the notes' folder goes");
+    try {
+      await install(folder(id, "program"));
+      const first = await running(id);
+      for (let i = 0; i < 3; i++) await loader.loaderPass();
+      assert.equal(await pidOf(id), first, "no restart for the note it couldn't write");
+      assert.ok(!existsSync(notePath(id)));
+    } finally {
+      rmSync(dir, { force: true });
+    }
   });
 }
 

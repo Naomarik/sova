@@ -623,11 +623,12 @@ once per row. Answer within 2 seconds, with at most 64 KB of JSON:
   characters, the label's name in the head and in hover text; one of Sova's own row words (`TUI`,
   `Draft`, `restart pending` and the rest, as for row chips) is refused. `on` is `row`, `head` or both;
   a word Sova doesn't know is ignored, so a later place can be added. At most 4 entries are read. A bad
-  entry is left out alone. Answer `204` (or `null`) when you show nothing: that is no fault.
+  entry, or a second one for the same key, is left out alone, and the answer then counts as a bad one,
+  as one with more than 4 entries does. Answer `204` (or `null`) when you show nothing: that is no fault.
 - **On a row**, a chat carrying any label named for `row` gets one more line under its facts line: the
   values only, joined by ` · `, in the facts' muted voice, on one line, each value cut with an ellipsis
   when too long (`web-shop · fix-rounding`). Hovering shows each value with its name and "From
-  <title>", and a screen reader hears the same. A helper chat with none of its own shows the labels of
+  <title>", and a screen reader hears the same; the row's details card lists each under its name. A helper chat with none of its own shows the labels of
   the chat that started it; an archived chat shows its own. A chat with none of your labels looks
   exactly as before.
 - **In the head**, the open chat gets one more line under its folder line, each value after its name

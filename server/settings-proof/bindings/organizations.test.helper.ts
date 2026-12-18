@@ -25,7 +25,6 @@ async function saveDraft(env: ProofEnv, change: (d: Draft) => void): Promise<Res
   change(d);
   return env.request("/api/baton/settings", json("PUT", d));
 }
-const refusedBox = (field: (d: Draft, v: unknown) => void) => (body: unknown, env: ProofEnv) => saveDraft(env, (d) => field(d, body));
 
 /** One organization with one project and one person, made once. */
 let world: Promise<{ orgId: string; projectId: string; personId: string; dir: string }> | undefined;
@@ -61,14 +60,20 @@ async function photosOf(hit: Hit) {
   const { photosFor } = await import("../../baton-images");
   return photosFor(hit.row, hit.dir, undefined, seeingBranch());
 }
-const photosNow = async (env: ProofEnv) => photosOf(await newSession(env));
+/** One session made once, asked again at every fire: photos and files follow from a session's next message or upload. */
+const standing = new Map<string, Promise<Hit>>();
+const session = (env: ProofEnv, kind: "plain" | "files") => {
+  let s = standing.get(kind);
+  if (!s) standing.set(kind, (s = newSession(env, kind === "files" ? { files: true } : undefined)));
+  return s;
+};
+const photosNow = async (env: ProofEnv) => photosOf(await session(env, "plain"));
 
 const photosOn = (env: ProofEnv) => saveDraft(env, (d) => (d.photos.enabled = true)).then(() => undefined);
 
 export const ORGANIZATIONS_BINDINGS = {
   "organizations.messages-max": {
     save: (v, env) => saveDraft(env, (d) => (d.messagesMax = v)),
-    malformed: [{ body: 0, error: "Message limit must be a whole number", send: refusedBox((d, v) => (d.messagesMax = v as number)) }],
     places: {
       "gathering-sessions": {
         seam: "server/baton.ts createBaton → batonById(row.budget.messagesMax)",
@@ -88,30 +93,35 @@ export const ORGANIZATIONS_BINDINGS = {
         // A session already open follows it from its next message.
         opened: { take: (env) => newSession(env), observe: async (h) => (await photosOf(h as Hit)) !== null },
       },
+      // The Project Assistant's run start (server/project-assistant-loadout.ts runStart: its prompt's photo line) and
+      // what its owner may send (server/project-assistant.ts assistantPhotoLimits) need a ready assistant conversation.
+      "project-assistant": { pending: "the Project Assistant's run start needs a ready assistant conversation" },
     },
   },
   "organizations.photos-per-message": {
     prepare: photosOn,
     save: (v, env) => saveDraft(env, (d) => (d.photos.perMessage = v)),
-    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perMessage, expect: (v: number) => v } },
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perMessage, expect: (v: number) => v, opened: { take: (env) => newSession(env), observe: async (h) => (await photosOf(h as Hit))?.perMessage } }, "project-assistant": { pending: "the Project Assistant's run start needs a ready assistant conversation" } },
   },
   "organizations.photo-mb": {
     prepare: photosOn,
     save: (v, env) => saveDraft(env, (d) => (d.photos.maxBytes = v)),
-    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.maxBytes, expect: (v: number) => v } },
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.maxBytes, expect: (v: number) => v, opened: { take: (env) => newSession(env), observe: async (h) => (await photosOf(h as Hit))?.maxBytes } }, "project-assistant": { pending: "the Project Assistant's run start needs a ready assistant conversation" } },
   },
   "organizations.photos-per-conversation": {
     prepare: photosOn,
     save: (v, env) => saveDraft(env, (d) => (d.photos.perConversation = v)),
-    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perConversation, expect: (v: number) => v } },
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perConversation, expect: (v: number) => v, opened: { take: (env) => newSession(env), observe: async (h) => (await photosOf(h as Hit))?.perConversation } }, "project-assistant": { pending: "the Project Assistant's run start needs a ready assistant conversation" } },
   },
   "organizations.file-mb": {
     save: (v, env) => saveDraft(env, (d) => (d.files.maxBytes = v)),
     places: {
       "gathering-sessions": {
         seam: "server/baton-files.ts filesFor",
-        observe: async (env) => (await import("../../baton-files")).filesFor((await newSession(env, { files: true })).row)?.maxBytes,
+        observe: async (env) => (await import("../../baton-files")).filesFor((await session(env, "files")).row)?.maxBytes,
         expect: (v: number) => v,
+        // A session already open takes the new limit from its next upload.
+        opened: { take: (env) => newSession(env, { files: true }), observe: async (h) => (await import("../../baton-files")).filesFor((h as Hit).row)?.maxBytes },
       },
     },
   },
@@ -124,6 +134,7 @@ export const ORGANIZATIONS_BINDINGS = {
         seam: "server/project-assistant-store.ts effectiveAssistantModel",
         observe: async (env) => (await import("../../project-assistant-store")).effectiveAssistantModel((await theWorld(env)).orgId, "reply")?.pick ?? null,
         expect: (v: unknown) => v,
+        opened: { none: "resolved afresh at each start of an assistant conversation; one already running keeps its run's model, which this resolution doesn't hold" },
       },
     },
   },

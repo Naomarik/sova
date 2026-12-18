@@ -1,13 +1,13 @@
 // Run: pnpm test -- server/settings-proof/bindings.test.ts
-// Every declared setting and button has its proof's binding (al_1 a3), or waits as pending with why. The
-// pending list only shrinks: settings-proof/pending.json names each one allowed to wait, and a binding
+// Every declared setting and button has its proof's binding (al_1 a3), or waits as pending with why (the
+// whole setting, or one place of it as "<id> × <context>"). The pending list only shrinks: settings-proof/pending.json names each one allowed to wait, and a binding
 // that isn't there yet fails, as does an entry for one that no longer waits.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { isPending, type Bound } from "./engine.test.helper";
+import { isPending, pendingPlaces, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
@@ -19,7 +19,7 @@ test("every declaration but a read-only fact has a row, and no row names somethi
 });
 
 test("the pending list only shrinks", () => {
-  const pending = Object.keys(rows).filter((id) => isPending(rows[id]));
+  const pending = Object.entries(rows).flatMap(([id, b]) => (!b ? [] : isPending(b) ? [id] : pendingPlaces(id, b)));
   assert.deepEqual(pending.filter((id) => !allowed.includes(id)), [], "newly pending: bind it instead");
   assert.deepEqual(allowed.filter((id) => !pending.includes(id)), [], "proven now: take it off settings-proof/pending.json");
 });

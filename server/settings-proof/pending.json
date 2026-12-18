@@ -6,8 +6,11 @@
     "decisions.test",
     "decisions.attention",
     "decisions.reconcile",
-    "decisions.message-labels",
     "decisions.never-send-tui",
-    "decisions.exclusions"
+    "decisions.exclusions",
+    "organizations.photos × project-assistant",
+    "organizations.photos-per-message × project-assistant",
+    "organizations.photo-mb × project-assistant",
+    "organizations.photos-per-conversation × project-assistant"
   ]
 }

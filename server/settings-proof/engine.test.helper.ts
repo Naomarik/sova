@@ -15,7 +15,8 @@
  *  5. Takes effect when it says: through a handle taken before the save (an `opened` session, chat or
  *     run), a place whose moment names a new thing ("new chats only") still acts on the earlier value,
  *     and any other place already acts on the new one (a value cached at start fails).
- *  6. A malformed value is refused in the route's words, and every place still acts on the last good one.
+ *  6. A malformed value (generated from the kind and rule, plus a binding's own) is refused in the
+ *     route's words, and every place still acts on the last good one.
  *
  * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
  * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
@@ -23,7 +24,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
-import type { Rule } from "../../shared/form-rules";
+import { check, type Rule } from "../../shared/form-rules";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
 
 /** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
@@ -44,11 +45,12 @@ export interface PlaceProof<T, O = unknown> {
   observe(env: ProofEnv): Promise<O>;
   expect(value: T): O;
   /**
-   * For a place that follows from a later moment: a handle on the thing as it was before a save (a chat
-   * already started, a session already made), and what that handle does after the save. Proven to keep
-   * the earlier value's outcome.
+   * A handle on the thing as it was before a save (a chat already open, a session already made, a
+   * long-lived runtime), and what that handle does after the save: proven to keep the earlier value where
+   * the moment names a new thing, and to follow the new one everywhere else (a value cached at start
+   * fails). Required: a place with no thing that outlives a save says so, `{none: why}`.
    */
-  opened?: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> };
+  opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string };
 }
 
 /**
@@ -65,10 +67,14 @@ export interface SettingBinding<T = any> {
   malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
   /** The proof needs these other values in place first (a switch a box depends on). */
   prepare?(env: ProofEnv): Promise<void>;
-  places: Partial<Record<Context, PlaceProof<T, any> | readonly PlaceProof<T, any>[]>>;
+  places: Partial<Record<Context, PlaceProof<T, any> | readonly PlaceProof<T, any>[] | Pending>>;
 }
 
-const pathsOf = <T>(p: PlaceProof<T, any> | readonly PlaceProof<T, any>[] | undefined): readonly PlaceProof<T, any>[] => (p === undefined ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any>]);
+type PlaceEntry<T> = PlaceProof<T, any> | readonly PlaceProof<T, any>[] | Pending | undefined;
+const pathsOf = <T>(p: PlaceEntry<T>): readonly PlaceProof<T, any>[] => (p === undefined || isPendingPlace(p) ? [] : Array.isArray(p) ? p : [p as PlaceProof<T, any>]);
+const isPendingPlace = (p: PlaceEntry<unknown>): p is Pending => !!p && !Array.isArray(p) && "pending" in (p as object);
+/** The places of a binding still waiting for their proof, as "<id> × <context>" (counted by settings-proof/pending.json). */
+export const pendingPlaces = (id: string, b: SettingBinding): string[] => Object.entries(b.places).filter(([, p]) => isPendingPlace(p)).map(([c]) => `${id} × ${c}`);
 
 /** A declaration not yet bound: why. A shrinking list (settings-proof/bindings.ts). */
 export interface Pending {
@@ -81,7 +87,7 @@ export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending
  * A way the link between a save and a place breaks, applied after each completed save and before the
  * places act. Each rewrites the setting's stored value the way such a bug would leave what a place reads.
  */
-export type MutantKind = "disconnected" | "constant" | "wrong-polarity" | "wrong-scope";
+export type MutantKind = "disconnected" | "constant" | "wrong-polarity" | "wrong-scope" | "cached-at-start";
 export interface Mutant {
   kind: MutantKind;
   /** For wrong-scope: another declaration in the same store, which takes the value instead. */
@@ -97,6 +103,23 @@ export function edgesOf(decl: Setting<any>): unknown[] {
     // Values are as stored: a box typed in MB is kept in bytes (`scale`).
     const scale = decl.scale ?? 1;
     if (r?.kind === "whole") return [r.min * scale, r.max * scale];
+  }
+  return [];
+}
+
+/**
+ * Values the route must refuse, made from the declaration: for a whole-number box one under its least,
+ * one over its most and one that isn't whole (refused in its rule's own words, which the form shows too);
+ * a switch's non-boolean; a choice that isn't one. Sent through the binding's own `save`.
+ */
+export function malformedOf(decl: Setting<any>): { raw: unknown; words?: string }[] {
+  if (decl.kind === "switch") return [{ raw: "yes" }];
+  if (decl.kind === "choice") return [{ raw: "not-a-choice" }];
+  const r = decl.rule as Rule | undefined;
+  if (decl.kind === "number" && r?.kind === "whole") {
+    const scale = decl.scale ?? 1;
+    const words = (check(r, "x") as { message: string }).message;
+    return [{ raw: (r.min - 1) * scale, words }, { raw: (r.max + 1) * scale, words }, { raw: scale > 1 ? r.min * scale + 1 : r.min + 0.5, words }];
   }
   return [];
 }
@@ -132,7 +155,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   const fails: string[] = [];
   const id = decl.id;
   const ctxs = contextsOf(decl);
-  for (const c of ctxs) if (!pathsOf(binding.places[c]).length) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
+  for (const c of ctxs) if (!pathsOf(binding.places[c]).length && !isPendingPlace(binding.places[c])) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
   for (const c of Object.keys(binding.places)) if (!ctxs.includes(c as Context)) fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
   if (fails.length) return fails;
 
@@ -173,25 +196,40 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   for (const v of [...values, values[0]]) {
     // Handles on things that exist before the save: a later moment keeps the earlier value on them; an
     // at-once or next-turn place must show the new value through them too (a value cached at start fails).
-    const handles: { c: Context; p: PlaceProof<unknown, unknown>; h: unknown; keeps: boolean }[] = [];
+    const handles: { c: Context; p: PlaceProof<unknown, unknown>; h: unknown; keeps: boolean; cached?: unknown }[] = [];
     for (const f of followers)
-      for (const p of pathsOf(binding.places[f.context])) if (p.opened) handles.push({ c: f.context, p, h: await p.opened.take(env), keeps: later(f) });
+      for (const p of pathsOf(binding.places[f.context])) {
+        const o = p.opened;
+        if ("none" in o) continue;
+        const h = await o.take(env);
+        // The cached-at-start mutant: the thing keeps what it did when it was made, whatever is saved later.
+        const cached = mutant?.kind === "cached-at-start" ? await o.observe(h, env) : undefined;
+        handles.push({ c: f.context, p, h, keeps: later(f), ...(mutant?.kind === "cached-at-start" ? { cached } : {}) });
+      }
     const before = snapshotFile(env.files, decl.store);
     const res = await binding.save(v, env);
     if (!res.ok) {
       fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
       continue;
     }
-    if (mutant) applyMutant(mutant, decl, env, { before, value: v, other: prev });
+    if (mutant && mutant.kind !== "cached-at-start") applyMutant(mutant, decl, env, { before, value: v, other: prev });
     for (const c of ctxs) await act(c, v, `after saving ${show(v)}`);
-    for (const { c, p, h, keeps } of handles) {
-      const got = await p.opened!.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
+    for (const { c, p, h, keeps, ...m } of handles) {
+      const o = p.opened as Exclude<PlaceProof<unknown>["opened"], { none: string }>;
+      const got = "cached" in m ? m.cached : await o.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
       const want = p.expect(keeps ? prev : v);
       if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}): one made before saving ${show(v)} should ${keeps ? "keep" : "follow it to"} ${show(want)}, got ${show(got)}`);
     }
     prev = v;
   }
 
+  for (const m of malformedOf(decl)) {
+    const res = await binding.save(m.raw, env);
+    const text = await res.text().catch(() => "");
+    if (res.ok) fails.push(`${id}: ${show(m.raw)} was accepted; it must be refused`);
+    else if (m.words && !text.includes(m.words)) fails.push(`${id}: ${show(m.raw)} was refused in other words than its rule's (${m.words}): ${text}`);
+    for (const c of ctxs) await act(c, prev, `after refusing ${show(m.raw)}`);
+  }
   for (const m of binding.malformed ?? []) {
     const res = await m.send(m.body, env);
     const text = await res.text().catch(() => "");

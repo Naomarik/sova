@@ -23,7 +23,6 @@ export const SERVER_BINDINGS: Table = {
   "decisions.test": pending("a button: effect, refusal and confirmation"),
   "decisions.attention": pending("the attention pass: next"),
   "decisions.reconcile": pending("reconcile's enabled(): next"),
-  "decisions.message-labels": pending("the message labeller's pass: next"),
   "decisions.never-send-tui": pending("maySend through the attention pass: next"),
   "decisions.exclusions": pending("maySend through the attention pass: next"),
 };

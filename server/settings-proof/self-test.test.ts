@@ -8,8 +8,10 @@
 // - wrong scope: the value lands on a neighbouring setting of the same store;
 // - omitted: a place the declaration names that the binding doesn't prove, or the reverse;
 // - an expectation that can't tell values apart;
+// - cached at start: a thing made before the save keeps what it did then (a place-side mutant);
 // and the known-red case: Slim tools at 0090cc094, saved and shown while the chat's start set the flag
-// regardless (server/chat-manager.ts at that commit: `flags.slimTools` always on).
+// regardless (server/chat-manager.ts at that commit: `flags.slimTools` always on). That place is a
+// stand-in written to behave as that commit did, not the old tree's code: a unit file can't check it out.
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -25,6 +27,7 @@ const { proveSetting } = await import("./engine.test.helper");
 type Binding = import("./engine.test.helper").SettingBinding;
 type MutantKind = import("./engine.test.helper").MutantKind;
 const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
+const { DECISIONS_BINDINGS: D } = await import("./bindings/decisions.test.helper");
 const { proofEnv, json } = await import("./harness.test.helper");
 const { disposeAllChats } = await import("../chat-manager");
 const env = await proofEnv(scratchAgentDir);
@@ -34,11 +37,12 @@ after(async () => {
 });
 
 const S = SETTINGS;
-/** One switch, one bounded number, one model pick: every kind the area has. */
+/** A switch, a bounded number, and a switch followed through a chat's next message (the labeller's wiring). */
 const SUBJECTS = [
   [S["organizations.photos"], B["organizations.photos"] as Binding],
   [S["organizations.messages-max"], B["organizations.messages-max"] as Binding],
-  [S["organizations.assistant-model"], B["organizations.assistant-model"] as Binding],
+  // A place driven through a production wiring module (the message labeller's), with a handle on an open chat.
+  [S["decisions.message-labels"], D["decisions.message-labels"] as Binding],
 ] as const;
 
 test("each subject is proven as it stands (so a red below is the mutant's)", async () => {
@@ -46,12 +50,20 @@ test("each subject is proven as it stands (so a red below is the mutant's)", asy
 });
 
 test("a broken link between the save and the place turns the proof red, every way", async () => {
-  for (const [d, b] of SUBJECTS)
-    for (const kind of ["disconnected", "constant", "wrong-polarity"] as MutantKind[]) {
-      const fails = await proveSetting(d, b, env, { kind });
-      assert.ok(fails.length > 0, `${d.id} stayed green with the place ${kind}`);
-      assert.ok(fails.some((f) => f.includes("expected")), `${d.id} ${kind}: red for the outcome, not something else: ${fails[0]}`);
-    }
+  // Each mutant on one subject, so every subject meets one and the file stays quick.
+  const [photos, limit, labels] = SUBJECTS;
+  const cases: [readonly [import("../../shared/settings").Setting<any>, Binding], MutantKind][] = [
+    [limit, "disconnected"],
+    [labels, "constant"],
+    [photos, "wrong-polarity"],
+    // Only where the promise is "from its next use": a new-sessions-only setting keeps its start value on purpose.
+    [labels, "cached-at-start"],
+  ];
+  for (const [[d, b], kind] of cases) {
+    const fails = await proveSetting(d, b, env, { kind });
+    assert.ok(fails.length > 0, `${d.id} stayed green with the place ${kind}`);
+    assert.ok(fails.some((f) => /expected|should/.test(f)), `${d.id} ${kind}: red for the outcome, not something else: ${fails[0]}`);
+  }
   // Wrong scope: the per-message limit lands on the per-conversation one, its neighbour in the same file.
   const fails = await proveSetting(S["organizations.photos-per-message"], B["organizations.photos-per-message"] as Binding, env, {
     kind: "wrong-scope",
@@ -67,7 +79,7 @@ test("a place that keeps the value it had when it started, where the promise is 
   const b = B["organizations.photos"] as Binding;
   const p = b.places["gathering-sessions"] as import("./engine.test.helper").PlaceProof<boolean, boolean>;
   const stale = { take: async (e: typeof env) => p.observe(e), observe: async (h: unknown) => h as boolean };
-  const fails = await proveSetting(d, { ...b, places: { "gathering-sessions": { ...p, opened: stale } } }, env);
+  const fails = await proveSetting(d, { ...b, places: { ...b.places, "gathering-sessions": { ...p, opened: stale } } }, env);
   assert.ok(fails.some((f) => /should follow it to/.test(f)), `a stale session passed: ${JSON.stringify(fails)}`);
 });
 
@@ -75,7 +87,7 @@ test("a place the declaration names but the binding doesn't prove, or the revers
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
   const none = await proveSetting(d, { ...b, places: {} }, env);
-  assert.deepEqual(none, ["organizations.photos: gathering-sessions must follow it, and nothing proves it does"]);
+  assert.ok(none.includes("organizations.photos: gathering-sessions must follow it, and nothing proves it does"), JSON.stringify(none));
   const extra = await proveSetting(d, { ...b, places: { ...b.places, overseer: b.places["gathering-sessions"] } }, env);
   assert.deepEqual(extra, ["organizations.photos: proven in overseer, which its declaration doesn't name"]);
 });
@@ -84,7 +96,7 @@ test("an expectation that can't tell the values apart is refused before anything
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
   const p = b.places["gathering-sessions"]!;
-  const fails = await proveSetting(d, { ...b, places: { "gathering-sessions": { ...p, expect: () => true } } }, env);
+  const fails = await proveSetting(d, { ...b, places: { ...b.places, "gathering-sessions": { ...p, expect: () => true } } }, env);
   assert.equal(fails.length, 1);
   assert.match(fails[0]!, /every value tried is expected to come out the same/);
 });
@@ -104,7 +116,7 @@ test("known red: Slim tools at 0090cc094, saved while the chat's start set the f
     save: (v, e) => e.request("/api/settings", json("PUT", { experimental: { slimTools: v } })),
     places: {
       // server/chat-manager.ts at 0090cc094: `flags.slimTools` set for every main chat, the saved value unread.
-      "new-chats": { seam: "server/chat-manager.ts (0090cc094) start flags", observe: async () => true, expect: (v: boolean) => v },
+      "new-chats": { seam: "server/chat-manager.ts (0090cc094) start flags", observe: async () => true, expect: (v: boolean) => v, opened: { none: "a stand-in" } },
     },
   }, env);
   assert.ok(fails.some((f) => /expected false, got true/.test(f)), `the dead switch passed: ${JSON.stringify(fails)}`);

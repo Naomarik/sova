@@ -112,6 +112,7 @@ import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
+import { createLabelShow, LabelShowContext } from "./lib/label-show-page";
 import { createListTopDoor, ListTopContext } from "./lib/list-top-door";
 import { labelsAsk, labelsMissing, noteLabelsRead, onLabelsAsk } from "./lib/labels-ask";
 
@@ -746,6 +747,9 @@ export function App() {
   /** The list place (lib/list-place): an extension's people and owner key, asked once per list. With no
       extension naming `list`: no request, no timer, a declaration of null everywhere. */
   const listPlace = createListPlace({ sessions: list, extensions: extensions.data });
+  /** The labels extensions show on session rows and in the header (lib/label-show-page), asked once per list. With no
+      extension naming `labels`: no request, no timer, nothing drawn. */
+  const labelShow = createLabelShow({ sessions: list, rows: allSessions, extensions: extensions.data });
   /** The top of the session list (lib/list-top): what extensions put there, and its filter. Inert while none names the place. */
   const listTop = createListTopDoor({ sessions: list, extensions: extensions.data, listPlace }, () =>
     Promise.all([import("./lib/list-top-page"), import("./components/ListTop")]).then(([page]) => page.createListTop),
@@ -1563,6 +1567,7 @@ export function App() {
     <ExtensionsContext.Provider value={extensions.data}>
     <ListPlaceContext.Provider value={listPlace}>
     <ListTopContext.Provider value={listTop}>
+    <LabelShowContext.Provider value={labelShow}>
       {/*
         In a workspace the transcripts are the panes': the link points at the focused one, and its
         name and target move together.
@@ -1942,6 +1947,7 @@ export function App() {
         {(c) => <ChangesKeyDialog path={c.path} cwd={c.cwd} onClose={closeChatChanges} />}
       </Show>
       <GlobalRegions />
+    </LabelShowContext.Provider>
     </ListTopContext.Provider>
     </ListPlaceContext.Provider>
     </ExtensionsContext.Provider>

@@ -5161,8 +5161,10 @@ export interface ExtensionCommandInfo {
     "card", the status line of an extension's home card (src/lib/card-place.ts). All ext-contract-v1.16. */
 /** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts).
     `list-top` since v1.25: its controls between the search field and the list (src/lib/list-top.ts).
-    `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts). */
-export type ScreenPlace = "reply" | "row" | "card" | "list" | "list-top" | "new-session";
+    `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts).
+    `labels` since v1.26: which of its own chat labels Sova shows on session rows and in the open session's header
+    (src/lib/label-show.ts). */
+export type ScreenPlace = "reply" | "row" | "card" | "list" | "list-top" | "new-session" | "labels";
 
 // ---------------------------------------------------------------------------
 // Mesh: other Sova hosts on the tailnet (server/mesh/). The allowlist is `<state root>/peers.json`;

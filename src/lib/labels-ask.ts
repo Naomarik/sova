@@ -1,14 +1,16 @@
 /**
  * Which chat labels this page reads (§app.extensions/labels): the `<extension id>:<key>` pairs, sent as
  * `labels=` on the reads that carry rows: GET /api/sessions, /api/sessions/summary, /api/mesh/sessions and
- * the session feed's socket. The one owner of the set, for both places that name pairs: the list place's
- * declaration (its owner's pair, src/lib/list-place.ts) and the options at the top of the list
- * (src/lib/list-top-page.ts). A request may name LABEL_PAIRS_MAX, here and on every linked computer: the owner's
- * comes first, what is over is not asked, and the place that named it says so.
- * Null while neither names any: every URL is then exactly today's, so a server sends rows
+ * the session feed's socket. The one owner of the set, for the three places that name pairs: the list place's
+ * declaration (its owner's pair, src/lib/list-place.ts), the options at the top of the list
+ * (src/lib/list-top-page.ts), and the labels Sova shows on rows and in the header (src/lib/label-show-page.ts).
+ * A request may name LABEL_PAIRS_MAX, here and on every linked computer: the owner's comes first, then the top of the
+ * list's, then the shown labels'; what is over is not asked, and the place that named it says so (a shown label
+ * past the 16 is not shown). A pair two places name is asked once, where it first comes.
+ * Null while none names any: every URL is then exactly today's, so a server sends rows
  * without labels, byte for byte. Plain module state, no Solid: src/lib/api.ts reads it.
  *
- * The pairs are remembered per browser (LABELS_READ_KEY, LABELS_READ_TOP_KEY): a page load where an extension named
+ * The pairs are remembered per browser (LABELS_READ_KEY, LABELS_READ_TOP_KEY, LABELS_READ_SHOW_KEY): a page load where an extension named
  * them last time asks for them from its first list read and its first socket, so the answer arriving
  * changes nothing (no reconnect, no second list read). A browser that never had one stores nothing and
  * starts from null; each place clears its key once it knows nothing names a pair there.
@@ -20,6 +22,8 @@ import { LABEL_KEY_RE, LABEL_PAIRS_MAX, validExtId } from "../../shared/session-
 export const LABELS_READ_KEY = "sova:labels-read";
 /** Where the last pairs of the list's top are kept, the same way. */
 export const LABELS_READ_TOP_KEY = "sova:labels-read-top";
+/** Where the last pairs of the labels Sova shows are kept, the same way. */
+export const LABELS_READ_SHOW_KEY = "sova:labels-read-show";
 /** One `<extension id>:<label key>` pair by the server's rules. One bad pair and the server answers the whole request with no
     labels, everyone's included: an extension id longer than a label may be kept under is never asked. */
 const validPair = (p: string): boolean => {
@@ -52,7 +56,10 @@ const keep = (key: string, v: string | null) => {
 
 let owner: string | null = readStored(LABELS_READ_KEY);
 let top: string | null = readStored(LABELS_READ_TOP_KEY);
-const merged = (): string | null => [...new Set([...(owner?.split(",") ?? []), ...(top?.split(",") ?? [])])].filter(validPair).slice(0, LABEL_PAIRS_MAX).join(",") || null;
+let shown: string | null = readStored(LABELS_READ_SHOW_KEY);
+/** Owner first, then the top of the list, then the shown labels, each pair once, at most LABEL_PAIRS_MAX. */
+const merged = (): string | null =>
+  [...new Set([owner, top, shown].flatMap((v) => v?.split(",") ?? []))].filter(validPair).slice(0, LABEL_PAIRS_MAX).join(",") || null;
 let pairs: string | null = merged();
 let asked: ReadonlySet<string> = new Set(pairs?.split(","));
 const listeners = new Set<() => void>();
@@ -88,6 +95,16 @@ export function setTopLabelsAsk(next: readonly string[], grow = false): void {
   if (v === top) return;
   top = v;
   keep(LABELS_READ_TOP_KEY, v);
+  change();
+}
+
+/** Set the pairs of the labels Sova shows on rows and in the header, in the order they are drawn (the shown labels'
+    lane, as its answers change); kept for the next load. */
+export function setShownLabelsAsk(next: readonly string[]): void {
+  const v = [...new Set(next)].join(",") || null;
+  if (v === shown) return;
+  shown = v;
+  keep(LABELS_READ_SHOW_KEY, v);
   change();
 }
 

@@ -23,7 +23,6 @@
     "overseer.organization-changes",
     "overseer.gatherings-started",
     "overseer.extension-commands",
-    "overseer.pair-notes",
     "overseer.quick-actions",
     "overseer.memory",
     "summaries.line-models",
@@ -68,6 +67,21 @@
     "profiles.default",
     "profiles.hide",
     "profiles.approve",
-    "profiles.restore-library"
+    "profiles.restore-library",
+    "merge-queue.on",
+    "merge-queue.land",
+    "merge-queue.land-here",
+    "merge-queue.squash",
+    "merge-queue.push",
+    "merge-queue.delete-branches",
+    "merge-queue.scan",
+    "merge-queue.scan-here",
+    "merge-queue.checks",
+    "merge-queue.reuse",
+    "merge-queue.review",
+    "merge-queue.review-model",
+    "merge-queue.thread-model",
+    "merge-queue.save-project",
+    "merge-queue.setup-chat"
   ]
 }

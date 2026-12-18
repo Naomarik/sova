@@ -473,7 +473,50 @@ async function briefedAtNextCheck(env: ProofEnv): Promise<boolean> {
   });
 }
 
+// ---- pairings: notes each way -----------------------------------------------------------------------------
+
+/** Two chats of this host paired, as the Overseer's sova_pair pairs them (the topic store's openPair). */
+async function aPairing(env: ProofEnv): Promise<{ a: string; bTopic: string; clock: number }> {
+  const { topicStore } = await import("../../topics");
+  const side = () => {
+    const p = aChat(env);
+    return { sessionId: p.split("_").pop()!.replace(/\.jsonl$/, ""), path: p, job: "works on its part" };
+  };
+  const a = side();
+  const b = side();
+  const { pair } = topicStore().openPair(a, b);
+  return { a: a.sessionId, bTopic: pair.b.topic, clock: Date.now() };
+}
+/** One chat pushes notes to its partner (queue_push, server/topics.ts pushNote), spaced past its rate window: how many go before the pairing pauses, up to MOST. */
+async function notesBeforePause(h: Awaited<ReturnType<typeof aPairing>>): Promise<number> {
+  const { pushNote, PAIRING_PAUSED, PUSH_WINDOW_MS } = await import("../../topics");
+  for (let sent = 0; sent < MOST; sent++) {
+    h.clock += PUSH_WINDOW_MS + 1;
+    const now = h.clock;
+    try {
+      pushNote({ sessionId: () => h.a, title: () => "Partner", now: () => now }, { topic: h.bTopic, text: `note ${sent + 1}` });
+    } catch (err) {
+      if ((err as Error).message === PAIRING_PAUSED) return sent;
+      throw err;
+    }
+  }
+  return MOST;
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.pair-notes": {
+    values: [2, 3, null],
+    save: (v, env) => saveForm(env, (s) => (s.pairNotesEachWay = v)),
+    places: {
+      "open-chats": {
+        seam: "server/topics.ts pushNote (queue_push) → pairPaused at server/overseer-store.ts pairNotesSetting",
+        observe: async (env) => notesBeforePause(await aPairing(env)),
+        expect: (v: number | null) => (v === null ? MOST : Math.min(v, MOST)),
+        // A pairing made before the save goes by the new limit from its next note.
+        opened: { take: aPairing, observe: (h) => notesBeforePause(h as Awaited<ReturnType<typeof aPairing>>) },
+      },
+    },
+  },
   "overseer.proactivity": {
     save: (v, env) => saveForm(env, (s) => (s.proactivity = v)),
     places: {

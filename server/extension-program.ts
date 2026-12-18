@@ -229,27 +229,29 @@ export function runsAsStarted(spec: ProgramSpec, st: UnitStatus): boolean {
 /**
  * Start it, with its key written first. One already running as Sova started it (runsAsStarted) is left as it is; one
  * running with anything else is stopped first, and when it still runs after that stop nothing starts (the port is
- * still its own): the next pass tries again. Whether a restart is due at all (approved, on, not stopped, the limit of
- * starts) is the caller's: the loader's watch (server/extension-loader.ts).
+ * still its own): the next pass tries again. The old one stops even when the new command can't be found. Whether a
+ * restart is due at all (approved, on, not stopped, the limit of starts) is the caller's: the loader's watch
+ * (server/extension-loader.ts).
  */
 export async function startProgram(spec: ProgramSpec): Promise<void> {
-  const exe = resolveProgram(spec.run[0]!, spec.folder);
-  if (!exe) throw new ProgramNotFound(spec.run[0]!);
-  extensionKeys.sync();
-  const dataDir = extensionDataDir(spec.id);
-  mkdirSync(dataDir, { recursive: true });
   const d = await driverOf();
   const unit = unitOf(spec.id);
   const st = await d.status(unit);
   if (running(st)) {
     if (runsAsStarted(spec, st)) return;
     await d.stop(unit);
+    dropNote(spec.id);
     clearHealthOf(spec.id);
     if (running(await d.status(unit))) {
       console.warn(`[extensions] ${spec.id}: still running after its stop; not started again yet`);
       return;
     }
   }
+  const exe = resolveProgram(spec.run[0]!, spec.folder);
+  if (!exe) throw new ProgramNotFound(spec.run[0]!);
+  extensionKeys.sync();
+  const dataDir = extensionDataDir(spec.id);
+  mkdirSync(dataDir, { recursive: true });
   clearHealthOf(spec.id);
   const stamp = startStamp(spec);
   await d.start({ unit, argv: [exe, ...spec.run.slice(1)], cwd: spec.folder, env: programEnv(spec, new URL(spec.api).port, extensionKeys.fileOf(spec.id), dataDir) });

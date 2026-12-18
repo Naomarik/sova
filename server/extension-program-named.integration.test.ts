@@ -1,8 +1,9 @@
 // Run: pnpm test:int -- server/extension-program-named.integration.test.ts
 // A server started with its own list of extensions (SOVA_EXTENSIONS_FILE: no approval step), on both drivers where the
 // host has both: when the list names another folder or command for a running program, the next pass starts it again
-// there (§app.extensions/program); the same entry keeps its process across passes and across a fresh loader, which
-// reads Sova's note of the start back from its file. Its own file: a named list and approvals don't share a process.
+// there (§app.extensions/program), and a command it can't find stops the old one; the same entry keeps its process
+// across passes and across a fresh loader, which reads Sova's note of the start back from its file. Its own file: a
+// named list and approvals don't share a process.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -112,5 +113,30 @@ for (const driver of DRIVERS) {
 
     for (let i = 0; i < 2; i++) await loader.loaderPass();
     assert.equal((await serving()).pid, rerun.pid, "then left running");
+  });
+
+  test(`a named list's command that can't be found stops the old program, and the list put right starts it, on ${driver}`, { timeout: 60_000, skip: driver === "systemd" && !hasSystemd ? "no systemd user manager" : false }, async () => {
+    use(driver);
+    loader.resetLoaderForTest();
+    const id = `lost-${driver}`;
+    ran.push([id, driver]);
+    const api = `http://127.0.0.1:${await program.freePort()}`;
+    const d = programFolder(`lost-${driver}`, ["s.mjs"]);
+    const up = async () => ["active", "activating"].includes((await program.programStatus(id)).state);
+    list([{ id, title: id, folder: d, run: ["node", "s.mjs"], api }]);
+    await loader.loaderPass();
+    await until("it runs", up);
+
+    list([{ id, title: id, folder: d, run: ["sova-test-no-such-program", "s.mjs"], api }]);
+    await loader.loaderPass();
+    assert.equal(await up(), false, "the old command stopped");
+    assert.match(loader.programNotFound(id) ?? "", /sova-test-no-such-program/, "the row says what wasn't found");
+    await loader.loaderPass();
+    assert.equal(await up(), false, "and nothing starts it while the list stays so");
+
+    list([{ id, title: id, folder: d, run: ["node", "s.mjs"], api }]);
+    await loader.loaderPass();
+    await until("the list put right starts it", up);
+    assert.equal(loader.programNotFound(id), undefined);
   });
 }

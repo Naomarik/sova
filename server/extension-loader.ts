@@ -12,7 +12,7 @@ import { asksOf, readDescription } from "./extension-description";
 import { extensionKeys, realClock, SYNC_MS, wakeExtensionKeys } from "./extension-keys";
 import { clearHealthOf, contractWords, extensionsFile, listedExtension, listedExtensions, tellPeersOfExtensions, validExtensionId, type ListedExtension } from "./extensions";
 import { chatsDirForExtensions, removeExtensionFolders } from "./extension-chats";
-import { extensionDataDir, forgetStartNotesForTest, freePort, ProgramNotFound, programStatus, programUnits, runsAsStarted, startProgram, stopProgram, type ProgramSpec } from "./extension-program";
+import { extensionDataDir, forgetStartNotesForTest, freePort, ProgramNotFound, programStatus, programUnits, runsAsStarted, startProgram, startStamp, stopProgram, type ProgramSpec } from "./extension-program";
 import { releaseViewWaiters } from "./card-views";
 import { cardOwnersChanged, closeCardsOfExtension, drawingOwner, setCardsTrusted } from "./transcript-cards";
 import { forgetLinkTrust } from "./extension-link-trust";
@@ -153,12 +153,13 @@ async function startNow(raw: Record<string, unknown>, restart: boolean, you: boo
     recentStarts.delete(id);
   }
   noteStart(id);
+  const spec = specOf(raw);
   try {
-    await startProgram(specOf(raw));
+    await startProgram(spec);
     notFound.delete(id);
   } catch (err) {
     if (!(err instanceof ProgramNotFound)) throw err;
-    notFound.set(id, err.message);
+    notFound.set(id, { message: err.message, stamp: stampOrNull(spec) });
   }
 }
 
@@ -396,8 +397,23 @@ export async function removeExtension(key: string, deleteData: boolean): Promise
 
 /** Stopped with Stop: not started again until Start or the next server start. */
 const stopped = new Set<string>();
-/** What a start couldn't find, for the row. */
-const notFound = new Map<string, string>();
+/** What a start couldn't find, for the row, and the start it was for: an entry changed since is tried again. */
+const notFound = new Map<string, { message: string; stamp: string | null }>();
+const stampOrNull = (spec: ProgramSpec): string | null => {
+  try {
+    return startStamp(spec);
+  } catch {
+    return null;
+  }
+};
+/** Not found for the entry as it stands now. */
+const stillNotFound = (id: string, raw: Record<string, unknown>): boolean => {
+  const was = notFound.get(id);
+  if (!was) return false;
+  if (was.stamp !== null && was.stamp === stampOrNull(specOf(raw))) return true;
+  notFound.delete(id);
+  return false;
+};
 const startedAt = new Map<string, number>();
 const recentStarts = new Map<string, number[]>();
 const START_BURST = 5;
@@ -408,7 +424,7 @@ const noteStart = (id: string) => {
   recentStarts.set(id, [...(recentStarts.get(id) ?? []).filter((t) => now - t < START_WINDOW_MS), now]);
 };
 export const programStartedAt = (id: string): number | undefined => startedAt.get(id);
-export const programNotFound = (id: string): string | undefined => notFound.get(id);
+export const programNotFound = (id: string): string | undefined => notFound.get(id)?.message;
 
 /** Programs that read chats, stopped for a Chats folder move (§app.chat-homes/chats-folder): none starts until released. */
 const heldForMove = new Set<string>();
@@ -454,7 +470,7 @@ const asStarted = (raw: Record<string, unknown>, st: Awaited<ReturnType<typeof p
 const watchProgram = (id: string): Promise<void> =>
   oneAtATime(id, async () => {
     const l = listedExtension(id);
-    if (!l || l.state !== "on" || !hasRun(l.raw) || typeof l.raw.api !== "string" || stopped.has(id) || notFound.has(id) || heldForMove.has(id)) return;
+    if (!l || l.state !== "on" || !hasRun(l.raw) || typeof l.raw.api !== "string" || stopped.has(id) || heldForMove.has(id) || stillNotFound(id, l.raw)) return;
     const st = await programStatus(id);
     if ((st.state === "active" || st.state === "activating") && asStarted(l.raw, st)) return;
     const recent = (recentStarts.get(id) ?? []).filter((t) => Date.now() - t < START_WINDOW_MS);

@@ -120,7 +120,10 @@ export const PROFILES = screen("profiles", {
       { context: "new-chats", when: "next-new-chat", note: "the model and effort a new chat with no messages opens on (defaults.json, written to match)", by: ["server/chat-manager.ts"] },
       { context: "gathering-sessions", when: "next-session", note: "the model a gathering session with none of its own opens on, and the one its photos are checked against", by: ["server/baton-loadout.ts", "server/baton-images.ts"] },
       { context: "merge-queue", when: "next-review", note: "the model the review and the merge thread fall back to when none is picked", by: ["server/merge-queue/models.ts"] },
-      { context: "open-chats", when: "next-message", note: "the alignment overrides of a chat with no helper pick, from the default helper profile (subagent-profiles-default.json, written to match)", by: ["server/align-settings.ts"] },
+      // The alignment overrides of a chat with no helper pick come from the default helper profile (subagent-profiles-default.json,
+      // written to match): its Visuals are taken at the chat's first build and kept, its Eagerness and style read at each turn.
+      { context: "new-chats", when: "next-new-chat", note: "the Visuals a new chat with no helper pick starts with, from the default helper profile (subagent-profiles-default.json, written to match)", by: ["server/align-settings.ts"] },
+      { context: "open-chats", when: "next-message", note: "the Eagerness and writing style a chat with no helper pick runs each turn with, from the default helper profile", by: ["server/modes/engine.ts"] },
       // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
       { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
       { context: "project-sessions", when: "next-session", note: "a playbook run's chat: the default's mode with align", by: ["server/projects/runtime-routes.ts"] },

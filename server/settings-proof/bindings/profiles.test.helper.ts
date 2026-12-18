@@ -15,6 +15,7 @@
  *   model and effort (startingModel at its own start: thread.ts), and the reviewer says it ran on them (reviewerModel);
  * - gathering-sessions × baton-loadout.ts and baton-images.ts: a gathering session with no model of its own opens on
  *   defaults.json's model and effort, and its writing link may send photos only while that model sees images;
+ * - new-chats × align-settings.ts: a chat with no helper pick starts with the default helper profile's Visuals;
  * - open-chats × profile-switch.ts: picking no profile (the page's OFF_KEY) in a chat on none switches it to the default.
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
@@ -26,9 +27,11 @@ import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.t
 
 /** The two profiles of yours the default moves between: each sets a model (A's sees images), an effort and modes of its own. */
 const PROFILES = {
-  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_SEER, thinking: "high", mode: "delegate", minorModes: [] as string[] },
-  "proof-default-b": { name: "Proof Default B", model: PROOF_PI_OTHER, thinking: "low", mode: "normal", minorModes: ["align"] },
+  "proof-default-a": { name: "Proof Default A", model: PROOF_PI_SEER, thinking: "high", mode: "delegate", minorModes: [] as string[], visuals: true },
+  "proof-default-b": { name: "Proof Default B", model: PROOF_PI_OTHER, thinking: "low", mode: "normal", minorModes: ["align"], visuals: false },
 } as const;
+/** Visuals with no helper profile to override them: mode-align.json's, absent (alignSettingsDefaults). */
+const VISUALS_NONE = false;
 type Id = keyof typeof PROFILES;
 /** What a chat opens on with no default and nothing saved for new chats: pi's own default (settings.json). */
 const NONE = { model: PROOF_PI_BASE, thinking: "off", mode: "normal", minorModes: [] as string[] };
@@ -46,9 +49,11 @@ async function profilesHere(env: ProofEnv): Promise<void> {
   for (const [id, p] of Object.entries(PROFILES)) {
     if (listed.joined?.some((r) => r.key === `user:${id}`)) continue;
     const { DEFAULT_LIMITS } = await import("../../../shared/profiles");
+    // Its helpers: this computer's starting ones, as a new profile gets them, with Visuals of its own (the alignment override).
+    const { id: _id, name: _name, ...template } = (await import("../../subagent-profiles")).subagentProfilesInfo(undefined, env.agentDir).template;
     const res = await env.request(
       "/api/profiles/mine",
-      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking }),
+      json("POST", { name: p.name, starts: { remove: [], grant: [], singleton: false, limits: DEFAULT_LIMITS, overseerMayStart: true, mode: p.mode, minorModes: p.minorModes }, model: p.model, thinking: p.thinking, helpers: { ...template, alignment: { visuals: p.visuals } } }),
     );
     const out = (await res.json()) as { savedKey?: string; error?: string };
     if (out.savedKey !== `user:${id}`) throw new Error(`making ${p.name}: ${res.status} ${out.error ?? out.savedKey}`);
@@ -238,7 +243,12 @@ async function pickedNone(env: ProofEnv, path: string): Promise<unknown> {
   return { profile, model, thinking };
 }
 
-const onDefault = (v: Id | null) => (v ? { ...PROFILES[v], minorModes: [...PROFILES[v].minorModes].sort() } : NONE);
+const onDefault = (v: Id | null) => (v ? (({ visuals: _v, ...p }) => ({ ...p, minorModes: [...p.minorModes].sort() }))(PROFILES[v]) : NONE);
+/** The Visuals a chat started with (its launch values, which decide its vis tools), as the chat holds them. */
+async function launchVisuals(path: string): Promise<unknown> {
+  const { acquireChat } = await import("../../chat-manager");
+  return (await acquireChat(path)).alignLaunch?.data?.visuals ?? "(no launch values)";
+}
 
 export const PROFILES_BINDINGS = {
   "profiles.default": {
@@ -277,6 +287,13 @@ export const PROFILES_BINDINGS = {
           opened: { take: (env) => heldChat(env, { link: true }), observe: async (h) => (({ model, thinking }) => ({ model, thinking }))(await chatState(h as string)) },
         },
         {
+          seam: "server/align-settings.ts alignForPick (subagent-profiles-default.json, written to match) → the Visuals a new chat with no helper pick starts with",
+          // A chat on no profile (no default applied, so no helper pick of its own).
+          observe: async (env) => launchVisuals(await newChat(env, { ownProfile: true })),
+          expect: (v: Id | null) => (v ? PROFILES[v].visuals : VISUALS_NONE),
+          opened: { take: (env) => heldChat(env, { ownProfile: true }), observe: async (h) => launchVisuals(h as string) },
+        },
+        {
           seam: "server/automation-session.ts createAutomationSession (mode.json's saved modes, a new user's in force) → the modes an automation's session that names none runs in",
           observe: async (env) => modesOf(await automationChat(env)),
           expect: (v: Id | null) => ({ mode: onDefault(v).mode, minorModes: onDefault(v).minorModes }),
@@ -310,7 +327,7 @@ export const PROFILES_BINDINGS = {
         opened: { take: async (env) => (async (q) => (await hold(q.path), q))(await queueChats(env)), observe: async (h) => queueOutcome(h as { path: string; review: unknown }) },
       },
       "open-chats": [
-        { pending: "the alignment overrides of a chat with no helper pick (subagent-profiles-default.json)", by: "server/align-settings.ts" },
+        { pending: "the Eagerness and style a chat with no helper pick runs each turn with (the engine's turn options)", by: "server/modes/engine.ts" },
         {
           seam: "server/profile-switch.ts switchTargetOf (POST /api/sessions/profile-switch with no profile) → the profile a chat on none is then on, its model and effort",
           observe: async (env) => pickedNone(env, await newChat(env, { ownProfile: true })),

@@ -503,7 +503,28 @@ async function notesBeforePause(h: Awaited<ReturnType<typeof aPairing>>): Promis
   return MOST;
 }
 
+// ---- quick actions: the composer's list -------------------------------------------------------------------
+
+const QA = (id: string, label: string, prompt: string): OverseerSettings["quickActions"][number] => ({ id, label, description: `${label}, from the proof.`, prompt });
+/** The Overseer composer's Quick Actions as the page takes them: GET /api/settings/overseer, read again when Settings closes. */
+async function composerQuickActions(env: ProofEnv): Promise<{ label: string; prompt: string }[]> {
+  const info = (await (await env.request("/api/settings/overseer")).json()) as { settings: OverseerSettings };
+  return info.settings.quickActions.map((a) => ({ label: a.label, prompt: a.prompt }));
+}
+
 export const OVERSEER_BINDINGS = {
+  "overseer.quick-actions": {
+    values: [[QA("tidy", "Tidy My Sessions", "Archive what's done.")], [QA("plan", "Plan The Day", "List what's next."), QA("land", "Land What's Ready", "Land each ready branch.")]],
+    save: (v, env) => saveForm(env, (s) => (s.quickActions = v)),
+    places: {
+      overseer: {
+        seam: "GET /api/settings/overseer (server/overseer.ts overseerSettingsInfo) → src/components/OverseerView.tsx quickActions(), the composer's list",
+        observe: composerQuickActions,
+        expect: (v: OverseerSettings["quickActions"]) => v.map((a) => ({ label: a.label, prompt: a.prompt })),
+        opened: { none: "the composer reads GET /api/settings/overseer again when Settings closes and the server keeps no copy: nothing made before a save answers after it" },
+      },
+    },
+  },
   "overseer.pair-notes": {
     values: [2, 3, null],
     save: (v, env) => saveForm(env, (s) => (s.pairNotesEachWay = v)),

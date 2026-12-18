@@ -23,7 +23,7 @@ const DAY = 24 * 60 * 60 * 1000;
 interface World {
   url: string;
   copy: string;
-  sha: { stable: string; master: string; branch: string; held: string };
+  sha: { stable: string; master: string; branch: string; held: string; older: string };
   root: string;
 }
 let world: World | null = null;
@@ -36,7 +36,7 @@ function theWorld(): World {
   const branch = r.commit(r.origin, "feat x");
   r.git(r.origin, "checkout", "--quiet", "master");
   const copy = r.clone("installed", { ref: "v0.2.0" });
-  world = { url: r.url, copy, root: r.root, sha: { stable: r.sha["v0.6.0"]!, master, branch, held: r.sha["v0.5.0"]! } };
+  world = { url: r.url, copy, root: r.root, sha: { stable: r.sha["v0.6.0"]!, master, branch, held: r.sha["v0.5.0"]!, older: r.sha["v0.1.0"]! } };
   return world;
 }
 
@@ -63,26 +63,37 @@ let timerIds = 0;
 const launched: UpgradePlan[] = [];
 let jobsDir = "";
 
+/** Restarts the server's service was asked for (deps.restart): the unit's name. */
+const restarts: string[] = [];
+
 /** The server's UpdatesManager, made fresh as a server's start makes it (routes.ts updates()), on the stand-ins. */
 async function serverUpdates(): Promise<void> {
-  const w = theWorld();
-  const { UpdatesManager } = await import("../../updates/manager");
-  const { gitIn } = await import("../../updates/git");
   const { stateRoot } = await import("../../state-root");
-  const routes = await import("../../updates/routes");
   current?.stop();
   timers.clear();
   launched.length = 0;
+  restarts.length = 0;
   clock = T0;
   jobsDir = join(stateRoot(), "updates", "jobs");
   rmSync(join(stateRoot(), "updates.json"), { force: true });
   rmSync(jobsDir, { recursive: true, force: true });
+  current = await managerOn(false);
+  const routes = await import("../../updates/routes");
+  routes.setUpdatesForTest(current);
+  routes.updates().start();
+}
+/** A manager on the stand-ins and the state root's updates.json; `checksOff` as SOVA_UPDATES_CHECK=off makes it. */
+async function managerOn(checksOff: boolean): Promise<UpdatesManager> {
+  const { UpdatesManager } = await import("../../updates/manager");
+  const { gitIn } = await import("../../updates/git");
+  const { stateRoot } = await import("../../state-root");
+  const w = theWorld();
   const info = installed(w);
-  current = new UpdatesManager({
+  return new UpdatesManager({
       file: join(stateRoot(), "updates.json"),
       jobsDir,
       repo: w.url,
-      checksOff: false,
+      checksOff,
       startedHead: null,
       install: async () => info,
       git: (dir) => gitIn(dir),
@@ -97,9 +108,8 @@ async function serverUpdates(): Promise<void> {
       jobEnv: () => ({}),
       serverLog: join(stateRoot(), "app-server.log"),
       log: () => {},
+      restart: async (unit) => (restarts.push(unit.name), null),
   });
-  routes.setUpdatesForTest(current);
-  routes.updates().start();
 }
 /** The manager the proof installed last (never the server's real one, which would probe this computer). */
 let current: UpdatesManager | null = null;
@@ -221,4 +231,147 @@ export const UPDATES_BINDINGS = {
       },
     },
   },
-} satisfies Record<string, SettingBinding | ActionBinding>;
+} satisfies Record<string, SettingBinding>;
+
+/** General's Updates buttons and Restart Sova, pressed as their sections press them, on the same server updates. */
+export const UPDATES_ACTIONS = {
+  "general.check-now": {
+    press: (env) => env.request("/api/updates/check", { method: "POST" }),
+    places: {
+      updates: {
+        seam: "POST /api/updates/check → server/updates/manager.ts check (server/updates/check.ts checkForUpdate, Update from at Stable): the last check Settings → General's Updates shows (GET /api/updates)",
+        arrange: serverUpdates,
+        observe: async (_h, env) => lastCheckSaid(env),
+        before: "no check yet",
+        get after() {
+          return `available: v0.6.0 at ${theWorld().sha.stable.slice(0, 7)}`;
+        },
+      },
+    },
+    refusals: [
+      {
+        what: "checking on a server whose checks are off (SOVA_UPDATES_CHECK=off)",
+        send: async (env) => withChecksOff(() => env.request("/api/updates/check", { method: "POST" })),
+        error: "Checks are off on this server (SOVA_UPDATES_CHECK=off).",
+      },
+    ],
+  },
+  "general.upgrade": {
+    press: (env) => env.request("/api/updates/apply", json("POST", { target: theWorld().sha.stable, confirm: true })),
+    places: {
+      updates: {
+        seam: "POST /api/updates/apply → server/updates/manager.ts apply (the offer of the last check: Stable's v0.6.0 to the copy at v0.2.0): the upgrade started, as Settings → General's Updates shows it (GET /api/updates job), and the installer the launcher was given",
+        arrange: async (env) => {
+          await serverUpdates();
+          const c = await env.request("/api/updates/check", { method: "POST" });
+          if (!c.ok) throw new Error(`the check before the press answered ${c.status}: ${await c.text()}`);
+        },
+        observe: async (_h, env) => {
+          const s = (await (await env.request("/api/updates")).json()) as { job: { state: string; to: { label: string } } | null };
+          const job = s.job ? `an upgrade to ${s.job.to.label}, ${s.job.state}` : "no upgrade";
+          return `${job}; launched: ${launched.map((p) => `${p.installRef} with ${p.installer ? "its own install.sh" : "no installer"}`).join(", ") || "nothing"}`;
+        },
+        before: "no upgrade; launched: nothing",
+        after: "an upgrade to v0.6.0, running; launched: v0.6.0 with its own install.sh",
+      },
+    },
+    refusals: [
+      {
+        what: "an upgrade to a commit the last check didn't offer",
+        send: (env) => env.request("/api/updates/apply", json("POST", { target: theWorld().sha.master, confirm: true })),
+        error: "The update on offer changed since this page loaded. Check again.",
+      },
+      {
+        what: "an upgrade not confirmed",
+        send: (env) => env.request("/api/updates/apply", json("POST", { target: theWorld().sha.stable })),
+        error: "Confirm the upgrade: { target, confirm: true }.",
+      },
+      {
+        what: "an upgrade while Sova is restarting",
+        send: async (env) => {
+          const r = await env.request("/api/updates/restart", { method: "POST" });
+          if (r.status !== 202) throw new Error(`the restart before it answered ${r.status}: ${await r.text()}`);
+          return env.request("/api/updates/apply", json("POST", { target: theWorld().sha.stable, confirm: true }));
+        },
+        error: "Sova is restarting. Upgrade once it's back.",
+      },
+    ],
+    confirm: { pending: "its question is the section's own inline confirm (src/components/UpdatesSettings.tsx, \"Confirm the upgrade\"), not a step of src/lib: the confirms batch" },
+    parts: {
+      now: { by: "press", route: "POST /api/updates/apply", note: "Upgrade Now, in the inline confirm, sends the press's own route" },
+      "back-now": {
+        by: "effect",
+        context: "updates",
+        note: "Go Back Now, holding a release older than what runs (an installed copy only), starts going back behind its own confirm",
+        press: (env) => env.request("/api/updates/apply", json("POST", { target: theWorld().sha.older, confirm: true, goingBack: true })),
+        proof: {
+          seam: "POST /api/updates/apply with goingBack → server/updates/manager.ts apply (A specific release v0.1.0 held, the copy at v0.2.0, the check's offer: back): the job started, what the launcher was given, and Upgrade automatically after",
+          arrange: async (env) => {
+            await serverUpdates();
+            const held = await env.request("/api/updates/settings", json("PUT", { source: { kind: "release", tag: "v0.1.0" }, autoCheck: true, autoUpgrade: false }));
+            if (!held.ok) throw new Error(`holding v0.1.0 answered ${held.status}: ${await held.text()}`);
+            const c = await env.request("/api/updates/check", { method: "POST" });
+            if (!c.ok) throw new Error(`the check before the press answered ${c.status}: ${await c.text()}`);
+          },
+          observe: async (_h, env) => {
+            const s = (await (await env.request("/api/updates")).json()) as { job: { state: string; back?: boolean; to: { label: string } } | null };
+            const job = s.job ? `${s.job.back ? "going back" : "an upgrade"} to ${s.job.to.label}, ${s.job.state}` : "no upgrade";
+            return `${job}; launched: ${launched.map((p) => `${p.installRef}${p.back ? ", back, settings copied first" : ""}`).join(", ") || "nothing"}`;
+          },
+          before: "no upgrade; launched: nothing",
+          after: "going back to v0.1.0, running; launched: v0.1.0, back, settings copied first",
+        },
+      },
+    },
+  },
+  "general.restart": {
+    press: (env) => env.request("/api/updates/restart", { method: "POST" }),
+    places: {
+      server: {
+        seam: "POST /api/updates/restart, server/updates/routes.ts → server/updates/manager.ts restart: the restart of the service that runs this copy, scheduled with systemd, and what Settings → General's Server block then offers (GET /api/updates running)",
+        arrange: serverUpdates,
+        observe: async (_h, env) => {
+          const s = (await (await env.request("/api/updates")).json()) as { running: { canRestart: boolean; restartWhyNot: string | null } };
+          return `${restarts.length ? `${restarts.join(", ")} restarting` : "no restart"}; ${s.running.canRestart ? "Restart Sova offered" : `not offered: ${s.running.restartWhyNot}`}`;
+        },
+        before: "no restart; Restart Sova offered",
+        after: "sova.service restarting; not offered: Sova is already restarting.",
+      },
+    },
+    refusals: [
+      {
+        what: "a restart while an upgrade runs",
+        send: async (env) => {
+          const r = await env.request("/api/updates/check", { method: "POST" });
+          if (!r.ok) throw new Error(`the check before it answered ${r.status}`);
+          const a = await env.request("/api/updates/apply", json("POST", { target: theWorld().sha.stable, confirm: true }));
+          if (!a.ok) throw new Error(`the upgrade before it answered ${a.status}: ${await a.text()}`);
+          // The upgrade is this refusal's own setting up: gone again once the restart was refused.
+          return env.request("/api/updates/restart", { method: "POST" }).finally(forgetJobs);
+        },
+        error: "An upgrade is running; it restarts Sova itself.",
+      },
+    ],
+    confirm: { pending: "its question is the Server block's own inline confirm (src/components/ServerSettings.tsx, \"Confirm the restart\"), not a step of src/lib: the confirms batch" },
+    parts: { now: { by: "press", route: "POST /api/updates/restart", note: "Restart Now, in the inline confirm, sends the press's own route" } },
+  },
+} satisfies Record<string, ActionBinding>;
+
+/** The last check as Settings → General's Updates shows it. */
+async function lastCheckSaid(env: ProofEnv): Promise<string> {
+  const s = (await (await env.request("/api/updates")).json()) as { lastCheck: { ok: boolean; error?: string; result?: { state: string; target?: { sha: string; label: string } } } | null };
+  const c = s.lastCheck;
+  if (!c) return "no check yet";
+  if (!c.ok) return `failed: ${c.error}`;
+  return c.result?.target ? `${c.result.state}: ${c.result.target.label} at ${c.result.target.sha.slice(0, 7)}` : `${c.result?.state}`;
+}
+/** Press on a server whose checks are off (its manager made so, on the same file), then the proof's own again. */
+async function withChecksOff(press: () => Promise<Response>): Promise<Response> {
+  const routes = await import("../../updates/routes");
+  routes.setUpdatesForTest(await managerOn(true));
+  try {
+    return await press();
+  } finally {
+    routes.setUpdatesForTest(current);
+  }
+}

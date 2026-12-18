@@ -12,6 +12,7 @@ import { valueAt, type Setting, type SettingId, type StoreId } from "../shared/s
 import { normalizeDecisionSettings } from "./decide-settings";
 import { readBatonSettings } from "./baton-settings";
 import { reconcileOn } from "../src/lib/decision-form";
+import { RECONCILE_DEFAULT } from "../shared/decisions";
 import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
@@ -69,7 +70,12 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
     parse: choiceOf,
   }),
   "decisions.attention": dec((s) => s.features.attention),
-  "decisions.reconcile": dec((s) => reconcileOn(s.features)),
+  // What the server acts on (server/reconcile.ts) and what the row shows (src/lib/decision-form.ts) must be one value.
+  "decisions.reconcile": dec((s) => {
+    const server = s.features.reconcile ?? RECONCILE_DEFAULT;
+    if (server !== reconcileOn(s.features)) throw new Error("reconcile: the row and the server disagree");
+    return server;
+  }),
   "decisions.message-labels": dec((s) => s.features.messageLabels === true),
   "decisions.never-send-tui": dec((s) => s.neverSendTui),
   "decisions.exclusions": dec((s) => s.exclusions, { samples: [["/a", "~/b"], ["~"], ["/a", "x"], ["/a/", "/a", " ~/c "], Array.from({ length: 120 }, (_, i) => `/f${i}`)] }),

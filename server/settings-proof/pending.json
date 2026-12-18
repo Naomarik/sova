@@ -144,6 +144,7 @@
     "mesh.subscriptions × accounts × opened",
     "mesh.front-door × page × opened",
     "mesh.subscriptions × page × opened",
-    "mesh.host-name × accounts × opened"
+    "mesh.host-name × accounts × opened",
+    "mesh.host-name × server × server/transport/routes.ts"
   ]
 }

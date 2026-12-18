@@ -12,7 +12,7 @@ import type { MeshInfoView } from "../../../shared/mesh-access";
 import type { ClaudeAccountsInfo, ClaudePoolInfo, OpenAiAccountInfo, ProviderKeysInfo } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, proofApp } from "../harness.test.helper";
-import { B, docExchange, extensionExchange, fromBPeer, loginExchange, meshWorld, newerPeerRefused, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
+import { B, docExchange, extensionExchange, fromBPeer, linkMemberName, loginExchange, meshWorld, newerPeerRefused, poolBorrows, poolReturn } from "./mesh-peer.test.helper";
 
 /** The name a peer's probe is told. */
 async function helloName(env: ProofEnv): Promise<string> {
@@ -252,6 +252,12 @@ export const MESH_BINDINGS = {
           opened: { none: "the configuration is generated afresh from peers.json at each ask; nothing is kept from before the save" },
         },
         {
+          seam: "server/mesh/links.ts MeshLinks' hostLabel (GET /api/mesh/links, the Links list, after b handed this host its copy of a link through the peer listener's gate): the name this host's member is listed under",
+          observe: linkMemberName,
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "each link listed names its members' hosts anew at each listing, from the mesh read then" },
+        },
+        {
           seam: "server/mesh/resync.ts ResyncService's selfOf (GET /api/mesh/resync, the Mesh page's Update hosts sheet): the name the sheet gives this host, whose build the others are compared with",
           observe: async (env) => {
             const res = await env.request("/api/mesh/resync");
@@ -290,12 +296,15 @@ export const MESH_BINDINGS = {
           opened: { none: TOLD_AT_GET },
         },
       ],
-      server: {
-        seam: "server/transport/agent-wire.ts liveAgentDeps's device (server/transport/agent.ts prepareDestination, a transport arriving here that waits for you): the device the Needs you names",
-        observe: transportNames,
-        expect: (v: string | null) => v ?? hostId,
-        opened: { none: "the Transport agent's dependencies, made once before any save as at Sova's start, name the device anew at each sentence" },
-      },
+      server: [
+        {
+          seam: "server/transport/agent-wire.ts liveAgentDeps's device (server/transport/agent.ts prepareDestination, a transport arriving here that waits for you): the device the Needs you names",
+          observe: transportNames,
+          expect: (v: string | null) => v ?? hostId,
+          opened: { none: "the Transport agent's dependencies, made once before any save as at Sova's start, name the device anew at each sentence" },
+        },
+        { pending: "the name a transport sent from here gives its destination (server/transport/source.ts's offer and package, sourceLabel and nodeLabel): needs a transport started from a chat here", by: "server/transport/routes.ts" },
+      ],
     },
   },
   "mesh.sync-settings": {

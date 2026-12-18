@@ -110,6 +110,23 @@ export async function newerPeerRefused(env: ProofEnv, method: string, path: stri
 /** b's call to this host as a peer's own client sends it, for a place that answers b (a JSON answer, or a throw). */
 export const fromBPeer = <T>(env: ProofEnv, method: string, path: string, body?: unknown): Promise<T> => fromB<T>(env, method, path, body);
 
+let linked = 0;
+/**
+ * The name the Links list gives this host's member of a link (GET /api/mesh/links, as the page lists links): b hands
+ * this host its copy of a link between a session here and one of b's, as a link's maker sends it (POST /api/peer/links
+ * through the peer listener's gate), ended (so no session needs to run here for it), new each time.
+ */
+export async function linkMemberName(env: ProofEnv): Promise<string | null> {
+  const id = `lk_${(0xb0000000 + ++linked).toString(16).padStart(16, "0")}`;
+  const link = { id, createdAt: Date.now(), createdBy: B.nodeId, endedAt: Date.now(), members: [{ nodeId: "nA", sessionId: `proof-a-${linked}`, path: "/proof/a.jsonl" }, { nodeId: B.nodeId, sessionId: `proof-b-${linked}`, path: "/proof/b.jsonl" }] };
+  await fromB(env, "POST", "/api/peer/links", { link, you: "nA" });
+  const res = await env.request("/api/mesh/links?brief=1");
+  if (!res.ok) throw new Error(`the links list answered ${res.status}: ${await res.text()}`);
+  const got = ((await res.json()) as { links: { link: { id: string }; members: { self?: boolean; hostLabel: string }[] }[] }).links.find((l) => l.link.id === id);
+  if (!got) throw new Error(`the links list doesn't list ${id}`);
+  return got.members.find((m) => m.self)?.hostLabel ?? null;
+}
+
 let fresh = 0;
 /** A folder of b's own, new for each exchange. */
 const bDir = (): string => {

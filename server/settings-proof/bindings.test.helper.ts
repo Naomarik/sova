@@ -15,6 +15,7 @@ import { PROFILES_BINDINGS } from "./bindings/profiles.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
+import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
 
 type Table = { [K in SettingId as (typeof SETTINGS)[K] extends Fact ? never : K]: Bound };
 
@@ -28,6 +29,7 @@ export const SERVER_BINDINGS: Table = {
   ...PROFILES_BINDINGS,
   ...SEARCH_BINDINGS,
   ...EXTENSIONS_BINDINGS,
+  ...ACCOUNTS_BINDINGS,
   "alignment.eagerness": pending("Alignment: next"),
   "alignment.style": pending("Alignment: next"),
   "alignment.visuals": pending("Alignment: next"),
@@ -103,14 +105,12 @@ export const SERVER_BINDINGS: Table = {
   "accounts.pool-keeper": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.pool-order": pending("Accounts: the pool agent's keeper and lending: next"),
   "accounts.pool-logins": pending("Accounts: the pool agent's keeper and lending: next"),
-  "accounts.api-keys": pending("a secret in pi's auth.json: its proof saves through PUT /api/settings/accounts/keys/<provider>"),
   "accounts.add-login": pending("a button: its effect and refusal"),
   "accounts.sign-in-again": pending("a button: its effect and refusal"),
   "accounts.clear-login": pending("a button: its effect and refusal"),
   "accounts.remove-login": pending("a button: its effect and refusal"),
   "accounts.return-login": pending("a button: its effect and refusal"),
   "accounts.take-back": pending("a button: its effect and refusal"),
-  "accounts.remove-key": pending("a button: its effect and refusal"),
   "accounts.test-key": pending("a button: its effect and refusal"),
   "accounts.openai-sign-in": pending("a button: its effect and refusal"),
   "accounts.openai-sign-out": pending("a button: its effect and refusal"),

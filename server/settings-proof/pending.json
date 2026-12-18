@@ -81,14 +81,12 @@
     "accounts.pool-keeper",
     "accounts.pool-order",
     "accounts.pool-logins",
-    "accounts.api-keys",
     "accounts.add-login",
     "accounts.sign-in-again",
     "accounts.clear-login",
     "accounts.remove-login",
     "accounts.return-login",
     "accounts.take-back",
-    "accounts.remove-key",
     "accounts.test-key",
     "accounts.openai-sign-in",
     "accounts.openai-sign-out",
@@ -175,6 +173,14 @@
     "extensions.choose-folder × confirm",
     "extensions.remove × open-chats",
     "extensions.remove × confirm",
-    "extensions.remove#confirm-button"
+    "extensions.remove#confirm-button",
+    "accounts.api-keys × open-chats",
+    "accounts.api-keys × workers",
+    "accounts.api-keys × new-chats",
+    "accounts.api-keys × decisions",
+    "accounts.api-keys × usage",
+    "accounts.api-keys × mesh",
+    "accounts.remove-key × mesh",
+    "accounts.remove-key × confirm"
   ]
 }

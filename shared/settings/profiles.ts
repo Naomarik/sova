@@ -111,6 +111,9 @@ export const PROFILES = screen("profiles", {
     save: "staged",
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "a new chat with no profile named", by: ["server/default-start.ts", "server/session-profile-routes.ts"] },
+      // Choosing a default also writes its modes into mode.json (the store mode-default, a mirror of this setting).
+      { context: "new-chats", when: "next-new-chat", note: "the modes a new chat starts in where nothing names them (mode.json, written to match)", by: ["server/modes/engine.ts"] },
+      { context: "new-chats", when: "next-new-chat", note: "an automation's session nobody sits at: the saved modes for each field it leaves unnamed", by: ["server/automation-session.ts"] },
       // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
       { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
       { context: "project-sessions", when: "next-session", note: "a playbook run's chat: the default's mode with align", by: ["server/projects/runtime-routes.ts"] },

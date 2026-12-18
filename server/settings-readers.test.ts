@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { test } from "node:test";
-import { STORES, isAction, isSetting, placesOf, settingsList, type Store, type StoreId } from "../shared/settings";
+import { STORES, STORE_IDS, isAction, isSetting, placesOf, settingsList, type Store, type StoreId } from "../shared/settings";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -112,6 +112,11 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     },
   ],
   "extension-link-trust": [{ module: "extension-link-trust", names: ["linkTrusted", "readLinkTrustFile"] }],
+  // The modes new sessions start in, a mirror of Profiles' default: read through the server's two readers and the engine's.
+  "mode-default": [
+    { module: "mode-state", names: ["readMode", "readSavedMode", "hasNewUserModes"] },
+    { module: "pi-config/extensions/mode/state", names: ["loadState", "loadSavedState"] },
+  ],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
@@ -135,7 +140,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/sova-settings.ts": { why: "a Create chat's settings card reads and writes the file as the screen does" },
   "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
   "server/app.ts": {
-    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on",
+    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on, and its Save as Default answers with the modes new chats then start in",
     only: [
       "{ settings: decisionSettings,",
       "modeInfo(readMode(), defaultMemoryChoice())",
@@ -147,6 +152,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
       "return c.json(subagentProfilesInfo(restorePick((await deps.extensionEntriesOf(path)) as Parameters<typeof restorePick>[0])));",
       "return c.json(subagentProfilesInfo());",
       "const result = restoreReplacedProfiles(file);",
+      "return c.json({ ...modeInfo(readMode()), defaultProfile });",
     ],
   },
   "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
@@ -178,6 +184,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/mcp/rows.ts": { why: "a server's row as Settings → MCP Servers and a project page show it: its switches, tools, approval and state" },
   "server/web/search-settings-routes.ts": { why: "Settings → Search's own GET and PUT, and its Try Again" },
   "server/extension-routes.ts": { why: "Settings → Extensions' own routes: the rows it shows (each extension's state and link trust) and its buttons" },
+  "server/chat-manager.ts": { why: "a chat's mode starts as a placeholder read from mode.json, replaced by its own when it binds", only: ["modeState: ModeState = readMode();"] },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 
@@ -250,6 +257,19 @@ for (const store of declaredStores.filter((s) => READERS[s]))
     assert.deepEqual(unplaced, [], `reads ${store} and no declaration names it: add it to a follower's by, or to NOT_PLACES with why`);
   });
 
+// A mirror of a setting (STORES' `mirror`): each module that reads it is one of that setting's places.
+for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
+  test(`each module that reads ${store} is a place of the setting it mirrors, or not a place`, () => {
+    const { mirror, owner } = STORES[store] as Store;
+    const d = settingsList().find((x) => x.id === mirror!.of)!;
+    const named = new Set([mirror!.by, ...placesOf(d).flatMap((p) => p.by)]);
+    const beyondExempt = new Set(readersOf(store, true));
+    const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
+    const isReader = (m: string) => (READERS[store] ?? []).some((r) => "module" in r && m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`);
+    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !isReader(m));
+    assert.deepEqual(unplaced, [], `reads ${store}, a mirror of ${mirror!.of}: add it to that setting's places, or to NOT_PLACES with why`);
+  });
+
 test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("decisions").includes("server/overseer.ts"));
   assert.ok(readersOf("baton").includes("server/baton.ts"));
@@ -264,6 +284,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
+  assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 
 test("an exempt use is one the module still has, so an exemption can't outlive the code it names", () => {

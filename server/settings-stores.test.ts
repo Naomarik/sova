@@ -8,6 +8,8 @@
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { RETIRED, STORES, STORE_IDS, hasKey, isSetting, oldKeyPath, settingsList, type Setting, type Store, type StoreId } from "../shared/settings";
 import { OWNERS, STORE_OWNERS, cleanupOwners, otherValue, setAt } from "./settings-owners.test.helper";
 
@@ -60,6 +62,19 @@ describe("every declared key survives its owner's read", () => {
     test(store, () => {
       const read = STORE_OWNERS[store]!.read(fullDoc(store));
       assert.deepEqual(settingsOf(store).filter((d) => !hasKey(read, d.key)).map((d) => d.id), [], "declared on a key the owner neither reads nor keeps");
+    });
+});
+
+describe("a mirror keeps only the keys it mirrors, and the module named writes it", () => {
+  for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
+    test(store, () => {
+      const { mirror, internal = [], foreign = [] } = STORES[store] as Store;
+      const read = STORE_OWNERS[store]!.read(STORE_OWNERS[store]!.base);
+      const within = (k: string) => [...mirror!.keys, ...internal, ...foreign].some((o) => k === o || k.startsWith(`${o}.`));
+      assert.deepEqual(leaves(read).filter((k) => !within(k)), [], "kept by the owner, and neither mirrored, internal nor foreign");
+      assert.deepEqual(mirror!.keys.filter((k) => !hasKey(read, k)), [], "mirrored on a key the owner neither reads nor keeps");
+      assert.ok(settingsList().some((d) => d.id === mirror!.of && isSetting(d)), `${mirror!.of} isn't a declared setting`);
+      assert.match(readFileSync(join(import.meta.dirname, "..", mirror!.by), "utf8"), /\bwriteMode\(/, `${mirror!.by} no longer writes it`);
     });
 });
 

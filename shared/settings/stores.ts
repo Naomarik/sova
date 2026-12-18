@@ -39,6 +39,12 @@ export interface Store {
   foreign?: readonly string[];
   /** It holds one value, not a document of keys: its one setting's key is "" (a secret file). */
   single?: true;
+  /**
+   * Not a store of settings: a file written only to match a declared setting (an older default file kept equal to the
+   * chosen default), by the module named. Its keys are these, and every module that reads it is one of that
+   * setting's places (server/settings-readers.test.ts), so a new key or a new reader is caught all the same.
+   */
+  mirror?: { of: string; keys: readonly string[]; by: string };
   /** Values the whole document must hold to be read at all (`version: 1`); otherwise every setting in it reads as unset. */
   requires?: Readonly<Record<string, unknown>>;
 }
@@ -123,6 +129,17 @@ export const STORES = {
   extensions: s({ file: "~s/extensions.json", place: "host", owner: "server/extensions.ts", internal: ["version"], requires: { version: 1 } }),
   // Which extensions may link computers without asking, each tied to the approval it was given under.
   "extension-link-trust": s({ file: "~s/extension-link-trust.json", place: "host", owner: "server/extension-link-trust.ts", internal: ["version"], requires: { version: 1 } }),
+  // The modes new sessions start in. Settings never writes it as a value of its own: choosing a default profile (or saving
+  // into it) writes it to match (server/default-profile.ts writeOlderDefaults); the mode menu writes it outside Settings.
+  // The shortcuts are the terminal's, set by hand.
+  "mode-default": s({
+    file: "~a/mode.json",
+    place: "computer",
+    owner: "server/mode-state.ts",
+    internal: ["version"],
+    foreign: ["shortcut", "viewerShortcut", "minorShortcuts"],
+    mirror: { of: "profiles.default", keys: ["mode", "strict", "minorModes"], by: "server/default-profile.ts" },
+  }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

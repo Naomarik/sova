@@ -13,7 +13,9 @@
  *   offers Your Messages only while it is on (server/usage-routes.ts, through the usage helper in-process).
  * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
  */
+import { EventEmitter } from "node:events";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { PassThrough } from "node:stream";
 import { join } from "node:path";
 import type { DecisionSettings, SessionSummary, WorkerChoice } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
@@ -117,6 +119,55 @@ async function yourMessagesOffered(helper: unknown, env: ProofEnv): Promise<bool
 }
 
 const HAIKU: WorkerChoice = { backend: "claude-code", model: "claude-haiku-4-5", effort: "low" };
+/** A second claude-code pick that differs from HAIKU in model and effort both. */
+const OPUS_HIGH: WorkerChoice = { backend: "claude-code", model: "claude-opus-5-5", effort: "high" };
+
+/**
+ * The decision runtime as the server builds it (server/decide-runtime.ts createDecisionRuntime: its own
+ * settings and key readers), with only its outer ports faked: Jev unreachable, and `claude` a recording stand-in
+ * that answers. One canned check through it: which model and effort the fallback ran, or null if none ran.
+ */
+async function fallbackRuntime(env: ProofEnv): Promise<{ rt: { provider: { decide(r: unknown): Promise<unknown> } }; runs: string[][] }> {
+  const { createDecisionRuntime } = await import("../../decide-runtime");
+  const runs: string[][] = [];
+  const spawn = ((_bin: string, args: string[]) => {
+    const child = new EventEmitter() as EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough; kill: () => void };
+    child.stdin = new PassThrough();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    runs.push(args);
+    child.stdin.on("finish", () => {
+      child.stdout.end(JSON.stringify({ type: "result", is_error: false, result: "", structured_output: { asks: { p: 0.9 } } }));
+      setImmediate(() => child.emit("close", 0));
+    });
+    child.stdin.resume();
+    return child;
+  }) as unknown as typeof import("node:child_process").spawn;
+  const rt = createDecisionRuntime({
+    fetch: (async () => {
+      throw new Error("Jev unreachable (the proof's stand-in)");
+    }) as unknown as typeof fetch,
+    llm: { claudeBin: "claude", spawn, agentDir: () => env.agentDir },
+    callsFile: null,
+    log: () => {},
+  });
+  return { rt, runs };
+}
+async function fallbackRan(h: Awaited<ReturnType<typeof fallbackRuntime>>): Promise<{ model: string; effort: string | null } | null> {
+  const before = h.runs.length;
+  try {
+    await h.rt.provider.decide({ purpose: "attention", state: { assistant_last: "Shall I push?" }, questions: { asks: { type: "boolean", instructions: "Does it ask?" } } });
+  } catch {
+    // Nobody could answer: nothing ran.
+  }
+  const args = h.runs[before];
+  if (!args) return null;
+  const at = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1]! : null);
+  return { model: at("--model")!, effort: at("--effort") };
+}
+/** What a claude-code pick runs as: its model (stored canonical, and the CLI is handed the canonical id) and its effort. */
+const ranAs = (v: WorkerChoice | null) => (v ? { model: v.model, effort: v.effort ?? null } : null);
 
 export const DECISIONS_BINDINGS = {
   "decisions.jev": {
@@ -128,15 +179,26 @@ export const DECISIONS_BINDINGS = {
   },
   "decisions.fallback": {
     prepare: keyed,
-    values: [HAIKU, null],
+    // A Suggested button only puts its pick in the form; Save Changes sends it as any other pick.
+    values: [HAIKU, OPUS_HIGH, null],
     save: (v, env) => saveForm(env, (s) => (s.fallback = v)),
     places: {
-      decisions: {
-        seam: "server/decide-runtime.ts decisionRuntime().chain.status()",
-        observe: asked,
-        expect: (v: WorkerChoice | null) => (v ? ["jev", "claude-code"] : ["jev"]),
-        opened: longLived,
-      },
+      decisions: [
+        {
+          seam: "server/decide-runtime.ts decisionRuntime().chain.status()",
+          observe: asked,
+          expect: (v: WorkerChoice | null) => (v ? ["jev", "claude-code"] : ["jev"]),
+          opened: longLived,
+        },
+        {
+          // Jev can't answer: the fallback does, with the model and effort saved.
+          seam: "server/decide-runtime.ts createDecisionRuntime().provider.decide → server/decide-llm.ts claudeArgs",
+          observe: async (env) => fallbackRan(await fallbackRuntime(env)),
+          expect: ranAs,
+          // A runtime made before the save runs the new pick at its next check, not the one it first built.
+          opened: { take: fallbackRuntime, observe: (h) => fallbackRan(h as Awaited<ReturnType<typeof fallbackRuntime>>) },
+        },
+      ],
     },
   },
   "decisions.message-labels": {

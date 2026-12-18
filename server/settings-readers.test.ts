@@ -31,16 +31,23 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
   ],
 };
 
-/** Modules that read a store only to show or save it, or to hand it on to a place named elsewhere; each with why. */
-const NOT_PLACES: Record<string, string> = {
-  "server/decide-routes.ts": "Settings → Decisions' own GET and PUT, and the screen's warning",
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
-  "server/project-assistant-routes.ts": "Settings → Organizations' own GET and the assistant default's route",
-  "server/app.ts": "composition root: hands decisionSettings to alignment triage and worker checks, both declared; the mode menu's GET shows the memory choice new chats start on",
-  "server/index.ts": "composition root: hands decisionSettings to the attention signals, declared",
-  "server/message-labeller-wiring.ts": "hands decisionSettings to the message labeller, declared",
-  "server/memory/routes.ts": "Settings → Memory's own GET and PUT, and a chat's or overseer's memory as its menu shows it",
-  "server/mode.ts": "the mode menu's answer: shows the memory choice new chats start on",
+/**
+ * Modules that read a store only to show or save it, or to hand it on to a place named elsewhere; each with
+ * why. A module whose other code may grow into a real place (a composition root) is exempt only for the
+ * exact uses in `only`: any other use of a reader in it still counts.
+ */
+const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
+  "server/decide-routes.ts": { why: "Settings → Decisions' own GET and PUT, and the screen's warning" },
+  "server/sova-settings.ts": { why: "a Create chat's settings card reads and writes the file as the screen does" },
+  "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
+  "server/app.ts": {
+    why: "composition root: hands decisionSettings to alignment triage and worker checks, both declared; the mode menu's GET shows the memory choice new chats start on",
+    only: ["{ settings: decisionSettings,", "modeInfo(readMode(), defaultMemoryChoice())"],
+  },
+  "server/index.ts": { why: "composition root: hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
+  "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },
+  "server/memory/routes.ts": { why: "Settings → Memory's own GET and PUT, and a chat's or overseer's memory as its menu shows it" },
+  "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 
 function files(dir: string): string[] {
@@ -50,34 +57,42 @@ function files(dir: string): string[] {
     return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper/.test(name) ? [p] : [];
   });
 }
-const sources = ["server", "src", "shared", "pi-config/extensions"].flatMap((d) => files(join(ROOT, d))).map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, "utf8") }));
-
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Whether an import's specifier, written in `file`, names `server/<module>` (a relative path, with or without .ts). */
-const importsFrom = (file: string, spec: string, module: string) => spec.startsWith(".") && normalize(join(dirname(file), spec)).replace(/\.tsx?$/, "") === `server/${module}`;
+/** An import's specifier written in `file`, as the repo path it names without its extension; a package's stays as written. */
+const resolved = (file: string, spec: string) => (spec.startsWith(".") ? normalize(join(dirname(file), spec)).replace(/\.tsx?$/, "") : spec);
+
+/** Each source's imports, parsed once: named or destructured (`{ a, b as c }` → a, b) and namespaces (`* as m`, `m = await import(…)`). */
+const sources = ["server", "src", "shared", "pi-config/extensions"]
+  .flatMap((d) => files(join(ROOT, d)))
+  .map((p) => {
+    const path = relative(ROOT, p);
+    const text = readFileSync(p, "utf8");
+    const named = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g), ...text.matchAll(/\{([^}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({
+      from: resolved(path, m[2]!),
+      names: m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!),
+    }));
+    const spaces = [...text.matchAll(/import\s*\*\s*as\s+(\w+)\s+from\s*["']([^"']+)["']/g), ...text.matchAll(/(\w+)\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({ from: resolved(path, m[2]!), ns: m[1]! }));
+    return { path, text, named, spaces };
+  });
 
 /**
  * The modules that import one of a store's readers from its module and use it: a named or destructured
- * import used beyond its import (called, or handed on), or a namespace (`import * as m`, `m = await import(…)`)
- * whose member it reaches (`m.reader`).
+ * import used beyond its import (called, or handed on), or a namespace whose member it reaches (`m.reader`).
+ * A module's exempt uses (NOT_PLACES `only`) are taken out before counting, so any other use still counts.
  */
-function readersOf(store: StoreId): string[] {
+function readersOf(store: StoreId, exempt = false): string[] {
   const found = new Set<string>();
-  for (const { module, names } of READERS[store] ?? [])
+  for (const { module, names } of READERS[store] ?? []) {
+    const target = `server/${module}`;
     for (const f of sources) {
-      const named = [/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g, /\{([^}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g];
-      const imported = named
-        .flatMap((re) => [...f.text.matchAll(re)])
-        .filter((m) => importsFrom(f.path, m[2]!, module))
-        .flatMap((m) => m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!));
-      const uses = (n: string) => (f.text.match(new RegExp(`\\b${esc(n)}\\b`, "g")) ?? []).length >= 2;
-      const spaces = [/import\s*\*\s*as\s+(\w+)\s+from\s*["']([^"']+)["']/g, /(\w+)\s*=\s*await\s+import\(\s*["']([^"']+)["']/g];
-      const ns = spaces
-        .flatMap((re) => [...f.text.matchAll(re)])
-        .filter((m) => importsFrom(f.path, m[2]!, module))
-        .map((m) => m[1]!);
-      if (names.some((n) => (imported.includes(n) && uses(n)) || ns.some((m) => new RegExp(`\\b${m}\\.${esc(n)}\\b`).test(f.text)))) found.add(f.path);
+      const imported = f.named.filter((i) => i.from === target).flatMap((i) => i.names);
+      const ns = f.spaces.filter((s) => s.from === target).map((s) => s.ns);
+      if (!imported.length && !ns.length) continue;
+      const text = exempt ? (NOT_PLACES[f.path]?.only ?? []).reduce((t, use) => t.split(use).join(""), f.text) : f.text;
+      const uses = (n: string) => (text.match(new RegExp(`\\b${esc(n)}\\b`, "g")) ?? []).length >= 2;
+      if (names.some((n) => (imported.includes(n) && uses(n)) || ns.some((m) => new RegExp(`\\b${m}\\.${esc(n)}\\b`).test(text)))) found.add(f.path);
     }
+  }
   return [...found].sort();
 }
 
@@ -91,7 +106,9 @@ for (const store of declaredStores.filter((s) => READERS[s]))
   test(`each module that reads ${store} is a place a declaration names, or not a place`, () => {
     const named = new Set(settingsList().filter((d) => (isSetting(d) ? d.store === store : false)).flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
     const owner = (STORES[store] as Store).owner;
-    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !NOT_PLACES[m] && !(READERS[store] ?? []).some((r) => m === `server/${r.module}.ts`));
+    const beyondExempt = new Set(readersOf(store, true));
+    const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
+    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !(READERS[store] ?? []).some((r) => m === `server/${r.module}.ts`));
     assert.deepEqual(unplaced, [], `reads ${store} and no declaration names it: add it to a follower's by, or to NOT_PLACES with why`);
   });
 
@@ -104,4 +121,26 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
+  assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
+});
+
+test("an exempt use is one the module still has, so an exemption can't outlive the code it names", () => {
+  const stale = Object.entries(NOT_PLACES).flatMap(([path, { only }]) => {
+    const f = sources.find((s) => s.path === path);
+    if (!f) return [`${path}: no such module`];
+    return (only ?? []).filter((use) => !f.text.includes(use)).map((use) => `${path}: ${use}`);
+  });
+  assert.deepEqual(stale, []);
+});
+
+test("the scan itself: another use of a reader in an exempt composition root still counts", () => {
+  const path = "server/app.ts";
+  const f = sources.find((s) => s.path === path)!;
+  const i = sources.indexOf(f);
+  sources[i] = { ...f, text: `${f.text}\nconst x = decisionSettings();\n` };
+  try {
+    assert.ok(readersOf("decisions", true).includes(path));
+  } finally {
+    sources[i] = f;
+  }
 });

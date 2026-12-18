@@ -120,6 +120,13 @@
     "mcp-servers.check",
     "mcp-servers.remove-secret",
     "search.local-service",
-    "search.start"
+    "search.start",
+    "extensions.installed",
+    "extensions.link-trust",
+    "extensions.add",
+    "extensions.approve",
+    "extensions.choose-folder",
+    "extensions.program",
+    "extensions.remove"
   ]
 }

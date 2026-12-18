@@ -29,6 +29,8 @@ function read(): LinkTrustFile {
   return { version: 1, trusted: {} };
 }
 
+/** The file as this module reads it (the Settings declarations check their reading of it against this). */
+export const readLinkTrustFile = (): LinkTrustFile => read();
 function write(file: LinkTrustFile): void {
   mkdirSync(dirname(linkTrustFile()), { recursive: true });
   writeFileAtomic(linkTrustFile(), `${JSON.stringify(file, null, 2)}\n`);

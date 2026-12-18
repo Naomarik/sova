@@ -55,6 +55,8 @@ import { createHash } from "node:crypto";
 import { readMcpFile } from "./mcp/config";
 import { readRow } from "./mcp/store";
 import { readSearchSettings } from "./web/local-service";
+import { listedExtensions } from "./extensions";
+import { readLinkTrustFile } from "./extension-link-trust";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -185,6 +187,10 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   // The tab last open, as Accounts opens on it with no link asking for one.
   "browser-accounts-tab": { read: (doc) => initialAccountTab(null, typeof doc === "string" ? doc : null), base: {} },
   "search-settings": { read: viaFile(readSearchSettings), base: { version: 1 } },
+  // The manifest as every reader lists it, from its place under the scratch state dir: one it can't read lists none.
+  extensions: { read: (doc) => ({ version: 1, extensions: extensionsOf(doc) ?? [] }), base: { version: 1, extensions: [] } },
+  // The link trusts as their owner reads them: one it can't read trusts none.
+  "extension-link-trust": { read: (doc) => inState("extension-link-trust.json", doc, readLinkTrustFile), base: { version: 1, trusted: {} } },
   // The list as every reader reads it: one that can't be read, or has no mcpServers object, lists no server.
   "mcp-list": { read: (doc) => ({ mcpServers: mcpListOf(doc).entries }), base: { mcpServers: {} } },
   // A row as its owner reads it from its place under the scratch state dir: a field it can't use reads as its default.
@@ -200,6 +206,16 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   },
 };
 
+/** A store under the scratch state dir holding `doc` (none when undefined), read by its owner. */
+function inState<T>(name: string, doc: unknown, read: () => T): T {
+  const file = join(stateRoot(), name);
+  mkdirSync(stateRoot(), { recursive: true });
+  if (doc === undefined) rmSync(file, { force: true });
+  else writeFileSync(file, JSON.stringify(doc));
+  return read();
+}
+/** Each installed extension's entry as the manifest's readers list it; null when the manifest can't be read. */
+const extensionsOf = (doc: unknown) => inState("extensions.json", doc, () => listedExtensions()?.map((l) => l.raw) ?? null);
 /** The MCP list read from a file holding `doc`, as its owner reads it. */
 function mcpListOf(doc: unknown) {
   const file = join(dir, `mcp${++n}.json`);
@@ -535,6 +551,23 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "organizations.file-mb": baton((s) => s.files.maxBytes),
   "organizations.assistant-model": baton((s) => s.assistant, { samples: [{ model: "prov/m" }, { model: "prov/m", thinking: "high" }] }),
   "accounts.tab": { store: "browser-accounts-tab", pick: (s) => s },
+  "extensions.installed": {
+    store: "extensions",
+    pick: (s) => s.extensions,
+    samples: [[{ id: "notes", title: "Notes", dist: "/x/dist" }], [{ id: "notes", title: "Notes", dist: "/x/dist", off: true }], ["bad"]],
+    parse: (_raw, doc) => extensionsOf(doc) ?? undefined,
+  },
+  "extensions.link-trust": {
+    store: "extension-link-trust",
+    pick: (s) => s.trusted,
+    samples: [{ notes: { approval: "v1", at: "2026-12-01T00:00:00Z" } }, []],
+    parse: (raw, doc) => {
+      const r = inState("extension-link-trust.json", doc, readLinkTrustFile);
+      // The owner keeps the trusts only from a version 1 file whose `trusted` is an object.
+      const usable = raw !== null && typeof raw === "object" && !Array.isArray(raw) && (doc as { version?: unknown }).version === 1;
+      return usable ? r.trusted : undefined;
+    },
+  },
   "mcp-servers.servers": {
     store: "mcp-list",
     pick: (s) => s.mcpServers,

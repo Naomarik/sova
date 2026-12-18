@@ -135,4 +135,11 @@ export const SERVER_BINDINGS: Table = {
   "mcp-servers.remove-secret": pending("a button: its effect and refusal"),
   "search.local-service": pending("Search: a search's fallback and Read, and the container's start: next"),
   "search.start": pending("a button: its effect and refusal"),
+  "extensions.installed": pending("Extensions: a new chat's cards, an extension's page, commands and key, the Overseer's commands: next"),
+  "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
+  "extensions.add": pending("a button: its effect and refusal"),
+  "extensions.approve": pending("a button: its effect and refusal"),
+  "extensions.choose-folder": pending("a button: its effect and refusal"),
+  "extensions.program": pending("a button: its effect and refusal"),
+  "extensions.remove": pending("a button: its effect and refusal"),
 };

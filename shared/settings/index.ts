@@ -9,6 +9,7 @@ import { ACCOUNTS } from "./accounts";
 import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
+import { EXTENSIONS } from "./extensions";
 import { GENERAL } from "./general";
 import { MCP_SERVERS } from "./mcp-servers";
 import { MEMORY } from "./memory";
@@ -33,6 +34,7 @@ const BY_SCREEN = {
   accounts: ACCOUNTS,
   "mcp-servers": MCP_SERVERS,
   search: SEARCH,
+  extensions: EXTENSIONS,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

@@ -104,6 +104,14 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "harness/pi/sign-in", names: ["storedKeyOf", "piProviderKeys", "piProviderSignIn"] },
     { module: "auth-status", names: ["readAuthStatus", "readOpenAiSignIn"] },
   ],
+  // The manifest is read anew on each use, through the listings.
+  extensions: [
+    {
+      module: "extensions",
+      names: ["readExtensions", "listedExtensions", "listedExtension", "listedIds", "readExtensionsWithOffers", "installedExtensionCommands", "overseerExtCommands", "installedIdsForKeys", "publishedExtensions", "findExtension"],
+    },
+  ],
+  "extension-link-trust": [{ module: "extension-link-trust", names: ["linkTrusted", "readLinkTrustFile"] }],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
@@ -169,6 +177,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/mcp/view.ts": { why: "Settings → MCP Servers' list and a project page's: the rows the screens show (only server/mcp/routes.ts answers with them)" },
   "server/mcp/rows.ts": { why: "a server's row as Settings → MCP Servers and a project page show it: its switches, tools, approval and state" },
   "server/web/search-settings-routes.ts": { why: "Settings → Search's own GET and PUT, and its Try Again" },
+  "server/extension-routes.ts": { why: "Settings → Extensions' own routes: the rows it shows (each extension's state and link trust) and its buttons" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

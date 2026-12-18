@@ -119,6 +119,10 @@ export const STORES = {
   "mcp-trust": s({ file: "~s/mcp-trust.json", place: "host", owner: "server/mcp/trust.ts" }),
   // The local search service's switch; a newer version or an unreadable file reads as off.
   "search-settings": s({ file: "~s/search-settings.json", place: "host", owner: "server/web/local-service.ts", internal: ["version"], requires: { version: 1 } }),
+  // The extensions installed on this host, each entry with its `off`; the mesh only lists a peer's, never writes this.
+  extensions: s({ file: "~s/extensions.json", place: "host", owner: "server/extensions.ts", internal: ["version"], requires: { version: 1 } }),
+  // Which extensions may link computers without asking, each tied to the approval it was given under.
+  "extension-link-trust": s({ file: "~s/extension-link-trust.json", place: "host", owner: "server/extension-link-trust.ts", internal: ["version"], requires: { version: 1 } }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

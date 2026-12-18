@@ -61,6 +61,11 @@ export interface ReferenceEntry {
   keys: Record<string, string>;
   /** Where the operator changes or approves it, in words. */
   changedAt: string;
+  /**
+   * The settings of Settings it carries (shared/settings/ declarations), when Settings has them: each one's key is one of
+   * `keys` (shared/settings/references.test.ts), so a key Settings saves can't go missing here.
+   */
+  settings?: readonly string[];
 }
 
 const capKeys = Object.fromEntries((Object.keys(PO_CAP_LABEL) as (keyof ProjectOverseerCaps)[]).map((k) => [`caps.${k}`, PO_CAP_LABEL[k]]));
@@ -343,6 +348,7 @@ export const SETTINGS_REFERENCE: Record<SettingId, ReferenceEntry> = {
     grant: "Turning it back on, so new ones start on.",
     keys: {},
     changedAt: "Settings → General",
+    settings: ["general.context-approval"],
   },
   services: {
     id: "services",
@@ -365,6 +371,18 @@ export const SETTINGS_REFERENCE: Record<SettingId, ReferenceEntry> = {
     grant: null,
     keys: mergeKeys,
     changedAt: "Settings → Merge Queue (Queue Settings on the Merge Queue tab)",
+    settings: [
+      "merge-queue.land",
+      "merge-queue.squash",
+      "merge-queue.push",
+      "merge-queue.delete-branches",
+      "merge-queue.scan",
+      "merge-queue.checks",
+      "merge-queue.reuse",
+      "merge-queue.review",
+      "merge-queue.review-model",
+      "merge-queue.thread-model",
+    ],
   },
   profile: {
     id: "profile",

@@ -123,6 +123,12 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "pi-config/extensions/subagents/subagent-profiles", names: ["readProfilesDefault"] },
     { module: "subagent-profiles", names: ["subagentProfilesInfo"] },
   ],
+  // The mesh's file: read whole by its owner, its settings handed on by the runtime.
+  peers: [
+    { module: "mesh/peers", names: ["readPeers"] },
+    { module: "mesh", names: ["readMeshSettings", "meshSelf"] },
+    { module: "mesh/index", names: ["readMeshSettings", "meshSelf"] },
+  ],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
@@ -191,6 +197,8 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/web/search-settings-routes.ts": { why: "Settings → Search's own GET and PUT, and its Try Again" },
   "server/extension-routes.ts": { why: "Settings → Extensions' own routes: the rows it shows (each extension's state and link trust) and its buttons" },
   "server/chat-manager.ts": { why: "a chat's mode starts as a placeholder read from mode.json, replaced by its own when it binds", only: ["modeState: ModeState = readMode();"] },
+  "server/sova-mesh-settings.ts": { why: "a Create chat's mesh settings card reads and writes the file as Settings → Mesh does" },
+  "server/share/share-state.ts": { why: "reads the linked computers' list for a via gateway's name, never this host's settings", only: ["const r = readPeers();"] },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

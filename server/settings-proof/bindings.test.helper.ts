@@ -140,4 +140,11 @@ export const SERVER_BINDINGS: Table = {
   "extensions.choose-folder": pending("a button: its effect and refusal"),
   "extensions.program": pending("a button: its effect and refusal"),
   "extensions.remove": pending("a button: its effect and refusal"),
+  "mesh.host-name": pending("Mesh: the name peers are told, and where it shows: next"),
+  "mesh.sync-settings": pending("Mesh: a sync category's documents with peers: next"),
+  "mesh.sync-themes": pending("Mesh: a sync category's documents with peers: next"),
+  "mesh.sync-extensions": pending("Mesh: a sync category's documents with peers: next"),
+  "mesh.sync-logins": pending("Mesh: a sync category's documents with peers: next"),
+  "mesh.subscriptions": pending("Mesh: which logins this host sends and takes: next"),
+  "mesh.front-door": pending("Mesh: the front door's configuration: next"),
 };

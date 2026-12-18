@@ -1,0 +1,84 @@
+/**
+ * Settings → Mesh: this host's name, what it keeps in sync with its peers, and the front door's address, all in Sova's
+ * peers.json beside the list of linked computers (which the Mesh page changes, never this screen), saved with the form.
+ * The mesh runtime reads the file again after each save, so every place follows at once.
+ */
+import { FRONT_DOOR_RULE, HOST_LABEL_RULE } from "../mesh-limits";
+import { screen, setting, type Followers } from "./declare";
+
+/** What syncing one category with peers reaches: the sync of its documents, both ways. */
+const syncs = (what: string): Followers => [{ context: "mesh", when: "at-once", note: `${what} sent to and taken from peers`, by: ["server/sync/index.ts"] }];
+const category = (id: string, label: string, key: string, what: string, words: readonly string[]) =>
+  setting<boolean>({ id, kind: "switch", label, words: ["keep in sync", "peers", ...words], default: true, ownerParse: true, store: "peers", key, save: "staged", followers: syncs(what) });
+
+export const MESH = screen("mesh", {
+  "mesh.host-name": setting<string | null>({
+    id: "mesh.host-name",
+    kind: "text",
+    label: "This host's name",
+    words: ["host", "name", "New Session's Host"],
+    rule: HOST_LABEL_RULE,
+    // None saved: the host's id; with no mesh file it can read, this computer's host name (its first label), or "sova".
+    default: null,
+    ownerParse: true,
+    resolves: { inherited: "none saved: this host's id, else this computer's host name" },
+    store: "peers",
+    key: "self.label",
+    save: "staged",
+    followers: [
+      { context: "mesh", when: "at-once", note: "the name peers are told in each hello: beside this host's sessions on every host, and in New Session's Host field", by: ["server/mesh/hello.ts", "server/mesh/index.ts"] },
+      { context: "open-chats", when: "at-once", note: "the host a refusal to write here names", by: ["server/wire-gate.ts"] },
+      { context: "server", when: "at-once", note: "the Transport agent names this device by it", by: ["server/transport/agent-wire.ts"] },
+    ],
+  }),
+  "mesh.sync-settings": category("mesh.sync-settings", "Settings", "sync.settings", "Sova's settings, the model policy and the mode defaults", ["model policy", "mode defaults"]),
+  "mesh.sync-themes": category("mesh.sync-themes", "Themes", "sync.themes", "the themes folder", ["themes folder"]),
+  "mesh.sync-extensions": category("mesh.sync-extensions", "Extensions", "sync.extensions", "the installed extensions' listing", ["manifest"]),
+  "mesh.sync-logins": setting<boolean>({
+    id: "mesh.sync-logins",
+    kind: "switch",
+    label: "Logins",
+    words: ["keep in sync", "peers", "sign-ins", "API keys", "Claude Code login"],
+    default: true,
+    ownerParse: true,
+    store: "peers",
+    key: "sync.logins",
+    save: "staged",
+    followers: [
+      ...syncs("provider sign-ins and API keys"),
+      { context: "accounts", when: "at-once", note: "whether a key or sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
+    ] as unknown as Followers,
+  }),
+  "mesh.subscriptions": setting<string>({
+    id: "mesh.subscriptions",
+    kind: "choice",
+    label: "Sync subscriptions to this host",
+    words: ["API keys only", "subscription", "Claude Code", "ChatGPT"],
+    choices: ["all", "api-keys"],
+    // Absent: every login, subscriptions too.
+    default: "all",
+    ownerParse: true,
+    resolves: { overridden: "SOVA_SYNC_LOGIN_KINDS on this host pins it" },
+    store: "peers",
+    key: "loginKinds",
+    save: "staged",
+    followers: [
+      { context: "mesh", when: "at-once", note: "subscription sign-ins sent to and taken by this host, or API keys only", by: ["server/sync/logins.ts", "server/sync/index.ts"] },
+      { context: "accounts", when: "at-once", note: "a keys-only host keeps its ChatGPT sign-in to itself", by: ["server/openai-login.ts"] },
+      { context: "mesh", when: "at-once", note: "a keys-only host never borrows or keeps a pooled Claude login", by: ["server/claude-pool/index.ts"] },
+    ],
+  }),
+  "mesh.front-door": setting<string | null>({
+    id: "mesh.front-door",
+    kind: "text",
+    label: "Front door",
+    words: ["address", "https", "tailscale", "one address for every host"],
+    rule: FRONT_DOOR_RULE,
+    default: null,
+    ownerParse: true,
+    store: "peers",
+    key: "frontDoor",
+    save: "staged",
+    followers: [{ context: "mesh", when: "at-once", note: "the front door's address, its upstreams and its configuration", by: ["server/mesh/front-door.ts"] }],
+  }),
+});

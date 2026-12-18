@@ -158,6 +158,15 @@ export const STORES = {
     internal: ["version"],
     mirror: { of: "profiles.default", keys: ["default"], by: "server/default-profile.ts", write: "writeProfilesDefault" },
   }),
+  // This host's mesh: its name, sync switches and front door (Settings → Mesh), beside the linked computers and what the
+  // Mesh page keeps for itself (this host's browser address and access, its relay, the front door's order).
+  peers: s({
+    file: "~s/peers.json",
+    place: "host",
+    owner: "server/mesh/peers.ts",
+    internal: ["version", "peers", "self.id", "self.labelAt", "self.browserAccessAt"],
+    foreign: ["self.serveUrl", "self.browserAccess", "self.relay", "self.home", "frontDoorOrder", "frontDoorExclude"],
+  }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

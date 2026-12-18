@@ -13,6 +13,7 @@ import { EXTENSIONS } from "./extensions";
 import { GENERAL } from "./general";
 import { MCP_SERVERS } from "./mcp-servers";
 import { MEMORY } from "./memory";
+import { MESH } from "./mesh";
 import { MERGE_QUEUE } from "./merge-queue";
 import { MODELS } from "./models";
 import { NOTIFICATIONS } from "./notifications";
@@ -35,6 +36,7 @@ const BY_SCREEN = {
   "mcp-servers": MCP_SERVERS,
   search: SEARCH,
   extensions: EXTENSIONS,
+  mesh: MESH,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

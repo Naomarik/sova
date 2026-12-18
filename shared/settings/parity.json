@@ -4756,102 +4756,102 @@
     "MSH-001": {
       "kind": "way-in",
       "text": "Mesh tab or #/settings/mesh, Mesh page and host detail shortcuts — saves: n/a; kept: browser; src/components/MeshView.tsx:557",
-      "to": null
+      "to": "frame:mesh#way-in"
     },
     "MSH-002": {
       "kind": "way-in",
       "text": "Accounts provider key panel links to Mesh — saves: n/a; kept: browser; src/components/ProviderKeys.tsx:437",
-      "to": null
+      "to": "frame:mesh#way-in"
     },
     "MSH-003": {
       "kind": "fact",
       "text": "Describes host name and shared settings; peers are added outside this panel — saves: n/a; kept: host; src/components/MeshSettings.tsx:45",
-      "to": null
+      "to": "frame:mesh#intro"
     },
     "MSH-004": {
       "kind": "state",
       "text": "Name, category switches and address present but disabled while awaiting draft or saving — saves: n/a; kept: browser; src/components/MeshSettings.tsx:57",
-      "to": null
+      "to": "frame:mesh#form"
     },
     "MSH-005": {
       "kind": "warning",
       "text": "“Couldn't read the mesh settings.” “Nothing was changed.” plus error — saves: n/a; kept: host; src/components/MeshSettings.tsx:47",
-      "to": null
+      "to": "frame:mesh#load-error"
     },
     "MSH-006": {
       "kind": "control",
       "text": "“This host's name” defaults to local host identifier; 1–80 trimmed characters. Appears beside sessions on every host and in New Session’s Host field — saves: footer; kept: host; src/components/MeshSettings.tsx:52",
-      "to": null
+      "to": "mesh.host-name"
     },
     "MSH-007": {
       "kind": "warning",
       "text": "“This host needs a name.” for blank; overlong names invalid too — saves: n/a; kept: browser; shared/mesh-limits.ts:7",
-      "to": null
+      "to": "mesh.host-name#problems"
     },
     "MSH-008": {
       "kind": "control",
       "text": "“Settings” on by default: Sova settings, model policy and mode defaults — saves: footer; kept: host; src/components/MeshSettings.tsx:12",
-      "to": null
+      "to": "mesh.sync-settings"
     },
     "MSH-009": {
       "kind": "control",
       "text": "“Themes” on by default: themes folder; this browser’s choice stays local — saves: footer; kept: host; src/components/MeshSettings.tsx:13",
-      "to": null
+      "to": "mesh.sync-themes"
     },
     "MSH-010": {
       "kind": "control",
       "text": "“Extensions” on by default: installed extensions and manifest — saves: footer; kept: host; src/components/MeshSettings.tsx:14",
-      "to": null
+      "to": "mesh.sync-extensions"
     },
     "MSH-011": {
       "kind": "control",
       "text": "“Logins” on by default: provider sign-ins, API keys, Claude Code login; never Tailscale or SSH keys — saves: footer; kept: host; src/components/MeshSettings.tsx:15",
-      "to": null
+      "to": "mesh.sync-logins"
     },
     "MSH-012": {
       "kind": "control",
       "text": "“Sync subscriptions to this host” only while mesh and draft Logins are on. On unless restricted to API keys — saves: footer; kept: host; src/components/MeshSettings.tsx:76",
-      "to": null
+      "to": "mesh.subscriptions"
     },
     "MSH-013": {
       "kind": "state",
       "text": "On: Claude Code and ChatGPT sign-ins move with keys — saves: n/a; kept: host; src/components/MeshSettings.tsx:87",
-      "to": null
+      "to": "mesh.subscriptions#on"
     },
     "MSH-014": {
       "kind": "warning",
       "text": "Off: only API keys sync. Existing sign-ins stay, aren’t refreshed or shared, may go stale — saves: n/a; kept: host; src/components/MeshSettings.tsx:88",
-      "to": null
+      "to": "mesh.subscriptions#off"
     },
     "MSH-015": {
       "kind": "state",
       "text": "Disabled when pinned: “Set by SOVA_SYNC_LOGIN_KINDS on this host.” — saves: n/a; kept: host; src/components/MeshSettings.tsx:85",
-      "to": null
+      "to": "mesh.subscriptions#pinned"
     },
     "MSH-016": {
       "kind": "control",
       "text": "“Front door” optional address, initially empty for separate hosts. Example “https://sova.tail1234.ts.net” — saves: footer; kept: host; src/components/MeshSettings.tsx:107",
-      "to": null
+      "to": "mesh.front-door"
     },
     "MSH-017": {
       "kind": "warning",
       "text": "Invalid address: “The front door must be a web address, like https://sova.example.ts.net.” — saves: n/a; kept: browser; shared/mesh-limits.ts:19",
-      "to": null
+      "to": "mesh.front-door#problems"
     },
     "MSH-018": {
       "kind": "warning",
       "text": "“The front door must start with http:// or https://.” — saves: n/a; kept: browser; shared/mesh-limits.ts:21",
-      "to": null
+      "to": "mesh.front-door#problems"
     },
     "MSH-019": {
       "kind": "warning",
       "text": "“The front door is a scheme, host and port only, with no path.” No credentials, query or fragment — saves: n/a; kept: browser; shared/mesh-limits.ts:22",
-      "to": null
+      "to": "mesh.front-door#problems"
     },
     "MSH-020": {
       "kind": "warning",
       "text": "“Couldn't save the mesh settings.” plus reason and “Your saved settings are unchanged.” — saves: n/a; kept: host; src/components/MeshSettings.tsx:119",
-      "to": null
+      "to": "frame:mesh#save-error"
     },
     "PUB-001": {
       "kind": "way-in",

@@ -58,6 +58,7 @@ import { readSearchSettings } from "./web/local-service";
 import { listedExtensions } from "./extensions";
 import { readLinkTrustFile } from "./extension-link-trust";
 import { readSavedMode } from "./mode-state";
+import { defaultSelfId, readPeers } from "./mesh/peers";
 import { loadDefaults } from "./web-defaults";
 import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 
@@ -194,6 +195,9 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   extensions: { read: (doc) => ({ version: 1, extensions: extensionsOf(doc) ?? [] }), base: { version: 1, extensions: [] } },
   // The modes saved for new sessions, read from a file holding `doc` (no new user's starting modes beside it).
   "mode-default": { read: viaFile((file) => readSavedMode(file)), base: { version: 1, mode: "delegate", strict: true, minorModes: ["align"], shortcut: "alt+h", viewerShortcut: "alt+v", minorShortcuts: { align: "alt+a" } } },
+  // The mesh's file as its owner reads it, whole and strictly: one it refuses is the runtime's empty config (the host named
+  // by its host name, every category syncs, no front door).
+  peers: { read: (doc) => peersOf(doc) ?? { self: { id: defaultSelfId(), label: defaultSelfId() }, sync: {}, frontDoor: null, peers: [] }, base: { version: 1, self: { id: "box", label: "Box" }, peers: [], sync: {}, frontDoor: null } },
   "web-defaults": { read: viaFile((file) => loadDefaults(file)), base: { version: 1, model: "prov/model", thinking: "high" } },
   "subagent-profiles-default": {
     read: (doc) => {
@@ -232,6 +236,18 @@ function inState<T>(name: string, doc: unknown, read: () => T): T {
 }
 /** Each installed extension's entry as the manifest's readers list it; null when the manifest can't be read. */
 const extensionsOf = (doc: unknown) => inState("extensions.json", doc, () => listedExtensions()?.map((l) => l.raw) ?? null);
+/** The mesh's config read from a file holding `doc`, or null when its owner refuses it. */
+function peersOf(doc: unknown) {
+  const file = join(dir, `peers${++n}.json`);
+  if (doc !== undefined) writeFileSync(file, JSON.stringify(doc));
+  const r = readPeers(file);
+  return r.ok ? r.config : null;
+}
+/** One value of the mesh's config, or undefined while its owner refuses the file. */
+const meshed = (pick: (c: NonNullable<ReturnType<typeof peersOf>>) => unknown) => (_raw: unknown, doc: unknown) => {
+  const c = peersOf(doc);
+  return c ? pick(c) : undefined;
+};
 /** The MCP list read from a file holding `doc`, as its owner reads it. */
 function mcpListOf(doc: unknown) {
   const file = join(dir, `mcp${++n}.json`);
@@ -310,6 +326,8 @@ export interface Owner {
   parse?: (raw: unknown, doc: unknown) => unknown;
   /** The owner's correction against another value of its store (a setting that `dependsOn` one). */
   adjust?: (value: any, doc: unknown) => unknown;
+  /** What it inherits when nothing usable is stored (`resolves.inherited`), as its owner works it out from the document. */
+  inherited?: (doc: unknown) => { value: unknown; from: string };
   /** Whole documents beyond the generated edges, for the cases a dependency makes (the primary set to the default fallback). */
   docs?: unknown[];
 }
@@ -584,6 +602,19 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       return usable ? r.trusted : undefined;
     },
   },
+  // Unnamed, a host is called by its id; with no file it can read, by this computer's host name.
+  "mesh.host-name": {
+    store: "peers",
+    pick: (s) => s.self.label,
+    parse: meshed((c) => c.self.label),
+    inherited: (doc) => ({ value: peersOf(doc)?.self.id ?? defaultSelfId(), from: "this host's id, else its host name" }),
+  },
+  "mesh.sync-settings": { store: "peers", pick: (s) => s.sync.settings ?? true, parse: meshed((c) => c.sync.settings) },
+  "mesh.sync-themes": { store: "peers", pick: (s) => s.sync.themes ?? true, parse: meshed((c) => c.sync.themes) },
+  "mesh.sync-extensions": { store: "peers", pick: (s) => s.sync.extensions ?? true, parse: meshed((c) => c.sync.extensions) },
+  "mesh.sync-logins": { store: "peers", pick: (s) => s.sync.logins ?? true, parse: meshed((c) => c.sync.logins) },
+  "mesh.subscriptions": { store: "peers", pick: (s) => s.loginKinds ?? "all", parse: meshed((c) => c.loginKinds) },
+  "mesh.front-door": { store: "peers", pick: (s) => s.frontDoor, samples: ["https://sova.example.ts.net"], parse: meshed((c) => c.frontDoor) },
   "mcp-servers.servers": {
     store: "mcp-list",
     pick: (s) => s.mcpServers,
@@ -637,7 +668,8 @@ export function otherValue(d: Setting, o: Owner): unknown {
     case "choice":
       return d.choices!.find((c) => c !== d.default);
     case "text":
-      return d.default === "x" ? "y" : "x";
+      // A text its owner checks for a shape (an address) gives a valid one as a sample.
+      return o.samples?.length ? o.samples[0] : d.default === "x" ? "y" : "x";
     default:
       if (!o.samples?.length) throw new Error(`${d.id}: a ${d.kind} needs a sample`);
       return o.samples[0];

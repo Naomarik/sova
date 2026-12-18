@@ -123,11 +123,13 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "pi-config/extensions/subagents/subagent-profiles", names: ["readProfilesDefault"] },
     { module: "subagent-profiles", names: ["subagentProfilesInfo"] },
   ],
-  // The mesh's file: read whole by its owner, its settings handed on by the runtime.
+  // The mesh's file: read whole by its owner, its settings handed on by the runtime; the front door also read off the
+  // config the runtime hands out whole (meshApi.config()), so a module counts by that key.
   peers: [
     { module: "mesh/peers", names: ["readPeers"] },
     { module: "mesh", names: ["readMeshSettings", "meshSelf"] },
     { module: "mesh/index", names: ["readMeshSettings", "meshSelf"] },
+    { access: /\bconfig\??\.frontDoor\b/ },
   ],
   "public-links": [{ module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] }],
   "visitor-logging": [{ module: "visitor-logging", names: ["readVisitorLogging"] }],
@@ -182,6 +184,10 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
       "const result = restoreReplacedProfiles(file);",
       "return c.json({ ...modeInfo(readMode()), defaultProfile });",
     ],
+  },
+  "server/auth-hosts-wiring.ts": {
+    why: "hands the mesh's names, the front door among them, to the auth gate (server/auth.ts setAuthHosts), which reads them at each request",
+    only: ["own: [config?.self.serveUrl, config?.frontDoor]"],
   },
   "server/attention-signals-wiring.ts": { why: "hands decisionSettings to the attention signals and merge follow-ups, declared", only: ["settings: decisionSettings,"] },
   "server/message-labeller-wiring.ts": { why: "hands decisionSettings to the message labeller, declared", only: ["settings: decisionSettings,"] },
@@ -318,6 +324,8 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
+  assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
+  assert.ok(!readersOf("peers").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");

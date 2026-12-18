@@ -94,6 +94,7 @@ import { decisionRuntime } from "./decide-runtime";
 import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { attentionSignalsDeps, mergeFollowUpDeps } from "./attention-signals-wiring";
+import { meshAuthNames } from "./auth-hosts-wiring";
 import { MessageLabeller } from "./message-labeller";
 import { messageLabellerDeps } from "./message-labeller-wiring";
 import { configureSessionFeed, nudgeMarks, publishFeed, sessionFeed } from "./session-feed";
@@ -197,10 +198,7 @@ if (process.env.SOVA_AUTH === "off")
   console.warn(serverAuthEnabled() ? `[auth] SOVA_AUTH=off ignored: ${HOST} is not a loopback bind` : "[auth] SOVA_AUTH=off: the token is not asked for (while no trusted network's listener is open)");
 // What the gate knows from the mesh (server/auth.ts): this host's MagicDNS name, its front door and
 // serve URL (names it answers to, and pages it is served from), and the peers' serve URLs.
-setAuthHosts(() => {
-  const config = meshApi.config();
-  return { magicDns: meshApi.selfNode().dnsName, own: [config?.self.serveUrl, config?.frontDoor], peers: config?.peers.map((p) => p.serveUrl) ?? [] };
-});
+setAuthHosts(meshAuthNames);
 
 // The chat processes a previous server left running are this server's own before anything reads the
 // live records: never a terminal holding their file while the chat host takes them back (§app.chat-processes/survives-restart).

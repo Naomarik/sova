@@ -23,9 +23,9 @@ import type { Conversation } from "./overseer.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 import { aTodo, aTurn, chatState, cwdOf, hold } from "./profiles.test.helper";
 
-const ID = "proof-mine";
-const KEY = `user:${ID}`;
-const NAME = "Proof Mine";
+export const ID = "proof-mine";
+export const KEY = `user:${ID}`;
+export const NAME = "Proof Mine";
 /** Proof Mine's two versions: every field of its halves differs between them. */
 const MINE = {
   a: { model: PROOF_PI_SEER, thinking: "high", mode: "normal", minorModes: ["align"], remove: [] as string[], grant: [] as string[], overseerMayStart: true },
@@ -38,7 +38,7 @@ type Yours = readonly Mine[];
 const mineOf = (v: Yours): Mine | null => v[0] ?? null;
 
 /** Proof Mine's library half left from an earlier run goes, so its first save takes the id `proof-mine` again. */
-async function noLeftHalf(env: ProofEnv): Promise<void> {
+export async function noLeftHalf(env: ProofEnv): Promise<void> {
   mkdirSync(cwdOf(env), { recursive: true });
   // A turn the stand-in provider refuses ends at once: no retry.
   writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: PROOF_PI_BASE.split("/")[0], defaultModel: PROOF_PI_BASE.split("/")[1], defaultThinkingLevel: "off", retry: { enabled: false } }));
@@ -172,13 +172,13 @@ async function projectOverseerCreates(env: ProofEnv, held?: { execute: (id: stri
  * in-process hosts kept running): made fresh, holding nothing of yours. `pass` is the sync's next pass of this
  * computer's file to it: null when it applied, else why not.
  */
-interface Linked {
+export interface Linked {
   dir: string;
   pass(): string | null;
   stop(): void;
 }
 let computers = 0;
-async function anotherComputer(env: ProofEnv): Promise<Linked> {
+export async function anotherComputer(env: ProofEnv, key = PROFILES_DOC): Promise<Linked> {
   const { DocSync } = await import("../../sync/docs");
   // Each link its own: a computer and this one's record of what it sent it (its sync sidecar).
   const n = ++computers;
@@ -195,8 +195,8 @@ async function anotherComputer(env: ProofEnv): Promise<Linked> {
     pass() {
       // The pass looks at this computer's files first, as its watcher does, then the other computer takes the file.
       here.observe();
-      const doc = here.doc(PROFILES_DOC, "proof-there");
-      return doc ? there.apply(PROFILES_DOC, doc) : "(nothing sent)";
+      const doc = here.doc(key, "proof-there");
+      return doc ? there.apply(key, doc) : "(nothing sent)";
     },
     stop() {
       here.stop();

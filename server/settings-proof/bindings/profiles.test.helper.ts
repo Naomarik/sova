@@ -259,7 +259,7 @@ const onDefault = (v: Id | null) => (v ? (({ visuals: _v, eagerness: _e, style: 
  * each message, the engine's hidden notes among them): the last trigger paragraph and the last style paragraph or
  * change note given win; an align block with no style paragraph after it is Technical's (it has none).
  */
-async function toldAlign(body: string): Promise<{ eagerness: string; style: string } | string> {
+export async function toldAlign(body: string): Promise<{ eagerness: string; style: string } | string> {
   const [{ ALIGN_TRIGGER_PARAGRAPHS, ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD }, { ALIGN_STYLE_LABELS }] = await Promise.all([import("../../../pi-config/extensions/mode/minor.ts"), import("../../../pi-config/extensions/mode/align-settings.ts")]);
   const parsed = JSON.parse(body) as { messages?: { content?: unknown }[] };
   const text = (parsed.messages ?? []).map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");

@@ -13,6 +13,7 @@ import { ORGANIZATIONS_BINDINGS } from "./bindings/organizations.test.helper";
 import { OVERSEER_BINDINGS } from "./bindings/overseer.test.helper";
 import { PROFILES_ACTIONS, PROFILES_BINDINGS, PROFILES_LIBRARY_ACTIONS } from "./bindings/profiles.test.helper";
 import { PROFILES_YOURS_BINDINGS } from "./bindings/profiles-yours.test.helper";
+import { PROFILES_HELPERS_BINDINGS } from "./bindings/profiles-helpers.test.helper";
 import { SUMMARIES_BINDINGS } from "./bindings/summaries.test.helper";
 import { SEARCH_BINDINGS } from "./bindings/search.test.helper";
 import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
@@ -40,6 +41,7 @@ export const SERVER_BINDINGS: Table = {
   ...PROFILES_ACTIONS,
   ...PROFILES_LIBRARY_ACTIONS,
   ...PROFILES_YOURS_BINDINGS,
+  ...PROFILES_HELPERS_BINDINGS,
   ...SEARCH_BINDINGS,
   ...EXTENSIONS_BINDINGS,
   ...ACCOUNTS_BINDINGS,
@@ -83,7 +85,6 @@ export const SERVER_BINDINGS: Table = {
   "models.request-limits": pending("Models: next"),
   "models.check-ollama": pending("a button: its effect and refusal"),
   "models.check-fireworks": pending("a button: its effect and refusal"),
-  "profiles.helpers": pending("Profiles: a worker's, a team's and an open chat's helpers: next"),
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.land-here": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
@@ -131,9 +132,15 @@ export const SERVER_BINDINGS: Table = {
   "mesh.sync-logins": pending("Mesh: a sync category's documents with peers: next"),
   "mesh.subscriptions": pending("Mesh: which logins this host sends and takes: next"),
   "mesh.front-door": pending("Mesh: the front door's configuration: next"),
+  "public-links.route": pending("Public links: a link's address and what carries it: next"),
+  "public-links.gateway": pending("Public links: a link's address and what carries it: next"),
+  "public-links.account": pending("Public links: a link's address and what carries it: next"),
   "public-links.ingress-port": pending("Public links: a link's address and what carries it: next"),
+  "public-links.account-token": pending("a secret file: its proof saves through PUT /api/public-links/account-token"),
   "public-links.forward-ip": pending("Public links: the preview proxy's forwarded address: next"),
+  "public-links.turn-on": pending("a button: its effect and refusal"),
   "public-links.download": pending("a button: its effect and refusal"),
+  "public-links.remove-token": pending("a button: its effect and refusal"),
   "public-links.setup-chat": pending("a button: its effect and refusal"),
   "public-links.verify": pending("a button: its effect and refusal"),
   "public-links.resync": pending("a button: its effect and refusal"),

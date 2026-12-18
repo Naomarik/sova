@@ -230,6 +230,12 @@ describe("routes", () => {
     const r = await saveDecisions({ ...decisionDefaults(), features: { attention: true, tags: false } }, sources, rt);
     assert.equal(r.status, 200);
     assert.match((r.body as { warnings: string[] }).warnings.join(" "), /No Jev key is stored/);
+    // Automatic tags are retired (§app.decisions/session-tags): an old tags value is kept in the file
+    // but warns about nothing.
+    const retired = await saveDecisions({ ...decisionDefaults(), features: { attention: false, tags: true } }, sources, rt);
+    assert.equal(retired.status, 200);
+    assert.deepEqual((retired.body as { warnings: string[] }).warnings, [], "a retired tags value raises no warning");
+    assert.equal(readDecisionSettings().features.tags, true, "and is kept as it was");
     const ok = await saveDecisions({ ...decisionDefaults(), fallback: { backend: "pi", model: "prov/m", effort: "low" } }, sources, rt);
     assert.equal(ok.status, 200);
     assert.deepEqual(readDecisionSettings().fallback, { backend: "pi", model: "prov/m", effort: "low" });

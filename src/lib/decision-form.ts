@@ -150,10 +150,11 @@ export function unavailableLine(jevEnabled: boolean, key: DecisionKeyInfo): stri
 
 /**
  * A warning for a draft whose features are on but that nobody could answer: the features then
- * send nothing and mark nothing. Null when both features are off or someone can answer.
+ * send nothing and mark nothing. Null when every feature is off or someone can answer. A stored
+ * `tags` switch is retired (automatic tags are gone) and counts for nothing here.
  */
 export function unansweredIssue(d: DecisionDraft, key: DecisionKeyInfo): string | null {
-  if (!d.features.attention && !d.features.tags && !reconcileOn(d.features) && !d.features.messageLabels) return null;
+  if (!d.features.attention && !reconcileOn(d.features) && !d.features.messageLabels) return null;
   if (draftProviders(d, key).length > 0) return null;
   return unavailableLine(d.jev.enabled, key);
 }

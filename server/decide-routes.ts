@@ -46,7 +46,8 @@ export async function saveDecisions(body: unknown, sources: DelegateSources, rt:
   writeDecisionSettings(parsed);
   noteLabelSwitch(parsed.features.messageLabels === true);
   const info = decisionsInfo(rt);
-  if ((parsed.features.attention || parsed.features.tags || parsed.features.messageLabels) && !info.chain.ready)
+  // A stored `tags` switch is retired (automatic tags are gone): kept in the file, it warns about nothing.
+  if ((parsed.features.attention || parsed.features.messageLabels) && !info.chain.ready)
     warnings.push(`${info.chain.reason ?? "No decision provider is available."} The features stay unavailable and send nothing until one is.`);
   return { status: 200, body: { ...info, warnings } };
 }

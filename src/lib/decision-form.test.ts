@@ -134,6 +134,9 @@ test("unanswered: a feature on with nobody to answer says which gap to fill; fea
   assert.equal(unansweredIssue({ ...on, jev: { enabled: false } }, goodKey), "Unavailable: Jev is off and no fallback model is set. Nothing is checked.");
   assert.equal(unansweredIssue(on, goodKey), null);
   assert.equal(unansweredIssue({ ...on, jev: { enabled: false }, fallback: haiku }, noKey), null);
+  // Automatic tags are retired (§app.decisions/session-tags): an old file's tags switch counts for
+  // nothing, so with every visible feature off there is nothing to warn about.
+  assert.equal(unansweredIssue({ ...d, features: { attention: false, tags: true, reconcile: false } }, noKey), null, "a retired tags value raises no warning");
 });
 
 test("the key line shows the last 4 and when it was checked, and nothing a longer key could leak", () => {

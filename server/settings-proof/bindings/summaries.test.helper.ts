@@ -8,6 +8,7 @@
  */
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { mock } from "node:test";
 import type { SessionTitleSettings } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
@@ -169,6 +170,72 @@ function titleModelBinding(slot: "primary" | "fallback", prepare: (env: ProofEnv
   };
 }
 
+// ---- the summary line: what a session's topic outline asks --------------------------------------------------
+
+/**
+ * A session as pi starts one, with the topic-outline extension (pi-config/extensions/topic-outline/index.ts)
+ * registered on a stand-in host: its session_start reads the summary-line models then (config.ts loadConfig) and
+ * builds the chain it keeps. The chain's model calls are the outer port: the session's model registry, recorded,
+ * answering an outline (so the chain stops at the model it asked first, and never reaches a `claude` run).
+ */
+interface OutlineSession {
+  fire(event: string): Promise<void>;
+  asked: string[];
+}
+let outlined = 0;
+async function anOutlineSession(env: ProofEnv): Promise<OutlineSession> {
+  const { default: topicOutline } = await import("../../../pi-config/extensions/topic-outline/index.ts");
+  const { HEADLESS_FLAG } = await import("../../../pi-config/extensions/topic-outline/policy.ts");
+  const handlers = new Map<string, ((event: unknown, ctx: unknown) => unknown)[]>();
+  const pi = {
+    on: (event: string, fn: (event: unknown, ctx: unknown) => unknown) => void handlers.set(event, [...(handlers.get(event) ?? []), fn]),
+    registerFlag: () => {},
+    registerCommand: () => {},
+    registerShortcut: () => {},
+    events: { on: () => () => {}, emit: () => {} },
+    getFlag: (name: string) => name === HEADLESS_FLAG,
+    appendEntry: () => {},
+  };
+  topicOutline(pi as never);
+  const id = `proof-outline-${++outlined}`;
+  const at = new Date().toISOString();
+  const say = (n: number, role: "user" | "assistant", text: string) => ({ type: "message", id: `e${n}`, parentId: n ? `e${n - 1}` : null, timestamp: at, message: { role, content: [{ type: "text", text }], timestamp: Date.now() } });
+  const entries = [say(0, "user", "make the header smaller"), say(1, "assistant", "Done: the header is 48px now."), say(2, "user", "and the footer"), say(3, "assistant", "The footer is 40px.")];
+  const asked: string[] = [];
+  const ctx = {
+    cwd: join(env.agentDir, "proof-cwd"),
+    mode: "rpc",
+    hasUI: false,
+    isProjectTrusted: () => false,
+    ui: { setStatus: () => {}, notify: () => {} },
+    sessionManager: { getBranch: () => entries, buildContextEntries: () => entries, getLeafId: () => "e3", getSessionId: () => id, getSessionFile: () => undefined },
+    modelRegistry: {
+      find: (provider: string, model: string) => (asked.push(`${provider}/${model}`), { provider, id: model }),
+      hasConfiguredAuth: () => true,
+      complete: async () => ({ content: [{ type: "text", text: JSON.stringify({ now: "Resizing the header and footer", overall: "Smaller header and footer" }) }], stopReason: "stop" }),
+    },
+  };
+  const fire = async (event: string) => {
+    for (const fn of handlers.get(event) ?? []) await fn({}, ctx);
+  };
+  await fire("session_start");
+  return { fire, asked };
+}
+/** A turn of that session settles: its outline's next run (after the extension's debounce, on mock timers). What its chain asked first. */
+async function outlineAsksFirst(s: OutlineSession): Promise<string | null> {
+  const before = s.asked.length;
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    await s.fire("agent_settled");
+    mock.timers.tick(60_000);
+  } finally {
+    mock.timers.reset();
+  }
+  for (let i = 0; i < 50 && s.asked.length === before; i++) await new Promise((r) => setImmediate(r));
+  return s.asked[before] ?? null;
+}
+type Line = { primary: { backend: string; model: string }; fallback: { backend: string; model: string } | null };
+
 /** Sessions quiet this many minutes, from under a minute to longer than the longest quiet time allowed. */
 const QUIET_AGES = [0.5, 3, 10, 60, 2000];
 /** One of each of those, made now: their mark. */
@@ -250,4 +317,22 @@ export const SUMMARIES_BINDINGS = {
     },
     [{ backend: "pi", model: PROOF_PI_MODEL, effort: "off" }, { backend: "pi", model: PROOF_PI_OTHER, effort: "low" }, null],
   ),
+  "summaries.line-models": {
+    values: [
+      { primary: { backend: "pi", model: PROOF_PI_MODEL }, fallback: null },
+      { primary: { backend: "pi", model: PROOF_PI_OTHER }, fallback: { backend: "pi", model: PROOF_PI_MODEL } },
+    ],
+    save: (v, env) => env.request("/api/settings/summarizer", json("PUT", v)),
+    places: {
+      summaries: {
+        seam: "pi-config/extensions/topic-outline/index.ts session_start (config.ts loadConfig → its chain) → a summary run's first model",
+        observe: async (env) => outlineAsksFirst(await anOutlineSession(env)),
+        // The chain asks its primary first (a pi model's id as "provider/model").
+        expect: (v: Line) => v.primary.model,
+        // A session started before the save keeps the chain it started with.
+        opened: { take: anOutlineSession, observe: (h) => outlineAsksFirst(h as OutlineSession) },
+      },
+      "merge-queue": { pending: "its next branch summary: the summary-line writer the app hands branch-summaries.ts, next", by: "server/merge-queue/branch-summaries.ts" },
+    },
+  },
 } satisfies Record<string, SettingBinding>;

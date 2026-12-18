@@ -32,7 +32,6 @@ export const SERVER_BINDINGS: Table = {
   "decisions.exclusions": pending("maySend through the attention pass: next"),
   "overseer.gatherings-started": pending("the Overseer's settings: next"),
   "overseer.extension-commands": pending("the Overseer's settings: next"),
-  "summaries.line-models": pending("Summaries: next"),
   "summaries.titles-interval": pending("Summaries: next"),
   "summaries.shorten-titles": pending("a button: its effect and refusal"),
   "alignment.eagerness": pending("Alignment: next"),

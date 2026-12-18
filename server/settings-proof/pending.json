@@ -13,6 +13,8 @@
     "organizations.photos-per-message × project-assistant",
     "organizations.photo-mb × project-assistant",
     "organizations.photos-per-conversation × project-assistant",
+    "organizations.assistant-model × project-assistant × opened",
+    "overseer.explorer × workers × opened",
     "memory.summarizer",
     "memory.fallback",
     "memory.size-uniichat",

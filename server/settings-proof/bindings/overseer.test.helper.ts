@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { after, mock } from "node:test";
 import type { OverseerSettings, WorkerChoice } from "../../../shared/protocol";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
-import { json, PROOF_PI_MODEL } from "../harness.test.helper";
+import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
 const HAIKU_LOW: WorkerChoice = { backend: "claude-code", model: "claude-haiku-4-5", effort: "low" };
 
@@ -302,56 +302,62 @@ function capBinding(key: keyof OverseerSettings["caps"], act: (c: Conversation) 
   };
 }
 
-/**
- * The Overseer's current conversation, made as its state names one (server/overseer-store.ts), without
- * opening its chat: ensureOverseer would open it in this process.
- */
-let current: string | null = null;
-async function currentConversation(env: ProofEnv): Promise<string> {
-  if (current) return current;
-  const store = await import("../../overseer-store");
-  const id = "proof-overseer-current";
-  const dir = join(env.agentDir, "sessions", "--proof-overseer--");
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, `2026-12-18T00-00-00-000Z_${id}.jsonl`);
-  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd: env.agentDir })}\n`);
-  store.writeOverseerState(store.rotateState(store.readOverseerState(), id).state);
-  return (current = path);
+/** The Overseer's current conversation (opened in this process, as the server opens it). */
+async function currentConversation(): Promise<string> {
+  return (await (await import("../../overseer")).ensureOverseer()).path;
 }
 
 /**
  * What the Overseer's conversation opens with (its special host's spec(), server/overseer.ts): the model and
  * thinking a new conversation runs on, and a conversation with nothing sent yet, which a save reopens.
  */
-async function opensWith(env: ProofEnv): Promise<{ model: unknown; thinking: unknown }> {
+async function opensWith(): Promise<{ model: unknown; thinking: unknown }> {
   const { specialHostOf } = await import("../../chat-handle");
-  const path = await currentConversation(env);
-  const spec = await (specialHostOf("overseer") as unknown as { spec(p: string): Promise<{ model: unknown; thinking: unknown }> }).spec(path);
-  void env;
+  const spec = await (specialHostOf("overseer") as unknown as { spec(p: string): Promise<{ model: unknown; thinking: unknown }> }).spec(await currentConversation());
   return { model: spec.model ?? null, thinking: spec.thinking ?? null };
+}
+
+/**
+ * The Overseer's conversation, open and idle before a save, already running on a model and thinking of its own
+ * (so a save switches it rather than reopening an untouched one): what its chat runs on after the save.
+ */
+async function heldConversation(): Promise<string> {
+  const path = await currentConversation();
+  const { acquireChatHandle } = await import("../../chat-handle");
+  const chat = await acquireChatHandle(path);
+  await chat.setModel(PROOF_PI_BASE);
+  await chat.setThinking("off");
+  return path;
+}
+async function runsOn(path: string): Promise<{ model: string | null; thinking: string | null }> {
+  const { chatHandle } = await import("../../chat-handle");
+  const m = chatHandle(path)?.mirror;
+  return { model: m?.model?.ref ?? null, thinking: m?.thinking ?? null };
 }
 
 export const OVERSEER_BINDINGS = {
   "overseer.model": {
-    values: [PROOF_PI_MODEL, null],
+    values: [PROOF_PI_MODEL, PROOF_PI_OTHER],
     save: (v, env) => saveForm(env, (s) => (s.model = v)),
     places: {
       overseer: {
-        seam: "server/overseer.ts its special host's spec() (the conversation's opening loadout)",
-        observe: async (env) => (await opensWith(env)).model,
+        seam: "server/overseer.ts its special host's spec() (what its conversation opens with); a held one switched by applySettingsNow",
+        observe: async () => (await opensWith()).model,
         expect: (v: string | null) => v,
-        opened: { none: "a held conversation's switch while idle (applySettingsNow → setModel) needs the Overseer's chat open in-process: not driven here" },
+        // The conversation open and idle before the save runs on the new model from its next turn.
+        opened: { take: heldConversation, observe: async (h) => (await runsOn(h as string)).model },
       },
     },
   },
   "overseer.thinking": {
     save: (v, env) => saveForm(env, (s) => (s.thinking = v)),
+    prepare: (env) => saveForm(env, (s) => (s.model = PROOF_PI_MODEL)).then(() => undefined),
     places: {
       overseer: {
-        seam: "server/overseer.ts its special host's spec() (the conversation's opening loadout)",
-        observe: async (env) => (await opensWith(env)).thinking,
+        seam: "server/overseer.ts its special host's spec() (what its conversation opens with); a held one switched by applySettingsNow",
+        observe: async () => (await opensWith()).thinking,
         expect: (v: string | null) => v,
-        opened: { none: "a held conversation's switch while idle (applySettingsNow → setThinking) needs the Overseer's chat open in-process: not driven here" },
+        opened: { take: heldConversation, observe: async (h) => (await runsOn(h as string)).thinking },
       },
     },
   },
@@ -402,7 +408,7 @@ export const OVERSEER_BINDINGS = {
           return c.spawns.at(-1) ?? null;
         },
         expect: (v: WorkerChoice) => ({ backend: v.backend, model: v.model, effort: v.effort }),
-        opened: { none: "an explorer already launched is a worker of its own, started with the choice of its launch" },
+        opened: { pending: "an explorer already launched keeps the choice it was launched with: its worker isn't driven here" },
       },
     },
   },

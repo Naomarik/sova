@@ -1,16 +1,18 @@
 // Run: pnpm test -- server/settings-proof/bindings.test.ts
 // Every declared setting and button has its proof's binding (al_1 a3), or waits as pending with why (the
 // whole setting, or one place of it as "<id> × <context>"). The pending list only shrinks: settings-proof/pending.json names each one allowed to wait, and a binding
-// that isn't there yet fails, as does an entry for one that no longer waits.
+// that isn't there yet fails, as does an entry for one that no longer waits. A place whose thing outlives no save
+// (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
-import { isPending, pendingPlaces, type Bound } from "./engine.test.helper";
+import { isPending, nonePlaces, pendingPlaces, type Bound } from "./engine.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
+const reviewedNone: string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
 
 test("every declaration but a read-only fact has a row, and no row names something undeclared", () => {
   const ids = settingsList().filter((d) => !isFact(d)).map((d) => d.id);
@@ -26,4 +28,10 @@ test("the pending list only shrinks", () => {
 
 test("every proven place is a place Sova knows", () => {
   for (const [id, b] of Object.entries(rows)) if (b && !isPending(b)) for (const c of Object.keys(b.places)) assert.ok(c in CONTEXTS, `${id}: ${c}`);
+});
+
+test("every place with nothing that outlives a save is a reviewed entry of settings-proof/none.json, word for word", () => {
+  const none = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : nonePlaces(id, b)));
+  assert.deepEqual(none.filter((n) => !reviewedNone.includes(n)), [], "a {none} not reviewed: list it in settings-proof/none.json, or drive its handle, or make it {pending}");
+  assert.deepEqual(reviewedNone.filter((n) => !none.includes(n)), [], "listed, and no longer a {none}: take it off settings-proof/none.json");
 });

@@ -9,18 +9,31 @@ import { join } from "node:path";
 import type { ProofEnv } from "./engine.test.helper";
 
 /**
- * The one pi model the proof's world offers (`<agent dir>/models.json`, a provider of its own that reasons),
+ * The pi models the proof's world offers (`<agent dir>/models.json`, a provider of its own whose models reason),
  * so a pi pick saves through the routes that check pi's list. Its address answers nothing: a place that would
  * call it has its model runtime replaced.
  */
 export const PROOF_PI_MODEL = "proof-pi/thinker";
+/** Two more of its models: another pick, and one a conversation already runs on before a save. */
+export const PROOF_PI_OTHER = "proof-pi/plain";
+export const PROOF_PI_BASE = "proof-pi/base";
 const PROOF_MODELS = {
   providers: {
     "proof-pi": {
       baseUrl: "http://127.0.0.1:9/v1",
       api: "openai-completions",
       apiKey: "proof-key",
-      models: [{ id: "thinker", name: "Thinker", reasoning: true, input: ["text"], contextWindow: 32000, maxTokens: 4000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
+      // Every thinking level, so a level set is a level kept (none clamped).
+      models: ["thinker", "plain", "base"].map((id) => ({
+        id,
+        name: id,
+        reasoning: true,
+        thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+        input: ["text"],
+        contextWindow: 32000,
+        maxTokens: 4000,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      })),
     },
   },
 };

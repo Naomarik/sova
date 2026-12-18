@@ -50,9 +50,11 @@ export interface PlaceProof<T, O = unknown> {
    * A handle on the thing as it was before a save (a chat already open, a session already made, a
    * long-lived runtime), and what that handle does after the save: proven to keep the earlier value where
    * the moment names a new thing, and to follow the new one everywhere else (a value cached at start
-   * fails). Required: a place with no thing that outlives a save says so, `{none: why}`.
+   * fails). Required: a place with no thing that outlives a save says so, `{none: why}` (each listed in
+   * settings-proof/none.json, reviewed); one whose thing does outlive it but isn't driven yet waits as
+   * `{pending: why}`, counted in settings-proof/pending.json as "<id> × <context> × opened".
    */
-  opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string };
+  opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string } | { pending: string };
 }
 
 /**
@@ -83,7 +85,13 @@ const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entr
  * context as "<id> × <context>", one follower of it as "<id> × <context> × <module>".
  */
 export const pendingPlaces = (id: string, b: SettingBinding): string[] =>
-  Object.entries(b.places).flatMap(([c, p]) => pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)));
+  Object.entries(b.places).flatMap(([c, p]) => [
+    ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
+    ...pathsOf(p).filter((q) => "pending" in q.opened).map(() => `${id} × ${c} × opened`),
+  ]);
+/** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
+export const nonePlaces = (id: string, b: SettingBinding): string[] =>
+  Object.entries(b.places).flatMap(([c, p]) => pathsOf(p).flatMap((q) => ("none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
 
 /**
  * A declaration not yet bound, or one place of it: why. A shrinking list (settings-proof/bindings.ts).
@@ -252,7 +260,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     for (const f of followers)
       for (const p of pathsOf(binding.places[f.context])) {
         const o = p.opened;
-        if ("none" in o) continue;
+        if ("none" in o || "pending" in o) continue;
         const h = await o.take(env);
         // The cached-at-start mutant: the thing keeps what it did when it was made, whatever is saved later.
         const cached = mutant?.kind === "cached-at-start" ? await o.observe(h, env) : undefined;
@@ -267,7 +275,7 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
     if (mutant && mutant.kind !== "cached-at-start") applyMutant(mutant, decl, env, { before, value: v, other: prev });
     for (const c of ctxs) await act(c, v, `after saving ${show(v)}`);
     for (const { c, p, h, keeps, ...m } of handles) {
-      const o = p.opened as Exclude<PlaceProof<unknown>["opened"], { none: string }>;
+      const o = p.opened as Exclude<PlaceProof<unknown>["opened"], { none: string } | { pending: string }>;
       const got = "cached" in m ? m.cached : await o.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
       const want = p.expect(keeps ? prev : v);
       if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}): one made before saving ${show(v)} should ${keeps ? "keep" : "follow it to"} ${show(want)}, got ${show(got)}`);

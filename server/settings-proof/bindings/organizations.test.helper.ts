@@ -145,7 +145,8 @@ export const ORGANIZATIONS_BINDINGS = {
         seam: "server/project-assistant-store.ts effectiveAssistantModel",
         observe: async (env) => (await import("../../project-assistant-store")).effectiveAssistantModel((await theWorld(env)).orgId, "reply")?.pick ?? null,
         expect: (v: unknown) => v,
-        opened: { none: "resolved afresh at each start of an assistant conversation; one already running keeps its run's model, which this resolution doesn't hold" },
+        // An assistant conversation already running keeps its run's model: it needs a ready assistant conversation.
+        opened: { pending: "an assistant conversation already running keeps its run's model: needs a ready assistant conversation" },
       },
     },
   },

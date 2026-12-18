@@ -23,7 +23,7 @@ export const EXTENSIONS = screen("extensions", {
     save: "immediate",
     followers: [
       { context: "new-chats", when: "next-new-chat", note: "the cards a chat started after can use; an open chat keeps the ones it started with", by: ["server/transcript-cards.ts"] },
-      { context: "open-chats", when: "at-once", note: "an earlier card of an extension that's off or gone says it's no longer installed", by: ["server/transcript-cards-routes.ts"] },
+      { context: "open-chats", when: "at-once", note: "an earlier card of an extension that's off says it's turned off, and of one that's gone that it's no longer installed", by: ["server/transcript-cards-routes.ts"] },
       {
         context: "extensions",
         when: "at-once",

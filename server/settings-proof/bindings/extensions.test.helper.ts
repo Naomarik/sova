@@ -103,6 +103,37 @@ async function aStartedChat(): Promise<Chat> {
   await offersCard(c);
   return c;
 }
+/**
+ * A chat that started while the extension was on, as Sova keeps one: its transcript under the sessions folder and its
+ * card snapshot (taken at its start, with the extension's card type). Made fresh by each call.
+ */
+let oldChats = 0;
+async function anOldChat(env: ProofEnv): Promise<string> {
+  const id = `01b00000-0000-7000-8000-${String(++oldChats).padStart(12, "f")}`.slice(0, 36);
+  const dir = join(env.agentDir, "sessions", "--proof-ext--");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, `2026-12-19T00-00-00-000Z_${id}.jsonl`);
+  const cwd = join(env.agentDir, "proof-ext-cwd");
+  mkdirSync(cwd, { recursive: true });
+  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: new Date().toISOString(), cwd })}\n`);
+  const snap = await (await import("../../transcript-cards")).offeredCardSnapshot(id, path, cwd);
+  if (!snap?.types.some((t) => t.type === CARD_TYPE)) throw new Error("the old chat's snapshot has no card of the extension: was it on?");
+  return path;
+}
+/**
+ * What that chat's earlier cards of the extension say, as its page reads them (GET /api/session-cards: the snapshot's
+ * owners that are off, gone or blocked, which src/components/TranscriptCard.tsx words): drawn as cards, "<title> is
+ * turned off", or "<title> is no longer installed".
+ */
+async function oldCards(env: ProofEnv, path: string): Promise<string> {
+  const res = await env.request(`/api/session-cards?path=${encodeURIComponent(path)}`);
+  const a = (await res.json()) as { gone?: string[]; off?: string[]; blocked?: string[]; error?: string };
+  if (!res.ok) throw new Error(`GET /api/session-cards answered ${res.status}: ${a.error}`);
+  return a.off?.includes(ID) ? "turned off" : a.gone?.includes(ID) ? "no longer installed" : a.blocked?.includes(ID) ? "can't run" : "drawn";
+}
+/** The old chat the setting's places look at, made once while the extension is on (prepare). */
+let oldChat = "";
+
 const INSTALLED = {
   "extensions.installed": {
     // The list as it stands: the one extension, on, then off.
@@ -129,7 +160,12 @@ const INSTALLED = {
         expect: (v: Entry[]) => v.some((e) => e.id === ID && !e.off),
         opened: { take: aStartedChat, observe: (h) => offersCard(h as Chat) },
       },
-      "open-chats": { pending: "an earlier card of an extension that's off says it's no longer installed (server/transcript-cards-routes.ts)" },
+      "open-chats": {
+        seam: "GET /api/session-cards → server/transcript-cards-routes.ts → transcript-cards.ts sessionCardsAt: whether a chat started while it was on lists the extension as off or gone, so its earlier cards say so",
+        observe: (env) => oldCards(env, oldChat),
+        expect: (v: Entry[]) => (!v.some((e) => e.id === ID) ? "no longer installed" : v.some((e) => e.id === ID && e.off) ? "turned off" : "drawn"),
+        opened: { none: "the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)" },
+      },
       overseer: { pending: "the extension commands the Overseer may call (server/overseer-ext-tools.ts)" },
       mesh: [{
         seam: "server/sync/extensions.ts ExtensionSync's published list (GET /api/peer/sync/extensions, a linked computer, b, asking through the peer listener's gate): whether it names this extension",
@@ -147,6 +183,11 @@ const INSTALLED = {
       const { extensionsFile } = await import("../../extensions");
       const was = existsSync(extensionsFile()) ? readFileSync(extensionsFile(), "utf8") : null;
       await meshWorld(env);
+      // The old chat, started while the extension was on (installed for it, then the list put back).
+      if (!oldChat) {
+        await ok(await install(env, folderOf("main")), "Install and Turn On");
+        oldChat = await anOldChat(env);
+      }
       if (was === null) rmSync(extensionsFile(), { force: true });
       else writeFileSync(extensionsFile(), was);
     },
@@ -257,7 +298,17 @@ const REMOVE: ActionBinding = {
       before: "its page",
       after: NO_PAGE,
     },
-    "open-chats": { pending: "its old cards say it's no longer installed (server/transcript-cards-routes.ts)" },
+    "open-chats": {
+      seam: "DELETE /api/extensions/:id, then GET /api/session-cards → server/transcript-cards-routes.ts → transcript-cards.ts sessionCardsAt: a chat started while it was installed lists it as gone, so its earlier cards say it's no longer installed",
+      arrange: async (env) => {
+        await gone(env);
+        await ok(await install(env, folderOf("main")), "Install and Turn On");
+        return anOldChat(env);
+      },
+      observe: (path, env) => oldCards(env, path as string),
+      before: "drawn",
+      after: "no longer installed",
+    },
   },
   refusals: [{ what: "removing one that isn't on the list", send: (env) => env.request("/api/extensions/not-installed", json("DELETE", {})), error: "No such extension." }],
   confirm: asking(

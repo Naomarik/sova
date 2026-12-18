@@ -99,6 +99,7 @@
     "accounts.pool-logins × project-sessions: the card's options are listed anew at each ask",
     "accounts.pool-logins × open-chats: a chat names a login anew at each ask, from this device's registry",
     "accounts.api-keys × mesh: a peer's exchange is its own call each time, answered by this host's one login sync, made at the mesh's start before any save, that every exchange here already goes through",
-    "extensions.installed × mesh: a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save"
+    "extensions.installed × mesh: a peer's ask is its own call each time, answered from the manifest read then by this host's one extension sync, made at the mesh's start before any save",
+    "extensions.installed × open-chats: the chat looked at is itself one from before every save; a page holds no answer, it asks the route again (its cards' poll, src/lib/card-controls.ts)"
   ]
 }

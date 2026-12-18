@@ -234,15 +234,23 @@ export function loginPeer(): string {
  * A login this host holds reaches b; a logout here, synced, takes it from b.
  */
 export async function bHoldsLogin(env: ProofEnv, dir: string, provider: string): Promise<boolean> {
+  return (await bLogin(env, dir, provider)) !== null;
+}
+
+/** bHoldsLogin's sync, answering b's entry for `provider` after it (its auth.json's), or null. */
+export async function bLogin(env: ProofEnv, dir: string, provider: string): Promise<Record<string, unknown> | null> {
   const { CredentialSync } = await import("../../sync/logins");
   const { PiAuthStore } = await import("../../sync/logins-stores");
   const { admissible } = await import("../../sync/logins-merge");
+  const { classifyPiEntry } = await import("../../sync/logins-stores");
   type Rec = { meta?: Parameters<typeof admissible>[0]; tombstone?: Parameters<typeof admissible>[1] };
   const key = `pi:${provider}`;
-  const held = (file: string): boolean => provider in (JSON.parse(readOr(file) ?? "{}") as Record<string, unknown>);
   for (const until = Date.now() + 5_000; ; await new Promise((r) => setTimeout(r, 50))) {
     const rec = (await fromB<{ entries: Record<string, Rec> }>(env, "GET", "/api/peer/credentials/manifest")).entries[key];
-    const caughtUp = held(join(env.agentDir, "auth.json")) ? !!rec?.meta && admissible(rec.meta, rec.tombstone) : !rec?.meta;
+    const here = (JSON.parse(readOr(join(env.agentDir, "auth.json")) ?? "{}") as Record<string, Record<string, unknown>>)[provider];
+    // The entry the file holds now, as this host's sync reads it (its fingerprint), or none.
+    const entry = here && classifyPiEntry(here);
+    const caughtUp = entry ? rec?.meta?.fingerprint === entry.fingerprint && admissible(rec.meta, rec.tombstone) : !rec?.meta;
     if (caughtUp) break;
     if (Date.now() > until) throw new Error(`this host's login sync never caught up with its auth.json for ${key}: ${JSON.stringify(rec)}`);
   }
@@ -260,7 +268,7 @@ export async function bHoldsLogin(env: ProofEnv, dir: string, provider: string):
   } finally {
     b.stop();
   }
-  return held(auth);
+  return (JSON.parse(readOr(auth) ?? "{}") as Record<string, Record<string, unknown>>)[provider] ?? null;
 }
 
 /**

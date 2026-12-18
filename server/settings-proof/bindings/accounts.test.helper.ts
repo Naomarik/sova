@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json } from "../harness.test.helper";
 import { heldByB, inPoolAsBPulls, POOL_BINDINGS } from "./accounts-pool.test.helper";
-import { bAsks, bHoldsLogin, loginPeer, meshWorld } from "./mesh-peer.test.helper";
+import { bAsks, bHoldsLogin, bLogin, loginPeer, meshWorld } from "./mesh-peer.test.helper";
 
 const PROVIDER = "groq";
 const KEYS = `/api/settings/accounts/keys/${PROVIDER}`;
@@ -27,6 +27,8 @@ type Runtime = { getAvailable(): Promise<{ provider: string }[]> };
 const runtimeOffers = async (h: unknown): Promise<boolean> => (await (h as Runtime).getAvailable()).some((m) => m.provider === PROVIDER);
 const theRuntime = async (): Promise<unknown> => (await import("../../chat-handle")).getModelRuntime();
 
+/** The b that gets logins across Save's values (mesh-peer.test.helper.ts loginPeer), made at its first look. */
+let keysPeer: string | undefined;
 const API_KEYS = {
   "accounts.api-keys": {
     // auth.json as it stands for the provider: a key saved, another, then none (the row's Remove Key).
@@ -49,8 +51,14 @@ const API_KEYS = {
       "new-chats": { pending: "the built-in profile the connected accounts give" },
       decisions: { pending: "whether Decisions' model has a key or a sign-in (server/decide-availability.ts)" },
       usage: { pending: "each provider's standing and usage in the usage view" },
-      mesh: { pending: "login sync carries a save as a login and a removal as a logout" },
+      mesh: {
+        seam: "PUT and DELETE /api/settings/accounts/keys/:provider (pi's auth.json) → server/sync/logins.ts CredentialSync (its watch: a login, or a logout) → b's sync with this host through the peer listener's gate: the key b, a device that gets logins, holds for the provider",
+        observe: async (env) => ((await bLogin(env, (keysPeer ??= loginPeer()), PROVIDER)) as { key?: string } | null)?.key ?? null,
+        expect: (v: Record<string, string>) => v[PROVIDER] ?? null,
+        opened: { none: "a peer's exchange is its own call each time, answered by this host's one login sync, made at the mesh's start before any save, that every exchange here already goes through" },
+      },
     },
+    prepare: async (env) => void (await meshWorld(env)),
     parts: { save: { by: "value", value: { [PROVIDER]: "gsk-proof-key-one" }, route: `PUT ${KEYS}` as const, note: "Save on a key's row saves the key pasted (PUT on the provider's path), a value tried" } },
   },
 } satisfies Record<string, SettingBinding>;
@@ -68,7 +76,19 @@ const REMOVE_KEY: ActionBinding = {
       before: true,
       after: false,
     },
-    mesh: { pending: "login sync carries the removal as a logout to the computers that get logins" },
+    mesh: {
+      seam: "DELETE /api/settings/accounts/keys/:provider (pi's logout of the key) → server/sync/logins.ts CredentialSync (its watch: a logout, tombstoned) → b's sync with this host through the peer listener's gate: whether b, a device that gets logins, holds the key",
+      // b takes the key first, saved here as the row's Save saves it.
+      arrange: async (env) => {
+        await meshWorld(env);
+        const res = await env.request(KEYS, json("PUT", { key: "gsk-proof-key-one" }));
+        if (!res.ok) throw new Error(`the key wasn't saved: ${await res.text()}`);
+        return loginPeer();
+      },
+      observe: (dir, env) => bHoldsLogin(env, dir as string, PROVIDER),
+      before: true,
+      after: false,
+    },
   },
   refusals: [{ what: "removing the key of a provider that takes none", send: (env) => env.request("/api/settings/accounts/keys/no-such-provider", { method: "DELETE" }), error: "That provider takes no API key here." }],
   confirm: { pending: "its question (\"Remove the <provider> key from this computer?\") is asked by src/components/ProviderKeys.tsx" },

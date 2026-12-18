@@ -81,8 +81,6 @@
     "accounts.api-keys × new-chats",
     "accounts.api-keys × decisions",
     "accounts.api-keys × usage",
-    "accounts.api-keys × mesh",
-    "accounts.remove-key × mesh",
     "accounts.remove-key × confirm",
     "themes.mode × page × opened",
     "themes.light × page × opened",

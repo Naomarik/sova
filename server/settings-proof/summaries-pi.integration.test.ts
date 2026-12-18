@@ -70,11 +70,10 @@ writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ defaultProvider:
 
 await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
 const cm = await import("../chat-manager");
-const { markOwned } = await import("../write-guard");
 const { SETTINGS } = await import("../../shared/settings");
 const { proveOnePlace } = await import("./engine.test.helper");
 const { SUMMARIES_BINDINGS } = await import("./bindings/summaries.test.helper");
-const { proofEnv } = await import("./harness.test.helper");
+const { proofEnv, json } = await import("./harness.test.helper");
 const env = await proofEnv(agentDir);
 after(async () => {
   await cm.disposeAllChats();
@@ -86,22 +85,18 @@ after(async () => {
 
 type Chat = Awaited<ReturnType<typeof cm.acquireChat>>;
 const cwd = join(agentDir, "proof-cwd");
-const sessionsDir = join(agentDir, "sessions", "--proof-cwd--");
 mkdirSync(cwd, { recursive: true });
-mkdirSync(sessionsDir, { recursive: true });
 
 /** The topic-outline statuses the chat sent its page, in order. */
 interface OutlineChat {
   chat: Chat;
   statuses: string[];
 }
-let seq = 0;
-/** A new Sova chat, held: topic-outline's session_start has read the summary line (config.ts loadConfig) and built its chain. */
+/** A new Sova chat, made as the page makes one (POST /api/sessions) and held: topic-outline's session_start has read the summary line (config.ts loadConfig) and built its chain. */
 async function anOutlineChat(): Promise<OutlineChat> {
-  const id = `01b7d000-0000-7000-8000-${String(++seq).padStart(12, "0")}`;
-  const path = join(sessionsDir, `2026-12-18T00-00-${String(seq).padStart(2, "0")}-000Z_${id}.jsonl`);
-  writeFileSync(path, `${JSON.stringify({ type: "session", version: 3, id, timestamp: "2026-12-18T00:00:00.000Z", cwd })}\n`);
-  markOwned(path);
+  const res = await env.request("/api/sessions", json("POST", { cwd }));
+  assert.ok(res.ok, `a new chat: ${res.status} ${await res.clone().text()}`);
+  const { path } = (await res.json()) as { path: string };
   const chat = await cm.acquireChat(path);
   const statuses: string[] = [];
   const take = (m: unknown) => {

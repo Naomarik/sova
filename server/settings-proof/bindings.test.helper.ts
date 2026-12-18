@@ -104,7 +104,6 @@ export const SERVER_BINDINGS: Table = {
   "accounts.test-key": pending("a button: its effect and refusal"),
   "accounts.openai-sign-in": pending("a button: its effect and refusal"),
   "accounts.openai-sign-out": pending("a button: its effect and refusal"),
-  "accounts.antigravity-check": pending("a button: its effect and refusal"),
   "extensions.link-trust": pending("Extensions: a link proposal from a trusted extension: next"),
   "extensions.program": pending("a button: its effect and refusal"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),

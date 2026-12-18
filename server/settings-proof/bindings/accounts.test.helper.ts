@@ -453,4 +453,35 @@ const SIGN_IN_AGAIN: ActionBinding = {
   refusals: [{ what: "signing in again a login no device has", send: (env) => env.request("/api/claude/accounts/flow", json("POST", { login: "l-00000fff" })), error: "No such login" }],
 };
 
-export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN };
+/**
+ * Antigravity's Check Again (POST /api/settings/accounts/antigravity/check), with Settings → Experimental's Antigravity on
+ * (written to its store, not saved through its route, whose save asks agy at once itself) and no answer from agy yet (no
+ * catalog of its models): the model menu has none of Antigravity's models, and after the press, agy's own (the runner's
+ * stand-in `agy`, which answers as signed in with four models). Proven in ANTIGRAVITY_CHECK, as the press runs agy.
+ */
+const ANTIGRAVITY_CHECK = "server/settings-proof/antigravity-check.integration.test.ts";
+export const ANTIGRAVITY_CHECK_PLACE: EffectProof = {
+  seam: "POST /api/settings/accounts/antigravity/check → server/antigravity/status.ts checkAntigravity (agy asked, its models brought in line): Antigravity's models in the model menu (GET /api/models)",
+  arrange: async (env) => {
+    const { SETTINGS } = await import("../../../shared/settings");
+    const { writeKey } = await import("../store-io.test.helper");
+    const on = SETTINGS["experimental.antigravity"];
+    // The store is read only with its version (shared/settings/stores.ts `requires`).
+    writeKey(env.files, on.store, "version", 1);
+    writeKey(env.files, on.store, on.key, true);
+    rmSync((await import("../../antigravity/catalog")).catalogFile(), { force: true });
+  },
+  observe: async (_h, env) => {
+    const { ANTIGRAVITY_PROVIDER } = await import("../../../shared/antigravity");
+    const menu = (await (await env.request("/api/models")).json()) as { provider: string; id: string }[];
+    return menu.filter((m) => m.provider === ANTIGRAVITY_PROVIDER).map((m) => m.id).sort();
+  },
+  before: [],
+  after: ["claude-sonnet-5-5", "gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon"],
+};
+const ANTIGRAVITY_CHECK_BINDING: ActionBinding = {
+  press: (env) => env.request("/api/settings/accounts/antigravity/check", { method: "POST" }),
+  places: { models: { provenIn: ANTIGRAVITY_CHECK, by: "server/antigravity/status.ts" } },
+};
+
+export const ACCOUNTS_BINDINGS = { ...API_KEYS, ...TAB, ...CLAUDE_LOGINS, ...CLAUDE_ORDER, ...POOL_BINDINGS, "accounts.remove-key": REMOVE_KEY, "accounts.clear-login": CLEAR_LOGIN, "accounts.remove-login": REMOVE_LOGIN, "accounts.add-login": ADD_LOGIN, "accounts.sign-in-again": SIGN_IN_AGAIN, "accounts.antigravity-check": ANTIGRAVITY_CHECK_BINDING };

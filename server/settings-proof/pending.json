@@ -64,7 +64,6 @@
     "accounts.test-key",
     "accounts.openai-sign-in",
     "accounts.openai-sign-out",
-    "accounts.antigravity-check",
     "mcp-servers.sign-ins",
     "extensions.link-trust",
     "extensions.program",

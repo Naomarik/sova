@@ -562,6 +562,8 @@ export const GENERAL_BINDINGS = {
           expect: agentsExpect,
           opened: acrossTheSave(async () => agentsSaid(coresOn((await TREE_OF()).agents))),
         },
+        // queue.ts's own read: the hold the queue's view carries while it checks (agentsHoldFor over holdFact, the place above).
+        { pending: "the Checking now row's note of the agents' hold (MergeQueue's view: agentsHoldFor over AgentCpu.holdFact): shown only while a queue's run or dry run checks, which this world doesn't run", by: "server/merge-queue/queue.ts" },
         {
           seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where the queue's latest step runs",
           observe: async () => lastRan,

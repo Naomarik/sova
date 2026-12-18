@@ -1,0 +1,100 @@
+// Run: pnpm test -- server/settings-proof/self-test.test.ts
+// The settings proof, tested with deliberately broken settings (al_1 a3): a proof that stays green when
+// the link between a save and a place is broken proves nothing. Each mutant breaks that link the way
+// history did, on real bindings (Settings → Organizations), and the proof must turn red for it:
+// - disconnected: the place reads a copy the save never reached;
+// - constant: the place acts on the default whatever is saved;
+// - wrong polarity: a switch followed backwards (another value for a number: the one before);
+// - wrong scope: the value lands on a neighbouring setting of the same store;
+// - omitted: a place the declaration names that the binding doesn't prove, or the reverse;
+// - an expectation that can't tell values apart;
+// and the known-red case: Slim tools at 0090cc094, saved and shown while the chat's start set the flag
+// regardless (server/chat-manager.ts at that commit: `flags.slimTools` always on).
+import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { pathWithoutClaude } from "../testing/path-without-claude";
+
+process.env.PATH = pathWithoutClaude();
+mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
+await import("../testing/in-process-chats");
+const { SETTINGS, setting } = await import("../../shared/settings");
+const { proveSetting } = await import("./engine.test.helper");
+type Binding = import("./engine.test.helper").SettingBinding;
+type MutantKind = import("./engine.test.helper").MutantKind;
+const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
+const { proofEnv, json } = await import("./harness.test.helper");
+const { disposeAllChats } = await import("../chat-manager");
+const env = await proofEnv(scratchAgentDir);
+after(async () => {
+  await disposeAllChats();
+  dropScratchAgentDir();
+});
+
+const S = SETTINGS;
+/** One switch, one bounded number, one model pick: every kind the area has. */
+const SUBJECTS = [
+  [S["organizations.photos"], B["organizations.photos"] as Binding],
+  [S["organizations.messages-max"], B["organizations.messages-max"] as Binding],
+  [S["organizations.assistant-model"], B["organizations.assistant-model"] as Binding],
+] as const;
+
+test("each subject is proven as it stands (so a red below is the mutant's)", async () => {
+  for (const [d, b] of SUBJECTS) assert.deepEqual(await proveSetting(d, b, env), [], d.id);
+});
+
+test("a broken link between the save and the place turns the proof red, every way", async () => {
+  for (const [d, b] of SUBJECTS)
+    for (const kind of ["disconnected", "constant", "wrong-polarity"] as MutantKind[]) {
+      const fails = await proveSetting(d, b, env, { kind });
+      assert.ok(fails.length > 0, `${d.id} stayed green with the place ${kind}`);
+      assert.ok(fails.some((f) => f.includes("expected")), `${d.id} ${kind}: red for the outcome, not something else: ${fails[0]}`);
+    }
+  // Wrong scope: the per-message limit lands on the per-conversation one, its neighbour in the same file.
+  const fails = await proveSetting(S["organizations.photos-per-message"], B["organizations.photos-per-message"] as Binding, env, {
+    kind: "wrong-scope",
+    sibling: S["organizations.photos-per-conversation"],
+  });
+  assert.ok(fails.length > 0, "the per-message limit stayed green when its value landed on the per-conversation one");
+});
+
+test("a place the declaration names but the binding doesn't prove, or the reverse, is red", async () => {
+  const d = S["organizations.photos"];
+  const b = B["organizations.photos"] as Binding;
+  const none = await proveSetting(d, { ...b, places: {} }, env);
+  assert.deepEqual(none, ["organizations.photos: gathering-sessions must follow it, and nothing proves it does"]);
+  const extra = await proveSetting(d, { ...b, places: { ...b.places, overseer: b.places["gathering-sessions"] } }, env);
+  assert.deepEqual(extra, ["organizations.photos: proven in overseer, which its declaration doesn't name"]);
+});
+
+test("an expectation that can't tell the values apart is refused before anything runs", async () => {
+  const d = S["organizations.photos"];
+  const b = B["organizations.photos"] as Binding;
+  const p = b.places["gathering-sessions"]!;
+  const fails = await proveSetting(d, { ...b, places: { "gathering-sessions": { ...p, expect: () => true } } }, env);
+  assert.equal(fails.length, 1);
+  assert.match(fails[0]!, /every value tried is expected to come out the same/);
+});
+
+test("known red: Slim tools at 0090cc094, saved while the chat's start set the flag regardless", async () => {
+  const slim = setting<boolean>({
+    id: "experimental.slim-tools",
+    kind: "switch",
+    label: "Slim tools",
+    default: false,
+    store: "web",
+    key: "experimental.slimTools",
+    save: "staged",
+    followers: [{ context: "new-chats", when: "next-new-chat" }],
+  });
+  const fails = await proveSetting(slim, {
+    save: (v, e) => e.request("/api/settings", json("PUT", { experimental: { slimTools: v } })),
+    places: {
+      // server/chat-manager.ts at 0090cc094: `flags.slimTools` set for every main chat, the saved value unread.
+      "new-chats": { seam: "server/chat-manager.ts (0090cc094) start flags", observe: async () => true, expect: (v: boolean) => v },
+    },
+  }, env);
+  assert.ok(fails.some((f) => /expected false, got true/.test(f)), `the dead switch passed: ${JSON.stringify(fails)}`);
+});

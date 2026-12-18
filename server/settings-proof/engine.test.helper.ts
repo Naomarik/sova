@@ -1,0 +1,200 @@
+/**
+ * The settings proof's engine (al_1 a3): for one declared setting and its binding, save values the way
+ * its screen saves them, then make each place that must follow it act, and compare what the place did
+ * with what was promised, exactly. Pure test machinery: no product module imports it, and nothing here
+ * opens a socket or starts a program (the proof runs in the unit tier).
+ *
+ * The rule, per setting:
+ *  1. Coverage: the binding proves exactly the places the declaration names (shared/settings/declare.ts
+ *     `followers`), no fewer and no more.
+ *  2. The values tried tell themselves apart: for every place, at least two of them must be expected to
+ *     come out differently, or a place that ignores the setting would pass.
+ *  3. Missing means the default: with the key gone from its store, every place acts as for `default`.
+ *  4. Each value, saved through the screen's own route and read back from storage, makes every place act
+ *     as `expect(value)` says. Consecutive values differ, so a place that keeps the earlier one fails.
+ *  5. Takes effect when it says: a place that names a later moment ("new chats only") and has an
+ *     `opened` handle still acts on the earlier value through a handle taken before the save.
+ *  6. A malformed value is refused in the route's words, and every place still acts on the last good one.
+ *
+ * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
+ * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
+ */
+import { isDeepStrictEqual } from "node:util";
+import type { Context, Decl, Follower, Setting } from "../../shared/settings/declare";
+import { isAction, isSetting } from "../../shared/settings/declare";
+import type { Rule } from "../../shared/form-rules";
+import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
+
+/** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
+export interface ProofEnv {
+  agentDir: string;
+  /** A request to the real app as the operator's page sends it (no socket: `app.fetch`). */
+  request(path: string, init?: RequestInit): Promise<Response>;
+  files: StoreFiles;
+}
+
+/**
+ * One place's proof: drive the real place through its in-process seam with its outer port faked, and
+ * say what it did. `expect` is the promise as a small pure mapping from the saved value to that outcome.
+ */
+export interface PlaceProof<T, O = unknown> {
+  /** Where it is proven: "file → function", as the seam list names it. */
+  seam: string;
+  observe(env: ProofEnv): Promise<O>;
+  expect(value: T): O;
+  /**
+   * For a place that follows from a later moment: a handle on the thing as it was before a save (a chat
+   * already started, a session already made), and what that handle does after the save. Proven to keep
+   * the earlier value's outcome.
+   */
+  opened?: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> };
+}
+
+/** How one setting is proven. `places` keys must be exactly the declaration's followers' contexts. */
+export interface SettingBinding<T = any> {
+  /** Save `value` the way the screen saves it (its route, its body). */
+  save(value: T, env: ProofEnv): Promise<Response>;
+  /** Values to try beyond (or instead of, for text, lists, models and editors) the generated edges. */
+  values?: readonly T[];
+  /** Values the route must refuse, each with the refusal's words. */
+  malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
+  /** The proof needs these other values in place first (a switch a box depends on). */
+  prepare?(env: ProofEnv): Promise<void>;
+  places: Partial<Record<Context, PlaceProof<T, any>>>;
+}
+
+/** A declaration not yet bound: why. A shrinking list (settings-proof/bindings.ts). */
+export interface Pending {
+  pending: string;
+}
+export type Bound = SettingBinding | Pending;
+export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending" in b;
+
+/**
+ * A way the link between a save and a place breaks, applied after each completed save and before the
+ * places act. Each rewrites the setting's stored value the way such a bug would leave what a place reads.
+ */
+export type MutantKind = "disconnected" | "constant" | "wrong-polarity" | "wrong-scope";
+export interface Mutant {
+  kind: MutantKind;
+  /** For wrong-scope: another declaration in the same store, which takes the value instead. */
+  sibling?: Setting<any>;
+}
+
+/** The values a declaration's kind and rule call for. */
+export function edgesOf(decl: Setting<any>): unknown[] {
+  if (decl.kind === "switch") return [!decl.default, decl.default];
+  if (decl.kind === "choice") return [...(decl.choices ?? [])];
+  if (decl.kind === "number") {
+    const r = decl.rule as Rule | undefined;
+    // Values are as stored: a box typed in MB is kept in bytes (`scale`).
+    const scale = decl.scale ?? 1;
+    if (r?.kind === "whole") return [r.min * scale, r.max * scale];
+  }
+  return [];
+}
+
+/** Every value to try, in an order where each differs from the one before. */
+export function valuesOf(decl: Setting<any>, binding: SettingBinding): unknown[] {
+  const out: unknown[] = [];
+  for (const v of [...edgesOf(decl), ...(binding.values ?? [])]) if (!out.some((o) => isDeepStrictEqual(o, v))) out.push(v);
+  return out;
+}
+
+const show = (v: unknown): string => {
+  const s = JSON.stringify(v);
+  return s === undefined ? String(v) : s.length > 160 ? `${s.slice(0, 157)}...` : s;
+};
+
+/** The contexts a declaration must be proven in, once each. */
+export const contextsOf = (decl: Decl): Context[] => [...new Set((isSetting(decl) ? decl.followers : isAction(decl) ? decl.effects : ([] as Follower[])).map((f) => f.context))];
+
+/** A follower whose moment is later than the save itself. */
+const later = (f: Follower): boolean => f.when !== "at-once" && f.when !== "next-request" && f.when !== "next-turn";
+
+/**
+ * Prove one setting. Returns the failures, each a sentence naming the setting, the place and the value;
+ * none means proven. Never throws for a failure of the setting itself (a thrown place is a failure too).
+ */
+export async function proveSetting(decl: Setting<any>, binding: SettingBinding, env: ProofEnv, mutant?: Mutant): Promise<string[]> {
+  const fails: string[] = [];
+  const id = decl.id;
+  const ctxs = contextsOf(decl);
+  for (const c of ctxs) if (!binding.places[c]) fails.push(`${id}: ${c} must follow it, and nothing proves it does`);
+  for (const c of Object.keys(binding.places)) if (!ctxs.includes(c as Context)) fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
+  if (fails.length) return fails;
+
+  const values = valuesOf(decl, binding);
+  if (values.length < 2) return [`${id}: fewer than 2 values to try (give the binding its values)`];
+  for (const c of ctxs) {
+    const p = binding.places[c]!;
+    const outs = values.map((v) => p.expect(v));
+    if (outs.every((o) => isDeepStrictEqual(o, outs[0]))) fails.push(`${id} × ${c}: every value tried is expected to come out the same (${show(outs[0])}), so a place that ignores it would pass`);
+  }
+  if (fails.length) return fails;
+
+  const act = async (c: Context, value: unknown, what: string): Promise<void> => {
+    const p = binding.places[c]!;
+    let got: unknown;
+    try {
+      got = await p.observe(env);
+    } catch (e) {
+      fails.push(`${id} × ${c} (${p.seam}) ${what}: the place threw: ${(e as Error).message}`);
+      return;
+    }
+    const want = p.expect(value);
+    if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}) ${what}: expected ${show(want)}, got ${show(got)}`);
+  };
+
+  await binding.prepare?.(env);
+  // Missing means the default.
+  removeKey(env.files, decl.store, decl.key);
+  for (const c of ctxs) await act(c, decl.default, "with nothing stored");
+
+  let prev: unknown = decl.default;
+  const followers = isSetting(decl) ? decl.followers : [];
+  for (const v of [...values, values[0]]) {
+    const handles = new Map<Context, unknown>();
+    for (const f of followers) {
+      const o = binding.places[f.context]?.opened;
+      if (o && later(f)) handles.set(f.context, await o.take(env));
+    }
+    const before = snapshotFile(env.files, decl.store);
+    const res = await binding.save(v, env);
+    if (!res.ok) {
+      fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
+      continue;
+    }
+    if (mutant) applyMutant(mutant, decl, env, { before, value: v, other: prev });
+    for (const c of ctxs) await act(c, v, `after saving ${show(v)}`);
+    for (const [c, h] of handles) {
+      const p = binding.places[c]!;
+      const got = await p.opened!.observe(h, env).catch((e: Error) => `threw: ${e.message}`);
+      const want = p.expect(prev);
+      if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}): one made before saving ${show(v)} should keep ${show(want)}, got ${show(got)}`);
+    }
+    prev = v;
+  }
+
+  for (const m of binding.malformed ?? []) {
+    const res = await m.send(m.body, env);
+    const text = await res.text().catch(() => "");
+    if (res.ok) fails.push(`${id}: ${show(m.body)} was accepted; it must be refused`);
+    else if (typeof m.error === "string" ? !text.includes(m.error) : !m.error.test(text)) fails.push(`${id}: ${show(m.body)} was refused in other words: ${text}`);
+    for (const c of ctxs) await act(c, prev, `after refusing ${show(m.body)}`);
+  }
+  return fails;
+}
+
+/** Rewrite what the place will read the way the mutant's bug would. */
+function applyMutant(m: Mutant, decl: Setting<any>, env: ProofEnv, at: { before: string | null; value: unknown; other: unknown }): void {
+  const raw = readKey(env.files, decl.store, decl.key);
+  if (m.kind === "disconnected") restoreFile(env.files, decl.store, at.before);
+  else if (m.kind === "constant") writeKey(env.files, decl.store, decl.key, decl.default);
+  else if (m.kind === "wrong-polarity") writeKey(env.files, decl.store, decl.key, raw.found && typeof raw.value === "boolean" ? !raw.value : at.other);
+  else if (m.kind === "wrong-scope") {
+    if (!m.sibling) throw new Error("wrong-scope needs a sibling setting");
+    restoreFile(env.files, decl.store, at.before);
+    writeKey(env.files, m.sibling.store, m.sibling.key, raw.found ? raw.value : at.value);
+  }
+}

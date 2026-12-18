@@ -1,0 +1,127 @@
+/**
+ * Settings → Organizations, proven (shared/settings/organizations.ts). Saved the way the screen saves:
+ * the whole hand-off draft through PUT /api/baton/settings, the Project Assistant's default through its
+ * own PUT /api/settings/project-assistant. The places:
+ * - gathering-sessions: a new hand-off session's message limit (server/baton.ts createBaton, read back
+ *   with batonById), and what a writing link may send now: photos (server/baton-images.ts photosFor) and
+ *   files (server/baton-files.ts filesFor);
+ * - project-assistant: the model an organization that picks none runs on
+ *   (server/project-assistant-store.ts effectiveAssistantModel).
+ * Product modules are imported when a place first acts, after the test file set the scratch agent dir.
+ */
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { scratchRoot } from "../../test-scratch";
+import type { HEntry } from "../../../shared/harness";
+import type { SettingBinding, ProofEnv } from "../engine.test.helper";
+import { json } from "../harness.test.helper";
+
+type Draft = { messagesMax: number; photos: Record<string, unknown>; files: Record<string, unknown> };
+
+/** Save one field of the hand-off draft as Save Changes does: the draft as loaded, that field changed. */
+async function saveDraft(env: ProofEnv, change: (d: Draft) => void): Promise<Response> {
+  const now = (await (await env.request("/api/baton/settings")).json()) as Draft & { assistant?: unknown };
+  const d: Draft = { messagesMax: now.messagesMax, photos: { ...now.photos }, files: { ...now.files } };
+  change(d);
+  return env.request("/api/baton/settings", json("PUT", d));
+}
+const refusedBox = (field: (d: Draft, v: unknown) => void) => (body: unknown, env: ProofEnv) => saveDraft(env, (d) => field(d, body));
+
+/** One organization with one project and one person, made once. */
+let world: Promise<{ orgId: string; projectId: string; personId: string; dir: string }> | undefined;
+function theWorld(env: ProofEnv) {
+  world ??= (async () => {
+    const orgs = await import("../../orgs");
+    // Outside the agent dir: Sova's own state is never a project's folder.
+    const root = scratchRoot("sova-proof-org-");
+    const org = await orgs.createOrg({ name: "Proof", dir: join(root, "ws") });
+    mkdirSync(join(root, "proj"), { recursive: true });
+    const project = await orgs.addProject(org.id, { name: "Proof", root: join(root, "proj") });
+    const person = await orgs.addPerson(org.id, { name: "Pat Proof", role: "Data" });
+    return { orgId: org.id, projectId: project.id, personId: person.id, dir: "" };
+  })();
+  return world;
+}
+
+/** A new hand-off session, as Start Hand-off makes one, with no limit of its own. */
+async function newSession(env: ProofEnv, abilities?: Record<string, boolean>) {
+  const w = await theWorld(env);
+  const baton = await import("../../baton");
+  const c = await baton.createBaton({ orgId: w.orgId, projectId: w.projectId, to: w.personId, publicTitle: "Proof", goal: "Prove the setting", ...(abilities ? { abilities } : {}) });
+  const hit = baton.batonById(c.sessionId);
+  if (!hit) throw new Error("the new session isn't listed");
+  return hit;
+}
+
+/** A branch whose model sees images, so only the setting decides whether photos may be sent. */
+const seeingBranch = (): HEntry[] => [{ kind: "setting", what: "model", provider: "anthropic", modelId: "claude-opus-5-5" } as unknown as HEntry];
+
+async function photosNow(env: ProofEnv) {
+  const hit = await newSession(env);
+  const { photosFor } = await import("../../baton-images");
+  return photosFor(hit.row, hit.dir, undefined, seeingBranch());
+}
+
+const photosOn = (env: ProofEnv) => saveDraft(env, (d) => (d.photos.enabled = true)).then(() => undefined);
+
+export const ORGANIZATIONS_BINDINGS = {
+  "organizations.messages-max": {
+    save: (v, env) => saveDraft(env, (d) => (d.messagesMax = v)),
+    malformed: [{ body: 0, error: "Message limit must be a whole number", send: refusedBox((d, v) => (d.messagesMax = v as number)) }],
+    places: {
+      "gathering-sessions": {
+        seam: "server/baton.ts createBaton → batonById(row.budget.messagesMax)",
+        observe: async (env) => (await newSession(env)).row.budget.messagesMax,
+        expect: (v: number) => v,
+        opened: { take: (env) => newSession(env), observe: async (h) => (await import("../../baton")).batonById((h as { row: { sessionId: string } }).row.sessionId)?.row.budget.messagesMax },
+      },
+    },
+  },
+  "organizations.photos": {
+    save: (v, env) => saveDraft(env, (d) => (d.photos.enabled = v)),
+    places: {
+      "gathering-sessions": {
+        seam: "server/baton-images.ts photosFor",
+        observe: async (env) => (await photosNow(env)) !== null,
+        expect: (v: boolean) => v,
+      },
+    },
+  },
+  "organizations.photos-per-message": {
+    prepare: photosOn,
+    save: (v, env) => saveDraft(env, (d) => (d.photos.perMessage = v)),
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perMessage, expect: (v: number) => v } },
+  },
+  "organizations.photo-mb": {
+    prepare: photosOn,
+    save: (v, env) => saveDraft(env, (d) => (d.photos.maxBytes = v)),
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.maxBytes, expect: (v: number) => v } },
+  },
+  "organizations.photos-per-conversation": {
+    prepare: photosOn,
+    save: (v, env) => saveDraft(env, (d) => (d.photos.perConversation = v)),
+    places: { "gathering-sessions": { seam: "server/baton-images.ts photosFor", observe: async (env) => (await photosNow(env))?.perConversation, expect: (v: number) => v } },
+  },
+  "organizations.file-mb": {
+    save: (v, env) => saveDraft(env, (d) => (d.files.maxBytes = v)),
+    places: {
+      "gathering-sessions": {
+        seam: "server/baton-files.ts filesFor",
+        observe: async (env) => (await import("../../baton-files")).filesFor((await newSession(env, { files: true })).row)?.maxBytes,
+        expect: (v: number) => v,
+      },
+    },
+  },
+  "organizations.assistant-model": {
+    values: [{ model: "anthropic/claude-opus-5-5", thinking: "high" }, { model: "zai/glm-5.3" }, null],
+    save: (v, env) => env.request("/api/settings/project-assistant", json("PUT", { assistant: v })),
+    malformed: [{ body: { model: "no-slash" }, error: "provider/model", send: (b, env) => env.request("/api/settings/project-assistant", json("PUT", { assistant: b })) }],
+    places: {
+      "project-assistant": {
+        seam: "server/project-assistant-store.ts effectiveAssistantModel",
+        observe: async (env) => (await import("../../project-assistant-store")).effectiveAssistantModel((await theWorld(env)).orgId, "reply")?.pick ?? null,
+        expect: (v: unknown) => v,
+      },
+    },
+  },
+} satisfies Record<string, SettingBinding>;

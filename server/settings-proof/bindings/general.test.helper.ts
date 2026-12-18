@@ -15,6 +15,7 @@ import type { Exec } from "../../project-services/drivers";
 import type { SessionSummary } from "../../../shared/protocol";
 import { json, PROOF_PI_BASE } from "../harness.test.helper";
 import { UPDATES_ACTIONS, UPDATES_BINDINGS } from "./updates.test.helper";
+import { MOVE_CHATS } from "./chats-folder.test.helper";
 
 const done = () => new Response("{}");
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
@@ -585,4 +586,4 @@ const GENERAL_SETTINGS = {
   },
 } satisfies Record<string, SettingBinding>;
 
-export const GENERAL_BINDINGS = { ...GENERAL_SETTINGS, ...UPDATES_ACTIONS };
+export const GENERAL_BINDINGS = { ...GENERAL_SETTINGS, ...UPDATES_ACTIONS, "general.move-chats": MOVE_CHATS };

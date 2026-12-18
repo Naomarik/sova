@@ -19,6 +19,7 @@ export const SERVER_BINDINGS: Table = {
   ...ORGANIZATIONS_BINDINGS,
   ...DECISIONS_BINDINGS,
   "decisions.jev-key": pending("a secret file, not JSON: its proof saves through PUT /api/settings/decisions/key"),
+  "decisions.save-key": pending("a button: effect, refusal and confirmation"),
   "decisions.remove-key": pending("a button: effect, refusal and confirmation"),
   "decisions.test": pending("a button: effect, refusal and confirmation"),
   "decisions.attention": pending("the attention pass: next"),

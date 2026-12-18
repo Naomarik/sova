@@ -14,6 +14,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, mock } from "node:test";
 import type { OverseerSettings, OverseerSettingsInfo, WorkerChoice } from "../../../shared/protocol";
+import { CARDS_NOTE_MESSAGE } from "../../../shared/overseer-card";
 import type { OverseerSettingsRead } from "../../../src/lib/overseer-quick-actions";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
@@ -403,7 +404,7 @@ interface Part {
 const EXTRA_PART: Part = { key: "EXTRA", title: "The user's extra instructions for you", bare: (t) => t.replace(/^# The user's extra instructions for you\n\n/, "") };
 const NOTES_PART: Part = { key: "NOTES", title: "Standing notes", bare: (t) => t };
 
-type RunStart = { append: string[]; message: { customType: string; content: string; details?: { opening?: Record<string, string> } } };
+type RunStart = { append: string[]; message: { content: string; details?: { opening?: Record<string, string> } } };
 /** One run of the Overseer's conversation at `path`, as its special host starts it (server/overseer.ts runStart). */
 async function runStart(path: string, branch: unknown[]): Promise<RunStart> {
   const { specialHostOf } = await import("../../chat-handle");
@@ -438,7 +439,8 @@ async function runningConversation(env: ProofEnv, part: Part): Promise<Running> 
   branch.push(noteEntry(r, branch.length));
   return { path, branch, told: part.bare(r.message.details?.opening?.[part.key] ?? "") };
 }
-const noteEntry = (r: RunStart, n: number) => ({ type: "custom_message", kind: "custom_message", id: `note-${n}`, parentId: null, timestamp: new Date().toISOString(), customType: r.message.customType, content: r.message.content, display: false, details: r.message.details });
+/** The run's note as the conversation's branch keeps it (a harness note entry, never pi's raw entry). */
+const noteEntry = (r: RunStart, n: number) => ({ kind: "note", id: `note-${n}`, parentId: null, at: new Date().toISOString(), noteType: CARDS_NOTE_MESSAGE, content: r.message.content, display: false, inMessage: false, details: r.message.details });
 /** Its next run: the part as it now reads it (what the run note says changed, else what it was told before). */
 async function nextRunReads(c: Running, part: Part): Promise<string> {
   const r = await runStart(c.path, c.branch);

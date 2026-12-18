@@ -23,11 +23,12 @@ process.env.PATH = pathWithoutClaude();
 mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
 await import("../testing/in-process-chats");
 const { SETTINGS, setting } = await import("../../shared/settings");
-const { proveSetting } = await import("./engine.test.helper");
+const { proveAction, proveSetting } = await import("./engine.test.helper");
 type Binding = import("./engine.test.helper").SettingBinding;
 type MutantKind = import("./engine.test.helper").MutantKind;
 const { ORGANIZATIONS_BINDINGS: B } = await import("./bindings/organizations.test.helper");
 const { DECISIONS_BINDINGS: D } = await import("./bindings/decisions.test.helper");
+const { SUMMARIES_BINDINGS: SB } = await import("./bindings/summaries.test.helper");
 const { proofEnv, json } = await import("./harness.test.helper");
 const { disposeAllChats } = await import("../chat-manager");
 const env = await proofEnv(scratchAgentDir);
@@ -140,6 +141,17 @@ test("two start paths sharing an intermediate: a proof at the intermediate prove
   // Each at its own call site: covered (what's left is the stand-ins' outcome, not coverage).
   const own = await proveSetting(twoPaths, { save: async () => new Response("{}"), places: { "new-chats": [at("server/cold-start.ts start"), at("server/warm-start.ts take")] } }, env);
   assert.ok(!own.some((f) => /must follow it|names no module/.test(f)), JSON.stringify(own));
+});
+
+test("a button whose press reaches nothing, or whose proof can't tell before from after, is red", async () => {
+  // Shorten Long Titles, pressed through a route that answers and does nothing: the long title stays.
+  const d = S["summaries.shorten-titles"];
+  const b = SB["summaries.shorten-titles"] as import("./engine.test.helper").ActionBinding;
+  const dead = await proveAction(d, b, env, async () => new Response("{}"));
+  assert.ok(dead.some((f) => /after the press: expected "Proof Titled Session"/.test(f)), JSON.stringify(dead));
+  const p = b.places.titles as import("./engine.test.helper").EffectProof;
+  const same = await proveAction(d, { ...b, places: { titles: { ...p, after: p.before } } }, env);
+  assert.ok(same.some((f) => /before and after are the same/.test(f)), JSON.stringify(same));
 });
 
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {

@@ -10,7 +10,7 @@ import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mock } from "node:test";
 import type { SessionTitleSettings } from "../../../shared/protocol";
-import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, ProofEnv, SettingBinding } from "../engine.test.helper";
 import { json, PROOF_PI_MODEL, PROOF_PI_OTHER } from "../harness.test.helper";
 
 /** Save one field of the Session titles form as Save does: the settings as loaded, that field changed. */
@@ -345,7 +345,40 @@ async function titleModelsHere(env: ProofEnv): Promise<void> {
 }
 let warm = false;
 
-export const SUMMARIES_BINDINGS = {
+// ---- Shorten Long Titles ---------------------------------------------------------------------------------
+
+/** Longer than a sidebar label (36), within what a stored title keeps (80). */
+const LONG_TITLE = "Making the page header smaller and reworking the footer spacing";
+/** A session whose stored title, set by the Overseer, is too long for the sidebar: one Shorten Long Titles renames. Its id. */
+async function aLongTitledSession(env: ProofEnv): Promise<string> {
+  const path = aQuietSession(env, 10);
+  const id = path.split("_").pop()!.replace(/\.jsonl$/, "");
+  (await import("../../session-titles")).setSessionTitle(id, LONG_TITLE, "overseer");
+  await listedAfresh();
+  return id;
+}
+/** That session's stored title now (server/session-titles.ts, what the sidebar shows). */
+async function storedTitle(id: string): Promise<string | null> {
+  return (await import("../../session-titles")).readSessionTitleRecords()[id]?.title ?? null;
+}
+
+/** Shorten Long Titles: the long titles this host's namer, the Overseer or an older Sova set, renamed with the saved models. */
+const SHORTEN_TITLES: ActionBinding = {
+  prepare: titleModelsHere,
+  press: (env) => env.request("/api/sessions/shorten-titles", json("POST", {})),
+  places: {
+    titles: {
+      seam: "POST /api/sessions/shorten-titles → server/session-autotitle.ts shortenable, nameSession (shorten) with the saved title models",
+      arrange: aLongTitledSession,
+      observe: (h) => storedTitle(h as string),
+      before: LONG_TITLE,
+      after: "Proof Titled Session",
+    },
+  },
+  refusals: [{ what: "a dryRun that isn't true or false", send: (env) => env.request("/api/sessions/shorten-titles", json("POST", { dryRun: "yes" })), error: "dryRun must be true or false" }],
+};
+
+const SUMMARIES_SETTINGS = {
   "summaries.titles-on": {
     prepare: titleModelsHere,
     save: (v, env) => saveTitles(env, (s) => (s.enabled = v)),
@@ -427,3 +460,5 @@ export const SUMMARIES_BINDINGS = {
     },
   },
 } satisfies Record<string, SettingBinding>;
+
+export const SUMMARIES_BINDINGS = { ...SUMMARIES_SETTINGS, "summaries.shorten-titles": SHORTEN_TITLES };

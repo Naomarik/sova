@@ -85,14 +85,14 @@ const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entr
  * The followers of a binding still waiting for their proof, counted by settings-proof/pending.json: a whole
  * context as "<id> × <context>", one follower of it as "<id> × <context> × <module>".
  */
-export const pendingPlaces = (id: string, b: SettingBinding): string[] =>
+export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => [
     ...pendsOf(p).map((q) => (q.by ? `${id} × ${c} × ${q.by}` : `${id} × ${c}`)),
-    ...pathsOf(p).filter((q) => "pending" in q.opened).map(() => `${id} × ${c} × opened`),
+    ...pathsOf(p as PlaceEntry<unknown>).filter((q) => "opened" in q && "pending" in q.opened).map(() => `${id} × ${c} × opened`),
   ]);
 /** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
-export const nonePlaces = (id: string, b: SettingBinding): string[] =>
-  Object.entries(b.places).flatMap(([c, p]) => pathsOf(p).flatMap((q) => ("none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
+export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
+  Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
 
 /**
  * A declaration not yet bound, or one place of it: why. A shrinking list (settings-proof/bindings.ts).
@@ -103,7 +103,31 @@ export interface Pending {
   pending: string;
   by?: string;
 }
-export type Bound = SettingBinding | Pending;
+export type Bound = SettingBinding | ActionBinding | Pending;
+
+/**
+ * A button's proof at one place it acts on (al_1 a3, buttons): something for the press to act on, made fresh for
+ * each press (`arrange`), and what the place shows of it before the press and after it, exactly.
+ */
+export interface EffectProof<O = unknown> {
+  seam: string;
+  arrange(env: ProofEnv): Promise<unknown>;
+  observe(handle: unknown, env: ProofEnv): Promise<O>;
+  before: O;
+  after: O;
+}
+/**
+ * How a button is proven. `press` presses it the way its screen does (its route, its body). Each place of the
+ * declaration's `effects` shows the press's effect (`places`, covered per effect as a setting's places are); each
+ * of `refusals` is refused in its own words and changes nothing there.
+ */
+export interface ActionBinding {
+  press(env: ProofEnv): Promise<Response>;
+  prepare?(env: ProofEnv): Promise<void>;
+  places: Partial<Record<Context, EffectProof | Pending | readonly (EffectProof | Pending)[]>>;
+  refusals?: readonly { what: string; send(env: ProofEnv): Promise<Response>; error: string | RegExp }[];
+}
+export const isActionBinding = (b: Bound | undefined): b is ActionBinding => !!b && "press" in b;
 export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending" in b;
 
 /**
@@ -181,14 +205,15 @@ const who = (f: Follower): string => (f.by?.length ? ` (${f.by.join(", ")})` : "
  * pending; no context beyond the declaration's, no path and no pending that serves none of its context's
  * followers. Returns the failures.
  */
-export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
+export function coverageOf(decl: Decl, binding: { places: SettingBinding["places"] | ActionBinding["places"] }): string[] {
   const fails: string[] = [];
   const id = decl.id;
   const followers = followersOf(decl);
   const ctxs = contextsOf(decl);
   const servedBy = (f: Follower, seam: string): boolean => ownModules(f, followers).some((m) => names(seam, m));
+  const places = binding.places as Partial<Record<Context, PlaceEntry<unknown>>>;
   for (const f of followers) {
-    const e = binding.places[f.context];
+    const e = places[f.context];
     // Without its modules a follower would be served by any proof in its context, its neighbour's too.
     if (!f.by?.length) {
       fails.push(`${id}: ${f.context}${f.note ? ` (${f.note})` : ""} names no module that acts on it (by), so no proof can be told to be its own`);
@@ -200,7 +225,7 @@ export function coverageOf(decl: Decl, binding: SettingBinding): string[] {
     }
     if (!pathsOf(e).some((p) => servedBy(f, p.seam)) && !pendsOf(e).some((q) => waitsFor(f, q))) fails.push(`${id}: ${f.context}${who(f)} must follow it, and nothing proves it does (a proof must name ${ownModules(f, followers).join(" or ")})`);
   }
-  for (const [c, e] of Object.entries(binding.places)) {
+  for (const [c, e] of Object.entries(places)) {
     if (!ctxs.includes(c as Context)) {
       fails.push(`${id}: proven in ${c}, which its declaration doesn't name`);
       continue;
@@ -323,4 +348,48 @@ function applyMutant(m: Mutant, decl: Setting<any>, env: ProofEnv, at: { before:
     restoreFile(env.files, decl.store, at.before);
     writeKey(env.files, m.sibling.store, m.sibling.key, raw.found ? raw.value : at.value);
   }
+}
+
+/**
+ * Prove one button: every place it acts on shows exactly `before`, then exactly `after` once it is pressed through
+ * its screen's route; each refusal is refused in its words and leaves the place as it was. The two must differ, or a
+ * press that does nothing would pass. `pressInstead` (the self-test's mutant) replaces the press.
+ */
+export async function proveAction(decl: Decl, binding: ActionBinding, env: ProofEnv, pressInstead?: (env: ProofEnv) => Promise<Response>): Promise<string[]> {
+  const id = decl.id;
+  const fails = coverageOf(decl, binding);
+  if (fails.length) return fails;
+  await binding.prepare?.(env);
+  const press = pressInstead ?? binding.press;
+  for (const [c, entry] of Object.entries(binding.places)) {
+    for (const p of pathsOf(entry as PlaceEntry<unknown>) as unknown as EffectProof[]) {
+      if (isDeepStrictEqual(p.before, p.after)) {
+        fails.push(`${id} × ${c} (${p.seam}): before and after are the same (${show(p.before)}), so a press that does nothing would pass`);
+        continue;
+      }
+      const look = async (h: unknown, what: string, want: unknown) => {
+        let got: unknown;
+        try {
+          got = await p.observe(h, env);
+        } catch (e) {
+          got = `threw: ${(e as Error).message}`;
+        }
+        if (!isDeepStrictEqual(got, want)) fails.push(`${id} × ${c} (${p.seam}) ${what}: expected ${show(want)}, got ${show(got)}`);
+      };
+      const h = await p.arrange(env);
+      await look(h, "before the press", p.before);
+      const res = await press(env);
+      if (!res.ok) fails.push(`${id}: the press was refused (${res.status}: ${await res.text().catch(() => "")})`);
+      await look(h, "after the press", p.after);
+      for (const r of binding.refusals ?? []) {
+        const h2 = await p.arrange(env);
+        const out = await r.send(env);
+        const text = await out.text().catch(() => "");
+        if (out.ok) fails.push(`${id}: ${r.what} was accepted; it must be refused`);
+        else if (typeof r.error === "string" ? !text.includes(r.error) : !r.error.test(text)) fails.push(`${id}: ${r.what} was refused in other words: ${text}`);
+        await look(h2, `after refusing ${r.what}`, p.before);
+      }
+    }
+  }
+  return fails;
 }

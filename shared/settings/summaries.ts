@@ -34,7 +34,7 @@ export const SUMMARIES = screen("summaries", {
     save: "staged",
     resolves: { overridden: "a trusted project's own .pi/topic-outline.json" },
     followers: [
-      { context: "summaries", when: "next-session", note: "the summary line of sessions started afterwards, here and in pi in the terminal", by: ["pi-config/extensions/topic-outline/config.ts"] },
+      { context: "summaries", when: "next-session", note: "the summary line of sessions started afterwards, here and in pi in the terminal", by: ["pi-config/extensions/topic-outline/index.ts", "pi-config/extensions/topic-outline/config.ts"] },
       { context: "merge-queue", when: "at-once", note: "its next branch summary", by: ["server/merge-queue/branch-summaries.ts"] },
     ],
   }),

@@ -35,6 +35,8 @@ export interface Store {
   sync?: { category: SyncCategory; doc: string };
   /** Keys the owner keeps for itself, never a setting (a format version). */
   internal?: readonly string[];
+  /** A shared file's keys that are the person's own and that Settings doesn't show (an extension's other settings): kept byte for byte, never a setting. */
+  foreign?: readonly string[];
   /** It holds one value, not a document of keys: its one setting's key is "" (a secret file). */
   single?: true;
   /** Values the whole document must hold to be read at all (`version: 1`); otherwise every setting in it reads as unset. */
@@ -52,7 +54,7 @@ export const STORES = {
   "overseer-notes": s({ file: "~s/overseer-notes.md", place: "host", owner: "server/overseer-store.ts", single: true }),
   // pi-config's topic-outline extension's file, shared with pi in the terminal: Settings writes only `summarizers`;
   // the extension's other keys (and each entry's timeout and budget) are the person's, kept exactly as they are.
-  "topic-outline": s({ file: "~a/topic-outline.json", place: "computer", owner: "server/topic-outline-settings.ts", internal: ["trigger", "limits", "claudeBin", "shareWithSessions", "shareLastHeading"] }),
+  "topic-outline": s({ file: "~a/topic-outline.json", place: "computer", owner: "server/topic-outline-settings.ts", foreign: ["trigger", "limits", "claudeBin", "shareWithSessions", "shareLastHeading"] }),
   "session-titles": s({ file: "~s/session-titles-settings.json", place: "host", owner: "server/session-titles-settings.ts", internal: ["version"], requires: { version: 1 } }),
   memory: s({ file: "~a/mode-memory.json", place: "computer", owner: "server/memory/settings.ts", internal: ["version"] }),
   "project-overseer": s({ file: "<workspace>/projects/<project>/overseer/overseer.json", place: "per-project", owner: "server/project-overseer-store.ts" }),

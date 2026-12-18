@@ -1,6 +1,6 @@
 // The stores Settings declares (shared/settings/stores.ts), checked against their real owners, both ways:
 // - every key an owner keeps is a declared setting's (or inside one, for a model pick or an editor's value), an
-//   old name a setting still reads, the store's own (`internal`), or retired (shared/settings/retired.ts);
+//   old name a setting still reads, the store's own (`internal`), the person's own in a shared file (`foreign`), or retired (shared/settings/retired.ts);
 // - every declared key survives its owner's read: a setting on a key its owner neither reads nor keeps would be
 //   dead by construction.
 // The document each owner reads is built from the declarations (each declared key at a value that isn't its
@@ -28,6 +28,7 @@ function explained(store: StoreId, key: string): string | null {
   const within = (owned: string) => key === owned || key.startsWith(`${owned}.`);
   for (const d of settingsOf(store)) if ([d.key, ...(d.oldKeys ?? []).map(oldKeyPath)].some(within)) return d.id;
   if ((STORES[store] as Store).internal?.some(within)) return "internal";
+  if ((STORES[store] as Store).foreign?.some(within)) return "foreign";
   if (RETIRED.some((r) => r.store === store && within(r.key))) return "retired";
   return null;
 }

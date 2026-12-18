@@ -10,7 +10,7 @@ import { STORES, isAction, isSetting, placesOf, settingsList, type Store, type S
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Each store's owner readers: the module, and the functions that hand its values to the rest of Sova. */
+/** Each store's owner readers: the module (under server/, or a pi-config path), and the functions that hand its values to the rest of Sova. */
 const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> = {
   decisions: [
     { module: "decide-settings", names: ["readDecisionSettings", "normalizeDecisionSettings", "maySend", "isExcluded"] },
@@ -24,7 +24,11 @@ const READERS: Partial<Record<StoreId, { module: string; names: string[] }[]>> =
     { module: "project-assistant", names: ["assistantPhotoLimits"] },
   ],
   overseer: [{ module: "overseer-store", names: ["readOverseerSettings", "pairNotesSetting", "parseSettings", "patchOverseerSettings"] }],
-  "topic-outline": [{ module: "topic-outline-settings", names: ["readSummarizerSettings", "summarizerChainEntries"] }],
+  "topic-outline": [
+    { module: "topic-outline-settings", names: ["readSummarizerSettings", "summarizerChainEntries"] },
+    // The extension reads the file itself, at each session's start.
+    { module: "pi-config/extensions/topic-outline/config", names: ["loadConfig"] },
+  ],
   "session-titles": [{ module: "session-titles-settings", names: ["readSessionTitleSettings", "normalizeSessionTitleSettings", "sessionTitleSettingsInfo"] }],
   memory: [
     {
@@ -93,7 +97,7 @@ const sources = ["server", "src", "shared", "pi-config/extensions"]
 function readersOf(store: StoreId, exempt = false): string[] {
   const found = new Set<string>();
   for (const { module, names } of READERS[store] ?? []) {
-    const target = `server/${module}`;
+    const target = module.startsWith("pi-config/") ? module : `server/${module}`;
     for (const f of sources) {
       const imported = f.named.filter((i) => i.from === target).flatMap((i) => i.names);
       const ns = f.spaces.filter((s) => s.from === target).map((s) => s.ns);
@@ -118,7 +122,7 @@ for (const store of declaredStores.filter((s) => READERS[s]))
     const owner = (STORES[store] as Store).owner;
     const beyondExempt = new Set(readersOf(store, true));
     const exempt = (m: string) => !!NOT_PLACES[m] && (!NOT_PLACES[m]!.only || !beyondExempt.has(m));
-    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !(READERS[store] ?? []).some((r) => m === `server/${r.module}.ts`));
+    const unplaced = readersOf(store).filter((m) => m !== owner && !named.has(m) && !exempt(m) && !(READERS[store] ?? []).some((r) => m === `${r.module.startsWith("pi-config/") ? "" : "server/"}${r.module}.ts`));
     assert.deepEqual(unplaced, [], `reads ${store} and no declaration names it: add it to a follower's by, or to NOT_PLACES with why`);
   });
 
@@ -132,6 +136,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
+  assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
 });
 
 test("an exempt use is one the module still has, so an exemption can't outlive the code it names", () => {

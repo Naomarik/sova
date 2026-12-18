@@ -21,6 +21,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { Conversation } from "./overseer.test.helper";
 import { json, PROOF_PI_BASE, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 
 /** The two profiles of yours the default moves between: each sets a model (A's sees images), an effort and modes of its own. */
@@ -142,6 +143,36 @@ async function gathering(env: ProofEnv): Promise<{ photos: boolean; path: string
 }
 const gatheringOutcome = async (g: { photos: boolean; path: string }) => (({ model, thinking }) => ({ photos: g.photos, model, thinking }))(await chatState(g.path));
 
+/** A project's coding session as the page's Start Coding starts it (server/project-overseer.ts startCoding), naming nothing. */
+async function codingSession(env: ProofEnv): Promise<string> {
+  const [{ theWorld }, po] = await Promise.all([import("./organizations.test.helper"), import("../../project-overseer")]);
+  const made = await po.startCoding((await theWorld(env)).projectId, {});
+  if (made.modeNotSet) throw new Error(made.modeNotSet);
+  return made.path;
+}
+
+/**
+ * A project's coding session the Overseer starts naming no mode or profile (sova_project_overseer code, the operator
+ * having agreed, so align isn't added): what its report says the session started in and on, and the session's own
+ * modes, model and effort. The Overseer's routes reach the app as server/index.ts wires them.
+ */
+async function overseerStart(env: ProofEnv, held?: Conversation): Promise<{ says: string; path: string }> {
+  const [{ theWorld }, { aConversation, toolOutcome, userMessage }, ov] = await Promise.all([import("./organizations.test.helper"), import("./overseer.test.helper"), import("../../overseer")]);
+  const w = await theWorld(env);
+  const c = held ?? (await aConversation(env));
+  // The person asked: a message of theirs, so the Overseer's per-message limit on new sessions never decides it.
+  await userMessage(c);
+  ov.setOverseerDispatch((route, init) => env.request(route, init));
+  // A to-do of the project's to start it from (an organization's coding session starts from an item).
+  const p = (await import("../../project-overseer-store")).projectOverseerPaths(w.projectId);
+  const todo = (await import("../../overseer-todos")).addTodo({ text: "Prove the default" }, p.todos, p.ideas);
+  const r = await toolOutcome(c, "sova_project_overseer", { op: "code", project: w.projectId, item: todo.id, already_agreed: true });
+  if (!r.ok || typeof r.details?.path !== "string") throw new Error(`the Overseer's start: ${r.text}`);
+  // Its report's words for the mode and profile it started with: "…, mode <modes>, profile <name>." (the next sentence is another matter).
+  return { says: r.text.match(/, (mode [^.]*\.)/)?.[1] ?? r.text, path: r.details.path };
+}
+const overseerOutcome = async (o: { says: string; path: string }) => ({ says: o.says, ...(await chatState(o.path)) });
+
 /** Picking no profile in the chat at `path` (the page sends OFF_KEY): the profile it is then on, and its model and effort. */
 async function pickedNone(env: ProofEnv, path: string): Promise<unknown> {
   const { OFF_KEY } = await import("../../../shared/profiles");
@@ -235,8 +266,25 @@ export const PROFILES_BINDINGS = {
           opened: { pending: "a chat open since no default was chosen keeps its model when it picks no profile: asked whether that is the switch's own-profile rule" },
         },
       ],
-      "project-sessions": { pending: "a project's coding session and a playbook run's chat" },
-      overseer: { pending: "a project's coding session the Overseer starts, and the default's name in its report" },
+      "project-sessions": [
+        {
+          seam: "server/project-overseer.ts startCoding (hostDefaultMode and codingChoice over the default) → the profile's modes, model and effort a project's coding session started naming none runs in and on",
+          observe: async (env) => chatState(await codingSession(env)),
+          expect: (v: Id | null) => (({ model, thinking, mode, minorModes }) => ({ model, thinking, mode, minorModes }))(onDefault(v)),
+          opened: { take: async (env) => hold(await codingSession(env)), observe: async (h) => chatState(h as string) },
+        },
+        { pending: "a playbook run's chat: the default's mode with align", by: "server/projects/runtime-routes.ts" },
+      ],
+      overseer: {
+        seam: "server/overseer-org-tools.ts sova_project_overseer code (defaultProfileName, then POST …/items/code) → the default named in its report, and the modes, model and effort the session it started runs in and on",
+        observe: async (env) => overseerOutcome(await overseerStart(env)),
+        expect: (v: Id | null) => {
+          const d = onDefault(v);
+          return { says: `mode ${[d.mode, ...d.minorModes].join(" · ")}${v ? `, profile ${PROFILES[v].name}` : ""}.`, model: d.model, thinking: d.thinking, mode: d.mode, minorModes: d.minorModes };
+        },
+        // The Overseer's conversation open before the save: its next start names and takes the new default at once.
+        opened: { take: async (env) => (await import("./overseer.test.helper")).aConversation(env), observe: async (h, env) => overseerOutcome(await overseerStart(env, h as Conversation)) },
+      },
     },
   },
 } satisfies Record<string, SettingBinding>;

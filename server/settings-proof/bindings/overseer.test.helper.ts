@@ -217,12 +217,12 @@ async function workerResumed(w: Awaited<ReturnType<typeof aWorker>>): Promise<bo
  * deliverServerToolCall), attended. Its outer ports are faked: the routes its acts call (a refusal, so no act
  * lands) and the chat's own runtime (an empty branch; `agent_spawn` records the explorer it was asked for).
  */
-interface Conversation {
+export interface Conversation {
   path: string;
   spawns: { backend: unknown; model: unknown; effort: unknown }[];
 }
 let calls = 0;
-async function aConversation(env: ProofEnv): Promise<Conversation> {
+export async function aConversation(env: ProofEnv): Promise<Conversation> {
   const ov = await import("../../overseer");
   ov.setOverseerDispatch(async (route, init) => {
     const body = (status: number, b: unknown) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
@@ -243,12 +243,17 @@ async function aConversation(env: ProofEnv): Promise<Conversation> {
   return { path, spawns: [] };
 }
 /** The person's next message enters the conversation: a new per-message budget. */
-async function userMessage(c: Conversation): Promise<void> {
+export async function userMessage(c: Conversation): Promise<void> {
   const { specialHostOf } = await import("../../chat-handle");
   await (specialHostOf("overseer") as unknown as { runEvent(p: string, e: unknown): Promise<void> | void }).runEvent(c.path, { type: "user.entered" });
 }
 /** One tool call as the chat's process delivers it: its refusal's words, or "ok". */
 async function toolCall(c: Conversation, name: string, params: unknown, clicked?: { card: string; branch: unknown[] }): Promise<string> {
+  const r = await toolOutcome(c, name, params, clicked);
+  return r.ok ? "ok" : r.text;
+}
+/** The same call's outcome: what the tool answered (its text and details), or its refusal's words. */
+export async function toolOutcome(c: Conversation, name: string, params: unknown, clicked?: { card: string; branch: unknown[] }): Promise<{ ok: boolean; text: string; details?: Record<string, unknown> }> {
   const { deliverServerToolCall } = await import("../../chat-handle");
   const n = ++calls;
   const chat = {
@@ -261,7 +266,9 @@ async function toolCall(c: Conversation, name: string, params: unknown, clicked?
         : undefined,
   };
   const r = await deliverServerToolCall({ effectId: `proof-${n}`, chatId: c.path, toolCallId: `proof-${n}`, name, params, attended: true, own: true, card: clicked?.card ?? null } as never, { signal: undefined, onUpdate: undefined, ctx: undefined, chat } as never);
-  return r.ok ? "ok" : String((r as { error: { message: string } }).error.message);
+  if (!r.ok) return { ok: false, text: String((r as { error: { message: string } }).error.message) };
+  const res = r.result as { content?: { type: string; text?: string }[]; details?: Record<string, unknown> };
+  return { ok: true, text: (res.content ?? []).map((b) => b.text ?? "").join(""), ...(res.details ? { details: res.details } : {}) };
 }
 
 /** How many of a kind of act the Overseer gets through in one message from the person before its limit refuses, up to MOST. */

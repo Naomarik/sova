@@ -28,7 +28,7 @@ async function saveDraft(env: ProofEnv, change: (d: Draft) => void): Promise<Res
 
 /** One organization with one project and one person, made once. */
 let world: Promise<{ orgId: string; projectId: string; personId: string; dir: string }> | undefined;
-function theWorld(env: ProofEnv) {
+export function theWorld(env: ProofEnv) {
   world ??= (async () => {
     const orgs = await import("../../orgs");
     // Outside the agent dir: Sova's own state is never a project's folder.

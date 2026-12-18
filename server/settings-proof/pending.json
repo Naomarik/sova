@@ -126,6 +126,19 @@
     "mesh.sync-extensions",
     "mesh.sync-logins",
     "mesh.subscriptions",
-    "mesh.front-door"
+    "mesh.front-door",
+    "public-links.route",
+    "public-links.gateway",
+    "public-links.account",
+    "public-links.ingress-port",
+    "public-links.account-token",
+    "public-links.log-visitors",
+    "public-links.forward-ip",
+    "public-links.turn-on",
+    "public-links.download",
+    "public-links.remove-token",
+    "public-links.setup-chat",
+    "public-links.verify",
+    "public-links.resync"
   ]
 }

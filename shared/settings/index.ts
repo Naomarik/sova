@@ -20,6 +20,7 @@ import { NOTIFICATIONS } from "./notifications";
 import { ORGANIZATIONS } from "./organizations";
 import { OVERSEER } from "./overseer";
 import { PROFILES } from "./profiles";
+import { PUBLIC_LINKS } from "./public-links";
 import { SEARCH } from "./search";
 import { SUMMARIES } from "./summaries";
 
@@ -37,6 +38,7 @@ const BY_SCREEN = {
   search: SEARCH,
   extensions: EXTENSIONS,
   mesh: MESH,
+  "public-links": PUBLIC_LINKS,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

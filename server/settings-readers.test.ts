@@ -129,6 +129,8 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "mesh", names: ["readMeshSettings", "meshSelf"] },
     { module: "mesh/index", names: ["readMeshSettings", "meshSelf"] },
   ],
+  "public-links": [{ module: "public-links", names: ["readPublicLinksSetting", "readPublicLinks", "readStoredPublicLinks", "effectivePublicLinks", "quickTunnelAllowed", "publicLinksFile"] }],
+  "visitor-logging": [{ module: "visitor-logging", names: ["readVisitorLogging"] }],
   "search-settings": [{ module: "web/local-service", names: ["readSearchSettings", "localWebService"] }],
   // A chat's list and a server's start read the list, its row and its approvals from these modules.
   "mcp-list": [{ module: "mcp/config", names: ["readComputerList", "readMcpFile"] }],
@@ -199,6 +201,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   "server/chat-manager.ts": { why: "a chat's mode starts as a placeholder read from mode.json, replaced by its own when it binds", only: ["modeState: ModeState = readMode();"] },
   "server/sova-mesh-settings.ts": { why: "a Create chat's mesh settings card reads and writes the file as Settings → Mesh does" },
   "server/share/share-state.ts": { why: "reads the linked computers' list for a via gateway's name, never this host's settings", only: ["const r = readPeers();"] },
+  "server/public-links-routes.ts": { why: "Settings → Public links' own GET and PUT, its visitor switches, and its Turn On, Verify and Cancel" },
   "server/mode.ts": { why: "the mode menu's answer: shows the memory choice new chats start on", only: ["readModeFile(), defaultMemoryChoice())"] },
 };
 

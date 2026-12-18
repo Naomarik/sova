@@ -59,6 +59,10 @@ import { listedExtensions } from "./extensions";
 import { readLinkTrustFile } from "./extension-link-trust";
 import { readSavedMode } from "./mode-state";
 import { defaultSelfId, readPeers } from "./mesh/peers";
+import { effectivePublicLinks, readStoredPublicLinks } from "./public-links";
+import { readVisitorLogging } from "./visitor-logging";
+import { utimesSync } from "node:fs";
+import { SHARE_PORT_DEFAULT } from "../shared/public-links";
 import { loadDefaults } from "./web-defaults";
 import { readProfilesDefault } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 
@@ -198,6 +202,10 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   // The mesh's file as its owner reads it, whole and strictly: one it refuses is the runtime's empty config (the host named
   // by its host name, every category syncs, no front door).
   peers: { read: (doc) => peersOf(doc) ?? { self: { id: defaultSelfId(), label: defaultSelfId() }, sync: {}, frontDoor: null, peers: [] }, base: { version: 1, self: { id: "box", label: "Box" }, peers: [], sync: {}, frontDoor: null } },
+  // The effective setting every reader reads, with no environment pin: no file is Free, one that can't be read is off.
+  "public-links": { read: (doc) => publicLinksOf(doc).file, base: { version: 1, route: "quick" } },
+  // The two switches read whole; each write gets a time of its own, as the owner re-reads by size and time.
+  "visitor-logging": { read: (doc) => inStateStamped("visitor-logging.json", doc, readVisitorLogging), base: { version: 1, logVisitors: false, forwardIp: false } },
   "web-defaults": { read: viaFile((file) => loadDefaults(file)), base: { version: 1, model: "prov/model", thinking: "high" } },
   "subagent-profiles-default": {
     read: (doc) => {
@@ -247,6 +255,26 @@ function peersOf(doc: unknown) {
 const meshed = (pick: (c: NonNullable<ReturnType<typeof peersOf>>) => unknown) => (_raw: unknown, doc: unknown) => {
   const c = peersOf(doc);
   return c ? pick(c) : undefined;
+};
+/** As inState, the file stamped with a time of its own (an owner that caches by size and time reads it anew). */
+function inStateStamped<T>(name: string, doc: unknown, read: () => T): T {
+  return inState(name, doc, () => {
+    if (doc !== undefined) utimesSync(join(stateRoot(), name), 1_000_000 + ++n, 1_000_000 + n);
+    return read();
+  });
+}
+/** The public links setting as its readers read it, from its file under the scratch state dir, with no pin. */
+const publicLinksOf = (doc: unknown) => inState("public-links.json", doc, () => ({ stored: readStoredPublicLinks(), ...effectivePublicLinks(readStoredPublicLinks(), {}) }));
+/** One field of the effective file, or undefined while the stored file can't be read (it then reads as off). */
+const linked = (pick: (f: ReturnType<typeof publicLinksOf>["file"]) => unknown) => (_raw: unknown, doc: unknown) => {
+  const r = publicLinksOf(doc);
+  return r.stored.kind === "ok" ? pick(r.file) : undefined;
+};
+/** One visitor switch, or undefined while the file isn't whole and usable. */
+const visitors = (key: "logVisitors" | "forwardIp") => (_raw: unknown, doc: unknown) => {
+  const v = doc as Record<string, unknown> | null;
+  const usable = !!v && typeof v === "object" && v.version === 1 && typeof v.logVisitors === "boolean" && typeof v.forwardIp === "boolean" && Object.keys(v).length === 3;
+  return usable ? inStateStamped("visitor-logging.json", doc, readVisitorLogging)[key] : undefined;
 };
 /** The MCP list read from a file holding `doc`, as its owner reads it. */
 function mcpListOf(doc: unknown) {
@@ -615,6 +643,12 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "mesh.sync-logins": { store: "peers", pick: (s) => s.sync.logins ?? true, parse: meshed((c) => c.sync.logins) },
   "mesh.subscriptions": { store: "peers", pick: (s) => s.loginKinds ?? "all", parse: meshed((c) => c.loginKinds) },
   "mesh.front-door": { store: "peers", pick: (s) => s.frontDoor, samples: ["https://sova.example.ts.net"], parse: meshed((c) => c.frontDoor) },
+  "public-links.route": { store: "public-links", pick: (s) => s.route, samples: ["off", "self", { via: { nodeId: "n1" } }, "nope"], parse: linked((f) => f.route) },
+  "public-links.gateway": { store: "public-links", pick: (s) => s.gateway ?? null, samples: [{ publicUrl: "https://gw.example.com", front: "caddy", sharePort: 4802, acceptFrom: "all" }, { publicUrl: "x" }], parse: linked((f) => f.gateway ?? null) },
+  "public-links.account": { store: "public-links", pick: (s) => s.account ?? null, samples: [{ publicUrl: "https://share.example.com" }, { publicUrl: "x" }], parse: linked((f) => f.account ?? null) },
+  "public-links.ingress-port": { store: "public-links", pick: (s) => s.ingressPort ?? SHARE_PORT_DEFAULT, parse: linked((f) => f.ingressPort ?? SHARE_PORT_DEFAULT) },
+  "public-links.log-visitors": { store: "visitor-logging", pick: (s) => s.logVisitors, parse: visitors("logVisitors") },
+  "public-links.forward-ip": { store: "visitor-logging", pick: (s) => s.forwardIp, parse: visitors("forwardIp") },
   "mcp-servers.servers": {
     store: "mcp-list",
     pick: (s) => s.mcpServers,

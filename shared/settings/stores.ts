@@ -167,6 +167,13 @@ export const STORES = {
     internal: ["version", "peers", "self.id", "self.labelAt", "self.browserAccessAt"],
     foreign: ["self.serveUrl", "self.browserAccess", "self.relay", "self.home", "frontDoorOrder", "frontDoorExclude"],
   }),
+  // Where this computer's links open. Read strictly, as an effective setting: no file is Cloudflare Free, a file that
+  // can't be read is off; the server writes its own verify and address stamps.
+  "public-links": s({ file: "~s/public-links.json", place: "host", owner: "server/public-links.ts", internal: ["version", "lastKnownUrl", "verifiedAt", "offChosenAt"], requires: { version: 1 } }),
+  // The Cloudflare Account's connector token, 0600, never echoed back.
+  "share-account-token": s({ file: "~s/tunnels/account-token.env", place: "host", owner: "server/share/tunnel/account-token.ts", single: true }),
+  // The two visitor switches, read whole: one unusable value and both are off.
+  "visitor-logging": s({ file: "~s/visitor-logging.json", place: "host", owner: "server/visitor-logging.ts", internal: ["version"], requires: { version: 1 } }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

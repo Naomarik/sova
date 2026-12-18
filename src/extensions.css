@@ -168,10 +168,12 @@
   background: var(--color-surface);
   color: var(--color-ink-2);
   font-family: var(--font-body);
-  font-size: var(--fs-micro);
+  /* The chip's size (1.5px under micro): two wide letters ("OM", "MW") fit inside the 20px circle,
+     yours with its thicker edge too; the slightly tight spacing keeps the widest ("MW", "WW") off the edge. */
+  font-size: calc(var(--fs-micro) - 1.5px);
   line-height: 1;
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.02em;
+  letter-spacing: -0.04em;
 }
 .owner-mark-self {
   border: var(--stroke-icon) solid var(--color-border-strong);

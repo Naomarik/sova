@@ -75,6 +75,8 @@
     "general.compress-work × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
     "general.summary-line × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
     "general.hover-details × page: a page loading next reads the storage as it loads; one loaded before the save is the page above",
+    "general.agent-cpu × server: the ceiling is one property of sova.slice that each save sets in systemd; the chats, jobs and services running in it are held by it at once, and nothing keeps a copy of it",
+    "general.agent-cpu × server: a start applies the saved ceiling once; one before the save applied what was saved then, and the save itself reaches sova.slice at once (the place above)",
     "accounts.pool-keeper × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
     "accounts.pool-order × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
     "accounts.pool-logins × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",

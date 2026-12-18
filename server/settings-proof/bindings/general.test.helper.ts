@@ -8,8 +8,10 @@
  * first acts.
  */
 import { mkdirSync, readdirSync, utimesSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { Exec } from "../../project-services/drivers";
 import type { SessionSummary } from "../../../shared/protocol";
 import { json, PROOF_PI_BASE } from "../harness.test.helper";
 
@@ -221,6 +223,86 @@ const startedBefore = (make: (env: ProofEnv) => Promise<string>) => ({
   },
 });
 
+// ---- Limit agents' CPU ----------------------------------------------------------------------------------------
+
+/**
+ * The agents' CPU ceiling (agent-cpu.json maxCores), saved as the section saves it (src/components/AgentCpuSettings.tsx:
+ * PUT /api/settings/agent-cpu { maxCores }). The server's AgentCpu is the one Sova's installed service has
+ * (server/agent-cpu.ts: Linux, its unit sova-runtime.service, 4096 cores so the declared rule's edges save), with a
+ * stand-in systemd (systemctl --user and systemd-run) that holds what is set on each slice, as systemd does.
+ */
+const TREE_OF = async () => (await import("../../agent-slices")).sliceTree({});
+/** What systemd holds on each slice: CPUQuotaPerSecUSec and CPUWeight as `systemctl show` prints them. */
+const slices = new Map<string, { quota: string; weight: string }>();
+const sliceOf = (name: string) => (slices.has(name) ? slices : slices.set(name, { quota: "infinity", weight: "[not set]" })).get(name)!;
+const said = (stdout: string) => ({ code: 0, stdout, stderr: "" });
+const standInSystemd: Exec = async (file, args) => {
+  if (file === "systemd-run" && args[0] === "--version") return said("systemd 258 (258)\n");
+  if (file !== "systemctl" || args[0] !== "--user") return { code: 1, stdout: "", stderr: `the proof's systemd has no ${file} ${args.join(" ")}` };
+  const [verb, ...rest] = args.slice(1);
+  if (verb === "show" && rest[0] === "--property=Version") return said("Version=258\n");
+  if (verb === "show") return said(`CPUWeight=${sliceOf(rest[0]!).weight}\nCPUQuotaPerSecUSec=${sliceOf(rest[0]!).quota}\n`);
+  if (verb === "start" || verb === "stop") return said("");
+  if (verb === "set-property" && rest[0] === "--runtime") {
+    const it = sliceOf(rest[1]!);
+    for (const a of rest.slice(2)) {
+      const [k, v] = a.split("=") as [string, string];
+      if (k === "CPUWeight") it.weight = v;
+      if (k === "CPUQuota") it.quota = v === "" ? "infinity" : `${Number(v.replace("%", "")) / 100}s`;
+    }
+    return said("");
+  }
+  return { code: 1, stdout: "", stderr: `the proof's systemd has no ${verb}` };
+};
+/** The cores systemd holds a slice to, or null: none. */
+const coresOn = (slice: string): number | null => (sliceOf(slice).quota === "infinity" ? null : Number(sliceOf(slice).quota.replace(/s$/, "")));
+/** Sova's installed service's AgentCpu on the stand-in systemd (each made fresh, as a server's start makes it). */
+const installedCpu = async () =>
+  new (await import("../../agent-cpu")).AgentCpu({
+    exec: standInSystemd,
+    env: {},
+    platform: "linux",
+    cores: () => 4096,
+    ownCgroup: () => "0::/user.slice/user-1000.slice/user@1000.service/app.slice/sova-runtime.service\n",
+    legacyBusy: () => false,
+    ppid: () => 4321,
+  });
+/** A ceiling systemd holds that no save of the proof makes (what a start must replace with the saved one). */
+const STALE_CORES = 3;
+/**
+ * One merge queue step run as the queue runs it (server/merge-queue/cpu-limit.ts runInLimit, its program stood in for),
+ * `during` looked at while it runs: where it ran (a scope in the checks' slice, or plainly), what `during` saw, and
+ * whether the agents' hold is lifted once it ends.
+ */
+async function aStep<T>(during: () => T | Promise<T>): Promise<{ ran: string; during: T; after: number | null }> {
+  const { runInLimit, setChecksLimitForTest } = await import("../../merge-queue/cpu-limit");
+  const tree = await TREE_OF();
+  let ran = "";
+  let seen: T | undefined;
+  setChecksLimitForTest({
+    exec: standInSystemd,
+    platform: "linux",
+    sample: () => null,
+    bindsTo: () => null,
+    run: async (argv) => {
+      ran = argv[0] === "systemd-run" ? `in ${argv.find((a) => a.startsWith("--slice="))?.slice(8)}` : "plainly";
+      seen = await during();
+      return { code: 0, timedOut: false, aborted: false, ms: 1, out: "" };
+    },
+  });
+  try {
+    await runInLimit(["true"], { label: "proof", cwd: tmpdir(), env: {}, timeoutMs: 10_000 } as Parameters<typeof runInLimit>[1]);
+  } finally {
+    setChecksLimitForTest(null);
+  }
+  return { ran, during: seen as T, after: coresOn(tree.agents) };
+}
+/** Three quarters of the limit, at least a hundredth of a core: the agents' hold while a step runs (§app.load-priority/checks). */
+const heldCores = (max: number): number => Math.max(1, Math.round(max * 75)) / 100;
+const NO_STEP_OPENED = {
+  pending: "a step running across the save: one placed follows a new limit at once (AgentCpu.set places its hold again), one started while the limit was off runs on plainly with no hold (each step reads the setting when it starts)",
+} as const;
+
 export const GENERAL_BINDINGS = {
   "general.recent-count": {
     prepare: async () => void (await import("../../../src/lib/recent")).setRecentCount(5),
@@ -352,6 +434,56 @@ export const GENERAL_BINDINGS = {
         observe: async (env) => aTurnOf(env, await aCodingSessionBesideAFile(env)),
         expect: loaded,
         opened: startedBefore(aCodingSessionBesideAFile),
+      },
+    },
+  },
+  "general.agent-cpu": {
+    prepare: async () => {
+      slices.clear();
+      (await import("../../agent-cpu")).setAgentCpuForTest(await installedCpu());
+    },
+    // Off, saved as the section's Off saves it.
+    values: [null],
+    save: (v: number | null, env) => env.request("/api/settings/agent-cpu", json("PUT", { maxCores: v })),
+    places: {
+      server: [
+        {
+          seam: "server/agent-cpu.ts AgentCpu.set (PUT /api/settings/agent-cpu): the CPU quota systemd holds sova.slice, the agents' ceiling, to",
+          observe: async () => coresOn((await TREE_OF()).ceiling),
+          expect: (v: number | null) => v,
+          opened: { none: "the ceiling is one property of sova.slice that each save sets in systemd; the chats, jobs and services running in it are held by it at once, and nothing keeps a copy of it" },
+        },
+        {
+          seam: "server/index.ts at Sova's start: agentCpu().applyAtStart() (server/agent-cpu.ts) on a server made now, with systemd holding sova.slice to another ceiling: the one it holds after",
+          observe: async () => {
+            const tree = await TREE_OF();
+            sliceOf(tree.ceiling).quota = `${STALE_CORES}s`;
+            await (await installedCpu()).applyAtStart();
+            return coresOn(tree.ceiling);
+          },
+          expect: (v: number | null) => v,
+          opened: { none: "a start applies the saved ceiling once; one before the save applied what was saved then, and the save itself reaches sova.slice at once (the place above)" },
+        },
+      ],
+      "merge-queue": {
+        seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where it runs, and the agents' hold on sova-agents.slice while it runs and after",
+        observe: async () => {
+          const tree = await TREE_OF();
+          const s = await aStep(() => coresOn(tree.agents));
+          return `${s.ran}; the agents ${s.during === null ? "not held" : `held to ${s.during} cores`}; ${s.after === null ? "no hold after" : `still held to ${s.after} after`}`;
+        },
+        expect: (v: number | null) => (v === null ? "plainly; the agents not held; no hold after" : `in sova-checks.slice; the agents held to ${heldCores(v)} cores; no hold after`),
+        opened: NO_STEP_OPENED,
+      },
+      "open-chats": {
+        seam: "server/ws.ts slowStartNote.hold (a starting chat's note that the agents are held, start_slow) → server/agent-cpu.ts holdFact, while a merge queue step runs",
+        observe: async () => {
+          const { slowStartNote } = await import("../../ws");
+          const s = await aStep(() => slowStartNote.hold());
+          return s.during ? `the note: the agents held to ${s.during.cores} of ${s.during.max} cores` : "no note";
+        },
+        expect: (v: number | null) => (v === null ? "no note" : `the note: the agents held to ${heldCores(v)} of ${v} cores`),
+        opened: NO_STEP_OPENED,
       },
     },
   },

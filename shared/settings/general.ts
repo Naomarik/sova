@@ -4,6 +4,7 @@
  * (context-approval.json), the agents' CPU ceiling (agent-cpu.json) and how Sova updates (updates.json); and the
  * buttons that move the chats folder, restart Sova and upgrade it.
  */
+import { agentCoresRule } from "../agent-cpu";
 import { action, fact, screen, setting } from "./declare";
 
 /** A browser switch kept as the text "true" or "false" (its parse also takes the value itself). */
@@ -97,8 +98,9 @@ export const GENERAL = screen("general", {
     kind: "number",
     label: "Limit agents' CPU",
     words: ["agents may use at most", "cores", "CPU"],
-    // Whole cores, at least 1; the box stops at this computer's own count, which the file doesn't bound.
-    rule: { kind: "whole", label: "Agents may use at most", min: 1, max: 4096, optional: true },
+    // Whole cores, at least 1: the route's and the page's own rule (its words), which stops at this computer's own count;
+    // the file doesn't bound it, so declared here at 4096.
+    rule: { ...agentCoresRule(4096), optional: true },
     // No ceiling.
     default: null,
     ownerParse: true,

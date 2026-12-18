@@ -51,6 +51,9 @@ import { parseSource, readUpdatesFile } from "./updates/state";
 import { readAccounts } from "../pi-config/extensions/claude-code/accounts.ts";
 import { emptyDoc, newPoolLogin, parseDoc } from "./claude-pool/doc";
 import { initialAccountTab } from "../src/lib/provider-keys";
+import { createHash } from "node:crypto";
+import { readMcpFile } from "./mcp/config";
+import { readRow } from "./mcp/store";
 
 const dir = mkdtempSync(join(tmpdir(), "sova-settings-owners-"));
 export const cleanupOwners = () => rmSync(dir, { recursive: true, force: true });
@@ -180,6 +183,34 @@ export const STORE_OWNERS: Partial<Record<StoreId, StoreOwner>> = {
   "claude-pool": { read: (doc) => parseDoc(doc) ?? emptyDoc(), base: { version: 1, keeper: { value: "dev-a", at: 1, by: "dev-a" }, order: { value: [], at: 1, by: "dev-a" }, logins: {} } },
   // The tab last open, as Accounts opens on it with no link asking for one.
   "browser-accounts-tab": { read: (doc) => initialAccountTab(null, typeof doc === "string" ? doc : null), base: {} },
+  // The list as every reader reads it: one that can't be read, or has no mcpServers object, lists no server.
+  "mcp-list": { read: (doc) => ({ mcpServers: mcpListOf(doc).entries }), base: { mcpServers: {} } },
+  // A row as its owner reads it from its place under the scratch state dir: what the file holds over the defaults, unchecked.
+  "mcp-rows": {
+    read: (doc) => {
+      const file = join(stateRoot(), "mcp", `${createHash("sha256").update("computer\0owners-row").digest("hex").slice(0, 32)}.json`);
+      mkdirSync(join(stateRoot(), "mcp"), { recursive: true });
+      if (doc === undefined) rmSync(file, { force: true });
+      else writeFileSync(file, JSON.stringify(doc));
+      return readRow({ kind: "computer" }, "owners-row");
+    },
+    base: { settings: { newChats: true, offTools: [] }, versions: [] },
+  },
+};
+
+/** The MCP list read from a file holding `doc`, as its owner reads it. */
+function mcpListOf(doc: unknown) {
+  const file = join(dir, `mcp${++n}.json`);
+  if (doc !== undefined) writeFileSync(file, JSON.stringify(doc));
+  return readMcpFile(file, "computer");
+}
+/** The tools a chat's list leaves out: the row's value made a set, as the list does (one that isn't iterable fails the chat's list). */
+const offToolsOf = (v: unknown): unknown => {
+  try {
+    return [...new Set(v as Iterable<unknown>)];
+  } catch {
+    return "the chat's list fails";
+  }
 };
 
 /** The Claude registry read from a file holding `doc`, as its owner reads it. */
@@ -510,6 +541,17 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "organizations.file-mb": baton((s) => s.files.maxBytes),
   "organizations.assistant-model": baton((s) => s.assistant, { samples: [{ model: "prov/m" }, { model: "prov/m", thinking: "high" }] }),
   "accounts.tab": { store: "browser-accounts-tab", pick: (s) => s },
+  "mcp-servers.servers": {
+    store: "mcp-list",
+    pick: (s) => s.mcpServers,
+    samples: [{ fs: { command: "npx", args: ["-y", "fs-server"] } }, { web: { url: "https://example.com/mcp" } }, { bad: { type: "nope" } }],
+    parse: (_raw, doc) => {
+      const r = mcpListOf(doc);
+      return r.file === "ok" ? r.entries : undefined;
+    },
+  },
+  "mcp-servers.new-chats": { store: "mcp-rows", pick: (s) => !!s.settings.newChats },
+  "mcp-servers.tools": { store: "mcp-rows", pick: (s) => offToolsOf(s.settings.offTools), samples: [["search"], ["a", "a", "b"]], parse: (raw) => offToolsOf(raw) },
   "accounts.claude-logins": {
     store: "claude-accounts",
     pick: (s) => s.logins,

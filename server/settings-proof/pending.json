@@ -15,7 +15,6 @@
     "organizations.photos-per-conversation × project-assistant",
     "organizations.assistant-model × project-assistant × opened",
     "overseer.explorer × workers × opened",
-    "overseer.quick-actions × overseer × src/components/OverseerView.tsx",
     "memory.summarizer",
     "memory.fallback",
     "memory.size-uniichat",
@@ -110,6 +109,17 @@
     "accounts.test-key",
     "accounts.openai-sign-in",
     "accounts.openai-sign-out",
-    "accounts.antigravity-check"
+    "accounts.antigravity-check",
+    "mcp-servers.servers",
+    "mcp-servers.new-chats",
+    "mcp-servers.tools",
+    "mcp-servers.secrets",
+    "mcp-servers.sign-ins",
+    "mcp-servers.add-server",
+    "mcp-servers.edit-server",
+    "mcp-servers.remove-server",
+    "mcp-servers.approve",
+    "mcp-servers.check",
+    "mcp-servers.remove-secret"
   ]
 }

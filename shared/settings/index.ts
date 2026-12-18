@@ -10,6 +10,7 @@ import { ALIGNMENT } from "./alignment";
 import { DECISIONS } from "./decisions";
 import { EXPERIMENTAL } from "./experimental";
 import { GENERAL } from "./general";
+import { MCP_SERVERS } from "./mcp-servers";
 import { MEMORY } from "./memory";
 import { MERGE_QUEUE } from "./merge-queue";
 import { MODELS } from "./models";
@@ -29,6 +30,7 @@ const BY_SCREEN = {
   general: GENERAL,
   models: MODELS,
   accounts: ACCOUNTS,
+  "mcp-servers": MCP_SERVERS,
   alignment: ALIGNMENT,
   profiles: PROFILES,
   overseer: OVERSEER,

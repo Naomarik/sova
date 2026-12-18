@@ -107,6 +107,16 @@ export const STORES = {
   // and logout under its lock; login sync carries it to the mesh computers that get logins. One secret value to Settings.
   auth: s({ file: "~a/auth.json", place: "computer", owner: "server/harness/pi/sign-in.ts", sync: { category: "logins", doc: "logins:pi (server/sync/logins.ts)" }, single: true }),
   "browser-accounts-tab": s({ file: "browser:sova.settings.accountsTab", place: "browser", owner: "src/lib/provider-keys.ts", single: true }),
+  // This computer's MCP servers, in pi's shape so a terminal's servers show too: Settings writes only `mcpServers`.
+  "mcp-list": s({ file: "~a/mcp.json", place: "computer", owner: "server/mcp/config.ts" }),
+  // Each server's row: its switches beside its Check records (`<row key>`: the server's owner and name, hashed).
+  "mcp-rows": s({ file: "~s/mcp/<row key>.json", place: "host", owner: "server/mcp/store.ts", internal: ["versions", "last"] }),
+  // One file per saved value, the whole file the value; never synced.
+  "mcp-secrets": s({ file: "~s/secrets/mcp/<row prefix>.<name>", place: "host", owner: "server/mcp/saved-values.ts", single: true }),
+  // pi's sign-ins to MCP servers, which pi reads and writes itself.
+  "mcp-auth": s({ file: "~a/mcp-auth.json", place: "computer", owner: "server/mcp/forget-sign-in.ts", single: true }),
+  // The versions of each server approved to run.
+  "mcp-trust": s({ file: "~s/mcp-trust.json", place: "host", owner: "server/mcp/trust.ts" }),
   // What a project's profile may do, as approved here.
   "profile-trust": s({ file: "~s/profile-trust.json", place: "host", owner: "server/profile-trust.ts" }),
 } as const satisfies Record<string, Store>;

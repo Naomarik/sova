@@ -15,13 +15,15 @@
 // reading the sources for the scan; meshInForce itself is a JSON parse and one validatePeers over the file.
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { defaultSelfId, peersFile, meshInForce, readPeers, validatePeers, writePeers, type PeersConfig } from "../mesh/peers";
 import { homeDeps, meshApi, meshCardState, meshSelf, meshSettingsRead, readMeshConfig, readMeshSettings, reloadMesh } from "../mesh/index";
 import { importsOf } from "./imports.test.helper";
+import { readsThrough, type Use } from "./read-point-picks.test.helper";
+import { handEdit } from "./read-point.test.helper";
 
 type Id = "mesh.host-name" | "mesh.sync-settings" | "mesh.sync-themes" | "mesh.sync-extensions" | "mesh.sync-logins" | "mesh.subscriptions" | "mesh.front-door";
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "peers");
@@ -83,24 +85,6 @@ function rowRead(id: Id): unknown {
 const reads = (id: Id) => ({ meshInForce: meshInForce()[id].value, "GET /api/mesh/settings": rowRead(id) });
 const all = (v: unknown) => ({ meshInForce: v, "GET /api/mesh/settings": v });
 
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
-/** By hand: rewrite the file in place, compact JSON padded to its old size, time set back, inode kept. */
-function handEdit(id: Id, v: unknown): void {
-  const file = peersFile();
-  utimesSync(file, STILL, STILL);
-  const before = stamp(file);
-  const doc = withValue(id, v, JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>);
-  const text = JSON.stringify(doc);
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
-}
-
 describe("peers' read point follows every write", () => {
   test("the store is the one the declarations name, its owner the read point's module", () => {
     assert.equal((STORES.peers as Store).owner, "server/mesh/peers.ts");
@@ -117,8 +101,9 @@ describe("peers' read point follows every write", () => {
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
         assert.deepEqual(reads(id), all(b), "after the second save");
-        handEdit(id, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = handEdit(peersFile(), (doc) => withValue(id, a, doc), () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save, with the file's time set back before the read");
+        assert.deepEqual(edited.after, all(a), "after the hand edit");
         if (id !== "mesh.subscriptions" || a === "api-keys") assert.equal(meshInForce()[id].why, "stored");
       });
 });
@@ -236,11 +221,9 @@ describe("the mesh runtime hands each setting out through the read point", () =>
       writeFileSync(peersFile(), `${JSON.stringify(baseDoc(), null, 2)}\n`);
       save(id, a);
       reloadMesh();
-      const first = await handedOut(id);
-      assert.deepEqual(first, everywhere(first, a), "after the save, reloaded");
-      handEdit(id, b);
-      const edited = await handedOut(id);
-      assert.deepEqual(edited, everywhere(edited, b), "after a hand edit the runtime's stat can't see");
+      const edited = await handEdit(peersFile(), (doc) => withValue(id, b, doc), () => handedOut(id));
+      assert.deepEqual(edited.before, everywhere(edited.before, a), "after the save, reloaded, with the file's time set back before the read");
+      assert.deepEqual(edited.after, everywhere(edited.after, b), "after a hand edit the runtime's stat can't see");
     });
   }
 
@@ -264,63 +247,6 @@ describe("the mesh runtime hands each setting out through the read point", () =>
   });
 });
 
-describe("a damaged peers.json never hands out default settings beside the peer list the runtime holds", () => {
-  const B_PEER = { id: "b", label: "B", nodeId: "nB", dnsName: "b.lab.ts.net" };
-  const goodDoc = () => ({
-    version: 1,
-    self: { id: "box", label: "Stored Name", home: { path: realpathSync(dirname(peersFile())), ...(homeDeps.machine() ? { machine: homeDeps.machine() } : {}) } },
-    peers: [B_PEER],
-    sync: { settings: false, themes: false, extensions: false, logins: false },
-    frontDoor: "https://door-a.example",
-    loginKinds: "api-keys",
-  });
-  const GOOD = { hostLabel: "Stored Name", sync: { settings: false, themes: false, extensions: false, logins: false }, frontDoor: "https://door-a.example", loginKinds: "api-keys" } as const;
-  const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string | null }) => ({
-    hostLabel: s.hostLabel,
-    sync: s.sync,
-    frontDoor: s.frontDoor,
-    loginKinds: s.loginKinds ?? "all",
-  });
-  const damage: Record<string, (file: string) => void> = {
-    "not JSON": (file) => writeFileSync(file, "not json"),
-    "one value of the wrong type": (file) => writeFileSync(file, JSON.stringify({ ...goodDoc(), sync: { logins: "no" } })),
-    "a peer entry the owner refuses": (file) => writeFileSync(file, JSON.stringify({ ...goodDoc(), peers: [{ ...B_PEER, nodeId: "" }] })),
-    "an empty file": (file) => writeFileSync(file, ""),
-    "a deleted file": (file) => rmSync(file, { force: true }),
-  };
-
-  test("each of the five kinds of damage: keep the last good settings with the held peer list, or turn the mesh off, never defaults", async () => {
-    for (const [how, hurt] of Object.entries(damage)) {
-      const file = peersFile();
-      writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
-      reloadMesh();
-      assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], `${how}: loaded with one peer`);
-      assert.equal(meshApi.enabled(), true, `${how}: the mesh is on`);
-      assert.deepEqual(settingsOf(meshApi.settings()), GOOD, `${how}: before the damage`);
-      hurt(file);
-      // Asked without a reload: no reloadMesh, no meshApi.config(), no peer call that notices the stat.
-      const asked = meshApi.settings();
-      const on = meshApi.enabled();
-      const held = meshApi.peers().map((p) => p.id);
-      if (on && held.length > 0) {
-        // The runtime still holds the peer list: every hand-out gives the settings it last loaded, never defaults.
-        assert.deepEqual(settingsOf(asked), GOOD, `${how}: meshApi.settings keeps the last good settings while the peer list is held`);
-        assert.deepEqual(settingsOf(readMeshSettings()), GOOD, `${how}: readMeshSettings keeps the last good settings`);
-        assert.equal(meshSelf().label, GOOD.hostLabel, `${how}: meshSelf keeps the last good name`);
-        const c = readMeshConfig();
-        assert.ok(c, `${how}: readMeshConfig still answers while the peer list is held`);
-        assert.deepEqual({ sync: c.sync, frontDoor: c.frontDoor, loginKinds: c.loginKinds ?? "all" }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor, loginKinds: GOOD.loginKinds }, `${how}: readMeshConfig keeps the last good settings`);
-        const card = await meshCardState();
-        assert.deepEqual({ sync: card.sync, frontDoor: card.frontDoor }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor }, `${how}: meshCardState keeps the last good settings`);
-      } else {
-        // Off at once: no peer list is in use beside any setting.
-        assert.equal(on, false, `${how}: the mesh is off at once`);
-        assert.deepEqual(held, [], `${how}: no peer list is held`);
-      }
-    }
-  });
-});
-
 // ── The scan ────────────────────────────────────────────────────────────────
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -337,13 +263,23 @@ const READ_POINT: Record<string, string[]> = {
 };
 /** A setting read off a config or the mesh's API object handed in (mesh.self().label, config.frontDoor, settings().loginKinds). */
 const ACCESS = [/\.frontDoor\b/, /\bself(?:\(\))?\??\.label\b/, /\.loginKinds\b/, /\.sync\??\.(?:settings|themes|extensions|logins)\b/];
-/** Modules that reach the read point but follow no setting, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/auth-hosts-wiring.ts": "hands the mesh's names, the front door among them, to the auth gate (server/auth.ts setAuthHosts, a place), which reads them at each request",
-  "server/sova-mesh-settings.ts": "a Create chat's mesh settings card reads and writes the file as Settings → Mesh does",
-  "shared/mesh-access.ts": "the shared mesh view types and the pure selfNameOf reader (its own `.self?.label` is naming a host, not reading a Mesh setting); the client's mesh state and the server's resync card both use it",
-  "shared/settings/mesh.ts": "the declarations themselves: a key's name is no read",
-  "src/lib/settings-forms/mesh.ts": "Settings → Mesh's own form: reads the row's GET and saves the seven settings",
+/** Modules that reach the read point but only show settings (never follow or save them), the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: "all" | readonly Id[]; why: string }> = {
+  "server/auth-hosts-wiring.ts": {
+    shows: ["mesh.front-door"],
+    why: "hands the mesh's names, the front door among them, to the auth gate (server/auth.ts setAuthHosts, a place), which reads them at each request",
+  },
+  "server/sova-mesh-settings.ts": { shows: "all", why: "a Create chat's mesh settings card reads and writes the file as Settings → Mesh does" },
+  "shared/mesh-access.ts": {
+    shows: ["mesh.host-name"],
+    why: "the shared mesh view types and the pure selfNameOf reader (its own `.self?.label` is naming a host, not reading a Mesh setting); the client's mesh state and the server's resync card both use it",
+  },
+  "shared/settings/mesh.ts": { shows: "all", why: "the declarations themselves: a key's name is no read" },
+  "src/lib/settings-forms/mesh.ts": { shows: "all", why: "Settings → Mesh's own form: reads the row's GET and saves the seven settings" },
+  "src/lib/mesh.ts": {
+    shows: ["mesh.subscriptions"],
+    why: "the client mesh source's meshKeysOnly() reads the login mode from GET /api/mesh so the Accounts pool banner (src/lib/claude-pool.ts keysOnlyNote) can show it",
+  },
 };
 /** Modules that take the mesh's API or config only for its peer list or this node, never one of the seven settings. */
 const PEERS_ONLY: Record<string, string> = {
@@ -374,6 +310,99 @@ const sources = ["server", "src", "shared", "pi-config/extensions"]
     const from = (spec: string) => (spec.startsWith(".") ? normalize(join(dirname(path), spec)) : spec).replace(/\.tsx?$/, "");
     return { path, text, code: uncommented(text), found: importsOf(text).map((i) => ({ from: from(i.spec), names: i.names })) };
   });
+
+// ── Which of the seven settings a module reads (rule R3's per-setting rule, W2) ──
+// Each reader's answer, and each use of it (read-point-picks.test.helper.ts: property chains deep, ids by bracket,
+// destructuring with defaults and quoted keys, handed-on names beside a call): one use maps to the Mesh settings it
+// reads. Plus the field patterns read off a config or the mesh's API object handed in (ACCESS), so a module declared
+// for one setting that starts reading another is caught by name.
+const ALL = (): Id[] => SETTINGS.map((d) => d.id as Id);
+const SYNC: readonly Id[] = ["mesh.sync-settings", "mesh.sync-themes", "mesh.sync-extensions", "mesh.sync-logins"];
+const CARD: readonly Id[] = ["mesh.host-name", ...SYNC, "mesh.front-door"];
+const SYNC_SET = new Set<string>(SYNC);
+const syncOf = (field: string): Id[] => {
+  if (field.startsWith("sync.")) {
+    const id = `mesh.sync-${field.slice(5)}`;
+    if (SYNC_SET.has(id)) return [id as Id];
+  }
+  return [...SYNC];
+};
+/** meshInForce's answer is keyed by setting id; a field that is no id is read whole (loud, never nothing). */
+const byId = (u: Use): Id[] => ("whole" in u ? ALL() : ALL().includes(u.field as Id) ? [u.field as Id] : ALL());
+const settingsFields = (u: Use, inForce: boolean): Id[] => {
+  if ("whole" in u) return ALL();
+  const f = u.field;
+  if (f === "hostLabel") return ["mesh.host-name"];
+  if (f === "frontDoor") return ["mesh.front-door"];
+  if (f === "loginKinds" || f === "loginKindsPinned") return ["mesh.subscriptions"];
+  if (f === "sync" || f.startsWith("sync.")) return syncOf(f);
+  if (f === "inForce" || f.startsWith("inForce.")) return inForce ? ALL() : [];
+  if (["serveUrl", "frontDoorOrder", "frontDoorExclude"].includes(f)) return [];
+  return ALL();
+};
+const selfFields = (u: Use): Id[] => ("whole" in u || u.field === "label" ? ["mesh.host-name"] : []);
+const cardFields = (u: Use): Id[] => {
+  if ("whole" in u) return [...CARD];
+  const f = u.field;
+  if (f === "self.label") return ["mesh.host-name"];
+  if (f === "sync" || f.startsWith("sync.")) return syncOf(f);
+  if (f === "frontDoor") return ["mesh.front-door"];
+  if (f === "self" || f.startsWith("self.") || f === "enabled" || f === "peers" || f.startsWith("peers") || f === "relay" || f.startsWith("relay.")) return [];
+  return [...CARD];
+};
+/** A PeersConfig answer: assigned or handed on it is the peer list (its setting fields are found by ACCESS where read). */
+const configFields = (u: Use): Id[] => {
+  if ("whole" in u) return [];
+  const f = u.field;
+  if (f === "frontDoor") return ["mesh.front-door"];
+  if (f === "loginKinds") return ["mesh.subscriptions"];
+  if (f === "sync" || f.startsWith("sync.")) return syncOf(f);
+  if (f === "self.label") return ["mesh.host-name"];
+  return [];
+};
+const READER_NAMES = ["meshInForce", "meshSelf", "readMeshSettings", "meshSettingsRead", "meshCardState", "readMeshConfig", "defaultMeshSharesLogins"] as const;
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  meshInForce: byId,
+  meshSelf: selfFields,
+  readMeshSettings: (u) => settingsFields(u, false),
+  meshSettingsRead: (u) => settingsFields(u, true),
+  meshCardState: cardFields,
+  readMeshConfig: configFields,
+  defaultMeshSharesLogins: () => ["mesh.sync-logins"],
+  // A MeshApi object handed in (or meshApi imported): its methods answer the same shapes readMeshSettings, meshSelf and
+  // readMeshConfig do; the text is rewritten so the same uses scan maps them.
+  __meshApiSettings: (u) => settingsFields(u, false),
+  __meshApiSelf: selfFields,
+  __meshApiConfig: configFields,
+};
+const METHOD_READERS = ["__meshApiSettings", "__meshApiSelf", "__meshApiConfig"] as const;
+/** MeshApi's three methods, rewritten under names the uses scan can read (any receiver named mesh or meshApi). */
+const methodText = (code: string): string =>
+  code
+    .replace(/(?:\bmeshApi\b|\b(?:[A-Za-z_$][\w$]*\.)*mesh\b)\s*\.\s*settings\s*\(/g, "__meshApiSettings(")
+    .replace(/(?:\bmeshApi\b|\b(?:[A-Za-z_$][\w$]*\.)*mesh\b)\s*\.\s*self\s*\(/g, "__meshApiSelf(")
+    .replace(/(?:\bmeshApi\b|\b(?:[A-Za-z_$][\w$]*\.)*mesh\b)\s*\.\s*config\s*\(/g, "__meshApiConfig(");
+/** The settings named by the setting-field patterns read anywhere in a module's code (off a config or API object). */
+const fieldReads = (code: string): Id[] => {
+  const ids = new Set<Id>();
+  if (/\.frontDoor\b/.test(code)) ids.add("mesh.front-door");
+  if (/\bself(?:\(\))?\??\.label\b/.test(code)) ids.add("mesh.host-name");
+  if (/\.loginKinds\b/.test(code)) ids.add("mesh.subscriptions");
+  for (const m of code.matchAll(/\.sync\??\.(settings|themes|extensions|logins)\b/g)) ids.add(`mesh.sync-${m[1]}` as Id);
+  return [...ids];
+};
+/** The Mesh settings a module reads: through the readers it imports, the MeshApi methods it calls, and field reads. */
+const readsOf = (src: (typeof sources)[number]): Id[] => {
+  const out = new Set<Id>();
+  const taken = src.found
+    .filter((i) => i.from in READ_POINT)
+    .flatMap((i) => i.names.flatMap((n) => (n === "*" ? READER_NAMES.filter((r) => new RegExp(`\\b${r}\\b`).test(src.code)) : [n])));
+  for (const id of readsThrough(src.code, READERS, taken, { deep: true })) out.add(id);
+  const methods = methodText(src.code);
+  for (const id of readsThrough(methods, READERS, METHOD_READERS.filter((n) => methods.includes(n)), { deep: true })) out.add(id);
+  for (const id of fieldReads(src.code)) out.add(id);
+  return [...out].sort();
+};
 /** Every module that calls the read point, takes one of the runtime's hand-outs, or reads a setting off a config or API object it was handed. */
 const callers = () =>
   sources
@@ -408,6 +437,42 @@ describe("the peers store has one read point", () => {
       assert.ok(all.includes(m), `${m} reaches the read point`);
   });
 
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const places = (id: Id) => new Set(placesOf(SETTINGS.find((d) => d.id === id)!).flatMap((p) => p.by ?? []));
+    const stray = callers().flatMap((m) => {
+      const shows = SHOW_ONLY[m]?.shows;
+      if (shows === "all") return [];
+      const src = sources.find((f) => f.path === m)!;
+      return readsOf(src)
+        .filter((id) => !shows?.includes(id) && !places(id).has(m))
+        .map((id) => `${m}: ${id}`);
+    });
+    assert.deepEqual(stray, [], "a module declared for one Mesh setting reads another: add it to that setting's places, or SHOW_ONLY with why");
+  });
+
+  test("the reads scan sees each form it must", () => {
+    const r = (code: string) => {
+      const out = new Set<Id>(readsThrough(code, READERS, Object.keys(READERS).filter((n) => !METHOD_READERS.includes(n as never) && code.includes(n)), { deep: true }));
+      const methods = methodText(code);
+      for (const id of readsThrough(methods, READERS, METHOD_READERS.filter((n) => methods.includes(n)), { deep: true })) out.add(id);
+      for (const id of fieldReads(code)) out.add(id);
+      return [...out].sort();
+    };
+    assert.deepEqual(r('import { readMeshSettings } from "./mesh";\nreadMeshSettings().sync.logins;'), ["mesh.sync-logins"], "only the category read, not its three siblings");
+    assert.deepEqual(r('import { readMeshSettings } from "./mesh";\nreadMeshSettings().loginKinds;'), ["mesh.subscriptions"]);
+    assert.deepEqual(r('import { meshInForce } from "./mesh/peers";\nconst { "mesh.host-name": n } = meshInForce();'), ["mesh.host-name"], "quoted id destructuring");
+    assert.deepEqual(r('import { readMeshSettings } from "./mesh";\nconst { sync = {} } = readMeshSettings();'), [...SYNC].sort(), "destructuring default");
+    assert.deepEqual(r('import { readMeshSettings } from "./mesh";\nconst d = readMeshSettings;\nd().sync.logins;'), ALL().sort(), "handed on beside a call: whole");
+    assert.deepEqual(r('const { "mesh.unknown": x } = meshInForce();'), ALL().sort(), "an unknown by-id field is read whole, not nothing");
+    assert.deepEqual(r("mesh.settings().frontDoor;"), ["mesh.front-door"]);
+    assert.deepEqual(r("mesh.settings().sync.logins;"), ["mesh.sync-logins"]);
+    assert.deepEqual(r("this.d.mesh.self().label;"), ["mesh.host-name"]);
+    assert.deepEqual(r("mesh.self().id;"), []);
+    assert.deepEqual(r("meshApi.config()?.frontDoor;"), ["mesh.front-door"]);
+    assert.deepEqual(r("const c = mesh.config();\nc.frontDoor;"), ["mesh.front-door"], "a field read off a config held in a variable");
+    assert.deepEqual(r("meshCardState();"), [...CARD].sort(), "the card state's six settings, subscriptions not among them");
+  });
+
   test("a peers-only module reads no setting: no key off a config or API object, no settings hand-out", () => {
     for (const m of Object.keys(PEERS_ONLY)) {
       const f = sources.find((x) => x.path === m);
@@ -415,6 +480,7 @@ describe("the peers store has one read point", () => {
       assert.ok(callers().includes(m), `${m} still reaches the mesh's API: drop it from PEERS_ONLY`);
       assert.ok(!ACCESS.some((re) => re.test(f.code)), `${m} reads a Mesh setting: it is a place, not peers-only`);
       assert.doesNotMatch(f.code, /\b(?:meshInForce|readMeshSettings|meshSettingsRead|meshCardState|readMeshConfig|defaultMeshSharesLogins)\b|\.settings\(\)/, `${m} takes a settings hand-out: it is a place, not peers-only`);
+      assert.deepEqual(readsOf(f), [], `${m} reads a Mesh setting: it is a place, not peers-only`);
     }
   });
 

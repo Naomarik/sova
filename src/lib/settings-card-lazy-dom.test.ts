@@ -38,11 +38,25 @@ test("a failed load says so with Try Again, and Try Again imports the code afres
   const chunk = chunkState(() => cache.load("card"));
   await settle();
   const failed = html(() => SettingsCardSlot({ details: withCard, state: chunk.state(), retry: chunk.retry }));
-  assert.match(failed, /<div class="banner banner-error card-error" role="status" data-settings-card-failed(="")?>[\s\S]*This settings card couldn't load\.[\s\S]*<button type="button" class="button button-sm">Try Again<\/button>/);
+  assert.match(failed, /<div class="banner banner-error card-error" role="status" data-settings-card-failed(="")?>[\s\S]*This settings card couldn't load\.[\s\S]*<button type="button" class="button button-sm" data-settings-card-retry(="")?>Try Again<\/button>/);
   assert.doesNotMatch(failed, /kind-pending|\[card/);
   chunk.retry();
   await settle();
   assert.equal(imports, 2, "Try Again imported the code again");
   const drawn = html(() => SettingsCardSlot({ details: withCard, state: chunk.state(), retry: chunk.retry }));
-  assert.equal(drawn, "[card c1]", "the card is drawn in the placeholder's place");
+  assert.equal(drawn, '<div style="display:contents">[card c1]</div>', "the card is drawn in the placeholder's place");
+});
+
+test("a Try Again that fails too asks for the newer Sova (Reload Page), as the toolkit's card failure does", async () => {
+  const cache = chunkCache({ card: () => Promise.reject(new Error("gone")) });
+  const chunk = chunkState(() => cache.load("card"));
+  await settle();
+  const first = html(() => SettingsCardSlot({ details: withCard, state: chunk.state(), retry: chunk.retry, retried: false }));
+  assert.match(first, /This settings card couldn't load\.[\s\S]*Try Again/);
+  assert.doesNotMatch(first, /Reload Page/);
+  chunk.retry();
+  await settle();
+  const again = html(() => SettingsCardSlot({ details: withCard, state: chunk.state(), retry: chunk.retry, retried: true }));
+  assert.match(again, /This card needs the newer Sova\. Reload the page to draw it\.[\s\S]*Reload Page/);
+  assert.doesNotMatch(again, /Try Again|kind-pending/);
 });

@@ -3,6 +3,7 @@ import { settingsAttention } from "../lib/updates";
 import { clearSettingsNotice, clearSettingsSection, openSettings, settingsNotice, settingsSectionAsk, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { screenScope } from "../lib/settings/screen-scope";
+import { saveIcon } from "../lib/settings/where-when";
 import { chunkState, type ChunkState } from "../lib/settings/chunk-state";
 import { frameMark } from "../lib/settings/frame-draws";
 import type { ScreenScope } from "../lib/settings/screen-scope";
@@ -19,7 +20,7 @@ import {
   type GatedForm,
 } from "../lib/settings-draft";
 import { announce } from "../lib/ui-state";
-import { Banner, trapFocus } from "./ui";
+import { Banner, Icon, trapFocus } from "./ui";
 import { SettingsFind } from "./SettingsFind";
 import { screenChunks, type ScreenContext } from "./settings/screens";
 import "./SettingsDialog.css";
@@ -418,7 +419,14 @@ export function ScreenHead(props: { id: SettingsTab; title: string; scope: Scree
       <Show when={scope().where || scope().save}>
         <p class="settings-page-scope" data-item={frameMark(props.id, "where")}>
           <Show when={scope().where}>{(w) => <span class="chip">{w().word}</span>}</Show>
-          <Show when={scope().save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
+          <Show when={scope().save}>
+            {(w) => (
+              <span class="settings-page-save">
+                <Icon name={saveIcon(w())} small />
+                {w()}
+              </span>
+            )}
+          </Show>
         </p>
       </Show>
     </div>

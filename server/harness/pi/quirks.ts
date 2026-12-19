@@ -533,6 +533,8 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     where: [
       { file: "server/harness/pi/sign-in.ts", symbol: "piProviderKeys" },
       { file: "server/harness/pi/sign-in.ts", symbol: "storedKeyOf" },
+      { file: "server/harness/pi/sign-in.ts", symbol: "authInForce" },
+      { file: "server/harness/pi/sign-in.ts", symbol: "apiKeyInForce" },
     ],
     canary: "P38 api-key-login: the api-key login asks one secret prompt and stores the key under the provider, logout removes only that entry, and the key providers carry an api-key login",
     retireWhen: "pi exports a store-a-key call (AuthStorage or a ModelRuntime method that persists)",
@@ -803,6 +805,21 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     where: [{ file: "server/harness/pi/fireworks.ts", symbol: "installFireworks" }],
     canary: "P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both",
     retireWhen: "pi lays a registered stream over a native provider instead of dropping it, or neither extension registers providers any more",
+  },
+  {
+    id: "P58",
+    name: "auth-json-shape",
+    kind: "private-read",
+    relies:
+      "pi's auth store is a plain JSON object at `<agent dir>/auth.json` keyed by provider id, each entry an api_key's `{ type: \"api_key\", key }` (a leading `!` is a command pi runs; Sova reads its text and never runs it) or an OAuth sign-in's own shape (`{ type: \"oauth\", access, refresh, expires }` for openai-codex). Sova's Settings → Accounts owner lists the object's own provider ids to answer the stored API-key map (each entry read with pi's readStoredCredential, never resolving a key, oauth entries left out), and the usage status reads the openai-codex sign-in's expiry and email claim and which providers have a key stored. pi itself rewrites the file in place and chats and workers read it on their own.",
+    pi: ["readStoredCredential", "pi auth.json's object shape"],
+    where: [
+      { file: "server/harness/pi/sign-in.ts", symbol: "authInForce" },
+      { file: "server/harness/pi/sign-in.ts", symbol: "apiKeyInForce" },
+      { file: "server/harness/pi/sign-in.ts", symbol: "piAuthFacts" },
+    ],
+    canary: "P58 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map",
+    retireWhen: "pi exports a store that lists its stored entries and their kinds, or a read of the oauth sign-in's facts",
   },
   {
     id: "T1",

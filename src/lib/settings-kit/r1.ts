@@ -69,6 +69,37 @@ interface Tools {
 
 let tools: Tools | null = null;
 
+/**
+ * The compilers' own versions, read from their package files without loading them: part of every cache key, so an
+ * upgrade of esbuild, Babel or Solid's preset recompiles everything instead of serving output an older one made.
+ */
+let toolVersions: string | null = null;
+function toolsKey(): string {
+  if (toolVersions !== null) return toolVersions;
+  const req = createRequire(import.meta.url);
+  const viteSolid = dirname(req.resolve("vite-plugin-solid"));
+  const versionOf = (name: string, paths: string[]): string => {
+    let dir = dirname(req.resolve(name, { paths }));
+    for (;;) {
+      const pkg = join(dir, "package.json");
+      if (existsSync(pkg)) {
+        const json = JSON.parse(readFileSync(pkg, "utf8")) as { name?: string; version?: string };
+        if (json.name === name) return `${name}@${json.version}`;
+      }
+      const up = dirname(dir);
+      if (up === dir) throw new Error(`settings kit: no package file for ${name}`);
+      dir = up;
+    }
+  };
+  toolVersions = [
+    versionOf("esbuild", [dirname(req.resolve("tsx"))]),
+    versionOf("@babel/core", [viteSolid]),
+    versionOf("babel-preset-solid", [viteSolid]),
+    versionOf("solid-js", [viteSolid]),
+  ].join(" ");
+  return toolVersions;
+}
+
 /** esbuild and babel-preset-solid, reached through tsx and vite-plugin-solid (as align-card-ssr.mjs does). */
 function compileTools(): Tools {
   if (tools) return tools;
@@ -178,7 +209,7 @@ function compileCached(entry: string): string {
   const keys = new Map<string, string>();
   for (const comp of comps) {
     const files = comp.map((n) => n.file).sort();
-    const keyParts: string[] = [CACHE_VERSION];
+    const keyParts: string[] = [CACHE_VERSION, toolsKey()];
     for (const file of files) {
       const node = nodes.get(file)!;
       keyParts.push(file, node.src);

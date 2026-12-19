@@ -262,7 +262,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "mcp-servers": [],
   "search": [],
   "extensions": [],
-  "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,[]]],
+  "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],
   "profiles": [["profiles","",0,["profiles.helpers"]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [["this-device","This device",1,[]],["other-devices","Devices",1,[]],["delivery","Delivery",1,["notifications.enabled","notifications.contact","notifications.needs-input","notifications.open-questions","notifications.error","notifications.baton","notifications.worker-error","notifications.playbook-review","notifications.whatsapp-down","notifications.owner-outage"]],["quiet-hours","Quiet hours",1,["notifications.quiet-hours"]]],

@@ -461,6 +461,19 @@ test("the mount helper the component calls opens one fresh factory per visit and
   thirdCloses[0]!();
 });
 
+test("each Remove button's accessible name names its device while its visible label stays Remove", async () => {
+  const { form } = await loadedForm();
+  const out = render(form, await screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS["devices: list"]!));
+  const removes = [...out.matchAll(/<button\b[^>]*data-item="notifications\.remove-device"[^>]*>([^<]*)<\/button>/g)].map((m) => ({
+    html: m[0],
+    visible: m[1],
+    aria: /aria-label="([^"]*)"/.exec(m[0])?.[1] ?? null,
+  }));
+  assert.equal(removes.length, 2, "one Remove button per device");
+  assert.deepEqual(removes.map((r) => r.visible), ["Remove", "Remove"], "the visible label stays Remove");
+  assert.deepEqual(removes.map((r) => r.aria), ["Remove Pixel 9 · Chrome", "Remove MacBook Air · Safari"], "each Remove's accessible name includes its device");
+});
+
 test("Enable and Turn Off run their own browser call; Remove drops this browser's subscription or deletes another; each re-reads the form", async () => {
   const { live, calls, reads } = liveOver({ info: pushInfoFixture({ devices: [PHONE, LAPTOP] }) });
   try {

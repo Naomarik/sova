@@ -38,10 +38,10 @@ export const NOTIFICATIONS_WORDS: FormWords = {
  * A failed action carries its failure part (`notifications.enable-device#failed`) on the cluster, around the reason
  * ButtonRow draws.
  */
-function ActionBlock(props: { action: ActionBinding; part: string; failedPart?: string; hint?: string }) {
+function ActionBlock(props: { action: ActionBinding; part: string; failedPart?: string; hint?: string; name?: string }) {
   return (
     <div class="notifications-action" data-item={props.failedPart && props.action.error() ? props.failedPart : props.part}>
-      <ButtonRow action={props.action} hint={props.hint} />
+      <ButtonRow action={props.action} hint={props.hint} name={props.name} />
     </div>
   );
 }
@@ -123,7 +123,7 @@ function Devices(props: { source: NotificationsViewSource }) {
                     </Show>
                   </span>
                 </div>
-                <ActionBlock action={source.remove(dev)} part="notifications.remove-device" />
+                <ActionBlock action={source.remove(dev)} part="notifications.remove-device" name={`Remove ${dev.label}`} />
               </li>
             )}
           </For>

@@ -13,7 +13,9 @@
 //   reads both back from the server;
 // - a link inside a screen that switches screens moves focus into the new panel;
 // - the Settings change card: its placeholder holds the card's height (no layout jump at desktop and phone),
-//   and a failed load's Try Again imports the card's code afresh, draws it and focuses its title.
+//   and a failed load's Try Again imports the card's code afresh, draws it and focuses its title;
+// - typing: every control kind the declarations use keeps its element, focus and keys, and across a server push
+//   (the kit's rows on Alignment; the other kinds on the typing fixture page).
 // Waits on events, never fixed sleeps. In the "forms" group (scripts/test-groups.mjs).
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -21,15 +23,35 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test, before } from "node:test";
 import type { SettingsCardView, SettingsToolDetails } from "../shared/project-settings";
-import { formsBrowser, until } from "./forms-browser.test.helper";
+import { settingsList } from "../shared/settings/index";
+import { TYPING_FIXTURE_CASES } from "../src/lib/settings/typing-fixture";
+import { formsBrowser, keepsFocus, until } from "./forms-browser.test.helper";
 import type { Page } from "playwright-core";
 
 const h = formsBrowser({ width: 1440, height: 960 });
 const skip = h.skip;
 let page: Page;
 let s: typeof h.s;
-before(() => {
+/** The page's /api requests still in flight (Node observes them); 0 until a screen starts reading. */
+let apiInflight = 0;
+before(async () => {
   ({ page, s } = h);
+  if (skip) return;
+  const api = (url: string) => url.startsWith(s.base) && url.includes("/api/");
+  page.on("request", (r) => {
+    if (api(r.url())) apiInflight++;
+  });
+  const done = (r: import("playwright-core").Request) => {
+    if (api(r.url())) apiInflight = Math.max(0, apiInflight - 1);
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  // The page's screens can ask whether its /api reads have all landed while a settle waits in one evaluate.
+  await page.exposeFunction("__apiIdle", () => apiInflight === 0);
+  // No HTTP cache between tests: a held chunk (the change-card cases) must be asked for on every fresh page, and
+  // stubbed /api answers are never served from an earlier test's response.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
 });
 
 const dialog = () => page.locator(".settings-modal");
@@ -43,6 +65,49 @@ async function open(tab: string): Promise<void> {
   await page.goto(`${s.base}/#/settings/${tab}`);
   await dialog().waitFor({ timeout: 30_000 });
   await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 30_000 });
+}
+
+/** Clicks a rail tab and waits in the page for its chunk, its kit rows and its own /api reads: the loading line
+    gone, no row busy and no request in flight, held across two animation frames (polls on frames, never a sleep). */
+const clickTabAndSettleInPage = async (tab: string): Promise<{ ok: boolean; error: boolean; seen: string }> => {
+  document.getElementById(`settings-tab-${tab}`)?.click();
+  const waitFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const deadline = performance.now() + 20_000;
+  const idle = () => (window as unknown as { __apiIdle(): Promise<boolean> }).__apiIdle();
+  const still = () => {
+    const panel = document.querySelector<HTMLElement>(`#settings-panel-${tab}`);
+    return !!panel && !!panel.querySelector(".settings-page-title") && !panel.querySelector('[data-item$="#chunk-loading"]') && !panel.querySelector('[aria-busy="true"]');
+  };
+  for (;;) {
+    if (still() && (await idle())) {
+      await waitFrame();
+      if (still() && (await idle())) {
+        const panel = document.querySelector<HTMLElement>(`#settings-panel-${tab}`)!;
+        return { ok: true, error: !!panel.querySelector('[data-item$="#chunk-error"]'), seen: (panel.innerText ?? "").replace(/\s+/g, " ").slice(0, 160) };
+      }
+    } else {
+      await waitFrame();
+    }
+    if (performance.now() > deadline) {
+      const seen = ((document.querySelector<HTMLElement>(`#settings-panel-${tab}`)?.innerText ?? "") as string).replace(/\s+/g, " ").slice(0, 160);
+      return { ok: false, error: false, seen };
+    }
+  }
+};
+
+/** Opens `tab` (a DOM click on its rail button) and settles it; used by the two every-screen sweeps. */
+async function settleScreen(tab: string): Promise<void> {
+  const r = await page.evaluate(clickTabAndSettleInPage, tab);
+  assert.equal(r.error, false, `${tab}: its screen chunk failed to load`);
+  assert.ok(r.ok, `${tab} finishes reading: never happened (${r.seen})`);
+}
+
+/** Waits until a panel has no busy kit rows left (a screen's read landed). */
+async function untilReadable(tab: string): Promise<void> {
+  await page.waitForFunction((t: string) => {
+    const panel = document.querySelector<HTMLElement>(`#settings-panel-${t}`);
+    return !!panel && !panel.querySelector('[aria-busy="true"]');
+  }, tab, { timeout: 15_000, polling: "raf" });
 }
 
 /** Every visible target in the dialog that is under 44px, and the inline text links that don't count.
@@ -246,6 +311,8 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.goto(`${s.base}/#/settings/alignment/section/review`);
     await dialog().waitFor({ timeout: 30_000 });
     await until("the review section's heading has focus", () => page.evaluate(() => document.activeElement?.id === "settings-alignment-review-title"), 15_000, () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id ?? "none"));
+    // Let the screen's read land so the review row's control is enabled before Tab leaves the heading.
+    await untilReadable("alignment");
     // K1: Tab from the heading (focusable with tabindex -1) goes to the next tabbable control after it in the
     // document order, not to the dialog's first control; Shift+Tab goes to the one before it, not its last.
     await page.keyboard.press("Tab");
@@ -534,7 +601,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       await page.keyboard.press("/");
       const box = page.locator("#settings-find-q");
       await box.waitFor({ timeout: 10_000 });
-      await until("all three facts are read when the box opens", async () => hits.settings === 1 && hits.cpu === 1 && hits.decisions === 1, 10_000, async () => `${JSON.stringify(hits)} requests ${JSON.stringify(seenRequests)}`);
+      await until("all three facts are read when the box opens", async () => hits.settings === 1 && hits.cpu === 1 && hits.decisions === 1, 10_000, async () => `${JSON.stringify(hits)} requests ${JSON.stringify(seenRequests)} state ${JSON.stringify(await page.evaluate(() => ({ active: (document.activeElement as HTMLElement | null)?.id || (document.activeElement as HTMLElement | null)?.tagName, hidden: document.getElementById("settings-find")?.hasAttribute("hidden"), boxVisible: !!document.getElementById("settings-find-q")?.getClientRects().length })))}`);
       await box.fill("How the coordinator briefs");
       const options = page.locator(".settings-find-option");
       await until("the guarded setting is listed while Team briefing is on", async () => (await options.count()) === 1, 10_000, async () => `${await options.count()} hits; ${await page.locator(".settings-find-foot").textContent()}`);
@@ -593,16 +660,6 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.ok(r.tabHeight >= 44, `a rail tab is ${r.tabHeight}px tall`);
     assert.ok(r.targets > 20);
     assert.deepEqual(r.small, [], "frame targets under 44px");
-    // A screen with long content: still no sideways scroll of the page or the panel.
-    await page.locator("#settings-tab-models").click();
-    await page.locator("#settings-panel-models .settings-page-title").waitFor({ timeout: 15_000 });
-    await until("Models draws its rows", async () => (await page.locator("#settings-panel-models label.toggle").count()) > 0, 15_000);
-    const m = await page.evaluate(() => {
-      const p = document.querySelector<HTMLElement>(".settings-modal .settings-panel")!;
-      return { doc: [document.documentElement.scrollWidth, innerWidth], panel: [p.scrollWidth, p.clientWidth] };
-    });
-    assert.ok(m.doc[0]! <= m.doc[1]!, `Models scrolls the page sideways: ${m.doc}`);
-    assert.ok(m.panel[0]! <= m.panel[1]! + 1, `Models' panel scrolls sideways: ${m.panel}`);
     // Every screen at 390: its chunk loads, the page and panel never scroll sideways, and every visible
     // target in the dialog is at least 44px (buttons, links, boxes, pickers, switches, choice cards and
     // disclosure heads). The built screens add kit rows beside their own small buttons and CopyButton.
@@ -625,46 +682,13 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.equal(tabs.length, 22, "the rail doesn't hold all 22 screens");
     const under: string[] = [];
     const exempted: string[] = [];
-    // A screen's own reads land on their own time (old screens carry no busy flag): let each screen's chunk load,
-    // wait for its /api reads to finish and its kit rows to leave busy, and hold still two frames before measuring.
-    let inflight = 0;
-    const apiRequest = (url: string) => url.startsWith(s.base) && url.includes("/api/");
-    const onRequest = (r: import("playwright-core").Request) => {
-      if (apiRequest(r.url())) inflight++;
-    };
-    const onRequestDone = (r: import("playwright-core").Request) => {
-      if (apiRequest(r.url())) inflight = Math.max(0, inflight - 1);
-    };
-    page.on("request", onRequest);
-    page.on("requestfinished", onRequestDone);
-    page.on("requestfailed", onRequestDone);
-    try {
-      for (const tab of tabs) {
-        await page.locator(`#settings-tab-${tab}`).click();
-        await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
-        await page.locator(`#settings-panel-${tab} [data-item$="#chunk-loading"]`).waitFor({ state: "detached", timeout: 20_000 });
-        assert.equal(await page.locator(`#settings-panel-${tab} [data-item$="#chunk-error"]`).count(), 0, `${tab}: its screen chunk failed to load`);
-        await until(
-          `${tab} finishes reading`,
-          async () => {
-            if (inflight > 0) return false;
-            if ((await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) > 0) return false;
-            await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-            return inflight === 0 && (await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) === 0;
-          },
-          20_000,
-          async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
-        );
-        const s = await page.evaluate(scanPhoneTargets, TARGETS);
-        if (s.small.length) under.push(`${tab}: ${JSON.stringify(s.small)}`);
-        if (s.exempt.length) exempted.push(`${tab}: ${JSON.stringify(s.exempt)}`);
-        assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
-        assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
-      }
-    } finally {
-      page.off("request", onRequest);
-      page.off("requestfinished", onRequestDone);
-      page.off("requestfailed", onRequestDone);
+    for (const tab of tabs) {
+      await settleScreen(tab);
+      const s = await page.evaluate(scanPhoneTargets, TARGETS);
+      if (s.small.length) under.push(`${tab}: ${JSON.stringify(s.small)}`);
+      if (s.exempt.length) exempted.push(`${tab}: ${JSON.stringify(s.exempt)}`);
+      assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
+      assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
     }
     assert.deepEqual(under, [], `targets under 44px: ${under.join(" | ")}`);
     // The exemption stays narrow: a small link alone in its own line is still flagged, and so is a link with a
@@ -694,47 +718,18 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await open("general");
     const tabs = await page.locator(".settings-rail .settings-tab").evaluateAll((els) => els.map((e) => e.id.replace(/^settings-tab-/, "")));
     assert.equal(tabs.length, 22, "the rail doesn't hold all 22 screens");
-    // Let each screen's reads land (chunk loaded, no /api request in flight across two frames, no kit row busy).
-    let inflight = 0;
-    const apiRequest = (url: string) => url.startsWith(s.base) && url.includes("/api/");
-    const onRequest = (r: import("playwright-core").Request) => {
-      if (apiRequest(r.url())) inflight++;
-    };
-    const onRequestDone = (r: import("playwright-core").Request) => {
-      if (apiRequest(r.url())) inflight = Math.max(0, inflight - 1);
-    };
-    page.on("request", onRequest);
-    page.on("requestfinished", onRequestDone);
-    page.on("requestfailed", onRequestDone);
     const problems: string[] = [];
     const seen: string[] = [];
-    try {
+    {
       for (const tab of tabs) {
-        await page.locator(`#settings-tab-${tab}`).click();
-        await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
-        await page.locator(`#settings-panel-${tab} [data-item$="#chunk-loading"]`).waitFor({ state: "detached", timeout: 20_000 });
-        assert.equal(await page.locator(`#settings-panel-${tab} [data-item$="#chunk-error"]`).count(), 0, `${tab}: its screen chunk failed to load`);
-        await until(
-          `${tab} finishes reading`,
-          async () => {
-            if (inflight > 0) return false;
-            if ((await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) > 0) return false;
-            await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-            return inflight === 0 && (await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) === 0;
-          },
-          20_000,
-          async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
-        );
-        // Open every folded part so its boxes are in the DOM (details, Models' provider heads).
-        await page.evaluate(() => {
-          const p = document.querySelector<HTMLElement>(".settings-modal .settings-panel")!;
-          for (const d of p.querySelectorAll<HTMLDetailsElement>("details:not([open])")) d.open = true;
-          for (const b of p.querySelectorAll<HTMLButtonElement>(".model-policy-provider button[aria-expanded='false']")) b.click();
-        });
-        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
-        const r = await page.evaluate(() => {
+        await settleScreen(tab);
+        const r = await page.evaluate(async () => {
+          // Open every folded part so its boxes are in the DOM (details, Models' provider heads), then settle a frame.
           const m = document.querySelector<HTMLElement>(".settings-modal")!;
           const p = m.querySelector<HTMLElement>(".settings-panel")!;
+          for (const d of p.querySelectorAll<HTMLDetailsElement>("details:not([open])")) d.open = true;
+          for (const b of p.querySelectorAll<HTMLButtonElement>(".model-policy-provider button[aria-expanded='false']")) b.click();
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
           m.scrollTop = 10_000;
           const scrolled = m.scrollTop;
           m.scrollTop = 0;
@@ -785,10 +780,6 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
           assert.ok(r.focus.boxInRow, `${tab}: its focused last box isn't inside its row`);
         }
       }
-    } finally {
-      page.off("request", onRequest);
-      page.off("requestfinished", onRequestDone);
-      page.off("requestfailed", onRequestDone);
     }
     assert.deepEqual(problems, [], `hidden boxes outside their rows: ${problems.join(" | ")}`);
     assert.ok(seen.includes("models") && seen.includes("overseer"), `the sweep never reached a box on Models and Overseer (${seen.join(", ")})`);
@@ -956,7 +947,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.locator("[data-settings-card-failed]").waitFor({ timeout: 30_000 });
     assert.equal(await page.locator("[data-settings-card]").count(), 0, "no card while its code failed");
     failing = false;
-    await page.waitForTimeout(500);
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     assert.equal(asked, 0, "nothing asks for the code again on its own");
     await page.locator("[data-settings-card-retry]").click();
     const drawn = page.locator("[data-settings-card]");
@@ -965,5 +956,129 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.equal(await page.locator("[data-settings-card-failed]").count(), 0);
     await until("focus lands on the card's title", () => drawn.locator(".card-title").evaluate((el) => el === document.activeElement), 5_000, () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? "none"));
     await page.unroute(/SettingsChangeCard[^/]*\.js$/);
+  });
+
+  test("typing: every control kind the declarations use keeps its element, focus and keys, and across a server push", async () => {
+    // The kinds come from the declarations: a new control kind without a case here fails this list. Composite,
+    // action and fact are not row controls (editors draw composites; actions and facts are not settings).
+    const declaredKinds = [...new Set(settingsList().flatMap((d) => (d.kind === "composite" || d.kind === "action" || d.kind === "fact" ? [] : [d.kind])))].sort();
+    const coveredKinds = [...new Set(TYPING_FIXTURE_CASES.map((c) => (c.kind === "text-long" ? "text" : c.kind)))].sort();
+    assert.deepEqual(coveredKinds, declaredKinds, "the typing cases don't cover every control kind the declarations use");
+    assert.equal(TYPING_FIXTURE_CASES.filter((c) => c.kind === "text" || c.kind === "text-long").length, 2, "both a one-line and a long text box are checked");
+    for (const c of TYPING_FIXTURE_CASES) {
+      const d = settingsList().find((x) => x.id === c.id);
+      assert.ok(d, `${c.id} is a declared setting`);
+      assert.equal(d.kind, c.kind === "text-long" ? "text" : c.kind, `${c.id} is a ${d.kind}, not a ${c.kind}`);
+      if (c.kind === "text-long") assert.ok(d.rule?.kind === "text" && d.rule.max >= 1000, `${c.id} draws the long text box with its count`);
+      if (c.kind === "text") assert.ok(!(d.rule?.kind === "text" && d.rule.max >= 1000), `${c.id} draws the one-line text box`);
+    }
+
+    await page.setViewportSize({ width: 900, height: 500 });
+    // The kit's own rows on the trunk's kit-drawn screen (Alignment): a switch and a choice card's radio.
+    await open("alignment");
+    const align = page.locator("#settings-panel-alignment");
+    await align.locator('[data-item="alignment.visuals"]').waitFor({ timeout: 15_000 });
+    await untilReadable("alignment");
+    const switchBox = align.locator('[data-item="alignment.visuals"] input[type="checkbox"]');
+    await switchBox.focus();
+    const switchEl = await switchBox.elementHandle();
+    const wasOn = await switchBox.isChecked();
+    await page.keyboard.press("Space");
+    await until(
+      "Alignment's switch moves with Space, keeping its element and focus",
+      async () => (await switchBox.isChecked()) !== wasOn && (await switchEl!.evaluate((e) => e.isConnected && document.activeElement === e)),
+      5_000,
+    );
+    const carefulCard = align.locator('[data-item="alignment.eagerness#careful"]');
+    const carefulRadio = carefulCard.locator('input[type="radio"]');
+    await carefulRadio.focus();
+    const carefulEl = await carefulRadio.elementHandle();
+    const cardEl = await carefulCard.elementHandle();
+    await page.keyboard.press("Space");
+    await until(
+      "Alignment's choice card radio picks Careful with Space, keeping its element and focus",
+      async () => (await carefulRadio.isChecked()) && (await carefulEl!.evaluate((e) => e.isConnected && document.activeElement === e)) && (await cardEl!.evaluate((e) => e.isConnected)),
+      5_000,
+    );
+
+    // The other kinds — and a server push on each kind — on the typing fixture page: one page load, then the
+    // Alignment tab draws the fixture because the test set the flag on the window before opening that tab.
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/general`);
+    await dialog().waitFor({ timeout: 30_000 });
+    await page.evaluate(() => {
+      (window as unknown as { __settingsTypingFixture?: boolean }).__settingsTypingFixture = true;
+    });
+    await page.locator("#settings-tab-alignment").click();
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.locator("#settings-alignment-typing").waitFor({ timeout: 15_000 });
+    await untilReadable("alignment");
+    const push = (patch: Record<string, unknown>) =>
+      page.evaluate(async (p) => {
+        await (window as unknown as { __typingFixture: { push(patch: Record<string, unknown>): Promise<void> } }).__typingFixture.push(p);
+      }, patch);
+    const sameFocused = (el: import("playwright-core").ElementHandle | null) => el!.evaluate((e) => e.isConnected && document.activeElement === e);
+    const row = (id: string) => panel.locator(`[data-item="${id}"]`);
+
+    // Typed kinds: every key stays in the same element and focus, and a push of the stored value keeps the edit as typed.
+    for (const c of [
+      { id: "overseer.running-at-once", kind: "number", text: "123", server: 99 },
+      { id: "mesh.host-name", kind: "text", text: "abc", server: "other-host" },
+      { id: "overseer.notes", kind: "text-long", text: "abc", server: "changed on the server" },
+    ] as const) {
+      const r = row(c.id);
+      await r.waitFor({ timeout: 10_000 });
+      const box = r.locator(c.kind === "text-long" ? "textarea" : "input");
+      await keepsFocus(box, `${c.kind} box ${c.id}`, c.text);
+      if (c.kind === "text-long") {
+        assert.equal(await panel.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000", "the long text box counts the keys as typed");
+      }
+      const el = await box.elementHandle();
+      await push({ [c.id]: c.server });
+      assert.ok(await sameFocused(el), `${c.kind} box lost its element or focus across a push`);
+      assert.equal(await box.inputValue(), c.text, `${c.kind} box lost its typed text across a push`);
+      if (c.kind === "text-long") assert.equal(await panel.locator('[id="setting-overseer.notes-count"]').textContent(), "3 / 8,000");
+    }
+
+    // List row: every key in its line input stays; a push of the list's saved value keeps the edit as typed.
+    const listRow = row("models.providers-off");
+    await listRow.waitFor({ timeout: 10_000 });
+    const line = listRow.locator("input").first();
+    await keepsFocus(line, "list row's line", "abc");
+    const lineEl = await line.elementHandle();
+    await push({ "models.providers-off": ["server-one", "server-two"] });
+    assert.ok(await sameFocused(lineEl), "the list row lost its line element or focus across a push");
+    assert.equal(await line.inputValue(), "abc", "the list row lost its typed text across a push");
+
+    // Switch: a push changes the shown value without rebuilding the box; Space then moves it in the same element.
+    const sw = row("alignment.visuals").locator('input[type="checkbox"]');
+    await sw.focus();
+    const swEl = await sw.elementHandle();
+    await push({ "alignment.visuals": true });
+    assert.ok((await sw.isChecked()) && (await sameFocused(swEl)), "the switch lost its element or focus following a pushed value");
+    await page.keyboard.press("Space");
+    assert.ok(!(await sw.isChecked()) && (await sameFocused(swEl)), "Space didn't move the switch in the same element and focus");
+
+    // Choice card's radio: a push picks another option without rebuilding the radio or its card; Space picks back.
+    const fixtureCarefulCard = row("alignment.eagerness").locator('[data-item="alignment.eagerness#careful"]');
+    const fixtureCareful = fixtureCarefulCard.locator('input[type="radio"]');
+    const fixtureEager = row("alignment.eagerness").locator('[data-item="alignment.eagerness#eager"] input[type="radio"]');
+    await fixtureCareful.focus();
+    const fixtureCarefulEl = await fixtureCareful.elementHandle();
+    const fixtureCardEl = await fixtureCarefulCard.elementHandle();
+    await push({ "alignment.eagerness": "careful" });
+    assert.ok((await fixtureCareful.isChecked()) && (await sameFocused(fixtureCarefulEl)) && (await fixtureCardEl!.evaluate((e) => e.isConnected)), "the radio lost its element, card or focus following a pushed choice");
+    await fixtureEager.focus();
+    const fixtureEagerEl = await fixtureEager.elementHandle();
+    await page.keyboard.press("Space");
+    assert.ok((await fixtureEager.isChecked()) && (await sameFocused(fixtureEagerEl)), "Space didn't pick the other radio in the same element and focus");
+
+    // Model picker: a push changes the shown ref in the same select, still focused.
+    const picker = row("overseer.model").locator("select");
+    await picker.focus();
+    const pickerEl = await picker.elementHandle();
+    await push({ "overseer.model": "mock/other" });
+    assert.equal(await picker.inputValue(), "mock/other", "the model picker didn't show the pushed ref");
+    assert.ok(await sameFocused(pickerEl), "the model picker lost its element or focus following a pushed ref");
   });
 });

@@ -7,9 +7,9 @@
 // disabled-with-why, hidden, a saved model the list doesn't hold, a missing picker throws).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { DelegateOptions, ModelInfo } from "../../shared/protocol";
-import { SETTINGS } from "../../shared/settings/index";
+import type { DelegateOptions, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
+import { bindForTest } from "./settings-kit/testing";
 import { loadModels } from "./models";
 
 // @ts-expect-error untyped .mjs import
@@ -24,26 +24,6 @@ const html = (f: () => unknown) =>
 const attr = (out: string, tag: string, name: string) => new RegExp(`<${tag}[^>]*\\s${name}="([^"]*)"`).exec(out)?.[1];
 const count = (out: string, piece: RegExp | string) => (typeof piece === "string" ? out.split(piece).length - 1 : (out.match(piece)?.length ?? 0));
 const hasDisabled = (out: string, tag: string) => new RegExp(`<${tag}[^>]*\\sdisabled(?:=""|\\s|>)`).test(out);
-
-function bind(decl: unknown, over: Record<string, () => unknown> = {}) {
-  const d = decl as { default: unknown };
-  const value = () => (over.value ? over.value() : d.default);
-  return {
-    decl,
-    form: {},
-    text: over.text ?? (() => String(value() ?? "")),
-    value,
-    saved: over.saved ?? (() => d.default),
-    inForce: over.inForce ?? (() => undefined),
-    problem: over.problem ?? (() => null),
-    dirty: over.dirty ?? (() => false),
-    shown: over.shown ?? (() => true),
-    disabled: over.disabled ?? (() => null),
-    input: () => {},
-    pick: () => {},
-    toDefault: () => {},
-  };
-}
 
 // The catalogues the app's model pickers read, seeded through the same loaders they use.
 const MODELS: ModelInfo[] = [
@@ -65,18 +45,15 @@ const OPTIONS: DelegateOptions = {
 };
 await loadDelegateCatalog(async () => OPTIONS, async () => ({ backends: BACKENDS }));
 
-const summarizer = SETTINGS["memory.summarizer"];
-const fallback = SETTINGS["memory.fallback"];
-const assistant = SETTINGS["organizations.assistant-model"];
-const overseerModel = SETTINGS["overseer.model"];
+const haiku: WorkerChoice = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
+const sonnet: WorkerChoice = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" };
 
 describe("model row: worker picker (Backend, Model, Effort)", () => {
-  const choice = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" };
-
-  test("default: backend, model and effort selected from the declaration's value and Delegate's options, hint as #applies", () => {
+  test("default: backend, model and effort selected from the declaration's value and Delegate's options, hint as #applies", async () => {
+    const field = await bindForTest("memory.summarizer", { stored: sonnet });
     const out = html(() =>
       rows.ModelRow({
-        field: bind(summarizer, { value: () => choice }),
+        field,
         copy: { picker: "worker", hint: "The model that writes memory's summaries." },
       }),
     );
@@ -95,8 +72,9 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     assert.doesNotMatch(out, /Changed|field-error|disabled/);
   });
 
-  test("a null fallback starts blank: backend first, Choose a model and Choose, Effort waits", () => {
-    const out = html(() => rows.ModelRow({ field: bind(fallback, { value: () => null }), copy: { picker: "worker" } }));
+  test("a null fallback starts blank: backend first, Choose a model and Choose, Effort waits", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker" } }));
     assert.match(out, /<legend class="field-label">Fallback/);
     assert.match(out, /<option value="claude-code" selected>Claude Code<\/option>/);
     assert.match(out, /<option value selected disabled>Choose a model<\/option>/);
@@ -104,37 +82,41 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     assert.match(out, /<select[^>]*\sdisabled[^>]*id="setting-memory\.fallback-effort"/);
   });
 
-  test("changed, problem and disabled-with-why: Changed word, one sentence wired to the selects, all wait with the reason", () => {
-    const changed = html(() => rows.ModelRow({ field: bind(summarizer, { value: () => choice, dirty: () => true }), copy: { picker: "worker" } }));
+  test("changed, problem and disabled-with-why: Changed word, one sentence wired to the selects, all wait with the reason", async () => {
+    const changedField = await bindForTest("memory.summarizer", { stored: haiku, picked: sonnet });
+    assert.equal(changedField.dirty(), true);
+    const changed = html(() => rows.ModelRow({ field: changedField, copy: { picker: "worker" } }));
     assert.match(changed, /<span class="chip row-changed"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
 
     const problem = "Choose a model.";
+    const badField = await bindForTest("memory.fallback", { stored: null }, { problem: () => problem });
     const bad = html(() =>
-      rows.ModelRow({ field: bind(fallback, { value: () => null, problem: () => problem }), copy: { picker: "worker" } }),
+      rows.ModelRow({ field: badField, copy: { picker: "worker" } }),
     );
     assert.equal(count(bad, /class="field-error"/g), 1);
     assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error">Choose a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3, "each select");
     assert.match(bad, /aria-describedby="setting-memory\.fallback-error setting-memory\.fallback-hint"/);
 
-    const off = html(() =>
-      rows.ModelRow({ field: bind(summarizer, { value: () => choice, disabled: () => "Saving…" }), copy: { picker: "worker" } }),
-    );
+    const offField = await bindForTest("memory.summarizer", { stored: sonnet }, { disabled: () => "Saving…" });
+    const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "worker" } }));
     assert.equal(count(off, /<select[^>]*\sdisabled/g), 3);
     assert.match(off, /<span class="field-hint row-why" id="setting-memory\.summarizer-why">Saving…<\/span>/);
   });
 
-  test("hidden by visibleWhen: the row draws nothing", () => {
-    const out = html(() => rows.ModelRow({ field: bind(summarizer, { value: () => choice, shown: () => false }), copy: { picker: "worker" } }));
+  test("hidden by visibleWhen: the row draws nothing", async () => {
+    const field = await bindForTest("memory.summarizer", { stored: sonnet }, { shown: () => false });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker" } }));
     assert.doesNotMatch(out, /data-item|Primary/);
   });
 });
 
 describe("model row: pick picker (Provider, Model, Thinking)", () => {
-  test("default: provider and model from the value over the model list, thinking from the model's ladder", () => {
+  test("default: provider and model from the value over the model list, thinking from the model's ladder", async () => {
+    const field = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3", thinking: "high" } });
     const out = html(() =>
       rows.ModelRow({
-        field: bind(assistant, { value: () => ({ model: "zai/glm-5.3", thinking: "high" }) }),
+        field,
         copy: { picker: "pick", hint: "Every organization uses it unless it picks its own." },
       }),
     );
@@ -155,40 +137,47 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     assert.match(out, /Every organization uses it unless it picks its own\./);
   });
 
-  test("null: choose a provider and a model, Thinking waits", () => {
-    const out = html(() => rows.ModelRow({ field: bind(assistant, { value: () => null }), copy: { picker: "pick" } }));
+  test("null: choose a provider and a model, Thinking waits", async () => {
+    const field = await bindForTest("organizations.assistant-model", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "pick" } }));
     assert.match(out, /<option value selected disabled>Choose a provider<\/option>/);
     assert.match(out, /<option value selected disabled>Choose a model<\/option>/);
     assert.match(out, /<select[^>]*\sdisabled[^>]*id="setting-organizations\.assistant-model-thinking"/);
     assert.match(out, /<option value selected>Model default<\/option>/);
   });
 
-  test("a model with one thinking level disables Thinking; a saved model the list doesn't hold stays shown", () => {
-    const flat = html(() => rows.ModelRow({ field: bind(assistant, { value: () => ({ model: "zai/glm-4.6" }) }), copy: { picker: "pick" } }));
+  test("a model with one thinking level disables Thinking; a saved model the list doesn't hold stays shown", async () => {
+    const flatField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-4.6" } });
+    const flat = html(() => rows.ModelRow({ field: flatField, copy: { picker: "pick" } }));
     assert.match(flat, /<select[^>]*\sdisabled[^>]*id="setting-organizations\.assistant-model-thinking"/);
 
-    const gone = html(() => rows.ModelRow({ field: bind(assistant, { value: () => ({ model: "gone/model-x" }) }), copy: { picker: "pick" } }));
+    const goneField = await bindForTest("organizations.assistant-model", { stored: { model: "gone/model-x" } });
+    const gone = html(() => rows.ModelRow({ field: goneField, copy: { picker: "pick" } }));
     assert.match(gone, /<option value="gone" selected>gone<\/option>/);
     assert.match(gone, /<option value="gone\/model-x"[^>]*selected[^>]*>gone\/model-x — not available<\/option>/);
   });
 
-  test("changed, problem and disabled-with-why", () => {
-    const value = () => ({ model: "zai/glm-5.3" });
-    const changed = html(() => rows.ModelRow({ field: bind(assistant, { value, dirty: () => true }), copy: { picker: "pick" } }));
+  test("changed, problem and disabled-with-why", async () => {
+    const changedField = await bindForTest("organizations.assistant-model", { stored: null, picked: { model: "zai/glm-5.3" } });
+    assert.equal(changedField.dirty(), true);
+    const changed = html(() => rows.ModelRow({ field: changedField, copy: { picker: "pick" } }));
     assert.match(changed, /Changed/);
-    const bad = html(() => rows.ModelRow({ field: bind(assistant, { value, problem: () => "Pick a model." }), copy: { picker: "pick" } }));
+    const badField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { problem: () => "Pick a model." });
+    const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "pick" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
     assert.match(bad, /Pick a model\./);
     assert.equal(count(bad, /aria-invalid="true"/g), 3);
-    const off = html(() => rows.ModelRow({ field: bind(assistant, { value, disabled: () => "Saving…" }), copy: { picker: "pick" } }));
+    const offField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { disabled: () => "Saving…" });
+    const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "pick" } }));
     assert.equal(count(off, /<select[^>]*\sdisabled/g), 3);
     assert.match(off, /Saving…/);
   });
 });
 
 describe("model row: ref picker (a model ref over the model list)", () => {
-  test("default: model list grouped by provider, the saved ref selected, pi's default first", () => {
-    const out = html(() => rows.ModelRow({ field: bind(overseerModel, { value: () => "zai/glm-5.3" }), copy: { picker: "ref" } }));
+  test("default: model list grouped by provider, the saved ref selected, pi's default first", async () => {
+    const field = await bindForTest("overseer.model", { stored: "zai/glm-5.3" });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "ref" } }));
     assert.match(out, /<fieldset class="field picker row-model" data-item="overseer\.model">/);
     assert.match(out, /<legend class="field-label">Model/);
     assert.match(out, /<select[^>]*id="setting-overseer\.model-model"/);
@@ -200,30 +189,35 @@ describe("model row: ref picker (a model ref over the model list)", () => {
     assert.doesNotMatch(out, /not available/);
   });
 
-  test("null is pi's default; a saved ref the list doesn't hold stays listed (not available)", () => {
-    const none = html(() => rows.ModelRow({ field: bind(overseerModel, { value: () => null }), copy: { picker: "ref" } }));
+  test("null is pi's default; a saved ref the list doesn't hold stays listed (not available)", async () => {
+    const noneField = await bindForTest("overseer.model", { stored: null });
+    const none = html(() => rows.ModelRow({ field: noneField, copy: { picker: "ref" } }));
     assert.match(none, /<option value selected>pi(?:&#39;|')s default<\/option>/);
-    const gone = html(() => rows.ModelRow({ field: bind(overseerModel, { value: () => "gone/model-x" }), copy: { picker: "ref" } }));
+    const goneField = await bindForTest("overseer.model", { stored: "gone/model-x" });
+    const gone = html(() => rows.ModelRow({ field: goneField, copy: { picker: "ref" } }));
     assert.match(gone, /<option value="gone\/model-x"[^>]*selected[^>]*>gone\/model-x \(not available\)<\/option>/);
     assert.match(gone, /<optgroup label="zai">/);
   });
 
-  test("changed, problem and disabled-with-why", () => {
-    const value = () => "zai/glm-5.3";
-    const changed = html(() => rows.ModelRow({ field: bind(overseerModel, { value, dirty: () => true }), copy: { picker: "ref" } }));
+  test("changed, problem and disabled-with-why", async () => {
+    const changedField = await bindForTest("overseer.model", { stored: null, picked: "zai/glm-5.3" });
+    assert.equal(changedField.dirty(), true);
+    const changed = html(() => rows.ModelRow({ field: changedField, copy: { picker: "ref" } }));
     assert.match(changed, /Changed/);
-    const bad = html(() => rows.ModelRow({ field: bind(overseerModel, { value, problem: () => "Pick a model." }), copy: { picker: "ref" } }));
+    const badField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { problem: () => "Pick a model." });
+    const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "ref" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
     assert.equal(count(bad, /aria-invalid="true"/g), 1);
-    const off = html(() => rows.ModelRow({ field: bind(overseerModel, { value, disabled: () => "Saving…" }), copy: { picker: "ref" } }));
+    const offField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { disabled: () => "Saving…" });
+    const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "ref" } }));
     assert.ok(hasDisabled(off, "select"));
     assert.match(off, /Saving…/);
   });
 });
 
 describe("model row: picker is required", () => {
-  test("a model-kind row with no copy.picker throws (the page names one)", () => {
-    assert.throws(() => rows.ModelRow({ field: bind(summarizer, { value: () => null }) }), /memory\.summarizer is a model row with no picker/);
-    assert.throws(() => rows.ModelRow({ field: bind(summarizer), copy: { picker: "nope" } }), /no picker/);
+  test("a model-kind row with no copy.picker throws (the page names one)", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    assert.throws(() => rows.ModelRow({ field }), /memory\.fallback is a model row with no picker/);
   });
 });

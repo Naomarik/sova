@@ -128,7 +128,7 @@ describe("the Jev key's read point says what is stored, what is in force and why
     const rejecting = echo(401);
     const refusedCheck = await rejecting.checkKey(KEYS[1]!);
     assert.equal(refusedCheck.failure, "auth");
-    assert.ok(refusedCheck.message?.startsWith("Jev rejected the key"), `fixed words: ${refusedCheck.message}`);
+    assert.equal(refusedCheck.message, "Jev rejected the key: bad Bearer [redacted]", "the exact words, Jev's text scrubbed");
     assert.ok(!refusedCheck.message?.includes(KEYS[1]!), "the checked key is scrubbed from the message");
     const rt = {
       jev: { checkKey: (k: string) => rejecting.checkKey(k) },
@@ -138,12 +138,12 @@ describe("the Jev key's read point says what is stored, what is in force and why
     const refused = await putJevKey({ key: KEYS[1] }, rt);
     assert.equal(refused.status, 422);
     assert.equal((refused.body as { status?: string }).status, "rejected");
-    assert.ok((refused.body as { message?: string }).message?.startsWith("Jev rejected the key"), "the saved-key refusal keeps Sova's fixed words");
+    assert.equal((refused.body as { message?: string }).message, "Jev rejected the key: bad Bearer [redacted]", "the saved-key refusal keeps Sova's exact words");
     for (let i = 0; i + 5 <= KEYS[1]!.length; i++) assert.ok(!JSON.stringify(refused.body).includes(KEYS[1]!.slice(i, i + 5)), `no run of five characters of the key is in the refusal (at ${i})`);
     const down = echo(500);
     const downCheck = await down.checkKey(KEYS[1]!);
     assert.equal(downCheck.failure, "server");
-    assert.ok(downCheck.message?.startsWith("Jev answered 500"), `fixed words: ${downCheck.message}`);
+    assert.equal(downCheck.message, "Jev answered 500: bad Bearer [redacted]", "the exact words, Jev's text scrubbed");
     assert.ok(!downCheck.message?.includes(KEYS[1]!), "the checked key is scrubbed from the message");
   });
 

@@ -2,9 +2,8 @@
 // (src/lib/settings-forms/alignment.ts) driven through createForm over a fake server of the two routes, and its page
 // (src/lib/settings-pages/alignment.ts) string-rendered by the kit's PageView (src/components/form/page.tsx) for its
 // sections and hints. Every parity item of the screen is checked by the generated R1 render test
-// (src/lib/settings-kit-r1-alignment.test.ts, src/lib/settings-kit/r1.ts).
-// Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (2-5 s); later runs reuse
-// .cache/settings-kit-ssr (0.2-0.3 s). The tests themselves take ~20 ms.
+// (src/lib/settings-kit-r1-alignment.test.ts, src/lib/settings-kit/r1.ts). First run in a fresh checkout compiles the
+// kit's TSX for SSR (2-5 s); later runs reuse .cache/settings-kit-ssr (0.2-0.3 s).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignSettingsInfo } from "../../shared/protocol";

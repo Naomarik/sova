@@ -423,6 +423,12 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
+   * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
+   * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
+   */
+  byState?: { readonly [K in string]?: string };
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */
@@ -474,6 +480,12 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+  /**
+   * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming
+   * the opener, such as outreach.unlink#open). Left out, the opener has no mark of its own: the row root carries the
+   * action's mark `<id>` around both the opener and its inline confirm. Plain data.
+   */
+  part?: string;
   /**
    * Words and part names for the inline confirm (item 65): each button's words left out is the action's label /
    * "Cancel"; `parts` names the marks' parts after the action's id — `question` (default "confirm", the group with

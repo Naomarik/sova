@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { STORES, type Store, type StoreId } from "./stores";
+import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -329,6 +329,11 @@ interface ActionSpec extends Common {
 interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
+  /**
+   * A probe fact's where (item 21: "This host"): what it asks runs on that place, printed as its where tag in the
+   * section head; a probe fact is never synced. Refused on a fact with a store: its where is the store's own.
+   */
+  where?: Place;
 }
 
 declare const brand: unique symbol;
@@ -425,6 +430,10 @@ export function action(spec: ActionSpec): Action {
 /** Declare a read-only fact the screen shows. */
 export function fact(spec: FactSpec): Fact {
   common(spec);
+  if (spec.where !== undefined) {
+    if (spec.source !== "probe") throw new Error(`settings: ${spec.id}'s where is for a probe fact only`);
+    if (!(spec.where in PLACES)) throw new Error(`settings: ${spec.id}'s where "${String(spec.where)}" isn't a place`);
+  }
   return Object.freeze({ ...spec, kind: "fact", save: "read-only" }) as unknown as Fact;
 }
 

@@ -14,6 +14,7 @@ import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } f
 import { stateRoot } from "../state-root";
 import { readVisitorLogging, visitorLoggingInForce, writeVisitorLogging, type VisitorLoggingInForce } from "../visitor-logging";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, type HandEdited } from "./read-point.test.helper";
 
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "visitor-logging");
 const FILE = () => join(stateRoot(), "visitor-logging.json");
@@ -25,12 +26,11 @@ const reads = (id: Id) => ({ visitorLoggingInForce: visitorLoggingInForce()[id].
 const all = (v: boolean) => ({ visitorLoggingInForce: v, readVisitorLogging: v });
 /** Save one switch as the page's PUT does: both, the other as it is. */
 const save = (id: Id, v: boolean) => writeVisitorLogging({ ...readVisitorLogging(), [KEY[id]]: v });
-/** Write the file by hand: the document as it is, `key` set to `v`. */
-function byHand(key: string, v: boolean): void {
-  const doc = JSON.parse(readFileSync(FILE(), "utf8")) as Record<string, unknown>;
-  doc[key] = v;
-  writeFileSync(FILE(), JSON.stringify(doc));
-}
+/**
+ * By hand (Process's handEdit: the file's time set back, `read()`, the file rewritten in place keeping its inode, byte
+ * length and time, `read()` again): the document as it is, `key` set to `v`.
+ */
+const byHand = <R,>(key: string, v: boolean, read: () => R): HandEdited<R> => handEdit(FILE(), (doc) => ({ ...doc, [key]: v }), read);
 
 describe("the visitor-logging store's read point follows every write", () => {
   test("the store's settings are the read point's, its owner the read point's module", () => {
@@ -45,9 +45,9 @@ describe("the visitor-logging store's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        byHand(d.key, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        const edited = byHand(d.key, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit (same size, same time, same inode)");
         assert.deepEqual(visitorLoggingInForce()[id], { value: a, why: "stored", stored: a });
       });
 });

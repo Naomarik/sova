@@ -14,9 +14,10 @@ import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isAction, isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { SHARE_PORT_DEFAULT } from "../../shared/public-links";
-import { patchPublicLinks, publicLinksInForce, readPublicLinks, readPublicLinksSetting, type PublicLinksInForce } from "../public-links";
+import { patchPublicLinks, publicLinksInForce, recordLastKnownUrl, readPublicLinks, readPublicLinksSetting, type PublicLinksInForce } from "../public-links";
 import { stateRoot } from "../state-root";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, type HandEdited } from "./read-point.test.helper";
 
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "public-links");
 const FILE = () => join(stateRoot(), "public-links.json");
@@ -57,17 +58,28 @@ function save(id: Id, v: unknown): void {
   assert.ok(!("error" in r), JSON.stringify(r));
 }
 
-/** Write the file by hand: the document as it is, `key` set to `v` (an Off by hand says it was chosen, as a PUT's does; Account has its address). */
-function byHand(key: string, v: unknown): void {
-  const doc = JSON.parse(readFileSync(FILE(), "utf8")) as Record<string, unknown>;
-  doc[key] = v;
-  if (key === "route") {
-    if (v === "off") doc.offChosenAt = 1;
-    else delete doc.offChosenAt;
-    // A self or via file is written without the Account (patchPublicLinks): the hand edit to Account adds it back.
-    if (v === "account") doc.account ??= ACCOUNT_A;
-  }
-  writeFileSync(FILE(), JSON.stringify(doc));
+/**
+ * By hand (Process's handEdit: the file's time set back, `read()`, the file rewritten in place keeping its inode, byte
+ * length and time, `read()` again): the document as it is, `key` set to `v` (an Off by hand says it was chosen, as a
+ * PUT's does; Account has its address). The owner's indentation leaves the compact rewrite its room.
+ */
+function byHand<R>(key: string, v: unknown, read: () => R): HandEdited<R> {
+  return handEdit(
+    FILE(),
+    (doc) => {
+      // The room the second save left (a long lastKnownUrl the step doesn't read) is given back for the edit.
+      const { lastKnownUrl: _room, ...rest } = doc;
+      const next: Record<string, unknown> = { ...rest, [key]: v };
+      if (key === "route") {
+        if (v === "off") next.offChosenAt = 1;
+        else delete next.offChosenAt;
+        // A self or via file is written without the Account (patchPublicLinks): the hand edit to Account adds it back.
+        if (v === "account") next.account ??= ACCOUNT_A;
+      }
+      return next;
+    },
+    read,
+  );
 }
 
 describe("the public-links store's read point follows every write", () => {
@@ -83,9 +95,10 @@ describe("the public-links store's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(a), "after the first save");
         save(id, b);
-        assert.deepEqual(reads(id), all(b), "after the second save");
-        byHand(d.key, a);
-        assert.deepEqual(reads(id), all(a), "after the hand edit");
+        recordLastKnownUrl(`https://${"room-for-the-hand-edit.".repeat(6)}example.com`);
+        const edited = byHand(d.key, a, () => reads(id));
+        assert.deepEqual(edited.before, all(b), "after the second save");
+        assert.deepEqual(edited.after, all(a), "after the hand edit (same size, same time, same inode)");
         assert.deepEqual(publicLinksInForce(NO_ENV)[id], { value: a, why: "stored", stored: a });
       });
 });

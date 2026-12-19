@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -61,10 +61,16 @@ export const saidOf = (f: FormStatus): readonly string[] | null => f.said();
 export const saidOne = (f: FormStatus): string | null => f.said();
 // @ts-expect-error null when nothing landed, never undefined
 export const saidUndefined = (f: FormStatus): readonly string[] | undefined => f.said();
-// A page's parity mark (PartOf, page.ts): a frame part, a part of one of the screen's declarations, or one of the
-// screen's declared actions by its bare id (a page-only button the kit draws, such as Alignment's reset: R1's parity
-// item for it names the declaration's own id). The one contract change since G0 froze (d3af56de5).
-export const PARTS: PartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// A page's parity mark (PartOf, page.ts): a frame part or a part of one of the screen's declarations. Change 5 since
+// the freeze narrowed PartOf: a declared action's bare id is a reset's part only (ResetPartOf, e.g. Alignment's
+// `alignment.reset`), never a view's part.
+export const PARTS: PartOf<"alignment">[] = ["frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error an action's bare id is a reset's part only, never a view's or another mark's (change 5)
+export const PART_ACTION: PartOf<"alignment"> = "alignment.reset";
+// A reset's part may be one of the screen's declared actions by its own id, or a part as above.
+export const RESET_PARTS: ResetPartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error another screen's action is no reset part
+export const RESET_OTHER_SCREEN: ResetPartOf<"alignment"> = "general.check-now";
 // @ts-expect-error a setting is marked by a part, never by its bare id (the bare id is the row's own mark)
 export const PART_SETTING: PartOf<"alignment"> = "alignment.eagerness";
 // @ts-expect-error another screen's action

@@ -349,7 +349,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                             class="button button-ghost"
                             data-local="Manage"
                             data-item="outreach.sender#manage"
-                            aria-label={`Manage ${sc.labelFor(e.id)}`}
                             disabled={sc.manageButton(e.id).disabled() !== null && !sc.manageButton(e.id).saving()}
                             aria-disabled={sc.manageButton(e.id).disabled() !== null && sc.manageButton(e.id).saving() ? "true" : undefined}
                             onClick={() => {

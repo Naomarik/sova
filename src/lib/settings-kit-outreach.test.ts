@@ -411,13 +411,13 @@ test("the link flow draws today's states: the pairing form's sentence, the unlin
   assert.match(textOf(elementsOf(failed, "outreach.link-phone#failed")[0]!), /The sender didn't answer\./);
 });
 
-test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
+test("today's names and looks: Manage buttons are named Manage (the editor copy's plain-data label) and ghost; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
   const roster = await drawn("default this host");
-  const manages = [...roster.matchAll(/<button[^>]*data-item="outreach\.sender#manage"[^>]*>/g)].map((m) => m[0]);
+  const manages = elementsOf(roster, "outreach.sender#manage");
   assert.equal(manages.length, 2);
-  assert.ok(manages.some((b) => /aria-label="Manage office"/.test(b)), "Manage on office is named Manage office");
-  assert.ok(manages.some((b) => /aria-label="Manage Desk"/.test(b)), "Manage on Desk is named Manage Desk");
-  assert.ok(manages.every((b) => /button-ghost/.test(b)), "Manage is a ghost button");
+  assert.ok(manages.every((el) => /^<button\b[^>]*data-local="Manage"/.test(el)), "the mark and data-local stay on the button itself");
+  assert.ok(manages.every((el) => !/aria-label=/.test(el) && textOf(el).trim() === "Manage"), "Manage takes its accessible name from the editor copy's plain-data word (Manage)");
+  assert.ok(manages.every((el) => /button-ghost/.test(el)), "Manage is a ghost button");
   const check = buttonOf(roster, "outreach.check");
   assert.match(check, /button-ghost/, "Check Again is the quiet one");
   const loggedOut = await drawn("state logged out");

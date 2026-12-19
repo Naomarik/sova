@@ -19,7 +19,14 @@ export const PAGE = {
     {
       id: "sender-numbers",
       title: "Sender numbers",
-      items: [{ editor: "senders", settings: ["outreach.sender", "outreach.numbers"] }],
+      items: [
+        {
+          editor: "senders",
+          settings: ["outreach.sender", "outreach.numbers"],
+          // Kit 120: the view-only local draft buttons inside this editor are named by the page's plain-data words.
+          copy: { manage: "Manage", "remove-unsaved": "Remove Number", add: "Add a Number", stage: "Add Number", cancel: "Cancel" },
+        },
+      ],
     },
     {
       id: "manage",

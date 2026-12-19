@@ -80,10 +80,11 @@ export type PageItem<S extends Screen> =
   /**
    * A part of the screen's own that changes nothing (a sample, a list of what elsewhere overrides these, with
    * links), drawn by the screen's component under the parity parts it names. `facts`: the declared read-only facts
-   * whose marks the view draws (each counted for its section, and R1 checks each is drawn inside the view's parts,
-   * and that no other fact's mark is, unless the view's parts already name it).
+   * whose marks the view draws, and `actions`: the declared buttons whose marks it draws (each counted for its
+   * section, and R1 checks each is drawn inside the view's parts, and that no other fact's or action's mark is,
+   * unless the view's parts already name it).
    */
-  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed);
+  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[] } & Addressed);
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the

@@ -3,6 +3,9 @@ import { dirname, join } from "node:path";
 import { agentRoot } from "./state-root";
 import type { ModelPolicy } from "../shared/protocol";
 import { namedModel, providerWord } from "../shared/fireworks";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { MODELS } from "../shared/settings/models";
 
 /**
  * The unified model policy: which providers and models may be
@@ -80,8 +83,56 @@ function read(file: string): ModelPolicy | null {
   }
 }
 
+/** Settings → Models' read point answer: the four policy lists in force, what is stored and why. */
+export type ModelPolicyInForce = InForceOf<"models.providers-off" | "models.models-off" | "models.subagent-providers-off" | "models.subagent-models-off">;
+
+/** The legacy file's label, as the inherited answer's `from`. */
+const LEGACY_FROM = "subagents/settings.json";
+const isDoc = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The file's parsed JSON, or present false when it is missing, unreadable or not JSON (the old reader fell back to the legacy file then). */
+function readDoc(file: string): { present: false } | { present: true; doc: unknown } {
+  try {
+    return { present: true, doc: JSON.parse(readFileSync(file, "utf8")) };
+  } catch {
+    return { present: false };
+  }
+}
+
+/** A parsed document's policy as the owner reads the whole document (an object of another shape reads as nothing off). */
+const policyOfDoc = (doc: unknown): ModelPolicy => (isDoc(doc) ? parse(doc) : EMPTY_POLICY);
+
+/**
+ * The one read point of Settings → Models' policy (rule R3): the four lists in force — what is stored (canonicalized by
+ * the owner's tolerant whole-document parse), and why — by the shared in-force rule over their declarations, read
+ * afresh at every call. While model-policy.json is missing or isn't JSON, the older helper settings file
+ * (subagents/settings.json) is read in its place: its bare lists become the subagent lists (inherited, from that file).
+ * A file of another shape or version, a non-object document or a value the parse refuses reads as nothing off (the
+ * defaults). readModelPolicy is rebuilt on this answer; every server reader uses it, and pi-config's own self-contained
+ * extension readers of the contract file keep their own parsing (receiver tests prove them).
+ */
+export function modelPolicyInForce(file: string = FILE, legacyFile: string = LEGACY_FILE): ModelPolicyInForce {
+  const primary = readDoc(file);
+  const doc = primary.present ? primary.doc : undefined;
+  const parsed = primary.present ? policyOfDoc(primary.doc) : EMPTY_POLICY;
+  const legacy = primary.present ? null : read(legacyFile);
+  const inherited = (key: keyof ModelPolicy) => (legacy ? { inherited: { value: legacy[key], from: LEGACY_FROM } } : {});
+  return {
+    "models.providers-off": inForce(MODELS["models.providers-off"], { doc, parse: () => parsed.disabledProviders, ...inherited("disabledProviders") }),
+    "models.models-off": inForce(MODELS["models.models-off"], { doc, parse: () => parsed.disabledModels, ...inherited("disabledModels") }),
+    "models.subagent-providers-off": inForce(MODELS["models.subagent-providers-off"], { doc, parse: () => parsed.subagentDisabledProviders, ...inherited("subagentDisabledProviders") }),
+    "models.subagent-models-off": inForce(MODELS["models.subagent-models-off"], { doc, parse: () => parsed.subagentDisabledModels, ...inherited("subagentDisabledModels") }),
+  };
+}
+
 export function readModelPolicy(): ModelPolicy {
-  return read(FILE) ?? read(LEGACY_FILE) ?? EMPTY_POLICY;
+  const p = modelPolicyInForce();
+  return {
+    disabledProviders: p["models.providers-off"].value,
+    disabledModels: p["models.models-off"].value,
+    subagentDisabledProviders: p["models.subagent-providers-off"].value,
+    subagentDisabledModels: p["models.subagent-models-off"].value,
+  };
 }
 
 /** Validate, canonicalize and persist the whole policy (tmp + rename, like web-sessions.json). */

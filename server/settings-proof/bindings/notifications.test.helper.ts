@@ -1,8 +1,9 @@
 /**
- * Settings → Notifications, proven (shared/settings/notifications.ts): each setting saved as the Phone Notifications
- * form saves it (src/lib/push-draft.ts: the saved settings as a draft, the field changed, sent as fromPushDraft makes
- * it, PUT /api/push/settings), each button pressed as its section presses it (src/lib/api.ts postPushSubscription,
- * deletePushSubscription, sendPushTest). The places are server/push.ts's two ways a notification goes out:
+ * Settings → Notifications, proven (shared/settings/notifications.ts): each setting saved as the screen's Save Changes
+ * saves it — the page's own form spec (src/lib/settings-forms/notifications.ts NOTIFICATIONS_FORM) reads GET /api/push
+ * and writes the whole settings file PUT /api/push/settings, with only the transport replaced by the in-process app —
+ * each button pressed as its section presses it (src/lib/api.ts postPushSubscription, deletePushSubscription,
+ * sendPushTest). The places are server/push.ts's two ways a notification goes out:
  * notifyBlockers, the Overseer loop's each tick (the attention digest's act tier, by kind), and notifyOnce, one
  * notification of no session (the merge queue's). Each delivery is Web Push, encrypted to the device's keys and signed
  * for the contact (server/web-push.ts), sent to a stand-in push service (`pushService`, the test file's fetch) that
@@ -49,23 +50,40 @@ const CONTACT = "mailto:proof@example.invalid";
 const NOON = new Date(2026, 9, 14, 12, 30).getTime();
 const NIGHT = new Date(2026, 9, 14, 23, 30).getTime();
 
+/** Each notification kind's declaration id, from its PushKind key. */
+const KIND_DECL: Readonly<Record<PushKind, string>> = {
+  "needs-input": "notifications.needs-input",
+  "open-questions": "notifications.open-questions",
+  error: "notifications.error",
+  "baton-needs-you": "notifications.baton",
+  "worker-error": "notifications.worker-error",
+  "playbook-review": "notifications.playbook-review",
+  "whatsapp-down": "notifications.whatsapp-down",
+  "owner-outage": "notifications.owner-outage",
+};
+
+/** Save Changes as the screen sends it: the page's own form read and write over the in-process app, `patch` applied. */
+async function saveForm(env: ProofEnv, patch: Record<string, unknown>): Promise<Response> {
+  const { NOTIFICATIONS_FORM } = await import("../../../src/lib/settings-forms/notifications");
+  const t = (path: string, init?: RequestInit) => env.request(path, init);
+  const fresh = await NOTIFICATIONS_FORM.read(t);
+  const next = { ...fresh.values, ...patch } as typeof fresh.values;
+  const out = await NOTIFICATIONS_FORM.write(t, next, fresh);
+  if (out.ok) return Response.json(out.read.values);
+  return Response.json({ error: out.message, ...(out.partial ? { partial: true } : {}) }, { status: out.status ?? 400 });
+}
+
 /** Settings with sending on, a contact, the kinds as shipped, no quiet hours; one device (`device`); nothing told yet. */
 async function aPhoneWorld(env: ProofEnv): Promise<void> {
   const { defaultPushSettings, pushDevicesFile } = await import("../../push-store");
+  const { notificationsValuesOf } = await import("../../../src/lib/settings-forms/notifications");
   const { rmSync } = await import("node:fs");
   rmSync(pushDevicesFile(), { force: true });
-  const r = await env.request("/api/push/settings", json("PUT", { ...defaultPushSettings(), contact: CONTACT }));
+  const r = await saveForm(env, notificationsValuesOf({ ...defaultPushSettings(), contact: CONTACT }) as unknown as Record<string, unknown>);
   if (!r.ok) throw new Error(`the settings answered ${r.status}: ${await r.text()}`);
   const sub = aSubscription();
   device = { ...(await subscribe(env, sub)), sub };
   (await import("../../push")).resetPushState();
-}
-
-/** Save the form as its Save Changes does (toPushDraft, the change, fromPushDraft, PUT /api/push/settings). */
-async function saveForm(env: ProofEnv, change: (s: PushSettings) => PushSettings): Promise<Response> {
-  const { toPushDraft, fromPushDraft } = await import("../../../src/lib/push-draft");
-  const info = (await (await env.request("/api/push")).json()) as { settings: PushSettings };
-  return env.request("/api/push/settings", json("PUT", fromPushDraft(toPushDraft(change(info.settings)))));
 }
 const sendRaw = (body: unknown, env: ProofEnv) => env.request("/api/push/settings", json("PUT", body));
 const withSettings = async (env: ProofEnv, patch: Partial<PushSettings>) => {
@@ -136,7 +154,7 @@ const ONCE = "server/push.ts notifyOnce (the merge queue's notification of no se
 /** One kind's switch: a blocker of that kind goes out while it is on. */
 const kindBinding = (kind: PushKind): SettingBinding => ({
   prepare: aPhoneWorld,
-  save: (v: boolean, env) => saveForm(env, (s) => ({ ...s, kinds: { ...s.kinds, [kind]: v } })),
+  save: (v: boolean, env) => saveForm(env, { [KIND_DECL[kind]]: v }),
   places: {
     notifications: { seam: `${TICK}: whether a ${kind} blocker goes out`, observe: () => aBlockerAt(kind, NOON), expect: sentIf, opened: { none: NONE } },
   },
@@ -155,7 +173,7 @@ const quietExpect = (q: { enabled: boolean; start: string; end: string }) => `at
 export const NOTIFICATIONS_BINDINGS = {
   "notifications.enabled": {
     prepare: aPhoneWorld,
-    save: (v: boolean, env) => saveForm(env, (s) => ({ ...s, enabled: v })),
+    save: (v: boolean, env) => saveForm(env, { "notifications.enabled": v }),
     places: {
       notifications: [
         { seam: `${GATE}: whether it goes out`, observe: (env) => aTickedBlocker(env), expect: sentIf, opened: { none: NONE } },
@@ -167,7 +185,7 @@ export const NOTIFICATIONS_BINDINGS = {
   "notifications.contact": {
     prepare: aPhoneWorld,
     values: [CONTACT, "https://example.invalid/sova-contact"],
-    save: (v: string | null, env) => saveForm(env, (s) => ({ ...s, contact: v })),
+    save: (v: string | null, env) => saveForm(env, { "notifications.contact": v }),
     malformed: [{ body: { contact: "proof at example" }, error: "The contact address can't contain spaces.", send: async (b, env) => sendRaw(await withSettings(env, b as Partial<PushSettings>), env) }],
     places: {
       notifications: [
@@ -188,7 +206,7 @@ export const NOTIFICATIONS_BINDINGS = {
   "notifications.quiet-hours": {
     prepare: aPhoneWorld,
     values: [{ enabled: true, start: "22:00", end: "07:00" }, { enabled: true, start: "09:00", end: "17:00" }],
-    save: (v: { enabled: boolean; start: string; end: string }, env) => saveForm(env, (s) => ({ ...s, quietHours: v })),
+    save: (v: { enabled: boolean; start: string; end: string }, env) => saveForm(env, { "notifications.quiet-hours": v }),
     malformed: [
       { body: { quietHours: { enabled: true, start: "9", end: "17:00" } }, error: "quietHours needs enabled (true or false), and start and end as HH:MM.", send: async (b, env) => sendRaw(await withSettings(env, b as Partial<PushSettings>), env) },
       { body: { quietHours: { enabled: true, start: "08:00", end: "08:00" } }, error: "Quiet hours can't start and end at the same time.", send: async (b, env) => sendRaw(await withSettings(env, b as Partial<PushSettings>), env) },

@@ -90,10 +90,27 @@ test("R1 reads a box's placeholder as drawn text: a quote of it is said inside t
   const folders = await bindForTest("decisions.exclusions", { stored: ["/srv/x"] });
   const foldersOut = html(() => lists.ListRow({ field: folders, copy: { placeholder: "~/work/client" } }));
   assert.deepEqual(unsaidWords(`Folders, one per line, "~/work/client".`, textsOfMark("decisions.exclusions", foldersOut, [])), []);
-  // Only a box's placeholder: words in another attribute (a title, a label for screen readers) aren't drawn text.
-  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), ["Paste a key"]);
+  // Item 95: a title attribute inside the marked element counts as drawn text too; other attributes (a screen reader
+  // label) still don't.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), []);
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input aria-label="Paste a key"></div>`, [])), ["Paste a key"]);
   // A placeholder outside the row's mark says nothing for it.
   assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"></div><input placeholder="Paste a key">`, [])), ["Paste a key"]);
+});
+
+test("item 95: R1 counts title attributes inside the marked element, its own tag or a descendant, placeholders unescaped", () => {
+  // On the marked element's own tag (Models' At once box, a chip and a ButtonRow's button).
+  const own = `<div data-item="models.request-limits" title="How many &lt;provider&gt; requests may run at once on this device (1–999); empty for no limit"></div>`;
+  assert.deepEqual(unsaidWords(`"How many <provider> requests may run at once on this device (1–999); empty for no limit"`, textsOfMark("models.request-limits", own, [])), []);
+  // A quote's <provider> placeholder matches the provider's name written in the title.
+  const named = `<div data-item="models.request-limits" title="How many z.ai requests may run at once"></div>`;
+  assert.deepEqual(unsaidWords(`"How many <provider> requests may run at once"`, textsOfMark("models.request-limits", named, [])), []);
+  // On a descendant inside the mark (a button's own title, a chip inside a row).
+  const inside = `<div data-item="x"><button type="button" title="Check which Fireworks models this key can use now">Check Now</button></div>`;
+  assert.deepEqual(unsaidWords(`"Check which Fireworks models this key can use now"`, textsOfMark("x", inside, [])), []);
+  // Outside the mark: not the item's words.
+  const outside = `<div data-item="x"></div><span title="Check which Fireworks models this key can use now">Check Now</span>`;
+  assert.deepEqual(unsaidWords(`"Check which Fireworks models this key can use now"`, textsOfMark("x", outside, [])), ["Check which Fireworks models this key can use now"]);
 });
 
 test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
@@ -264,6 +281,13 @@ test("R1 while a form saves: its own controls and the page's save are off; every
   assert.deepEqual(savingControlProblems(`<div>${on}</div>`, [file!], file!), [`the page's Save Changes is on while Align file saves: <button type="button" class="button">`]);
   assert.deepEqual(savingControlProblems(`<div><button type="button" class="button" disabled>Save Changes</button></div>`, [file!], file!), []);
   assert.deepEqual(savingControlProblems(`<div><button type="button" class="button">Open Log</button></div>`, [file!], file!), [], "a view's own button is its screen's to check");
+  // Item 99's growth: controls inside a ButtonRow (.row-button, data-row) belong to no form, even inside an ancestor
+  // marked row (an editor's region): they are left out of the row's saving range, so an action button stays on while
+  // its form saves. A plain control inside the same row is still judged by the row's form.
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const buttonRow = `<div class="field row-button" data-row="general.check-now"><div class="cluster"><button type="button" class="button" data-item="general.check-now">Check Now</button></div><div class="confirm"><button type="button" class="button">Check Now</button><button type="button" class="button button-ghost">Cancel</button></div></div>`;
+  assert.deepEqual(savingControlProblems(inRow(buttonRow), [file!], file!), [], "a ButtonRow's controls (and its confirm's) belong to no form");
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button">Raw</button>`), [file!], file!), ['alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button">'], "a plain control inside the same row is still the form's");
 });
 
 /**
@@ -398,17 +422,29 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
 test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
   const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
   const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
-  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  const drawnEditor = '<div class="editor-host" data-editor="e"><div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div></div>';
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
   // Item 99: an editor declares the facts it draws, checked both ways; an empty editor (or view) declaring one is red.
   const editorFact = (facts?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
-  const drawnFact = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  const drawnFact = '<div class="editor-host" data-editor="e"><div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div></div>';
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(), [drawnFact]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), ["<p>nothing</p>"]), ["editor e: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact, drawnFact]), [], "one state drawing it is enough");
+  // Item 99's growth: R1 checks the editor's actions and facts against the Editor host's marker element (its drawn
+  // region), not the union of its settings' marks: a mark inside the region but outside the settings' marks counts.
+  const region = (inner: string) => `<div class="editor-host" data-editor="e">${inner}</div>`;
+  const actionOutside = region('<div data-item="general.summary-line"></div><button data-item="general.check-now">Check Now</button>');
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [actionOutside]), [], "an action drawn in the editor's region but outside its settings' marks is drawn by the editor");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [actionOutside]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an undeclared action drawn anywhere in the editor's region is red");
+  const factOutside = region('<div data-item="general.summary-line"></div><span data-item="general.version">v0.42</span>');
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [factOutside]), [], "a fact drawn in the editor's region but outside its settings' marks is drawn by the editor");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(), [factOutside]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "an undeclared fact drawn anywhere in the editor's region is red");
+  // A mark outside the editor's marker element is not the editor's drawing.
+  const outsideRegion = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [region("<p>nothing</p>") + outsideRegion]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"]);
   // An empty view declaring a fact (no parts elements to draw it in) is red.
   assert.deepEqual(declaredDrawnProblems("general", [{ view: "v", parts: [], facts: ["general.version"] }] as never, ["<p>nothing</p>"]), ['view v: declares fact general.version, whose mark isn\'t drawn inside it in any state'], "an empty view can't declare a fact it doesn't draw");
   const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
@@ -542,7 +578,9 @@ async function compositeScreen(screenId: "public-links" | "extensions", editor: 
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+  // The gateway fixture holds only the composite, whose visibleWhen names public-links.route (another form): outside.
+  const forms = ((s, mode, options) => r1.formsOver(s, mode, options ?? (() => ({ outside: () => "self" })))) as typeof r1.formsOver;
+  return { r1: { ...r1, formsOver: forms }, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
 }
 
 type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
@@ -921,7 +959,24 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
   const held = named.find((n) => n.name === "visit-held")!;
   assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
   assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
-  // Leaving the screen still clears it (item 92 stays green).
-  endVisit([]);
+  // Leaving the screen still clears it (item 92 stays green): the visit's end is given the page's own actions.
+  endVisit([], [screen.actions!["general.check-now"]!]);
   assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+});
+
+test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const screen = await r1.loadR1Screen("general", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "CLEANUP_WORDS",
+    states: "CLEANUP_STATES",
+  });
+  const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
+  const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ view: "probe", parts: ["frame:general#intro"] }] }] } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const held = named.find((n) => n.name === "cleanup-held")!;
+  assert.ok(held.out.includes(">disposed,prepared<"), `the previous state's cleanup ran after the next state's enter: ${held.out}`);
+  assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
 });

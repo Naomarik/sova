@@ -91,7 +91,6 @@ const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
 const limits = await import("./provider-limits-draft");
 const links = { ...(await import("./public-links")), ...(await import("./public-links-draft")) };
-const push = await import("./push-draft");
 const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
 const { TITLE_RULES } = await import("../../shared/session-title-limits");
@@ -269,28 +268,6 @@ const ROWS: Row[] = [
       { name: "Quick actions", apply: overseer.resetQuickActions, spoil: { "settings.quickActions": (cur: Json) => [{ ...cur[0], label: long(41) }, ...cur.slice(1)] } },
       { name: "Idea explorer", apply: overseer.resetExplorer },
     ],
-  },
-  {
-    label: "Phone Notifications",
-    load: async () => push.setPushSaved((await api.getPushInfo()).settings),
-    draft: () => push.pushDraft(),
-    setDraft: push.setPushDraft,
-    expand: ["kinds", "quietHours"],
-    fields: {
-      enabled: { valid: false },
-      contact: { valid: "mailto:someone@example.com", invalid: ["not a contact"] },
-      "kinds.needs-input": { valid: false },
-      "kinds.open-questions": { valid: false },
-      "kinds.error": { valid: false },
-      "kinds.baton-needs-you": { valid: false },
-      "kinds.worker-error": { valid: true },
-      "kinds.playbook-review": { valid: false },
-      "kinds.whatsapp-down": { valid: false },
-      "kinds.owner-outage": { valid: false },
-      "quietHours.enabled": { valid: true },
-      "quietHours.start": { valid: "21:30", invalid: ["", "25:00", "9", "07:00"] },
-      "quietHours.end": { valid: "06:15", invalid: ["", "7:6x", "21:30"] },
-    },
   },
   {
     label: "Decisions",

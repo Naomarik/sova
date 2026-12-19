@@ -206,9 +206,9 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["mesh.subscriptions","choice","Sync subscriptions to this host","sync subscriptions to this host api keys only subscription claude code chatgpt",["sync subscriptions to this host"],0,0,0],
   ["mesh.front-door","text","Front door","front door address https tailscale one address for every host",["front door"],0,0,0],
   ["public-links.route","composite","Where links open","where links open cloudflare free account you run it tailscale funnel through another computer your own web server off address",["where links open"],0,0,0],
-  ["public-links.gateway","composite","Gateway on this host","gateway on this host public address preview address front caddy your web server local port accept links from all hosts these hosts",["gateway on this host"],0,0,0],
-  ["public-links.account","composite","Cloudflare Account","cloudflare account public address preview address tunnel your own address",["cloudflare account"],0,0,0],
-  ["public-links.ingress-port","number","Ingress port","ingress port through another computer port tailnet",["ingress port"],0,0,0],
+  ["public-links.gateway","composite","Gateway on this host","gateway on this host public address preview address front caddy your web server local port accept links from all hosts these hosts",["gateway on this host"],0,1,0],
+  ["public-links.account","composite","Cloudflare Account","cloudflare account public address preview address tunnel your own address",["cloudflare account"],0,1,0],
+  ["public-links.ingress-port","number","Ingress port","ingress port through another computer port tailnet",["ingress port"],0,1,0],
   ["public-links.log-visitors","switch","Log visitors","log visitors ip address browser language pages",["log visitors"],0,0,0],
   ["public-links.forward-ip","switch","Send the visitor's address to preview apps","send the visitor s address to preview apps x forwarded for preview",["send the visitor s address to preview apps"],0,0,0],
   ["public-links.turn-on","action","Turn On","turn on turn on public links consent cloudflare free",["turn on"],0,0,0],
@@ -253,6 +253,10 @@ export const FIND_ROWS: readonly FindRow[] = [
 export const FIND_CONDITIONS: Readonly<Record<string, { visibleWhen?: Condition; available?: Availability }>> = {
   "general.agent-cpu": {"available":{"when":"agent-cpu","because":"This computer can't limit the agents' CPU."}},
   "decisions.jev-key": {"available":{"when":"jev-key-not-from-env","because":"The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here."}},
+  "public-links.gateway": {"visibleWhen":{"setting":"public-links.route","equals":"self","because":"Choose Your own web server to set the gateway on this host."}},
+  "public-links.account": {"visibleWhen":{"setting":"public-links.route","equals":"account","because":"Choose Cloudflare Account to set its address and token."}},
+  "public-links.ingress-port": {"visibleWhen":{"setting":"public-links.route","equals":"via","variant":true,"because":"Choose Through another computer to set the ingress port."}},
+  "public-links.account-token": {"visibleWhen":{"setting":"public-links.route","equals":"account","because":"Choose Cloudflare Account to use a connector token."}},
   "experimental.briefing-mode": {"visibleWhen":{"setting":"experimental.team-briefing","equals":true,"because":"Turn on Team briefing first."}},
 };
 
@@ -266,7 +270,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],
   "profiles": [["profiles","",0,["profiles.helpers"]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
-  "notifications": [],
+  "notifications": [["this-device","This device",1,["notifications.this-device","notifications.enable-device","notifications.disable-device"]],["other-devices","Devices",1,["notifications.devices","notifications.remove-device","notifications.send-test"]],["delivery","Delivery",1,["notifications.enabled","notifications.contact","notifications.needs-input","notifications.open-questions","notifications.error","notifications.baton","notifications.worker-error","notifications.playbook-review","notifications.whatsapp-down","notifications.owner-outage"]],["quiet-hours","Quiet hours",1,["notifications.quiet-hours"]]],
   "decisions": [],
   "summaries": [],
   "memory": [],

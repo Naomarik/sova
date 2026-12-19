@@ -74,7 +74,7 @@ function RowFrame(props: {
   children: JSX.Element;
 }) {
   return (
-    <fieldset class="field picker row-model" data-item={props.id} aria-busy={props.busy}>
+    <fieldset class="field picker row-model" data-item={props.id} title={props.copy?.title} aria-busy={props.busy}>
       <legend class="field-label">
         {props.label}
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>

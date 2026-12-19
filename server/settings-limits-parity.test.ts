@@ -38,7 +38,7 @@ const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
 const decisionForm = await import("../src/lib/decision-form");
 const decision = await import("../src/lib/decision-draft");
-const push = await import("../src/lib/push-draft");
+const { quietHoursProblem } = await import("../src/lib/notifications-screen");
 const links = await import("../src/lib/public-links-draft");
 const meshDraft = await import("../src/lib/mesh-draft");
 
@@ -299,10 +299,10 @@ const LIMITS: Limit[] = [
     },
   },
   {
-    name: "Phone Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
+    name: "Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],
     refuses: ["24:00", "23:60", "7:00"],
-    client: (v) => push.pushDraftProblem({ ...push.toPushDraft(fresh.push.settings), quietHours: { enabled: true, start: v as string, end: "06:00" } }),
+    client: (v) => quietHoursProblem({ enabled: true, start: v as string, end: "06:00" }),
     server: (v) => putStatus("/api/push/settings", { ...fresh.push.settings, quietHours: { enabled: true, start: v, end: "06:00" } }),
   },
   {

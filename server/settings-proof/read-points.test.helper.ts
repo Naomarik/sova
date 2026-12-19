@@ -13,6 +13,7 @@
 import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
+import { shareAccountTokenInForce } from "../share/tunnel/account-token";
 import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
 import { publicLinksInForce } from "../public-links";
@@ -50,6 +51,8 @@ export const READ_POINTS: ReadPoints = {
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   // Where links open, this host's gateway, the Cloudflare Account and the ingress port: one fresh read of the file.
   "public-links": { by: "server/public-links.ts#publicLinksInForce", read: () => publicLinksInForce() },
+  // The Cloudflare Account's connector token: the saved token, read afresh from its own file (a secret; never sent).
+  "share-account-token": { by: "server/share/tunnel/account-token.ts#shareAccountTokenInForce", read: () => shareAccountTokenInForce() },
   // The two visitor switches, read whole and afresh.
   "visitor-logging": { by: "server/visitor-logging.ts#visitorLoggingInForce", read: () => visitorLoggingInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
@@ -102,6 +105,4 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),
-  // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
-  "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
 };

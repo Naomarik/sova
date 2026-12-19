@@ -32,11 +32,27 @@ const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
 const sameName = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** A find-box item hit focuses the row itself; one that can't take focus as drawn (a reset's cluster, a fact) is made
-    focusable for the moment, so the row is what reads and the next Tab reaches its control. */
+    focusable for the moment, so the row is what reads and the next Tab reaches its control; it stops being a tab stop
+    again once focus leaves. */
 const NATURALLY_FOCUSABLE = "button, [href], input, select, textarea";
 function focusRow(row: HTMLElement): void {
-  if (!row.hasAttribute("tabindex") && !row.matches(NATURALLY_FOCUSABLE)) row.setAttribute("tabindex", "-1");
+  if (!row.hasAttribute("tabindex") && !row.matches(NATURALLY_FOCUSABLE)) {
+    row.setAttribute("tabindex", "-1");
+    row.addEventListener("blur", () => row.removeAttribute("tabindex"), { once: true });
+  }
   row.focus({ preventScroll: true });
+}
+
+/** How long a section ask waits for a requested row to be drawn before giving up and landing on its section (or the
+    screen's top and title when there is no section). */
+const SECTION_GIVE_UP_MS = 1000;
+
+/** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
+    else its first marked row, else the section itself (a hand-drawn screen's block). */
+function firstRowOf(section: HTMLElement): HTMLElement {
+  const body = section.querySelector<HTMLElement>(".sec-body");
+  const first = body?.firstElementChild ?? section.querySelector<HTMLElement>("[data-item]");
+  return first instanceof HTMLElement ? first : section;
 }
 
 /**
@@ -229,7 +245,7 @@ export function SettingsDialog(props: {
             unsaved={unsavedTabs()}
             onPick={(screen, section, item) => {
               setTab(screen);
-              if (section) showSettingsSection(screen, section, item);
+              if (section || item) showSettingsSection(screen, section ?? "", item);
               tabButtons.get(screen)?.focus();
             }}
           />
@@ -389,7 +405,10 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   // element `settings-<screen>-<id>` (the kit's PageView names each section so; a screen drawn by hand gives its
   // section the same id). Once it is in the panel, the panel alone scrolls to it (scrollIntoView would also scroll
   // the modal, hiding its title), its heading takes focus, and the ask is answered. A find-box item hit names a row
-  // inside the section (`item`): that row comes into view and takes focus instead. A screen that reads before it
+  // inside the section (`item`): that row comes into view and takes focus instead. A headingless section has no
+  // title to focus: the section itself is the destination and its first row takes focus, whether a find-box item or
+  // a link asked for it. A hit whose row is never drawn gives up after a short wait and lands on its section (its
+  // heading or first row), or the screen's top and title when there is no section. A screen that reads before it
   // draws puts the section in later, so the panel watches for it. An ask the screen never answers goes when the
   // screen is left, so it never fires on a later visit.
   createEffect(() => {
@@ -397,26 +416,60 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     if (!ask || ask.tab !== id) return;
     const target = `settings-${id}-${ask.id}`;
     let answered = false;
-    const answer = () => {
-      if (answered) return;
-      const section = document.getElementById(target);
-      if (!section || !panel.contains(section)) return;
-      const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
-      if (ask.item && !row) return;
-      const el = row ?? section;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
       answered = true;
       clearSettingsSection(ask);
+    };
+    const scrollTo = (el: HTMLElement, focus: () => void) => {
       requestAnimationFrame(() => {
         panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-        if (row) focusRow(row);
-        else document.getElementById(`${target}-title`)?.focus({ preventScroll: true });
+        focus();
       });
     };
+    const answer = () => {
+      if (answered) return;
+      const section = ask.id ? document.getElementById(target) : null;
+      if (ask.id && (!section || !panel.contains(section))) return;
+      const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
+      if (row) {
+        // An item hit whose row is drawn lands on that row, whatever kind of section it is in.
+        settle();
+        scrollTo(row, () => focusRow(row));
+        return;
+      }
+      if (!ask.item && section) {
+        // A section destination lands on its heading, or on its first row when it has no heading.
+        settle();
+        const heading = document.getElementById(`${target}-title`);
+        if (heading) scrollTo(section, () => heading.focus({ preventScroll: true }));
+        else scrollTo(section, () => focusRow(firstRowOf(section)));
+        return;
+      }
+      // An item hit whose row isn't drawn yet waits (the give-up timer lands it on its section).
+    };
+    const giveUp = () => {
+      if (answered) return;
+      const section = ask.id ? document.getElementById(target) : null;
+      settle();
+      if (section && panel.contains(section)) {
+        const heading = document.getElementById(`${target}-title`);
+        scrollTo(section, () => (heading ? heading.focus({ preventScroll: true }) : focusRow(firstRowOf(section))));
+        return;
+      }
+      requestAnimationFrame(() => {
+        panel.scrollTop = 0;
+        document.getElementById(`settings-page-title-${id}`)?.focus({ preventScroll: true });
+      });
+    };
+    timer = setTimeout(giveUp, SECTION_GIVE_UP_MS);
     answer();
     if (answered) return;
     const mo = new MutationObserver(answer);
     mo.observe(panel, { childList: true, subtree: true });
     onCleanup(() => {
+      clearTimeout(timer);
       mo.disconnect();
       if (!answered) clearSettingsSection(ask);
     });

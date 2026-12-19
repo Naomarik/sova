@@ -312,9 +312,10 @@
   .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
-  /* Every button in a screen meets the 44px touch minimum on a phone, including the 36px small buttons
-     screens and CopyButton draw (.button-sm, .button-ghost): one rule for the whole panel. */
-  .settings-modal .settings-panel :is(button, .button) { min-height: var(--tap-min); }
+  /* Every small button in the dialog is a 44px target on a phone (Decisions' proposal, adopted by the main chat):
+     Add Item, Copy Path and the rest on every screen. Profiles' role toggles are included as a bridge until
+     Profiles' rebuild draws them with kit rows; that rebuild then drops the class from this rule. */
+  .settings-modal :is(.button-sm, .profile-model-toggle) { min-height: var(--control-md); }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }

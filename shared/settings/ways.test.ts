@@ -24,7 +24,7 @@ const text = (path: string) => sources.find((s) => s.path === path)?.text ?? "";
 /** Where the opener is defined (and openProfiles opens Profiles through it): not a way of its own. */
 const OPENER_HOME = "src/lib/settings-nav.ts";
 /** The modules that read any address (the page's hash and its parsers): an address way to one screen is written elsewhere. */
-const READS_ANY = ["src/lib/settings-nav.ts", "src/App.tsx"];
+const READS_ANY = ["src/lib/settings-nav.ts", "src/lib/settings/address.ts", "src/App.tsx"];
 const CALL = /\bopen(?:Settings|Profiles)\(/;
 const ADDRESS = /["'`]#\/settings(?:[/"'`])/;
 const listed = new Set(WAYS.flatMap((w) => w.by));

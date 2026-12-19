@@ -9,6 +9,7 @@ import { sectionIds } from "../settings-kit/section";
 import { PAGES } from "../settings-pages";
 import { resolveSettingsAddress } from "./address";
 import { EVERY_ITEM_SHOWN, pageSections, searchSectionsOfPages, sectionsOfPages } from "./page-sections";
+import { settingsWorld } from "./find-world";
 
 /** The made-up page below as if the kit drew its screen. */
 const KIT = () => true;
@@ -71,6 +72,30 @@ test("no screen's page names one address twice", () => {
     const ids = all(screen).map((s) => s.id);
     assert.equal(new Set(ids).size, ids.length, `${screen}: ${ids.join(", ")}`);
   }
+});
+
+test("item 115: a section's when hides the section and its addresses; a view's when hides that view's ids; the find box follows both", () => {
+  const at = (route: unknown) => settingsWorld({ values: { "public-links.route": route }, holds: {} }).world;
+  const conditioned = {
+    screen: "public-links",
+    sections: [
+      { id: "hosts-sending", title: "Hosts sending links here", when: { setting: "public-links.route", equals: "self" }, items: [{ view: "hosts", parts: [], addresses: ["hosts-view"] }] },
+      {
+        id: "through",
+        title: "Through another computer",
+        items: [{ view: "through", parts: [], actions: ["public-links.resync"], when: { setting: "public-links.route", equals: "via", variant: true } }],
+      },
+    ],
+  } as unknown as Page<"public-links">;
+  assert.deepEqual(pageSections(conditioned, at("quick"), KIT), [
+    { id: "hosts-sending", hidden: true, reason: "Not shown now." },
+    { id: "hosts-view", hidden: true, reason: "Not shown now." },
+    { id: "through", hidden: true, reason: "Not shown now." },
+  ], "a hidden section and its address are hidden; a section whose only view's condition fails is hidden too");
+  assert.deepEqual(pageSections(conditioned, at("self"), KIT), [{ id: "hosts-sending" }, { id: "hosts-view" }, { id: "through", hidden: true, reason: "Not shown now." }]);
+  assert.deepEqual(pageSections(conditioned, at({ via: { nodeId: "n" } }), KIT), [{ id: "hosts-sending", hidden: true, reason: "Not shown now." }, { id: "hosts-view", hidden: true, reason: "Not shown now." }, { id: "through" }]);
+  const rows = searchSectionsOfPages({ ...PAGES, "public-links": conditioned }, at("quick"), KIT)("public-links");
+  assert.deepEqual(rows.map((r) => ({ id: r.id, hidden: r.hidden ?? false })), [{ id: "hosts-sending", hidden: true }, { id: "through", hidden: true }]);
 });
 
 test("Alignment's reset action is placed in its section, so a find hit on it lands there (F1)", () => {

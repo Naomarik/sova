@@ -376,6 +376,40 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
   );
 });
 
+test("item 11: a fact's or button's visibleWhen is transitive: it is hidden while the declaration its condition names is itself hidden", async () => {
+  const { createForm } = await import("./settings-kit/form");
+  const { knowDeclarations } = await import("./settings-kit/declarations");
+  knowDeclarations({ "experimental.team-briefing": SETTINGS["experimental.team-briefing"], "experimental.briefing-mode": SETTINGS["experimental.briefing-mode"] });
+  const form = createForm(
+    {
+      screen: "experimental",
+      label: "Experimental",
+      save: "staged",
+      settings: ["experimental.team-briefing", "experimental.briefing-mode"],
+      read: async () => ({ values: { "experimental.team-briefing": false, "experimental.briefing-mode": "all" } }),
+      write: async () => ({ ok: false, outcome: "failed", message: "x", partial: false }),
+    } as never,
+    okTransport,
+    plainCells,
+  );
+  await form.load();
+  // The condition's value holds ("all"), but experimental.briefing-mode is hidden (team briefing is off): hidden too.
+  const decl = declareAction({
+    id: "general.probe-transitive",
+    label: "Probe",
+    visibleWhen: { setting: "experimental.briefing-mode", equals: "all", because: "Choose All at once first." },
+    effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
+  });
+  knowDeclarations({ "general.probe-transitive": decl });
+  const bound = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
+  const probePage: Page<"general"> = { screen: "general", sections: [{ id: "probe", items: [{ button: "general.probe-transitive" as never }] }] };
+  const draw = (f: typeof form) =>
+    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never }));
+  assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
+  form.field("experimental.team-briefing").pick(true);
+  assert.match(draw(form), /data-item="general\.probe-transitive"/);
+});
+
 test("the render check loads a screen's facts (R1Parts.facts), so a page that draws a fact renders it with its mark", async () => {
   const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const screen = await loadR1Screen("memory", {

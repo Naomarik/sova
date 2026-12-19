@@ -14,6 +14,7 @@ import { For, Match, Show, Switch, type JSX } from "solid-js";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
+import { same } from "../../lib/settings-kit/form";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -21,6 +22,16 @@ import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, row
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** The kit's own sentences on a form's failure banners, the same on every screen (R1 finds each inside its banner). */
+export const FORM_SENTENCES = {
+  /** Under a failed read. */
+  readUnchanged: "Nothing was changed.",
+  /** A failed save's title. */
+  saveFailed: "Couldn't save the change.",
+  /** After a failed save's reason, when nothing of it landed. */
+  saveUnchanged: "Your saved setting is unchanged.",
+} as const;
 
 /** The words a form's failures are said in, on this screen. */
 export interface FormWords {
@@ -48,6 +59,14 @@ export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): 
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
   if (!form) throw new Error(`settings kit: ${id} is drawn but in none of the screen's forms`);
   return form.field(id);
+}
+
+/**
+ * A reset item has nothing to do: every setting it names already holds its default, with nothing half typed in its
+ * box. Its button is then off, as it is while any of them is.
+ */
+export function atDefaults(fields: readonly FieldBinding<unknown>[]): boolean {
+  return fields.every((f) => f.problem() === null && f.value() !== undefined && same(f.value(), f.decl.default));
 }
 
 /** A setting's row, by its declared kind. */
@@ -117,7 +136,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
         <button
           type="button"
           class="button button-ghost"
-          disabled={fields.some((f) => f.disabled() !== null)}
+          disabled={fields.some((f) => f.disabled() !== null) || atDefaults(fields)}
           aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
           onClick={() => fields.forEach((f) => f.toDefault())}
         >
@@ -173,6 +192,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   );
 }
 
+/** Try Again on a read that failed: reads the form again (what its button runs). */
+export const tryAgain = (form: Pick<FormBinding<any>, "load">) => (): void => void form.load();
+
 /**
  * A form's read and save failures, in the screen's words and the server's. A save that landed in part never says
  * the saved setting is unchanged (as Experimental's banner already says it).
@@ -182,13 +204,26 @@ function FormFailures(props: { form: FormBinding<any>; words: FormWords; screen:
     <>
       <Show when={props.form.loadError()}>
         <div data-item={`frame:${props.screen}#load-error`}>
-          <Banner tone="error" title={props.words.readFailed} body="Nothing was changed." />
+          <Banner
+            tone="error"
+            title={props.words.readFailed}
+            body={FORM_SENTENCES.readUnchanged}
+            action={
+              <button type="button" class="button button-sm" onClick={tryAgain(props.form)}>
+                Try Again
+              </button>
+            }
+          />
         </div>
       </Show>
       <Show when={props.form.error()}>
         {(err) => (
           <div data-item={`frame:${props.screen}#save-error`}>
-            <Banner tone="error" title="Couldn't save the change." body={err().partial ? sentence(err().message) : `${sentence(err().message)} Your saved setting is unchanged.`} />
+            <Banner
+              tone="error"
+              title={FORM_SENTENCES.saveFailed}
+              body={err().partial ? sentence(err().message) : `${sentence(err().message)} ${FORM_SENTENCES.saveUnchanged}`}
+            />
           </div>
         )}
       </Show>

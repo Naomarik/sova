@@ -15,10 +15,12 @@ const keysInForce = (what: string): Followers => [
 export const KEYBOARD = screen("keyboard", {
   "keyboard.set": setting<KeyboardSetPick | null>({
     id: "keyboard.set",
-    kind: "composite",
+    kind: "choice",
     label: "Keyboard set",
     words: ["keys", "shortcuts", "set in force"],
-    // None: the first set.
+    // None: the first set. The options are the shared sets' own (item 142): keyed by their id, labelled by their name,
+    // a choice writing the set pick { id, name }.
+    optionsFrom: { setting: "keyboard.sets", key: "id", label: "name" },
     default: null,
     parse: (raw) => (typeof raw === "string" ? (parseKeyboardPick(raw) ?? undefined) : undefined),
     store: "browser-keyboard-set",
@@ -41,6 +43,13 @@ export const KEYBOARD = screen("keyboard", {
     // A key another action has, or one the browser or the system keeps, asks first, in the words its judging builds.
     confirm: "the key's warning, or who has it, its warning and what Swap Keys or Use It Here does",
     confirmBy: { module: "src/lib/keyboard-edits.ts", name: "recordingQuestion" },
+    // The row's own buttons (item 142): No Key while recording; Reset / Back to {default} and Take It From {action}
+    // (Both, All {count}) on a row that needs them.
+    parts: [
+      { key: "no-key", label: "No Key", size: "sm", find: false },
+      { key: "reset", label: "Reset", variants: ["Back to {default}"], icon: "undo", iconSmall: true, size: "sm" },
+      { key: "take", label: "Take It From {action}", variants: ["Take It From Both", "Take It From All {count}"], size: "sm" },
+    ],
     followers: keysInForce("each action's key in every set"),
   }),
   "keyboard.new-set": action({
@@ -71,6 +80,8 @@ export const KEYBOARD = screen("keyboard", {
     words: ["Undo", "defaults"],
     store: "keyboard-sets",
     confirm: "{what goes to Sova's defaults} Your other sets stay. To keep a copy of these keys, use New Set first.",
+    // Undo after a reset on the same set (KEY-041): shown only in that passing state, so it has no find row.
+    parts: [{ key: "undo", label: "Undo", icon: "undo", iconSmall: true, size: "sm", find: false }],
     effects: [{ context: "page", when: "at-once", note: "every key of the set in force back to Sova's defaults, Undo giving them back", by: ["src/components/KeyboardSettings.tsx", "src/lib/keyboard-sets.ts"] }],
   }),
   "keyboard.dismiss-moved": action({

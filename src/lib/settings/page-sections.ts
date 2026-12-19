@@ -7,7 +7,7 @@
  */
 import type { Page, PageItem, Pages } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
-import { sectionIds, sectionState, type SectionState, type SectionWorld } from "../settings-kit/section";
+import { sectionIds, sectionShape, sectionState, type SectionShape, type SectionState, type SectionWorld } from "../settings-kit/section";
 import type { SectionEntry, SectionsOf } from "./address";
 import { searchSectionOf, type FindSectionRow, type SectionsOf as SearchSectionsOf } from "./find-core";
 import { FORM_TO_COME } from "./form-to-come";
@@ -27,7 +27,7 @@ const entryOf = (id: string, state: SectionState): SectionEntry => {
     forms are still to come (FORM_TO_COME), the same count as Kit's rebuilt-screen rule (settings-kit-r1.test.ts). */
 export function drawsNothing<S extends Screen>(items: readonly PageItem<S>[]): boolean {
   return items.every((i) => {
-    if ("group" in i) return i.items.length > 0 && drawsNothing(i.items);
+    if ("group" in i) return typeof i.group === "string" ? i.items.length > 0 && drawsNothing(i.items) : false;
     if ("editor" in i) return i.settings.every((id) => Object.hasOwn(FORM_TO_COME, id));
     return false;
   });
@@ -48,15 +48,26 @@ export function pageSections<S extends Screen>(page: Page<S>, world: SectionWorl
     ...(counts(section.items) ? [entryOf(section.id, sectionState(section, world))] : []),
     ...itemAddresses(section.items)
       .filter((a) => counts(a.items))
-      .map((a) => entryOf(a.id, sectionState({ id: a.id, items: a.items }, world))),
+      .map((a) => entryOf(a.id, sectionState({ id: a.id, ...(section.when ? { when: section.when } : {}), items: a.items }, world))),
   ]);
+}
+
+/** A section's shape only when its own or a view's page condition (item 115) needs it; otherwise none is stored. */
+function guardShape<S extends Screen>(section: Page<S>["sections"][number]): SectionShape | undefined {
+  const shape = sectionShape(section);
+  return shape.when !== undefined || shape.items.some((it) => it.when !== undefined) ? shape : undefined;
 }
 
 /** A page's sections as search reads them (find-core's FindSectionRow): on a screen the kit doesn't draw yet, only its
     placeholders, which place no setting. The generated find table holds exactly these rows. */
 export function findSectionRows<S extends Screen>(page: Page<S>, drawn: (screen: Screen) => boolean = kitDraws): FindSectionRow[] {
   const kit = drawn(page.screen);
-  return page.sections.filter((section) => kit || drawsNothing(section.items)).map((section): FindSectionRow => [section.id, section.title ?? "", kit ? 1 : 0, sectionIds(section.items)]);
+  return page.sections.filter((section) => kit || drawsNothing(section.items)).map((section): FindSectionRow => {
+    const shape = guardShape(section);
+    return shape
+      ? [section.id, section.title ?? "", kit ? 1 : 0, sectionIds(section.items), shape]
+      : [section.id, section.title ?? "", kit ? 1 : 0, sectionIds(section.items)];
+  });
 }
 
 /** The find box's sections over every page: each section's heading, the declarations it shows, and its state now. */

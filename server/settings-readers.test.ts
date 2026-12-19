@@ -38,12 +38,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "merge-queue-scan": "server/settings-proof/read-point-merge-queue-scan.test.ts",
   "merge-queue-models": "server/settings-proof/read-point-merge-queue-models.test.ts",
   "context-approval": "server/settings-proof/read-point-context-approval.test.ts",
-<<<<<<< HEAD
-  "agent-cpu": "server/settings-proof/read-point-agent-cpu.test.ts",
   outreach: "server/settings-proof/read-point-outreach.test.ts",
-  "keyboard-sets": "server/settings-proof/read-point-keyboard-sets.test.ts",
-=======
->>>>>>> parent of c203852a7 (Settings → General: the agents' CPU ceiling (agent-cpu store, <state root>/agent-cpu.json) has one read point in its owner, server/agent-cpu.ts agentCpuInForce (rule R3; refactor exemption claimed — behaviour-neutral, no cache change; needs a Sova restart after landing).)
   "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",

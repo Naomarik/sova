@@ -136,13 +136,21 @@ const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
   "server/profile-editor.ts": { shows: "all", why: "Settings → Profiles' editor reads both halves and the default to write them" },
   "server/profile-editor-routes.ts": { shows: "all", why: "Settings → Profiles' save routes and the mode menu's Make Default write the default file" },
 };
+/** Helper readers of the default profile beside the owner: modules that hand it out through the owner's readers. */
+const HELPER_READERS: { module: string; names: string[] }[] = [
+  { module: "server/coding-default-profile", names: ["codingDefaultProfile"] },
+  { module: "server/project-coding-mode", names: ["hostDefaultMode", "checkedCodingModeChoice", "defaultProfileName"] },
+];
 
 const sources = productSources();
 const declared = settingsList().filter((d) => isSetting(d) && d.store === "default-profile");
 const named = new Set(declared.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
-/** Every read of the read point is the one setting the file keeps. */
-const READERS: Record<string, (use: Use) => readonly Id[]> = Object.fromEntries(READ_POINT.map((n) => [n, () => [ID as Id]]));
+const callers = () => [...new Set([...importersOf(sources, OWNER_MODULE, READ_POINT), ...HELPER_READERS.flatMap((r) => importersOf(sources, r.module, r.names))])].filter((m) => m !== OWNER).sort();
+/** Every read of the read point is the one setting the file keeps; a helper reader answers the same setting. */
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  ...Object.fromEntries(READ_POINT.map((n) => [n, () => [ID as Id]])),
+  ...Object.fromEntries(HELPER_READERS.flatMap((r) => r.names.map((n) => [n, () => [ID as Id]]))),
+};
 
 describe("the default profile has one read point", () => {
   test("only the owner reaches the owner's readers or opens default-profile.json", () => {
@@ -159,6 +167,10 @@ describe("the default profile has one read point", () => {
     assert.deepEqual(found.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows the default profile is one of its places: add it to the follower's by");
     for (const m of ["server/coding-default-profile.ts", "server/default-start.ts", "server/profile-switch.ts", "server/session-profile-routes.ts", "server/profile-editor.ts", "server/profile-editor-routes.ts"])
       assert.ok(found.includes(m), `${m} calls the read point`);
+    for (const r of HELPER_READERS) {
+      assert.ok(sources.some((f) => f.path === `${r.module}.ts`), `${r.module} is still a helper reader`);
+      assert.ok(importersOf(sources, r.module, r.names).some((m) => found.includes(m)), `${r.module}'s helper readers have callers the scan holds`);
+    }
   });
 
   test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
@@ -166,7 +178,7 @@ describe("the default profile has one read point", () => {
       .filter((m) => !SHOW_ONLY[m])
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = src.found.filter((i) => i.from === OWNER_MODULE || HELPER_READERS.some((r) => r.module === i.from)).flatMap((i) => i.names);
         return readsThrough(src.text, READERS, taken)
           .filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
           .map((id) => `${m}: ${id}`);

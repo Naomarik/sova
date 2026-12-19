@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { LAND_HOWS, type LandHow } from "../../shared/merge-queue";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 
 /**
  * How a project's approved branches land (al_3): merge locally (today's path, the default), a pull request on
@@ -58,9 +59,24 @@ export interface EffectiveHow {
   computer?: LandHow;
 }
 
+/** Settings → Merge Queue's read point answer for this computer's landing choice: its value, what is stored and why. */
+export type MergeQueueStrategyInForce = InForceOf<"merge-queue.land-here">;
+
+/**
+ * The one read point of this computer's landing choice (rule R3): merge-queue.land-here from the project's queue
+ * folder (strategy.json), read afresh at every call through readOverride. A valid choice is stored; no file, an
+ * unreadable or refused one, or no choice (null) is the default null. effectiveHow and the settings route answer
+ * through the same read.
+ */
+export function strategyInForce(dir: string): MergeQueueStrategyInForce {
+  const o = readOverride(dir);
+  const value = (o?.how ?? null) as MergeQueueStrategyInForce["merge-queue.land-here"]["value"];
+  return { "merge-queue.land-here": o ? { value, why: "stored", stored: value } : { value: null, why: "default", stored: undefined } };
+}
+
 /** Effective = this computer ?? the project's file ?? local. `projectHow`: the target's `merge.land`. */
 export function effectiveHow(projectHow: unknown, dir: string): EffectiveHow {
-  const computer = readOverride(dir)?.how;
+  const computer = (strategyInForce(dir)["merge-queue.land-here"].value ?? undefined) as LandHow | undefined;
   const project = isLandHow(projectHow) ? projectHow : undefined;
   const effective = computer ?? project ?? "local";
   return { effective, from: computer ? "computer" : project ? "project" : "default", ...(project ? { project } : {}), ...(computer ? { computer } : {}) };

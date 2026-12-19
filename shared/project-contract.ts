@@ -1,7 +1,9 @@
 /**
  * The project contract (§app/project-services): `.sova/project.json`, its strict parse, the
  * template language, and the one result shape every verb answers. Pure: no imports, no fs, so the
- * server, the CLI and a later web page read it alike. Never in shared/protocol.ts.
+ * server, the CLI and a later web page read it alike (the owner's read point mergeDefInForce takes
+ * node's fs and path from process.getBuiltinModule at call time, so the browser bundle stays free of
+ * them). Never in shared/protocol.ts.
  */
 
 // ---- verbs, codes, exit classes (§app.project-services/result) ---------------------------------
@@ -1819,4 +1821,57 @@ export function isVerbResult(v: unknown): v is VerbResult {
   if (v.error !== undefined && !(isObj(v.error) && (ERROR_CODES as readonly unknown[]).includes(v.error.code) && typeof v.error.message === "string")) return false;
   if (v.error !== undefined && v.ok) return false;
   return Array.isArray(v.steps) && Array.isArray(v.services) && Array.isArray(v.data) && Array.isArray(v.links);
+}
+
+// ---- Settings → Merge Queue: the project definition's read point ---------------------------------------------
+
+/** Settings → Merge Queue's read point answer for the project-file values: each value in force, what is stored and why. */
+export interface MergeDefInForce {
+  "merge-queue.land": { value: string; why: "stored" | "default"; stored: string | undefined };
+  "merge-queue.squash": { value: boolean; why: "stored" | "default"; stored: boolean | undefined };
+  "merge-queue.push": { value: boolean | null; why: "stored" | "default"; stored: boolean | null | undefined };
+  "merge-queue.delete-branches": { value: boolean; why: "stored" | "default"; stored: boolean | undefined };
+  "merge-queue.scan": { value: string; why: "stored" | "default"; stored: string | undefined };
+  "merge-queue.checks": { value: unknown[] | "none" | null; why: "stored" | "default"; stored: unknown[] | "none" | null | undefined };
+  "merge-queue.reuse": { value: boolean; why: "stored" | "default"; stored: boolean | undefined };
+  "merge-queue.review": { value: boolean; why: "stored" | "default"; stored: boolean | undefined };
+}
+
+/** The stored/default answer for one value read from a valid definition (undefined: the key is absent). */
+const defAnswer = <T>(value: T | undefined, dflt: T) => (value !== undefined ? { value, why: "stored" as const, stored: value } : { value: dflt, why: "default" as const, stored: undefined });
+
+/**
+ * The one read point of Settings → Merge Queue's project values (rule R3): the project's working
+ * `.sova/project.json` (root's file), parsed whole and strictly with parseDefinition — one value it refuses, or a
+ * missing/unreadable/other-version file, and every value is its default (the queue reads no definition). The eight
+ * settings' answers are the definition's `merge` section as written, read afresh at every call: land (absent: local),
+ * squash, push (absent: null), deleteBranches, scan (absent: names-and-secrets), checks (absent: null), reuse (absent:
+ * true; any value but false is true), and review (a kit folder is named: true, else absent: false). The committed
+ * target's definition the queue and worktrees read through git show, and the Merge Queue screen's own confirm commit
+ * that writes this file, are left as they are. `text` is a caller's own single read of that file: when given, it is
+ * parsed instead of reading the file again (server/project-settings.ts reads the file once for its services and
+ * merge-queue rows, so the two can't disagree).
+ */
+export function mergeDefInForce(root: string, file?: string, text?: string): MergeDefInForce {
+  const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
+  const fs = proc?.getBuiltinModule?.("node:fs") as typeof import("node:fs") | undefined;
+  const path = proc?.getBuiltinModule?.("node:path") as typeof import("node:path") | undefined;
+  const at = file ?? (path ? path.join(root, CONTRACT_FILE) : `${root}/${CONTRACT_FILE}`);
+  let def: ProjectDef | null;
+  try {
+    def = parseDefinition(text !== undefined ? text : (fs as typeof import("node:fs")).readFileSync(at, "utf8"));
+  } catch {
+    def = null;
+  }
+  const m: MergeDecl = def?.merge ?? {};
+  return {
+    "merge-queue.land": defAnswer(m.land, "local"),
+    "merge-queue.squash": defAnswer(m.squash, false),
+    "merge-queue.push": defAnswer(m.push, null),
+    "merge-queue.delete-branches": defAnswer(m.deleteBranches, false),
+    "merge-queue.scan": defAnswer(m.scan, "names-and-secrets"),
+    "merge-queue.checks": defAnswer(m.checks as unknown[] | "none" | undefined, null),
+    "merge-queue.reuse": defAnswer(m.reuse === undefined ? undefined : m.reuse !== false, true),
+    "merge-queue.review": defAnswer(m.review === undefined ? undefined : true, false),
+  };
 }

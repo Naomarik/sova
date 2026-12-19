@@ -14,6 +14,9 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
+/** A screen whose form says what a save that landed in part left saved (item 72, Overseer's OVR-007). */
+export const PARTIAL_WORDS = { ...OWN_WORDS, savePartial: "Your other changes were saved." };
+
 /**
  * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
  * do; the page with two forms also names its one failed-read banner title (`readFailedPage`).
@@ -77,10 +80,10 @@ export const OFFER_STATES = {
 // Item 111: named states for the visit-end race: the second state holds an action error while the first does not.
 import { createAction } from "./actions";
 import { plainCells } from "./cells";
-import { SETTINGS } from "../../../shared/settings/index";
+import { GENERAL } from "../../../shared/settings/general";
 const VISIT_TRANSPORT = async () => new Response("{}");
 export const VISIT_ACTION = createAction(
-  SETTINGS["general.check-now"],
+  GENERAL["general.check-now"],
   async () => ({ status: "failed", message: "r1: the press failed", partial: false }),
   VISIT_TRANSPORT,
   plainCells,
@@ -93,6 +96,57 @@ export const VISIT_STATES = {
     shows: [],
     enter: async () => {
       await VISIT_ACTION.press(async () => true);
+      return {};
+    },
+  },
+};
+
+// Desk 2 (c): a view registers an onCleanup; the next named state's enter() prepares something that must survive the
+// previous render's deferred SSR cleanup (which must run before enter, not after it). No JSX here: this fixture is also
+// loaded directly by the main test pass.
+const cleanupLog: string[] = [];
+const { onCleanup } = await import("solid-js");
+export const CLEANUP_WORDS = { readFailed: "Couldn't read the test settings." };
+export const CLEANUP_STATES = {
+  "cleanup-first": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.length = 0;
+      return {
+        views: {
+          probe: () => {
+            onCleanup(() => void cleanupLog.push("disposed"));
+            return "first";
+          },
+        },
+      };
+    },
+  },
+  "cleanup-held": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.push("prepared");
+      return { views: { probe: () => cleanupLog.join(",") } };
+    },
+  },
+};
+
+// Item 115: a page-level condition over a probe fact, with named states driving the fact's answer.
+export const PROBE_WORDS = { readFailed: "Couldn't read the test settings." };
+let probeAnswer: unknown = "ready";
+export const PROBE = (id: string) => (id === "voice.status" ? probeAnswer : undefined);
+export const PROBE_STATES = {
+  "probe-ready": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "ready";
+      return {};
+    },
+  },
+  "probe-not-installed": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "not-installed";
       return {};
     },
   },

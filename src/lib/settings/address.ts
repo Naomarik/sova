@@ -9,10 +9,10 @@
  *
  * Sections belong to a screen's page list, not to this module: the list is injected as a lookup, and
  * section ids are append-only, so an old link keeps naming the same section. A link to a section that
- * does not exist on its screen, is hidden right now, or is unavailable here still opens the owning
- * screen, with the reason it stopped there. Only a lowercase hyphenated slug is a section id; any
- * other `/section…` tail opens the screen with a fixed reason that never repeats the link's text, so
- * a crafted link can't put its own words in Sova's notice. An unknown screen opens nothing.
+ * is hidden right now or is unavailable here still opens the owning screen, with the reason it
+ * stopped there. A well-formed id that is not on its screen, or any other `/section…` tail that is
+ * not a section id, opens the screen with a fixed reason that never repeats the link's text, so a
+ * crafted link can't put its own words in Sova's notice. An unknown screen opens nothing.
  *
  * Pure, DOM- and Solid-free: the app, the server and the tests load it.
  */
@@ -74,6 +74,8 @@ const SECTION_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const PROJECT_ID = /^prj_[A-Za-z0-9_-]+$/;
 /** The words a screen shows for a `/section…` tail that is not a section id: fixed, never the link's text. */
 const INVALID_SECTION_REASON = "That section link isn't valid. This screen is open instead.";
+/** The words a screen shows for a section id its page list does not have: fixed, never the link's text. */
+const UNKNOWN_SECTION_REASON = "That section isn't on this screen. This screen is open instead.";
 
 /**
  * Parse a Settings address. Returns null for anything that is not one: another hash, an unknown
@@ -115,10 +117,11 @@ export function formatSettingsAddress(screen: Screen, section?: string | null): 
 /**
  * Resolve a Settings address against the screens' sections. A section link opens its section when the
  * screen's page list has it and it is shown; when the section does not exist on that screen, is
- * hidden, or is unavailable, the owning screen opens instead and `reason` says why. A `/section…`
- * tail that is not a section id opens the screen with a fixed reason that never repeats the link's
- * text. An unknown screen resolves to null. Screen-qualified project and account links resolve to
- * their screen, with the project or provider kept; the sections lookup is not asked about them.
+ * hidden, or is unavailable, the owning screen opens instead and `reason` says why. A section id
+ * that is not on the screen and a `/section…` tail that is not a section id open the screen with a
+ * fixed reason that never repeats the link's text. An unknown screen resolves to null. Screen-qualified
+ * project and account links resolve to their screen, with the project or provider kept; the sections
+ * lookup is not asked about them.
  */
 export function resolveSettingsAddress(hash: string, sections: SectionsOf, opts: AddressOptions): ResolvedSettingsAddress | null {
   const parsed = parseSettingsAddress(hash, opts);
@@ -127,7 +130,7 @@ export function resolveSettingsAddress(hash: string, sections: SectionsOf, opts:
   if (parsed.section === null) return parsed;
   const entry = sections(parsed.screen).find((s) => s.id === parsed.section);
   const stop = (reason: string): ResolvedSettingsAddress => ({ screen: parsed.screen, section: null, reason });
-  if (!entry) return stop(`There's no section named "${parsed.section}" on this screen.`);
+  if (!entry) return stop(UNKNOWN_SECTION_REASON);
   if (entry.hidden) return stop(entry.reason ?? "That section is hidden right now.");
   if (entry.unavailable) return stop(entry.reason ?? "That section isn't available here.");
   return parsed;

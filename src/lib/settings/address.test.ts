@@ -15,8 +15,9 @@ const ACCOUNTS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek",
 const opts = { accounts: ACCOUNTS };
 const parse = (hash: string) => parseSettingsAddress(hash, opts);
 const resolve = (hash: string, sections: SectionsOf) => resolveSettingsAddress(hash, sections, opts);
-/** The fixed words a bad /section… tail opens its screen with; the link's own text never appears in them. */
+/** The fixed words a bad /section… tail, or a well-formed id not on the screen, opens its screen with: no link text in them. */
 const BAD_SECTION_REASON = "That section link isn't valid. This screen is open instead.";
+const UNKNOWN_SECTION_REASON = "That section isn't on this screen. This screen is open instead.";
 const fixture = (by: Partial<Record<Screen, readonly SectionEntry[]>>): SectionsOf => (screen) => by[screen] ?? [];
 const refused = (): SectionsOf => () => {
   throw new Error("the sections lookup was asked about a link that names no section");
@@ -112,8 +113,9 @@ test("the retired Subagents id opens Profiles, with or without a section", () =>
   assert.deepEqual(resolve("#/settings/subagents/section/nope", sections), {
     screen: "profiles",
     section: null,
-    reason: 'There\'s no section named "nope" on this screen.',
+    reason: UNKNOWN_SECTION_REASON,
   });
+  assert.ok(!JSON.stringify(resolve("#/settings/subagents/section/nope", sections)).includes("nope"));
   assert.equal(formatSettingsAddress("profiles", "spec"), "#/settings/profiles/section/spec", "format never writes the retired id");
 });
 
@@ -130,8 +132,9 @@ test("the reserved word section never collides with the accounts provider or mer
   // The reserved word after the tab is always the section form: what follows is a section id, never a project or provider.
   assert.deepEqual(parse("#/settings/accounts/section/claude"), { screen: "accounts", section: "claude" });
   const out = resolve("#/settings/accounts/section/claude", fixture({ accounts: [] }));
-  assert.deepEqual(out, { screen: "accounts", section: null, reason: 'There\'s no section named "claude" on this screen.' });
+  assert.deepEqual(out, { screen: "accounts", section: null, reason: UNKNOWN_SECTION_REASON });
   assert.equal(out?.account, undefined);
+  assert.ok(!JSON.stringify(out).includes("claude"), "an unknown section id is never echoed, even a well-formed slug");
   // A project id's underscore is not a section-id slug, so that tail opens the screen with the fixed reason and reads no project.
   const mq = resolve("#/settings/merge-queue/section/prj_ab12cd34", fixture({ "merge-queue": [] }));
   assert.deepEqual(mq, { screen: "merge-queue", section: null, reason: BAD_SECTION_REASON });
@@ -185,16 +188,16 @@ test("a hidden or unavailable section opens its screen with its reason", () => {
 
 test("an unknown section of a known screen opens that screen with a reason, never another screen's section", () => {
   const sections = fixture({ general: [{ id: "server" }], profiles: [{ id: "spec" }] });
-  assert.deepEqual(resolve("#/settings/general/section/spec", sections), {
-    screen: "general",
-    section: null,
-    reason: 'There\'s no section named "spec" on this screen.',
-  });
-  assert.deepEqual(resolve("#/settings/general/section/nope", sections), {
-    screen: "general",
-    section: null,
-    reason: 'There\'s no section named "nope" on this screen.',
-  });
+  const spec = resolve("#/settings/general/section/spec", sections);
+  assert.deepEqual(spec, { screen: "general", section: null, reason: UNKNOWN_SECTION_REASON });
+  assert.ok(!JSON.stringify(spec).includes("spec"), "the unknown section id is never echoed");
+  const nope = resolve("#/settings/general/section/nope", sections);
+  assert.deepEqual(nope, { screen: "general", section: null, reason: UNKNOWN_SECTION_REASON });
+  assert.ok(!JSON.stringify(nope).includes("nope"), "the unknown section id is never echoed");
+  // Even a well-formed slug that reads like a sentence is not repeated: one fixed reason for every unknown id.
+  const slug = resolve("#/settings/general/section/please-reset-my-account", sections);
+  assert.deepEqual(slug, { screen: "general", section: null, reason: UNKNOWN_SECTION_REASON });
+  assert.ok(!JSON.stringify(slug).includes("please-reset-my-account") && !JSON.stringify(slug).includes("reset"));
   // The lookup is asked only for the screen the link names.
   const seen: Screen[] = [];
   resolveSettingsAddress(

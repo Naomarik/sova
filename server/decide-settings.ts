@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseChoice } from "../pi-config/extensions/mode/delegate.ts";
@@ -6,12 +6,20 @@ import { latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 import type { DecisionSettings, WorkerChoice } from "../shared/protocol";
 import { EXCLUSIONS_RULE, MAX_EXCLUSIONS, cleanExclusion, storedExclusions } from "../shared/decision-limits";
 import { problemOf } from "../shared/form-rules";
+import { DECISIONS } from "../shared/settings/decisions";
+import { inForce, valueAt } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 import { stateRoot } from "./state-root";
 import { sessionsChanged } from "./list-generation";
 import { attentionChanged } from "./attention-memo";
 
 // Settings → Decisions: `<stateRoot>/decisions.json`. Nothing outside Sova reads it. Tolerant read
 // (a broken file reads as the defaults: everything off), strict PUT, atomic write.
+//
+// This module is the store's one read point: decisionsInForce answers each setting's value in force, what is stored
+// and why, read afresh from the file at every call (no cache). readDecisionSettings is the same read in the file's
+// own shape, as the row's GET and every check (decide-runtime.ts, the attention signals, the labeller, reconcile, the
+// session list, the Overseer, Time Spent and usage) use it; nothing else opens the file.
 
 export const decisionsFile = () => join(stateRoot(), "decisions.json");
 
@@ -75,47 +83,81 @@ export function parseDecisionSettings(value: unknown): DecisionSettings | { erro
   };
 }
 
-/** Tolerant: each field that doesn't parse takes its default; a missing/corrupt file is the defaults. */
-export function normalizeDecisionSettings(value: unknown): DecisionSettings {
-  const d = decisionDefaults();
-  if (!isRecord(value) || value.version !== 1) return d;
-  const fb = value.fallback === null || value.fallback === undefined ? null : parseChoice(value.fallback);
+/** Each Decisions setting kept in the file: its value in force, what is stored and why (the kit's read point shape). */
+export type DecisionsInForce = InForceOf<
+  "decisions.jev" | "decisions.fallback" | "decisions.attention" | "decisions.reconcile" | "decisions.message-labels" | "decisions.never-send-tui" | "decisions.exclusions"
+>;
+
+/** The fallback model as only this owner reads it: null stored is "none", a choice the delegate's parse refuses holds nothing. */
+const fallbackOf = (raw: unknown): WorkerChoice | null | undefined => {
+  if (raw === null) return null;
+  const parsed = parseChoice(raw);
+  return "error" in parsed ? undefined : parsed;
+};
+
+/** The settings in force over one document (pure): the shared in-force rule over each declaration. */
+function decisionsIn(doc: unknown): DecisionsInForce {
   return {
-    version: 1,
-    jev: { enabled: isRecord(value.jev) && typeof value.jev.enabled === "boolean" ? value.jev.enabled : d.jev.enabled },
-    fallback: fb && !("error" in fb) ? fb : null,
-    features: {
-      attention: isRecord(value.features) && value.features.attention === true,
-      tags: isRecord(value.features) && value.features.tags === true,
-      ...(isRecord(value.features) && typeof value.features.reconcile === "boolean" ? { reconcile: value.features.reconcile } : {}),
-      ...(isRecord(value.features) && typeof value.features.messageLabels === "boolean" ? { messageLabels: value.features.messageLabels } : {}),
-    },
-    exclusions: storedExclusions(value.exclusions),
-    neverSendTui: value.neverSendTui === true,
+    "decisions.jev": inForce(DECISIONS["decisions.jev"], { doc }),
+    "decisions.fallback": inForce(DECISIONS["decisions.fallback"], { doc, parse: fallbackOf }),
+    "decisions.attention": inForce(DECISIONS["decisions.attention"], { doc }),
+    "decisions.reconcile": inForce(DECISIONS["decisions.reconcile"], { doc }),
+    "decisions.message-labels": inForce(DECISIONS["decisions.message-labels"], { doc }),
+    "decisions.never-send-tui": inForce(DECISIONS["decisions.never-send-tui"], { doc }),
+    "decisions.exclusions": inForce(DECISIONS["decisions.exclusions"], { doc }),
   };
 }
 
-let cache: { file: string; stamp: string; value: DecisionSettings } | undefined;
+/** The file's document as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
+function decisionsDoc(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
-/** The stored settings, re-parsed only when the file's stat changes. */
+/**
+ * The one read point of Settings → Decisions' file: for each of its settings the value in force, by the shared
+ * in-force rule (shared/settings/in-force.ts) over the declaration (a document of another version holds nothing).
+ * Read afresh at every call: no cache.
+ */
+export function decisionsInForce(file = decisionsFile()): DecisionsInForce {
+  return decisionsIn(decisionsDoc(file));
+}
+
+/**
+ * The values in force in the file's own shape, over one document: what the row's GET answers and every check reads.
+ * Reconcile and message labels appear only when stored (an absent one is its default to every reader), and the
+ * retired tags switch is kept as stored, so a save of what the row read writes it back unchanged.
+ */
+function shapeOf(r: DecisionsInForce, doc: unknown): DecisionSettings {
+  const reconcile = r["decisions.reconcile"];
+  const labels = r["decisions.message-labels"];
+  return {
+    version: 1,
+    jev: { enabled: r["decisions.jev"].value },
+    fallback: r["decisions.fallback"].value,
+    features: {
+      attention: r["decisions.attention"].value,
+      tags: valueAt(doc, "version") === 1 && valueAt(doc, "features.tags") === true,
+      ...(reconcile.why === "stored" ? { reconcile: reconcile.value } : {}),
+      ...(labels.why === "stored" ? { messageLabels: labels.value } : {}),
+    },
+    exclusions: [...r["decisions.exclusions"].value],
+    neverSendTui: r["decisions.never-send-tui"].value,
+  };
+}
+
+/** Tolerant, over a document: each field that doesn't hold a value takes its default; no document is the defaults. */
+export function normalizeDecisionSettings(value: unknown): DecisionSettings {
+  return shapeOf(decisionsIn(value), value);
+}
+
+/** The settings in force, in the file's shape (decisionsInForce over one read of the file). Read afresh at every call. */
 export function readDecisionSettings(file = decisionsFile()): DecisionSettings {
-  let stamp: string;
-  try {
-    const st = statSync(file);
-    stamp = `${st.mtimeMs}:${st.size}:${st.ino}`;
-  } catch {
-    cache = undefined;
-    return decisionDefaults();
-  }
-  if (cache?.file === file && cache.stamp === stamp) return cache.value;
-  let value: DecisionSettings;
-  try {
-    value = normalizeDecisionSettings(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    value = decisionDefaults();
-  }
-  cache = { file, stamp, value };
-  return value;
+  const doc = decisionsDoc(file);
+  return shapeOf(decisionsIn(doc), doc);
 }
 
 const settingsListeners = new Set<() => void>();
@@ -131,9 +173,8 @@ export function writeDecisionSettings(settings: DecisionSettings, file = decisio
   writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`);
   renameSync(tmp, file);
   sessionsChanged();
-  cache = undefined;
   // The attention switch gates what the attention digest lists (its stalled teams; the list's signals): every writer
-  // drops its ~3 s memo here, after the cache, so the next read follows what was written.
+  // drops its ~3 s memo here, so the next read follows what was written.
   attentionChanged();
   for (const fn of settingsListeners) {
     try {

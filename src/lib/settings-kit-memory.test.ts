@@ -287,6 +287,39 @@ test("the help is drawn in place: the ? button, 'How memory works', the credit l
   for (const word of ["?", "How memory works", "Read the design ↗", "What the settings change"]) assert.ok(help.includes(word), `help mark holds ${word}`);
 });
 
+test("Kit 92: a save error clears when the tab reopens and reads again, and the unsaved edit stays", async () => {
+  const { s, form } = await loaded();
+  form.field("memory.summarizer").pick(SONNET);
+  s.fail = { status: 400, error: "Memory summarizer primary: refused" };
+  await form.save();
+  assert.ok(form.error(), "the failed save is the form's error");
+  assert.equal(form.field("memory.summarizer").value(), SONNET, "the edit stays after the refusal");
+  s.fail = null;
+  await form.load();
+  assert.equal(form.error(), null, "a successful load clears the save error");
+  assert.equal(form.field("memory.summarizer").value(), SONNET, "the unsaved edit is still in the draft");
+  assert.equal(form.dirty(), true, "the form stays dirty with the edit");
+});
+
+test("V3 (MEM-009): a saved fallback set to none saves, reads back as none, and draws the switch off with today's off line", async () => {
+  const saved: MemorySettings = { version: 1, summarizer: { primary: { ...HAIKU }, fallback: { ...SONNET } }, sizes: { uniichat: 128, zoomable: 32 } };
+  const { s, form } = await loaded({ settings: saved });
+  assert.deepEqual(form.field("memory.fallback").value(), SONNET, "a saved fallback is on");
+  const on = render(form);
+  assert.match(on, /data-item="memory\.fallback#none">/, "the Fallback switch is drawn");
+  assert.match(on, /data-item="memory\.fallback#model"/, "on: the fallback picker shows");
+  form.field("memory.fallback").pick(null);
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(s.puts.length, 1);
+  assert.equal((s.puts[0] as MemorySettings).summarizer.fallback, null, "turning the fallback off saves none");
+  assert.equal(s.settings.summarizer.fallback, null, "the owner holds none");
+  await form.load();
+  assert.equal(form.field("memory.fallback").value(), null, "a reopen reads none back");
+  const off = render(form);
+  assert.doesNotMatch(off, /data-item="memory\.fallback#model"/, "off: no fallback picker");
+  assert.ok(off.includes("No fallback: when the primary can't run, summaries wait until it can."), "off: today's off line");
+});
+
 test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat size outside the list (96 and 90) with today's label and full sentence", async () => {
   const hintOf = (out: string, id: string): string => {
     const m = new RegExp(`<span class="field-hint row-hint" id="setting-${id}-hint"[^>]*>([\\s\\S]*?)</span>\\s*(?:<span class="field-hint row-why"|<\\/fieldset>)`).exec(out);

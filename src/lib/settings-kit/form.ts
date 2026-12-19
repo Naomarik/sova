@@ -7,15 +7,16 @@
  * Its `save` is the page's save function, one per save kind:
  * - staged, "with the footer": read afresh, rebase the edits on that read (a setting the person left alone follows
  *   the server), write unless nothing would change, and take what the server answers;
- * - immediate, "at once": each valid change saves through the same write; a change made while a save is in flight
- *   is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
+ * - immediate, "at once": each valid change saves through the same write, except what is typed into a text box,
+ *   which waits for its commit (its row's Enter, or the screen's own button: `save()`), never a save per key; a
+ *   change made while a save is in flight is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
  *   says how its own save went (`atOnce`): a picked one is off while it is written; a refused or failed one goes
  *   back to the saved value, with the server's reason.
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
-import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
+import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
 
@@ -54,7 +55,7 @@ export function same(a: unknown, b: unknown): boolean {
 }
 
 /** A stored value as its box shows it: a number in the units it is typed in, blank for none. */
-export function textOf(decl: Setting<unknown>, value: unknown): string {
+export function textOf(decl: { readonly kind: string; readonly scale?: number }, value: unknown): string {
   if (value === null || value === undefined) return "";
   if (decl.kind === "number" && typeof value === "number") return String(value / (decl.scale ?? 1));
   return typeof value === "string" ? value : String(value);
@@ -77,6 +78,31 @@ export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; val
     return r.ok && r.value === "" && decl.default === null ? { ok: true, value: null } : r;
   }
   throw new Error(`settings kit: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
+}
+
+/** What was typed into a part of a composite, checked by the part's rule: the part's value, or the rule's sentence. */
+export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: true; value: unknown } | { ok: false; message: string } {
+  if (spec.kind === "number") {
+    if (spec.rule) return check(spec.rule, raw);
+    const text = raw.trim();
+    return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${spec.label} must be a whole number.` };
+  }
+  if (spec.kind === "text") return spec.rule ? check(spec.rule, raw) : { ok: true, value: raw };
+  throw new Error(`settings kit: the part ${spec.label} is a ${spec.kind}: it is picked, not typed`);
+}
+
+/** Whether `key` is what was typed for the setting `id`: its own box, or one of its parts (`<id>#<part>`). */
+const typedFor = (key: string, id: string): boolean => key === id || key.startsWith(`${id}#`);
+/** Whether two typed records agree on everything typed for `id`. */
+function sameTyped(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>, id: string): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => typedFor(k, id)));
+  return [...keys].every((k) => a[k] === b[k]);
+}
+
+/** Whether a field's read point pins it: declared `pinnedWhenOverridden` and overridden now. Its words, or null. */
+export function pinnedBy(decl: Setting<unknown>, inForce: { why: string; from?: string } | undefined): string | null {
+  if (!decl.pinnedWhenOverridden || inForce?.why !== "overridden") return null;
+  return inForce.from ?? decl.resolves!.overridden!;
 }
 
 /**
@@ -139,8 +165,20 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const p = parseTyped(decls.get(id)!, raw);
     return p.ok ? p.value : undefined;
   };
+  /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
+  const partSpecs = new Map<string, Map<string, PartSpec<unknown, unknown>>>();
+  const partProblem = (id: string, p: PartSpec<unknown, unknown>): string | null => {
+    const raw = typed.get()[`${id}#${p.key}`];
+    if (raw === undefined) return null;
+    const r = parsePart(p, raw);
+    return r.ok ? null : r.message;
+  };
   const problemOf = (id: string): string | null => {
     const decl = decls.get(id)!;
+    for (const p of partSpecs.get(id)?.values() ?? []) {
+      const problem = partProblem(id, p);
+      if (problem) return problem;
+    }
     const raw = typed.get()[id];
     if (raw === undefined) return decl.kind === "list" ? listProblem(decl, draft.get()?.[id]) : null;
     const p = parseTyped(decl, raw);
@@ -180,9 +218,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const next: AnyValues = {};
     const nextTyped: Record<string, string> = {};
     for (const id of ids) {
-      const untouched = d === null || base === null || (same(d[id], base[id]) && t[id] === typedBase[id]);
+      const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
       next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
-      if (!untouched && t[id] !== undefined) nextTyped[id] = t[id]!;
+      if (!untouched) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
     }
     read.set(fresh);
     draft.set(next);
@@ -313,7 +351,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       .then((out) => {
         if (gen !== generation) return out;
         // A field changed again since this write began answers for its newer change, not for this one.
-        const untouched = (id: string) => u(() => same(draft.get()?.[id], started.draft?.[id]) && typed.get()[id] === started.typed[id]);
+        const untouched = (id: string) => u(() => same(draft.get()?.[id], started.draft?.[id]) && sameTyped(typed.get(), started.typed, id));
         if (out.status === "saved") {
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
         } else if (out.status === "refused" || out.status === "failed") {
@@ -325,7 +363,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             const back = carried.filter(untouched);
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
             const t = { ...typed.get() };
-            for (const id of back) delete t[id];
+            for (const k of Object.keys(t)) if (back.some((id) => typedFor(k, id))) delete t[k];
             typed.set(t);
           });
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
@@ -345,18 +383,23 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     spec.save === "own-confirm"
       ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
       : saveNow;
-  /** After a change: an immediate form saves it, when what was typed passes. */
-  const changed = (id: string) => {
+  /**
+   * After a change: an immediate form saves it, when what was typed passes. Text typed into a box waits for its
+   * commit (`typedText`), never saved per key.
+   */
+  const changed = (id: string, typedText = false) => {
     error.set(null);
     landed.set(null);
     if (u(atOnce.get)[id]) {
       const { [id]: _, ...rest } = u(atOnce.get);
       atOnce.set(rest);
     }
+    if (typedText) return;
     if (spec.save === "immediate" && u(formProblem) === null) void saveAtOnce();
   };
 
   const fields = new Map<string, FieldBinding<unknown>>();
+  const partBindings = new Map<string, PartBinding<unknown>>();
   // The one place a form and its fields are made: the brand is set here, by the casts, and nowhere else.
   const form = {
     spec,
@@ -386,6 +429,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (spec.save !== "immediate" && saving.get()) return "Saving…";
             // An immediate field that is picked waits for its own write; a box keeps taking keys (saved right after).
             if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
+            const pinned = pinnedBy(decl, read.get()?.inForce?.[id as Ids]);
+            if (pinned) return pinned;
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {
@@ -397,7 +442,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               const p = parseTyped(decl, raw);
               if (p.ok) draft.set({ ...draft.get()!, [id]: p.value });
             });
-            changed(id);
+            changed(id, decl.kind === "text");
           },
           pick(value: unknown) {
             if (u(lockNow)) return;
@@ -418,6 +463,72 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         fields.set(id, f);
       }
       return f as never;
+    },
+    part<I extends Ids, P>(id: I, pspec: PartSpec<ValueOf<I>, P>): PartBinding<P> {
+      const field = form.field(id) as FieldBinding<unknown>;
+      const p = pspec as unknown as PartSpec<unknown, unknown>;
+      const key = `${id}#${p.key}`;
+      const known = partSpecs.get(id)?.get(p.key);
+      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice, with two specs: bind each part once`);
+      let b = partBindings.get(key);
+      if (b) return b as PartBinding<P>;
+      if (!partSpecs.has(id)) partSpecs.set(id, new Map());
+      partSpecs.get(id)!.set(p.key, p);
+      const readPart = (whole: unknown): unknown => (p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined);
+      const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
+      const wholeNow = (): unknown => draft.get()?.[id] ?? readValues()?.[id];
+      const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
+      const inForce = () => p.inForce?.(field.inForce() as never) as ReturnType<PartBinding<unknown>["inForce"]>;
+      const decl = { id: key, label: p.label, kind: p.kind, of: field.decl, ...(p.rule ? { rule: p.rule } : {}), ...(p.choices ? { choices: p.choices } : {}), ...(p.secret ? { secret: true } : {}) };
+      const valueOf = (): unknown => {
+        const raw = typed.get()[key];
+        if (raw === undefined) return readPart(wholeNow());
+        const r = parsePart(p, raw);
+        return r.ok ? r.value : undefined;
+      };
+      b = {
+        decl,
+        form,
+        text: () => typed.get()[key] ?? (() => { const v = readPart(wholeNow()); return v === null || v === undefined ? "" : String(v); })(),
+        value: valueOf,
+        saved: () => readPart(readValues()?.[id]),
+        inForce,
+        problem: () => partProblem(id, p),
+        dirty: () => (partProblem(id, p) !== null ? true : read.get() !== null && !same(valueOf(), readPart(readValues()?.[id]))),
+        shown: () => field.shown(),
+        disabled: () => {
+          const whole = field.disabled();
+          if (whole) return whole;
+          const f = inForce();
+          return f?.why === "overridden" ? (f.from ?? `${p.label} is set elsewhere.`) : null;
+        },
+        atOnce: () => field.atOnce(),
+        input(raw: string) {
+          if (u(lockNow)) return;
+          u(() => {
+            if (draft.get() === null) return;
+            parsePart(p, raw); // a picked kind throws here: it has no box
+            typed.set({ ...typed.get(), [key]: raw });
+            const r = parsePart(p, raw);
+            if (r.ok) set(r.value);
+          });
+          changed(id, p.kind === "text");
+        },
+        pick(value: unknown) {
+          if (u(lockNow)) return;
+          u(() => {
+            if (draft.get() === null) return;
+            if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
+            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            const { [key]: _, ...rest } = typed.get();
+            typed.set(rest);
+            set(value);
+          });
+          changed(id);
+        },
+      } as Unbranded<PartBinding<unknown>> as PartBinding<unknown>;
+      partBindings.set(key, b);
+      return b as PartBinding<P>;
     },
     load,
     loaded: () => read.get() !== null,

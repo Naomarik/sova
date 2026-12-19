@@ -24,6 +24,8 @@ const CUSTOM = setting<string>({ id: "organizations.r2-custom", kind: "text", la
 const CHOICE = setting<"a" | "b">({ id: "organizations.r2-choice", kind: "choice", label: "R2 choice", choices: ["a", "b"], default: "a", store: "baton", key: "r2Choice", save: "staged", followers });
 const SWITCH = setting<boolean>({ id: "organizations.r2-switch", kind: "switch", label: "R2 switch", default: false, store: "baton", key: "r2Switch", save: "staged", followers });
 const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH] as const;
+/** A secret with no rule (Public links' connector token): never read back, so it has no edges. */
+const SECRET = setting<string>({ id: "organizations.r2-secret", kind: "text", label: "R2 secret", secret: true, default: "", store: "baton", key: "r2Secret", save: "staged", followers });
 
 interface Breaks {
   /** The field model drops invalid half-typed raw text to "". */
@@ -177,6 +179,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
       label: spec.label,
       saves: spec.save,
       field: (id) => fieldOf(id as string) as never,
+      part: () => {
+        throw new Error("stub: no parts");
+      },
       async load() {
         const read = await spec.read(transport);
         saved = { ...(read.values as Record<string, unknown>) };
@@ -484,6 +489,31 @@ describe("R2 generator: each planned break turns its named test red", () => {
 // The pilot screen's suite over the stub world: the real Alignment declarations, drawn page and checks, no app.
 const ALIGNMENT = ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"].map((id) => declOf(id) as Setting<any>);
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
+
+describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {
+  test("a ruleless secret beside a setting is left unseeded, never thrown on: the setting's checks still pass", async () => {
+    const world = stubWorld([TEXT, SECRET]);
+    const spec = stubSpec([TEXT, SECRET], "organizations", "R2 with a secret");
+    for (const c of R2_CHECKS) if (c.applies(TEXT)) await c.run(TEXT, spec, world);
+    assert.equal(await world.readOwner(SECRET.id as SettingOnlyId), "", "the secret was written");
+  });
+});
+
+// A form whose setting the page draws inside the screen's own editor, not as a row: the suite takes it.
+await r2Suite(
+  "alignment",
+  [stubSpec(ALIGNMENT, "alignment", "Alignment")],
+  {
+    world: stubWorld(ALIGNMENT),
+    page: {
+      screen: "alignment",
+      sections: [
+        { id: "plan", items: [{ row: "alignment.eagerness" }, { row: "alignment.style" }, { row: "alignment.visuals" }] },
+        { id: "review", items: [{ editor: "review", settings: ["alignment.review"] }] },
+      ],
+    } as never,
+  },
+);
 
 // Own-confirm (G4): a real own-confirm declaration (Merge Queue's One commit per branch) over a fake route that
 // commits at once, or takes the save as waiting for a branch's check (the file unchanged until the world finishes

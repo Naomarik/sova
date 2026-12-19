@@ -283,7 +283,8 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     if (nid === decl.id || conditions.has(nid)) continue;
     const nf = form.field(nid) as FieldBinding<any>;
     const n = nf.decl as Setting<any>;
-    if (n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
+    // A secret is never read back, so it has no edges to seed (a key with no rule has none at all).
+    if (n.secret || n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
     if (!nf.shown() || nf.disabled() !== null) continue;
     const keep = keeps.get(nid) ?? [];
     const edge = r2Edges(n).find(
@@ -698,6 +699,8 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
   const world = opts.world ?? (await defaultWorld(specs, opts.formOptions));
   const rows = drawnRows(page);
   const editors = editorSettings(page);
+  /** Drawn by a row, or inside a screen's own editor over its field binding: either way its form saves it. */
+  const drawn = (id: string): boolean => rows.has(id as SettingOnlyId) || editors.has(id as SettingOnlyId);
   const declared = settingsList().filter((d): d is Setting<any> => isSetting(d) && screenOf(d.id) === screen);
   const formOf = (id: string): FormSpec<any> | undefined => specs.find((s) => (s.settings as readonly string[]).includes(id));
 
@@ -707,25 +710,26 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
       const d = declOf(id);
       assert.ok(d && isSetting(d), `r2: ${spec.label}: form setting ${id} is no declared setting`);
       assert.equal(d.save, spec.save, `r2: ${id}: the form saves ${spec.save}, the declaration says ${d.save}`);
-      assert.ok(rows.has(id as SettingOnlyId), `r2: ${id}: its form "${spec.label}" exists but ${screen}'s page doesn't draw it as a row`);
+      // Drawn by a row, or inside a screen's own editor (over its field binding, as a kit row draws it).
+      assert.ok(rows.has(id as SettingOnlyId) || editors.has(id as SettingOnlyId), `r2: ${id}: its form "${spec.label}" exists but ${screen}'s page doesn't draw it as a row or in an editor`);
     }
   }
 
   describe(`${screen}: R2 per-setting tests (generated from declarations)`, () => {
     test(`${screen}: every declared setting is drawn, and every drawn row has a generated suite or a named exemption`, () => {
-      const undrawn = declared.filter((d) => !rows.has(d.id as SettingOnlyId) && !editors.has(d.id as SettingOnlyId) && r2Exception(d) === null).map((d) => d.id);
+      const undrawn = declared.filter((d) => !drawn(d.id) && r2Exception(d) === null).map((d) => d.id);
       assert.deepEqual(undrawn, [], `${screen}: settings declared with no row on its page and no exemption`);
-      const noForm = declared.filter((d) => rows.has(d.id as SettingOnlyId) && r2Exception(d) === null && !formOf(d.id)).map((d) => d.id);
+      const noForm = declared.filter((d) => drawn(d.id) && r2Exception(d) === null && !formOf(d.id)).map((d) => d.id);
       assert.deepEqual(noForm, [], `${screen}: drawn settings with no form (their save function is missing)`);
       const unknown = [...rows].filter((id) => !declOf(id)).map(String);
       assert.deepEqual(unknown, [], `${screen}: drawn rows that are no declared setting`);
-      const generated = declared.filter((d) => rows.has(d.id as SettingOnlyId) && r2Exception(d) === null);
+      const generated = declared.filter((d) => drawn(d.id) && r2Exception(d) === null);
       const exempt = declared.filter((d) => r2Exception(d) !== null);
       assert.equal(generated.length + exempt.length, declared.length, `${screen}: generated and exempt settings don't add up to the declarations`);
     });
 
     for (const decl of declared) {
-      if (!rows.has(decl.id as SettingOnlyId)) continue;
+      if (!drawn(decl.id)) continue;
       if (r2Exception(decl)) continue;
       const spec = formOf(decl.id);
       if (!spec) continue; // the coverage test names it

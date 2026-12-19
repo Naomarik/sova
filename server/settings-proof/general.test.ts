@@ -1,13 +1,18 @@
 // Run: pnpm test -- server/settings-proof/general.test.ts
 // Settings → General, proven (al_1 a3; the rule is settings-proof/engine.test.helper.ts, the places
-// settings-proof/bindings/general.test.helper.ts): its browser settings at the page's own uses of them, and at what a
-// page loading next starts with; its server settings at real chats held in this process, each turn's model request
-// recorded as it goes out (and failing offline: the unit tier opens no socket).
-// Time (R6): 8.1 s fresh at load 21, 6.4 s at load 30-35, 14-35 s at load 60-66 (load-dependent). The cause is the
-// engine's per-place starts over the screen's places (fifteen tests, each starting a session or chat in this process),
-// the same cause as Alignment's 8.3 s proof and Hand-off defaults' 8.1 s; ceiling 5 s.
+// settings-proof/bindings/general.test.helper.ts): its browser settings at the page's own uses of them and at a page
+// loading next; Agents' CPU at systemd's slices and the queue's steps; worker priority; the Updates switches at the
+// daily check; and every button (Move Chats, Restart Sova, Upgrade Now, Check Now), each through its own confirmation.
+// This file proves part 0 of the screen (screen-proof.test.helper.ts PARTS): every setting not split out (including
+// Update from, the automatic check and upgrade, and the stand-in repository they share), and the split ones' places
+// that belong to no other file; the chat-drawing places are in general-summary.test.ts, general-chat-homes.test.ts,
+// general-context-approval.test.ts and general-context-projects.test.ts.
+// Time (R6): measured 3.2 s fresh and alone at load 34 (3.3-6.7 s at load 38-60); the fixed cost is the proof app's
+// start (~2.2 s at that load) and the rest is the unsplit settings' places and the four button proofs, Upgrade's own
+// git stand-in repository most of it (~0.3 s). Under the 5 s ceiling; over the 2 s unit target.
 import "../testing/scratch-agent-dir";
 
+// A new chat's or a coding session's first turn sends a model request: none leaves this process (it fails offline).
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 
-await (await import("./screen-proof.test.helper")).proveScreen("general");
+await (await import("./screen-proof.test.helper")).proveScreen("general", 0);

@@ -23,6 +23,15 @@ import { UPDATES_ACTIONS, UPDATES_BINDINGS } from "./updates.test.helper";
 import { MOVE_CHATS } from "./chats-folder.test.helper";
 
 const done = () => new Response("{}");
+/**
+ * Lets a chat the proof made go, once nothing more observes it: a chat left held and pristine is rebuilt by another
+ * setting's save (server/projects/skills-chats.ts refreshFolderChats), which only made those saves slower here. The
+ * session file it wrote stays on disk, which is the place's own observation.
+ */
+async function release(path: string): Promise<void> {
+  const { closeChat } = await import("../../chat-handle");
+  await closeChat(path, "the settings proof let it go").catch(() => {});
+}
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
 /**
  * An already-open page at a moment that follows at once: the page's own reactive read (this process's module, the one
@@ -185,7 +194,14 @@ async function aWorkerOf(env: ProofEnv, parent: string): Promise<string> {
 }
 const workerExpect = (v: boolean) => (v ? "its own home, its record beside it" : "pi's folder");
 /** A thing made before the save: where it is written stays where it was. */
-const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({ take: make, observe: async (path: unknown) => layoutOf(path as string) });
+const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({
+  take: make,
+  observe: async (path: unknown) => {
+    const said = await layoutOf(path as string);
+    await release(path as string);
+    return said;
+  },
+});
 
 // ---- New context files and skills start on ---------------------------------------------------------------------
 
@@ -218,8 +234,51 @@ function onTheProofModel(env: ProofEnv): void {
   writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: provider, defaultModel: model, defaultThinkingLevel: "off", retry: { enabled: false } }));
   writeFileSync(join(env.agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: ["claude-code"], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] }));
 }
+let proofTurns = 0;
+/**
+ * One message into the chat at `path`, as the page's send reaches it (chat.handle prompt, the same call profiles'
+ * proof helper makes), and its turn's model request body: the request goes to the proof's offline model address and
+ * fails there at once. The observation is that request's own text, so only the request is waited for (a promise the
+ * fetch stub answers), never the mirror polled. Each turn's chat is new (or, for a handle, re-held after dispose), so
+ * nothing waits for a previous turn's end.
+ */
+async function aTurnRequest(path: string): Promise<string> {
+  const { acquireChat } = await import("../../chat-manager");
+  const chat = await acquireChat(path);
+  const was = globalThis.fetch;
+  const text = `Go on. (proof turn ${++proofTurns})`;
+  let body: string | undefined;
+  let heard!: (b: string) => void;
+  let heardTimer: ((err: Error) => void) | undefined;
+  const timer = setTimeout(() => heardTimer?.(new Error(`the turn's model request never came: ${text}`)), 10_000);
+  timer.unref?.();
+  const heardBody = new Promise<string>((resolve, reject) => {
+    heard = (b) => {
+      clearTimeout(timer);
+      resolve(b);
+    };
+    heardTimer = reject;
+  });
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("http://127.0.0.1:9/") && body === undefined) {
+      const sent = typeof init?.body === "string" ? init.body : await new Request(input as Request, init).text();
+      if (sent.includes(text)) {
+        body = sent;
+        heard(sent);
+      }
+    }
+    return was(input, init);
+  }) as typeof fetch;
+  try {
+    chat.handle({ send: () => {} } as never, { type: "prompt", text } as never);
+    return await heardBody;
+  } finally {
+    globalThis.fetch = was;
+  }
+}
 /** A turn of the chat at `path`: whether the folder's context file is in the model request it sends. */
-const aTurnOf = async (env: ProofEnv, path: string) => markerIn(await (await import("./profiles.test.helper")).aTurn(env, path));
+const aTurnOf = async (_env: ProofEnv, path: string) => markerIn(await aTurnRequest(path));
 /**
  * A chat whose first message went before the save: its next turn, on a build made after it. (One opened but not sent yet is still a new chat: its
  * build reads the switch again at its first send, and the save tells such chats, server/projects/skills-chats.ts.)
@@ -234,7 +293,10 @@ const startedBefore = (make: (env: ProofEnv) => Promise<string>) => ({
   observe: async (path: unknown, env: ProofEnv) => {
     const p = path as string;
     await (await import("../../chat-manager")).disposeHeldChat(p, "the settings proof let it go");
-    return aTurnOf(env, await (await import("./profiles.test.helper")).hold(p));
+    const held = await (await import("./profiles.test.helper")).hold(p);
+    const said = await aTurnOf(env, held);
+    await release(held);
+    return said;
   },
 });
 
@@ -464,19 +526,34 @@ const GENERAL_SETTINGS = {
       "new-chats": [
         {
           seam: "server/app.ts POST /api/sessions → server/chat-homes/place.ts createNewChatFile: where the new chat's conversation is written",
-          observe: async (env) => layoutOf(await aNewChat(env)),
+          observe: async (env) => {
+            const p = await aNewChat(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aNewChat),
         },
         {
           seam: "server/build-loadout.ts makeSessionFile (New Coding Session, POST /api/projects/<id>/overseer/coding): where the coding session's conversation is written",
-          observe: async (env) => layoutOf(await aCodingSession(env)),
+          observe: async (env) => {
+            const p = await aCodingSession(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aCodingSession),
         },
         {
           seam: "server/session-fork-routes.ts POST /api/sessions/fork → newChatPlacer: where the fork's conversation is written",
-          observe: async (env) => layoutOf(await aFork(env)),
+          observe: async (env) => {
+            const p = await aFork(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aFork),
         },
@@ -491,18 +568,33 @@ const GENERAL_SETTINGS = {
     },
   },
   "general.context-approval": {
-    prepare: async (env) => onTheProofModel(env),
+    // The save tells open chats in a coalescing window a burst shares (GATHER.ms, 120 ms; product source: "tests set
+    // 0"): the proof's saves each wait it otherwise, and it proves the switch at a chat's first message, not the window.
+    prepare: async (env) => {
+      onTheProofModel(env);
+      (await import("../../projects/skills-chats")).GATHER.ms = 0;
+    },
     save: (v: boolean, env) => env.request("/api/settings/context-approval", json("PUT", { allowWithoutAsking: v })),
     places: {
       "new-chats": {
         seam: "server/chat-manager.ts a new chat's build (folderRuleFor) → server/approvals.ts approvalLookupForCwd: whether an undecided context file reaches its first turn",
-        observe: async (env) => aTurnOf(env, await aChatBesideAFile(env)),
+        observe: async (env) => {
+          const p = await aChatBesideAFile(env);
+          const said = await aTurnOf(env, p);
+          await release(p);
+          return said;
+        },
         expect: loaded,
         opened: startedBefore(aChatBesideAFile),
       },
       "project-sessions": {
         seam: "server/projects/folder-rule.ts folderRuleForCwd (New Coding Session in a project) → whether the project's undecided context file reaches its first turn",
-        observe: async (env) => aTurnOf(env, await aCodingSessionBesideAFile(env)),
+        observe: async (env) => {
+          const p = await aCodingSessionBesideAFile(env);
+          const said = await aTurnOf(env, p);
+          await release(p);
+          return said;
+        },
         expect: loaded,
         opened: startedBefore(aCodingSessionBesideAFile),
       },

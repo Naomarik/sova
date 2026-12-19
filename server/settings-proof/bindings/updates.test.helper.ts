@@ -55,6 +55,26 @@ const installed = (w: World): InstallInfo => ({
   noAppEntry: false,
 });
 
+/**
+ * Saves seen so far for the memo below (Memory's technique): one observation per place and save cycle. A good save
+ * (saveForm) starts a new cycle; a refused malformed body (sendRaw) does not, so the check that says "still the last
+ * good value" after a refusal shares the last good save's observation instead of running the check again. The store
+ * and the manager are not changed by a refusal, so the shared answer is the one a fresh read would give.
+ */
+let generation = 0;
+const observed = new Map<string, Promise<unknown>>();
+function once<T>(kind: string, run: () => Promise<T>): Promise<T> {
+  const k = `${kind}|${generation}`;
+  const had = observed.get(k);
+  if (had) return had as Promise<T>;
+  const p = run().catch((err) => {
+    observed.delete(k);
+    throw err;
+  });
+  observed.set(k, p);
+  return p;
+}
+
 /** The server's updates as the proof runs them: its clock, its pending timers (the daily check), and what it launched. */
 const T0 = Date.parse("2026-10-14T12:00:00Z");
 let clock = T0;
@@ -69,6 +89,7 @@ const restarts: string[] = [];
 /** The server's UpdatesManager, made fresh as a server's start makes it (routes.ts updates()), on the stand-ins. */
 async function serverUpdates(): Promise<void> {
   const { stateRoot } = await import("../../state-root");
+  generation++;
   current?.stop();
   timers.clear();
   launched.length = 0;
@@ -147,6 +168,7 @@ async function aDayLater(): Promise<{ ran: boolean; started: UpgradePlan[] }> {
  * (src/lib/settings-forms/general.ts updatesBodyOf: holding a release saves Upgrade automatically off).
  */
 async function saveForm(env: ProofEnv, change: (s: UpdatesSettings) => UpdatesSettings): Promise<Response> {
+  generation++;
   const { updatesBodyOf } = await import("../../../src/lib/settings-forms/general");
   const now = (await manager()).settings();
   const next = change(now);
@@ -196,7 +218,7 @@ export const UPDATES_BINDINGS = {
     places: {
       updates: {
         seam: "server/updates/manager.ts check (Check Now, POST /api/updates/check: server/updates/check.ts checkForUpdate, or releases.ts checkHeldRelease) and apply (Upgrade Now, POST /api/updates/apply): what the check finds on offer, and the ref and commit the upgrade it starts installs",
-        observe: checkThenUpgrade,
+        observe: (env) => once("updates-offer", () => checkThenUpgrade(env)),
         expect: offerOf,
         opened: { none: "each check reads updates.json as it starts, on the server's one manager, made before every save; a check is the user's act or the daily one, nothing keeps the source between them" },
       },
@@ -209,7 +231,7 @@ export const UPDATES_BINDINGS = {
     places: {
       updates: {
         seam: "server/updates/manager.ts schedule (the daily check's timer, set again by each save): whether a check runs a day later with no browser open",
-        observe: async () => ((await aDayLater()).ran ? "the daily check ran" : "no daily check"),
+        observe: async () => ((await once("daily-check", () => aDayLater())).ran ? "the daily check ran" : "no daily check"),
         expect: (v: boolean) => (v ? "the daily check ran" : "no daily check"),
         opened: { none: "the daily check is the one timer the server's manager keeps, made before every save and set again by each; this place fires it" },
       },
@@ -223,7 +245,7 @@ export const UPDATES_BINDINGS = {
       updates: {
         seam: "server/updates/manager.ts runCheck (the daily check, with stable's v0.6.0 on offer to the copy at v0.2.0): whether it starts the upgrade itself",
         observe: async () => {
-          const day = await aDayLater();
+          const day = await once("daily-upgrade", () => aDayLater());
           if (!day.ran) return "no daily check";
           const p = day.started[0];
           return p ? `the daily check started the upgrade to ${p.to.label}${p.auto ? ", automatic" : ""}` : "the daily check left the update on offer";

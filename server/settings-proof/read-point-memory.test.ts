@@ -12,7 +12,7 @@
 // through it (the part of each reader's answer it takes, read-point-picks.test.helper.ts) is one it is a place of, or
 // one it only shows. This replaces the store's rows in
 // server/settings-readers.test.ts (READ_POINTS there).
-// Time (R6): 1.8 s fresh alone at host load ~14 (desk 6) and 5.5 s at load 80; the fixed cost is the shared scratch
+// Time (R6): 1.5 s fresh alone at host load ~12 (1.8 s at load ~14 and 5.5 s at load 80); the fixed cost is the shared scratch
 // agent dir plus the declarations/owner import graph, the generated save/save/handEdit pairs the rest.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";

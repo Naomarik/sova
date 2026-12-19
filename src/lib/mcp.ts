@@ -13,7 +13,6 @@ export const MCP_TITLE = "MCP Servers";
 export const MCP_INTRO = "Servers on this computer. Each project's own servers are on its project page.";
 export const MCP_NONE = "No servers yet. Add one to give your chats more tools.";
 export const MCP_LOAD_FAILED = "Couldn't read the MCP servers.";
-export const mcpLoadFailedBody = (reason: string) => `Nothing was changed. ${reason}`;
 
 export const SECRET_HINT = "Saved on this computer only. Never shown again and never copied to your other computers.";
 export const SECRET_SAVED = "Saved on this computer.";

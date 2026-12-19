@@ -1,10 +1,13 @@
 // Run: pnpm test:int -- server/forms-mcp-browser.integration.test.ts
-// Settings → MCP Servers in a real Chrome (Desk 3 re-check P6, P5): a card is NOT rebuilt on a switch's save, a
-// Check Again or the 30 s list read — the card's element, its switch and its Check Again are the same nodes after
-// each — and a secret box being typed in keeps its element, its focus, its keys and its text across the 30 s read.
-// The closed card's Check Again runs the check route, never the Remove action (both marks live on the page).
-// Focus on the acted-on control itself is blurred while Kit's SwitchRow/ButtonRow disables it for its own write
-// (Kit's, as today's Toggle did); what this file holds is that no rebuild throws the card away.
+// Settings → MCP Servers in a real Chrome:
+// - P6/Kit 119: a card is NOT rebuilt on a switch's save, a Check Again or the 30 s list read — the card's element,
+//   its switch and its Check Again are the same nodes after each — AND the acted-on control keeps focus while its own
+//   write runs (Kit 119: aria-disabled, not native disabled): Space on a switch leaves focus on it, Enter on Check
+//   Again leaves focus on it. A secret box being typed in keeps its element, its focus, its keys and its text across
+//   the 30 s read. The closed card's Check Again runs the check route, never the Remove action.
+// - P7 (Kit item 124, named known red): typing in a secret box then flipping another server's switch must leave the
+//   typed text VISIBLE in the input, and Save Secret must send that same text. Today Kit's settle drops the typed
+//   entry of a part whose draft equals the base, so the input empties while Save Secret still sends the hidden text.
 // In the "forms" group.
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -63,37 +66,45 @@ const focusedKey = () =>
     return Object.keys(seen).find((k) => document.activeElement === seen[k]) ?? null;
   });
 
-test("a switch save, Check Again and the 30 s read keep each card's element; the secret box keeps its focus, keys and text across the read", { skip, timeout: 180_000 }, async () => {
+/** Settings → MCP Servers freshly loaded, the two cards drawn. */
+async function openPage(): Promise<void> {
   await page.goto("about:blank");
   await page.goto(`${s.base}/#/settings/mcp-servers`);
   await page.locator(".settings-modal").waitFor({ timeout: 30_000 });
   await until("the two server cards", async () => (await card("notes").count()) === 1 && (await card("plain").count()) === 1, 20_000);
   await remember(card("notes"), "notesCard");
   await remember(card("plain"), "plainCard");
+}
+
+test("a switch save, Check Again and the 30 s read keep each card's element; the acted-on controls keep focus; the secret box keeps its focus, keys and text across the read", { skip, timeout: 180_000 }, async () => {
+  await openPage();
 
   // 1) Focus on "plain"'s New Chats switch and press Space: the switch saves, and the card, the switch input and the
-  //    other card are the same elements afterwards (no rebuild).
+  //    other card are the same elements afterwards (no rebuild). Kit 119: focus STAYS on the switch (no native
+  //    disabled while its own write runs).
   const plainSwitch = card("plain").locator('input[type="checkbox"]').first();
   await plainSwitch.focus();
   await remember(plainSwitch, "switch");
   const patched = page.waitForResponse((r) => r.url().includes("/api/mcp/rows/") && r.request().method() === "PATCH", { timeout: 15_000 });
   await page.keyboard.press("Space");
   await patched;
-  await until("the switch saved", async () => (await plainSwitch.isChecked()) === false && (await plainSwitch.isEnabled()), 10_000);
+  await until("the switch saved", async () => (await plainSwitch.isChecked()) === false && (await plainSwitch.getAttribute("aria-disabled")) === null, 10_000);
   assert.equal(await sameNode("switch"), true, "the switch input is the same element after its save (the card was not rebuilt)");
+  assert.equal(await focusedKey(), "switch", "focus stays on the switch after Space: its own write ran aria-disabled, not native disabled (Kit 119)");
   assert.equal(await sameNode("notesCard"), true, "the other card is the same element after the save");
   assert.equal(await sameNode("plainCard"), true, "the acted-on card is the same element after the save");
 
-  // 2) Focus on "notes"' Check Again and press Enter: it checks, the button and both cards are the same elements, and
-  //    the closed card's Check Again ran the check route (no Remove confirm opened beside it).
+  // 2) Focus on "notes"' Check Again and press Enter: it checks, the button and both cards are the same elements,
+  //    focus stays on the button (Kit 119), and the closed card's Check Again ran the check route (no Remove confirm).
   const check = card("notes").locator('button[data-item="mcp-servers.check"]');
   await check.focus();
   await remember(check, "check");
   const checked = page.waitForResponse((r) => r.url().endsWith("/check") && r.request().method() === "POST", { timeout: 15_000 });
   await page.keyboard.press("Enter");
   await checked;
-  await until("Check Again finished", async () => (await card("notes").locator('[data-item="mcp-servers.remove-server#confirm"]').count()) === 0 && (await check.isEnabled()), 10_000);
+  await until("Check Again finished", async () => (await card("notes").locator('[data-item="mcp-servers.remove-server#confirm"]').count()) === 0 && (await check.getAttribute("aria-disabled")) === null, 10_000);
   assert.equal(await sameNode("check"), true, "the Check Again button is the same element after it ran (the card was not rebuilt)");
+  assert.equal(await focusedKey(), "check", "focus stays on Check Again after Enter: its write ran aria-disabled, not native disabled (Kit 119)");
   assert.equal(await sameNode("notesCard"), true, "the card is the same element after Check Again");
 
   // 3) Open "notes", Replace its secret and type "abc"; when the 30 s list read lands the box is the same element,
@@ -114,4 +125,34 @@ test("a switch save, Check Again and the 30 s read keep each card's element; the
   await page.keyboard.type("def");
   assert.equal(await box.inputValue(), "abcdef", "the keys typed after the 30 s read reach the same box (the earlier text stayed)");
   assert.equal(await sameNode("notesCard"), true, "the card is the same element after the 30 s read");
+});
+
+// Named known red waiting on Kit item 124: a save clears the typed text of fields it didn't carry (Kit's settle drops
+// the secret part's typed entry, so the rendered input empties while the screen's write-only fallback still holds the
+// text Save Secret sends). Not worked around in the screen; this test goes green when Kit 124 reaches the kit tip.
+test("Kit 124 (known red): typed secret text stays visible in its box after another server's switch save, and Save Secret sends that same text", { skip, timeout: 120_000 }, async () => {
+  await openPage();
+  await card("notes").locator('button[data-local="Details"]').click();
+  await card("notes").locator('button[data-item="mcp-servers.secrets#replace"]').click();
+  const box = card("notes").locator('input[type="password"]');
+  await box.waitFor({ timeout: 10_000 });
+  await box.focus();
+  await page.keyboard.type("half-typed");
+  assert.equal(await box.inputValue(), "half-typed");
+
+  // Flip "plain"'s New Chats switch: a PATCH on another server, no secret route.
+  const plainSwitch = card("plain").locator('input[type="checkbox"]').first();
+  await plainSwitch.focus();
+  const patched = page.waitForResponse((r) => r.url().includes("/api/mcp/rows/") && r.request().method() === "PATCH", { timeout: 15_000 });
+  await page.keyboard.press("Space");
+  await patched;
+  await until("the switch saved", async () => (await plainSwitch.getAttribute("aria-disabled")) === null, 10_000);
+  // (a) The box still SHOWS the typed text (the rendered input, not only the binding's fallback).
+  assert.equal(await box.inputValue(), "half-typed", "a switch save on another server cleared the visible secret box (Kit 124)");
+  // (b) Save Secret then sends that same text.
+  const save = card("notes").locator('button[data-item="mcp-servers.secrets#save"]');
+  const put = page.waitForResponse((r) => r.url().includes("/secrets/") && r.request().method() === "PUT", { timeout: 15_000 });
+  await save.click();
+  const req = await put;
+  assert.deepEqual(req.request().postDataJSON(), { value: "half-typed" }, "Save Secret sends the typed text");
 });

@@ -4,6 +4,7 @@
 // declared actions and three facts; its named states live in src/lib/accounts-r1.test.helper.tsx.
 // Time (R6): 1.3-1.5 s warm for the 42 named states; 2.5-2.8 s on a fresh tree, where the first run compiles the
 // screen's TSX for Solid's SSR build (cached under .cache/settings-kit-ssr by content hash).
+// Cold 2.4–2.6 s: 28 modules (10 Kit, 18 Accounts), 265.4 KB compiled; R6 2 s target exceeded, cause named, under the 5 s ceiling.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("accounts", {

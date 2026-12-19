@@ -4,7 +4,7 @@ import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, W
 import { PROFILES } from "../../../shared/settings/profiles";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
-import { canonical, draftOf, isNewKey, nameIssue, type ProfilesDraft } from "../profiles-settings";
+import { canonical, editableDraftOf, isNewKey, nameIssue, notesFor, typedDraft, type DraftRow, type Helpers, type ProfilesDraft } from "../profiles-settings";
 import { mergedDraft } from "../profiles-parts";
 import { profilesListingNow, setProfilesListing } from "../profiles-state";
 
@@ -31,7 +31,8 @@ const listingPath = (): string => {
 };
 
 export const defaultKeyOf = (l: ProfilesListing): string => l.defaultProfile?.key ?? OFF_KEY;
-export const savedDraftOf = (l: ProfilesListing): ProfilesDraft => draftOf(l.joined ?? [], defaultKeyOf(l));
+/** The editor's saved draft: yours and the built-in profiles (a built-in's first change is an edit of its draft row). */
+export const savedDraftOf = (l: ProfilesListing): ProfilesDraft => editableDraftOf(l.joined ?? [], defaultKeyOf(l));
 
 /** The three settings' values from one draft: the session halves, the helper library, and the default key. */
 export function valuesOfDraft(d: ProfilesDraft): Values<Ids> {
@@ -51,30 +52,6 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
 /** A reason as the server says it: no trailing full stop, so the kit's sentence adds one. */
 const reasonOf = (message: string): string => message.replace(/\.$/, "");
 
-/** The library writer's notes that are about what this save touched. */
-function notesFor(notes: readonly string[], touched: ReadonlySet<string>): string[] {
-  const names = [...touched].filter(Boolean);
-  return notes.filter((n) => names.some((name) => n.includes(`${name}: `)));
-}
-
-/** `d` with each written new profile under its saved key, and its library half under the saved one's id. */
-function remapped(d: ProfilesDraft, keys: ReadonlyMap<string, string>, saved: ProfilesDraft): ProfilesDraft {
-  const next: ProfilesDraft = JSON.parse(JSON.stringify(d)) as ProfilesDraft;
-  for (const row of next.rows) {
-    const to = keys.get(row.key);
-    if (!to) continue;
-    const lib = saved.rows.find((r) => r.key === to)?.lib ?? null;
-    if (row.lib && lib && row.lib !== lib) {
-      next.library[lib] = next.library[row.lib]!;
-      delete next.library[row.lib];
-    }
-    if (next.default === row.key) next.default = to;
-    row.key = to;
-    row.lib = lib ?? row.lib;
-  }
-  return next;
-}
-
 /**
  * One staged form over the three stores (PRF-002): your profiles' session halves (session-profiles.json), the
  * helper library (subagent-profiles.json) and this computer's default (default-profile.json, with its older mirror
@@ -83,12 +60,15 @@ function remapped(d: ProfilesDraft, keys: ReadonlyMap<string, string>, saved: Pr
  * so and re-reads what landed.
  */
 async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
-  const d = mergedDraft(next["profiles.yours"], next["profiles.helpers"], next["profiles.default"] as string | null);
-  const base = mergedDraft(fresh.values["profiles.yours"], fresh.values["profiles.helpers"], fresh.values["profiles.default"] as string | null);
+  const d = typedDraft(mergedDraft(next["profiles.yours"], next["profiles.helpers"], next["profiles.default"] as string | null));
+  const base = typedDraft(mergedDraft(fresh.values["profiles.yours"], fresh.values["profiles.helpers"], fresh.values["profiles.default"] as string | null));
   // The listing the fresh read (the kit's own, just before this write) wrote is the base for deletes and edited built-ins.
   const freshListing = listingSnapshot();
   const joined = freshListing?.joined ?? [];
   const edited = new Set(joined.filter((j) => j.group === "yours" && j.replaces).map((j) => j.key));
+  // The built-in profiles the fresh read listed: a change to one of them is saved as a new profile of yours (its own key
+  // and helper half), which takes the built-in's place once it has the built-in's name.
+  const builtins = new Set(joined.filter((j) => j.group === "builtin").map((j) => j.key));
   const cwd = query.cwd ?? undefined;
 
   let last: ProfilesListing | null = null;
@@ -96,14 +76,14 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   const notes: string[] = [];
   const touched = new Set<string>();
   const keys = new Map<string, string>();
-  type StepAnswer = { ok: true; body: ProfileWriteAnswer } | { ok: false; outcome: "refused" | "failed"; message: string; status?: number };
-  const step = async (fn: () => Promise<RouteAnswer<ProfileWriteAnswer>>): Promise<StepAnswer | { partial: true; failure: Extract<RouteAnswer<unknown>, { ok: false }> }> => {
+  type StepAnswer = { ok: true; body: ProfileWriteAnswer } | { ok: false; outcome: "refused" | "failed"; message: string; partial: boolean; status?: number };
+  const step = async (fn: () => Promise<RouteAnswer<ProfileWriteAnswer>>): Promise<StepAnswer> => {
     const a = await fn();
     if (!a.ok) {
-      if (!wrote || !last) return a;
       // Part of it landed: keep what did, so the kit's re-read takes it, and say the form is partial.
-      setProfilesListing(last);
-      return { partial: true, failure: a };
+      const partial = wrote && !!last;
+      if (partial) setProfilesListing(last);
+      return { ok: false, outcome: a.outcome, message: reasonOf(a.message), partial, ...(a.status ? { status: a.status } : {}) };
     }
     last = a.body;
     wrote = true;
@@ -112,45 +92,59 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   };
 
   // Deletes first, so a new profile may take a removed one's name; the old default's last, after the default moved off it.
-  const gone = base.rows.filter((r) => !d.rows.some((x) => x.key === r.key)).map((r) => r.key);
+  // A built-in row gone from the draft is only the built-in itself: nothing to delete.
+  const gone = base.rows.filter((r) => !builtins.has(r.key) && !d.rows.some((x) => x.key === r.key)).map((r) => r.key);
   const remove = (key: string) => (edited.has(key) ? { key, reset: true, ...(cwd ? { cwd } : {}) } : { key, ...(cwd ? { cwd } : {}) });
   for (const key of gone) {
     if (key !== base.default || edited.has(key)) {
       const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine/delete", { method: "POST", body: remove(key) }));
-      if ("partial" in a) return { ok: false, outcome: a.failure.outcome, message: reasonOf(a.failure.message), partial: true, ...(a.failure.status ? { status: a.failure.status } : {}) };
-      if (!a.ok) return { ok: false, outcome: a.outcome, message: reasonOf(a.message), partial: false, ...(a.status ? { status: a.status } : {}) };
+      if (!a.ok) return a;
     }
   }
   const sent = new Set<string>();
   const touchedNames = touched;
   for (const r of d.rows) {
-    const body = requestOf(d, base, r.key, sent, cwd);
+    const before = base.rows.find((x) => x.key === r.key);
+    let body: ProfileSaveRequest | null;
+    if (builtins.has(r.key)) {
+      const h = r.lib ? d.library[r.lib] : undefined;
+      const same = !!before && canonical(before) === canonical(r) && canonical(h ?? null) === canonical(r.lib ? base.library[r.lib] ?? null : null);
+      body = same ? null : copyRequestOf(r, h, cwd);
+    } else body = requestOf(d, base, r.key, sent, cwd);
     if (!body) continue;
     touchedNames.add(r.name);
-    const before = base.rows.find((x) => x.key === r.key);
     if (before) touchedNames.add(before.name);
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine", { method: "POST", body: body as ProfileSaveRequest }));
-    if ("partial" in a) return { ok: false, outcome: a.failure.outcome, message: reasonOf(a.failure.message), partial: true, ...(a.failure.status ? { status: a.failure.status } : {}) };
-    if (!a.ok) return { ok: false, outcome: a.outcome, message: reasonOf(a.message), partial: false, ...(a.status ? { status: a.status } : {}) };
-    if (isNewKey(r.key) && a.body.savedKey) keys.set(r.key, a.body.savedKey);
+    if (!a.ok) return a;
+    if ((isNewKey(r.key) || builtins.has(r.key)) && a.body.savedKey) keys.set(r.key, a.body.savedKey);
   }
   if (d.default !== base.default) {
     const key = keys.get(d.default) ?? d.default;
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/default", { method: "PUT", body: { key, ...(cwd ? { cwd } : {}) } }));
-    if ("partial" in a) return { ok: false, outcome: a.failure.outcome, message: reasonOf(a.failure.message), partial: true, ...(a.failure.status ? { status: a.failure.status } : {}) };
-    if (!a.ok) return { ok: false, outcome: a.outcome, message: reasonOf(a.message), partial: false, ...(a.status ? { status: a.status } : {}) };
+    if (!a.ok) return a;
   }
-  if (gone.includes(base.default) && !edited.has(base.default)) {
+  if (gone.includes(base.default) && !edited.has(base.default) && !builtins.has(base.default)) {
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine/delete", { method: "POST", body: { key: base.default, ...(cwd ? { cwd } : {}) } }));
-    if ("partial" in a) return { ok: false, outcome: a.failure.outcome, message: reasonOf(a.failure.message), partial: true, ...(a.failure.status ? { status: a.failure.status } : {}) };
-    if (!a.ok) return { ok: false, outcome: a.outcome, message: reasonOf(a.message), partial: false, ...(a.status ? { status: a.status } : {}) };
+    if (!a.ok) return a;
   }
-  if (!last) return { ok: true, read: { values: valuesOfDraft(remapped(d, keys, base)) }, notes: [] };
+  if (!last) return { ok: true, read: { values: valuesOfDraft(base) }, notes: [] };
   const answer = last as ProfilesListing;
   setProfilesListing(answer);
   const saved = savedDraftOf(answer);
   const warnings = notesFor(notes, touched);
   return { ok: true, read: { values: valuesOfDraft(saved) }, ...(warnings.length ? { notes: warnings } : {}) };
+}
+
+/** A built-in profile's first change: a new profile of yours carrying both of its halves (no key, so the server gives it one). */
+function copyRequestOf(row: DraftRow, h: Helpers | undefined, cwd: string | undefined): ProfileSaveRequest {
+  return {
+    name: row.name,
+    ...(cwd ? { cwd } : {}),
+    ...(row.starts ? { starts: row.starts } : {}),
+    model: row.model,
+    thinking: row.thinking || null,
+    ...(h ? { helpers: h } : {}),
+  };
 }
 
 /** The listing the form's most recent read or save wrote (profiles-state): the base for a save's deletes. */

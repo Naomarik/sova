@@ -1,18 +1,18 @@
 import type { ActionBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
-import type { ProfilesListing } from "../../shared/profiles";
+import { OFF_KEY, type ProfilesListing } from "../../shared/profiles";
 import type { SubagentProfilesInfo } from "../../shared/subagent-profiles";
 import type { DelegateOptions, DelegateSettingsInfo, ModelInfo, WorkerChoice, WebSettings } from "../../shared/protocol";
 import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import { PROFILES } from "../../shared/settings/profiles";
 import { clearProfilesRequest, profilesRequest, settingsSection, clearSettingsSection } from "./settings-nav";
 import type { Cells } from "./settings-kit/cells";
-import { createAction } from "./settings-kit/actions";
+import { clearActionErrors, createAction } from "./settings-kit/actions";
 import { route } from "./settings-kit/http";
 import { loadModels, modelList } from "./models";
 import { modelEfforts } from "./delegate-form";
-import { teamsSeed as teamsSeedOf } from "./subagent-editor";
 import {
   derivedDefaultOf,
+  editableDraftOf,
   helpersOf,
   listGroups,
   setAllTo,
@@ -20,14 +20,12 @@ import {
   withDuplicate,
   withNewProfile,
   withReset,
-  withMadeYours,
   type Helpers,
   type ProfilesDraft,
 } from "./profiles-settings";
-import { mergedDraft, teamsPart, setRowsAndLibrary } from "./profiles-parts";
+import { mergedDraft, teamsPart, teamsSeedOf, setRowsAndLibrary, type HelpersSlice, type YoursSlice } from "./profiles-parts";
 import { setProfilesQuery } from "./settings-forms/profiles";
 import {
-  profilesAdversarialReviewNow,
   profilesCopiesNow,
   profilesLibraryNow,
   profilesListingNow,
@@ -35,7 +33,6 @@ import {
   profilesOptionsNow,
   profilesOpenRowsNow,
   profilesPickedNow,
-  profilesRestoreNow,
   profilesTeamDefaultsNow,
   resetProfilesVisit,
   setProfilesActionError,
@@ -47,6 +44,7 @@ import {
   setProfilesListing,
   setProfilesModels,
   setProfilesOpenRows,
+  setProfilesPart,
   setProfilesOptions,
   setProfilesOptionsError,
   setProfilesOptionsLoading,
@@ -60,8 +58,6 @@ export interface ProfilesLiveDeps {
   form: FormBinding<any>;
   transport: Transport;
   cells: Cells;
-  cwd?: () => string | null;
-  chatPath?: () => string | null;
 }
 
 /** The screen's one live source: every read, every draft edit and the three declared actions go through it. */
@@ -84,10 +80,6 @@ export interface ProfilesLive {
   chooseModels(key: string): void;
   useDefaultModel(key: string): void;
   setAll(key: string, pick: { backend: WorkerChoice["backend"]; model: string }): void;
-  aimHide(key: string, hidden: boolean, name: string): void;
-  aimApprove(cwd: string | null, payload: { id: string; grant: string[]; overseerMayStart: boolean }, name: string): void;
-  aimRestore(file: string): void;
-  restore(file: string): Promise<void>;
   toggleRow(key: string): void;
 }
 
@@ -109,29 +101,49 @@ export function setProfilesScreenQuery(cwd: string | null, path: string | null):
 /** One live factory over a form, its transport and its cells: the page uses the singleton, tests a stand-in. */
 export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
   const { form, transport, cells } = deps;
-  const cwdOf = deps.cwd ?? (() => queryCwd);
-  const chatOf = deps.chatPath ?? (() => queryPath);
-  let hideTarget: { key: string; hidden: boolean; name: string } | null = null;
-  let approveTarget: { cwd: string | null; payload: { id: string; grant: string[]; overseerMayStart: boolean }; name: string } | null = null;
-  let restoreTarget: { file: string } | null = null;
+  /** The draft as it was read (yours and the built-ins), for the list's built-in edits and footprints. */
+  const savedNow = (): ProfilesDraft | null => {
+    const l = profilesListingNow();
+    return l ? editableDraftOf(l.joined ?? [], l.defaultProfile?.key ?? OFF_KEY) : null;
+  };
+  /** What belongs to the open profile (open rows, the refused line, the focused Spec writer, action errors): cleared on switching. */
+  const clearItem = (): void => {
+    setProfilesOpenRows([]);
+    setProfilesActionError(null);
+    setProfilesFocusSpec(false);
+    if (source.actions) clearActionErrors([source.actions.hide, source.actions.approve]);
+  };
 
+  /** Bumped on every visit's start and end, so an open still reading after the screen was left changes nothing. */
+  let visit = 0;
   const source: ProfilesLive = {
     form,
     actions: {} as ProfilesLive["actions"],
     async open() {
+      const gen = ++visit;
       resetProfilesVisit();
       // The way-in: a chat's mode menu (gears, Manage Profiles…, Configure Spec) asks for a profile and a part.
       const ask = profilesRequest();
       if (ask) {
-        if (ask.profile) setProfilesPicked(ask.profile);
+        if (ask.profile && ask.profile !== OFF_KEY && ask.profile !== "off") {
+          // The opener may name the joined key, the profile's id, or its helper library ("library:<id>").
+          const wire = profilesListingNow()?.joined ?? [];
+          const asked = ask.profile;
+          const hit = wire.find((w) => w.key === asked || w.id === asked) ?? (asked.startsWith("library:") ? wire.find((w) => w.libraryId === asked.slice("library:".length)) : undefined);
+          setProfilesPicked(hit?.key ?? asked);
+        }
+        if (ask.part) setProfilesPart(ask.part);
         // "Configure Spec" (the section address "spec") opens the Spec writer's row, in the Models part.
         if (settingsSection() === "spec") {
           clearSettingsSection();
+          setProfilesPart("models");
+          setProfilesOpenRows(["spec"]);
           setProfilesFocusSpec(true);
         }
         clearProfilesRequest();
       }
       await Promise.all([source.loadLibrary(), source.loadOptions()]);
+      if (gen !== visit) return;
       await Promise.all([
         route<DelegateSettingsInfo>(transport, "/api/settings/delegate").then((a) => void setProfilesDelegateSettings(a.ok ? a.body : undefined)),
         route<TeamDefaultsInfo>(transport, "/api/settings/team").then((a) => void setProfilesTeamDefaults(a.ok ? a.body : undefined)),
@@ -147,10 +159,12 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       ]);
     },
     close() {
+      visit++;
       resetProfilesVisit();
+      clearActionErrors(Object.values(source.actions));
     },
     async loadLibrary() {
-      const path = chatOf();
+      const path = queryPath;
       const a = await route<SubagentProfilesInfo>(transport, `/api/settings/subagents${path ? `?path=${encodeURIComponent(path)}` : ""}`);
       setProfilesLibraryInfo(a.ok ? a.body : null);
     },
@@ -178,18 +192,20 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
     },
     pick(key) {
       setProfilesPicked(key);
-      setProfilesActionError(null);
-      setProfilesOpenRows([]);
+      clearItem();
     },
     newProfile() {
       const d = source.currentDraft();
       const listing = profilesListingNow();
-      const groups = listGroups(d, listing?.joined ?? [], null, null, profilesCopiesNow());
+      const groups = listGroups(d, listing?.joined ?? [], savedNow(), null, profilesCopiesNow());
       const all = [...groups.yours, ...groups.project, ...groups.builtin];
       const c = all.find((r) => r.key === profilesPickedNow()) ?? all.find((r) => r.thisChat) ?? all.find((r) => r.isDefault) ?? all[0];
-      const fromKey = c && c.group === "yours" ? c.key : d.default;
-      const src = d.rows.find((r) => r.key === fromKey);
-      const wired = !src ? (listing?.joined ?? []).find((w) => w.key === (c?.key ?? d.default)) : undefined;
+      let src = c ? d.rows.find((r) => r.key === c.key) : undefined;
+      let wired = c && !src ? (listing?.joined ?? []).find((w) => w.key === c.key) : undefined;
+      if (!src && !wired) {
+        src = d.rows.find((r) => r.key === d.default);
+        wired = !src ? (listing?.joined ?? []).find((w) => w.key === d.default) : undefined;
+      }
       const from = src
         ? { model: src.model, thinking: src.thinking, helpers: src.lib ? (d.library[src.lib] ?? null) : null }
         : wired
@@ -199,6 +215,7 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       const out = withNewProfile(d, from, template);
       setRowsAndLibrary(form, out.draft.rows, out.draft.library);
       setProfilesPicked(out.key);
+      clearItem();
       queueMicrotask(() => (typeof document !== "undefined" ? document.getElementById("profile-name")?.focus() : undefined));
     },
     duplicate(key) {
@@ -207,14 +224,15 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       const out = withDuplicate(d, key, template);
       setRowsAndLibrary(form, out.draft.rows, out.draft.library);
       setProfilesPicked(out.key);
+      clearItem();
     },
     remove(key) {
       const d = source.currentDraft();
       const out = withDeleted(d, key, derivedDefaultOf(profilesListingNow()));
       if (typeof out === "string") return setProfilesActionError(out);
-      setProfilesActionError(null);
       setRowsAndLibrary(form, out.rows, out.library);
       setProfilesPicked(null);
+      clearItem();
     },
     makeDefault(key) {
       form.field("profiles.default" as never).pick(key as never);
@@ -223,12 +241,33 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       const d = source.currentDraft();
       const copies = profilesCopiesNow();
       const wire = (profilesListingNow()?.joined ?? []).find((w) => w.key === key);
-      const back = wire?.replaces ?? Object.entries(copies).find(([, k]) => k === key)?.[0] ?? null;
       setProfilesActionError(null);
+      // An edited built-in not saved yet: put back the built-in as it was read (the draft becomes clean again).
+      if (wire?.group === "builtin" && d.rows.some((r) => r.key === key)) {
+        const savedY = form.field("profiles.yours" as never).saved() as unknown as YoursSlice | undefined;
+        const savedH = form.field("profiles.helpers" as never).saved() as unknown as HelpersSlice | undefined;
+        const savedRow = savedY?.rows?.find((r) => r.key === key);
+        if (savedRow) {
+          const oldRow = d.rows.find((r) => r.key === key)!;
+          const rows = d.rows.map((r) => (r.key === key ? clone(savedRow) : r));
+          const library = clone(d.library);
+          for (const lib of new Set([oldRow.lib, savedRow.lib].filter((x): x is string => !!x))) {
+            const keep = savedH?.library && Object.hasOwn(savedH.library, lib) ? savedH.library[lib] : undefined;
+            if (keep) library[lib] = clone(keep);
+            else delete library[lib];
+          }
+          setRowsAndLibrary(form, rows, library);
+          setProfilesPicked(key);
+          clearItem();
+          return;
+        }
+      }
+      const back = wire?.replaces ?? Object.entries(copies).find(([, k]) => k === key)?.[0] ?? null;
       const next = withReset(d, key);
       setRowsAndLibrary(form, next.rows, next.library);
       setProfilesCopies(Object.fromEntries(Object.entries(copies).filter(([, k]) => k !== key)));
       setProfilesPicked(back);
+      clearItem();
     },
     chooseHelpers(key) {
       const d = source.currentDraft();
@@ -260,56 +299,12 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
       const d = source.currentDraft();
       const options = profilesOptionsNow();
       const models = profilesModelsNow() ?? modelList();
-      // A built-in's first change makes it yours: the change goes into the copy of it.
-      const listing = profilesListingNow();
-      const copies = profilesCopiesNow();
-      let target = key;
-      let nextCopies: Record<string, string> | null = null;
-      const wire = (listing?.joined ?? []).find((w) => w.key === key);
-      if (wire && wire.group === "builtin") {
-        const had = copies[key];
-        if (had && d.rows.some((r) => r.key === had)) target = had;
-        else {
-          const made = withMadeYours(d, wire as never);
-          if (made.key) {
-            d.rows = made.draft.rows;
-            d.library = made.draft.library;
-            target = made.key;
-            nextCopies = { ...copies, [key]: made.key };
-          }
-        }
-      }
-      const next = setAllTo(d, target, pick, {
+      // A built-in row is in the draft too: its first change is an edit of that row, saved as a copy of yours.
+      const next = setAllTo(d, key, pick, {
         efforts: (b, m) => modelEfforts(options, b, m),
         levels: (ref) => models?.find((x) => x.ref === ref)?.thinkingLevels ?? null,
       });
-      if (nextCopies) {
-        setProfilesCopies(nextCopies);
-        setProfilesPicked(key);
-      }
       setRowsAndLibrary(form, next.rows, next.library);
-    },
-    aimHide(key, hidden, name) {
-      hideTarget = { key, hidden, name };
-    },
-    aimApprove(cwd, payload, name) {
-      approveTarget = { cwd, payload, name };
-    },
-    aimRestore(file) {
-      restoreTarget = { file };
-    },
-    async restore(file) {
-      if (form.dirty() || profilesRestoreNow().restoring) return;
-      setProfilesRestore({ restoring: true, error: null });
-      const a = await route<SubagentProfilesInfo>(transport, "/api/settings/subagents/restore", { method: "POST", body: { file } });
-      if (!a.ok) {
-        setProfilesRestore({ restoring: false, error: a.message });
-        return;
-      }
-      setProfilesRestore({ restoring: false, restoredFile: file, error: null });
-      setProfilesLibraryInfo(a.body);
-      await form.load();
-      await source.loadLibrary();
     },
     toggleRow(key) {
       const open = new Set(profilesOpenRowsNow());
@@ -387,6 +382,10 @@ export function profilesActionsFor(form: FormBinding<any>, transport: Transport 
       const a = await route<SubagentProfilesInfo>(t, "/api/settings/subagents/restore", { method: "POST", body: { file: target.file } });
       if (!a.ok) return { status: a.outcome, message: messageOf(a.message), partial: false, ...(a.status ? { http: a.status } : {}) };
       setProfilesLibraryInfo(a.body);
+      setProfilesRestore({ restoredFile: target.file });
+      await form.load();
+      const lib = await route<SubagentProfilesInfo>(t, "/api/settings/subagents");
+      if (lib.ok) setProfilesLibraryInfo(lib.body);
       return { status: "saved", notes: [] };
     },
     transport,

@@ -6,7 +6,8 @@ import { builtinGroup } from "./profile-switch";
 import { TEAM_NUMBERS, TEAM_RULES, type TeamNumberField } from "../../shared/subagent-limits";
 import { PROFILE_LABEL_RULE, PROFILE_NAME_OFF, PROFILE_NAME_TAKEN, PROFILE_READ_RULE } from "../../shared/profile-limits";
 import { profilesFields } from "./subagent-profiles-draft";
-import { footprintModel } from "./subagent-editor";
+import { claudeModelName } from "./format";
+import { fireworksModelName } from "../../shared/fireworks";
 
 /**
  * Settings → Profiles' rules, apart from its markup (§app.settings-dialog/profiles,
@@ -72,11 +73,14 @@ export const startsOf = (p: Profile): Starts => {
 /** A new profile's When a Chat Starts: nothing removed or granted, the session defaults. */
 export const plainStarts = (): Starts => ({ icon: "grid", description: "", remove: [], grant: [], singleton: false, limits: { ...DEFAULT_LIMITS }, overseerMayStart: false });
 
-/** The draft of what's saved: every one of yours, and each library half once. */
-export function draftOf(rows: readonly JoinedRowWire[], defaultKey: string): ProfilesDraft {
+/** The draft of what's saved: every one of yours, and each library half once (`builtins`: the shipped profiles too). */
+function draftRows(rows: readonly JoinedRowWire[], defaultKey: string, builtins: boolean): ProfilesDraft {
   const out: ProfilesDraft = { default: defaultKey, rows: [], library: {} };
   for (const r of rows) {
-    if (r.group !== "yours" || r.kind === "off") continue;
+    if (r.kind === "off") continue;
+    if (r.group === "builtin") {
+      if (!builtins || r.key === OFF_KEY) continue;
+    } else if (r.group !== "yours") continue;
     const lib = r.library ? (r.libraryId ?? r.library.id) : null;
     if (r.library && lib && !out.library[lib]) out.library[lib] = helpersOf(r.library);
     out.rows.push({
@@ -90,6 +94,13 @@ export function draftOf(rows: readonly JoinedRowWire[], defaultKey: string): Pro
   }
   return out;
 }
+export const draftOf = (rows: readonly JoinedRowWire[], defaultKey: string): ProfilesDraft => draftRows(rows, defaultKey, false);
+/**
+ * The draft the Profiles editor works over: every one of yours, then each built-in profile Sova ships (its session and
+ * helper halves as read), each library half once. A built-in's first change is an edit of its draft row; saving it
+ * makes a copy of yours in its place (a profile of yours with the built-in's name replaces it).
+ */
+export const editableDraftOf = (rows: readonly JoinedRowWire[], defaultKey: string): ProfilesDraft => draftRows(rows, defaultKey, true);
 
 /** "Also used by {name}" for the profiles sharing `row`'s library half (§design.copy-deck/profiles), or null. */
 export function alsoUsedBy(names: readonly string[]): string | null {
@@ -118,6 +129,8 @@ function helperChoices(h: Helpers): WorkerChoice[] {
   return out;
 }
 
+/** A model's shortest readable form: a Claude model by its catalog name, a Fireworks model by its own, else its id without the provider. */
+const footprintModel = (model: string): string => claudeModelName(model) ?? fireworksModelName(model) ?? (model.includes("/") ? model.slice(model.lastIndexOf("/") + 1) : model);
 /** A model ref's shortest name: a Claude model by its catalog name, else its id without the provider. */
 const short = (ref: string): string => footprintModel(ref.startsWith(`${CLAUDE_PROVIDER}/`) ? ref.slice(CLAUDE_PROVIDER.length + 1) : ref);
 
@@ -175,11 +188,24 @@ export function listGroups(
   const thisChat = chatRowKey(chatKey, wire);
   const byKey = new Map(wire.map((w) => [w.key, w]));
   const savedRow = (key: string) => saved?.rows.find((r) => r.key === key);
-  const mine = d.rows.map((r): ListRow => {
+  /** A draft row as its saved self said: same row, same library half. */
+  const sameRow = (r: (typeof d.rows)[number]) => {
+    const s = savedRow(r.key);
+    return !!s && canonical(s) === canonical(r) && canonical(r.lib ? saved?.library[r.lib] : null) === canonical(r.lib ? d.library[r.lib] : null);
+  };
+  // A built-in row still as it was read stays listed from the server; a changed one is yours, in its place under Built in.
+  const editedBuiltinIds = new Set<string>();
+  const mine: ListRow[] = [];
+  for (const r of d.rows) {
     const w = byKey.get(r.key);
+    if (w?.group === "builtin") {
+      if (sameRow(r)) continue;
+      editedBuiltinIds.add(r.key);
+    }
     const s = savedRow(r.key);
     const same = !!w && !!s && canonical(s) === canonical(r) && canonical(r.lib ? saved?.library[r.lib] : null) === canonical(r.lib ? d.library[r.lib] : null);
-    return {
+    const editedBuiltin = !!w?.replaces || copyOf.has(r.key) || editedBuiltinIds.has(r.key);
+    mine.push({
       key: r.key,
       name: r.name,
       footprint: same ? w!.footprint : footprintOfDraft(r, r.lib ? d.library[r.lib] : undefined),
@@ -189,10 +215,10 @@ export function listGroups(
       hidden: !!w?.hidden,
       unsaved: isNewKey(r.key),
       thisChat: !!thisChat && thisChat === r.key,
-      editedBuiltin: !!w?.replaces || copyOf.has(r.key),
+      editedBuiltin,
       wire: w,
-    };
-  });
+    });
+  }
   const fromWire = (w: JoinedRowWire, group: ListGroup): ListRow => ({
     key: w.key,
     name: w.name,
@@ -207,12 +233,14 @@ export function listGroups(
     wire: w,
   });
   const project = wire.filter((w) => w.group === "project").map((w) => fromWire(w, "project"));
-  const hidden = new Set(copyOf.values());
+  const hidden = new Set([...copyOf.values(), ...editedBuiltinIds]);
   // An older server's Off row is never listed: no chat runs on no profile now.
   const shipped = wire.filter((w) => w.group === "builtin" && w.kind !== "off" && w.key !== OFF_KEY && !hidden.has(w.key)).map((w) => fromWire(w, "builtin"));
   const placed = [
     ...shipped.map((row) => ({ id: row.wire!.id, group: "builtin", row })),
-    ...mine.filter((r) => r.editedBuiltin).map((row) => ({ id: row.wire?.id ?? row.key, group: "builtin", replaces: row.wire?.replaces ?? copyOf.get(row.key), row })),
+    ...mine
+      .filter((r) => r.editedBuiltin)
+      .map((row) => ({ id: row.wire?.id ?? row.key, group: "builtin", replaces: row.wire?.replaces ?? copyOf.get(row.key) ?? (row.wire?.group === "builtin" ? row.wire.key : undefined), row })),
   ];
   return { yours: mine.filter((r) => !r.editedBuiltin), project, builtin: builtinGroup(placed).map((x) => x.row) };
 }

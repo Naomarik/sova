@@ -1,12 +1,11 @@
 import type { FormBinding, PartSpec } from "../../shared/settings-kit";
 import { check } from "../../shared/form-rules";
 import type { WorkerChoice } from "../../shared/protocol";
-import { teamNumber } from "../../shared/subagent-profile-checks";
 import { INSTRUCTIONS_RULE, ROLE_RULE, TEAM_NUMBERS, TEAM_RULES, type TeamNumberField } from "../../shared/subagent-limits";
 import type { SubagentProfile, TeamsSetting } from "../../shared/subagent-profiles";
+import type { TeamDefaults } from "../../shared/team-defaults";
 import { CAPABILITY_LABEL, GRANTABLE, LIMIT_KEYS, LIMIT_LABEL, OFF_KEY, PROFILE_MINOR_MODES, REMOVABLE, type Grantable, type Removable, type ThinkingLevel } from "../../shared/profiles";
 import { PROFILE_LABEL_RULE } from "../../shared/profile-limits";
-import { withAlignment } from "./subagent-editor";
 import { helpersOf, LIMIT_RULES, plainStarts, type DraftRow, type Helpers, type ProfilesDraft, type Starts } from "./profiles-settings";
 import { profilesModelsNow } from "./profiles-state";
 
@@ -437,7 +436,7 @@ export const teamNumberPart = (lib: string, field: TeamNumberField) =>
     label: TEAM_RULES[field].label,
     kind: "number",
     rule: TEAM_RULES[field],
-    read: (whole) => teamNumber(libraryOf(whole)[lib]?.teams, field) ?? null,
+    read: (whole) => (TEAM_NUMBERS[field].path.reduce<any>((o, k) => o?.[k], libraryOf(whole)[lib]?.teams) as number | undefined) ?? null,
     toValue: (whole, n) =>
       updateLibrary(whole, lib, (h) => {
         if (!h.teams) return;
@@ -560,23 +559,20 @@ export const alignPart = (lib: string, which: AlignKey) =>
     toValue: (whole, v) =>
       updateLibrary(whole, lib, (h) => {
         const value = String(v);
-        if (which === "eagerness") {
-          const next = withAlignment(withProfile(lib, h), { eagerness: value as never }).alignment;
-          if (next) h.alignment = next;
-          else delete h.alignment;
-        } else if (which === "style") {
-          const next = withAlignment(withProfile(lib, h), { style: value as never }).alignment;
-          if (next) h.alignment = next;
-          else delete h.alignment;
-        } else {
-          const next = withAlignment(withProfile(lib, h), { visuals: value === "host" ? "host" : value === "on" }).alignment;
-          if (next) h.alignment = next;
-          else delete h.alignment;
-        }
+        const a = { ...(h.alignment ?? {}) } as Record<string, unknown>;
+        if (which === "visuals") {
+          if (value === "host") delete a.visuals;
+          else a.visuals = value === "on";
+        } else if (value === "host") delete a[which];
+        else a[which] = value;
+        if (Object.keys(a).length === 0) delete h.alignment;
+        else h.alignment = a as Helpers["alignment"];
       }),
   }));
 
-const withProfile = (lib: string, h: Helpers): SubagentProfile => ({ ...h, id: lib, name: "" }) as SubagentProfile;
+/** What Choose Models gives both roles: the profile's saved roles, else the legacy team defaults (null while neither is known). */
+export const teamsSeedOf = (saved: TeamsSetting | null | undefined, legacy: TeamDefaults | null | undefined): TeamsSetting | null =>
+  saved ? clone(saved) : legacy ? (clone({ coordinator: legacy.coordinator, monitor: legacy.monitor, handover: legacy.handover }) as TeamsSetting) : null;
 
 /** The parts a Models editor binds for one library half; kept here so a view and a test bind the same keys. */
 export const helperPartKeys = (lib: string) => ({
@@ -592,5 +588,4 @@ export const setRowsAndLibrary = (form: FormBinding<any>, rows: DraftRow[], libr
   setLibrary(form, library);
 };
 
-export const helpersOfProfile = (h: Helpers): Helpers => helpersOf(withProfile("x", h) as SubagentProfile);
 export { anyChoice };

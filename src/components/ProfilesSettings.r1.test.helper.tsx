@@ -9,7 +9,7 @@ import type { TeamDefaultsInfo } from "../../shared/team-defaults";
 import type { R1State, R1States } from "../lib/settings-kit/r1.test.helper";
 import { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS } from "./ProfilesSettings";
 import { limitPart, rowsPart, libraryPart, namePart, teamRolePart, teamInstructionsPart } from "../lib/profiles-parts";
-import { plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
+import { editableDraftOf, plainStarts, type DraftRow, type Helpers } from "../lib/profiles-settings";
 import { setProfilesOverride, type ProfilesOverride } from "../lib/profiles-state";
 
 export { PROFILES_ACTIONS, PROFILES_EDITORS, PROFILES_VIEWS, PROFILES_WORDS };
@@ -72,12 +72,33 @@ export const USER_JOINED = {
   helperRoles: 4,
 };
 
+export const BUILTIN_SESSION = {
+  id: "balanced",
+  label: "Balanced",
+  icon: "grid",
+  description: "",
+  remove: [],
+  grant: [],
+  singleton: false,
+  limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 },
+  overseerMayStart: false,
+  mode: "normal",
+  minorModes: ["align"],
+  model: "claude-code-cli/claude-sonnet-5-5",
+  thinking: "low",
+  source: "sova",
+  key: "sova:balanced",
+};
+
 export const BUILTIN_JOINED = {
   key: "sova:balanced",
   id: "balanced",
   kind: "pair",
   group: "builtin",
   name: "Balanced",
+  libraryId: "balanced",
+  library: { id: "balanced", name: "Balanced", ...HELPER() },
+  session: BUILTIN_SESSION,
   footprint: "Sonnet 5.5",
   providers: ["claude"],
   helperRoles: 3,
@@ -240,12 +261,16 @@ export const PROFILES_STATES: R1States = {
     return { listing: listingOf({ joined: [hiddenUser, PROJECT_ROW, BUILTIN_JOINED] as never }) };
   }),
   "profile: builtin (account)": state([], (form) => {
-    seed(form, [], {}, "sova:balanced");
-    return { picked: "sova:balanced", listing: listingOf({ joined: [USER_JOINED, PROJECT_ROW, BUILTIN_JOINED] as never, defaultProfile: { key: "sova:balanced", id: "balanced", name: "Balanced", chosen: true } }) };
+    const listing = listingOf({ joined: [USER_JOINED, PROJECT_ROW, BUILTIN_JOINED] as never, defaultProfile: { key: "sova:balanced", id: "balanced", name: "Balanced", chosen: true } });
+    const d = editableDraftOf(listing.joined ?? [], "sova:balanced");
+    seed(form, d.rows, d.library, d.default);
+    return { picked: "sova:balanced", listing };
   }),
   "profile: builtin (no account)": state([], (form) => {
-    seed(form, [], {}, "sova:plain");
-    return { picked: "sova:plain", listing: listingOf({ joined: [USER_JOINED, PROJECT_ROW, BUILTIN_PLAIN] as never, defaultProfile: { key: "sova:plain", id: "plain", name: "Plain", chosen: true } }) };
+    const listing = listingOf({ joined: [USER_JOINED, PROJECT_ROW, BUILTIN_PLAIN] as never, defaultProfile: { key: "sova:plain", id: "plain", name: "Plain", chosen: true } });
+    const plain = editableDraftOf(listing.joined ?? [], "sova:plain");
+    seed(form, plain.rows, plain.library, plain.default);
+    return { picked: "sova:plain", listing };
   }),
   "profile: builtin copy": state([], (form) => {
     seed(form, [ROW({ key: "user:copy", name: "Balanced" })], { mine: HELPER() }, "user:copy");

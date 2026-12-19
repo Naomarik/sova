@@ -67,7 +67,21 @@ export function SettingsCardSlot(props: { details: SettingsToolDetails; state: C
       <Match when={ready()}>
         {(m) => {
           const Card = m().SettingsToolCard;
-          return <Card details={props.details} />;
+          // After Try Again the button the person pressed is gone: focus goes to the card's title, not to the page.
+          const landFocus = (el: HTMLElement) => {
+            if (!props.retried) return;
+            queueMicrotask(() => {
+              const title = el.querySelector<HTMLElement>(".card-title");
+              if (!title) return;
+              title.tabIndex = -1;
+              title.focus();
+            });
+          };
+          return (
+            <div style={{ display: "contents" }} ref={landFocus}>
+              <Card details={props.details} />
+            </div>
+          );
         }}
       </Match>
       <Match when={props.state.kind === "failed" && props.retried}>
@@ -83,7 +97,7 @@ export function SettingsCardSlot(props: { details: SettingsToolDetails; state: C
             <p class="banner-title">This settings card couldn't load.</p>
           </div>
           <div class="banner-action">
-            <button type="button" class="button button-sm" onClick={() => props.retry()}>
+            <button type="button" class="button button-sm" onClick={() => props.retry()} data-settings-card-retry="">
               Try Again
             </button>
           </div>

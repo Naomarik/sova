@@ -10,7 +10,7 @@ import { createFact } from "./facts";
 export const FACT_WORDS = { readFailed: "Couldn't read the memory settings." };
 
 export const FACT_FACTS = {
-  "memory.how-it-works": createFact(MEMORY["memory.how-it-works"], async () => "Kept per chat, in layers.", async () => new Response(null), plainCells),
+  "memory.how-it-works": createFact(MEMORY["memory.how-it-works"], async () => "Kept per chat, in layers.", async () => new Response(null), plainCells, { failed: "Couldn't read how memory works." }),
 };
 
 export const FACT_ACTIONS = {

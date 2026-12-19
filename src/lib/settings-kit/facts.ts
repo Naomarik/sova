@@ -2,7 +2,7 @@
  * The one maker of a FactBinding. A declared fact is read-only: its line comes from the server over the
  * page's transport (a store's read, or a probe). `read` returns what the fact says now as text (null
  * when it has nothing to say); `createFact` starts the read at once and keeps its state in cells, so the
- * page (Solid signals) redraws from "Reading…" to the text or the error, and the proof and the tests
+ * page (Solid signals) redraws from "Reading…" to the text or the screen's failure words, and the proof and the tests
  * read the same code with plain cells. Loading again (a Retry, a fresh probe) is `reload()`.
  *
  * FactBinding (shared/settings-kit/field.ts) carries no brand: the contract is frozen and belongs to
@@ -25,12 +25,23 @@ export type FactRead = (t: Transport) => Promise<string | null>;
  */
 export type FactDraft = () => string | null | undefined;
 
+export interface FactOptions {
+  draft?: FactDraft;
+  /**
+   * What the row says when the read fails, in the screen's words (today's wording where there is one). Required:
+   * the kit has no failure words of its own. The server's own text is never drawn: `error()` is these words.
+   */
+  failed: string;
+}
+
 /** A fact binding and the way to read it again. */
 export interface FactHandle extends FactBinding {
   reload(): Promise<void>;
+  /** The last failed read's own text, for a log; never drawn. */
+  reason(): string | null;
 }
 
-export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells, opts: { draft?: FactDraft } = {}): FactHandle {
+export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells, opts: FactOptions): FactHandle {
   const text = cells.cell<string | null>(null);
   const loading = cells.cell(true);
   const error = cells.cell<string | null>(null);
@@ -44,7 +55,8 @@ export function createFact(decl: Fact, read: FactRead, transport: Transport, cel
       return d !== undefined ? d : text.get();
     },
     loading: () => opts.draft?.() === undefined && loading.get(),
-    error: () => (opts.draft?.() === undefined ? error.get() : null),
+    error: () => (opts.draft?.() === undefined && error.get() !== null ? opts.failed : null),
+    reason: () => error.get(),
     async reload() {
       const gen = ++generation;
       loading.set(true);

@@ -39,6 +39,14 @@ function focusRow(row: HTMLElement): void {
   row.focus({ preventScroll: true });
 }
 
+/** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
+    else its first marked row, else the section itself (a hand-drawn screen's block). */
+function firstRowOf(section: HTMLElement): HTMLElement {
+  const body = section.querySelector<HTMLElement>(".sec-body");
+  const first = body?.firstElementChild ?? section.querySelector<HTMLElement>("[data-item]");
+  return first instanceof HTMLElement ? first : section;
+}
+
 /**
  * The Settings dialog: a modal with a rail of 22 screens in five groups and one panel. Models edits the
  * policy file every session reads — this browser, the TUI, and every subagent — so a switch here
@@ -389,9 +397,10 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   // element `settings-<screen>-<id>` (the kit's PageView names each section so; a screen drawn by hand gives its
   // section the same id). Once it is in the panel, the panel alone scrolls to it (scrollIntoView would also scroll
   // the modal, hiding its title), its heading takes focus, and the ask is answered. A find-box item hit names a row
-  // inside the section (`item`): that row comes into view and takes focus instead. A screen that reads before it
-  // draws puts the section in later, so the panel watches for it. An ask the screen never answers goes when the
-  // screen is left, so it never fires on a later visit.
+  // inside the section (`item`): that row comes into view and takes focus instead. A headingless section has no
+  // title to focus: the section itself is the destination and its first row takes focus, whether a find-box item or
+  // a link asked for it. A screen that reads before it draws puts the section in later, so the panel watches for it.
+  // An ask the screen never answers goes when the screen is left, so it never fires on a later visit.
   createEffect(() => {
     const ask = settingsSectionAsk();
     if (!ask || ask.tab !== id) return;
@@ -401,6 +410,16 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       if (answered) return;
       const section = document.getElementById(target);
       if (!section || !panel.contains(section)) return;
+      const heading = document.getElementById(`${target}-title`);
+      if (!heading) {
+        answered = true;
+        clearSettingsSection(ask);
+        requestAnimationFrame(() => {
+          panel.scrollTop += section.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+          focusRow(firstRowOf(section));
+        });
+        return;
+      }
       const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
       if (ask.item && !row) return;
       const el = row ?? section;
@@ -409,7 +428,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       requestAnimationFrame(() => {
         panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
         if (row) focusRow(row);
-        else document.getElementById(`${target}-title`)?.focus({ preventScroll: true });
+        else heading.focus({ preventScroll: true });
       });
     };
     answer();

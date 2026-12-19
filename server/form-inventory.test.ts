@@ -15,7 +15,7 @@
 // bypass. Today's settings screens are listed below in the shrinking baseline; each screen that moves
 // to kit rows comes off it.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { PAGES } from "../src/lib/settings-pages/index";
@@ -237,22 +237,47 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
 
 /**
  * Screen-local buttons (item 88): a kit-drawn screen draws buttons through kit rows and declared actions (ButtonRow).
- * A raw `<button>` with no declaration is allowed only as a local button: it carries a literal `data-local="<name>"`
- * and the list below names its file, that name and why. The list only shrinks: an entry whose kit-drawn file no longer
- * draws that button fails. Anything else stays red: a raw button with no data-local or an unlisted name.
+ * A raw `<button>` with no declaration is a real view-only local button (opens a card, cancels a local form, copies a
+ * path), and belongs in this REGISTRY: it carries a literal `data-local="<name>"` and the entry below names its file,
+ * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
+ * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
-  // Carried over from item 83's BUTTON_INTERIMS: General's hand-drawn confirms, waiting on item 65 (confirm text and
-  // buttons). Cancel names its three cancel buttons; the offer button's label is its own words today.
-  { file: "src/components/GeneralSettings.tsx", name: "Restart Sova", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Restart Now", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Cancel", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Upgrade offer", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Upgrade Now", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Go Back Now", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Read Their Notes", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-  { file: "src/components/GeneralSettings.tsx", name: "Release Notes", why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
-];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+
+/**
+ * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,
+ * waiting on item 65): named SHRINK-ONLY interims, each with its count and why. Separate from LOCAL_BUTTONS, the
+ * registry of real view-only local buttons. The list only shrinks: a count that grows fails, and so does one that fell.
+ */
+const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
+  "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+};
+
+/** Native `<button>` elements in a comment-stripped source text. */
+function rawButtons(text: string): number {
+  return [...text.matchAll(/<button\b/g)].length;
+}
+
+/** What is wrong with the kit-drawn screens' raw button counts against the shrink-only interim list (empty when all is well). */
+function interimProblems(drawn: Record<string, number>, allowed: Readonly<Record<string, { count: number; why: string }>>): string[] {
+  const grown = Object.entries(drawn)
+    .filter(([f, n]) => n > (allowed[f]?.count ?? 0))
+    .map(([f, n]) => `${f}: ${n} raw <button>${allowed[f] ? ` (interim allows ${allowed[f]!.count}: ${allowed[f]!.why})` : ""}`);
+  const stale = Object.entries(allowed)
+    .filter(([f, e]) => Object.hasOwn(drawn, f) && drawn[f]! < e.count)
+    .map(([f, e]) => `${f}: listed ${e.count}, draws ${drawn[f] ?? 0}`);
+  return [...grown, ...stale];
+}
+
+/** The real tree: the raw button counts of the files of kit-drawn screens against BUTTON_INTERIMS. */
+function kitDrawnInterimProblems(): string[] {
+  const drawn: Record<string, number> = {};
+  for (const file of rebuiltScreenFiles(new Set<string>(KIT_DRAWN))) {
+    const n = rawButtons(stripComments(readFileSync(join(ROOT, file), "utf8")));
+    if (n) drawn[file] = n;
+  }
+  return interimProblems(drawn, BUTTON_INTERIMS);
+}
 
 /** The 1-based line of a character offset in a source text. */
 const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
@@ -331,30 +356,40 @@ function rawButtonLocals(text: string): { name: string | null; line: number }[] 
   return out;
 }
 
-/** What is wrong with a set of scanned screen files' raw buttons against the local-button list (empty when all is well). */
-function localButtonProblems(scanned: readonly { file: string; text: string }[], allowed: readonly { file: string; name: string; why: string }[]): string[] {
+/** What is wrong with a set of scanned screen files' raw buttons and the LOCAL_BUTTONS registry (empty when all is well). */
+function localButtonProblems(
+  scanned: readonly { file: string; text: string }[],
+  allowed: readonly { file: string; name: string; why: string }[],
+  lookup: (file: string) => string | null = () => null,
+): string[] {
   const problems: string[] = [];
+  const drawn = new Map<string, { name: string | null; line: number }[]>();
   for (const { file, text } of scanned) {
     const buttons = rawButtonLocals(stripComments(text));
-    const listed = allowed.filter((e) => e.file === file);
+    drawn.set(file, buttons);
     for (const b of buttons) {
       if (b.name === null) {
         problems.push(`${file}: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`);
-      } else if (!listed.some((e) => e.name === b.name)) {
+      } else if (!allowed.some((e) => e.file === file && e.name === b.name)) {
         problems.push(`${file}: local button "${b.name}" is not in LOCAL_BUTTONS`);
       }
     }
-    for (const e of listed) {
-      if (!buttons.some((b) => b.name === e.name)) problems.push(`${file}: LOCAL_BUTTONS names "${e.name}" but no raw <button> with that data-local is drawn (remove the entry)`);
-    }
+  }
+  for (const e of allowed) {
+    if (!e.why.trim()) problems.push(`${e.file}: LOCAL_BUTTONS entry "${e.name}" has no why`);
+    const buttons = drawn.get(e.file) ?? rawButtonLocals(stripComments(lookup(e.file) ?? ""));
+    if (!buttons.some((b) => b.name === e.name)) problems.push(`${e.file}: LOCAL_BUTTONS names "${e.name}" but no raw <button data-local="${e.name}"> is drawn (remove the entry)`);
   }
   return problems;
 }
 
-/** The real tree: every raw `<button>` in a kit-drawn screen's files is a local button named in LOCAL_BUTTONS. */
+/** The real tree: the LOCAL_BUTTONS registry matches every data-local button of kit-drawn screens both ways. */
 function kitDrawnLocalButtonProblems(): string[] {
   const scanned = rebuiltScreenFiles(new Set<string>(KIT_DRAWN)).map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
-  return localButtonProblems(scanned, LOCAL_BUTTONS);
+  return localButtonProblems(scanned, LOCAL_BUTTONS, (file) => {
+    const path = join(ROOT, file);
+    return existsSync(path) ? readFileSync(path, "utf8") : null;
+  });
 }
 
 /**
@@ -497,48 +532,59 @@ test("R1: today's settings screens are a shrinking baseline", () => {
   assert.deepEqual(Object.entries(R1_BASELINE).filter(([, n]) => n <= 0), [], "a screen with no bypasses stays off the R1 baseline");
 });
 
-// ---------- Item 88: screen-local buttons named in the list, and no forged Action casts ----------
+// ---------- Item 88: the local-button registry, the interim list, and no forged Action casts ----------
 
-test("item 88: a kit-drawn screen's raw buttons are local buttons named with data-local and listed in LOCAL_BUTTONS (shrink-only)", () => {
-  const allowed = [
-    { file: "src/components/XSettings.tsx", name: "Copy Path", why: "copies the stored path" },
-    { file: "src/components/DormantSettings.tsx", name: "Old", why: "that screen is not kit-drawn on this branch yet" },
-  ];
-  // An unnamed raw button fails, naming the file.
-  assert.deepEqual(localButtonProblems([{ file: "src/components/XSettings.tsx", text: `<div><button type="button" class="button">Copy Path</button></div>` }], allowed), [
-    'src/components/XSettings.tsx: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)',
-    'src/components/XSettings.tsx: LOCAL_BUTTONS names "Copy Path" but no raw <button> with that data-local is drawn (remove the entry)',
+test("item 88: LOCAL_BUTTONS is the registry of kit-drawn screens' view-only local buttons: drawn <-> listed, each with a why", () => {
+  const file = "src/components/XSettings.tsx";
+  const text = `<button type="button" data-local="Copy Path">Copy Path</button>`;
+  const entry = { file, name: "Copy Path", why: "copies the stored path" };
+  const here = (map: Record<string, string> = {}) => (f: string) => map[f] ?? null;
+  // A data-local button with no registry entry fails.
+  assert.deepEqual(localButtonProblems([{ file, text }], [], here({ [file]: text })), [`${file}: local button "Copy Path" is not in LOCAL_BUTTONS`]);
+  // A listed button drawn with a non-empty why passes.
+  assert.deepEqual(localButtonProblems([{ file, text }], [entry], here({ [file]: text })), []);
+  // An entry with an empty why fails.
+  assert.deepEqual(localButtonProblems([{ file, text }], [{ ...entry, why: "  " }], here({ [file]: text })), [`${file}: LOCAL_BUTTONS entry "Copy Path" has no why`]);
+  // A stale registry entry (its button no longer drawn) fails.
+  assert.deepEqual(localButtonProblems([{ file, text: `<div>no buttons</div>` }], [entry], here({ [file]: `<div>no buttons</div>` })), [
+    `${file}: LOCAL_BUTTONS names "Copy Path" but no raw <button data-local="Copy Path"> is drawn (remove the entry)`,
   ]);
-  // A named and listed one passes.
-  assert.deepEqual(localButtonProblems([{ file: "src/components/XSettings.tsx", text: `<button type="button" data-local="Copy Path">Copy Path</button>` }], allowed), []);
-  // A named one not in the list fails.
-  assert.deepEqual(localButtonProblems([{ file: "src/components/XSettings.tsx", text: `<button type="button" data-local="Retry">Retry</button>` }], allowed), [
-    'src/components/XSettings.tsx: local button "Retry" is not in LOCAL_BUTTONS',
-    'src/components/XSettings.tsx: LOCAL_BUTTONS names "Copy Path" but no raw <button> with that data-local is drawn (remove the entry)',
+  // Every entry is drawn somewhere: a file outside the scanned kit-drawn set is checked in its own source too.
+  assert.deepEqual(localButtonProblems([{ file, text: `<div></div>` }], [{ file: "src/components/Other.tsx", name: "Other", why: "opens a local card" }], here()), [
+    'src/components/Other.tsx: LOCAL_BUTTONS names "Other" but no raw <button data-local="Other"> is drawn (remove the entry)',
   ]);
-  // A list entry whose kit-drawn file no longer draws that button fails (shrink-only); its own file is scanned even with no buttons.
-  assert.deepEqual(localButtonProblems([{ file: "src/components/XSettings.tsx", text: `<div>no buttons</div>` }], allowed), [
-    'src/components/XSettings.tsx: LOCAL_BUTTONS names "Copy Path" but no raw <button> with that data-local is drawn (remove the entry)',
-  ]);
-  // A list entry for a file that is not kit-drawn yet stays dormant.
-  const still = [{ file: "src/components/XSettings.tsx", text: `<button type="button" data-local="Copy Path">Copy Path</button>` }];
-  assert.deepEqual(localButtonProblems(still, allowed), []);
-  // Comments are stripped: a commented-out button is no button, and doesn't satisfy an entry.
   assert.deepEqual(
-    localButtonProblems([{ file: "src/components/XSettings.tsx", text: `// <button type="button" data-local="Copy Path">Copy Path</button>\n/* <button data-local="Gone">Gone</button> */` }], [allowed[0]!]),
-    ['src/components/XSettings.tsx: LOCAL_BUTTONS names "Copy Path" but no raw <button> with that data-local is drawn (remove the entry)'],
-  );
-  // Two buttons with one listed name both pass; two buttons with an unlisted name fail.
-  assert.deepEqual(
-    localButtonProblems([{ file: "src/components/XSettings.tsx", text: `<button data-local="Copy Path">A</button><button data-local="Copy Path">B</button>` }], allowed),
+    localButtonProblems([{ file, text: `<div></div>` }], [{ file: "src/components/Other.tsx", name: "Other", why: "opens a local card" }], here({ "src/components/Other.tsx": `<button data-local="Other">Other</button>` })),
     [],
   );
-  // LOCAL_BUTTONS entries each carry a file, a name and a why, and name a file+name once.
-  assert.ok(LOCAL_BUTTONS.every((e) => e.file && e.name && e.why), "each LOCAL_BUTTONS entry names its file, button and reason");
+  // An unnamed raw button fails, and its listed name is then stale too.
+  assert.deepEqual(localButtonProblems([{ file, text: `<button type="button">Copy Path</button>` }], [entry], here({ [file]: `<button type="button">Copy Path</button>` })), [
+    `${file}: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`,
+    `${file}: LOCAL_BUTTONS names "Copy Path" but no raw <button data-local="Copy Path"> is drawn (remove the entry)`,
+  ]);
+  // Two buttons with one listed name both pass; comments are stripped (a commented-out button is no button and satisfies no entry).
+  assert.deepEqual(localButtonProblems([{ file, text: `<button data-local="Copy Path">A</button><button data-local="Copy Path">B</button>` }], [entry], here({ [file]: text })), []);
+  assert.deepEqual(localButtonProblems([{ file, text: `// <button data-local="Gone">Gone</button>\n/* <button data-local="X"> */` }], [], here({ [file]: `// <button data-local="Gone">` })), []);
+  // The real tree: the registry names each file's button once, every entry has a why, and it matches the drawn buttons both ways.
   const keys = LOCAL_BUTTONS.map((e) => `${e.file}|${e.name}`);
   assert.equal(new Set(keys).size, keys.length, "LOCAL_BUTTONS names a file's button once");
-  // The real tree: every raw <button> in a kit-drawn screen's files is a listed local button.
   assert.deepEqual(kitDrawnLocalButtonProblems(), []);
+});
+
+test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_INTERIMS list, separate from the LOCAL_BUTTONS registry", () => {
+  const general = "src/components/GeneralSettings.tsx";
+  assert.equal(BUTTON_INTERIMS[general]?.count, 10);
+  assert.match(BUTTON_INTERIMS[general]?.why ?? "", /item 65/);
+  // An interim count that grows fails; one that falls is stale (shrink-only); a file not yet kit-drawn is dormant.
+  assert.deepEqual(interimProblems({ [general]: 11 }, BUTTON_INTERIMS), [
+    `${general}: 11 raw <button> (interim allows 10: ${BUTTON_INTERIMS[general]!.why})`,
+  ]);
+  assert.deepEqual(interimProblems({ [general]: 10 }, BUTTON_INTERIMS), []);
+  assert.deepEqual(interimProblems({ [general]: 9 }, BUTTON_INTERIMS), [`${general}: listed 10, draws 9`]);
+  assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, BUTTON_INTERIMS), ["src/components/Other.tsx: 3 raw <button>"]);
+  assert.deepEqual(interimProblems({}, BUTTON_INTERIMS), [], "a file not yet kit-drawn is dormant in the interim list");
+  // The real tree: the interim counts match the kit-drawn screens' raw buttons.
+  assert.deepEqual(kitDrawnInterimProblems(), []);
 });
 
 test("item 88: no kit-drawn screen casts a value to Action or ActionBinding (only a kit maker's result or a declared object from shared/settings)", () => {

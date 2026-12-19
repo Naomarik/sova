@@ -96,10 +96,26 @@ describe("an MCP server's sign-in read point follows every write", () => {
     assert.deepEqual(reads(), none(1), "only this server's sign-in is gone");
     assert.equal(statSync(authFile()).mode & 0o777, 0o600, "the file pi's store keeps stays owner-only");
     const bytes = readFileSync(authFile(), "utf8");
+    const inode = statSync(authFile()).ino;
     forgetSignIn(PROBE);
     forgetSignIn(normalizeEntry("elsewhere", { url: "https://nowhere.example/" }, "computer"));
     assert.ok(readFileSync(authFile(), "utf8") === bytes, "forgetting one that isn't there writes nothing");
+    assert.equal(statSync(authFile()).ino, inode, "not even by rewriting the same bytes in place (S1)");
     assert.deepEqual(reads(), none(1));
+  });
+
+  test("S1: forgetting never overwrites a file it can't read or that isn't an object: same bytes and same inode", () => {
+    for (const text of ["not json", "null", "3", "[]", '"text"']) {
+      writeFileSync(authFile(), text);
+      const before = statSync(authFile());
+      forgetSignIn(PROBE);
+      forgetSignIn(OTHER);
+      forgetSignIn(normalizeEntry("elsewhere", { url: "https://nowhere.example/" }, "computer"));
+      const after = statSync(authFile());
+      assert.equal(readFileSync(authFile(), "utf8"), text, `the bytes stay for ${JSON.stringify(text)}`);
+      assert.equal(after.ino, before.ino, `the inode stays for ${JSON.stringify(text)}`);
+      assert.deepEqual(reads(), none(), `the read point holds no sign-in for ${JSON.stringify(text)}`);
+    }
   });
 });
 

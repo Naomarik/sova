@@ -92,12 +92,23 @@ const workerNiceOverride = (env: NodeJS.ProcessEnv): { value: number; from: stri
   return nice === undefined ? undefined : { value: nice, from: "SOVA_WORKER_NICE" };
 };
 
+/**
+ * The document the worker priority declaration reads: its saved `workerNice` is read from an object document whatever
+ * the file's version (a version-less file the Create chat's card wrote before version 1, or another version), as
+ * readWorkerNice always read it. The shared rule requires version 1 for the store, so hand it a version-1 document
+ * holding only that key; every other setting still sees the file's own document and version.
+ */
+const workerDoc = (doc: unknown): unknown => {
+  if (!isObject(doc)) return undefined;
+  return { version: 1, ...(Object.hasOwn(doc, "workerNice") ? { workerNice: doc.workerNice } : {}) };
+};
+
 /** The settings in force over one document of this file (pure): the shared in-force rule over each declaration. */
 const webIn = (doc: unknown, env: NodeJS.ProcessEnv = process.env): WebInForce => ({
   "alignment.review": reviewIn(doc),
   "experimental.antigravity": inForce(EXPERIMENTAL["experimental.antigravity"], { doc }),
   "general.chat-homes": inForce(GENERAL["general.chat-homes"], { doc }),
-  "general.worker-priority": inForce(GENERAL["general.worker-priority"], { doc, ...(workerNiceOverride(env) ? { override: workerNiceOverride(env) } : {}) }),
+  "general.worker-priority": inForce(GENERAL["general.worker-priority"], { doc: workerDoc(doc), ...(workerNiceOverride(env) ? { override: workerNiceOverride(env) } : {}) }),
 });
 
 /** This file's document as stored (parsed JSON), or undefined when it is missing or corrupt: nothing stored. */
@@ -251,8 +262,10 @@ export function reviewInForce(): WebInForce["alignment.review"] {
 
 /**
  * Worker priority (general.worker-priority, saved by the Create chat's workers.priority card): re-reads the file, keeps
- * every other key and writes `workerNice` whole in a version 1 document, atomic via tmp + rename. The read point answers
- * it (with SOVA_WORKER_NICE's override); process-priority.ts and the subagents extension read it there.
+ * every other key and the document's shape (a version-less file stays version-less and no other key starts to count;
+ * an existing version stays as it was) and writes `workerNice`, atomic via tmp + rename. The read point answers it
+ * (with SOVA_WORKER_NICE's override), reading its saved value whatever the file's version; process-priority.ts and the
+ * subagents extension read it there.
  */
 export function writeWorkerNice(value: number): void {
   let stored: Record<string, unknown> = {};
@@ -262,7 +275,7 @@ export function writeWorkerNice(value: number): void {
   } catch {
     stored = {};
   }
-  const next = { ...stored, version: 1, workerNice: value };
+  const next = { ...stored, workerNice: value };
   mkdirSync(dirname(FILE()), { recursive: true });
   const tmp = `${FILE()}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);

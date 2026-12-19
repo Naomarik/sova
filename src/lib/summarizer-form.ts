@@ -8,6 +8,7 @@
 // so a model that is merely off for subagents still summarizes. Reading `denied` would warn about
 // a skip that never happens.
 
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { DelegateOptions, SummarizerBackend, SummarizerChoice, SummarizerSettings } from "../../shared/protocol";
 import { namedModel, providerWord } from "../../shared/fireworks";
 import { claudeModelName } from "./format";
@@ -51,9 +52,9 @@ export function summarizerDenial(policy: ModelPolicy | null, choice: SummarizerC
   if (!policy || !choice.model) return null;
   const ref = lower(choice.model);
   const provider = choice.backend === "pi" ? ref.slice(0, Math.max(0, ref.indexOf("/"))) : choice.backend;
-  if (provider && policy.disabledProviders.some((p) => lower(p) === provider)) return `${providerWord(provider)} is turned off in Settings → Models`;
+  if (provider && policy.disabledProviders.some((p) => lower(p) === provider)) return `${providerWord(provider)} is turned off in ${settingsPath("models")}`;
   const refs = choice.backend === "pi" ? [ref] : [ref, `${choice.backend}/${ref}`];
-  if (policy.disabledModels.some((m) => refs.includes(lower(m)))) return `${namedModel(choice.model)} is turned off in Settings → Models`;
+  if (policy.disabledModels.some((m) => refs.includes(lower(m)))) return `${namedModel(choice.model)} is turned off in ${settingsPath("models")}`;
   return null;
 }
 

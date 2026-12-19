@@ -1,4 +1,5 @@
 import { onMount } from "solid-js";
+import { settingsPath } from "../../shared/settings-screen-names";
 import { alignmentForm } from "../lib/alignment-draft";
 import { PAGE } from "../lib/settings-pages/alignment";
 import { PageView, type FormWords } from "./form/page";
@@ -10,7 +11,7 @@ export const ALIGNMENT_WORDS: FormWords = { readFailed: "Couldn't read the align
 export const ALIGNMENT_VIEWS = {
   connected: () => (
     <p class="field-hint" data-item="alignment.eagerness#profiles">
-      A profile can set its own eagerness, writing style and visuals (Settings → Profiles, its Models part).
+      A profile can set its own eagerness, writing style and visuals ({settingsPath("profiles")}, its Models part).
     </p>
   ),
 };

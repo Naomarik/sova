@@ -214,6 +214,26 @@ describe("the prompt and the tool set stay in step", () => {
     for (const gone of ["modes", "teams"]) await assert.rejects(nav.execute("n5", { page: "settings", settings_tab: gone }, undefined, undefined, {} as never), /settings_tab must be one of/);
     await assert.rejects(nav.execute("n3", {}, undefined, undefined, {} as never), /Give a session, a group, a page, an org, or a url/);
   });
+
+  test("sova_navigate names each Settings screen it opens by Settings' own name table, so a rename reaches it", async () => {
+    const { SETTINGS_TABS: ALL, SETTINGS_TAB_LABEL } = await import("../shared/settings-screen-names");
+    const { SETTINGS_TABS: OPENS } = await import("./overseer-tools");
+    const nav = buildOverseerTools().find((t) => t.name === "sova_navigate")!;
+    const label = async (tab: string) => ((await nav.execute("r", { page: "settings", settings_tab: tab }, undefined, undefined, {} as never)).details as { label: string }).label;
+    for (const tab of ALL) assert.ok(SETTINGS_TAB_LABEL[tab].trim(), `${tab} has a name`);
+    for (const tab of OPENS) {
+      assert.ok((ALL as readonly string[]).includes(tab), `${tab} is a Settings screen`);
+      assert.equal(await label(tab), `Open Settings → ${SETTINGS_TAB_LABEL[tab]}`);
+      // Renamed in the table, the Overseer says the new name: it is read, never spelled out here.
+      const was = SETTINGS_TAB_LABEL[tab];
+      SETTINGS_TAB_LABEL[tab] = `Renamed ${tab}`;
+      try {
+        assert.equal(await label(tab), `Open Settings → Renamed ${tab}`);
+      } finally {
+        SETTINGS_TAB_LABEL[tab] = was;
+      }
+    }
+  });
 });
 
 describe("bounded, untrusted transcript reads", () => {

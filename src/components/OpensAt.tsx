@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal, For, Match, onMount, Show, Switch } from "solid-js";
 import { Portal } from "solid-js/web";
 import { PREVIEW_TUNNELS_MAX, type PublicLinksInfo } from "../../shared/public-links";
@@ -94,17 +95,17 @@ export function OpensAtChoices(props: { info: PublicLinksInfo; selected?: OpensA
 const SETUP: Readonly<Record<OpensAtSetupKind, { title: string; body: string; chat: boolean }>> = {
   account: {
     title: "Set up Cloudflare Account",
-    body: "Make a tunnel in your Cloudflare dashboard, point your domain at this computer, then paste the address and the tunnel's token in Settings → Public links.",
+    body: `Make a tunnel in your Cloudflare dashboard, point your domain at this computer, then paste the address and the tunnel's token in ${settingsPath("public-links")}.`,
     chat: true,
   },
   funnel: {
     title: "Set up Tailscale Funnel",
-    body: "Turn on Funnel for this computer in Tailscale, then save its address in Settings → Public links and verify it.",
+    body: `Turn on Funnel for this computer in Tailscale, then save its address in ${settingsPath("public-links")} and verify it.`,
     chat: true,
   },
   "web-server": {
     title: "Set up your own web server",
-    body: "Point your domain at this computer and have Caddy or nginx forward it to Sova's share port, then save the address in Settings → Public links and verify it.",
+    body: `Point your domain at this computer and have Caddy or nginx forward it to Sova's share port, then save the address in ${settingsPath("public-links")} and verify it.`,
     chat: true,
   },
   through: {
@@ -233,7 +234,7 @@ export function TunnelPrompts(props: { info: PublicLinksInfo }) {
         <Banner
           tone="warn"
           title="Your public links setup can't be read."
-          body="Fix it or save it again in Settings → Public links."
+          body={`Fix it or save it again in ${settingsPath("public-links")}.`}
           action={
             <button type="button" class="button button-sm button-ghost" onClick={() => openSettings("public-links")}>
               Open Settings

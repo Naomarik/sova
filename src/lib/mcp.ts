@@ -1,6 +1,7 @@
 // The words and small decisions of MCP servers (§app/mcp, §design.copy-deck/mcp-servers): the server
 // sends codes and data, and every sentence a row, a dialog, the setup card or a chat note draws is
 // here. Pure, so each is tested against the state it must not be said in.
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { McpErrorLine, McpNewServer, McpNote, McpProjectServers, McpRowState, McpServerRow, McpToolName, SetupMcp } from "../../shared/mcp";
 import type { Tone } from "../components/ui";
 import { tokenFacts } from "./session-setup";
@@ -167,7 +168,7 @@ type SetupRow = SetupMcp["rows"][number];
 export function setupOffLine(r: SetupRow): string | null {
   switch (r.off) {
     case "waiting":
-      return r.source === "project" ? "Waiting for You. Approve it on the project page." : "Waiting for You. Approve it in Settings → MCP Servers.";
+      return r.source === "project" ? "Waiting for You. Approve it on the project page." : `Waiting for You. Approve it in ${settingsPath("mcp-servers")}.`;
     case "no-check":
       return NO_CHECK;
     case "sandbox":

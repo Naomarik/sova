@@ -1,5 +1,4 @@
 import { createEffect, createRoot } from "solid-js";
-import { getWebSettings } from "./api";
 import { setAdversarialReview } from "./align-review";
 import { joinFooter } from "./settings-draft";
 import { ALIGNMENT_FORM } from "./settings-forms/alignment";
@@ -24,14 +23,3 @@ createRoot(() =>
   }),
 );
 
-/**
- * At startup: the saved review switch reaches what it gates in Settings (the Reviewer section) and,
- * for a chat whose server doesn't say its own flag, the card (§chat.alignment-review/flag).
- * Unreadable leaves it off.
- */
-export function loadAlignment(): void {
-  getWebSettings().then(
-    (s) => setAdversarialReview(s.alignment?.review === true),
-    () => setAdversarialReview(false),
-  );
-}

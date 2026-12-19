@@ -289,7 +289,7 @@ export type AssistantModelProblem = "unavailable" | "turned-off";
 export interface AssistantInfo {
   /** The org's resolved model per kind of work (its own pick, else the default); null when neither is set. */
   models: Partial<Record<WorkKind, ResolvedPick | null>>;
-  /** The host's default (Settings → Organizations), or null. */
+  /** The host's default (Settings → Hand-off defaults), or null. */
   default: PricedPick | null;
   /** The resolved reply model runs here: the assistant answers (§app.project-assistant/chat). */
   ready: boolean;

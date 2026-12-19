@@ -1,5 +1,5 @@
 /**
- * Settings → Organizations' limits, read by the form (src/lib/baton-settings-draft.ts) and the save
+ * Settings → Hand-off defaults' limits, read by the form (src/lib/baton-settings-draft.ts) and the save
  * (server/baton-settings.ts), refused in the same words (shared/form-rules.ts). shared/baton.ts
  * re-exports the bounds for everything else that keeps a session within them.
  */

@@ -92,7 +92,7 @@ export function batonSettingsView(): BatonSettings {
   return { ...s, assistant: pricedPick(s.assistant ?? null) };
 }
 
-/** PUT /api/baton/settings (Settings → Organizations' Save Changes): never the assistant's default (its own route). */
+/** PUT /api/baton/settings (Settings → Hand-off defaults' Save Changes): never the assistant's default (its own route). */
 export function saveBatonSettings(body: unknown): BatonSettings {
   const result = writeBatonSettings(body);
   if ("error" in result) throw new OrgError(result.error, 400);
@@ -100,7 +100,7 @@ export function saveBatonSettings(body: unknown): BatonSettings {
 }
 
 /**
- * PUT /api/settings/project-assistant {assistant} (Settings → Organizations' Save Changes, when the
+ * PUT /api/settings/project-assistant {assistant} (Settings → Hand-off defaults' Save Changes, when the
  * default changed): its own route so a mesh peer needs `admin` for it, as for an org's own pick
  * (server/mesh/access.ts: `settings` writes). Saving the host's FIRST default adopts, once, every
  * org's pick that equals it exactly (§app.project-assistant/models); later saves never clear a pick.

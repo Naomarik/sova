@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createUniqueId, For } from "solid-js";
 import { Portal } from "solid-js/web";
 import { KEYS, keyHint } from "../commands/keys";
@@ -64,7 +65,7 @@ export default function ShortcutSheet(props: { onClose(): void }) {
           <button
             type="button"
             class="button button-ghost"
-            title="Change these keys in Settings → Keyboard"
+            title={`Change these keys in ${settingsPath("keyboard")}`}
             onClick={() => {
               props.onClose();
               editKey(); // Settings → Keyboard, no row recording

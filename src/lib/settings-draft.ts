@@ -1,6 +1,7 @@
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { check, type FieldCheck, firstIssue, type Rule } from "../../shared/form-rules";
-import { SETTINGS_TABS, type SettingsTab } from "./settings-nav";
+import type { SettingsTab } from "./settings-nav";
+import { PAGES } from "./settings/pages/index";
 import type { Held } from "./settings-kit/held";
 import type { FormStatus } from "../../shared/settings-kit";
 
@@ -133,9 +134,12 @@ export interface GatedForm {
 
 const registry: GatedForm[] = [];
 
+/** Each screen's place in the rail: Frame's page list (src/lib/settings/pages), J's groups in order. */
+const RAIL: ReadonlyMap<string, number> = new Map(PAGES.map((p, i) => [p.id, i]));
+
 /** Every Save-gated form, in rail order (then by name within a tab: Delegate before Spec). */
 export function gatedForms(): readonly GatedForm[] {
-  const at = (t: SettingsTab) => SETTINGS_TABS.indexOf(t);
+  const at = (t: SettingsTab) => RAIL.get(t) ?? Number.MAX_SAFE_INTEGER;
   return [...registry].sort((a, b) => at(a.tab) - at(b.tab) || a.label.localeCompare(b.label));
 }
 

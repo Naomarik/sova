@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ResetPartOf, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
@@ -233,6 +233,21 @@ export const ROW_CONFIRM_ASK = (b: RowConfirmBinding): Promise<ConfirmAnswer> =>
 // @ts-expect-error a row confirm's answer carries a ConfirmAnswer
 export const ROW_CONFIRM_ANSWER_BAD = (b: RowConfirmBinding): void => b.answer("yes");
 export const PAGE_ACTION: PageAction = null as never as RowConfirmBinding;
+// Item 123 (contract fields): a reorder control's plain-data words (ReorderCopy: up, down, upName, downName) and its
+// props over a list field or list part (ReorderProps<T>.field: RowBinding<T[]>); a page editor's copy may carry a
+// ReorderCopy under a mark for R1; a list part's PartSpec.kind is "list".
+export const REORDER_COPY: ReorderCopy = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
+// @ts-expect-error a reorder control names both buttons' accessible names
+const REORDER_NO_DOWN_NAME: ReorderCopy = { up: "Up", down: "Down", upName: "Move {item} up" };
+void REORDER_NO_DOWN_NAME;
+export const REORDER_PROPS = (field: RowBinding<string[]>, part: PartBinding<string[]>): ReorderProps<string>[] => [
+  { field, index: 0, count: 2, item: "A", copy: REORDER_COPY },
+  { field: part, index: 1, count: 2, item: "B", copy: REORDER_COPY, part: "move", disabled: "One action is running." },
+];
+export const EDITOR_COPY_REORDER: EditorCopy = { "accounts.claude-order#move": REORDER_COPY, replace: "Replace" };
+// @ts-expect-error a reorder control's field holds a list, never one item's text
+const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
+void REORDER_NOT_LIST;
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

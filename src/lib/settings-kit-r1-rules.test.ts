@@ -1079,6 +1079,59 @@ test("item 52: R1 confirms a part action's open confirm under its own <base>#<ke
   assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
 });
 
+test("item 123: R1 checks a reorder control's parity mark, plain-data labels and accessible names, and the list's ends", async () => {
+  const { reorderProblems } = await import("./settings-kit/r1.test.helper");
+  const COPY = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
+  const page = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.claude-order#move": COPY } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="accounts">${body}</div>`;
+  const control = (index: number, count: number, o: { mark?: string | false; upLabel?: string; downLabel?: string; upName?: string; downName?: string; upOff?: boolean; downOff?: boolean } = {}) => {
+    const mark = o.mark === false ? "" : ` data-item="${o.mark ?? "accounts.claude-order#move"}"`;
+    const upOff = o.upOff ?? index === 0;
+    const downOff = o.downOff ?? index === count - 1;
+    return (
+      `<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="${index}" data-reorder-count="${count}"${mark}>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="up" aria-label="${o.upName ?? `Move Login ${index + 1} up`}"${upOff ? " disabled" : ""}>${o.upLabel ?? "Up"}</button>` +
+      `<button type="button" class="button button-sm button-ghost" data-reorder-by="down" aria-label="${o.downName ?? `Move Login ${index + 1} down`}"${downOff ? " disabled" : ""}>${o.downLabel ?? "Down"}</button>` +
+      `</span>`
+    );
+  };
+  // A middle item passes: names match the plain-data templates with any item name filled in, labels are the copy's.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), []);
+  // First item's Up and last item's Down are off; a middle item's buttons on.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3) + control(2, 3))]), []);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the first item's Up is on"]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(2, 3, { upOff: false, downOff: false }))]), ["accounts.claude-order#move: the last item's Down is on"]);
+  // Fewer than two items draws no reorder controls.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(0, 1))]), ["accounts.claude-order#move: draws reorder controls for a list of 1 item(s) (fewer than two draws none)"]);
+  // A screen literal for the label or the name is red (the words must be the plain-data copy's).
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upLabel: "Earlier" }))]), [
+    'accounts.claude-order#move: its up button says "Earlier", not the plain-data label "Up"',
+  ]);
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, upName: "Move Login 2" }))]), [
+    'accounts.claude-order#move: its up button is named "Move Login 2", not the plain-data template "Move {item} up" filled with the item',
+  ]);
+  // No aria-label: the visible label names it, not the template — red.
+  assert.deepEqual(
+    reorderProblems("accounts", page as never, [editor(`<span class="cluster reorder" data-reorder="accounts.claude-order" data-reorder-index="1" data-reorder-count="3" data-item="accounts.claude-order#move"><button type="button" data-reorder-by="up">Up</button><button type="button" data-reorder-by="down" aria-label="Move Login 2 down">Down</button></span>`)]),
+    ['accounts.claude-order#move: its up button is named "Up", not the plain-data template "Move {item} up" filled with the item'],
+  );
+  // The parity mark is required and must name a declared setting of the editor.
+  assert.deepEqual(reorderProblems("accounts", page as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: false }))]), [
+    "accounts.claude-order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  const wrongMark = { ...page, sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"], copy: { "accounts.pool-order#order": COPY } }] }] };
+  assert.deepEqual(reorderProblems("accounts", wrongMark as never, [editor(control(1, 3, { upOff: false, downOff: false, mark: "accounts.pool-order#order" }))]), [
+    "accounts.pool-order#order: a reorder control in the editor accounts draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings",
+  ]);
+  // No plain-data words in the page editor's copy for that mark: red (never a screen literal).
+  const noCopy = { screen: "accounts", sections: [{ id: "providers", items: [{ editor: "accounts", settings: ["accounts.claude-order"] }] }] };
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [editor(control(1, 3, { upOff: false, downOff: false }))]), [
+    'accounts.claude-order#move: has no plain-data reorder words in the copy of the editor accounts (a ReorderCopy under "accounts.claude-order#move")',
+  ]);
+  // A control outside the editor's region is not judged here.
+  assert.deepEqual(reorderProblems("accounts", noCopy as never, [control(1, 3, { upOff: false, downOff: false })]), []);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");

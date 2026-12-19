@@ -369,7 +369,7 @@ export type MeshInForce = InForceOf<
 >;
 
 /** The file as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
-function peersDoc(file: string): unknown {
+export function readPeersDoc(file = peersFile()): unknown {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as unknown;
   } catch {
@@ -385,7 +385,14 @@ function peersDoc(file: string): unknown {
  * value is kept as it is. `file` null: no file at all (the runtime while peers.json belongs to another folder or machine).
  */
 export function meshInForce(file: string | null = peersFile()): MeshInForce {
-  const doc = file === null ? undefined : peersDoc(file);
+  return meshInForceOfDoc(file === null ? undefined : readPeersDoc(file));
+}
+
+/**
+ * The same seven settings in force over a document already read (the runtime's last good read, kept beside its peer
+ * list while peers.json is unusable): the owner's one parse and `inForce` rule, with SOVA_SYNC_LOGIN_KINDS read now.
+ */
+export function meshInForceOfDoc(doc: unknown): MeshInForce {
   const config = (): PeersConfig | undefined => {
     if (doc === undefined) return undefined;
     const v = validatePeers(doc);

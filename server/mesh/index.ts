@@ -38,7 +38,7 @@ import { type ListenerDeps, PeerListener } from "./listener";
 import { addressIdentity, identityMode } from "./address-identity";
 import { REFUSED_HEADER } from "./hello";
 import { getIdentity, setIdentity, type TailnetStatus } from "./localapi";
-import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, peersFileIn, meshInForce, type MeshInForce, readPeers, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
+import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, peersFileIn, meshInForce, meshInForceOfDoc, type MeshInForce, readPeers, readPeersDoc, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
 import { clickProofFor, takeClick } from "./click-proof";
 import { localRequest, PROXIED_HEADER, peerSocketRoute, RELAYED_HEADER, proxyTail, proxyPeer, upgradePeerSocket } from "./proxy";
 import { fetchPeer, setLanClients } from "./dial";
@@ -132,11 +132,25 @@ function sawPeer(id: string, up: boolean): void {
 const emptyConfig = (): PeersConfig => ({ self: { id: defaultSelfId(), label: defaultSelfId() }, peers: [], sync: {}, frontDoor: null });
 
 /**
- * Settings → Mesh's seven settings as this runtime acts on them, read afresh through the peers store's one read point
- * (`meshInForce`) at every call, never from the runtime's copy of the file. While peers.json belongs to another folder
- * or machine the mesh is off and acts on no file, as before: every setting its default, the name inherited.
+ * The document of the runtime's last good read of peers.json, kept with the peer list it loaded: while the file is
+ * missing or unusable the settings stay the ones it last loaded, never the declaration defaults (a credentials path:
+ * sync asks mesh.settings() over mesh.peers() without reloading). A good file is still read afresh at every call.
  */
-const settingsNow = (): MeshInForce => meshInForce(rt.homeMismatch ? null : peersFile());
+let lastGoodDoc: unknown = undefined;
+
+/**
+ * Settings → Mesh's seven settings as this runtime acts on them, read afresh through the peers store's one read point
+ * (`meshInForce`) at every call while peers.json is usable. While it is missing or unusable (before the runtime
+ * notices, and after the reload turns the mesh off), the settings the runtime last loaded stand beside the peer list
+ * it holds, never the declaration defaults. While peers.json belongs to another folder or machine the mesh is off and
+ * acts on no file, as before: every setting its default, the name inherited.
+ */
+const settingsNow = (): MeshInForce => {
+  if (rt.homeMismatch) return meshInForce(null);
+  const file = peersFile();
+  if (readPeers(file).ok) return meshInForce(file);
+  return lastGoodDoc !== undefined ? meshInForceOfDoc(lastGoodDoc) : meshInForce(file);
+};
 
 /**
  * `c` (the runtime's config: its peer list, serve URL, front-door order and the rest) with the seven settings as stored
@@ -219,6 +233,8 @@ function reload(): void {
   else delete rt.homeMismatch;
   if (r.ok && !mismatch) {
     rt.config = r.config;
+    const doc = readPeersDoc();
+    if (doc !== undefined) lastGoodDoc = doc;
     delete rt.error;
   } else if (r.ok) {
     rt.config = null;

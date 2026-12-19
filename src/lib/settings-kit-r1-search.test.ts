@@ -15,7 +15,6 @@ await r1Render("search", {
   states: "SEARCH_STATES",
   unquoted: {
     "SRC-007": { "Couldn't turn the local search service on/off.": "the failure line says on or off, one of the two, with the server's reason" },
-    "SRC-022": { "Reads …": "each helper row says Reads <what>, e.g. Reads PDFs" },
     "SRC-023": { "Saved in": "the section is headed Stored in (J-150); the row is the path with Copy Path" },
   },
 });

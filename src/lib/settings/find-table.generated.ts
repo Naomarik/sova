@@ -273,7 +273,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "merge-queue": [],
   "themes": [],
   "keyboard": [],
-  "mesh": [],
+  "mesh": [["this-host","This host",1,["mesh.host-name","mesh.front-door"]],["what-syncs","What syncs",1,["mesh.sync-settings","mesh.sync-themes","mesh.sync-extensions","mesh.sync-logins","mesh.subscriptions"]]],
   "public-links": [],
   "outreach": [],
   "voice": [],

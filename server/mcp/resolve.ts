@@ -3,7 +3,7 @@
 import { isAbsolute, resolve } from "node:path";
 import type { McpServerRow } from "../../shared/mcp";
 import { agentRoot } from "../state-root";
-import { readComputerList, readProjectList, reservedName, type McpEntry } from "./config";
+import { mcpListInForce, readProjectList, reservedName, type McpEntry } from "./config";
 import { versionOf, namedFolders } from "./fingerprint";
 import { mcpSecretInForce, secretValue } from "./saved-values";
 import { isApproved, type McpOwner } from "./trust";
@@ -13,8 +13,8 @@ export const baseOf = (owner: McpOwner): string => (owner.kind === "computer" ? 
 export const sourceOf = (owner: McpOwner): "computer" | "project" => (owner.kind === "computer" ? "computer" : "project");
 
 export function currentEntry(owner: McpOwner, name: string): McpEntry | undefined {
-  const list = owner.kind === "computer" ? readComputerList() : readProjectList(owner.checkout);
-  return list.entries.find((e) => e.name === name);
+  const entries = owner.kind === "computer" ? (mcpListInForce()["mcp-servers.servers"].value as McpEntry[]) : readProjectList(owner.checkout).entries;
+  return entries.find((e) => e.name === name);
 }
 
 export type McpRefused = NonNullable<McpServerRow["refused"]>;

@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -56,6 +56,20 @@ export type WriteAnswer<Ids extends SettingOnlyId> =
   | { ok: false; outcome: "refused" | "failed"; message: string; setting?: Ids; partial: boolean; status?: number };
 
 /**
+ * How a form reads a choice's `optionsFrom` (items 142, 147): the source setting's live value projected to the options
+ * a pick writes, and the field's sentence for a value outside them. Plain functions in a FormSpec (like read/write/
+ * check); the helpers live in src/lib/settings-kit/options-from.ts (`optionsFromField`) and are handed over by the
+ * screen whose form declares an `optionsFrom` setting (Keyboard), so the shared page chunk carries none of it.
+ * Required when any of the form's settings declares `optionsFrom`.
+ */
+export interface FormOptionsFrom {
+  /** The source's live array projected to the options (the written picks, in source order). */
+  options(of: OptionsFrom, source: unknown): readonly unknown[];
+  /** The field's sentence for a value outside `options`, or null when it is one of them (or none is allowed). */
+  problem(decl: Setting<unknown>, value: unknown, options: readonly unknown[]): string | null;
+}
+
+/**
  * One save unit of a page, as the screen writes it: the settings it holds, its route's read, and its write. Pure
  * over its transport: the same spec runs in the page and in the proof.
  */
@@ -72,6 +86,11 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * follows the server). Never throws for a refusal: it answers one.
    */
   write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>>;
+  /**
+   * An `optionsFrom` choice's model (item 147): required when any of this form's settings declares `optionsFrom`
+   * (hand it `optionsFromField` from src/lib/settings-kit/options-from.ts).
+   */
+  optionsFrom?: FormOptionsFrom;
   /**
    * A problem across its fields, or null: one sentence the person can act on ("The fallback is the same as the
    * primary."). Checked over the draft after every field's own rule passes; the form's problem is then
@@ -733,18 +752,23 @@ export interface RowProps<T> {
   values?: (value: T) => Readonly<Record<string, string>>;
 }
 /**
- * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
- * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
- * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
- * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
- * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ * What PageView hands a screen's row drawer for a page row it leaves to the screen's own module: the row's field, its
+ * copy, the page's live offer read (model rows) and the page's row template values (a select row's outside label and
+ * hint, item 24). The screen passes its drawers as PageView's `rowDrawers`, imported in the screen's own module so the
+ * row's code stays in that screen's chunk: MODEL_ROW_DRAWER (src/components/form/model-row.tsx) for a `model` row
+ * (item 138), LIST_ROW_DRAWER (src/components/form/list-row.tsx) for a `list` row (item 138), and CHOICE_SELECT_DRAWER
+ * (src/components/form/choice-select.tsx) for a `choice` row drawn as a select (`copy.as: "select"`) or with options
+ * from another setting's live value (`optionsFrom`, items 24 and 142; item 147). PageView throws when a page draws such
+ * a row with no matching drawer ("PageView needs rowDrawers.<kind> for <id>"), never a silent blank row.
  */
 export interface RowDrawerProps {
   field: FieldBinding<unknown>;
   copy?: RowCopy<unknown>;
   offer?: OfferRead;
+  /** The page's template values for this row (PageView's `values[id]`, item 24). */
+  values?: (value: unknown) => Readonly<Record<string, string>>;
 }
-/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+/** A component drawing a row PageView leaves to a screen's own drawer: MODEL_ROW_DRAWER, LIST_ROW_DRAWER or CHOICE_SELECT_DRAWER. */
 export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;

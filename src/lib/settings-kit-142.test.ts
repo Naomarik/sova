@@ -12,10 +12,11 @@ import { action, setting, type Setting } from "../../shared/settings/declare";
 import { declOf } from "../../shared/settings/index";
 import { KEYBOARD } from "../../shared/settings/keyboard";
 import type { FormSpec, PartSpec, RowConfirmBinding, Transport } from "../../shared/settings-kit";
-import { createAction, createActionPart, createRowConfirm, clearActionConfirms } from "./settings-kit/actions";
+import { createAction, createActionPart, clearActionConfirms } from "./settings-kit/actions";
+import { createRowConfirm } from "./settings-kit/row-confirm";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { optionsFromProblem } from "./settings-kit/options-from";
+import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
 import { choiceCardProblems, confirmProblems, elementsOf, partLabelProblems, textOf } from "./settings-kit/r1.test.helper";
 import { rowsOf } from "./settings/search";
 import "./settings-kit/all-declarations.test.helper";
@@ -25,6 +26,7 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const ssr = (url: URL) => importSsr(url, (s: string) => import.meta.resolve(s));
 const rows = await ssr(new URL("../components/form/rows.tsx", import.meta.url));
+const selectRow = await ssr(new URL("../components/form/choice-select.tsx", import.meta.url));
 const rowConfirm = await ssr(new URL("../components/form/row-confirm.tsx", import.meta.url));
 const keyRecorder = await ssr(new URL("../components/form/key-recorder.tsx", import.meta.url));
 
@@ -258,6 +260,7 @@ describe("item 142(5): optionsFrom — a choice's options from another setting's
       label: "Keyboard",
       save: "immediate",
       settings: ["keyboard.set", "keyboard.sets"],
+      optionsFrom: optionsFromField,
       read: async () => ({ values: { "keyboard.set": pick, "keyboard.sets": sets } }) as never,
       write: async (_t, next) => {
         writes.push(next);
@@ -308,19 +311,21 @@ describe("item 142(5): optionsFrom — a choice's options from another setting's
       label: "Keyboard",
       save: "immediate",
       settings: ["keyboard.set"],
+      optionsFrom: optionsFromField,
       read: async () => ({ values: { "keyboard.set": null } }) as never,
       write: async () => ({ ok: true, read: { values: { "keyboard.set": null } } }) as never,
     };
     assert.throws(() => createForm(spec, noTransport, plainCells), /keyboard\.set's optionsFrom names keyboard\.sets, which isn't in its form Keyboard/);
+    assert.throws(() => createForm({ ...spec, optionsFrom: undefined } as never, noTransport, plainCells), /keyboard\.set has optionsFrom: give its form optionsFrom/);
   });
 
   test("ChoiceRow draws the source options as a select (labels from the source, the chosen pick written) or as cards", async () => {
     const { field } = await pickForm();
-    const select = html(() => rows.ChoiceRow({ field, copy: { as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." } } as never));
+    const select = html(() => selectRow.ChoiceSelectRow({ field, copy: { as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." } } as never));
     assert.match(select, /<option value="default" data-item="keyboard\.set#default">Default<\/option>/);
     assert.match(select, /<option value="laptop" data-item="keyboard\.set#laptop">Laptop<\/option>/);
     assert.match(select, /Sets are shared by every device; the one you pick is in force in this browser\./);
-    const cards = html(() => rows.ChoiceRow({ field, copy: { hint: "Pick one." } } as never));
+    const cards = html(() => selectRow.ChoiceSelectRow({ field, copy: { hint: "Pick one." } } as never));
     assert.match(cards, /<label class="choice" data-item="keyboard\.set#default"/);
     assert.match(cards, /<span class="choice-title" id="setting-keyboard\.set-default-title">Default<\/span>/);
     assert.match(cards, /<label class="choice" data-item="keyboard\.set#laptop"/);
@@ -333,7 +338,7 @@ describe("item 142(5): optionsFrom — a choice's options from another setting's
       screen: "keyboard",
       sections: [{ id: "set", items: [{ row: "keyboard.set", copy: { as: "select" } }] }],
     } as never;
-    const ready = html(() => rows.ChoiceRow({ field, copy: { as: "select" } } as never));
+    const ready = html(() => selectRow.ChoiceSelectRow({ field, copy: { as: "select" } } as never));
     const source = (sets: readonly unknown[]) => () => sets;
     assert.deepEqual(choiceCardProblems("keyboard", page, ready, source(SETS)), []);
     // The source lacks one drawn option: red.

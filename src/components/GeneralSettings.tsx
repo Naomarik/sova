@@ -109,6 +109,35 @@ const [dialogPreviewError, setDialogPreviewError] = createSignal<string | null>(
 const [dialogStarted, setDialogStarted] = createSignal(false);
 const [dialogSending, setDialogSending] = createSignal(false);
 const [pendingUpgrade, setPendingUpgrade] = createSignal<{ target: string; back: boolean } | null>(null);
+/** Bumped when a visit starts or ends: an old visit's restart wait stops for good, even after a new visit opens. */
+let restartVisit = 0;
+/** Ends the current restart wait's health read at once when the visit ends (so the action finishes, never stays busy). */
+let stopRestartHealth: (() => void) | null = null;
+
+/**
+ * Clears General's own temporary UI state (GEN-080, the desk's visit rule): called when a visit starts and when it ends
+ * (leaving General or closing Settings), so a restart wait, the move dialog with its listing and errors, notes reading
+ * and a pending upgrade never carry over to the next visit.
+ */
+export function resetGeneralVisit(): void {
+  restartVisit++;
+  restartStopped = true;
+  stopRestartHealth?.();
+  stopRestartHealth = null;
+  setRestartPhase("idle");
+  setRestartLate(false);
+  setListing(false);
+  setListError(null);
+  setReadingNotes(false);
+  setDialogOpen(null);
+  setDialogPicking(true);
+  setDialogFolder("");
+  setDialogPreview(null);
+  setDialogPreviewError(null);
+  setDialogStarted(false);
+  setDialogSending(false);
+  setPendingUpgrade(null);
+}
 
 /** The screen's own state setters, for the live actions and the screen's tests (the fixtures live in a test helper). */
 export const generalUiSetters = {
@@ -546,15 +575,23 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     createAction(
       GENERAL["general.restart"],
       async (tr) => {
+        const visit = restartVisit;
+        const stoppedNow = (): boolean => restartStopped || visit !== restartVisit;
+        const stopped = new Promise<null>((resolve) => {
+          stopRestartHealth = () => resolve(null);
+        });
+        const health = (): Promise<string | null> => (stoppedNow() ? Promise.resolve(null) : Promise.race([healthStartedAt(), stopped]));
         const r = updatesState()?.running ?? null;
         setRestartPhase("sending");
         setRestartLate(false);
-        const from = (await healthStartedAt()) ?? r?.startedAt ?? null;
+        const from = (await health()) ?? r?.startedAt ?? null;
+        if (visit !== restartVisit) return { status: "saved", notes: [] };
         if (!from) {
           setRestartPhase("idle");
           return { status: "failed", message: "Couldn't restart Sova: it didn't say when it started, so we couldn't tell when it's back. Nothing was restarted.", partial: false };
         }
         const a = await route<{ scheduled: boolean }>(tr, "/api/updates/restart", { method: "POST" });
+        if (visit !== restartVisit) return { status: "saved", notes: [] };
         if (!a.ok) {
           setRestartPhase("idle");
           return { status: "failed", message: `Couldn't restart Sova: ${clause(a.message)}. Nothing was restarted.`, partial: false };
@@ -562,14 +599,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
         setRestartPhase("waiting");
         const at = await waitForRestart({
           before: from,
-          health: () => healthStartedAt(),
+          health,
           wait: (ms) => new Promise((r) => setTimeout(r, ms)),
           now: () => Date.now(),
           onLate: () => setRestartLate(true),
-          stopped: () => restartStopped,
+          stopped: stoppedNow,
         });
-        if (!at) return { status: "saved", notes: [] };
+        stopRestartHealth = null;
+        if (!at || visit !== restartVisit) return { status: "saved", notes: [] };
         await refreshUpdates();
+        if (visit !== restartVisit) return { status: "saved", notes: [] };
         setRestartLate(false);
         setRestartPhase("done");
         return { status: "saved", notes: [] };
@@ -1256,6 +1295,7 @@ export const GENERAL_ACTIONS = SCREEN.actions;
  * the chats folder) and the chats-folder poll (half a second while a move runs, else every 30 s). Answers the stop.
  */
 export function openGeneral(): () => void {
+  resetGeneralVisit();
   restartStopped = false;
   void updatesForm.load();
   void browserForm.load();
@@ -1272,8 +1312,8 @@ export function openGeneral(): () => void {
   void tick();
   return () => {
     gone = true;
-    restartStopped = true;
     clearTimeout(timer);
+    resetGeneralVisit();
   };
 }
 

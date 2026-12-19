@@ -609,6 +609,89 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
   assert.ok(textAt(failedOut, "general.agent-cpu#failed").includes("disk full."), "the failure reason is drawn once");
 });
 
+test("leaving General or closing Settings resets its own temporary state: restart wait, move dialog, listing, listing error, pending upgrade, reading notes", async () => {
+  reset();
+  const state = updates({ running: running({ startedAt: ISO }), notesAvailable: true });
+  const { calls, t } = standIn(baseRoutes({ updates: () => state, restart: () => json({ scheduled: true }, 202), notes: () => json({ title: "Release notes", markdown: "# Notes", url: null } satisfies UpdateNotes) }));
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  const ticks = async (n = 12) => {
+    for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0));
+  };
+  let healthCalls = 0;
+  let releaseHealth!: (r: Response) => void;
+  const lateHealth = new Promise<Response>((r) => (releaseHealth = r));
+  await withFetch(
+    (url) => {
+      if (url === "/api/health") return ++healthCalls === 1 ? json({ startedAt: ISO }) : lateHealth;
+      if (url === "/api/updates") return json(state);
+      if (url === "/api/settings") return json({ storage: { chatHomes: true } });
+      if (url === "/api/settings/context-approval") return json({ allowWithoutAsking: true });
+      if (url === "/api/settings/agent-cpu") return json(CPU);
+      if (url === "/api/chats-folder") return json(folder());
+      return json({ error: "no route" }, 404);
+    },
+    async () => {
+      // 1. Restart wait: start it while the health read is held, then leave General and come back.
+      void screen.actions.restartAct.press(async () => true);
+      for (let i = 0; i < 80 && !(healthCalls >= 2 && screen.actions.restartAct.running()); i++) await ticks(1);
+      assert.ok(page().includes("Sova is restarting. Waiting for it to answer…"), "the restart wait is drawn before leaving");
+      assert.equal(textAt(page(), "general.restart"), "Restarting…", "the button says Restarting… while waiting");
+      let stop = helper.openGeneral();
+      await ticks();
+      stop();
+      stop = helper.openGeneral();
+      await ticks();
+      assert.equal(page().includes("Sova is restarting. Waiting for it to answer…"), false, "a new visit starts with no restart wait");
+      assert.equal(textAt(page(), "general.restart"), "Restart Sova", "the button is Restart Sova again, not Restarting…");
+      // The old visit's wait answers with a new start time: it must not revive the old visit.
+      releaseHealth(json({ startedAt: ISO_LATER }));
+      await ticks(20);
+      assert.equal(page().includes("Sova is restarting. Waiting for it to answer…"), false, "the old wait does not resume");
+      assert.equal(page().includes("Restarted just now."), false, "the old wait does not land on the new visit");
+      stop();
+      await ticks();
+
+      // 2. Move dialog: open it, leave and come back, the dialog is closed.
+      noteChatsFolder(folder());
+      await screen.actions.changeAct.press(async () => true);
+      assert.ok(page().includes('data-item="general.move-chats#confirm"'), "Change… opens the move dialog");
+      stop = helper.openGeneral();
+      await ticks();
+      stop();
+      stop = helper.openGeneral();
+      await ticks();
+      assert.equal(page().includes('data-item="general.move-chats#confirm"'), false, "the move dialog is closed at the new visit");
+
+      // 3. Listing, listing error, pending upgrade, reading notes and a dialog error are cleared on leaving and reopening.
+      const s = helper.generalUiSetters;
+      formOf(forms, "Updates").field("general.update-source").pick({ kind: "release", tag: "" } as never);
+      s.setListing(true);
+      assert.ok(page().includes("Listing releases…"), "listing is drawn before leaving");
+      s.setListError("the repository isn't reachable");
+      s.setPendingUpgrade({ target: SHA, back: false });
+      s.setReadingNotes(true);
+      s.setDialogPreviewError("The folder can't be read.");
+      assert.equal(screen.disclosure.disabled(), "Reading the release notes…", "reading notes is marked before leaving");
+      stop();
+      stop = helper.openGeneral();
+      await ticks();
+      const out = page();
+      assert.equal(out.includes("Listing releases…"), false, "listing is cleared at the new visit");
+      assert.equal(out.includes("the repository isn't reachable"), false, "the listing error is cleared at the new visit");
+      assert.equal(screen.disclosure.disabled(), null, "the reading-notes flag is cleared at the new visit");
+      const appliesBefore = calls.filter((c) => c.path === "/api/updates/apply").length;
+      const outcome = await screen.actions.upgradeAct.press(async () => true);
+      assert.equal(outcome.status, "failed", "a cleared pending upgrade does not act");
+      assert.equal(screen.actions.upgradeAct.error()?.message, "There's no update on offer for what runs now. Check again.", "pressing Upgrade with no offer says so");
+      assert.equal(calls.filter((c) => c.path === "/api/updates/apply").length, appliesBefore, "a stale pending upgrade from the old visit sends no apply");
+      stop();
+    },
+  );
+});
+
 test("Done is the per-placement label on the move dialog's cancel-preview ButtonRow (Kit 82), and closes the finished dialog", async () => {
   reset();
   const { t } = standIn(baseRoutes({ updates: () => updates() }));

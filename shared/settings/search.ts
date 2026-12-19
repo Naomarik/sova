@@ -28,7 +28,7 @@ export const SEARCH = screen("search", {
     words: ["Can't start", "start the local search service"],
     effects: [{ context: "search", when: "at-once", note: "tries starting the switched-on service now", by: ["server/web/search-settings-routes.ts", "server/web/local-service.ts"] }],
   }),
-  "search.engine": fact({ id: "search.engine", label: "Container engine", words: ["Docker", "Podman", "Install Docker or Podman"], source: "probe" }),
-  "search.sources": fact({ id: "search.sources", label: "Sources", words: ["Available", "Not available", "Claude Code", "OpenAI"], source: "probe" }),
-  "search.helpers": fact({ id: "search.helpers", label: "Helper programs", words: ["pdftotext", "yt-dlp", "gh", "Found", "Not found"], source: "probe" }),
+  "search.engine": fact({ id: "search.engine", label: "Container engine", words: ["Docker", "Podman", "Install Docker or Podman"], source: "probe", where: "host" }),
+  "search.sources": fact({ id: "search.sources", label: "Sources", words: ["Available", "Not available", "Claude Code", "OpenAI"], source: "probe", where: "host" }),
+  "search.helpers": fact({ id: "search.helpers", label: "Helper programs", words: ["pdftotext", "yt-dlp", "gh", "Found", "Not found"], source: "probe", where: "host" }),
 });

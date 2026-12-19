@@ -113,6 +113,75 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
   });
 });
 
+describe("model row: a setting that may hold none (copy.none)", () => {
+  const switchCopy = {
+    picker: "worker" as const,
+    none: { form: "switch" as const, label: "Fallback", offLine: "No fallback: when the primary can't run, summaries wait until it can." },
+  };
+
+  test("fallback switch off while none is held: the switch is <id>#none, unchecked, the off line is drawn, the picker hidden", async () => {
+    const field = await bindForTest("memory.fallback", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: switchCopy }));
+    assert.match(out, /<label class="toggle toggle-switch spread" data-item="memory\.fallback#none">/);
+    const sw = /<input[^>]*type="checkbox"[^>]*role="switch"[^>]*>/.exec(out)?.[0] ?? "";
+    assert.ok(sw, `the switch's checkbox is drawn: ${out}`);
+    assert.doesNotMatch(sw, /\schecked/);
+    assert.match(out, /No fallback: when the primary can't run, summaries wait until it can\./);
+    assert.doesNotMatch(out, /<select/);
+    assert.doesNotMatch(out, /data-item="memory\.fallback#model"/);
+  });
+
+  test("fallback switch on holding a model: checked, no off line, the picker drawn inside <id>#model", async () => {
+    const field = await bindForTest("memory.fallback", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: switchCopy }));
+    const sw = /<input[^>]*type="checkbox"[^>]*role="switch"[^>]*>/.exec(out)?.[0] ?? "";
+    assert.match(sw, /\schecked/, "on when a model is held");
+    assert.doesNotMatch(out, /No fallback:/);
+    assert.match(out, /<div class="picker-grid" data-item="memory\.fallback#model">/);
+    assert.match(out, /<select[^>]*id="setting-memory\.fallback-backend"/);
+  });
+
+  test("chooseNone: off picks null (a change), on starts choosing with no half-made value, off at none stages nothing", async () => {
+    const field = await bindForTest("memory.fallback", { stored: sonnet });
+    let choosing = false;
+    rows.chooseNone(field, "none", (v: boolean) => (choosing = v));
+    assert.equal(choosing, false);
+    assert.equal(field.value(), null, "off picks null");
+    assert.equal(field.dirty(), true, "and stages it");
+    field.form.discard();
+    assert.deepEqual(field.value(), sonnet);
+    const none = await bindForTest("memory.fallback", { stored: null });
+    rows.chooseNone(none, "some", (v: boolean) => (choosing = v));
+    assert.equal(choosing, true, "on starts choosing");
+    assert.equal(none.value(), null, "with no half-made value: the value stays null");
+    assert.equal(none.dirty(), false, "and nothing is staged");
+    rows.chooseNone(none, "none", (v: boolean) => (choosing = v));
+    assert.equal(choosing, false);
+    assert.equal(none.dirty(), false, "off at none stages nothing");
+  });
+
+  test("none cards holding none: None (#none) and A model (#model) cards, None checked and the picker hidden", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: null });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } } }));
+    assert.match(out, /<div class="choices row-none" role="radiogroup" aria-label="Fallback model">/);
+    assert.match(out, /<label class="choice" data-item="decisions\.fallback#none"><input[^>]*type="radio"[^>]*checked/);
+    assert.match(out, /<label class="choice" data-item="decisions\.fallback#model"><input[^>]*type="radio"/);
+    assert.doesNotMatch(out, /decisions\.fallback#model"><input[^>]*type="radio"[^>]*checked/);
+    assert.match(out, />None</);
+    assert.match(out, />A model</);
+    assert.doesNotMatch(out, /<select/);
+  });
+
+  test("none cards holding a model: A model is checked and the picker shows under its mark", async () => {
+    const field = await bindForTest("decisions.fallback", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } } }));
+    assert.match(out, /<label class="choice" data-item="decisions\.fallback#model"><input[^>]*type="radio"[^>]*checked/);
+    assert.match(out, /<label class="choice" data-item="decisions\.fallback#none"><input[^>]*type="radio"(?![^>]*checked)/);
+    assert.match(out, /<div class="picker-grid" data-item="decisions\.fallback#model">/);
+    assert.match(out, /<select[^>]*id="setting-decisions\.fallback-backend"/);
+  });
+});
+
 describe("model row: pick picker (Provider, Model, Thinking)", () => {
   test("changing only the Provider stages nothing: Save keeps the saved default until a model is picked", async () => {
     const saved = { model: "zai/glm-5.3", thinking: "high" } as const;

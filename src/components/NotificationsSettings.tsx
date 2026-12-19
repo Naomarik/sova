@@ -7,8 +7,8 @@ import { notificationsForm } from "../lib/notifications-draft";
 import {
   asSentence,
   BLOCKED_TEXT,
-  createNotificationsLive,
   lastTryFailed,
+  mountNotifications,
   quietHoursProblem,
   supportWarning,
   testSummary,
@@ -216,23 +216,24 @@ export function makeNotificationsViews(source: NotificationsViewSource): Readonl
  * saved, a form holding edits keeps them and rebases on the read; the views follow the same read.
  */
 export function NotificationsSettings() {
-  const live = createNotificationsLive({
-    form: notificationsForm,
-    transport: pageTransport,
-    cells: solidCells,
-    support: pushSupport(),
-    permission: () => notificationPermission(),
-    thisDeviceId: async () => {
-      const sub = await currentSubscription().catch(() => null);
-      return sub ? deviceIdOf(sub.endpoint) : null;
+  const live = mountNotifications(
+    {
+      form: notificationsForm,
+      transport: pageTransport,
+      cells: solidCells,
+      support: pushSupport(),
+      permission: () => notificationPermission(),
+      thisDeviceId: async () => {
+        const sub = await currentSubscription().catch(() => null);
+        return sub ? deviceIdOf(sub.endpoint) : null;
+      },
+      enableDevice: () => enableThisDevice(),
+      disableDevice: () => disableThisDevice(),
+      deleteDevice: (dev: PushDevice) => deletePushSubscription({ id: dev.id }),
+      copyText: (text, done) => copyText(text, done),
     },
-    enableDevice: () => enableThisDevice(),
-    disableDevice: () => disableThisDevice(),
-    deleteDevice: (dev: PushDevice) => deletePushSubscription({ id: dev.id }),
-    copyText: (text, done) => copyText(text, done),
-  });
-  onCleanup(() => live.dispose());
-  onMount(() => void live.open());
+    { onMount: (run) => onMount(() => void run()), onCleanup: (run) => onCleanup(run) },
+  );
   const views = makeNotificationsViews(live.source);
   return (
     <div class="notifications-screen">

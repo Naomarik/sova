@@ -169,6 +169,26 @@ export interface NotificationsLive {
   dispose(): void;
 }
 
+/** How the screen's tab comes and goes: Solid's onMount and onCleanup in the component, plain stand-ins in tests. */
+export interface NotificationsLifecycle {
+  /** Register what starts the visit when its tab mounts (opens this visit's fresh factory). */
+  onMount(run: () => Promise<void>): void;
+  /** Register what runs when the tab is left or Settings closes (disposes this visit's factory). */
+  onCleanup(run: () => void): void;
+}
+
+/**
+ * The screen's assembly seam: one fresh live factory per visit, opened when its tab mounts and disposed when the tab
+ * is left or Settings closes. The component hands this Solid's onMount/onCleanup and this browser's deps; the screen's
+ * tests drive this same helper, so reusing one factory across visits or skipping the dispose turns them red.
+ */
+export function mountNotifications(deps: NotificationsDeps, lifecycle: NotificationsLifecycle): NotificationsLive {
+  const live = createNotificationsLive(deps);
+  lifecycle.onMount(() => live.open());
+  lifecycle.onCleanup(() => live.dispose());
+  return live;
+}
+
 type DeviceActionId = "notifications.enable-device" | "notifications.disable-device" | "notifications.remove-device" | "notifications.send-test";
 
 /**
@@ -236,13 +256,18 @@ export function createNotificationsLive(deps: NotificationsDeps): NotificationsL
   const disable = act("notifications.disable-device", "disable", "Turning Off…", async () => {
     await deps.disableDevice();
   });
+  const removes = new Map<string, ActionBinding>();
   const remove = (dev: PushDevice): ActionBinding => {
+    const known = removes.get(dev.id);
+    if (known) return known;
     const self = `remove:${dev.id}`;
-    return act("notifications.remove-device", self, undefined, async () => {
+    const binding = act("notifications.remove-device", self, undefined, async () => {
       // This browser's own device: drop its subscription too, so nothing re-adds it.
       if (dev.id === thisId.get()) await deps.disableDevice();
       else await deps.deleteDevice(dev);
     });
+    removes.set(dev.id, binding);
+    return binding;
   };
   const sendTest = act(
     "notifications.send-test",

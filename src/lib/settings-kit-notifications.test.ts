@@ -17,6 +17,7 @@ import {
   COPY_PATH_TOAST,
   createNotificationsLive,
   failureMessage,
+  mountNotifications,
   NO_WHY,
   notePushInfo,
   quietHoursProblem,
@@ -350,6 +351,114 @@ test("a new visit starts clean: Send Test's result, an action failure and its bu
   } finally {
     second.dispose();
   }
+});
+
+test("a failed Remove says why on that device's row after the list is read again; another device's row says nothing", async () => {
+  const info = pushInfoFixture({ devices: [PHONE, LAPTOP] });
+  let reads = 0;
+  const transport: Transport = async (path, init) => {
+    if (path === "/api/push" && !init?.method) {
+      reads++;
+      return Response.json(info);
+    }
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const live = createNotificationsLive({
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok",
+    permission: () => "granted",
+    thisDeviceId: async () => PHONE.id,
+    enableDevice: async () => {},
+    disableDevice: async () => {},
+    deleteDevice: async (d) => {
+      if (d.id === LAPTOP.id) throw new Error("The disk is full.");
+    },
+    copyText: async () => true,
+  });
+  try {
+    await live.open();
+    const pressed = live.source.remove(LAPTOP);
+    await pressed.press(async () => true);
+    assert.equal(pressed.error()?.message, "The disk is full.");
+    assert.equal(reads, 2, "the action re-read the list");
+    // The row is drawn again from the re-read's fresh device objects: its Remove must be the same action.
+    const again = live.source.remove({ ...LAPTOP });
+    assert.equal(again, pressed, "the factory keeps one Remove action per device id");
+    assert.equal(again.error()?.message, "The disk is full.", "after the re-read the row still says why Remove failed");
+    assert.equal(live.source.remove({ ...PHONE }).error(), null, "another device's row says nothing");
+    const out = render(form, live.source);
+    const rows = out.split(/<li class="push-device">/).slice(1).map((r) => r.split("</li>")[0]!);
+    const laptopRow = rows.find((r) => r.includes("MacBook Air · Safari")) ?? "";
+    const phoneRow = rows.find((r) => r.includes("Pixel 9 · Chrome")) ?? "";
+    assert.match(laptopRow, /The disk is full\./);
+    assert.doesNotMatch(phoneRow, /The disk is full\./);
+  } finally {
+    live.dispose();
+  }
+});
+
+test("the mount helper the component calls opens one fresh factory per visit and disposes it on leave or close", async () => {
+  let info = pushInfoFixture({ devices: [PHONE] });
+  const transport: Transport = async (path, init) => {
+    if (path === "/api/push" && !init?.method) return Response.json(info);
+    if (path === "/api/push/test" && init?.method === "POST") return Response.json({ results: [{ id: PHONE.id, label: PHONE.label, ok: true }] });
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const deps = {
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok" as const,
+    permission: () => "granted" as const,
+    thisDeviceId: async () => PHONE.id,
+    enableDevice: async () => {},
+    disableDevice: async () => {},
+    deleteDevice: async () => {},
+    copyText: async () => true,
+  };
+
+  // Visit 1: one mount registers exactly one open and one dispose; temporary state can appear on that factory.
+  const firstOpens: (() => Promise<void>)[] = [];
+  const firstCloses: (() => void)[] = [];
+  const first = mountNotifications(deps, { onMount: (run) => firstOpens.push(run), onCleanup: (run) => firstCloses.push(run) });
+  assert.equal(firstOpens.length, 1, "mount registers the screen's open");
+  assert.equal(firstCloses.length, 1, "mount registers the screen's dispose");
+  await firstOpens[0]!();
+  assert.equal(first.source.info()?.devices[0]?.id, PHONE.id);
+  await first.source.sendTest.press(async () => true);
+  assert.ok(first.source.testResult(), "the first visit has temporary state");
+  // Leaving the tab (or closing Settings) runs the registered dispose: this visit hears no more answers.
+  firstCloses[0]!();
+  info = pushInfoFixture({ devices: [LAPTOP] });
+  notePushInfo(info);
+  assert.equal(first.source.info()?.devices[0]?.id, PHONE.id, "a disposed visit hears no route answers");
+
+  // Visit 2 is a new mount: a fresh factory with nothing stale before its read and none of visit 1's temporary state.
+  const secondOpens: (() => Promise<void>)[] = [];
+  const secondCloses: (() => void)[] = [];
+  const second = mountNotifications(deps, { onMount: (run) => secondOpens.push(run), onCleanup: (run) => secondCloses.push(run) });
+  assert.notEqual(second.source, first.source, "two visits get two fresh factories");
+  assert.equal(second.source.info(), null, "a new visit draws nothing before its own read");
+  assert.equal(second.source.testResult(), null, "a new visit carries none of the first visit's temporary state");
+  await secondOpens[0]!();
+  assert.equal(second.source.info()?.devices[0]?.id, LAPTOP.id, "the new visit reads afresh");
+  assert.equal(second.source.testResult(), null);
+  secondCloses[0]!();
+
+  // Closing Settings resets the shared form; the next visit still gets a fresh factory and reads afresh.
+  form.reset();
+  const thirdOpens: (() => Promise<void>)[] = [];
+  const thirdCloses: (() => void)[] = [];
+  const third = mountNotifications(deps, { onMount: (run) => thirdOpens.push(run), onCleanup: (run) => thirdCloses.push(run) });
+  assert.equal(third.source.info(), null);
+  await thirdOpens[0]!();
+  assert.equal(third.source.info()?.devices[0]?.id, LAPTOP.id);
+  assert.equal(third.source.testResult(), null);
+  thirdCloses[0]!();
 });
 
 test("Enable and Turn Off run their own browser call; Remove drops this browser's subscription or deletes another; each re-reads the form", async () => {

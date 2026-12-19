@@ -26,14 +26,15 @@ import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
-import { PageView, type FormWords } from "./form/page";
+import { PageView, type MultiFormWords } from "./form/page";
 import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./DecisionSettings.css";
 
 /** The words Decisions' form banners are said in: the read and save failures in the screen's own words. */
-export const DECISIONS_WORDS: FormWords = {
+export const DECISIONS_WORDS: MultiFormWords = {
   readFailed: "Couldn't load the decision settings.",
+  readFailedPage: "Couldn't load the decision settings.",
   readUnchanged: "Nothing was changed.",
   saveFailed: "Couldn't save the decision settings.",
   saveUnchanged: "Your saved settings are unchanged.",

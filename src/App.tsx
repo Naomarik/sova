@@ -112,7 +112,7 @@ import { BrandLink, sessionHref, Sidebar } from "./components/Sidebar";
 import { SidebarResizer } from "./components/SidebarResizer";
 import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
-import { setExtensionListRefresh } from "./lib/extensions-settings";
+import { setExtensionListRefresh } from "./lib/extension-list-refresh";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { createLabelShow, LabelShowContext } from "./lib/label-show-page";

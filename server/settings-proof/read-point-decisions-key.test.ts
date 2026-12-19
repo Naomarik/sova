@@ -18,7 +18,9 @@ import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } f
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 import { readsThrough } from "./read-point-picks.test.helper";
 import { deleteJevKey, JEV_KEY_ENV, jevKeyFile, jevKeyInForce, last4, readJevKey, writeJevKey } from "../decide-secret";
-import { createDecisionRuntime } from "../decide-runtime";
+import { createDecisionRuntime, type DecisionRuntime } from "../decide-runtime";
+import { createJevProvider } from "../decide-jev";
+import { JEV_KEY_REFUSAL } from "../../shared/decision-limits";
 import { decisionsInfo, deleteKey, putJevKey } from "../decide-routes";
 
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "decisions-key");
@@ -70,11 +72,14 @@ describe("the Jev key's read point follows every write", () => {
       assert.deepEqual(edited.after, fromFile(a), "after the hand edit");
     });
 
-  test("the row's GET never carries the key", () => {
+  test("the row's GET never carries the key, only its last four characters", () => {
     writeJevKey(KEYS[1]);
-    const body = JSON.stringify(decisionsInfo(runtime));
+    const info = decisionsInfo(runtime);
+    const body = JSON.stringify(info);
+    assert.ok(typeof info.key.last4 === "string" && info.key.last4.length === 4, "the row shows a last four, four characters long");
     assert.ok(!body.includes(KEYS[1]), "the key is not in the row's GET");
-    assert.equal(decisionsInfo(runtime).key.present, true);
+    for (let i = 0; i + 5 <= KEYS[1]!.length; i++) assert.ok(!body.includes(KEYS[1]!.slice(i, i + 5)), `no run of five characters of the key is in the row's GET (at ${i})`);
+    assert.equal(info.key.present, true);
   });
 });
 
@@ -87,8 +92,15 @@ describe("the Jev key's read point says what is stored, what is in force and why
       assert.deepEqual({ is: which(k.value), why: k.why, stored: which(k.stored), from: k.from }, { is: 2, why: "overridden", stored: 0, from: JEV_KEY_ENV });
       assert.deepEqual(reads().readJevKey, { is: 2, source: "env" });
       assert.deepEqual(reads()["GET /api/settings/decisions"], { present: true, source: "env", last4Of: 2 });
-      assert.equal((await putJevKey({ key: KEYS[1] }, runtime)).status, 409, "the row can't save a key while the variable is set");
-      assert.equal(deleteKey(runtime).status, 409, "nor remove one");
+      const put = await putJevKey({ key: KEYS[1] }, runtime);
+      assert.equal(put.status, 409, "the row can't save a key while the variable is set");
+      assert.equal((put.body as { error?: string }).error, "SOVA_JEV_KEY is set in the server's environment; it overrides a stored key.", "the refusal is fixed words");
+      assert.ok(!JSON.stringify(put.body).includes(KEYS[2]!), "the refusal never names the variable's value");
+      assert.ok(!JSON.stringify(put.body).includes(KEYS[1]!), "nor the key pasted");
+      const del = deleteKey(runtime);
+      assert.equal(del.status, 409, "nor remove one");
+      assert.equal((del.body as { error?: string }).error, "SOVA_JEV_KEY is set in the server's environment; unset it there.", "the delete refusal is fixed words");
+      assert.ok(!JSON.stringify(del.body).includes(KEYS[2]!), "the delete refusal never names the variable's value");
       assert.equal(which(jevKeyInForce()[ID].stored), 0, "the stored key is kept as it was");
     } finally {
       delete process.env[JEV_KEY_ENV];
@@ -96,6 +108,43 @@ describe("the Jev key's read point says what is stored, what is in force and why
     assert.deepEqual(reads(), fromFile(0));
     const asArg = jevKeyInForce({ [JEV_KEY_ENV]: KEYS[1] })[ID];
     assert.deepEqual({ is: which(asArg.value), why: asArg.why }, { is: 1, why: "overridden" }, "the environment is the read point's argument too");
+  });
+
+  test("the Jev key's refusals are fixed words: never what was pasted, nor Jev's own text carrying the key", async () => {
+    delete process.env[JEV_KEY_ENV];
+    // A pasted value that is no key: the refusal is the fixed rule.
+    const raw = `has a space ${KEYS[1]}`;
+    const bad = await putJevKey({ key: raw }, runtime);
+    assert.equal(bad.status, 400);
+    assert.equal((bad.body as { error?: string }).error, JEV_KEY_REFUSAL);
+    assert.ok(!JSON.stringify(bad.body).includes(KEYS[1]!), "the refusal never echoes what was pasted");
+    // A Jev that echoes the Authorization header (the key) in its refusal body.
+    const echo = (status: number) =>
+      createJevProvider({
+        key: () => null,
+        fetch: (async (_url: string, init: RequestInit) =>
+          new Response(JSON.stringify({ detail: { error_type: "authentication_error", message: `bad ${String((init.headers as Record<string, string>).authorization)}` } }), { status })) as unknown as typeof fetch,
+      });
+    const rejecting = echo(401);
+    const refusedCheck = await rejecting.checkKey(KEYS[1]!);
+    assert.equal(refusedCheck.failure, "auth");
+    assert.ok(refusedCheck.message?.startsWith("Jev rejected the key"), `fixed words: ${refusedCheck.message}`);
+    assert.ok(!refusedCheck.message?.includes(KEYS[1]!), "the checked key is scrubbed from the message");
+    const rt = {
+      jev: { checkKey: (k: string) => rejecting.checkKey(k) },
+      keyInfo: () => ({ present: true, status: "rejected" as const }),
+      setKeyStatus: () => {},
+    } as unknown as DecisionRuntime;
+    const refused = await putJevKey({ key: KEYS[1] }, rt);
+    assert.equal(refused.status, 422);
+    assert.equal((refused.body as { status?: string }).status, "rejected");
+    assert.ok((refused.body as { message?: string }).message?.startsWith("Jev rejected the key"), "the saved-key refusal keeps Sova's fixed words");
+    for (let i = 0; i + 5 <= KEYS[1]!.length; i++) assert.ok(!JSON.stringify(refused.body).includes(KEYS[1]!.slice(i, i + 5)), `no run of five characters of the key is in the refusal (at ${i})`);
+    const down = echo(500);
+    const downCheck = await down.checkKey(KEYS[1]!);
+    assert.equal(downCheck.failure, "server");
+    assert.ok(downCheck.message?.startsWith("Jev answered 500"), `fixed words: ${downCheck.message}`);
+    assert.ok(!downCheck.message?.includes(KEYS[1]!), "the checked key is scrubbed from the message");
   });
 
   test("an unusable variable overrides nothing; an unusable file and no file hold nothing", () => {

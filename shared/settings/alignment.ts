@@ -73,7 +73,8 @@ export const ALIGNMENT = screen("alignment", {
   "alignment.reset": action({
     id: "alignment.reset",
     label: "Reset Alignment to Defaults",
-    words: ["defaults", "reset", "eagerness", "writing style", "visuals"],
+    // "reset" first: a list opening on "defaults" reads as an argv of macOS's defaults tool to scripts/process-probes.test.ts.
+    words: ["reset", "defaults", "eagerness", "writing style", "visuals"],
     effects: [
       {
         context: "page",

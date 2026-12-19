@@ -741,6 +741,82 @@ export function busyInState(out: string, running: ReadonlySet<string>): string[]
     });
 }
 
+/**
+ * What a page whose forms aren't read (reading, or the read failed) draws as a problem, and may not: a form not read
+ * has no problem, so no row draws a problem line (`.field-error`) and no control is `aria-invalid`. A box empty only
+ * because nothing was read is never red with its rule. Each offending element, as drawn.
+ */
+export function unreadProblems(out: string): string[] {
+  return [...elementsByClass(out, "field-error"), ...[...out.matchAll(/<[a-zA-Z][^>]*\saria-invalid="true"[^>]*>/g)].map((m) => m[0])];
+}
+
+/**
+ * What a page draws wrong while one staged form's save runs (`inFlight`). Each offending control is one line.
+ * - Every control in that form's rows (the elements marked with its settings' ids) is off.
+ * - So is every page-level save button outside any form's rows (Save…, Discard…).
+ * - Every other form's controls stay on, except a setting that form's own binding has off now. That covers a lock from
+ *   the screen's form options (ScreenFormOptions: Decisions' second form while the first saves) and a condition.
+ * A control counts toward the innermost marked row that holds it. Controls outside every row (a view's or an action's
+ * button) are their own screen's to check.
+ */
+export function savingControlProblems(out: string, forms: readonly FormBinding<any>[], inFlight: FormBinding<any>): string[] {
+  const ranges: { from: number; to: number; form: FormBinding<any>; id: string }[] = [];
+  for (const form of forms) {
+    for (const id of form.spec.settings as readonly string[]) {
+      const needle = `data-item="${id}"`;
+      for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+        const from = out.lastIndexOf("<", at);
+        const el = elementAt(out, from);
+        if (el !== null) ranges.push({ from, to: from + el.length, form, id });
+      }
+    }
+  }
+  const problems: string[] = [];
+  for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
+    const at = m.index!;
+    const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
+    if (!owner) {
+      const text = m[1] === "button" ? (elementAt(out, at) ?? "").replace(/<[^>]*>/g, "").trim() : "";
+      if (!off && /^(Save|Discard)\b/.test(text)) problems.push(`the page's ${text} is on while ${inFlight.label} saves: ${m[0]}`);
+      continue;
+    }
+    if (owner.form === inFlight) {
+      if (!off) problems.push(`${owner.id} (${inFlight.label}) is on while its own form saves: ${m[0]}`);
+      continue;
+    }
+    const lockedNow = (owner.form.field(owner.id as SettingOnlyId) as FieldBinding<any>).disabled();
+    if (off && lockedNow === null) problems.push(`${owner.id} (${owner.form.label}) is off while another form, ${inFlight.label}, saves: ${m[0]}`);
+  }
+  return problems;
+}
+
+/**
+ * The page with each staged form in flight in turn (an immediate form saves as you edit, so it has none). Each one
+ * gets a valid edit of its own, and its save hangs. Returns how many states were drawn, and each one's
+ * savingControlProblems.
+ */
+export async function controlsWhileEachSaves(
+  makeHung: () => FormBinding<any>[],
+  render: (forms: readonly FormBinding<any>[]) => string,
+): Promise<{ states: number; problems: string[] }> {
+  const problems: string[] = [];
+  let states = 0;
+  const n = makeHung().length;
+  for (let i = 0; i < n; i++) {
+    const forms = makeHung();
+    const form = forms[i]!;
+    if (form.saves === "immediate") continue;
+    for (const f of forms) await f.load();
+    showConditionalRows(forms);
+    if (!makeDirty([form]) || form.problem() !== null) continue;
+    void sendOf(form);
+    states++;
+    problems.push(...savingControlProblems(render(forms), forms, form));
+  }
+  return { states, problems };
+}
+
 /** One form's state, drawn: the page, the words that form's banners say (page.tsx formWordsFor), and whether it saves at once. */
 export interface FormState {
   out: string;
@@ -939,7 +1015,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
     assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions }))), [], `${screen}: controls on before the read`);
-    if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
+    // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
+    // unless its own binding has them off (the screen's form options lock it).
+    const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render);
+    if (inFlight.saves !== "immediate") assert.ok(whileSaving.states > 0, `r1: ${screen}: no staged form could be put in flight`);
+    assert.deepEqual(whileSaving.problems, [], `${screen}: controls wrong while a form saves`);
 
     // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen
     // readers only and draws no line of its own (so it keeps its final height), and every control off then names the
@@ -961,6 +1041,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
     assert.deepEqual(elementsByClass(readingOut, "row-why"), [], `${screen}: rows draw their own why line while reading`);
+    // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is
+    // marked invalid (a box empty only because nothing was read is never red with its rule).
+    for (const [state, out] of [["reading", readingOut], ["read failed", readFailed]] as const) {
+      assert.deepEqual(unreadProblems(out), [], `${screen}: a row draws a problem, or a control is aria-invalid, when ${state}`);
+    }
     // Busy only while the read runs: never once read, never after a failed read (the banner says why), on any row.
     for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
       assert.deepEqual(rowsOf(out).filter(([, el]) => busy(el)).map(([id]) => id), [], `${screen}: rows still aria-busy when ${state}`);

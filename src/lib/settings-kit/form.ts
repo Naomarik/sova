@@ -15,7 +15,7 @@
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
-import type { Condition, Setting } from "../../../shared/settings/declare";
+import { conditionValue, type Condition, type Setting } from "../../../shared/settings/declare";
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
@@ -124,6 +124,28 @@ export function labelled(label: string, sentence: string): string {
   return named ? sentence : `${label}: ${sentence}`;
 }
 
+/**
+ * A secret (a key, a token) is written, never read back: a read hands it its default, and its read point holds
+ * nothing else. A read that hands one anything more is refused whole, in words naming the setting, never the value.
+ */
+function secretRefused(decls: ReadonlyMap<string, Setting<unknown>>, fresh: { values: unknown; inForce?: unknown }): string | null {
+  for (const [id, d] of decls) {
+    if (d.secret !== true) continue;
+    const v = (fresh.values as AnyValues)[id];
+    const f = (fresh.inForce as Record<string, { value?: unknown; stored?: unknown } | undefined> | undefined)?.[id];
+    const fine = (x: unknown) => x === undefined || same(x, d.default);
+    if (!same(v, d.default) || (f && (!fine(f.value) || !fine(f.stored)))) {
+      return `settings kit: ${id} is a secret: its read hands back its default, never what is stored`;
+    }
+  }
+  return null;
+}
+
+/** What was typed into a field's box since the read, kept apart from its draft (a secret's box draws only this). */
+const typedOfField = new WeakMap<object, () => string | undefined>();
+/** What was typed into this binding's box, or undefined when nothing was (or the binding isn't the form's own). */
+export const typedOf = (field: object): string | undefined => typedOfField.get(field)?.();
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
@@ -156,6 +178,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const u = cells.untracked;
   const lockNow = (): string | null => opts.locked?.() ?? null;
 
+  /** A read as the form takes it: one that hands a secret more than its default throws (`secretRefused`). */
+  const checked = (fresh: FormRead<Ids>): FormRead<Ids> => {
+    const why = secretRefused(decls, fresh);
+    if (why) throw new Error(why);
+    return fresh;
+  };
+
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
 
   /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
@@ -187,7 +216,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const holds = (c: Condition | undefined): boolean => {
     if (!c) return true;
     const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside!(c.setting);
-    return same(v, c.equals);
+    return same(conditionValue(c, v), c.equals);
   };
   const fieldDirty = (id: string): boolean => {
     const r = readValues();
@@ -238,7 +267,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const gen = generation;
     let fresh: FormRead<Ids>;
     try {
-      fresh = await spec.read(transport);
+      fresh = checked(await spec.read(transport));
     } catch (err) {
       if (gen === generation) loadError.set(err instanceof Error ? err.message : String(err));
       return;
@@ -259,7 +288,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     error.set(null);
     landed.set(null);
     try {
-      const fresh = await spec.read(transport);
+      const fresh = checked(await spec.read(transport));
       if (gen !== generation) return { status: "saved", notes: [] };
       // The fresh read may have locked it (a save began waiting, an edit appeared in the folder): send nothing.
       const lockedNow = u(lockNow);
@@ -277,7 +306,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const a = await spec.write(transport, next as Values<Ids>, fresh);
       if (gen !== generation) return a.ok ? { status: "saved", notes: a.notes ?? [] } : { status: a.outcome, message: a.message, setting: a.setting, partial: a.partial, http: a.status };
       if (a.ok) {
-        u(() => settle(a.read, sent, typedAtStart));
+        const answer = checked(a.read);
+        u(() => settle(answer, sent, typedAtStart));
         landed.set(a.notes ?? []);
         return { status: "saved", notes: a.notes ?? [] };
       }
@@ -285,7 +315,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       if (a.partial) {
         // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
         // the rest stay edits. A read that fails here leaves the last one.
-        const now = await spec.read(transport).catch(() => null);
+        const now = await spec.read(transport).then(checked).catch(() => null);
         if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
       }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
@@ -460,6 +490,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             f!.pick(decl.default);
           },
         } as Unbranded<FieldBinding<unknown>> as FieldBinding<unknown>;
+        typedOfField.set(f, () => typed.get()[id]);
         fields.set(id, f);
       }
       return f as never;
@@ -527,6 +558,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           changed(id);
         },
       } as Unbranded<PartBinding<unknown>> as PartBinding<unknown>;
+      typedOfField.set(b, () => typed.get()[key]);
       partBindings.set(key, b);
       return b as PartBinding<P>;
     },

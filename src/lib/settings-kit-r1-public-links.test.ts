@@ -12,6 +12,13 @@ await r1Render("public-links", {
   views: "PUBLIC_LINKS_VIEWS",
   editors: "PUBLIC_LINKS_EDITORS",
   states: "PUBLIC_LINKS_STATES",
+  // Behaviour-only items, no drawn element: each proven by its test (Kit item 53).
+  provenBy: {
+    "PUB-046": { file: "src/lib/settings-kit-public-links.test.ts", test: "the gateway: addresses saved without their trailing slash (PUB-046); its accept list's order alone is no edit (PUB-048)" },
+    "PUB-047": { file: "src/lib/settings-kit-public-links.test.ts", test: "a pasted token alone makes the form unsaved (PUB-047), and is never read back" },
+    "PUB-048": { file: "src/lib/settings-kit-public-links.test.ts", test: "the gateway: addresses saved without their trailing slash (PUB-046); its accept list's order alone is no edit (PUB-048)" },
+    "PUB-053": { file: "src/lib/settings-kit-public-links.test.ts", test: "Visitor logging is its own draft (PUB-053): its edits never make Public links unsaved, and each saves alone" },
+  },
   unquoted: {
     "PUB-028": { "Through {name}": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its value (Through vps)" },
     "PUB-037": { "Starting Chat…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },

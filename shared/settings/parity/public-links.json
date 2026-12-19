@@ -230,17 +230,17 @@
     "PUB-046": {
       "kind": "state",
       "text": "Trailing slash removed from public address — saves: footer; kept: host; src/lib/public-links.test.ts:28 [from the test cross-check]",
-      "to": "public-links.gateway"
+      "to": "public-links.gateway#trailing-slash"
     },
     "PUB-047": {
       "kind": "state",
       "text": "Merely pasting a new token marks Account unsaved — saves: footer; kept: host; src/lib/public-links.test.ts:131 [from the test cross-check]",
-      "to": "public-links.account-token"
+      "to": "public-links.account-token#unsaved"
     },
     "PUB-048": {
       "kind": "state",
       "text": "Saved accept list order alone never counts as an edit — saves: footer; kept: host; src/lib/public-links.test.ts:104 [from the test cross-check]",
-      "to": "public-links.gateway"
+      "to": "public-links.gateway#accept-order"
     },
     "PUB-049": {
       "kind": "state",
@@ -265,7 +265,7 @@
     "PUB-053": {
       "kind": "state",
       "text": "Separate draft; both switches disabled until loaded and during visitor logging save — saves: n/a; kept: host; src/components/PublicLinksSettings.tsx:290",
-      "to": "public-links.log-visitors"
+      "to": "public-links.log-visitors#draft"
     },
     "PUB-054": {
       "kind": "warning",

@@ -41,8 +41,9 @@ export const PAGE = {
           copy: {
             picker: "worker",
             none: {
-              none: { label: "No fallback", hint: "No fallback: when the primary can't run, summaries wait until it can." },
-              some: { label: "Fallback" },
+              form: "switch",
+              label: "Fallback",
+              offLine: "No fallback: when the primary can't run, summaries wait until it can.",
             },
           },
         },

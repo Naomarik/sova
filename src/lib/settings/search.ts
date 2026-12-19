@@ -55,7 +55,15 @@ export function rowOf(d: Decl): FindRow {
 }
 
 /** The rows of the declarations search may list: every one but a secret, in the declarations' order. */
-export const rowsOf = (decls: readonly Decl[]): FindRow[] => decls.filter((d) => !d.secret).map(rowOf);
+/**
+ * The find rows of a declaration list. A secret is never listed; neither is a fact some visibleWhen names (a
+ * condition-only fact, item 134: held under the parity allowance like MSH-012's mesh.on): it has no drawn row to
+ * jump to, and needs no page section.
+ */
+export const rowsOf = (decls: readonly Decl[]): FindRow[] => {
+  const conditionFacts = new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])));
+  return decls.filter((d) => !d.secret && !(d.kind === "fact" && conditionFacts.has(d.id))).map(rowOf);
+};
 
 /**
  * The whole index over a page list, in page order: each screen's destination, its sections (from the

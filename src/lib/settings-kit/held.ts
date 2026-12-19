@@ -11,6 +11,10 @@
  * A red value (a time limit that isn't one: the form's own rule or its `check`) never opens it and is never sent. A
  * lock the screen reads (FormOptions `locked`: an uncommitted edit, a save already waiting) closes it and sends
  * nothing. No DOM, no Solid: the cells are the form's kind.
+ *
+ * A link the save opens (Merge Queue's Open PR / Open MR) has no place in the contract's answer (`WriteAnswer` carries
+ * notes only; the main chat's ruling keeps the freeze): the screen's own FormSpec keeps it in its closure, from the
+ * answer its `write` reads, and draws it beside `said()`.
  */
 import type { FormBinding, SaveOutcome } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";

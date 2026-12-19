@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 import { createTestDom, createUniversalCompiler, installTestDom, type DomNode, type TestDom } from "./test-dom-shim.test.helper";
+import type { FormBinding, FormSpec } from "../../shared/settings-kit";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const doc: TestDom = createTestDom();
@@ -48,12 +49,12 @@ const { screenOver } = await import(pathToFileURL(compiler.compile(join(ROOT, "s
 const SPECS = [UPDATES_FORM, BROWSER_FORM, CHAT_HOMES_FORM, CONTEXT_FORM, AGENT_CPU_FORM];
 const defaultsOf = (spec: (typeof SPECS)[number]): Record<string, unknown> =>
   Object.fromEntries((spec.settings as readonly string[]).map((id) => [id, (declOf(id) as { default: unknown }).default]));
-const forms = SPECS.map((spec) => {
+const forms: FormBinding<any>[] = SPECS.map((spec) => {
   const fake = {
     ...spec,
     read: async () => ({ values: defaultsOf(spec) }),
     write: async () => ({ ok: true as const, read: { values: defaultsOf(spec) } }),
-  };
+  } as unknown as FormSpec<any>;
   return createForm(fake, async () => new Response("{}"), plainCells, GENERAL_FORM_OPTIONS(spec, () => []));
 });
 
@@ -97,7 +98,7 @@ test("Change… opens the folder picker at the chats folder's parent, not Home",
   doc.setRoot(root);
   doc.activeElement = null;
   const dispose = solid.createRoot((d) => {
-    shimMod.insert(root, () => screen.views["chats-folder"]());
+    shimMod.insert(root, () => screen.views["chats-folder"]!());
     return d;
   });
   try {

@@ -99,7 +99,7 @@ test("picking a check's when-it-runs option keeps the same radio focused and Esc
       shimMod.insert(modal, () =>
         shimMod.createComponent(Editor, {
           fields: { "merge-queue.checks": field },
-          part: (id: string, spec: unknown) => form.part(id, spec),
+          part: (id: string, spec: unknown) => form.part(id as never, spec as never),
         }),
       );
       return modal;
@@ -112,7 +112,7 @@ test("picking a check's when-it-runs option keeps the same radio focused and Esc
     const input = findAll(card!, (n) => n.tag === "input")[0];
     assert.ok(input, "the card holds a radio input");
     mouseClick(doc, input!);
-    input!.checked = true;
+    (input as DomNode & { checked?: boolean }).checked = true;
     fireBubble(input!, handlerNames("onChange"), { type: "change" });
 
     assert.equal((field.value() as { optional: boolean }[])[0]!.optional, true, "the pick stages the check's optional flag");

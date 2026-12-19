@@ -168,3 +168,45 @@ test("item 24: R1 reads the screen's values export by name (R1Parts.values) and 
     /settings kit: memory\.size-uniichat's outside label needs a value for \{range\}: pass values/,
   );
 });
+
+
+test('item 144: copy.outsideOrder: "numeric" places a stored outside value in numeric order among the declared choices, keeping its #outside mark and label; default appends it', async () => {
+  const marksOf = (out: string) => optionMarks(out).map((o) => o.mark);
+  const numeric: RowCopy<number> = { ...memoryCopy(), outsideOrder: "numeric" };
+  // 96 and 90 sit between 64 and 128: the outside option is drawn there, selected, labelled by the screen's outside template.
+  for (const n of [96, 90]) {
+    const form = await formWith(n);
+    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy: numeric, values: VALUES[ID] }));
+    assert.deepEqual(
+      marksOf(out),
+      ["16", "32", "64", "outside", "128", "256"].map((k) => `${ID}#${k}`),
+      `${n}: the outside option is placed numerically between 64 and 128`,
+    );
+    const outside = optionMarks(out).find((o) => o.mark === `${ID}#outside`);
+    assert.ok(outside, `${n}: the outside option keeps its #outside mark`);
+    assert.equal(outside!.label, sizeLabel("uniichat", n), `${n}: its label is the screen's outside template`);
+    assert.equal(outside!.selected, true, `${n}: it stays selected`);
+    assert.equal(optionMarks(out).filter((o) => o.selected).length, 1, `${n}: only the outside option is selected`);
+  }
+  // 300 sorts after the last declared choice (256).
+  const last = await formWith(300);
+  assert.deepEqual(
+    marksOf(html(() => selectRow.ChoiceSelectRow({ field: last.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
+    ["16", "32", "64", "128", "256", "outside"].map((k) => `${ID}#${k}`),
+    "300 sorts last",
+  );
+  // No outsideOrder (the default): the declared choices in declaration order, then the outside option (item 24 as before).
+  const plain = await formWith(96);
+  assert.deepEqual(
+    marksOf(html(() => selectRow.ChoiceSelectRow({ field: plain.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }))),
+    ["16", "32", "64", "128", "256", "outside"].map((k) => `${ID}#${k}`),
+    "default appends the outside option",
+  );
+  // A declared stored value: the declared choices in their order, with no outside option, even with outsideOrder numeric.
+  const declared = await formWith(128);
+  assert.deepEqual(
+    marksOf(html(() => selectRow.ChoiceSelectRow({ field: declared.field(ID) as never, copy: numeric, values: VALUES[ID] }))),
+    SIZES.map((n) => `${ID}#${n}`),
+    "declared 128: declared order only",
+  );
+});

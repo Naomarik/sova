@@ -27,6 +27,7 @@ import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, F
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
+import { announcement, unannounce } from "../ui-state";
 import { plainCells } from "./cells";
 import { createForm, createHeld, type ScreenFormOptions } from "./form";
 
@@ -651,10 +652,12 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
 
 /**
  * The texts an item's quoted words are looked for in: its marked elements in its own state's render (or the read
- * state's), and in every named state that draws its mark. A quoted word found in none of them is unsaid.
+ * state's), in every named state that draws its mark, and the words the screen announces through the app's one live
+ * region in its named states (`spoken`, item 44: announcements count as drawn text, a sentence said after the act,
+ * when the mark it belongs to may no longer be drawn). A quoted word found in none of them is unsaid.
  */
-export function textsOfMark(to: string, own: string, named: readonly string[]): string[] {
-  return [own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)]));
+export function textsOfMark(to: string, own: string, named: readonly string[], spoken: readonly string[] = []): string[] {
+  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)])), ...spoken.filter(Boolean)];
 }
 
 /** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
@@ -782,19 +785,29 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string> }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[]> {
   const { PageView, words, views, editors, facts, actions, options, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string> }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[] = [];
+  const clearSpoken = () => {
+    const held = announcement();
+    if (held) unannounce(held);
+  };
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
+    clearSpoken();
     const b = await state.enter({ forms });
+    // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
+    // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.
+    await new Promise((r) => setTimeout(r, 0));
+    const spoken = announcement();
+    clearSpoken();
     const all = { ...actions, ...b.actions };
     const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all }));
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running });
+    named.push({ name, out, marks: marksOf(out), running, spoken });
   }
   return named;
 }
@@ -1206,9 +1219,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#save-notes`]: savedWithNotes,
     };
     const unsaid: string[] = [];
+    // What the screen says through the app's one live region in its named states: an announcement counts as drawn text.
+    const announced = named.flatMap((n) => n.spoken);
     for (const [id, it] of items) {
       if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null || parts.provenBy?.[id]) continue;
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
@@ -1224,7 +1239,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
         continue;
       }
-      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
+      const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
         else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);

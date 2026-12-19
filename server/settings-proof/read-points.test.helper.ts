@@ -11,6 +11,7 @@
  * Test-side only: nothing in the product reads this list. `read` calls the owner's export itself, never a copy.
  */
 import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point";
+import { join } from "node:path";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { authInForce } from "../harness/pi/sign-in";
@@ -119,5 +120,5 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
   "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
   // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
-  "browser-accounts-tab": "browser store: read by the screen's kit row",
+  "browser-accounts-tab": "browser store: read by src/components/ProviderKeys.tsx until the Accounts screen exists",
 };

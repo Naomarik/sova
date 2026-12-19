@@ -11,7 +11,7 @@
 import { For, Show, type JSX } from "solid-js";
 import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding, Transport, ValueOf } from "../../shared/settings-kit";
 import type { FormWords } from "../components/form/page";
 import { ButtonRow, rowBusy } from "../components/form/rows";
 import { TypographyPreview } from "../components/TypographySection";
@@ -20,7 +20,7 @@ import { tildePath } from "./format";
 import { createForm } from "./settings-kit/form";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 import { THEMES_FORM } from "./settings-forms/themes";
-import { themeList, themeListError, THEMES_WORDS, themesActions, themesFacts, type ScreenOverrides } from "./themes-source";
+import { themeList, themeListError, THEMES_WORDS, themesActions, themesFacts, type ScreenOverrides, type ThemeActionId, type ThemeSettingId } from "./themes-source";
 import { droppedNotice, droppedTheme, systemPrefersLight, typography, type ThemeMode } from "./theme";
 import { effectiveStack } from "./typography";
 import { copyText, home } from "./ui-state";
@@ -44,13 +44,26 @@ const metaLine = (t: ThemeInfo) => {
  * the dropped-pick notice), plus the "Showing now" / "Shows in …" note under the section heading. The count "· {n}"
  * rides on the heading line through the page's Kit 59 suffix views.
  */
-function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.Element {
-  const form = props.field.form as unknown as FormBinding<any>;
-  const mode = (): ThemeMode => (form.field("themes.mode" as never).value() as ThemeMode | undefined) ?? "dark";
+type ThemePickValue = ValueOf<"themes.dark">;
+
+/** Whether a field's form is the screen's branded form binding (the kit contract types `FieldBinding.form` with FormStatus only). */
+function isThemesForm(form: FieldBinding<ThemePickValue>["form"]): form is FormBinding<ThemeSettingId> {
+  return "field" in form && typeof form.field === "function";
+}
+
+/** The form a Theme field belongs to, typed by the screen's declared setting ids. */
+function themesFormOf(field: FieldBinding<ThemePickValue>): FormBinding<ThemeSettingId> {
+  if (!isThemesForm(field.form)) throw new Error("settings kit: a Themes field's form is not its form binding");
+  return field.form;
+}
+
+function ThemeCards(props: { field: FieldBinding<ThemePickValue>; slot: ThemeBase }): JSX.Element {
+  const form = themesFormOf(props.field);
+  const mode = (): ThemeMode => form.field("themes.mode").value() ?? "dark";
   const all = () => themeList()?.themes ?? [];
   const rows = () => all().filter((t) => t.base === props.slot);
   const checkedId = (): string | null => {
-    const pick = props.field.value() as { id?: string } | null | undefined;
+    const pick = props.field.value();
     if (pick?.id) return pick.id;
     const builtin = props.slot === "light" ? "light" : "dark";
     return rows().some((t) => t.id === builtin && t.replacesBuiltin) ? null : builtin;
@@ -125,12 +138,10 @@ function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.E
                   aria-label={`${t.name}, ${t.base} base, ${t.source === "user" ? "user" : "built-in"}`}
                   title={t.source === "user" ? t.path : undefined}
                   data-item="themes.files#swatches"
-                  style={
-                    {
-                      "--theme-font-body": effectiveStack("text", t.tokens, typography()),
-                      "--theme-font-mono": effectiveStack("mono", t.tokens, typography()),
-                    } as JSX.CSSProperties
-                  }
+                  style={{
+                    "--theme-font-body": effectiveStack("text", t.tokens, typography()),
+                    "--theme-font-mono": effectiveStack("mono", t.tokens, typography()),
+                  }}
                 >
                   <span class="settings-theme-name">{t.name}</span>
                   <span class="settings-theme-check" aria-hidden="true">
@@ -160,7 +171,7 @@ function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.E
  * themes, Typography fonts) and actions (Refresh, Try Again, Use Theme Fonts). Every part reads the form and the one
  * list source; the tests call this same factory over their own forms and transport.
  */
-export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
+export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
   const { actions, refresh, themeFonts } = themesActions(forms, t, o);
   const facts = themesFacts(t, solidCells);
 
@@ -245,13 +256,11 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
     );
   };
 
-  const preview = (): JSX.Element => (
-    <TypographyPreview text={() => (typography().text ?? null) as string | null} code={() => (typography().mono ?? null) as string | null} />
-  );
+  const preview = (): JSX.Element => <TypographyPreview text={() => typography().text} code={() => typography().mono} />;
 
-  const editors: Record<string, (p: EditorProps<any>) => JSX.Element> = {
-    "dark-themes": (p) => <ThemeCards field={(p.fields as Record<string, FieldBinding<any>>)["themes.dark"]!} slot="dark" />,
-    "light-themes": (p) => <ThemeCards field={(p.fields as Record<string, FieldBinding<any>>)["themes.light"]!} slot="light" />,
+  const editors = {
+    "dark-themes": (p: EditorProps<"themes.dark">) => <ThemeCards field={p.fields["themes.dark"]} slot="dark" />,
+    "light-themes": (p: EditorProps<"themes.light">) => <ThemeCards field={p.fields["themes.light"]} slot="light" />,
   };
 
   const listCount = (slot: ThemeBase): string => ` · ${(themeList()?.themes ?? []).filter((t) => t.base === slot).length}`;
@@ -276,6 +285,6 @@ export const THEMES_VIEWS = LIVE.views;
 /** Themes' bespoke editors, by the page's editor names. */
 export const THEMES_EDITORS = LIVE.editors;
 /** Themes' declared buttons, by action id. */
-export const THEMES_ACTIONS: Record<string, ActionBinding> = LIVE.actions;
+export const THEMES_ACTIONS: Record<ThemeActionId, ActionBinding> = LIVE.actions;
 /** Themes' read-only facts, by declaration id ("Theme files": the count line). */
 export const THEMES_FACTS = LIVE.facts;

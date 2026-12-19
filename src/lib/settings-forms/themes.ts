@@ -4,7 +4,6 @@ import { MONO_FONT_IDS, TEXT_FONT_IDS } from "../../../shared/settings/themes";
 import { same } from "../settings-kit/form";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { setTextSize, setThemeMode, setThemePick, setTypography, textSizeInForce, themeInForce, typographyInForce } from "../theme";
-import type { StoredTheme } from "../theme";
 import type { ThemeBase } from "../../../shared/theme";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
@@ -31,15 +30,18 @@ function valuesNow(): Values<Ids> {
   };
 }
 
+/** A plain JSON object (not null, not an array): the guard every stored shape is read through. */
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+
 /** A pick as a stored theme, or why it isn't one. Null is that base's built-in. */
 function pickProblem(id: "themes.light" | "themes.dark", slot: ThemeBase, value: unknown): string | null {
   if (value === null) return null;
   const label = slot === "light" ? "Light theme" : "Dark theme";
-  if (!value || typeof value !== "object" || Array.isArray(value)) return `${label} must be a theme pick or the built-in.`;
-  const p = value as Partial<StoredTheme>;
-  if (typeof p.id !== "string" || !p.id) return `${label} must name a theme.`;
-  if (p.base !== slot) return `${label} must be a ${slot} theme.`;
-  if (!p.tokens || typeof p.tokens !== "object" || Array.isArray(p.tokens) || Object.values(p.tokens).some((v) => typeof v !== "string")) {
+  if (!isRecord(value)) return `${label} must be a theme pick or the built-in.`;
+  if (typeof value.id !== "string" || !value.id) return `${label} must name a theme.`;
+  if (value.base !== slot) return `${label} must be a ${slot} theme.`;
+  const tokens = value.tokens;
+  if (!isRecord(tokens) || Object.values(tokens).some((v) => typeof v !== "string")) {
     return `${label}'s colours must be a map of colour values.`;
   }
   return null;
@@ -52,8 +54,8 @@ function refused(next: Values<Ids>): { message: string; setting: Ids } | null {
   if (light) return { message: light, setting: "themes.light" };
   const dark = pickProblem("themes.dark", "dark", next["themes.dark"]);
   if (dark) return { message: dark, setting: "themes.dark" };
-  if (!(TEXT_FONT_IDS as readonly unknown[]).includes(next["themes.text-font"])) return { message: "Text must be one of the listed fonts.", setting: "themes.text-font" };
-  if (!(MONO_FONT_IDS as readonly unknown[]).includes(next["themes.code-font"])) return { message: "Code must be one of the listed fonts.", setting: "themes.code-font" };
+  if (!TEXT_FONT_IDS.includes(next["themes.text-font"])) return { message: "Text must be one of the listed fonts.", setting: "themes.text-font" };
+  if (!MONO_FONT_IDS.includes(next["themes.code-font"])) return { message: "Code must be one of the listed fonts.", setting: "themes.code-font" };
   if (!SIZES.includes(next["themes.text-size"])) return { message: "Text size must be Small, Medium, or Large.", setting: "themes.text-size" };
   return null;
 }

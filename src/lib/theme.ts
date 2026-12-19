@@ -127,8 +127,8 @@ export function checkedThemeId(slot: ThemeBase, themes: readonly ThemeInfo[]): s
   return themes.some((t) => t.id === builtin && t.replacesBuiltin) ? null : builtin;
 }
 
-/** Every property a theme can write — what `clearTheme` removes, so no key of the previous
-    theme outlives it. `removeProperty` on one that was never set is a no-op. */
+/** Every property a theme can write — what `clearTheme` removes, so no property of the previous
+    theme outlives it. `removeProperty` on one that is unset is a no-op. */
 const ALL_PROPERTIES = Object.values(CSS_PROPERTY);
 
 /**
@@ -266,16 +266,20 @@ function setMetaThemeColor(value: string): void {
   if (meta && value) meta.setAttribute("content", value);
 }
 
+/** A plain JSON object (not null, not an array): the guard every stored record is read through. */
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+/** A stored token map is kept verbatim (the theme file's own check ran at read); anything non-object is empty. */
+const isThemeTokens = (v: unknown): v is ThemeTokens => v !== null && typeof v === "object";
+
 /** One stored pick, validated as the single theme always was: a non-empty id, a base, a token
     map. A pick standing on the other base is no pick (each section lists its own base only). */
 function readPick(value: unknown, slot: ThemeBase): StoredTheme | null {
-  if (!value || typeof value !== "object") return null;
-  const parsed = value as Partial<StoredTheme>;
-  if (typeof parsed.id !== "string" || !parsed.id) return null;
-  const base: ThemeBase = parsed.base === "light" ? "light" : "dark";
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== "string" || !value.id) return null;
+  const base: ThemeBase = value.base === "light" ? "light" : "dark";
   if (base !== slot) return null;
-  const tokens = parsed.tokens && typeof parsed.tokens === "object" ? (parsed.tokens as ThemeTokens) : {};
-  return { id: parsed.id, base, tokens };
+  const tokens: ThemeTokens = isThemeTokens(value.tokens) ? value.tokens : {};
+  return { id: value.id, base, tokens };
 }
 
 const EMPTY: StoredThemes = { v: 2, mode: DEFAULT_THEME_MODE, light: null, dark: null };
@@ -299,8 +303,8 @@ function readStoredThemes(): { record: StoredThemes; migrated: boolean } {
 export function parseStoredThemes(raw: string | null): { record: StoredThemes; migrated: boolean } {
   try {
     if (!raw) return { record: EMPTY, migrated: false };
-    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== "object") return { record: EMPTY, migrated: false };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return { record: EMPTY, migrated: false };
     if (parsed.v === undefined && "id" in parsed) {
       const base: ThemeBase = parsed.base === "light" ? "light" : "dark";
       const pick = readPick(parsed, base);
@@ -308,7 +312,8 @@ export function parseStoredThemes(raw: string | null): { record: StoredThemes; m
       return { record: { ...EMPTY, mode: base, [base]: pick }, migrated: true };
     }
     if (parsed.v !== 2) return { record: EMPTY, migrated: false };
-    const mode: ThemeMode = parsed.mode === "light" || parsed.mode === "auto" || parsed.mode === "dark" ? parsed.mode : DEFAULT_THEME_MODE;
+    const rawMode = parsed.mode;
+    const mode: ThemeMode = rawMode === "light" || rawMode === "auto" || rawMode === "dark" ? rawMode : DEFAULT_THEME_MODE;
     return { record: { v: 2, mode, light: readPick(parsed.light, "light"), dark: readPick(parsed.dark, "dark") }, migrated: false };
   } catch {
     // A blocked, full or hand-edited localStorage means the default theme, never a broken boot.
@@ -381,8 +386,8 @@ export function pickTheme(theme: StoredTheme): void {
 }
 
 /**
- * Make `theme` (or null: the base's built-in) its base's pick and persist it, as Settings → Themes'
- * form's write does. A non-null pick clears that list's fallback notice; painting waits for the base
+ * Make `theme` (or null: the base's built-in) its base's pick and persist it, the way Settings → Themes'
+ * form write does. A non-null pick clears that list's fallback notice; painting waits for the base
  * it belongs to, as pickTheme does.
  */
 export function setThemePick(slot: ThemeBase, theme: StoredTheme | null): void {
@@ -406,7 +411,7 @@ function storedJson(key: string): Record<string, unknown> | undefined {
     const raw = readKey(localStorage, key);
     if (!raw) return undefined;
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+    return isRecord(parsed) ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -415,13 +420,12 @@ function storedJson(key: string): Record<string, unknown> | undefined {
 /** One stored pick as read: null for an explicit null pick, a StoredTheme for a valid object on `slot`, else undefined. */
 function storedPick(value: unknown, slot: ThemeBase): StoredTheme | null | undefined {
   if (value === null) return null;
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const p = value as Partial<StoredTheme>;
-  if (typeof p.id !== "string" || !p.id) return undefined;
-  const base: ThemeBase = p.base === "light" ? "light" : "dark";
+  if (!isRecord(value)) return undefined;
+  if (typeof value.id !== "string" || !value.id) return undefined;
+  const base: ThemeBase = value.base === "light" ? "light" : "dark";
   if (base !== slot) return undefined;
-  const tokens = p.tokens && typeof p.tokens === "object" && !Array.isArray(p.tokens) ? (p.tokens as ThemeTokens) : {};
-  return { id: p.id, base, tokens };
+  const tokens: ThemeTokens = isThemeTokens(value.tokens) && !Array.isArray(value.tokens) ? value.tokens : {};
+  return { id: value.id, base, tokens };
 }
 
 type ThemeModeValue = InForceOf<"themes.mode">["themes.mode"]["value"];

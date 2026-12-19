@@ -6,9 +6,8 @@
  */
 import { createSignal } from "solid-js";
 import type { ThemeList } from "../../shared/protocol";
-import type { Action } from "../../shared/settings/declare";
 import { THEMES } from "../../shared/settings/themes";
-import type { ActionBinding, FactBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, FactBinding, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
 import type { FormWords } from "../components/form/page";
 import { createAction } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
@@ -23,6 +22,11 @@ export const THEMES_WORDS: FormWords = {
   readFailed: "Couldn't load the theme list",
   readUnchanged: "The theme you're wearing is unchanged.",
 };
+
+/** The screen's declared setting ids: every field access is typed by this union. */
+export type ThemeSettingId = SettingIdsOf<"themes">;
+/** The screen's declared action ids: every action key is typed by this union. */
+export type ThemeActionId = "themes.refresh" | "themes.theme-fonts";
 
 // ---- The theme list source (This host, read-only): one answer at a time, read by the cards, the count and the errors.
 
@@ -60,9 +64,9 @@ export function resetThemeList(): void {
  * one declared fact this screen places, so a find hit on "Theme files" lands in the Theme files section. Its one
  * failure sentence is the screen's own; the server's text is never drawn.
  */
-export function themesFacts(t: Transport = pageTransport, cells: Cells = solidCells): Record<string, FactBinding> {
+export function themesFacts(t: Transport = pageTransport, cells: Cells = solidCells): Record<"themes.files", FactBinding> {
   const fact = createFact(
-    THEMES["themes.files"] as never,
+    THEMES["themes.files"],
     async () => {
       const list = themeList();
       return list ? `${list.themes.length} themes loaded` : null;
@@ -118,7 +122,7 @@ const messageOf = (err: unknown): string => (err instanceof Error ? err.message 
 const done: SaveOutcome = { status: "saved", notes: [] };
 
 export interface ScreenOverrides {
-  actions?: Partial<Record<string, ActionBinding>>;
+  actions?: Partial<Record<ThemeActionId, ActionBinding>>;
 }
 
 /**
@@ -127,13 +131,9 @@ export interface ScreenOverrides {
  * are placements of the same declared themes.refresh (Kit 82), so no declaration is copied and nothing is cast. The
  * one refresh run reads the list again, reconciles the picks and brings the row values along.
  */
-export function themesActions(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
+export function themesActions(forms: readonly FormBinding<ThemeSettingId>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
   const form = (forms.find((f) => f.label === "Themes") ?? forms[0])!;
-  const field = <T,>(id: string) => form.field(id as never) as unknown as { value(): T | undefined };
   const waits = (): string | null => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : form.saving() ? "Saving…" : null);
-
-  const refreshDecl = THEMES["themes.refresh"] as Action;
-  const fontsDecl = THEMES["themes.theme-fonts"] as Action;
 
   const runRefresh = async (tr: Transport): Promise<SaveOutcome> => {
     try {
@@ -146,12 +146,12 @@ export function themesActions(forms: readonly FormBinding<any>[], t: Transport =
     return done;
   };
 
-  const refresh = o.actions?.["themes.refresh"] ?? createAction(refreshDecl, runRefresh, t, solidCells, { disabled: waits });
-  const fontsAtDefault = (): boolean => field<string | null>("themes.text-font").value() === null && field<string | null>("themes.code-font").value() === null;
+  const refresh = o.actions?.["themes.refresh"] ?? createAction(THEMES["themes.refresh"], runRefresh, t, solidCells, { disabled: waits });
+  const fontsAtDefault = (): boolean => form.field("themes.text-font").value() === null && form.field("themes.code-font").value() === null;
   const themeFonts =
     o.actions?.["themes.theme-fonts"] ??
     createAction(
-      fontsDecl,
+      THEMES["themes.theme-fonts"],
       async (): Promise<SaveOutcome> => {
         useThemeFonts();
         if (!form.saving()) await form.load();
@@ -162,7 +162,7 @@ export function themesActions(forms: readonly FormBinding<any>[], t: Transport =
       { disabled: () => waits() ?? (fontsAtDefault() ? "" : null) },
     );
 
-  const actions: Record<string, ActionBinding> = {
+  const actions: Record<ThemeActionId, ActionBinding> = {
     "themes.refresh": refresh,
     "themes.theme-fonts": themeFonts,
   };

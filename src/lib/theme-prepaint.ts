@@ -31,33 +31,34 @@ export function prepaintTheme(property: Readonly<Record<string, string>>, surfac
     if (asked === "default" || asked === "dark") return;
     const raw = localStorage.getItem(key);
     if (!raw) return;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return;
+    const parsed: unknown = JSON.parse(raw);
+    const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+    if (!isRecord(parsed)) return;
     // A pick as `theme.ts`'s readPick takes it: a non-empty id, standing on its own list's base.
     const pickOf = (value: unknown, slot: ThemeBase): Record<string, unknown> | null => {
-      if (!value || typeof value !== "object") return null;
-      const p = value as { id?: unknown; base?: unknown; tokens?: unknown };
-      if (typeof p.id !== "string" || !p.id) return null;
-      if ((p.base === "light" ? "light" : "dark") !== slot) return null;
-      return p.tokens && typeof p.tokens === "object" ? (p.tokens as Record<string, unknown>) : {};
+      if (!isRecord(value)) return null;
+      if (typeof value.id !== "string" || !value.id) return null;
+      if ((value.base === "light" ? "light" : "dark") !== slot) return null;
+      return isRecord(value.tokens) ? value.tokens : {};
     };
-    let mode: unknown;
+    let mode: "light" | "dark" | "auto";
     let light: Record<string, unknown> | null = null;
     let dark: Record<string, unknown> | null = null;
     if (parsed.v === undefined && "id" in parsed) {
       // The single theme stored before there were two picks: its base is the mode.
       mode = parsed.base === "light" ? "light" : "dark";
-      const pick = pickOf(parsed, mode as ThemeBase);
+      const pick = pickOf(parsed, mode);
       if (!pick) return;
       if (mode === "light") light = pick;
       else dark = pick;
     } else if (parsed.v === 2) {
-      mode = parsed.mode === "light" || parsed.mode === "auto" ? parsed.mode : "dark";
+      const stored = parsed.mode;
+      mode = stored === "light" || stored === "auto" ? stored : "dark";
       light = pickOf(parsed.light, "light");
       dark = pickOf(parsed.dark, "dark");
     } else return;
     const systemLight = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: light)").matches;
-    const base: ThemeBase = mode === "auto" ? (systemLight ? "light" : "dark") : (mode as ThemeBase);
+    const base: ThemeBase = mode === "auto" ? (systemLight ? "light" : "dark") : mode;
     const tokens = base === "light" ? light : dark;
     const root = document.documentElement;
     if (tokens) {

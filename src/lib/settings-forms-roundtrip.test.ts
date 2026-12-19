@@ -81,7 +81,7 @@ after(() => {
 const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
-const alignment = await import("./alignment-draft");
+await import("./alignment-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
@@ -230,18 +230,6 @@ const ROWS: Row[] = [
     },
   },
   {
-    label: "Alignment",
-    load: async () => alignment.setAlignmentSaved(await alignment.readAlignment()),
-    draft: () => alignment.alignmentDraft(),
-    setDraft: alignment.setAlignmentDraft,
-    fields: {
-      eagerness: { valid: "careful" },
-      style: { valid: "simplified" },
-      visuals: { valid: true },
-      review: { valid: true },
-    },
-  },
-  {
     label: "Overseer",
     load: async () => {
       const [info, notes] = await Promise.all([api.getOverseerSettings(), api.getOverseerNotes()]);
@@ -369,7 +357,7 @@ const ROWS: Row[] = [
     ],
   },
   {
-    label: "Organizations",
+    label: "Hand-off defaults",
     load: async () => baton.setBatonSaved(await api.getBatonSettings()),
     draft: () => baton.batonDraft(),
     setDraft: baton.setBatonDraft,
@@ -464,7 +452,9 @@ const ROWS: Row[] = [
 describe("the table covers every Save-gated form and every field of each", () => {
   before(() => resetAllDrafts());
   test("one row per registered form, and no row for a form that isn't registered", () => {
-    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().map((f) => f.label).sort());
+    // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
+    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {
@@ -582,11 +572,11 @@ const NUMBER_BOXES: NumberBox[] = [
   { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
   { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
   { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
-  { label: "Organizations", path: "messagesMax", max: 1000 },
-  { label: "Organizations", path: "perMessage", max: 8 },
-  { label: "Organizations", path: "mb", max: 10 },
-  { label: "Organizations", path: "perConversation", max: 200 },
-  { label: "Organizations", path: "fileMb", max: 25 },
+  { label: "Hand-off defaults", path: "messagesMax", max: 1000 },
+  { label: "Hand-off defaults", path: "perMessage", max: 8 },
+  { label: "Hand-off defaults", path: "mb", max: 10 },
+  { label: "Hand-off defaults", path: "perConversation", max: 200 },
+  { label: "Hand-off defaults", path: "fileMb", max: 25 },
   { label: "Public links", path: "sharePort", max: 65535 },
   { label: "Public links", path: "ingressPort", max: 65535 },
 ];

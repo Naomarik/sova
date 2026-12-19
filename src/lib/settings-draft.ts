@@ -1,6 +1,8 @@
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { check, type FieldCheck, firstIssue, type Rule } from "../../shared/form-rules";
-import { SETTINGS_TABS, type SettingsTab } from "./settings-nav";
+import type { SettingsTab } from "./settings-nav";
+import { PAGES } from "./settings/pages/index";
+import type { Held } from "./settings-kit/held";
 import type { FormStatus } from "../../shared/settings-kit";
 
 /**
@@ -119,6 +121,8 @@ export interface DraftStoreOptions<D, S, R = S> {
 export interface GatedForm {
   tab: SettingsTab;
   label: string;
+  /** Made by the Settings kit (joinFooter): proven by the kit's generated per-setting tests (src/lib/settings-r2-*.test.ts). */
+  kit?: true;
   dirty(): boolean;
   problem(): string | null;
   saving(): boolean;
@@ -130,9 +134,12 @@ export interface GatedForm {
 
 const registry: GatedForm[] = [];
 
+/** Each screen's place in the rail: Frame's page list (src/lib/settings/pages), J's groups in order. */
+const RAIL: ReadonlyMap<string, number> = new Map(PAGES.map((p, i) => [p.id, i]));
+
 /** Every Save-gated form, in rail order (then by name within a tab: Delegate before Spec). */
 export function gatedForms(): readonly GatedForm[] {
-  const at = (t: SettingsTab) => SETTINGS_TABS.indexOf(t);
+  const at = (t: SettingsTab) => RAIL.get(t) ?? Number.MAX_SAFE_INTEGER;
   return [...registry].sort((a, b) => at(a.tab) - at(b.tab) || a.label.localeCompare(b.label));
 }
 
@@ -184,6 +191,7 @@ export function joinFooter(form: FormStatus): void {
   registry.push({
     tab: form.screen,
     label: form.label,
+    kit: true,
     dirty: form.dirty,
     problem: form.problem,
     saving: form.saving,
@@ -219,6 +227,15 @@ const held: HeldEdit[] = [];
 export function registerHeldEdit(h: HeldEdit): void {
   held.push(h);
 }
+/**
+ * A Settings kit form held for its screen's own confirm (src/lib/settings-kit/held.ts) joins the close-hold through
+ * its hold: closing over its edits asks first, Discard and Close runs the hold's discard (the edits go and the
+ * confirm closes), and Save Changes never writes it. Once per form, when the page makes it.
+ */
+export function joinHold(hold: Held): void {
+  registerHeldEdit({ tab: hold.form.screen, label: hold.form.label, dirty: hold.form.dirty, discard: hold.discard });
+}
+
 /** The held edits not saved yet. Tracked. */
 export const heldEdits = (): HeldEdit[] => held.filter((h) => h.dirty());
 

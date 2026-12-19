@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createResource, onMount, Show } from "solid-js";
 import { BATON_RULES } from "../../shared/baton-limits";
 import { getBatonSettings } from "../lib/api";
@@ -12,7 +13,7 @@ import "./BatonSettings.css";
 import { RetryButton, sentence } from "./WorkerSlotRow";
 
 /**
- * Settings → Organizations: the message limit a new hand-off session starts with (a start may set
+ * Settings → Hand-off defaults: the message limit a new hand-off session starts with (a start may set
  * its own; the operator extends one that reaches it), photos and files in gathering chats
  * (§app.baton/images), and the Project Assistant's default model (§app.project-assistant/models),
  * every organization's unless it picks its own. Host state, saved by the dialog's footer
@@ -36,7 +37,7 @@ export function BatonSettingsSection() {
     const m = modelByRef(ref);
     if (!m) return "This host can't run this model: organizations that follow it aren't ready.";
     const policy = modelPolicy();
-    if (policy && !modelEnabled(policy, ref)) return "Settings → Models turned this model off: organizations that follow it aren't ready.";
+    if (policy && !modelEnabled(policy, ref)) return `${settingsPath("models")} turned this model off: organizations that follow it aren't ready.`;
     if (m.input && !m.input.includes("image")) return "This model can't see photos: owners who follow it won't get an attach button.";
     return null;
   };

@@ -3,15 +3,16 @@
 // as an expected error is a case it must refuse, so `pnpm run typecheck` fails if the contract stops refusing one. The run checks both folders are complete, and the rules the types can't hold (a declaration's kind, save kind
 // and choices aren't in its type), over every page and form.
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
-import { FORMS } from "./settings-forms/index";
+import { FORMS, FORM_TO_COME } from "./settings-forms/index";
 import { PAGES } from "./settings-pages/index";
+import { rebuiltScreens, screenComponent } from "./settings-kit/rebuilt.test.helper";
 
 type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
 const holds = <T extends true>(_: T): void => {};
@@ -66,14 +67,6 @@ const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
 const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
-
-/**
- * Settings a screen draws before its form exists: a G3 editor placed for its address before its screen is built.
- * Only shrinks: an entry whose setting has a form now fails, so it can't be left stale.
- */
-const FORM_TO_COME: Readonly<Record<string, string>> = {
-  "profiles.helpers": "Profiles' editor, placed for the spec address; its form comes with the Profiles screen (G3)",
-};
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-forms"))
@@ -160,4 +153,133 @@ test("every address a way in opens today is on its screen's page", () => {
     return !page.sections.some((x) => x.id === address) && !itemsOf(page).some((i) => "addresses" in i && i.addresses?.includes(address));
   });
   assert.deepEqual(missing, [], "an address the openers use was renamed or dropped: old links would open nowhere");
+});
+
+test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an address alone opens", () => {
+  // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
+  // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
+  const ALLOWED = ["profiles.helpers"];
+  const keys = Object.keys(FORM_TO_COME);
+  assert.ok(keys.every((id) => ALLOWED.includes(id)), `FORM_TO_COME may only shrink: ${keys.filter((id) => !ALLOWED.includes(id))} added`);
+  const bad: string[] = [];
+  for (const id of keys) {
+    const s = id.slice(0, id.indexOf(".")) as Screen;
+    const holders = itemsOf(pageOf(s)).filter((i) => "editor" in i && (i.settings as readonly string[]).includes(id));
+    if (settingOf(id)?.kind !== "composite") bad.push(`${id} isn't a composite (a G3 editor's setting)`);
+    if (holders.length !== 1 || !holders.every((i) => "addresses" in i && (i.addresses?.length ?? 0) > 0)) bad.push(`${id} isn't drawn by exactly one editor that carries an address`);
+    // A placeholder: the editor holds only settings whose form is to come, and it is all its section draws, so the
+    // section exists for the address alone.
+    const editor = holders[0] as { settings: readonly string[] } | undefined;
+    if (editor && !editor.settings.every((x) => Object.hasOwn(FORM_TO_COME, x))) bad.push(`${id}'s editor also holds settings whose form exists: it isn't a placeholder`);
+    const section = pageOf(s).sections.find((x) => x.items.some((i) => i === (holders[0] as unknown)));
+    if (!section || section.items.length !== 1) bad.push(`${id}'s editor shares its section with other items: it isn't a placeholder an address alone opens`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/**
+ * Page resets whose declaration is still to come, by the declaration their mark names, with why. Shrink-only: an entry
+ * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands.
+ */
+const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {
+  "alignment.reset": "requested from the close-out builder (the main chat's ruling); its mark is frame:alignment#reset",
+};
+
+/** The declaration a reset's mark names: frame:<screen>#<name> → <screen>.<name>; <id>#<part> → <id>. */
+const declaredBy = (mark: string): string => (mark.startsWith("frame:") ? mark.slice("frame:".length).replace("#", ".") : mark.slice(0, mark.indexOf("#")));
+
+test(`each page reset's typed label is its declaration's, matched by its mark (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
+  const bad: string[] = [];
+  const waiting = new Set<string>();
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("reset" in i)) continue;
+      if (!i.part) {
+        bad.push(`${s}: the reset "${i.label}" has no mark`);
+        continue;
+      }
+      const id = declaredBy(i.part);
+      const d = declOf(id);
+      if (Object.hasOwn(RESET_DECLARATION_TO_COME, id)) {
+        waiting.add(id);
+        if (d) bad.push(`${s}: ${id} is declared now: take it off RESET_DECLARATION_TO_COME`);
+        continue;
+      }
+      if (!d) bad.push(`${s}: the reset "${i.label}" marks ${i.part}, which names no declaration (${id})`);
+      else if (d.label !== i.label) bad.push(`${s}: the reset's label "${i.label}" isn't its declaration's "${d.label}" (${id})`);
+    }
+  }
+  for (const id of Object.keys(RESET_DECLARATION_TO_COME)) if (!waiting.has(id)) bad.push(`${id} is on RESET_DECLARATION_TO_COME but no page reset marks it`);
+  assert.deepEqual(bad, []);
+});
+
+/** The kit's product files (pages, forms, rows, the model, the contracts) and every rebuilt screen's component. */
+function kitProductFiles(): string[] {
+  const root = join(import.meta.dirname, "..", "..");
+  const inDir = (dir: string) =>
+    readdirSync(join(root, dir))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test(\.helper)?\.ts$/.test(f))
+      .map((f) => join(root, dir, f));
+  return [
+    ...inDir("src/lib/settings-pages"),
+    ...inDir("src/lib/settings-forms"),
+    ...inDir("src/components/form"),
+    ...inDir("src/lib/settings-kit"),
+    ...inDir("shared/settings-kit"),
+    // Each rebuilt screen's component, as its R1 render test names it (what the screen imports follows from it).
+    ...rebuiltScreens().map((s) => {
+      const c = screenComponent(s);
+      assert.ok(c, `${s} is rebuilt but its R1 render test names no component (src/lib/settings-kit-r1-${s}.test.ts)`);
+      return c;
+    }),
+  ];
+}
+
+/** A file's runtime imports (not `import type`, not `export type`), resolved to files; bare packages left out. */
+function runtimeImports(file: string): string[] {
+  const src = readFileSync(file, "utf8");
+  const out: string[] = [];
+  for (const m of src.matchAll(/^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/gm)) {
+    const spec = m[1]!;
+    if (!spec.startsWith(".")) continue;
+    const base = join(dirname(file), spec);
+    const hit = [base, `${base}.ts`, `${base}.tsx`, join(base, "index.ts")].find((p) => existsSync(p) && statSync(p).isFile());
+    if (hit) out.push(hit);
+  }
+  return out;
+}
+
+test("no kit product file reaches shared/settings/index at run time: a screen's chunk carries only its own declarations", () => {
+  const root = join(import.meta.dirname, "..", "..");
+  const index = join(root, "shared/settings/index.ts");
+  const bad: string[] = [];
+  // The kit-wide indexes (all screens' pages and forms) are for tests and lazily loaded kit-wide code only.
+  const wide = new Set([join(root, "src/lib/settings-pages/index.ts"), join(root, "src/lib/settings-forms/index.ts")]);
+  for (const start of kitProductFiles()) {
+    if (wide.has(start)) continue;
+    const seen = new Set<string>();
+    const walk = (file: string, path: string[]): void => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      for (const next of runtimeImports(file)) {
+        const via = [...path, next.slice(root.length + 1)];
+        if (next === index || wide.has(next)) bad.push(via.join(" → "));
+        else if (next.startsWith(join(root, "src")) || next.startsWith(join(root, "shared"))) walk(next, via);
+      }
+    };
+    walk(start, [start.slice(root.length + 1)]);
+  }
+  assert.deepEqual(bad, [], "import a screen's declarations from shared/settings/<screen>.ts, never the index");
+});
+
+test("each forms file with forms hands the kit its own screen's declarations, from its own file", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    if ((FORMS[s] as readonly unknown[]).length === 0) continue;
+    const src = readFileSync(join(import.meta.dirname, "settings-forms", `${s}.ts`), "utf8");
+    const imp = new RegExp(`import \\{ (\\w+) \\} from "\\.\\./\\.\\./\\.\\./shared/settings/${s}";`).exec(src);
+    if (!imp) bad.push(`${s}: imports no declarations from shared/settings/${s}.ts`);
+    else if (!new RegExp(`knowDeclarations\\(${imp[1]}\\)`).test(src)) bad.push(`${s}: doesn't hand ${imp[1]} to knowDeclarations`);
+  }
+  assert.deepEqual(bad, []);
 });

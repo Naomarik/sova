@@ -11,6 +11,7 @@ import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../..
 import { plainCells } from "./settings-kit/cells";
 import { createForm, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
+import "./settings-kit/all-declarations.test.helper";
 
 const MB = 1024 * 1024;
 type Org = "organizations.messages-max" | "organizations.photos" | "organizations.photo-mb";
@@ -277,4 +278,47 @@ test("a problem across fields: checked once each field passes its own rule, said
   assert.equal(form.problem(), null);
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   assert.equal(state.doc["organizations.messages-max"], 5);
+});
+
+test("a save that landed in part reads again: what landed stops being an edit, the rest stays one; a failed re-read keeps the last read", async () => {
+  const doc: Record<string, unknown> = orgDoc();
+  let readFails = false;
+  let failReread = false;
+  const t: Transport = async () => {
+    throw new Error("unused");
+  };
+  const spec: FormSpec<Org> = {
+    screen: "organizations",
+    label: "Hand-off defaults",
+    save: "staged",
+    settings: ORG,
+    read: async () => {
+      if (readFails) throw new Error("no answer");
+      return { values: Object.fromEntries(ORG.map((id) => [id, doc[id]])) as Values<Org> };
+    },
+    // The first store takes the message limit; the second refuses the photos switch.
+    write: async (_t, next) => {
+      doc["organizations.messages-max"] = next["organizations.messages-max"];
+      if (failReread) readFails = true; // the read after the write fails, not the save's own first read
+      return { ok: false, outcome: "refused", message: "Photos can't change now.", setting: "organizations.photos", partial: true };
+    },
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("30");
+  form.field("organizations.photos").pick(false);
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(form.field("organizations.messages-max").saved(), 30, "the re-read takes what landed");
+  assert.ok(!form.field("organizations.messages-max").dirty() && form.field("organizations.photos").dirty(), "what landed is no longer an edit; the rest is");
+  assert.deepEqual(form.error(), { message: "Photos can't change now.", partial: true, setting: "organizations.photos" });
+  // The re-read fails: the last read stands, and both edits stay edits.
+  form.discard();
+  form.field("organizations.messages-max").input("40");
+  form.field("organizations.photos").pick(false);
+  failReread = true;
+  assert.equal((await form.save()).status, "refused", "the write ran and answered");
+  assert.equal(doc["organizations.messages-max"], 40, "it landed on the server");
+  assert.equal(form.field("organizations.messages-max").saved(), 30, "the last read stands");
+  assert.ok(form.field("organizations.messages-max").dirty() && form.field("organizations.photos").dirty());
 });

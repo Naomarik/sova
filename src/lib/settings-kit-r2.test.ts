@@ -8,7 +8,11 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2";
+import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+// The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
+import "./settings-kit/all-declarations.test.helper";
 
 const followers = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
 
@@ -30,6 +34,8 @@ interface Breaks {
   saveWritesNothing?: boolean;
   /** The server refuses in other words than the shared rule's. */
   refusalOtherWords?: boolean;
+  /** The write drops every key it didn't change back to its default (a whole-file write that omits untouched keys). */
+  resetNeighbours?: boolean;
 }
 
 const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be one of ${(decl.choices ?? []).map(String).join(", ")}.`;
@@ -72,7 +78,11 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         return Response.json({ ok: false, outcome: "refused", message, setting: id, partial: false, status: 400 } satisfies WriteAnswer<any>, { status: 400 });
       }
     }
-    for (const [id, value] of Object.entries(next)) store.set(id, value);
+    const was = values();
+    for (const [id, value] of Object.entries(next)) {
+      if (breaks.resetNeighbours && isDeepStrictEqual(value, was[id])) store.delete(id);
+      else store.set(id, value);
+    }
     return Response.json({ ok: true, read: { values: values() } } satisfies WriteAnswer<any>);
   };
 
@@ -356,7 +366,7 @@ describe("R2 generator: edges from the declaration", () => {
     const outside = ce.filter((e) => !e.valid);
     assert.ok(outside.some((e) => e.server === "__r2_not_a_choice__"));
     for (const e of outside) assert.equal(e.pick, undefined, "an outside choice is never fed through pick");
-    assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [false, true]);
+    assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [true, false], "both states, the default last so both really save");
   });
   test("an unsupported kind is refused at generation (composite is hand-written; list/model wait for G2)", () => {
     assert.throws(() => r2Edges(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })), /no generated edges for kind "composite"/);
@@ -373,10 +383,11 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       assert.deepEqual(failed, [], `${decl.id}: checks failed on a sound stub: ${failed.join("; ")}`);
     });
   }
-  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed)", () => {
+  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
     for (const decl of SYNTHETIC) {
       const keys = R2_CHECKS.filter((c) => c.applies(decl)).map((c) => c.key);
-      assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid") && keys.includes("refusal"), decl.id);
+      assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid"), decl.id);
+      assert.equal(keys.includes("refusal"), r2Edges(decl).some((e) => !e.valid), `${decl.id}: refusal applies exactly when an invalid edge exists`);
       if (decl.kind === "number" || decl.kind === "text") assert.ok(keys.includes("raw"), decl.id);
       else assert.ok(!keys.includes("raw"), decl.id);
     }
@@ -400,6 +411,12 @@ describe("R2 generator: each planned break turns its named test red", () => {
     const failed = await runChecks(NUM, stubWorld([NUM], { refusalOtherWords: true }));
     assert.ok(failed.includes(title("refusal", NUM)), `expected the refusal-words check red; failed: ${failed.join("; ")}`);
   });
+  test("a save that resets a neighbour of its form → '<id>: a valid value saves and the owner reads it back'", async () => {
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const spec = stubSpec([CHOICE, SWITCH], screenOf(CHOICE.id), "R2 pair");
+    await valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH]));
+    await assert.rejects(valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH], { resetNeighbours: true })), /reset its neighbour organizations\.r2-switch/);
+  });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);
   });
@@ -408,3 +425,88 @@ describe("R2 generator: each planned break turns its named test red", () => {
 // The pilot screen's suite over the stub world: the real Alignment declarations, drawn page and checks, no app.
 const ALIGNMENT = ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"].map((id) => declOf(id) as Setting<any>);
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
+
+// Own-confirm (G4): a real own-confirm declaration (Merge Queue's One commit per branch) over a fake route that
+// commits at once, or takes the save as waiting for a branch's check (the file unchanged until the world finishes
+// the commit). The generated save must open the screen's confirm (held.begin()) and confirm it (held.confirm()),
+// never form.save() directly; a wait either finishes in the world and re-reads, or is a named exception.
+describe("R2 generator: an own-confirm form saves through the held confirm", () => {
+  const id = "merge-queue.squash" as const;
+  const decl = declOf(id) as Setting<any>;
+  const WAIT_NOTE = "A branch is checking: this commits on master once it's done.";
+  type Mode = "commit" | "waits" | "waits-finished";
+
+  function ownConfirmWorld(mode: Mode): { world: R2World; spec: FormSpec<typeof id>; state: { stored: Record<string, unknown>; pending: Record<string, unknown> | null; puts: number } } {
+    const state = { stored: { [id]: false } as Record<string, unknown>, pending: null as Record<string, unknown> | null, puts: 0 };
+    const transport: Transport = async (_path, init) => {
+      if (!init?.method) return Response.json({ values: state.stored });
+      const next = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+      state.puts++;
+      if (mode === "commit") {
+        state.stored = next;
+        return Response.json({ ok: true, read: { values: state.stored }, notes: ["Committed on master."] });
+      }
+      state.pending = next;
+      return Response.json({ ok: true, read: { values: state.stored }, notes: [WAIT_NOTE] });
+    };
+    const spec: FormSpec<typeof id> = {
+      screen: "merge-queue",
+      label: "Merge Queue",
+      save: "own-confirm",
+      settings: [id],
+      async read(t) {
+        const res = await t("/api/mq");
+        return (await res.json()) as FormRead<typeof id>;
+      },
+      async write(t, next) {
+        const res = await t("/api/mq", { method: "PUT", body: JSON.stringify(next) });
+        return (await res.json()) as WriteAnswer<typeof id>;
+      },
+    };
+    const world: R2World = {
+      makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never,
+      transport,
+      readOwner: () => (id in state.stored ? state.stored[id] : decl.default),
+      remove: () => {
+        delete state.stored[id];
+      },
+      ...(mode === "waits-finished"
+        ? {
+            finishPending: () => {
+              if (state.pending) {
+                state.stored = state.pending;
+                state.pending = null;
+              }
+            },
+          }
+        : {}),
+    };
+    return { world, spec, state };
+  }
+  const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+
+  test("an own-confirm form saves through held.begin() and held.confirm(), and the owner reads it back", async () => {
+    const { world, spec, state } = ownConfirmWorld("commit");
+    await valid.run(decl, spec, world);
+    assert.equal(state.puts, 2, "both switch states were written through the screen's confirm (not form.save() skipped)");
+    assert.equal(state.stored[id], false, "the last edge (the default) is stored");
+    assert.match(r2Exception(decl) ?? "", /project-file|merge-def/, "a project-file store is still the only own-confirm exemption");
+  });
+
+  test("an own-confirm save that waits is finished in the world when it can, then read back", async () => {
+    const { world, spec, state } = ownConfirmWorld("waits-finished");
+    await valid.run(decl, spec, world);
+    assert.equal(state.puts, 2);
+    assert.equal(state.pending, null, "the world finished each pending commit");
+    assert.equal(state.stored[id], false, "the owner reads the finished commit");
+  });
+
+  test("an own-confirm save that waits with no way to finish it fails as a named exception, never silently", async () => {
+    const { world, spec } = ownConfirmWorld("waits");
+    await assert.rejects(
+      valid.run(decl, spec, world),
+      (err: Error) => err.message.includes(`not proven: ${id} read back, because the save waits for ${WAIT_NOTE}`),
+      "a save that waits with no commit finished must fail naming what is not proven",
+    );
+  });
+});

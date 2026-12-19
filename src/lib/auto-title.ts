@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal } from "solid-js";
 import {
   AUTO_TITLE_MAX_PATHS,
@@ -96,7 +97,7 @@ export function skipReason(reason: AutoTitleSkip): string {
     case "explicit":
       return "The title changed while it was being named, so that one stays.";
     case "no-model":
-      return "Neither title model can run right now. Check Settings → Summaries.";
+      return `Neither title model can run right now. Check ${settingsPath("summaries")}.`;
     case "no-input":
       return "There's nothing in the session to name it from yet.";
     case "not-listed":

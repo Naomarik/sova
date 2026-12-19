@@ -13,13 +13,16 @@ import { fileURLToPath } from "node:url";
  */
 const components = join(dirname(fileURLToPath(import.meta.url)), "..", "components");
 
-/** SettingsDialog.tsx, every component it imports, and everything under components/settings/. */
+/** SettingsDialog.tsx, every component it imports and every component those import in turn (General's
+    sections through GeneralSettings.tsx), and everything under components/settings/. */
 function settingsFiles(): string[] {
   const dialog = join(components, "SettingsDialog.tsx");
+  const imported = (from: string) =>
+    [...readFileSync(from, "utf8").matchAll(/from "\.\/([\w/-]+)"/g)].map((m) => resolve(components, `${m[1]}.tsx`)).filter((f) => existsSync(f));
   const files = new Set([dialog]);
-  for (const m of readFileSync(dialog, "utf8").matchAll(/from "\.\/([\w/-]+)"/g)) {
-    const f = resolve(components, `${m[1]}.tsx`);
-    if (existsSync(f)) files.add(f);
+  for (const f of imported(dialog)) {
+    files.add(f);
+    for (const g of imported(f)) files.add(g);
   }
   for (const f of readdirSync(join(components, "settings"))) if (f.endsWith(".tsx")) files.add(join(components, "settings", f));
   return [...files];

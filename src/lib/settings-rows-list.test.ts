@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { EXCLUSIONS_RULE } from "../../shared/decision-limits";
-import { SETTINGS } from "../../shared/settings/index";
+import { bindForTest } from "./settings-kit/testing.test.helper";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -20,33 +20,12 @@ const attr = (out: string, tag: string, name: string) => new RegExp(`<${tag}[^>]
 const count = (out: string, piece: RegExp | string) => (typeof piece === "string" ? out.split(piece).length - 1 : (out.match(piece)?.length ?? 0));
 const hasDisabled = (out: string, tag: string) => new RegExp(`<${tag}[^>]*\\sdisabled(?:=""|\\s|>)`).test(out);
 
-function bind(decl: unknown, over: Record<string, () => unknown> = {}) {
-  const d = decl as { default: unknown };
-  const value = () => (over.value ? over.value() : d.default);
-  return {
-    decl,
-    form: {},
-    text: over.text ?? (() => String(value() ?? "")),
-    value,
-    saved: over.saved ?? (() => d.default),
-    inForce: over.inForce ?? (() => undefined),
-    problem: over.problem ?? (() => null),
-    dirty: over.dirty ?? (() => false),
-    shown: over.shown ?? (() => true),
-    disabled: over.disabled ?? (() => null),
-    input: () => {},
-    pick: () => {},
-    toDefault: () => {},
-  };
-}
-
-const folders = SETTINGS["decisions.exclusions"];
-
 describe("list row", () => {
-  test("default: one editable line per item over the binding, Remove each, Add Item, hint as #applies", () => {
+  test("default: one editable line per item over the binding, Remove each, Add Item, hint as #applies", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "/srv/x"] });
     const out = html(() =>
       rows.ListRow({
-        field: bind(folders, { value: () => ["~/work", "/srv/x"] }),
+        field,
         copy: { hint: "Sessions in these folders are never checked.", placeholder: "~/work/client" },
       }),
     );
@@ -64,26 +43,28 @@ describe("list row", () => {
     assert.doesNotMatch(out, /Changed|field-error|disabled/);
   });
 
-  test("empty list: no item lines, Add Item still offers the first", () => {
-    const out = html(() => rows.ListRow({ field: bind(folders, { value: () => [] }) }));
+  test("empty list: no item lines, Add Item still offers the first", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: [] });
+    const out = html(() => rows.ListRow({ field }));
     assert.equal(count(out, /class="input input-mono"/g), 0);
     assert.match(out, />Add Item<\/button>/);
   });
 
-  test("changed: the row says Changed and draws the binding's items as they are", () => {
-    const out = html(() => rows.ListRow({ field: bind(folders, { value: () => ["~/work", "/opt", ""], dirty: () => true }) }));
+  test("changed: the row says Changed and draws the binding's items as they are", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: [], picked: ["~/work", "/opt", ""] });
+    assert.equal(field.dirty(), true);
+    const out = html(() => rows.ListRow({ field }));
     assert.match(out, /<span class="chip row-changed"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
     assert.equal(count(out, /class="input input-mono"/g), 3);
   });
 
-  test("problem: the field's one sentence from the real Folders rule, wired to every line, items kept", () => {
+  test("problem: the field's one sentence from the real Folders rule, wired to every line, items kept", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "relative"] });
     const problem = EXCLUSIONS_RULE.issue("~/work\nrelative");
+    assert.equal(field.problem(), problem);
     assert.equal(problem, '"relative" isn\'t a full path. Start it with / or ~/.');
-    const out = html(() =>
-      rows.ListRow({
-        field: bind(folders, { value: () => ["~/work", "relative"], problem: () => problem }),
-      }),
-    );
+    assert.deepEqual(field.value(), ["~/work", "relative"], "the draft items stay while the list fails its rule");
+    const out = html(() => rows.ListRow({ field }));
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
     assert.equal(count(out, /aria-invalid="true"/g), 2);
@@ -91,22 +72,24 @@ describe("list row", () => {
     assert.equal(attr(out, "input", "value"), "~/work");
   });
 
-  test("disabled with why: every line, Remove and Add wait, and the reason is written", () => {
-    const out = html(() => rows.ListRow({ field: bind(folders, { value: () => ["~/work"], disabled: () => "Saving…" }) }));
+  test("disabled with why: every line, Remove and Add wait, and the reason is written", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work"] }, { disabled: () => "Saving…" });
+    const out = html(() => rows.ListRow({ field }));
     assert.equal(count(out, /<input[^>]*disabled/g), 1);
     assert.equal(count(out, /<button[^>]*disabled/g), 2, "Remove and Add Item");
     assert.match(out, /<span class="field-hint row-why" id="setting-decisions\.exclusions-why">Saving…<\/span>/);
   });
 
-  test("hidden by visibleWhen: the row draws nothing", () => {
-    const out = html(() => rows.ListRow({ field: bind(folders, { value: () => ["~/work"], shown: () => false }) }));
+  test("hidden by visibleWhen: the row draws nothing", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work"] }, { shown: () => false });
+    const out = html(() => rows.ListRow({ field }));
     assert.doesNotMatch(out, /data-item|Folders/);
   });
 
-  test("draws no copy of its own: its lines follow the binding on every render", () => {
-    const a = html(() => rows.ListRow({ field: bind(folders, { value: () => ["/a"] }) }));
-    const b = html(() => rows.ListRow({ field: bind(folders, { value: () => ["/a", "/b"] }) }));
-    assert.equal(count(a, /class="input input-mono"/g), 1);
-    assert.equal(count(b, /class="input input-mono"/g), 2);
+  test("draws no copy of its own: its lines follow the binding on every render", async () => {
+    const one = await bindForTest("decisions.exclusions", { stored: ["/a"] });
+    const two = await bindForTest("decisions.exclusions", { stored: ["/a", "/b"] });
+    assert.equal(count(html(() => rows.ListRow({ field: one })), /class="input input-mono"/g), 1);
+    assert.equal(count(html(() => rows.ListRow({ field: two })), /class="input input-mono"/g), 2);
   });
 });

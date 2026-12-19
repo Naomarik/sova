@@ -18,14 +18,17 @@
  */
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
 import { oldKeyPath, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormSpec, Page, PageItem, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
+import { plainCells } from "./cells";
+import { createForm, type FormOptions } from "./form";
+import { createHeld } from "./held";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
 export interface R2Edge {
@@ -162,7 +165,7 @@ function textEdges(decl: Setting<any>): R2Edge[] {
 export function r2Edges(decl: Setting<any>): R2Edge[] {
   switch (decl.kind) {
     case "switch":
-      return [false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` }));
+      return ordered([false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` })), decl.default);
     case "choice": {
       const choices = decl.choices ?? [];
       const valid: R2Edge[] = choices.map((c) => ({ pick: c, valid: true, value: c, why: `choice ${shown(c)}` }));
@@ -189,7 +192,6 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
 export function r2Exception(decl: Setting<any>): string | null {
   if (decl.secret) return "secret: never read back";
   if (decl.kind === "composite") return "composite editor: hand-written over its field bindings (G3)";
-  if (decl.save === "own-confirm") return "own-confirm: the screen's held edit and its confirm (G4)";
   if (decl.setElsewhere) return `set elsewhere (${decl.setElsewhere.where}): no row on this screen`;
   if (decl.dependsOn) return `depends on another value (${decl.dependsOn}): hand-written edges`;
   if (decl.kind === "list" || decl.kind === "model") return `${decl.kind}: G2 row; generated with the row's samples at G2`;
@@ -208,6 +210,11 @@ export interface R2World {
   readOwner(id: SettingOnlyId): unknown | Promise<unknown>;
   /** Removes the setting's stored value (its key; or its whole store when the key is the store or it fails closed). */
   remove(id: SettingOnlyId): void | Promise<void>;
+  /**
+   * For an own-confirm save the route took as waiting for a commit it makes later (a branch's check): finish that
+   * commit in the world so the owner can be re-read. A world without it makes the wait a named exception.
+   */
+  finishPending?(id: SettingOnlyId): void | Promise<void>;
 }
 
 function applyEdge(field: FieldBinding<any>, edge: R2Edge): void {
@@ -242,6 +249,44 @@ async function prepareConditions(decl: Setting<any>, form: FormBinding<any>): Pr
 
 async function prepareOwnerDefault(decl: Setting<any>, world: R2World): Promise<void> {
   await world.remove(decl.id as SettingOnlyId);
+}
+
+/** A form's save as its screen sends it: an own-confirm form through its hold's open confirm, any other its save. */
+async function sendForm(form: FormBinding<any>): Promise<SaveOutcome> {
+  if (form.spec.save !== "own-confirm") return form.save();
+  const held = createHeld(form);
+  assert.ok(held.begin(), `${form.label}: the screen's confirm didn't open (waits: ${held.waits()})`);
+  return held.confirm();
+}
+
+/**
+ * Every other setting of the form set to a valid value that isn't its default, and saved once, so a save that puts a
+ * neighbour back (a whole-file write that drops an untouched key) is seen: each neighbour's owner must then keep it.
+ * Settings a condition of `decl` names are left to the condition. Answers the neighbours and the values they hold.
+ */
+async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world: R2World): Promise<Map<SettingOnlyId, unknown>> {
+  const conditions = new Set([decl.visibleWhen?.setting, decl.enabledWhen?.setting].filter(Boolean));
+  const seeded = new Map<SettingOnlyId, unknown>();
+  for (const nid of form.spec.settings as readonly SettingOnlyId[]) {
+    if (nid === decl.id || conditions.has(nid)) continue;
+    const nf = form.field(nid) as FieldBinding<any>;
+    const n = nf.decl as Setting<any>;
+    if (n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
+    const edge = r2Edges(n).find((e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.default) && !isDeepStrictEqual(e.value, nf.saved()));
+    if (!edge) continue;
+    applyEdge(nf, edge);
+    if (nf.problem() !== null || !nf.shown() || nf.disabled() !== null) {
+      form.discard();
+      continue;
+    }
+    seeded.set(nid, edge.value);
+  }
+  if (form.dirty()) {
+    const out = await sendForm(form);
+    assert.equal(out.status, "saved", `${decl.id}: seeding its neighbours (${[...seeded.keys()].join(", ")}) answered ${shown(out)}`);
+  }
+  for (const [nid, v] of seeded) assert.deepEqual(await world.readOwner(nid), v, `${decl.id}: the seeded neighbour ${nid} isn't stored`);
+  return seeded;
 }
 
 /** An immediate form saves as the field changes; wait for that in-flight save before changing it again or discarding. */
@@ -342,23 +387,66 @@ export const R2_CHECKS: readonly R2Check[] = [
       try {
         await prepareConditions(decl, form);
         const f = declOfForm(decl, form);
+        const id = decl.id as SettingOnlyId;
+        const ownConfirm = spec.save === "own-confirm";
+        // P2: neighbours away from their defaults first, so a save that resets one is seen.
+        const neighbours = await seedNeighbours(decl, form, world);
         for (const edge of valid) {
           await prepareConditions(decl, form);
           applyEdge(f, edge);
           assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);
-          const before = await world.readOwner(decl.id as SettingOnlyId);
-          const outcome: SaveOutcome = await form.save();
-          const after = await world.readOwner(decl.id as SettingOnlyId);
-          assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
-          if (outcome.status === "saved") {
-            assert.deepEqual(after, edge.value, `${decl.id}: after saving ${edge.why}, the owner reads ${shown(after)}, not ${shown(edge.value)}`);
-          } else if (outcome.status === "skipped" && outcome.why === "clean" && isDeepStrictEqual(after, edge.value)) {
-            // The stored value already is this edge's value (the immediate save already wrote it, or two edges parse alike).
-            assert.deepEqual(before, after, `${decl.id}: a clean save of ${edge.why} changed storage`);
+          // A value the form already has stored (two edges parsing alike): nothing to write; the owner must hold it.
+          if (isDeepStrictEqual(edge.value, f.saved())) {
+            assert.deepEqual(await world.readOwner(id), edge.value, `${decl.id}: the owner does not hold the saved ${edge.why}`);
+            form.discard();
+            continue;
+          }
+          const before = await world.readOwner(id);
+          if (ownConfirm) {
+            // G4: the screen's own confirm sends the page's save. The generated save opens the confirm (held.begin())
+            // and confirms it (held.confirm()), never form.save() directly.
+            // The form's own hold, with the form's own lock (the world made the form with the screen's options).
+            const held = createHeld(form);
+            const opened = held.begin();
+            assert.equal(opened, true, `${decl.id}: the screen's confirm didn't open for ${edge.why} (waits: ${held.waits()})`);
+            assert.ok(held.confirming(), `${decl.id}: the confirm didn't stay open for ${edge.why}`);
+            const outcome = await held.confirm();
+            let after = await world.readOwner(id);
+            assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
+            assert.equal(outcome.status, "saved", `${decl.id}: confirming ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            if (!isDeepStrictEqual(after, edge.value)) {
+              // The route took the save as waiting for a commit it makes later (a branch's check): finish it in the
+              // world and re-read when the world can, else name the exception — a wait never passes silently.
+              if (world.finishPending) {
+                await world.finishPending(id);
+                after = await world.readOwner(id);
+                if (isDeepStrictEqual(after, edge.value)) await form.load();
+              }
+              if (!isDeepStrictEqual(after, edge.value)) {
+                const notes = outcome.status === "saved" ? outcome.notes : [];
+                const reason = notes.length ? notes.join(" ") : "a pending commit";
+                assert.fail(`not proven: ${decl.id} read back, because the save waits for ${reason}`);
+              }
+            }
+            assert.ok(!held.confirming(), `${decl.id}: the confirm stayed open after saving ${edge.why}`);
           } else {
-            assert.fail(`${decl.id}: saving ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            const outcome: SaveOutcome = await form.save();
+            const after = await world.readOwner(id);
+            assert.equal(form.error(), null, `${decl.id}: saving ${edge.why} failed: ${form.error()?.message}`);
+            if (outcome.status === "saved") {
+              assert.deepEqual(after, edge.value, `${decl.id}: after saving ${edge.why}, the owner reads ${shown(after)}, not ${shown(edge.value)}`);
+            } else if (outcome.status === "skipped" && outcome.why === "clean" && isDeepStrictEqual(after, edge.value)) {
+              // The stored value already is this edge's value (the immediate save already wrote it, or two edges parse alike).
+              assert.deepEqual(before, after, `${decl.id}: a clean save of ${edge.why} changed storage`);
+            } else {
+              assert.fail(`${decl.id}: saving ${edge.why} answered ${shown(outcome)}, and the owner reads ${shown(after)}`);
+            }
           }
           assert.deepEqual(f.saved(), edge.value, `${decl.id}: after saving ${edge.why}, the form's saved value is ${shown(f.saved())}`);
+          for (const [nid, v] of neighbours) {
+            const now = await world.readOwner(nid);
+            assert.deepEqual(now, v, `${decl.id}: saving ${edge.why} reset its neighbour ${nid} to ${shown(now)}, not ${shown(v)}`);
+          }
           form.discard();
         }
       } finally {
@@ -369,19 +457,21 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "refusal",
     title: (id) => `${id}: a refused value is refused in the field's own words`,
-    applies: () => true,
+    applies: (decl) => r2Edges(decl).some((e) => !e.valid),
     async run(decl, spec, world) {
       const invalid = r2Edges(decl).filter((e) => !e.valid);
       const form = await loadedForm(decl, spec, world);
       try {
         await prepareConditions(decl, form);
         const f = declOfForm(decl, form);
+        // Every refused write leaves storage as it was, so one fresh read serves every probe in this check.
+        let fresh: Awaited<ReturnType<FormSpec<any>["read"]>> | null = null;
         for (const edge of invalid) {
           await prepareConditions(decl, form);
           const before = await world.readOwner(decl.id as SettingOnlyId);
           if (edge.input === undefined && edge.pick === undefined) {
             // Outside a choice's list: never a user state through pick; the server's write must refuse it and write nothing.
-            const fresh = await spec.read(world.transport);
+            fresh ??= await spec.read(world.transport);
             const next = { ...fresh.values, [decl.id]: edge.server } as typeof fresh.values;
             const answer = await spec.write(world.transport, next, fresh);
             assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
@@ -399,13 +489,22 @@ export const R2_CHECKS: readonly R2Check[] = [
           }
           if (problem !== null) {
             assert.ok((form.problem() ?? "").includes(problem), `${decl.id}: the form's problem does not carry the field's sentence: ${form.problem()}`);
-            const outcome = await form.save();
-            if (outcome.status === "refused") assert.equal(outcome.message, problem, `${decl.id}: the form refused ${edge.why} in other words than the field's: ${outcome.message}`);
-            else assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: saving ${edge.why} answered ${shown(outcome)}, not a refusal`);
+            if (spec.save === "own-confirm") {
+              // An invalid box never opens the screen's confirm and is never sent (held.ts).
+              const held = createHeld(form);
+              assert.equal(held.waits(), "invalid", `${decl.id}: the held confirm for ${edge.why} waits as ${held.waits()}, not invalid`);
+              assert.equal(held.begin(), false, `${decl.id}: the confirm opened over ${edge.why}`);
+              // A confirm that never opened sends nothing: it refuses to run at all.
+              await assert.rejects(held.confirm(), /confirm isn't open/, `${decl.id}: a confirm that never opened over ${edge.why} ran`);
+            } else {
+              const outcome = await form.save();
+              if (outcome.status === "refused") assert.equal(outcome.message, problem, `${decl.id}: the form refused ${edge.why} in other words than the field's: ${outcome.message}`);
+              else assert.ok(outcome.status === "skipped" && outcome.why === "invalid", `${decl.id}: saving ${edge.why} answered ${shown(outcome)}, not a refusal`);
+            }
             assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId), before, `${decl.id}: the refused ${edge.why} changed storage`);
           }
           // The server's own write: the same page write, with the value the rule or choices refuse.
-          const fresh = await spec.read(world.transport);
+          fresh ??= await spec.read(world.transport);
           const probe = edge.probe !== undefined ? edge.probe : edge.input !== undefined ? edge.input : edge.pick;
           const next = { ...fresh.values, [decl.id]: probe } as typeof fresh.values;
           const answer = await spec.write(world.transport, next, fresh);
@@ -455,14 +554,118 @@ export interface R2SuiteOptions {
   world?: R2World;
   /** The page whose drawn rows the suite covers. Omitted: PAGES[screen]. */
   page?: Page<Screen>;
+  /**
+   * The options the screen makes each form with (its `locked`, its `outside`), so the proof's form, and its hold,
+   * are the page's: a screen whose form locks passes the same lock its page does. Omitted: none.
+   */
+  formOptions?(spec: FormSpec<any>): FormOptions;
 }
 
 /**
- * The kit's form factory and the in-process app, for a real per-screen suite. Wired when G1 lands
- * (`src/lib/settings-kit/`); the generator itself is written against the G0 interfaces and needs nothing else.
+ * Whether a screen's forms could have a route check the `claude` program's install (a model pick, a list of models,
+ * a bespoke editor's model fields). Only then is the PATH rewritten with `pathWithoutClaude` (which scans every
+ * PATH folder); a screen of switches, choices, numbers and text with plain values never asks for the program.
  */
-async function defaultWorld(): Promise<R2World> {
-  throw new Error("r2: the kit's form factory (G1, src/lib/settings-kit/) has not landed yet; pass opts.world (the self-test uses a stub world)");
+function needsClaudeGuard(specs: readonly FormSpec<any>[]): boolean {
+  for (const spec of specs) {
+    for (const id of spec.settings as readonly string[]) {
+      const d = declOf(id);
+      if (!d || !isSetting(d)) continue;
+      if (d.kind === "model" || d.kind === "list" || d.kind === "composite") return true;
+      if (d.kind === "choice" && (d.choices ?? []).some((c) => c !== null && typeof c === "object")) return true;
+      if (d.kind === "text" && d.default !== null && typeof d.default === "object") return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The in-process world a real screen's suite runs in: a scratch agent dir, the real app through `testApp()` (no
+ * listener, no socket), the page's headers on a request handed to `app.fetch`, the kit's own form factory over plain
+ * cells and that transport (`createForm(spec, transport, plainCells)`), and the owner re-read from the store itself
+ * (never the GET route). `after` removes the scratch dir. No product module is replaced: only the transport differs
+ * from the page's.
+ *
+ * Time (R6): the app's module graph is the bulk of a file's fresh run; everything that can load beside it does
+ * (owner adapters, auth, Updates' check-only stub), and a screen that can't ask the `claude` program skips the
+ * PATH scan.
+ */
+async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec: FormSpec<any>) => FormOptions): Promise<R2World> {
+  // Before any server module loads: the scratch agent dir.
+  const { scratchRoot } = await import("../../../server/test-scratch");
+  const agentDir = scratchRoot("sova-settings-r2-");
+  process.env.PI_CODING_AGENT_DIR = agentDir;
+  mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
+  if (needsClaudeGuard(specs)) {
+    const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
+    process.env.PATH = pathWithoutClaude();
+  }
+
+  const appP = (async () => {
+    const { testApp } = await import("../../../server/mesh/app-test-fixtures");
+    return testApp();
+  })();
+  const ownersP = import("../../../server/settings-owners.test.helper");
+  const updatesP = import("../../../server/updates/routes");
+  const authP = import("../../../server/auth");
+  const [app, { STORE_OWNERS, OWNERS }, updates, auth] = await Promise.all([appP, ownersP, updatesP, authP]);
+  // A check-only install, as src/lib/settings-forms-roundtrip.test.ts: Updates' read needs no `systemctl` probe.
+  updates.setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
+  const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = auth;
+  // The port the listener would be bound to: no socket is opened (server/auth-gate.test.ts).
+  const port = 47_916;
+  initAuthToken();
+  setAuthPort(port);
+  const self = `127.0.0.1:${port}`;
+  const transport: Transport = async (path, init) => {
+    const headers = new Headers(init?.headers);
+    for (const [k, v] of Object.entries({ Host: self, Origin: `http://${self}`, "Sec-Fetch-Site": "same-origin", Cookie: `${AUTH_COOKIE}=${sovaToken()}` })) headers.set(k, v);
+    if (init?.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
+    const lower: Record<string, string> = {};
+    headers.forEach((v, k) => (lower[k] = v));
+    const incoming = { headers: lower, socket: { remoteAddress: "127.0.0.1" }, url: path, method: init?.method ?? "GET" };
+    return app.fetch(new Request(`http://${self}${path}`, { ...init, headers }), { incoming });
+  };
+  installBrowserStorage();
+  after(() => {
+    updates.setInstallForTest(null);
+    rmSync(agentDir, { recursive: true, force: true });
+  });
+  const settingOf = (id: SettingOnlyId): Setting<any> => {
+    const d = declOf(id);
+    assert.ok(d && isSetting(d), `r2: ${id} is no declared setting`);
+    return d;
+  };
+  return {
+    makeForm: (spec) => createForm(spec, transport, plainCells, formOptions?.(spec) ?? {}),
+    transport,
+    readOwner: (id) => {
+      const d = settingOf(id);
+      const owner = STORE_OWNERS[d.store];
+      assert.ok(owner, `r2: no owner read for store ${d.store} (${id}): add one or exempt the setting`);
+      const pick = OWNERS[id];
+      assert.ok(pick, `r2: no owner pick for ${id}: add one or exempt the setting`);
+      return pick.pick(owner.read(r2StoreDoc(agentDir, d.store)));
+    },
+    remove: (id) => r2RemoveStored(agentDir, settingOf(id)),
+  };
+}
+
+/** A stand-in localStorage for browser stores, installed once as the global the page uses (as the proof harness). */
+function installBrowserStorage(): void {
+  const g = globalThis as { localStorage?: Storage };
+  if (g.localStorage) return;
+  const items = new Map<string, string>();
+  g.localStorage = {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (k) => items.get(k) ?? null,
+    key: (i) => [...items.keys()][i] ?? null,
+    removeItem: (k) => void items.delete(k),
+    setItem: (k, v) => void items.set(k, String(v)),
+  };
 }
 
 /**
@@ -474,7 +677,7 @@ async function defaultWorld(): Promise<R2World> {
 export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormSpec<any>[] | FormSpec<any>, opts: R2SuiteOptions = {}): Promise<void> {
   const specs = Array.isArray(forms) ? forms : [forms];
   const page = opts.page ?? (PAGES[screen] as unknown as Page<Screen>);
-  const world = opts.world ?? (await defaultWorld());
+  const world = opts.world ?? (await defaultWorld(specs, opts.formOptions));
   const rows = drawnRows(page);
   const editors = editorSettings(page);
   const declared = settingsList().filter((d): d is Setting<any> => isSetting(d) && screenOf(d.id) === screen);

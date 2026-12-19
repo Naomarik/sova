@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { type AccountSetup, sendBlock, type SendBlock } from "../../shared/account-setup";
 import { getAccountSetup } from "./api";
@@ -80,8 +81,8 @@ export const addLoginWords = (pool: boolean): string =>
 /** What the message box says while a chat here can't send for want of an account; the first has the card above it. */
 export const SEND_BLOCK_WORDS: Record<SendBlock, string> = {
   "no-account": "Connect an account, then send this. Your message stays here.",
-  "claude-missing": "Claude Code isn't installed here, so Claude models can't answer. Pick another model, or add Claude Code in Settings → Accounts.",
-  "claude-signed-out": "Claude isn't signed in here, so Claude models can't answer. Pick another model, or sign in in Settings → Accounts.",
+  "claude-missing": `Claude Code isn't installed here, so Claude models can't answer. Pick another model, or add Claude Code in ${settingsPath("accounts")}.`,
+  "claude-signed-out": `Claude isn't signed in here, so Claude models can't answer. Pick another model, or sign in in ${settingsPath("accounts")}.`,
 };
 
 /** Why a chat can't send, from what is known now; `host`: the peer that runs it, whose accounts this answer isn't about. */

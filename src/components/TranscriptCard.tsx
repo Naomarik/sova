@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal, createUniqueId, Show, useContext, type JSX } from "solid-js";
 import { answerOf, raiserText, trustAskBody, type CardAnswerValue, type CardInfo } from "../../shared/transcript-cards";
 import { checkCardData, letterIndex, type ChecklistCard, type DataCardKind, type QuestionCard } from "../../shared/view-cards";
@@ -66,7 +67,7 @@ const titleOf = (c: CardInfo): string => {
 
 /** Why an extension's card can't draw. */
 const extensionDownWords = (title: string, down: "off" | "blocked" | null): string =>
-  down === "off" ? `${title} is turned off` : down === "blocked" ? `${title} can't run right now. Settings → Extensions says why.` : `${title} is no longer installed`;
+  down === "off" ? `${title} is turned off` : down === "blocked" ? `${title} can't run right now. ${settingsPath("extensions")} says why.` : `${title} is no longer installed`;
 
 function CardBody(props: { card: CardInfo; ctx: CardControls | undefined }) {
   const from = () => raiserText(props.card.by);

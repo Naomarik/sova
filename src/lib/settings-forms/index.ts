@@ -27,6 +27,15 @@ import { FORMS as summaries } from "./summaries";
 import { FORMS as themes } from "./themes";
 import { FORMS as voice } from "./voice";
 
+/**
+ * Settings a screen draws before its form exists: a G3 editor placed for its address before its screen is built.
+ * Only shrinks: an entry whose setting has a form now fails (settings-pages.test.ts), so it can't be left stale.
+ * A screen whose only drawn item is such an editor is not rebuilt yet (settings-kit-r1.test.ts).
+ */
+export const FORM_TO_COME: Readonly<Record<string, string>> = {
+  "profiles.helpers": "Profiles' editor, placed for the spec address; its form comes with the Profiles screen (G3)",
+};
+
 export const FORMS: Forms = {
   general,
   models,

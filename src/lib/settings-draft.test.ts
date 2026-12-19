@@ -60,7 +60,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "alignment:Alignment", "profiles:Profiles", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");
@@ -145,4 +145,13 @@ test("mesh: a save sends only the fields and sync categories that changed; a bla
   acceptMeshSave({ ...saved, hostLabel: "desk" });
   assert.equal(meshDirty(), false);
   resetMeshDraft();
+});
+
+test("the footer's forms follow the rail: Frame's page list order, then name within a screen", async () => {
+  const { PAGES } = await import("./settings/pages/index");
+  const rail = PAGES.map((p) => p.id as string);
+  const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
+  const order = real.map((f) => rail.indexOf(f.tab));
+  assert.ok(order.every((i) => i >= 0), `a form's tab isn't in the rail: ${real.map((f) => f.tab)}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), `forms not in rail order: ${real.map((f) => f.tab).join(", ")}`);
 });

@@ -261,7 +261,8 @@ export const SearchField = (props: Omit<TextFieldProps, "hideLabel" | "rule">) =
   <TextField type="search" autocomplete="off" hideLabel afterClass="search" after={<span class="icon" style={{ "--icon": "url(/icons/search.svg)" }} aria-hidden="true" />} {...props} />
 );
 
-/** The Settings rows over declared handles (gate G1): see rows.tsx. */
-export { SwitchRow, ChoiceRow, NumberRow, TextRow, FactRow, ButtonRow } from "./rows";
-export { ListRow } from "./list-row";
-export { ModelRow } from "./model-row";
+/*
+ * The Settings kit's rows (rows.tsx, list-row.tsx, model-row.tsx, editor.tsx, page.tsx) are not re-exported here: this
+ * file is on the app's first load (every plain form imports it), and the kit's rows belong to the lazily loaded
+ * Settings screens (src/settings-first-path.test.ts). Import a row from its own file.
+ */

@@ -1,0 +1,589 @@
+/**
+ * Rule R1's parity render check, generated for every rebuilt screen: the screen's page (src/lib/settings-pages/<screen>.ts)
+ * drawn by the kit's PageView over the screen's forms (src/lib/settings-forms/<screen>.ts), string-rendered in each
+ * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
+ * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
+ *
+ * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors? })`.
+ * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
+ * content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only itself).
+ *
+ * The forms are the screen's real FormSpecs over an in-memory read of the declarations' defaults (and a write that
+ * fails on demand): the render check is about the marks the page draws, not the routes (rule R2's generated suite
+ * proves the save through the real page and server). No DOM, no socket, no process.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, relative } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Screen } from "../../../shared/settings/declare";
+import { declOf, isSetting } from "../../../shared/settings/index";
+import { readParity } from "../../../shared/settings/parity-files.test.helper";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import { FORMS } from "../settings-forms/index";
+import { PAGES } from "../settings-pages/index";
+import { plainCells } from "./cells";
+import { createForm, createHeld } from "./form";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const CACHE_DIR = join(ROOT, ".cache", "settings-kit-ssr");
+const PAGE_TSX = fileURLToPath(new URL("../../components/form/page.tsx", import.meta.url));
+
+/** What a screen's test hands the render check: where its words, views and editors come from. */
+export interface R1Parts {
+  /** The screen's component module (a .tsx URL) exporting its words, views and editors. */
+  component: URL;
+  /** The export name of its `{ readFailed }` words. */
+  words: string;
+  /** The export name of its views by page view name (PageView's `views`), when its page names a view. */
+  views?: string;
+  /** The export name of its editors by page editor name (PageView's `editors`), when its page names an editor. */
+  editors?: string;
+  /**
+   * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
+   * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
+   */
+  unquoted?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+export interface R1Screen {
+  // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
+  PageView: (props: { page: Page<any>; forms: readonly FormBinding<any>[]; words: { readFailed: string }; views?: Record<string, () => unknown>; editors?: Record<string, unknown> }) => unknown;
+  words: { readFailed: string };
+  views?: Record<string, () => unknown>;
+  editors?: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// One SSR import graph (PageView + the screen's component), compiled to .cache/settings-kit-ssr by content hash.
+// ---------------------------------------------------------------------------------------------------------------------
+
+// A specifier never holds whitespace: compiled template text such as `' from '` is not an import (as align-card-ssr.mjs).
+const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\s]+)\2/g;
+const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts"];
+// Bump when the compile below changes in a way the file contents don't show (esbuild/babel options, preset shape).
+const CACHE_VERSION = "1";
+
+interface Tools {
+  esbuild: { transformSync(src: string, opts: Record<string, unknown>): { code: string } };
+  babel: { transformSync(src: string, opts: Record<string, unknown>): { code: string | null } };
+  solid: unknown;
+}
+
+let tools: Tools | null = null;
+
+/**
+ * The compilers' own versions, read from their package files without loading them: part of every cache key, so an
+ * upgrade of esbuild, Babel or Solid's preset recompiles everything instead of serving output an older one made.
+ */
+let toolVersions: string | null = null;
+function toolsKey(): string {
+  if (toolVersions !== null) return toolVersions;
+  const req = createRequire(import.meta.url);
+  const viteSolid = dirname(req.resolve("vite-plugin-solid"));
+  const versionOf = (name: string, paths: string[]): string => {
+    let dir = dirname(req.resolve(name, { paths }));
+    for (;;) {
+      const pkg = join(dir, "package.json");
+      if (existsSync(pkg)) {
+        const json = JSON.parse(readFileSync(pkg, "utf8")) as { name?: string; version?: string };
+        if (json.name === name) return `${name}@${json.version}`;
+      }
+      const up = dirname(dir);
+      if (up === dir) throw new Error(`settings kit: no package file for ${name}`);
+      dir = up;
+    }
+  };
+  toolVersions = [
+    versionOf("esbuild", [dirname(req.resolve("tsx"))]),
+    versionOf("@babel/core", [viteSolid]),
+    versionOf("babel-preset-solid", [viteSolid]),
+    versionOf("solid-js", [viteSolid]),
+  ].join(" ");
+  return toolVersions;
+}
+
+/** esbuild and babel-preset-solid, reached through tsx and vite-plugin-solid (as align-card-ssr.mjs does). */
+function compileTools(): Tools {
+  if (tools) return tools;
+  const req = createRequire(import.meta.url);
+  const esbuild = req(req.resolve("esbuild", { paths: [dirname(req.resolve("tsx"))] }));
+  const viteSolid = dirname(req.resolve("vite-plugin-solid"));
+  const babel = req(req.resolve("@babel/core", { paths: [viteSolid] }));
+  const solid = req(req.resolve("babel-preset-solid", { paths: [viteSolid] }));
+  tools = { esbuild, babel, solid };
+  return tools;
+}
+
+interface Edge {
+  spec: string;
+  /** A .tsx file compiled with this graph, or a resolved URL left to the runtime (a .ts file, a package, a .css stub). */
+  file?: string;
+  url?: string;
+}
+
+interface Node {
+  file: string;
+  src: string;
+  edges: Edge[];
+}
+
+/** One .tsx file's source and its specifiers, each resolved to a .tsx file or a URL. */
+function readNode(file: string, stubUrl: string): Node {
+  const src = readFileSync(file, "utf8");
+  const edges: Edge[] = [];
+  const seen = new Set<string>();
+  for (const m of src.matchAll(SPECIFIER)) {
+    const spec = m[3]!;
+    if (seen.has(spec)) continue;
+    seen.add(spec);
+    if (spec.endsWith(".css")) {
+      edges.push({ spec, url: stubUrl });
+      continue;
+    }
+    if (!spec.startsWith(".")) {
+      edges.push({ spec, url: import.meta.resolve(spec) });
+      continue;
+    }
+    const base = join(dirname(file), spec);
+    const target = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());
+    if (!target) throw new Error(`settings-kit r1: ${spec} from ${file} not found`);
+    if (target.endsWith(".tsx")) edges.push({ spec, file: target });
+    else edges.push({ spec, url: pathToFileURL(target).href });
+  }
+  return { file, src, edges };
+}
+
+/**
+ * The reachable .tsx graph from `entry`, grouped into strongly connected components (import cycles are real:
+ * ui.tsx draws Lightbox/MarkdownViewer, which import ui.tsx), dependencies first.
+ */
+function graphOf(entry: string, stubUrl: string): { nodes: Map<string, Node>; comps: Node[][] } {
+  const nodes = new Map<string, Node>();
+  const visit = (file: string): void => {
+    if (nodes.has(file)) return;
+    const node = readNode(file, stubUrl);
+    nodes.set(file, node);
+    for (const e of node.edges) if (e.file) visit(e.file);
+  };
+  visit(entry);
+  let index = 0;
+  const idx = new Map<string, number>();
+  const low = new Map<string, number>();
+  const onStack = new Set<string>();
+  const stack: string[] = [];
+  const comps: Node[][] = [];
+  const strong = (v: string): void => {
+    idx.set(v, index);
+    low.set(v, index++);
+    stack.push(v);
+    onStack.add(v);
+    for (const e of nodes.get(v)!.edges) {
+      const w = e.file;
+      if (!w) continue;
+      if (!idx.has(w)) {
+        strong(w);
+        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, idx.get(w)!));
+    }
+    if (low.get(v) === idx.get(v)) {
+      const comp: Node[] = [];
+      for (;;) {
+        const w = stack.pop()!;
+        onStack.delete(w);
+        comp.push(nodes.get(w)!);
+        if (w === v) break;
+      }
+      comps.push(comp);
+    }
+  };
+  for (const file of nodes.keys()) if (!idx.has(file)) strong(file);
+  return { nodes, comps };
+}
+
+/** Compiles `entry` and its relative .tsx imports with Solid's SSR preset, cached on disk by content hash. */
+function compileCached(entry: string): string {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const stub = join(CACHE_DIR, "empty.mjs");
+  const stubUrl = pathToFileURL(stub).href;
+  if (!existsSync(stub)) writeFileSync(stub, "export default {};\n");
+  const { nodes, comps } = graphOf(entry, stubUrl);
+  const outputs = new Map<string, string>();
+  const keys = new Map<string, string>();
+  for (const comp of comps) {
+    const files = comp.map((n) => n.file).sort();
+    const keyParts: string[] = [CACHE_VERSION, toolsKey()];
+    for (const file of files) {
+      const node = nodes.get(file)!;
+      keyParts.push(file, node.src);
+      for (const e of node.edges) keyParts.push(`${e.spec}=>${e.file ? keys.get(e.file)! : e.url}`);
+    }
+    const key = createHash("sha256").update(keyParts.join("\0")).digest("hex").slice(0, 32);
+    const dir = join(CACHE_DIR, key);
+    const outOf = (file: string): string => join(dir, `${files.indexOf(file)}.mjs`);
+    for (const file of files) {
+      outputs.set(file, outOf(file));
+      keys.set(file, key); // a file in a cycle shares its component's key
+    }
+    if (files.every((file) => existsSync(outOf(file)))) continue;
+    mkdirSync(dir, { recursive: true });
+    const { esbuild, babel, solid } = compileTools();
+    for (const file of files) {
+      const node = nodes.get(file)!;
+      const ts = esbuild.transformSync(node.src, { loader: "tsx", jsx: "preserve", target: "es2022" });
+      const code = String(babel.transformSync(ts.code, { sourceType: "module", presets: [[solid, { generate: "ssr" }]], filename: file }).code);
+      const rewritten = code.replace(SPECIFIER, (_m: string, head: string, q: string, spec: string) => {
+        const known = node.edges.find((e) => e.spec === spec);
+        let url: string;
+        if (known) url = known.file ? pathToFileURL(outputs.get(known.file)!).href : known.url!;
+        else if (spec.endsWith(".css")) url = stubUrl;
+        else if (!spec.startsWith(".")) url = import.meta.resolve(spec); // an import the preset injected (solid-js/web)
+        else throw new Error(`settings-kit r1: the compiled ${file} imports ${spec}, which its source does not`);
+        return `${head}${q}${url}${q}`;
+      });
+      const out = outOf(file);
+      const tmp = `${out}.${process.pid}.tmp`;
+      writeFileSync(tmp, rewritten);
+      renameSync(tmp, out);
+    }
+  }
+  return outputs.get(entry)!;
+}
+
+/** Compiles a .tsx entry and its relative .tsx imports for Solid's SSR build (cached by content); its module path. */
+export function compileSsr(entry: string): string {
+  return compileCached(entry);
+}
+
+/**
+ * Loads PageView and the screen's component exports from one compiled SSR graph (cached on disk by content).
+ * The screen's test can use `PageView` with its own forms for its other page checks.
+ */
+export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Screen> {
+  const component = fileURLToPath(parts.component);
+  const entry = join(CACHE_DIR, `entry-${screen}.tsx`);
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const rel = (p: string): string => {
+    const r = relative(CACHE_DIR, p);
+    return r.startsWith(".") ? r : `./${r}`;
+  };
+  writeFileSync(entry, `export { PageView } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  const out = compileCached(entry);
+  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; screen: Record<string, unknown> };
+  const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
+  assert.ok(words && typeof words.readFailed === "string", `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed })`);
+  const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
+  const editors = parts.editors ? (mod.screen[parts.editors] as R1Screen["editors"]) : undefined;
+  assert.ok(!parts.views || views, `r1: ${screen}: ${parts.component.href} exports no views "${parts.views}"`);
+  assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
+  return { PageView: mod.PageView, words, ...(views ? { views } : {}), ...(editors ? { editors } : {}) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Rendering the page over the screen's forms in each state, and checking every parity item's mark.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const NO_TRANSPORT: Transport = async () => {
+  throw new Error("r1: the render test's forms read and write in memory only");
+};
+
+/** A form read of the declarations' defaults: every setting the form holds, at its default. */
+function defaultsOf(spec: FormSpec<any>): FormRead<any> {
+  const values: Record<string, unknown> = {};
+  for (const id of spec.settings as readonly string[]) {
+    const d = declOf(id);
+    assert.ok(d && isSetting(d), `r1: ${id} is no declared setting`);
+    values[id] = d.default;
+  }
+  return { values: values as never };
+}
+
+/** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
+type WriteMode = "fail" | "partial" | "hang";
+function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
+  return {
+    ...spec,
+    read: (async () => {
+      if (mode.read === "fail") throw new Error("r1: the server could not answer");
+      return defaultsOf(spec);
+    }) as FormSpec<any>["read"],
+    write: (async (): Promise<WriteAnswer<any>> => {
+      if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
+      if (mode.write === "partial") return { ok: false, outcome: "failed", message: "r1: one part didn't land", partial: true };
+      if (mode.write === "hang") return new Promise<never>(() => {});
+      return { ok: true, read: defaultsOf(spec) };
+    }) as FormSpec<any>["write"],
+  };
+}
+
+function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = {}): FormBinding<any>[] {
+  const specs = FORMS[screen] as readonly ScreenForm<Screen>[] | undefined;
+  assert.ok(specs, `r1: ${screen} has no forms`);
+  return specs.map((spec) => createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells) as unknown as FormBinding<any>);
+}
+
+/** Sets each declared visibleWhen/enabledWhen condition through the screen's forms, so dependent rows render. */
+function showConditionalRows(forms: readonly FormBinding<any>[]): void {
+  const fields = new Map<string, FieldBinding<any>>();
+  for (const form of forms) for (const id of form.spec.settings as readonly string[]) fields.set(id, form.field(id as SettingOnlyId) as FieldBinding<any>);
+  for (const form of forms) {
+    for (const id of form.spec.settings as readonly string[]) {
+      const d = declOf(id);
+      if (!d || !isSetting(d)) continue;
+      for (const c of [d.visibleWhen, d.enabledWhen]) {
+        if (!c) continue;
+        const target = fields.get(c.setting);
+        const cond = declOf(c.setting);
+        if (!target || !cond || !isSetting(cond)) continue;
+        if (typeof c.equals === "boolean" || cond.kind === "choice") target.pick(c.equals as never);
+        else target.input(String(c.equals));
+      }
+    }
+  }
+}
+
+/** Makes one valid edit in the screen's forms so a save can fail; false when no drawn field can be changed. */
+function makeDirty(forms: readonly FormBinding<any>[]): boolean {
+  for (const form of forms) {
+    for (const id of form.spec.settings as readonly string[]) {
+      const d = declOf(id);
+      if (!d || !isSetting(d)) continue;
+      const f = form.field(id as SettingOnlyId) as FieldBinding<any>;
+      const before = f.value();
+      if (d.kind === "switch") f.pick(!before as never);
+      else if (d.kind === "choice") {
+        const other = (d.choices ?? []).find((c) => c !== before);
+        if (other === undefined) continue;
+        f.pick(other as never);
+      } else if (d.kind === "number" && d.rule?.kind === "whole") {
+        const scale = d.scale ?? 1;
+        const raws = [String(d.rule.min), String(d.rule.max), ...(d.default !== null ? [String((d.default as number) / scale)] : [])];
+        let ok = false;
+        for (const raw of raws) {
+          f.input(raw);
+          if (form.dirty() && f.problem() === null) {
+            ok = true;
+            break;
+          }
+          form.discard();
+        }
+        if (!ok) continue;
+      } else if (d.kind === "text" && d.rule) {
+        const raws = d.rule.kind === "text" ? ["x", "  x  ", "x".repeat(Math.max(d.rule.min ?? 0, 1)), "x".repeat(d.rule.max)] : ["x", "/srv/x", "https://example.com"];
+        let ok = false;
+        for (const raw of raws) {
+          f.input(raw);
+          if (form.dirty() && f.problem() === null) {
+            ok = true;
+            break;
+          }
+          form.discard();
+        }
+        if (!ok) continue;
+      } else continue;
+      if (form.dirty() && f.problem() === null) return true;
+      form.discard();
+    }
+  }
+  return false;
+}
+
+/** A form's save as its screen sends it: an own-confirm form through its hold's open confirm, any other its save. */
+function sendOf(form: FormBinding<any>): ReturnType<FormBinding<any>["save"]> {
+  if (form.saves !== "own-confirm") return form.save();
+  const held = createHeld(form);
+  assert.ok(held.begin(), `r1: ${form.label}'s confirm doesn't open over a valid edit`);
+  return held.confirm();
+}
+
+/** Every element carrying `data-item="<mark>"`, whole (its tag through its matching close), in a string render. */
+export function elementsOf(out: string, mark: string): string[] {
+  const found: string[] = [];
+  const needle = `data-item="${mark}"`;
+  for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+    const start = out.lastIndexOf("<", at);
+    const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
+    if (!name) continue;
+    if (/^(input|br|img|hr|meta|link)$/i.test(name)) {
+      found.push(out.slice(start, out.indexOf(">", at) + 1));
+      continue;
+    }
+    const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
+    tag.lastIndex = start;
+    let depth = 0;
+    let end = out.length;
+    for (let m = tag.exec(out); m; m = tag.exec(out)) {
+      depth += m[1] ? -1 : 1;
+      if (depth === 0) {
+        end = m.index + m[0].length;
+        break;
+      }
+    }
+    found.push(out.slice(start, end));
+  }
+  return found;
+}
+
+/** What a piece of a render says: tags dropped, entities read, spaces collapsed. */
+export const textOf = (html: string): string =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** The words a parity item quotes ("…"), from its text before the inventory's notes. */
+const quotesOf = (text: string): string[] => [...text.split(" — ")[0]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+
+/** Every control in a render (input, button, select, textarea), and whether it is off. */
+const controlsOf = (out: string): { tag: string; off: boolean }[] =>
+  [...out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)].map((m) => ({ tag: m[0], off: /\sdisabled(?:=""|\s|>|\/)/.test(m[0]) }));
+
+const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+interface ParityItem {
+  to: string | null;
+  text?: string;
+}
+
+/** The parity items of one screen (shared/settings/parity/<screen>.json, gathered: `to` is a declaration, a part, or a frame part). */
+export function parityItemsOf(screen: Screen): [string, ParityItem][] {
+  const parity: { screens: Record<string, string>; items: Record<string, ParityItem> } = readParity();
+  return Object.entries(parity.items).filter(([id]) => parity.screens[id.split("-")[0]!] === screen);
+}
+
+/**
+ * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
+ * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
+ * - every parity item of the screen is found by its `data-item` mark: `frame:<screen>#loading` while reading,
+ *   `#load-error` when the read failed, `#save-error` when the save failed, every other item in the read state;
+ * - each state's own mark is drawn, the read state draws neither loading nor load-error, and the failure banners
+ *   carry the screen's read-failed words and the save-failed sentence.
+ */
+export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
+  const { PageView, words, views, editors } = await loadR1Screen(screen, parts);
+  const page = PAGES[screen] as unknown as Page<Screen>;
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown): string =>
+    renderToString(f as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors }));
+
+  test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
+    const items = parityItemsOf(screen);
+    // Read: the forms loaded with their defaults, conditional rows shown.
+    const readyForms = makeForms(screen);
+    for (const f of readyForms) await f.load();
+    showConditionalRows(readyForms);
+    const drawn = marksOf(render(readyForms));
+
+    // Reading: the forms created but never read.
+    const reading = marksOf(render(makeForms(screen)));
+
+    // Read failed: each form's read throws.
+    const badForms = makeForms(screen, { read: "fail" });
+    for (const f of badForms) await f.load();
+    const readFailed = render(badForms);
+
+    // Save failed: a valid edit whose write fails.
+    const failedForms = makeForms(screen, { write: "fail" });
+    for (const f of failedForms) await f.load();
+    showConditionalRows(failedForms);
+    assert.ok(makeDirty(failedForms), `r1: ${screen}: no drawn field can be changed to show the save-failed state`);
+    const failing = failedForms.find((f) => f.dirty() && f.problem() === null);
+    assert.ok(failing, `r1: ${screen}: no dirty form after the edit`);
+    const outcome = await sendOf(failing);
+    assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
+    assert.ok(failing.error() !== null, `r1: ${screen}: the failed save set no form error`);
+    const saveFailed = render(failedForms);
+
+    // Saving: a valid edit whose write is still in flight.
+    const savingForms = makeForms(screen, { write: "hang" });
+    for (const f of savingForms) await f.load();
+    showConditionalRows(savingForms);
+    assert.ok(makeDirty(savingForms), `r1: ${screen}: no drawn field can be changed to show the saving state`);
+    const inFlight = savingForms.find((f) => f.dirty() && f.problem() === null)!;
+    void sendOf(inFlight);
+    const saving = render(savingForms);
+
+    // Saved in part: one part landed, the rest didn't.
+    const partForms = makeForms(screen, { write: "partial" });
+    for (const f of partForms) await f.load();
+    showConditionalRows(partForms);
+    assert.ok(makeDirty(partForms), `r1: ${screen}: no drawn field can be changed to show the partial state`);
+    await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
+    const partial = render(partForms);
+
+    const where: Record<string, Set<string>> = {
+      [`frame:${screen}#loading`]: reading,
+      [`frame:${screen}#load-error`]: marksOf(readFailed),
+      [`frame:${screen}#save-error`]: marksOf(saveFailed),
+    };
+    const missing = items.filter(([, it]) => it.to === null || !(where[it.to] ?? drawn).has(it.to)).map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
+    assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
+    const stateMarks: Record<string, Set<string>> = {
+      [`frame:${screen}#form`]: drawn,
+      [`frame:${screen}#loading`]: reading,
+      [`frame:${screen}#load-error`]: where[`frame:${screen}#load-error`]!,
+      [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]!,
+    };
+    for (const [mark, set] of Object.entries(stateMarks)) assert.ok(set.has(mark), `${screen}: no ${mark} mark in its state`);
+    assert.ok(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
+    assert.match(readFailed, new RegExp(escapeRe(words.readFailed)), `${screen}: the read-failed banner lacks its words`);
+    assert.match(readFailed, /Nothing was changed\./);
+    assert.match(saveFailed, /Couldn't save the change\./, `${screen}: the save-failed banner lacks its title`);
+    assert.match(textOf(elementsOf(saveFailed, `frame:${screen}#save-error`).join(" ")), /Your saved setting is unchanged\./, `${screen}: a save that landed nothing says so`);
+
+    // A save that landed in part never says the saved setting is unchanged.
+    const partBanner = textOf(elementsOf(partial, `frame:${screen}#save-error`).join(" "));
+    assert.match(partBanner, /Couldn't save the change\./, `${screen}: the partial save shows no banner`);
+    assert.ok(!/unchanged/.test(partBanner), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner}`);
+
+    // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
+    const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
+    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
+    if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
+
+    // Each item's quoted words are inside its marked element, in the state it shows in.
+    const renders: Record<string, string> = {
+      [`frame:${screen}#load-error`]: readFailed,
+      [`frame:${screen}#save-error`]: saveFailed,
+    };
+    const ready = render(readyForms);
+    const unsaid: string[] = [];
+    for (const [id, it] of items) {
+      if (!it.to || !it.text) continue;
+      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
+      for (const q of quotesOf(it.text)) {
+        if (parts.unquoted?.[id]?.[q]) continue;
+        if (!inside.includes(q)) unsaid.push(`${id} → ${it.to}: "${q}"`);
+      }
+    }
+    assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
+    // The exemptions hold too: each names one of its item's quoted words, and one the page doesn't draw there.
+    const stale: string[] = [];
+    for (const [id, words] of Object.entries(parts.unquoted ?? {})) {
+      const it = items.find(([i]) => i === id)?.[1];
+      if (!it?.to || !it.text) {
+        stale.push(`${id}: no such parity item of ${screen}`);
+        continue;
+      }
+      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
+      for (const word of Object.keys(words)) {
+        if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
+        else if (inside.includes(word)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
+      }
+    }
+    assert.deepEqual(stale, [], `${screen}: unquoted entries that exempt nothing`);
+  });
+}
+

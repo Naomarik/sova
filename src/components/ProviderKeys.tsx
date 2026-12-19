@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import { getAntigravity, getProviderKeys, removeProviderKey, revealProviderKey, saveProviderKey, testProviderKey } from "../lib/api";
 import { antigravityChip } from "../lib/antigravity-account";
@@ -440,7 +441,7 @@ function KeyRow(props: { row: ProviderKeyRow; info: ProviderKeysInfo; onRow: (ro
       </Show>
       <Show when={!r().providerEnabled}>
         <p class="field-hint">
-          {r().name} is switched off in Settings → Models, so its models aren't offered.{" "}
+          {r().name} is switched off in {settingsPath("models")}, so its models aren't offered.{" "}
           <button type="button" class="button-link" onClick={() => openSettings("models")}>
             Open Models
           </button>

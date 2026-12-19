@@ -5,12 +5,13 @@ import type { Page } from "../../../shared/settings-kit";
  * (settings-parallel/briefs/alignment.md). Labels, choices and defaults are the declarations'; every hint is today's
  * wording (src/components/AlignmentSettings.tsx), the timing sentences included; no J sample copy.
  *
- * Settled (main chat's rulings, settings-parallel/briefs/RULINGS.md):
+ * Settled by the main chat's rulings (settings-parallel/briefs/RULINGS.md):
  * - A1: two sections, one per place (Plan choices: This computer; Adversarial review: This host); no tag per row.
  * - A2: Reset Alignment to Defaults resets Plan choices only, in an unheaded last block.
+ * - A5: today's timing hints stay (ALN-010, ALN-015, ALN-016, ALN-017); the when-line prints nothing for now.
+ * Settled by verdict (b) on J-085..J-088 (today's words and control stay):
  * - A3: J's captions ("When work begins.", "How a plan reads.", "Added to a plan") are not used; the legends are
  *   today's (the declarations' labels, and "Visuals" over Draw when it helps).
- * - A5: today's timing hints stay (ALN-010, ALN-015, ALN-016, ALN-017); the when-line prints nothing for now.
  * Not drawn yet, the brief's additions: the sample plan beside the choices (#12), the review model and the profiles
  * that override Alignment under Connected settings (#8, #9). Today's closing line (ALN-006) is what Connected
  * settings holds until they come.
@@ -70,6 +71,6 @@ export const PAGE = {
       title: "Connected settings",
       items: [{ view: "connected", parts: ["alignment.eagerness#profiles"] }],
     },
-    { id: "defaults", items: [{ reset: ["alignment.eagerness", "alignment.style", "alignment.visuals"], label: "Reset Alignment to Defaults" }] },
+    { id: "defaults", items: [{ reset: ["alignment.eagerness", "alignment.style", "alignment.visuals"], label: "Reset Alignment to Defaults", part: "frame:alignment#reset" }] },
   ],
 } as const satisfies Page<"alignment">;

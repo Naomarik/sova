@@ -6,6 +6,7 @@ import {
   MAX_LIMIT,
   MIN_LIMIT,
   parseProviderLimits,
+  providerLimitsInForce,
   queueSnapshot,
   readLowered,
   readProviderLimits,
@@ -22,7 +23,7 @@ import { problemOf } from "../shared/form-rules";
 
 export function providerLimitsInfo(agentDir = agentRoot(), now = Date.now()): ProviderLimitsInfo {
   const stored = readProviderLimits(agentDir);
-  const limits = stored.state === "ok" ? { ...stored.value.limits } : { ...DEFAULT_PROVIDER_LIMITS };
+  const limits = { ...providerLimitsInForce(agentDir)["models.request-limits"].value };
   const lowered: ProviderLimitsInfo["lowered"] = {};
   for (const [provider, limit] of Object.entries(limits)) {
     const l = readLowered(agentDir, provider, now);

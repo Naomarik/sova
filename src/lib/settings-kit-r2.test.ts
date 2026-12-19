@@ -311,7 +311,30 @@ describe("R2 generator: edges from the declaration", () => {
     const edges = r2Edges(SCALED);
     assert.ok(edges.some((e) => e.valid && e.input === "10" && e.value === 10_000));
     assert.ok(edges.some((e) => e.valid && e.input === "3" && e.value === 3000));
-    assert.ok(edges.some((e) => !e.valid && e.input === "11"));
+    const over = edges.find((e) => !e.valid && e.input === "11");
+    assert.ok(over);
+    assert.equal(over.probe, 11_000, "the refusal probe sends stored units (11 × scale), not the typed text");
+    assert.equal(edges.find((e) => !e.valid && e.input === "1e")?.probe, "1e", "a half-typed string has no stored value and goes as typed");
+  });
+  test("organizations.photo-mb (the lead's risk check): typed MB reaches the write as bytes, never as typed", async () => {
+    const photos = declOf("organizations.photos") as Setting<any>;
+    const photoMb = declOf("organizations.photo-mb") as Setting<any>;
+    const scale = photoMb.scale!;
+    const world = stubWorld([photos, photoMb]);
+    const writes: Array<Record<string, unknown>> = [];
+    const base = stubSpec([photos, photoMb], screenOf(photoMb.id), "Hand-off defaults");
+    const spec: FormSpec<any> = {
+      ...base,
+      async write(t, next, fresh) {
+        writes.push({ ...(next as Record<string, unknown>) });
+        return base.write(t, next, fresh);
+      },
+    };
+    await R2_CHECKS.find((c) => c.key === "refusal")!.run(photoMb, spec, world);
+    const over = r2Edges(photoMb).find((e) => !e.valid && e.input === "11")!;
+    assert.equal(over.probe, 11 * scale, `photo-mb's typed "11" must reach the write as ${11 * scale} bytes (11 MB), not 11 bytes or the text`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 11 * scale), `the write body for typed "11": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 0), `the write body for typed "0": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
   });
   test("text: min, max, over-long, blank when required, and trim measured as trimmed", () => {
     const edges = r2Edges(TEXT);

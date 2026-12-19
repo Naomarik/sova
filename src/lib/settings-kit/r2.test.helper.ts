@@ -457,6 +457,8 @@ async function prepareConditions(decl: Setting<any>, form: FormBinding<any>, wor
   for (const c of [decl.visibleWhen, decl.enabledWhen]) {
     if (!c) continue;
     const condition = declOf(c.setting);
+    // A condition on a probe fact (item 11: mesh.on) is answered by the form's own outside option, never a field.
+    if (condition && !isSetting(condition)) continue;
     assert.ok(condition && isSetting(condition), `${decl.id}: its condition names no declared setting (${c.setting})`);
     const ids = form.spec.settings as readonly string[];
     assert.ok(ids.includes(c.setting), `${decl.id}: needs ${c.setting} set to ${shown(c.equals)} first, and ${c.setting} is not in its form (hand-written edges)`);

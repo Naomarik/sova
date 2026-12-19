@@ -5,6 +5,9 @@ import type { R1States } from "../lib/settings-kit/r1.test.helper";
 
 export { MESH_WORDS } from "./MeshSettings";
 
+/** R1's form options: its in-memory forms have no /api/mesh, so the mesh is on (the sync rows show). */
+export const MESH_FORM_OPTIONS = () => ({ outside: (id: string) => (id === "mesh.on" ? true : undefined) });
+
 /**
  * Mesh's named R1 states: the two boxes' rule problems, each drawn only while its box holds that kind of bad value.
  * The front door's three sentences are separate states because only one shows at a time. The pinned subscriptions

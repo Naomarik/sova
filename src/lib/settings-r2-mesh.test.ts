@@ -8,4 +8,4 @@
 import { r2Suite } from "./settings-kit/r2.test.helper";
 import { FORMS } from "./settings-forms/index";
 
-await r2Suite("mesh", FORMS.mesh);
+await r2Suite("mesh", FORMS.mesh, { formOptions: () => ({ outside: (id) => (id === "mesh.on" ? true : undefined) }) });

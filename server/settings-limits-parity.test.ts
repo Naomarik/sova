@@ -102,7 +102,7 @@ const meshForm = createForm(MESH_FORM, async (path, init) => {
   const headers = new Headers(init?.headers);
   for (const [k, v] of Object.entries(pageHeaders())) headers.set(k, v);
   return app.request(path, { ...init, headers });
-}, plainCells);
+}, plainCells, { outside: (id) => (id === "mesh.on" ? true : undefined) });
 await meshForm.load();
 const meshFieldProblem = (id: "mesh.host-name" | "mesh.front-door", v: string): string | null => {
   const f = meshForm.field(id);

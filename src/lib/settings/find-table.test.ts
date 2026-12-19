@@ -144,10 +144,14 @@ test("every find entry on a kit-drawn screen carries the section its page places
   const entries = indexOver(SCREEN_PAGES, table.rows, { sections, visibility: () => ({ shown: true, available: true }) });
   const problems: string[] = [];
   let checked = 0;
+  // A probe fact that only a visibleWhen names (item 11: mesh.on) is no drawn row, so its page places it nowhere;
+  // it stays a findable declaration hit (the screen's top), like any declaration a page doesn't place, and is exempt.
+  const conditionFacts = new Set(Object.values(FIND_CONDITIONS).flatMap((c) => (c.visibleWhen ? [c.visibleWhen.setting] : [])));
   for (const e of entries) {
     if (!kitDraws(e.screen) || !e.id) continue;
-    checked++;
     const holders = KIT_PAGES[e.screen].sections.filter((s) => sectionIds(s.items).includes(e.id!)).map((s) => s.id);
+    if (conditionFacts.has(e.id) && holders.length === 0) continue;
+    checked++;
     if (holders.length === 0) problems.push(`${e.screen}: ${e.id} ("${e.label}") is in no section of its page`);
     else if (holders.length > 1) problems.push(`${e.screen}: ${e.id} is in ${holders.length} sections (${holders.join(", ")})`);
     if (!e.section) problems.push(`${e.screen}: ${e.id} ("${e.label}") carries no section`);

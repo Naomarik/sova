@@ -146,6 +146,12 @@ const typedOfField = new WeakMap<object, () => string | undefined>();
 /** What was typed into this binding's box, or undefined when nothing was (or the binding isn't the form's own). */
 export const typedOf = (field: object): string | undefined => typedOfField.get(field)?.();
 
+/** Kit-internal (item 92): clears a form's last save error and its failed at-once states; the draft stays. */
+const ERROR_CLEARERS = new WeakMap<object, () => void>();
+export function clearFormSaveError(form: object): void {
+  ERROR_CLEARERS.get(form)?.();
+}
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
@@ -274,6 +280,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     }
     if (gen !== generation) return;
     loadError.set(null);
+    // A successful read clears any prior save error and its derived warnings (item 92); the draft and its Changed
+    // marks stay, so Save is still offered for unsaved edits.
+    ERROR_CLEARERS.get(form)?.();
     u(() => settle(fresh, readValues(), {}));
   }
 
@@ -353,8 +362,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (flight) {
       // Nothing changed since the running save started: it is the answer.
       if (u(() => draft.get() === flightState!.draft && typed.get() === flightState!.typed)) return flight;
-      follow ??= flight.then(() => {
+      follow ??= flight.then((out) => {
         follow = null;
+        // With dropLaterEditsOnFailure (item 112, Keyboard): an edit made while a failed write was in flight is dropped
+        // with it — no follow-up write (the failure already put the draft back to what is saved).
+        if (spec.dropLaterEditsOnFailure === true && (out.status === "refused" || out.status === "failed")) return out;
         return saveAtOnce();
       });
       return follow;
@@ -394,10 +406,20 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (r === null || draft.get() === null) return;
             const t = typed.get();
             const typedHere = (id: string) => Object.keys(t).some((k) => typedFor(k, id));
-            const back = carried.filter((id) => untouched(id) && !typedHere(id));
+            // With dropLaterEditsOnFailure (item 112, Keyboard): the failed write takes the later edits made while it was
+            // in flight with it — every picked field changed since it started goes back to what is saved. Left out,
+            // only carried fields nobody changed since revert; the later edit stays for the follow-up save.
+            const back =
+              spec.dropLaterEditsOnFailure === true
+                ? ids.filter((id) => !typedHere(id) && (carried.includes(id) || !same(u(() => draft.get()?.[id]), r[id])))
+                : carried.filter((id) => untouched(id) && !typedHere(id));
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
           });
-          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
+          // With dropLaterEditsOnFailure the failed write still claims the fields it carried, even if a later edit
+          // cleared their saving mark before it failed.
+          mark((id) =>
+            spec.dropLaterEditsOnFailure === true || u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null),
+          );
         }
         return out;
       })
@@ -595,6 +617,17 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       atOnce.set({});
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+  ERROR_CLEARERS.set(form, () => {
+    error.set(null);
+    const now = atOnce.get();
+    const next: Record<string, AtOnce> = {};
+    let dropped = false;
+    for (const [id, state] of Object.entries(now)) {
+      if (state.state === "failed") dropped = true;
+      else next[id] = state;
+    }
+    if (dropped) atOnce.set(next);
+  });
   if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });
   return form;
 }

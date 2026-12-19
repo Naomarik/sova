@@ -32,16 +32,19 @@ import type {
   RowCopy,
   RowProps,
   SaveOutcome,
+  UncheckedCopy,
 } from "../../../shared/settings-kit";
 import { actionLook } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
+import { Banner } from "../ui";
+import { checkAgain } from "./model-catalog";
 
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
-/** The copy of a page's row, loosely, for the shared parts (hint and notes). */
-export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
+/** The copy of a page's row, loosely, for the shared parts (hint and notes, the row's title). */
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string };
 
 /**
  * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
@@ -184,7 +187,9 @@ export function AtOnceLines(props: { field: RowBinding<any>; fid: string }): JSX
   );
 }
 
-/** A switch: the whole row is the target, the label first and the switch at the end. */
+/** A switch: the whole row is the target, the label first and the switch at the end. `copy.form: "checkbox"` draws
+ * today's Profiles checkbox look instead (item 114: a checkbox with its label beside it, no switch track, no
+ * role=switch). */
 export function SwitchRow(props: RowProps<boolean>) {
   const field = props.field;
   const id = field.decl.id;
@@ -192,28 +197,47 @@ export function SwitchRow(props: RowProps<boolean>) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const describedBy = rowDescribedBy(field, fid, why);
+  const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
+  const text = () => (
+    <>
+      {field.decl.label}
+      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
+    </>
+  );
+  const control = (role: "switch" | undefined) => (
+    <input
+      type="checkbox"
+      role={role === "switch" ? "switch" : undefined}
+      id={fid}
+      checked={rowValue(field) === true}
+      disabled={field.disabled() !== null}
+      aria-invalid={problem() ? "true" : undefined}
+      aria-describedby={describedBy()}
+      onChange={(e) => field.pick(e.currentTarget.checked)}
+    />
+  );
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id} aria-busy={rowBusy(field)}>
-        <label class="toggle toggle-switch spread">
-          <span class="toggle-text">
-            <span class="toggle-title">
-              {field.decl.label}
-              <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            id={fid}
-            checked={rowValue(field) === true}
-            disabled={field.disabled() !== null}
-            aria-invalid={problem() ? "true" : undefined}
-            aria-describedby={describedBy()}
-            onChange={(e) => field.pick(e.currentTarget.checked)}
-          />
-          <span class="toggle-box" aria-hidden="true" />
-        </label>
+      <div class="field setrow row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
+        <Show
+          when={checkbox()}
+          fallback={
+            <label class="toggle toggle-switch spread">
+              <span class="toggle-text">
+                <span class="toggle-title">{text()}</span>
+              </span>
+              {control("switch")}
+              <span class="toggle-box" aria-hidden="true" />
+            </label>
+          }
+        >
+          {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
+          <label class="toggle">
+            {control(undefined)}
+            <span class="toggle-box" aria-hidden="true" />
+            <span>{text()}</span>
+          </label>
+        </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
@@ -243,7 +267,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   };
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
+      <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
         <legend class="field-label">
           {field.decl.label}
           <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
@@ -266,7 +290,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
-                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined}
+                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
@@ -359,7 +383,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit);
   return (
     <Show when={field.shown()}>
-      <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="row-number" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
@@ -397,7 +421,7 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
   };
   return (
     <Show when={field.shown()}>
-      <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="row-text" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         {long ? (
           <TextArea {...box} />
         ) : field.decl.secret === true ? (
@@ -498,6 +522,36 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
  * first, through the inline confirm below, with its declared options beside it), saying when it is
  * running, why it can't be pressed, and why the last press failed.
  */
+/**
+ * A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
+ * `<id>#options-unchecked` while `failed`, its Check Again calling `retry` exactly once per press. A model row draws it
+ * over its `copy.unchecked`; the Editor host draws an editor's over the editor item's `copy.unchecked`.
+ */
+export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed: boolean; retry?: () => void; disabled?: boolean; describedBy?: string }): JSX.Element {
+  return (
+    <Show when={props.failed}>
+      <div data-item={`${props.id}#options-unchecked`}>
+        <Banner
+          tone="warn"
+          title={props.copy.title}
+          body={props.copy.body}
+          action={
+            <button
+              type="button"
+              class="button button-sm"
+              aria-describedby={props.describedBy || undefined}
+              disabled={props.disabled}
+              onClick={() => checkAgain(props.retry)}
+            >
+              {props.copy.retry}
+            </button>
+          }
+        />
+      </div>
+    </Show>
+  );
+}
+
 export function ButtonRow(props: ButtonRowProps) {
   const action: ActionBinding = props.action;
   const id = action.decl.id;
@@ -531,20 +585,27 @@ export function ButtonRow(props: ButtonRowProps) {
   const whyId = `action-${id}-why`;
   // What it says while it runs, and whether the screen leaves it out now (createAction's options).
   const look = actionLook(action);
+  // Its visible words (item 82: a per-placement label), its accessible name (item 78: a per-row name) and its look
+  // (item 90: base.css classes only). Read on each render, so a view's live label words change reactively.
+  const label = (): string => props.label ?? action.decl.label;
+  const name = (): string => props.name ?? label();
+  const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
   return (
     <Show when={!look.hidden()}>
       <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
-            class="button"
+            class={`button${lookClass()}`}
             data-item={id}
+            title={props.title}
+            aria-label={props.name}
             disabled={action.disabled() !== null || action.running()}
             aria-busy={action.running() ? "true" : undefined}
             aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
             onClick={press}
           >
-            {action.running() && look.busy ? look.busy : action.decl.label}
+            {action.running() && look.busy ? look.busy : label()}
           </button>
         </div>
         <Show when={props.hint}>
@@ -552,7 +613,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={question()}>
           {(q) => (
-            <div class="confirm" role="group" aria-label={`${action.decl.label}?`}>
+            <div class="confirm" role="group" aria-label={`${name()}?`}>
               <p>{q()}</p>
               <ConfirmOptions
                 id={id}
@@ -563,7 +624,7 @@ export function ButtonRow(props: ButtonRowProps) {
               />
               <div class="confirm-actions">
                 <button type="button" class="button" onClick={() => reply(true)}>
-                  {action.decl.label}
+                  {label()}
                 </button>
                 <button type="button" class="button button-ghost" onClick={() => reply(false)}>
                   Cancel
@@ -581,7 +642,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={why()}>
           {(w) => (
-            <span class="field-hint row-why" id={whyId}>
+            <span class="visually-hidden row-why" id={whyId}>
               {w()}
             </span>
           )}

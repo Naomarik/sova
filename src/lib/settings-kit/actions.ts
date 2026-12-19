@@ -48,6 +48,17 @@ export interface ActionLook {
 const looks = new WeakMap<ActionBinding, ActionLook>();
 const plainLook: ActionLook = { hidden: () => false };
 
+/**
+ * Kit-internal (item 92; desk 2's a and b): how each action clears its last error, keyed by its own binding — a WeakMap,
+ * so nothing is kept in a growing list: a screen's actions are released with its page. `clearActionErrors(actions)`
+ * clears only the actions the page was given (its items' and views' bindings), never another page's; declarations and
+ * running state stay.
+ */
+const errorClearers = new WeakMap<ActionBinding, () => void>();
+export function clearActionErrors(actions: readonly ActionBinding[] = []): void {
+  for (const a of actions) errorClearers.get(a)?.();
+}
+
 /** A button's look, as its createAction options gave it; a binding made elsewhere (a test's) has the plain one. */
 export const actionLook = (binding: ActionBinding): ActionLook => looks.get(binding) ?? plainLook;
 
@@ -102,5 +113,6 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     disabled: () => opts.disabled?.() ?? null,
   };
   looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
+  errorClearers.set(binding, () => error.set(null));
   return binding;
 }

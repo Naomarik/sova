@@ -86,6 +86,24 @@ export const TWO_FORM_WORDS: PageViewWords<readonly [F1, F1]> = { readFailed: "C
 // @ts-expect-error a page with more than one form names readFailedPage: its one failed-read banner's title
 export const TWO_FORM_WORDS_MISSING: PageViewWords<readonly [F1, F1]> = { readFailed: "Couldn't read it." };
 
+test("item 92: ending a visit clears a form's save error and keeps its draft and Changed mark", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  s.refuse = "Couldn't save the align file";
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(form.error()?.message, "Couldn't save the align file");
+  assert.equal(form.field("alignment.visuals").dirty(), true);
+  kit.endVisit([form]);
+  assert.equal(form.error(), null, "the visit's end clears the form's save error");
+  assert.equal(form.field("alignment.visuals").value(), true, "the draft stays");
+  assert.equal(form.field("alignment.visuals").dirty(), true, "Changed stays");
+  const rendered = html(() => kit.PageView({ page: ALIGN, forms: [form], words: { readFailed: "Couldn't read it." } }));
+  assert.equal(rendered.split('data-item="frame:alignment#save-error"').length - 1, 0, "no stale save-failed banner shows");
+});
+
 test("several forms fail to read: ONE load-error banner for the page, titled by readFailedPage, with ONE Try Again that reads every failed form (item 85)", async () => {
   const a = fakeServer({ "alignment.visuals": false });
   const b = fakeServer({ "alignment.eagerness": "eager" });
@@ -317,4 +335,83 @@ test("a refused save a drawn row says: the row carries the reason and its words 
   assert.doesNotMatch(plainPage, /#refused/);
   const full = banner(plainPage, "frame:decisions#save-error");
   assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
+});
+
+test("item 107: a page model row's couldn't-check banner follows the screen's offer read; Check Again calls its retry once; a successful re-read clears it, a failed one keeps it", async () => {
+  const { createSignal } = await import("solid-js");
+  const { checkAgain } = await import("../components/form/model-catalog");
+  const value = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
+  const spec: FormSpec<any> = {
+    screen: "summaries",
+    label: "Session titles",
+    save: "staged",
+    settings: ["summaries.titles-primary"],
+    read: async () => ({ values: { "summaries.titles-primary": value } }),
+    write: async () => ({ ok: true, read: { values: { "summaries.titles-primary": value } } }),
+  };
+  const form = createForm(spec as never, (async () => Response.json({})) as Transport, plainCells);
+  await form.load();
+  const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" };
+  const page = {
+    screen: "summaries",
+    sections: [{ id: "titles", title: "Session titles", items: [{ row: "summaries.titles-primary", copy: { picker: "worker", unchecked } }] }],
+  } as Page<any>;
+  const words = { readFailed: "Couldn't read the session title settings." };
+  const [failed, setFailed] = createSignal(true);
+  let retries = 0;
+  let succeeds = false;
+  const offer = {
+    failed: () => failed(),
+    retry: () => {
+      retries++;
+      if (succeeds) setFailed(false);
+    },
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const first = draw();
+  assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
+  assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
+  assert.ok(first.includes("Your saved choices stay, marked not verified."), "the banner's body");
+  assert.match(first, />Check Again<\/button>/);
+  // Check Again calls the screen's read's retry exactly once; a failed re-read keeps the banner.
+  checkAgain(offer.retry);
+  assert.equal(retries, 1, "Check Again calls the offer read's retry exactly once");
+  assert.match(draw(), /#options-unchecked/, "a failed re-read keeps the couldn't-check banner");
+  // A successful re-read clears the state: the banner goes away.
+  succeeds = true;
+  checkAgain(offer.retry);
+  assert.equal(retries, 2);
+  assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
+  // No offer read, no failure: no banner, and no Check Again.
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  assert.doesNotMatch(plainOut, /#options-unchecked/);
+});
+
+test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
+  const { s, t } = fakeServer({ "experimental.team-briefing": false, "experimental.briefing-mode": "all" });
+  const form = createForm(specOf(["experimental.team-briefing", "experimental.briefing-mode"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"experimental"> = {
+    screen: "experimental",
+    sections: [
+      { id: "briefing", title: "Briefing", items: [{ row: "experimental.briefing-mode", copy: { choices: { all: { label: "All at once" }, one: { label: "One at a time" } } } }] },
+      { id: "other", title: "Other", items: [{ row: "experimental.team-briefing" }] },
+    ],
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." } }));
+  // experimental.briefing-mode's visibleWhen (experimental.team-briefing true) doesn't hold: the section and its row vanish.
+  const hidden = draw();
+  assert.doesNotMatch(hidden, /data-section="briefing"/, "the hidden section's heading and body are not drawn");
+  assert.doesNotMatch(hidden, /frame:experimental#section-briefing/);
+  assert.doesNotMatch(hidden, /experimental\.briefing-mode/);
+  assert.ok(!hidden.includes("Turn on Team briefing first."), "a hidden row draws no because words");
+  assert.match(hidden, /data-section="other"/);
+  assert.match(hidden, /data-item="experimental\.team-briefing"/);
+  // Turn the switch on in the draft: the section is drawn again, its row too, still with no because words.
+  form.field("experimental.team-briefing").pick(true);
+  const shown = draw();
+  assert.match(shown, /data-section="briefing"/);
+  assert.match(shown, /frame:experimental#section-briefing/);
+  assert.match(shown, /data-item="experimental\.briefing-mode"/);
+  assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
 });

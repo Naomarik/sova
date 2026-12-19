@@ -120,10 +120,43 @@ export function writeProviderLimits(agentDir: string, value: unknown): ProviderL
 	return parsed.value;
 }
 
-/** The limits that apply now: the file's, else (absent or unreadable) the defaults. */
-export function limitsInEffect(agentDir: string): Record<string, number> {
+/** Settings → Models' read point answer for the "At once" limits: the limits in force, what is stored and why. */
+export interface ProviderLimitsInForce {
+	"models.request-limits": {
+		value: Record<string, number>;
+		why: "stored" | "default";
+		stored: Record<string, number> | undefined;
+		/** Why a file that is there couldn't be used (the malformed state's errors), when it is. */
+		from?: string;
+	};
+}
+
+/**
+ * The one read point of Settings → Models' "At once" limits (rule R3): `models.request-limits`'s value in force —
+ * the provider limits `provider-limits.json` holds — what is stored and why, read afresh at every call (no cache).
+ * A valid file is stored (its limits, an empty map too); a missing, unreadable or malformed file, or another shape,
+ * is the gate's defaults (why default). Every reader below and the row answer through it; gate.ts stays
+ * self-contained (node builtins only).
+ */
+export function providerLimitsInForce(agentDir: string = defaultAgentDir()): ProviderLimitsInForce {
 	const state = readProviderLimits(agentDir);
-	return state.state === "ok" ? { ...state.value.limits } : { ...DEFAULT_PROVIDER_LIMITS };
+	if (state.state === "ok") {
+		const limits = { ...state.value.limits };
+		return { "models.request-limits": { value: limits, why: "stored", stored: { ...limits } } };
+	}
+	return {
+		"models.request-limits": {
+			value: { ...DEFAULT_PROVIDER_LIMITS },
+			why: "default",
+			stored: undefined,
+			...(state.state === "malformed" ? { from: state.errors.join("; ") } : {}),
+		},
+	};
+}
+
+/** The limits that apply now: the file's, else (absent or unreadable) the defaults — the read point's value. */
+export function limitsInEffect(agentDir: string): Record<string, number> {
+	return { ...providerLimitsInForce(agentDir)["models.request-limits"].value };
 }
 
 export interface Lowered {

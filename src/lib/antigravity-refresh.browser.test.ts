@@ -44,3 +44,52 @@ test("watchAntigravity follows the form's saved accessor: load notes only, each 
   setSaved(true);
   assert.deepEqual(reloads, [1, 2, 3], "a reopened form's first read is only noted, never a change");
 });
+
+test("Experimental's own form: a save that changes Antigravity's saved value reads /api/models at once; a draft does not", async () => {
+  const realFetch = globalThis.fetch;
+  let stored = false;
+  let puts = 0;
+  const modelsReads: string[] = [];
+  const settingsOf = () => ({
+    experimental: { antigravity: stored, alignWorkerCard: false },
+    alignment: { review: false },
+    storage: { chatHomes: true },
+    teamBriefing: { on: false, mode: "all", file: "/agent/team-briefing.json" },
+  });
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    if (u === "/api/models") {
+      modelsReads.push(u);
+      return Response.json([]);
+    }
+    assert.equal(u, "/api/settings");
+    if (init?.method === "PUT") {
+      puts++;
+      const body = JSON.parse(String(init.body)) as { experimental?: { antigravity?: boolean } };
+      stored = body.experimental?.antigravity === true;
+    }
+    return Response.json(settingsOf());
+  }) as typeof fetch;
+  const { experimentalForm } = await import("./experimental-draft");
+  try {
+    experimentalForm.reset();
+    await experimentalForm.load();
+    assert.deepEqual(modelsReads, [], "loading the form only notes the saved value");
+    experimentalForm.field("experimental.antigravity").pick(true);
+    assert.deepEqual(modelsReads, [], "a draft is not a saved value");
+    await experimentalForm.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(puts, 1);
+    assert.deepEqual(modelsReads, ["/api/models"], "turning Antigravity on and saving reads the model list at once");
+    experimentalForm.reset();
+    await experimentalForm.load();
+    assert.equal(modelsReads.length, 1, "reopening notes the saved value without a read");
+    experimentalForm.field("experimental.antigravity").pick(false);
+    await experimentalForm.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(modelsReads.length, 2, "turning Antigravity off and saving reads the model list once");
+  } finally {
+    globalThis.fetch = realFetch;
+    experimentalForm.reset();
+  }
+});

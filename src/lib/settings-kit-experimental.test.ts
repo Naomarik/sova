@@ -293,3 +293,36 @@ test("Antigravity Account shows inside Features by the saved value, never by the
     experimentalForm.reset();
   }
 });
+
+test("an edit joins the footer: gatedForms and dirtyForms hold Experimental, the footer names it, and Save Changes writes it", async () => {
+  const { experimentalForm } = await import("./experimental-draft");
+  const draft = await import("./settings-draft");
+  try {
+    let stored = false;
+    const puts: unknown[] = [];
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      assert.equal(String(url), "/api/settings");
+      if (init?.method === "PUT") {
+        puts.push(JSON.parse(String(init.body)));
+        stored = true;
+      }
+      return Response.json(settingsOf({ antigravity: stored, alignWorkerCard: false, on: false, mode: "all" }));
+    }) as typeof fetch;
+    experimentalForm.reset();
+    await experimentalForm.load();
+    assert.ok(
+      draft.gatedForms().some((f) => f.label === "Experimental" && f.tab === "experimental" && f.kit === true),
+      "Experimental joins the footer: Save Changes, the unsaved dot and the close question read gatedForms/dirtyForms",
+    );
+    assert.ok(!draft.dirtyForms().some((f) => f.label === "Experimental"));
+    experimentalForm.field("experimental.antigravity").pick(true);
+    assert.deepEqual(draft.dirtyForms().map((f) => f.label), ["Experimental"], "an edit joins the footer's unsaved list");
+    assert.equal(draft.footerStatus({ saving: false, dirty: draft.dirtyForms(), problem: null, failed: [], lastSaved: [] }), "Unsaved: Experimental");
+    const saved = await draft.saveAllDrafts();
+    assert.deepEqual(saved.saved.map((f) => f.label), ["Experimental"], "Save Changes writes Experimental through its own form");
+    assert.equal(puts.length, 1);
+    assert.equal(draft.footerStatus({ saving: false, dirty: draft.dirtyForms(), problem: null, failed: [], lastSaved: saved.saved }), "Saved Experimental.");
+  } finally {
+    experimentalForm.reset();
+  }
+});

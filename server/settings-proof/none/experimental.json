@@ -1,6 +1,7 @@
 {
   "none": [
     "experimental.antigravity × models: the model menu is a list made at each request, the switch read as it is made; nothing keeps it",
+    "experimental.antigravity × models: the provider's own list refresh reads the switch at each refresh; nothing keeps it",
     "experimental.antigravity × accounts: the tab's answer is made at each request from the switch as saved and agy's last answer; nothing keeps it"
   ]
 }

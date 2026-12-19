@@ -16,7 +16,7 @@ mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
 await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
 const { SETTINGS } = await import("../../shared/settings");
 const { proveOnePlace } = await import("./engine.test.helper");
-const { EXPERIMENTAL_BINDINGS, ANTIGRAVITY_MODELS_PLACE, ANTIGRAVITY_ACCOUNTS_PLACE, agyWorld } = await import("./bindings/experimental.test.helper");
+const { EXPERIMENTAL_BINDINGS, ANTIGRAVITY_MODELS_PLACE, ANTIGRAVITY_REFRESH_PLACE, ANTIGRAVITY_ACCOUNTS_PLACE, agyWorld } = await import("./bindings/experimental.test.helper");
 const { proofEnv } = await import("./harness.test.helper");
 const { disposeAllChats } = await import("../chat-manager");
 const env = await proofEnv(scratchAgentDir);
@@ -33,4 +33,8 @@ test("Antigravity on lists agy's models in the model menu, at once; off drops th
 
 test("Antigravity on shows agy's answer on the Accounts tab, at once; off reads off", async () => {
   assert.deepEqual(await proveOnePlace(SETTINGS["experimental.antigravity"], "accounts", "server/antigravity/status.ts", binding, ANTIGRAVITY_ACCOUNTS_PLACE, env), []);
+});
+
+test("the pi provider's own model refresh follows the switch: on lists agy's models, off keeps only the model a chat recorded", async () => {
+  assert.deepEqual(await proveOnePlace(SETTINGS["experimental.antigravity"], "models", "server/harness/pi/antigravity.ts", binding, ANTIGRAVITY_REFRESH_PLACE, env), []);
 });

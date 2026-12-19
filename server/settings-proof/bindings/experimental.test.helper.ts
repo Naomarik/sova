@@ -126,11 +126,36 @@ export const ANTIGRAVITY_ACCOUNTS_PLACE: PlaceProof<boolean, string> = {
   opened: { none: "the tab's answer is made at each request from the switch as saved and agy's last answer; nothing keeps it" },
 };
 
+const KEPT_ANTIGRAVITY_MODEL = "gemini-4-neon";
+/**
+ * The pi provider's own list refresh (server/harness/pi/antigravity.ts antigravityProviderConfig refreshModels), which
+ * pi calls when it refreshes the provider's models: on, it lists agy's catalog; off, only a model a chat here is
+ * recorded on stays registered (so the chat reopens on its own model), and nothing else is offered.
+ */
+export const ANTIGRAVITY_REFRESH_PLACE: PlaceProof<boolean, string[]> = {
+  seam: "server/harness/pi/antigravity.ts antigravityProviderConfig refreshModels (antigravityOn, read at each refresh) → pi's runtime model list after a refresh",
+  observe: async () => {
+    const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
+    const { keepRecordedAntigravityModel, syncAntigravityProvider } = await import("../../../server/harness/pi/antigravity");
+    const { ANTIGRAVITY_PROVIDER } = await import("../../../shared/antigravity");
+    const runtime = await ModelRuntime.create({ refreshOnCreate: false });
+    keepRecordedAntigravityModel(runtime, { provider: ANTIGRAVITY_PROVIDER, modelId: KEPT_ANTIGRAVITY_MODEL });
+    syncAntigravityProvider(runtime);
+    await runtime.refresh({ allowNetwork: false, providers: [ANTIGRAVITY_PROVIDER] });
+    return (await runtime.getAvailable()).filter((m) => m.provider === ANTIGRAVITY_PROVIDER).map((m) => m.id).sort();
+  },
+  expect: (v) => (v ? AGY_MODELS : [KEPT_ANTIGRAVITY_MODEL]),
+  opened: { none: "the provider's own list refresh reads the switch at each refresh; nothing keeps it" },
+};
+
 export const EXPERIMENTAL_BINDINGS = {
   "experimental.antigravity": {
     save: (v: boolean, env) => saveForm(env, { antigravity: v }),
     places: {
-      models: { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/models.ts" },
+      models: [
+        { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/models.ts" },
+        { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/harness/pi/antigravity.ts" },
+      ],
       accounts: { provenIn: EXPERIMENTAL_ANTIGRAVITY, by: "server/antigravity/status.ts" },
     },
   },

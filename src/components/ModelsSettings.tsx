@@ -1,4 +1,5 @@
-import { createMemo, For, onCleanup, Show, type JSX } from "solid-js";
+import { createMemo, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
 import type { FireworksModelState, ModelCheckStatus, ModelInfo } from "../../shared/protocol";
 import type { FormStatus } from "../../shared/settings-kit";
 import { LIMIT_RULE } from "../../shared/provider-limits";
@@ -354,11 +355,11 @@ function ProvidersEditor(props: {
   };
 
   return (
-    <div class="models-editor">
-      <span class="field-label visually-hidden" data-item="models.request-limits" aria-busy={rowBusy(lf as never) ? "true" : undefined}>
-        At once
-      </span>
-      <Show when={!policyFailed()}>
+    <Show when={!policyFailed()}>
+      <div class="models-editor">
+        <span class="field-label visually-hidden" data-item="models.request-limits" aria-busy={rowBusy(lf as never) ? "true" : undefined}>
+          At once
+        </span>
         <Show
           when={!loading()}
           fallback={
@@ -492,8 +493,8 @@ function ProvidersEditor(props: {
             </div>
           </div>
         </Show>
-      </Show>
-    </div>
+      </div>
+    </Show>
   );
 }
 
@@ -501,7 +502,10 @@ function ProvidersEditor(props: {
 function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
   const policyForm = () => props.ctx.forms.find((f) => f.label === "Models");
   const limitsForm = () => props.ctx.forms.find((f) => f.label === "Request limits");
-  const failed = () => policyForm()?.loadError() !== null && policyForm() !== undefined;
+  const failed = () => {
+    const f = policyForm();
+    return f !== undefined && f.loadError() !== null;
+  };
   const reading = () => props.ctx.reading();
   const tokens = createMemo(() => props.source.query().toLowerCase().split(/\s+/).filter(Boolean));
   const models = () => props.source.models() ?? [];
@@ -536,23 +540,27 @@ function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
         : `${found} of ${searched} ${searched === 1 ? "model" : "models"} match.`;
     return { matching: matching.length, text, empty: words.length > 0 && matching.length === 0 };
   });
-  if (failed()) return <></>;
+  // Desk 6 M2: the failed branch is reactive (a Show on the policy form's loadError): a policy read failure lands
+  // after the first render, and the search box and count must switch off then (and back on when Try Again recovers)
+  // without a remount. Master's policy-error fallback replaces the whole list, banner alone.
   return (
-    <div class="models-search">
-      <div class="model-policy-search" data-item="frame:models#search">
-        <ModelsSearch source={props.source} disabled={reading()} describedBy={reading() ? readLineId("models") : undefined} />
+    <Show when={!failed()}>
+      <div class="models-search">
+        <div class="model-policy-search" data-item="frame:models#search">
+          <ModelsSearch source={props.source} disabled={reading()} describedBy={reading() ? readLineId("models") : undefined} />
+        </div>
+        <Show when={!reading()}>
+          <p class="model-policy-foot models-count" data-item="models.list#count" role="status">
+            {counts().text}
+          </p>
+        </Show>
+        <Show when={counts().empty}>
+          <p class="model-policy-empty" data-item="frame:models#empty">
+            0 models match “{props.source.query().trim()}”.
+          </p>
+        </Show>
       </div>
-      <Show when={!reading()}>
-        <p class="model-policy-foot models-count" data-item="models.list#count" role="status">
-          {counts().text}
-        </p>
-      </Show>
-      <Show when={counts().empty}>
-        <p class="model-policy-empty" data-item="frame:models#empty">
-          0 models match “{props.source.query().trim()}”.
-        </p>
-      </Show>
-    </div>
+    </Show>
   );
 }
 
@@ -590,10 +598,14 @@ export { MODELS_FORM_OPTIONS };
  * (src/lib/models-live.ts createModelsLive); the component hands it the page's transport, cells and Accounts' opener.
  */
 export function ModelsPanel() {
-  // The tab opened: read the visit's state clean before the first render reads it (desk 3: the last visit's search
-  // and opened groups must not flash or feed the details' toggle handler), then read the routes.
-  void modelsLive.open();
-  onCleanup(() => modelsLive.close());
+  // The tab opened: clear the last visit's temporary state, errors and visit-scoped statuses synchronously before
+  // the first render reads them (desk 3, desk 6 M1), then start the reads on mount (S4: rendering the component has
+  // no network side effect in SSR, so a wiring test can render it; open() itself also resets for direct callers).
+  if (!isServer) {
+    modelsLive.reset();
+    onCleanup(() => modelsLive.close());
+  }
+  onMount(() => void modelsLive.open());
   return (
     <PageView
       page={PAGE}

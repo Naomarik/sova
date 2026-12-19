@@ -72,8 +72,10 @@ export interface ModelsLive {
   checkOllamaAction: ActionBinding;
   checkFireworksAction: ActionBinding;
   source: ModelsSource;
-  /** What the tab reads when it opens, clearing the last visit's temporary state first. */
+  /** The tab reads when it opens (see reset): clears the last visit's temporary state and statuses, then reads. */
   open(): Promise<void>;
+  /** Synchronously clears the last visit's temporary state, errors and visit-scoped statuses before the first render. */
+  reset(): void;
   /** The tab is left or Settings closes: stop the poll and ignore late answers. */
   close(): void;
 }
@@ -362,32 +364,47 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     fireworksAction: () => checkFireworksAction,
   };
 
+  /**
+   * Desk 6 M1/M2 and desk 3: a visit starts as master's fresh component does — the last visit's search, opened
+   * groups, errors, in-flight flags, the clock, the limits file's facts, both check statuses (Ollama's row and
+   * Fireworks' line/load-error UI), and Accounts' key rows/login words (addition #16) are cleared before the first
+   * render; the shared model list stays (master's ensureModels cache). A check still running on the server is read
+   * again from its route's answer.
+   */
+  const resetVisit = (): void => {
+    state.clearVisit();
+    state.setCheckError(null);
+    state.setFireworksAskError(null);
+    state.setFireworksLoadError(null);
+    state.setChecking(false);
+    state.setFireworksChecking(false);
+    state.setNow(now());
+    state.setLimits(null);
+    state.setModelsLoading(true);
+    state.setCheck(null);
+    state.setFireworks(null);
+    state.setKeys(null);
+    state.setClaudeAccounts(null);
+  };
+
   return {
     policyForm,
     limitsForm,
     checkOllamaAction,
     checkFireworksAction,
     source,
+    reset: resetVisit,
     async open() {
       const g = ++generation;
       closed = false;
       if (timer !== undefined) clearTimer(timer);
       openedAt = now();
-      // Desk 3: the last visit's temporary state is cleared before the reads (search, opened groups, failures,
-      // in-flight flags, the clock); a check still running on the server is read again from its status.
-      state.clearVisit();
-      state.setCheckError(null);
-      state.setFireworksAskError(null);
-      state.setFireworksLoadError(null);
-      state.setChecking(false);
-      state.setFireworksChecking(false);
-      state.setNow(now());
-      state.setLimits(null);
-      state.setModelsLoading(true);
+      resetVisit();
       opening = true;
       try {
         // The seven reads on open: the two forms' routes (policy, limits) and the screen's five (the model list,
-        // both checks, Accounts' key rows and Claude logins). One read each, once per open.
+        // both checks, Accounts' key rows and Claude logins). One read each, once per open (master's 6 GETs = the
+        // same five route kinds plus a duplicate /api/models reload Fireworks' first read makes).
         await Promise.all([policyForm.load(), limitsForm.load(), readScreen(g)]);
       } finally {
         opening = false;

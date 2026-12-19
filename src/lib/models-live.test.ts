@@ -359,15 +359,18 @@ test("the search and opened groups are this visit's state only: set, then cleare
   assert.deepEqual(modelsLiveState.opened(), []);
 });
 
-/** Request counts per moment, pinned against master's Models screen (desk rule 2). */
-test("request counts match master's: open 7 (5 master + 2 for addition #16), idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
+/** Request counts per moment, pinned against master's Models screen (desk rule 2; corrected by desk 6 S1). */
+test("request counts match master's: open 7 (master 6: the same five route kinds and Fireworks' duplicate /api/models reload, minus the duplicate, plus the two Accounts reads for addition #16), idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
   // Master citations (git show master:<file>):
-  // - open: src/components/SettingsDialog.tsx:669 (ensureModels: GET /api/models), :672 (loadModelPolicy:
+  // - open is 6 GETs: src/components/SettingsDialog.tsx:669 (ensureModels: GET /api/models), :672 (loadModelPolicy:
   //   GET /api/settings/models), :687 (getProviderLimits: GET /api/settings/provider-limits), :709 (getModelCheck:
-  //   GET /api/settings/models/check); src/lib/fireworks-status.ts:54-57 refresh on mount (GET
-  //   /api/settings/models/check/fireworks).
-  // - addition #16 (the provider groups' account words, master:src/lib/api.ts:477,504): ProviderKeys.tsx:52 reads
-  //   GET /api/settings/accounts/keys and AccountsSettings.tsx:585 reads GET /api/claude/accounts — one each.
+  //   GET /api/settings/models/check), :733 (createFireworksStatus: GET /api/settings/models/check/fireworks ->
+  //   src/lib/fireworks-status.ts:54-57 refresh), and GET /api/models AGAIN: fireworks-status.ts:45-49 take() counts
+  //   the first answer (no status yet) as changed and calls reloadModels().
+  // - This branch's 7: the same five route kinds once each, the duplicate /api/models removed (readScreen passes
+  //   refreshFireworks(g, false)), plus addition #16's two Accounts reads (master:src/lib/api.ts:477,504):
+  //   ProviderKeys.tsx:52 reads GET /api/settings/accounts/keys and AccountsSettings.tsx:585 reads
+  //   GET /api/claude/accounts — one each.
   const { s, timers, live } = setup();
   await live.open();
   assert.deepEqual(getPaths(s), [

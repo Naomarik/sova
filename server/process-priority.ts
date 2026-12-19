@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { lowerPriority, parseNice, reniceLine, WORKER_NICE, withPriorityPrefix } from "../pi-config/extensions/subagents/priority.ts";
+import { lowerPriority, reniceLine, WORKER_NICE, withPriorityPrefix } from "../pi-config/extensions/subagents/priority.ts";
 import { chatSessionLine } from "./agent-cpu-mac/sessions";
-import { stateRoot } from "./state-root";
+import { webInForce } from "./web-settings";
 
 /**
  * The niceness this server's agents' processes start at (§app.load-priority/workers): every worker
@@ -12,19 +10,13 @@ import { stateRoot } from "./state-root";
 export const DEFAULT_WORKER_NICE = 10;
 
 /**
- * `SOVA_WORKER_NICE` when it holds a niceness, else `workerNice` from Sova's settings file
- * (`<agent dir>/sova/settings.json`, server/web-settings.ts, which keeps keys it doesn't know),
- * else 10. 0 turns the lowering off. Read per call: a change reaches the next spawn.
+ * The niceness in force for workers: `general.worker-priority` through Sova's settings file read point
+ * (server/web-settings.ts webInForce) — `SOVA_WORKER_NICE` when it holds a niceness (overridden), else `workerNice`
+ * from `<agent dir>/sova/settings.json`, else 10. 0 turns the lowering off. Read per call: a change reaches the next
+ * spawn.
  */
 export function readWorkerNice(env: NodeJS.ProcessEnv = process.env): number {
-  const fromEnv = parseNice(env.SOVA_WORKER_NICE);
-  if (fromEnv !== undefined) return fromEnv;
-  try {
-    const data = JSON.parse(readFileSync(join(stateRoot(), "settings.json"), "utf8")) as Record<string, unknown> | null;
-    return parseNice(data?.workerNice) ?? DEFAULT_WORKER_NICE;
-  } catch {
-    return DEFAULT_WORKER_NICE;
-  }
+  return webInForce(env)["general.worker-priority"].value;
 }
 
 /** Lower the controller before it can spawn a browser. Arguments never become shell source. */

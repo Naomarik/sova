@@ -114,6 +114,34 @@ test("a named state may draw busy only a button it has running; a row busy as if
   assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
 });
 
+test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
+  const { unreadProblems } = await import("./settings-kit/r1.test.helper");
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // A number whose rule refuses an empty box, and a text whose rule needs a name: each box is empty while unread.
+  const number = await bindForTest("organizations.messages-max", { loaded: false });
+  const text = await bindForTest("mesh.host-name", { loaded: false });
+  const failed = { disabled: () => "Couldn't read the settings." };
+  const numberFailed = await bindForTest("organizations.messages-max", { loaded: false }, failed);
+  const textFailed = await bindForTest("mesh.host-name", { loaded: false }, failed);
+  for (const [name, out] of [
+    ["a number reading", html(() => rows.NumberRow({ field: number }))],
+    ["a text reading", html(() => rows.TextRow({ field: text }))],
+    ["a number whose read failed", html(() => rows.NumberRow({ field: numberFailed }))],
+    ["a text whose read failed", html(() => rows.TextRow({ field: textFailed }))],
+  ] as const) {
+    assert.match(out, /<input\b/, name);
+    assert.deepEqual(unreadProblems(out), [], name);
+  }
+  // What it finds: a problem line, and a control marked invalid.
+  const red = `<div><input id="a" aria-invalid="true"><span class="field-error" id="a-error">Message limit must be a whole number.</span></div>`;
+  assert.deepEqual(unreadProblems(red), [`<span class="field-error" id="a-error">Message limit must be a whole number.</span>`, `<input id="a" aria-invalid="true">`]);
+});
+
 test("R1 makes a screen's forms with its own form options (R1Parts.options): one form's save locks the other, on the page too", async () => {
   const { loadR1Screen, formsOver, elementsOf } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_LOCKED, OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
@@ -138,6 +166,30 @@ test("R1 makes a screen's forms with its own form options (R1Parts.options): one
   const row = elementsOf(out, "alignment.review")[0] ?? "";
   assert.match(row, /<input\b[^>]*\sdisabled/, "the locked Review switch is drawn on");
   assert.ok(row.includes(OPTIONS_LOCKED), "the Review row doesn't say why its form is locked");
+});
+
+test("R1 while a form saves: its own controls and the page's save are off; every other form's stay on, unless the screen's options lock them", async () => {
+  const { loadR1Screen, formsOver, controlsWhileEachSaves, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words })) as never).replace(/<!--[\s\S]*?-->/g, "");
+  // Each form in flight in turn. With the screen's options, the Review form is locked while the align file saves, and
+  // its controls follow the lock. Without them, nothing locks it, and its controls stay on.
+  for (const options of [screen.options, undefined]) {
+    const r = await controlsWhileEachSaves(() => formsOver(OPTIONS_SPECS, { write: "hang" }, options), draw);
+    assert.equal(r.states, 2, "each staged form is put in flight once");
+    assert.deepEqual(r.problems, [], options ? "with the screen's lock" : "with no lock");
+  }
+  // A page-level save button: off while a form saves, and only a save or discard button counts.
+  const [file] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  const on = `<button type="button" class="button">Save Changes</button>`;
+  assert.deepEqual(savingControlProblems(`<div>${on}</div>`, [file!], file!), [`the page's Save Changes is on while Align file saves: <button type="button" class="button">`]);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button" disabled>Save Changes</button></div>`, [file!], file!), []);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button">Open Log</button></div>`, [file!], file!), [], "a view's own button is its screen's to check");
 });
 
 /**

@@ -1,3 +1,4 @@
+import { createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import type { Action, Setting } from "../../shared/settings/declare";
 import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
@@ -66,22 +67,25 @@ export function clearNumberVisit(): void {
   setUnlinked(null);
 }
 
-/** The screen opens: forget the last visit's managed number and every per-number state, as today's unmounting did. */
+/** The screen opens: forget the last visit's managed number, its answer and every per-number state, as today's unmounting did. */
 export function openOutreach(): void {
   setManaged(null);
   setAdding(false);
   localText.setNewName("");
   localText.setNewSocket("");
   setLastRead("");
+  noteOutreachInfo(null);
   clearNumberVisit();
 }
 
-/** The screen closes: forget the managed number and the per-number state; the next open reads the default afresh. */
+/** The screen closes: forget the managed number, the last answer and the per-number state; the next open reads the default afresh. */
 export function closeOutreach(): void {
   setManaged(null);
   setAdding(false);
   localText.setNewName("");
   localText.setNewSocket("");
+  setLastRead("");
+  noteOutreachInfo(null);
   clearNumberVisit();
 }
 
@@ -577,11 +581,14 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
   const savedText = () => JSON.stringify(outreachInfo()?.file ?? null);
 
   const watchSelected = async (id: string | null): Promise<void> => {
+    if (stopped) return;
     if (id !== null && id === lastSelected) return;
     if (lastSelected !== null && id !== lastSelected) sc.clearVisit();
     lastSelected = id;
     if (!id) return;
     const v = await sc.readLink(id);
+    // A stale answer (closed since, or the managed number changed while it was on its way) changes nothing.
+    if (stopped || lastSelected !== id) return;
     if (v && (v.phase === "starting" || v.phase === "waiting")) setLinkView(v);
   };
 
@@ -590,8 +597,10 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
     lastFile = null;
     lastSelected = null;
     await Promise.all([sc.staged.load(), ...(sc.paused ? [sc.paused.load()] : [])]);
+    if (stopped) return;
     lastFile = savedText();
     await sc.readSenders();
+    if (stopped) return;
     await watchSelected(outreachInfo()?.selected ?? null);
   };
 
@@ -608,7 +617,7 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
   const pollLink = async (): Promise<void> => {
     const id = outreachInfo()?.selected ?? undefined;
     const v = await sc.readLink(id);
-    if (!v) return;
+    if (stopped || !v) return;
     const cur = linkView()?.phase;
     if (!(cur === "starting" || cur === "waiting")) return;
     setLinkView(v.phase === "idle" ? { phase: "ended", why: "Linking stopped." } : v);
@@ -634,4 +643,26 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
   };
 
   return { open, close, live, watchFile, watchSelected, scheduleLinkPoll, pollLink, stop };
+}
+
+/**
+ * The screen component's wiring over its screen and module state: the live handle, the saved-file and managed-number
+ * memos, the effects that follow real changes, the open on mount and the 5 s read, and the close on cleanup. Kept
+ * here (no JSX) so the component only draws PageView. The saved-file and managed-number effects are deferred: a value
+ * left from the last visit must not fire a link read before onMount's open resets its last-seen values (B1).
+ */
+export function useOutreachScreen(sc: OutreachScreen): void {
+  const live = createOutreachLive(sc);
+  const savedFile = createMemo(() => JSON.stringify(outreachInfo()?.file ?? null));
+  const selectedId = createMemo(() => outreachInfo()?.selected ?? null);
+  const linkPhase = createMemo(() => linkView()?.phase ?? null);
+  createEffect(on(savedFile, (text) => live.watchFile(text), { defer: true }));
+  createEffect(on(selectedId, (id) => void live.watchSelected(id), { defer: true }));
+  createEffect(on(linkPhase, (phase) => live.scheduleLinkPoll(phase)));
+  onMount(() => {
+    void live.open();
+    const timer = setInterval(live.live, 5_000);
+    onCleanup(() => clearInterval(timer));
+  });
+  onCleanup(() => live.close());
 }

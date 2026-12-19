@@ -1,4 +1,4 @@
-import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import { problemOf } from "../../shared/form-rules";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
@@ -27,7 +27,7 @@ import {
   unlinked,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, peerPart } from "../lib/outreach-parts";
-import { createOutreachLive, createOutreachScreen, offWhen, type OutreachScreen } from "../lib/outreach-screen";
+import { createOutreachScreen, offWhen, useOutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
 import { PageView, type FormWords } from "./form/page";
 import { CompositeChoice, type CompositeOption } from "./form/composite-choice";
@@ -615,21 +615,7 @@ export const OUTREACH_EDITORS = {
  * (src/lib/outreach-draft.ts).
  */
 export function OutreachSettingsSection() {
-  // The screen's own wiring: open clears the last visit's state and reads the forms (one shared read), the roster and
-  // the link once; every 5 s the sender's state is read again (a link running or not); the roster only when the saved
-  // file really changed and the link only when the managed number really changed.
-  const live = createOutreachLive(SCREEN.source);
-  const savedFile = createMemo(() => JSON.stringify(outreachInfo()?.file ?? null));
-  const selectedId = createMemo(() => outreachInfo()?.selected ?? null);
-  const linkPhase = createMemo(() => linkView()?.phase ?? null);
-  createEffect(on(savedFile, (text) => live.watchFile(text)));
-  createEffect(on(selectedId, (id) => void live.watchSelected(id)));
-  createEffect(on(linkPhase, (phase) => live.scheduleLinkPoll(phase)));
-  onMount(() => {
-    void live.open();
-    const timer = setInterval(live.live, 5_000);
-    onCleanup(() => clearInterval(timer));
-  });
-  onCleanup(() => live.close());
+  // The screen's own wiring (open/close, the deferred follows, the 5 s read) runs through the shared hook.
+  useOutreachScreen(SCREEN.source);
   return <PageView page={PAGE} forms={[outreachForm, outreachPausedForm]} words={OUTREACH_WORDS} views={OUTREACH_VIEWS} editors={OUTREACH_EDITORS} actions={OUTREACH_ACTIONS} />;
 }

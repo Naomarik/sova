@@ -10,7 +10,7 @@
 // bindings/experimental.test.helper.ts). The proof's rule is settings-proof/engine.test.helper.ts, narrowed to this
 // follower (proveOnePlace); a chat open across the save, its plan agreed before it, starts its next worker by the
 // switch then (the repaired case, 29df171bc). Also accounts.api-keys × workers, by proveOnePlace with the binding's
-// save going through Accounts' own key route (PUT /api/settings/accounts/keys/mock with the operator's page cookie):
+// save going through Accounts' own key route (PUT /api/settings/accounts/keys/mock for a key, DELETE for Remove Key, with the operator's page cookie):
 // a worker's own pi process reads the agent dir's auth.json at each request, so its request's Authorization header
 // is the effect; a worker started before the save follows the key saved after at its next request.
 // The team places this file used to carry (Team briefing, How the coordinator briefs) are covered in the unit tier:
@@ -167,13 +167,13 @@ async function steeredHandedPlan(c: Chat, w: Worker): Promise<boolean> {
   return carriesPlan((await until(`${w.id}'s request after ${word}`, () => requestsOf(w).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))))).body);
 }
 
-/** Save the stand-in provider's key through Accounts' own key route (PUT /api/settings/accounts/keys/mock), as the screen's Save does: the operator's page cookie, not the token in a header. */
-async function saveWorkerKey(key: string): Promise<Response> {
+/** The stand-in provider's key route as the Accounts screen's Save and Remove Key send it (PUT a key, DELETE none), with the operator's page cookie, not the token in a header. */
+async function accountsKey(method: "PUT" | "DELETE", key?: string): Promise<Response> {
   const { authCookieName } = await import("../auth");
   return fetch(`${s.base}/api/settings/accounts/keys/mock`, {
-    method: "PUT",
+    method,
     headers: { "content-type": "application/json", cookie: `${authCookieName(s.agentDir)}=${s.token}` },
-    body: JSON.stringify({ key }),
+    ...(key === undefined ? {} : { body: JSON.stringify({ key }) }),
   });
 }
 /** A worker started before the save, given more work after it (agent_ops steer): the Authorization header its next request carries. */
@@ -202,14 +202,14 @@ const PLACE: PlaceProof<boolean, boolean> = {
 /** The binding's own save (Save Changes' PUT /api/settings); its in-process world (prepare) is not this server's. */
 const binding: SettingBinding = { save: EXPERIMENTAL_BINDINGS["experimental.plan-to-workers"].save, places: {} };
 
-/** accounts.api-keys' own save: Accounts' key route for the stand-in provider, checked as the screen's Save is. */
+/** accounts.api-keys' own save: Accounts' key route for the stand-in provider — Save for a key, Remove Key (DELETE) for none. */
 const API_KEY_BINDING: SettingBinding = {
   save: async (v: Record<string, string>) => {
-    const res = await saveWorkerKey(v.mock!);
+    const res = v.mock ? await accountsKey("PUT", v.mock) : await accountsKey("DELETE");
     if (!res.ok) throw new Error(`the key wasn't saved: ${res.status} ${await res.text()}`);
     return res;
   },
-  values: [{ mock: "proof-worker-key-1" }, { mock: "proof-worker-key-2" }],
+  values: [{ mock: "proof-worker-key-1" }, { mock: "proof-worker-key-2" }, {}],
   places: {},
 };
 /** The one worker the accounts.api-keys proof steers at each request: the plan proof's last worker (already running before the first save), else one started now. */

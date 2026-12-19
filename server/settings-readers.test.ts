@@ -16,7 +16,13 @@ const ROOT = join(import.meta.dirname, "..");
  * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
  * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
  */
-const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+const READ_POINTS: Partial<Record<StoreId, string>> = {
+  align: "server/settings-proof/read-point-align.test.ts",
+  web: "server/settings-proof/read-point-web.test.ts",
+  "team-briefing": "server/settings-proof/read-point-team-briefing.test.ts",
+  "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
+  "search-settings": "server/settings-proof/read-point-search.test.ts",
+};
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

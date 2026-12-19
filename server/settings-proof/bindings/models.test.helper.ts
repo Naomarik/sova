@@ -414,6 +414,11 @@ const WORKERS_WAITING = [
   waits("server/harness/pi/modes.ts", "it hands the policy's subagent view to a hosted chat's subagents runtime: driven only with a hosted chat's own process"),
 ];
 const OVERSEER_WORKERS_WAITING = waits("server/overseer.ts", "the Overseer warns at its settings save that its explorer is off for workers; the explorer's spawn after a policy save is refused by the subagents extension in the Overseer's own process");
+/** A team's roles and members, checked against the policy at each team action: Team Process's start record. */
+const TEAMS_WAITING = {
+  pending:
+    "a team member's model at its start (the subagents extension's tupleCheck, in the chat's own process): Team Process's start-record tests, server/settings-proof/handoff-team-member.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+};
 const POLICY_GATE_WAITING = waits("pi-config/extensions/topic-outline/summarizers/policy-gate.ts", `the summary line's chain skips a turned-off model in the topic-outline extension, ${IN_ITS_PROCESS}`);
 
 /** GLOBAL_PLACES with what each must show for `off`. */
@@ -460,6 +465,11 @@ const GLOBAL_NEXT = {
   // at the Overseer by proveOnePlace in server/settings-proof/receiver-overseer-model.test.ts, with its briefs, its
   // check's brief and a job's end. What waits is its explorer's spawn, refused by the subagents extension in its process.
   overseer: { pending: "the Overseer's explorer after a save of the policy: its spawn, refused by the subagents extension in the Overseer's own chat process (its model's next turn is proven in receiver-overseer-model.test.ts)" },
+  "new-chats": {
+    pending:
+      "a new chat on a default profile whose model is off starts on none (server/default-start.ts startOnDefault): Team Process's start-record tests, server/settings-proof/handoff-chat.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+  },
+  teams: TEAMS_WAITING,
   "open-chats": { pending: "a design run's model choices (server/design/*: the coordinator's design_models, reached only through a design run's ports) and describing an image for a model that can't see (the vision-delegate extension, in the chat's process)" },
 } satisfies SettingBinding<string[]>["places"];
 
@@ -488,7 +498,7 @@ const subagentList = (key: "subagentDisabledProviders" | "subagentDisabledModels
   values,
   save: (v, env) => savePolicy(env, key, v),
   malformed: [{ body: { [key]: ["one", 2] }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) }],
-  places: { workers: [cardHelper(expect), ...WORKERS_WAITING, OVERSEER_WORKERS_WAITING] },
+  places: { workers: [cardHelper(expect), ...WORKERS_WAITING, OVERSEER_WORKERS_WAITING], teams: TEAMS_WAITING },
 });
 const SUBAGENT_PROVIDERS_OFF = subagentList("subagentDisabledProviders", [["proof-pi"], ["groq"]], (v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi")));
 const SUBAGENT_MODELS_OFF = subagentList("subagentDisabledModels", [["proof-pi/thinker"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) =>

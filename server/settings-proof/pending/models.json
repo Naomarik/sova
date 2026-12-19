@@ -28,6 +28,12 @@
     "models.subagent-providers-off × workers × server/overseer.ts",
     "models.subagent-models-off × workers × pi-config/extensions/subagents/index.ts",
     "models.subagent-models-off × workers × server/harness/pi/modes.ts",
-    "models.subagent-models-off × workers × server/overseer.ts"
+    "models.subagent-models-off × workers × server/overseer.ts",
+    "models.providers-off × new-chats",
+    "models.providers-off × teams",
+    "models.models-off × new-chats",
+    "models.models-off × teams",
+    "models.subagent-providers-off × teams",
+    "models.subagent-models-off × teams"
   ]
 }

@@ -131,7 +131,9 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
     override: { summariesInfo: info({ usingDefaults: true }) },
   }),
   "summary-unreadable": state({
-    shows: ["summaries.line-models#unreadable"],
+    // SUM-006's footer sentence is the frame's field problem (frame:summaries#field-problems), the banner lives inside
+    // the summary-line editor's mark.
+    shows: ["summaries.line-models"],
     override: { summariesInfo: info({ unreadable: "/home/proof/.pi/agent/topic-outline.json isn't valid JSON (Unexpected end of input)" }) },
   }),
   "summary-beyond-one": state({

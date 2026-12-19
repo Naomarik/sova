@@ -30,7 +30,7 @@
     "SUM-006": {
       "kind": "warning",
       "text": "\"The summary settings file can't be read.\" + reason + \"Sessions use the built-in models until it's fixed, and saving here is off so the file isn't overwritten.\"; every control is disabled and the footer says \"Summaries can't be saved: its file can't be read.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:108, src/lib/summarizer-draft.ts:34",
-      "to": "summaries.line-models#unreadable"
+      "to": "frame:summaries#field-problems"
     },
     "SUM-007": {
       "kind": "fact",

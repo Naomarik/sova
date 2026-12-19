@@ -12,7 +12,7 @@
  * proof and the tests plain cells (cells.ts). The staging, the rebase on a fresh read, the rule check and the save are
  * the same code in both. Both bindings are branded, as a declaration is (declare.ts `Setting`): an object made by
  * hand is refused by the type checker, so a row or a proof can't be handed a second model. A test that needs a
- * binding in a given state makes it through a real form (src/lib/settings-kit/testing.ts `bindForTest`).
+ * binding in a given state makes it through a real form (src/lib/settings-kit/testing.test.helper.ts `bindForTest`).
  *
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */

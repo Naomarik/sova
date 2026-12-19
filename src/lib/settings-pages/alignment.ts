@@ -5,14 +5,15 @@ import type { Page } from "../../../shared/settings-kit";
  * (settings-parallel/briefs/alignment.md). Labels, choices and defaults are the declarations'; every hint is today's
  * wording (src/components/AlignmentSettings.tsx), the timing sentences included; no J sample copy.
  *
- * Open, settled by the leads named, not here:
- * - A1: Adversarial review in its own section (as the brief draws it: one where-word per heading) or all four in
- *   one section with a place tag per row. Drawn as the brief has it until decided.
- * - A2: whether Reset Alignment to Defaults resets Adversarial review too. Until decided, the page has no reset.
+ * Settled (main chat's rulings, settings-parallel/briefs/RULINGS.md):
+ * - A1: two sections, one per place (Plan choices: This computer; Adversarial review: This host); no tag per row.
+ * - A2: Reset Alignment to Defaults resets Plan choices only, in an unheaded last block.
  * - A3: J's captions ("When work begins.", "How a plan reads.", "Added to a plan") are not used; the legends are
  *   today's (the declarations' labels, and "Visuals" over Draw when it helps).
- * - A5: whether a timing hint stays when a derived when-line is printed. Under q12 none is printed, so the hints
- *   keep today's timing sentences (ALN-010, ALN-015, ALN-016, ALN-017).
+ * - A5: today's timing hints stay (ALN-010, ALN-015, ALN-016, ALN-017); the when-line prints nothing for now.
+ * Not drawn yet, the brief's additions: the sample plan beside the choices (#12), the review model and the profiles
+ * that override Alignment under Connected settings (#8, #9). Today's closing line (ALN-006) is what Connected
+ * settings holds until they come.
  */
 export const PAGE = {
   screen: "alignment",
@@ -52,7 +53,6 @@ export const PAGE = {
             },
           ],
         },
-        { view: "sample-plan", parts: ["frame:alignment#sample"] },
       ],
     },
     {
@@ -68,7 +68,8 @@ export const PAGE = {
     {
       id: "connected",
       title: "Connected settings",
-      items: [{ view: "connected", parts: ["alignment.eagerness#profiles", "frame:alignment#review-model", "frame:alignment#overrides"] }],
+      items: [{ view: "connected", parts: ["alignment.eagerness#profiles"] }],
     },
+    { id: "defaults", items: [{ reset: ["alignment.eagerness", "alignment.style", "alignment.visuals"], label: "Reset Alignment to Defaults" }] },
   ],
 } as const satisfies Page<"alignment">;

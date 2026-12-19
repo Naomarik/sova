@@ -50,9 +50,11 @@ export type ReadPoint<Ids extends SettingOnlyId, A extends readonly unknown[] = 
 
 /**
  * Each store's read point, by store: the owner's function, and the module it is exported from (`STORES[store].owner`).
- * Partial while the stores move to it one by one; the registry's rule test lists the stores still without one.
+ * An entry answers its store's settings, a subset of all of them, so its type takes any set of ids; that it answers
+ * exactly the settings whose declaration names that store is the registry's rule test (a declaration's store isn't
+ * in its type). Partial while the stores move to it one by one; the rule test lists the stores still without one.
  */
-export type ReadPoints = { readonly [St in StoreId]?: { by: `${string}.ts#${string}`; read: ReadPoint<SettingOnlyId, any> } };
+export type ReadPoints = { readonly [St in StoreId]?: { by: `${string}.ts#${string}`; read: ReadPoint<any, any> } };
 
 /** The kinds of separate process Sova hands settings to at start. Append only. */
 export const HANDOFF_KINDS = ["chat", "worker", "team-member", "claude-code", "overseer"] as const;

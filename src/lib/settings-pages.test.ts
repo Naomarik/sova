@@ -136,13 +136,17 @@ test("a choice row's words name exactly its declared choices", () => {
   assert.deepEqual(bad, []);
 });
 
-test("a setting is placed once on its page, and section ids and addresses are unique per screen", () => {
+/** An address's grammar: lowercase words joined by single hyphens, as a link's segment carries it. */
+const ADDRESS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+test("a setting is placed once on its page, and section ids and addresses are unique per screen and well formed", () => {
   const bad: string[] = [];
   for (const s of SCREENS) {
     const placed = drawn(s);
     for (const id of new Set(placed)) if (placed.filter((x) => x === id).length > 1) bad.push(`${s}: ${id} is placed more than once`);
     const ids = [...pageOf(s).sections.map((x) => x.id), ...itemsOf(pageOf(s)).flatMap((i) => ("addresses" in i ? (i.addresses ?? []) : []))];
     for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) bad.push(`${s}: the address ${id} is used more than once`);
+    for (const id of new Set(ids)) if (!ADDRESS.test(id)) bad.push(`${s}: the address ${JSON.stringify(id)} isn't lowercase words joined by hyphens`);
   }
   assert.deepEqual(bad, []);
 });

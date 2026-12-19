@@ -139,12 +139,16 @@ const emptyConfig = (): PeersConfig => ({ self: { id: defaultSelfId(), label: de
  */
 let lastGoodPeers: { doc: unknown; config: PeersConfig } | null = null;
 
-/** Whether a valid document belongs to another folder or machine: the runtime treats it as unusable until reload. */
+/**
+ * Whether a valid document belongs to another folder or machine: the runtime treats it as unusable until reload,
+ * whatever peers it lists (a file with no peers of its own is still the other computer's settings). An unbound
+ * file with no peers is this host's own, as before (the write that pairs on it binds it here).
+ */
 function belongsElsewhere(config: PeersConfig): boolean {
-  if (!config.peers.length) return false;
   const here = hereHome();
   const home = config.self.home;
   if (!home) {
+    if (!config.peers.length) return false;
     const dir = process.env.PI_CODING_AGENT_DIR;
     return !!(dir && realpath(agentRoot()) !== realpath(homeDeps.defaultRoot()));
   }
@@ -245,7 +249,9 @@ function checkHome(config: PeersConfig): HomeMismatch | null {
 function reload(): void {
   peersStamp = stampOf(peersFile());
   const { read: r, doc } = readPeersFile();
-  const mismatch = r.ok && r.config.peers.length ? checkHome(r.config) : null;
+  // A file with a home binding is checked whatever it lists (another computer's file with no peers is still
+  // elsewhere); an unbound file with no peers has no mesh to protect and is left as it is, as before.
+  const mismatch = r.ok && (r.config.peers.length || r.config.self.home) ? checkHome(r.config) : null;
   if (mismatch !== rt.homeMismatch && mismatch) console.warn(`[mesh] peers.json belongs to another folder or machine (${mismatch}); the mesh is off`);
   if (mismatch) rt.homeMismatch = mismatch;
   else delete rt.homeMismatch;

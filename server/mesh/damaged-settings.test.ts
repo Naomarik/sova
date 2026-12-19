@@ -6,9 +6,11 @@
 // every good read, not only the last runtime load (M1). The Settings screen's own read follows the runtime's
 // in-force values, so a damaged or deleted file shows the last good settings, never defaults (M2); a refused
 // Save says Sova's own words, never the file's path or the parser's text (M2).
-// Each of the six kinds of damage is done mid-run, then the hand-outs and the screen's read are asked without a
+// Each of the eight kinds of damage is done mid-run, then the hand-outs and the screen's read are asked without a
 // reload (last good settings), a real sync round is run (syncAll sends no login: no /api/peer/credentials request
 // reaches the peer wire while the Logins switch is off), and the runtime is allowed to reload (mesh off, no peers).
+// A file whose home is another machine or folder is elsewhere whatever it lists: an empty peer list changes
+// nothing (M5), and the same folder on another machine (a copied home folder) is another computer's file too.
 // Test-side only; scratch agent dir and in-process peer wire.
 // Time (R6): fresh, about 1-2 s; most of it is importing server/sync/index.ts and server/mesh/index.ts.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
@@ -49,6 +51,14 @@ const otherMachineDoc = () => {
   return d;
 };
 const OTHER = "another computer's valid file";
+/** The same valid file for another computer, listing no peers at all (M5). */
+const OTHER_EMPTY = "another computer's valid file with no peers";
+/** A home folder copied to another computer: the same folder path, another machine id. */
+const OTHER_MACHINE_SAME_FOLDER = "the same folder on another machine";
+const sameFolderOtherMachineDoc = () => ({
+  ...otherMachineDoc(),
+  self: { id: "box2", label: "Other Name", home: { ...home(), machine: "another-computer-machine" } },
+});
 const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string | null }) => ({
   hostLabel: s.hostLabel,
   sync: s.sync,
@@ -62,6 +72,8 @@ const damage: Record<string, (file: string) => void> = {
   "an empty file": (file) => writeFileSync(file, ""),
   "a deleted file": (file) => rmSync(file, { force: true }),
   [OTHER]: (file) => writeFileSync(file, JSON.stringify(otherMachineDoc())),
+  [OTHER_EMPTY]: (file) => writeFileSync(file, JSON.stringify({ ...otherMachineDoc(), peers: [] })),
+  [OTHER_MACHINE_SAME_FOLDER]: (file) => writeFileSync(file, JSON.stringify(sameFolderOtherMachineDoc())),
 };
 
 // This host's own logins (so a sync round that runs has something it would send), and a peer wire that answers b's
@@ -95,7 +107,7 @@ after(() => {
   dropScratchAgentDir();
 });
 
-test("a damaged peers.json mid-run (six kinds): the runtime and Settings read keep the last good settings beside the held peer list, send no logins, and never read defaults; after reload the mesh is off", async () => {
+test("a damaged peers.json mid-run (eight kinds): the runtime and Settings read keep the last good settings beside the held peer list, send no logins, and never read defaults; after reload the mesh is off", async () => {
   const problems: string[] = [];
   for (const [how, hurt] of Object.entries(damage)) {
     const file = peersFile();
@@ -128,9 +140,9 @@ test("a damaged peers.json mid-run (six kinds): the runtime and Settings read ke
     reloadMesh();
     if (meshApi.enabled()) fail("the mesh is off after the reload");
     if (meshApi.peers().length) fail("no peer list is held after the reload");
-    if (how === OTHER) {
+    if (how === OTHER || how === OTHER_MACHINE_SAME_FOLDER || how === OTHER_EMPTY) {
       // A foreign file turns the mesh off and reads today's defaults for a file that belongs elsewhere, never
-      // the other machine's values (its name, front door, Logins).
+      // the other machine's values (its name, front door, Logins), whatever peers it lists.
       if (!isDeepStrictEqual(settingsOf(meshApi.settings()), DEFAULTS)) fail("a foreign file after reload reads today's defaults");
       if (meshSelf().label === "Other Name") fail("the other machine's name is read after the reload");
       if (meshSettingsRead().frontDoor === "https://other.example") fail("the other machine's front door is read after the reload");

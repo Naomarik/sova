@@ -136,6 +136,16 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     kind: "input",
   },
   {
+    file: "src/components/MeshResyncSheet.tsx",
+    name: "Close",
+    why: "view-only: closes the resync sheet after or without a job; changes no setting and sends no write",
+  },
+  {
+    file: "src/components/MeshResyncSheet.tsx",
+    name: "Cancel",
+    why: "view-only: dismisses the resync confirm without starting a resync; changes no setting and sends no write",
+  },
+  {
     file: "src/components/FolderViewer.tsx",
     name: "Close",
     why: "view-only: closes the read-only folder viewer (Merge Queue's review instructions and merge-thread playbooks); changes no setting, sends no write",

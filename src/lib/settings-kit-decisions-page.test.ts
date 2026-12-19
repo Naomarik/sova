@@ -1,8 +1,8 @@
 // Settings → Decisions on the Settings kit, page side: its page (src/lib/settings-pages/decisions.ts) and the
 // screen's views and G3 editors (src/components/DecisionSettings.tsx), string-rendered over its real forms in the
 // read state and in every named state (src/lib/decisions-states.ts), with every parity mark and quoted word found.
-// Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (2-5 s; the shared PageView
-// graph, which Alignment pays too); later runs reuse .cache/settings-kit-ssr by content hash (about 2 s file time).
+// Time (R6): cold in a fresh scratch copy about 1.1-1.2 s (the shared kit SSR helper compiles 8 modules since
+// trunk 1c1f3eded; the closure guard holds the count); later runs reuse .cache/settings-kit-ssr by content hash.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";

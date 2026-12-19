@@ -213,8 +213,8 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
       "merge-queue.names",
       "merge-queue.checks",
       "merge-queue.checks#caption",
-      "merge-queue.checks#every-time",
-      "merge-queue.checks#only-when-picked",
+      "merge-queue.checks#check-unit-when#every-time",
+      "merge-queue.checks#check-unit-when#only-when-picked",
       "merge-queue.checks#show-more",
       "merge-queue.reuse",
       "merge-queue.fixed#longest-check",
@@ -320,7 +320,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
     shows: [
       "merge-queue.land-here",
       "merge-queue.land-here#this-computer",
-      "merge-queue.land#project-file",
+      "merge-queue.land-here#project-file",
       "merge-queue.land-here#save",
       "merge-queue.land-here#cancel",
       "merge-queue.land-here#status",
@@ -328,7 +328,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
   }),
   "land-keep-project": named({
     override: { landPicked: "github-pr", landWhere: "project" },
-    shows: ["merge-queue.land-here", "merge-queue.land#project-file", "merge-queue.land#save", "merge-queue.land-here#cancel"],
+    shows: ["merge-queue.land-here", "merge-queue.land-here#project-file", "merge-queue.land#save", "merge-queue.land-here#cancel"],
   }),
   "scan-clear": named({
     settings: { landing: { target: "master", push: false, names: { setUp: true, count: 14 }, scan: { effective: "off", from: "computer", computer: "off", project: "names-and-secrets" } } },
@@ -339,7 +339,7 @@ export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named
     shows: [
       "merge-queue.scan-here",
       "merge-queue.scan-here#this-computer",
-      "merge-queue.scan#project-file",
+      "merge-queue.scan-here#project-file",
       "merge-queue.scan-here#save",
       "merge-queue.scan-here#cancel",
       "merge-queue.scan-here#status",

@@ -9,12 +9,11 @@ import { scanInEffectWords, SCAN_HINT, SCAN_LABEL, SCAN_LEVELS } from "../lib/me
 import { HOW_HINT, HOW_LABEL, inEffectWords, signInWords, suggestionWords } from "../lib/merge-queue-requests";
 import { checkParts, checksCaptionOf, moreChecksLabel, shownChecks, type CheckRow, type ChecksValue } from "../lib/merge-queue-form";
 import { modelWords } from "../lib/merge-queue-words";
-import { ButtonRow, ChoiceRow, rowBusy, ChangedMark, changedId } from "./form/rows";
+import { ButtonRow, ChoiceRow, rowBusy, ChangedMark } from "./form/rows";
 import { NumberRow, SwitchRow } from "./form/rows";
 import { createActionPart } from "../lib/settings-kit/actions";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
-import { MergeQueueChoice } from "./MergeQueueControls";
 import { chipOf, rd, sentence } from "./MergeQueueBits";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
@@ -167,10 +166,6 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
             const minutesPart = () => props.part("merge-queue.checks", parts.minutes);
             const rerunPart = () => props.part("merge-queue.checks", parts.rerun);
             const whenPart = () => props.part("merge-queue.checks", parts.when);
-            const whenId = () => `setting-${whenPart().decl.id}`;
-            const why = () => (whenPart().form.loaded() ? whenPart().disabled() : null);
-            const described = () =>
-              [rd(whenPart()), whenPart().problem() && `${whenId()}-error`, why() && `${whenId()}-why`, whenPart().dirty() && changedId(whenId())].filter(Boolean).join(" ") || undefined;
             return (
               <div class="mq-check-row" data-check={row.id}>
                 <div class="mq-check-line">
@@ -178,31 +173,17 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
                   <SwitchRow field={rerunPart()} />
                 </div>
                 {((badCheck()?.id === row.id) ? <div data-item="merge-queue.checks#time-limit-problem" hidden /> : null)}
-                <fieldset class="field row-choice mq-when" data-item={whenPart().decl.id} aria-busy={rowBusy(whenPart())} aria-describedby={described()}>
-                  <legend class="field-label">{whenPart().decl.label}</legend>
-                  <Show when={whenPart().dirty()}>
-                    <ChangedMark fid={whenId()} />
-                  </Show>
-                  <MergeQueueChoice
-                    label={whenPart().decl.label}
-                    cards
-                    source={{ value: () => (whenPart().value() as string | undefined) ?? "always", change: (v) => whenPart().pick(v) }}
-                    options={[
-                      { value: "always", label: "Every time", mark: "merge-queue.checks#every-time" },
-                      { value: "picked", label: "Only when picked", mark: "merge-queue.checks#only-when-picked" },
-                    ]}
-                    disabled={whenPart().disabled() !== null}
-                  />
-                  {((whenPart().problem()) ? <span class="field-error" id={`${whenId()}-error`} data-item={`${whenPart().decl.id}#problems`}>
-                        {(whenPart().problem())!}
-                      </span> : null)}
-                  {((why()) ? <span class="field-hint row-why" id={`${whenId()}-why`}>
-                        {(why())!}
-                      </span> : null)}
-                  {((whenPart().atOnce()?.state === "failed") ? <span class="field-error" role="alert" data-item={`${whenPart().decl.id}#failed`}>
-                      {(whenPart().atOnce() as { failure: { message: string } }).failure.message}
-                    </span> : null)}
-                </fieldset>
+                <ChoiceRow
+                  field={whenPart()}
+                  copy={
+                    {
+                      choices: {
+                        always: { label: "Every time", part: "every-time" },
+                        picked: { label: "Only when picked", part: "only-when-picked" },
+                      },
+                    } as never
+                  }
+                />
               </div>
             );
           }}

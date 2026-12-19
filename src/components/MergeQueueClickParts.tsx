@@ -12,7 +12,7 @@ import { createActionPart } from "../lib/settings-kit/actions";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { ModelRow } from "./form/model-row";
-import { MergeQueueChoice } from "./MergeQueueControls";
+import { MergeQueueKeepItChoice } from "./MergeQueueKeepItChoice";
 import * as S from "../lib/merge-queue-state";
 import { switchBusyNow } from "../lib/merge-queue-state-lazy";
 import { mergeQueueLive } from "../lib/merge-queue-live";
@@ -48,20 +48,21 @@ export function MergeQueueOverrideSave(p: MergeQueueOverrideSaveProps): JSX.Elem
       <span id={`mq-keep-${p.kind}-name`} class="visually-hidden">
         This computer only
       </span>
-      <p class="field-label">Keep it</p>
-      <MergeQueueChoice
-        cards
+      <MergeQueueKeepItChoice
+        fieldId={p.ids.computer === "merge-queue.land-here" ? "merge-queue.land-here" : "merge-queue.scan-here"}
         label="Keep it"
         class="mq-landhow-where"
-        source={{ value: p.where, change: (w) => (land ? mergeQueueLive.setLandWhere(w === "project" ? "project" : "computer") : mergeQueueLive.setScanWhere(w === "project" ? "project" : "computer")) }}
+        source={{
+          value: p.where,
+          change: (w) => (land ? mergeQueueLive.setLandWhere(w === "project" ? "project" : "computer") : mergeQueueLive.setScanWhere(w === "project" ? "project" : "computer")),
+        }}
         options={[
           {
             value: "computer",
             label: "This computer only",
             hint: `${land ? "Applies at once" : "Applies from the next run"} and wins over the project file. Nothing is committed.`,
-            mark: `${p.ids.computer}#this-computer`,
           },
-          { value: "project", label: "Project file", hint: `Shared with everyone who runs Sova on this repo. Saved as one commit on ${p.target()}.`, mark: `${p.ids.project}#project-file` },
+          { value: "project", label: "Project file", hint: `Shared with everyone who runs Sova on this repo. Saved as one commit on ${p.target()}.` },
         ]}
         disabled={p.disabled() || p.rdNow() !== undefined}
       />

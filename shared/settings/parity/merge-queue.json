@@ -195,7 +195,7 @@
     "MQ-039": {
       "kind": "option",
       "text": "“Project file” shared by everyone running Sova on repo — saves: action; kept: project file; src/components/settings/MergeQueueLandHow.tsx:112",
-      "to": "merge-queue.land#project-file"
+      "to": "merge-queue.land-here#project-file"
     },
     "MQ-040": {
       "kind": "button",
@@ -280,7 +280,7 @@
     "MQ-056": {
       "kind": "option",
       "text": "“Project file” shared by repo — saves: action; kept: project file; src/components/settings/MergeQueueScan.tsx:105",
-      "to": "merge-queue.scan#project-file"
+      "to": "merge-queue.scan-here#project-file"
     },
     "MQ-057": {
       "kind": "button",
@@ -330,12 +330,12 @@
     "MQ-066": {
       "kind": "option",
       "text": "“Every time” for required checks — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:420",
-      "to": "merge-queue.checks#every-time"
+      "to": "merge-queue.checks#check-unit-when#every-time"
     },
     "MQ-067": {
       "kind": "option",
       "text": "“Only when picked” optional — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:421",
-      "to": "merge-queue.checks#only-when-picked"
+      "to": "merge-queue.checks#check-unit-when#only-when-picked"
     },
     "MQ-068": {
       "kind": "button",

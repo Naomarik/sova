@@ -1,8 +1,10 @@
 import { createSignal } from "solid-js";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSettingsInfo, DecisionChainStatus, DelegateOptions } from "../../shared/protocol";
-import type { ActionBinding, FormBinding, FormSpec, SaveFailure } from "../../shared/settings-kit";import { DECISIONS } from "../../shared/settings/decisions";
+import type { FormBinding, FormSpec } from "../../shared/settings-kit";
+import { DECISIONS } from "../../shared/settings/decisions";
 import { getDecisionOptions, getDecisionSettings } from "./api";
-import { keyAfterProbe, keyInputIssue, type PlacedWarnings } from "./decision-form";
+import { keyAfterProbe, keyInputIssue } from "./decision-form";
+import type { DecisionSource } from "./decisions-screen";
 import { joinFooter } from "./settings-draft";
 import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings } from "./settings-forms/decisions";
 import { createAction } from "./settings-kit/actions";
@@ -79,42 +81,6 @@ export function setDecisionInfo(next: DecisionSettingsInfo | null): void {
   setInfo(next);
 }
 
-/**
- * A named state of the screen, for rule R1's per-state render (kit-shapes-round2 item 6): plain data a state
- * snapshot can set in place of the live signals, so the page's views and editors draw that state. Null in the page.
- */
-export interface DecisionOverride {
-  forms?: readonly FormBinding<any>[];
-  info?: DecisionSettingsInfo | null;
-  options?: DelegateOptions | undefined;
-  optionsFailed?: boolean;
-  probe?: DecisionProbeResult | null;
-  probeError?: string | null;
-  notes?: PlacedWarnings | null;
-  formError?: SaveFailure | null;
-  keyEditing?: boolean;
-  keyConfirm?: string | null;
-  keyBusy?: "save" | "remove" | null;
-  keyRefusal?: string | null;
-  keyRemoveError?: string | null;
-  testBusy?: boolean;
-  testAction?: ActionBinding;
-  saveKeyAction?: ActionBinding;
-  removeKeyAction?: ActionBinding;
-}
-
-const [override, setOverride] = createSignal<DecisionOverride | null>(null);
-export { override as decisionOverride };
-export function setDecisionOverride(next: DecisionOverride | null): void {
-  setOverride(next);
-}
-
-/** An overridden value when a named state sets it, else the live one. Reactive in the page (override is null). */
-export function snapshotDecision<K extends keyof DecisionOverride>(key: K, live: DecisionOverride[K]): DecisionOverride[K] {
-  const o = override();
-  return o && Object.hasOwn(o, key) ? (o[key] as DecisionOverride[K]) : live;
-}
-
 export function clearDecisionProbe(): void {
   setProbe(null);
   setProbeError(null);
@@ -188,3 +154,18 @@ export function keyState(): { key: DecisionKeyInfo; chain: DecisionChainStatus |
   const i = info();
   return i ? { key: i.key, chain: i.chain } : null;
 }
+
+/** What the screen's views and editors read on the live page: its own forms, server signals and declared actions. */
+export const liveDecisionSource: DecisionSource = {
+  forms: () => decisionForms,
+  info: () => info(),
+  options: () => options(),
+  optionsFailed: () => optionsFailed(),
+  probe: () => probe(),
+  probeError: () => probeError(),
+  notes: () => (decisionsForm.said() !== null ? decisionWarnings() : null),
+  formError: () => decisionsForm.error(),
+  actions: () => ({ test: testDecisionAction, saveKey: saveKeyAction, removeKey: removeKeyAction }),
+  keyEditing: () => false,
+  keyConfirm: () => null,
+};

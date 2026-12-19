@@ -6,10 +6,11 @@
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("decisions", {
-  component: new URL("../components/DecisionSettings.tsx", import.meta.url),
+  component: new URL("../components/DecisionSettings.r1.test.helper.tsx", import.meta.url),
   words: "DECISIONS_WORDS",
   views: "DECISIONS_VIEWS",
   editors: "DECISIONS_EDITORS",
+  actions: "DECISIONS_ACTIONS",
   options: "DECISIONS_FORM_OPTIONS",
   states: "DECISIONS_STATES",
 });

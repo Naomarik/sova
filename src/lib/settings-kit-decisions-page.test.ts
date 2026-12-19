@@ -1,15 +1,17 @@
 // Settings → Decisions on the Settings kit, page side: its page (src/lib/settings-pages/decisions.ts) and the
 // screen's views and G3 editors (src/components/DecisionSettings.tsx), string-rendered over its real forms in the
-// read state and in every named state (src/lib/decisions-states.ts), with every parity mark and quoted word found.
+// read state and in every named state (src/lib/decisions-states.test.helper.ts), with every parity mark and quoted
+// word found.
 // Time (R6): cold in a fresh scratch copy about 1.1-1.2 s (the shared kit SSR helper compiles 8 modules since
 // trunk 1c1f3eded; the closure guard holds the count); later runs reuse .cache/settings-kit-ssr by content hash.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
-import type { FormBinding, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/decisions";
-import { setDecisionOverride } from "./decisions-draft";
+import { snapshotSource } from "./decisions-states.test.helper";
+import { setFormSource, type DecisionSource } from "./decisions-screen";
 import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -17,15 +19,19 @@ import { compileSsr, elementsOf, loadR1Screen, parityItemsOf, textOf } from "./s
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const componentUrl = new URL("../components/DecisionSettings.tsx", import.meta.url);
-const { PageView, words, views, editors } = await loadR1Screen("decisions", {
+const componentUrl = new URL("../components/DecisionSettings.r1.test.helper.tsx", import.meta.url);
+const { PageView, words, views, editors, actions } = await loadR1Screen("decisions", {
   component: componentUrl,
   words: "DECISIONS_WORDS",
   views: "DECISIONS_VIEWS",
   editors: "DECISIONS_EDITORS",
+  actions: "DECISIONS_ACTIONS",
 });
 type ScreenModule = {
-  DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): unknown }>>;
+  DECISIONS_STATES: Readonly<{
+    [name: string]: { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): unknown };
+  }>;
+  makeDecisionsViews(source: DecisionSource): Readonly<Record<string, () => unknown>>;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 
@@ -82,9 +88,19 @@ async function loadedForms(): Promise<readonly FormBinding<any>[]> {
 
 async function renderState(name?: string): Promise<{ out: string; forms: readonly FormBinding<any>[] }> {
   const forms = await loadedForms();
-  if (name) await screen.DECISIONS_STATES[name]!.enter({ forms });
-  else setDecisionOverride({ forms });
-  const out = html(() => PageView({ page: PAGE, forms, words, views, editors }));
+  if (name) {
+    const b = (await screen.DECISIONS_STATES[name]!.enter({ forms })) as {
+      views?: Readonly<Record<string, () => unknown>>;
+      actions?: Readonly<Record<string, ActionBinding>>;
+    };
+    const out = html(() => PageView({ page: PAGE, forms, words, views: b.views ?? views, editors, actions: { ...actions, ...b.actions } }));
+    return { out, forms };
+  }
+  // The read state over the live views and editors, drawn over the test's own forms: the same factory, a stand-in
+  // source with no server answer yet.
+  const source = snapshotSource({}, forms);
+  for (const f of forms) setFormSource(f, source);
+  const out = html(() => PageView({ page: PAGE, forms, words, views: screen.makeDecisionsViews(source), editors, actions }));
   return { out, forms };
 }
 

@@ -20,7 +20,7 @@ export const PAGE = {
         { view: "jev-about", parts: ["decisions.jev#about"] },
         { row: "decisions.jev" },
         { view: "jev-status", parts: [] },
-        { view: "test-action", parts: ["decisions.test"] },
+        { button: "decisions.test" },
         { view: "test-result", parts: ["decisions.test#result"] },
       ],
     },

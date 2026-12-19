@@ -8,16 +8,89 @@ import type {
   DelegateOptions,
   WorkerChoice,
 } from "../../shared/protocol";
-import type { FormBinding } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { noWarnings, REMOVE_KEY_QUESTION, type PlacedWarnings } from "./decision-form";
-import type { DecisionOverride } from "./decisions-draft";
+import { removeKeyAction, saveKeyAction, testDecisionAction } from "./decisions-draft";
+import type { DecisionSource } from "./decisions-screen";
+import { createAction } from "./settings-kit/actions";
+import { plainCells } from "./settings-kit/cells";
 
 /**
- * Settings → Decisions' named states (rule R1's per-state render; kit-shapes-round2 item 6): one plain snapshot per
- * state a parity item shows in, so the kit's render check draws the page in each and finds that state's mark and
- * quoted words. Pure, DOM- and Solid-free. The live screen ignores these; its views and editors read the same
- * fields from its own signals instead.
+ * Settings → Decisions' R1 fixtures (test helper only: never shipped in the app chunk): one snapshot per state a
+ * parity item shows in, so the kit's render check draws the page in each and finds that state's mark and quoted
+ * words. Pure, DOM- and Solid-free.
  */
+
+/** What a named state's stand-in source answers, field by field: the live screen reads its own signals and actions. */
+export interface DecisionSnapshot {
+  info?: DecisionSettingsInfo | null;
+  options?: DelegateOptions | undefined;
+  optionsFailed?: boolean;
+  probe?: DecisionProbeResult | null;
+  probeError?: string | null;
+  notes?: PlacedWarnings | null;
+  formError?: { message: string; partial: boolean } | null;
+  keyEditing?: boolean;
+  keyConfirm?: string | null;
+  keyBusy?: "save" | "remove" | null;
+  keyRefusal?: string | null;
+  keyRemoveError?: string | null;
+  testBusy?: boolean;
+}
+
+const NO_TRANSPORT: Transport = async () => {
+  throw new Error("decisions snapshot: no transport");
+};
+
+/** A button binding in a snapshot state: the live action's answers, with error or disabled overridden. */
+function snapshotAction(base: ActionBinding, over: { error?: { message: string; partial: boolean }; disabled?: () => string | null }): ActionBinding {
+  return {
+    decl: base.decl,
+    press: (ask) => base.press(ask),
+    running: () => base.running(),
+    error: () => (over.error !== undefined ? over.error : base.error()),
+    disabled: () => (over.disabled !== undefined ? over.disabled() : base.disabled()),
+  };
+}
+
+/** An action binding that is running now and says its busy words (createAction's `busy` look): R1's busy state. */
+function runningAction(base: ActionBinding, busy: string): ActionBinding {
+  const a = createAction(base.decl, () => new Promise<never>(() => {}), NO_TRANSPORT, plainCells, { busy });
+  void a.press(() => Promise.resolve(true));
+  return a;
+}
+
+/**
+ * The source the screen's views and editors draw a named state over: its snapshot's answers, the screen's forms
+ * (already read), and the declared actions with the snapshot's busy/error overrides.
+ */
+export function snapshotSource(snap: DecisionSnapshot, forms: readonly FormBinding<any>[]): DecisionSource {
+  const staged = () => forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
+  const test = snap.testBusy ? runningAction(testDecisionAction, "Asking…") : testDecisionAction;
+  const saveKey = snap.keyBusy === "save"
+    ? runningAction(saveKeyAction, "Checking…")
+    : snap.keyRefusal
+      ? snapshotAction(saveKeyAction, { error: { message: snap.keyRefusal, partial: false }, disabled: () => snap.keyRefusal! })
+      : saveKeyAction;
+  const removeKey = snap.keyBusy === "remove"
+    ? runningAction(removeKeyAction, "Removing…")
+    : snap.keyRemoveError
+      ? snapshotAction(removeKeyAction, { error: { message: snap.keyRemoveError, partial: false }, disabled: () => snap.keyRemoveError! })
+      : removeKeyAction;
+  return {
+    forms: () => forms,
+    info: () => snap.info ?? null,
+    options: () => snap.options,
+    optionsFailed: () => snap.optionsFailed ?? false,
+    probe: () => snap.probe ?? null,
+    probeError: () => snap.probeError ?? null,
+    notes: () => snap.notes ?? null,
+    formError: () => snap.formError ?? staged()?.error() ?? null,
+    actions: () => ({ test, saveKey, removeKey }),
+    keyEditing: () => snap.keyEditing === true,
+    keyConfirm: () => snap.keyConfirm ?? null,
+  };
+}
 
 const HAIKU: WorkerChoice = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
 const SONNET: WorkerChoice = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" };
@@ -76,7 +149,7 @@ const OPTIONS: DelegateOptions = {
 export interface DecisionStateData {
   /** The parity targets this state is responsible for finding. */
   shows: readonly string[];
-  snapshot: DecisionOverride;
+  snapshot: DecisionSnapshot;
   /** Edits the screen's forms (already read) before drawing: typed text, a pick, an invalid list. */
   edit?: (forms: readonly FormBinding<any>[]) => void;
   /** Puts the forms through a save before drawing (the saved-with-notes banner, DEC-006): the server's notes. */

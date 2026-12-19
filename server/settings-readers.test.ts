@@ -196,11 +196,11 @@ test("the scan itself finds the readers it should", () => {
     assert.ok(readersOf("push-devices").includes(probe), "a reader handed on, not called, counts"),
   );
   withSource(probe, "function readDevices() {}\nreadDevices();", () => assert.ok(!readersOf("push-devices").includes(probe), "its own function of the same name isn't the store's"));
-  withSource("server/outreach/probe.ts", 'import { readOutreach } from "./settings";\nexport const x = readOutreach();', () =>
-    assert.ok(readersOf("outreach").includes("server/outreach/probe.ts"), "an import beside its module (./settings) counts"),
+  withSource("server/mcp/probe.ts", 'import { isApproved } from "./trust";\nexport const x = isApproved("/x", "v");', () =>
+    assert.ok(readersOf("mcp-trust").includes("server/mcp/probe.ts"), "an import beside its module (./trust) counts"),
   );
-  withSource("server/other/probe.ts", 'import { readOutreach } from "./settings";\nexport const x = readOutreach();', () =>
-    assert.ok(!readersOf("outreach").includes("server/other/probe.ts"), "another folder's ./settings isn't Outreach's"),
+  withSource("server/other/probe.ts", 'import { isApproved } from "./trust";\nexport const x = isApproved("/x", "v");', () =>
+    assert.ok(!readersOf("mcp-trust").includes("server/other/probe.ts"), "another folder's ./trust isn't MCP trust's"),
   );
   assert.ok(!readersOf("mode-default", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
   withSource("pi-config/extensions/subagents/probe.ts", 'import { readProfilesDefault } from "./subagent-profiles";\nreadProfilesDefault("/x");', () =>

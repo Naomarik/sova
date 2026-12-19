@@ -242,7 +242,17 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: "src/lib/voice-screen.tsx", name: "Show Log", why: "Show Log / Hide Log folds the setup log, changing only the view (VOI-011; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Copy Command", why: "Copy Command copies the setup packages' or Parakeet's install command to the clipboard and marks it Copied., changing only the view (VOI-015, VOI-046; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Copy Path", why: "Copy Path beside a copied model's path copies that path to the clipboard, changing only the view (addition #14; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Calibrate", why: "Calibrate This Device / Calibrate Again opens the recording flow, changing only the view; each recorded sentence uploads through the declared voice.calibrate binding (VOI-053)" },
+  { file: "src/lib/voice-screen.tsx", name: "Done", why: "Done dismisses an unchanged calibration result, changing only the view (VOI-075; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Compare Row", why: "a score row opens or closes its recorded clips' comparison, a read that changes only the view (VOI-077; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Cancel Calibration", why: "Cancel Calibration leaves the recording flow, changing only the view; clips already kept stay (VOI-065; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Next Sentence", why: "Next Sentence moves to the next sentence to read, changing only the view (VOI-062; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Skip Sentence", why: "Skip Sentence moves past a sentence with no clip, changing only the view (VOI-064; no declaration, no effects, no find entry)" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,
@@ -253,9 +263,10 @@ const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> 
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
 };
 
-/** Native `<button>` elements in a comment-stripped source text. */
+/** Native `<button>` elements without a `data-local` name in a comment-stripped source text: a named local button
+ * belongs to LOCAL_BUTTONS, not to the shrink-only interim list. */
 function rawButtons(text: string): number {
-  return [...text.matchAll(/<button\b/g)].length;
+  return rawButtonLocals(text).filter((b) => b.name === null).length;
 }
 
 /** What is wrong with the kit-drawn screens' raw button counts against the shrink-only interim list (empty when all is well). */
@@ -583,6 +594,13 @@ test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_IN
   assert.deepEqual(interimProblems({ [general]: 9 }, BUTTON_INTERIMS), [`${general}: listed 10, draws 9`]);
   assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, BUTTON_INTERIMS), ["src/components/Other.tsx: 3 raw <button>"]);
   assert.deepEqual(interimProblems({}, BUTTON_INTERIMS), [], "a file not yet kit-drawn is dormant in the interim list");
+  // A kit-drawn screen drawing one registered data-local button and no interim entry passes: the interim scan counts
+  // only unnamed raw buttons (a named local button belongs to LOCAL_BUTTONS, not the shrink-only interim list).
+  const fixture = "src/components/Fixture.tsx";
+  const text = `export const F = () => <button type="button" data-local="Copy Path">Copy Path</button>;`;
+  assert.deepEqual(localButtonProblems([{ file: fixture, text }], [{ file: fixture, name: "Copy Path", why: "copies the path" }], () => text), [], "the data-local button is registered");
+  assert.deepEqual(interimProblems({ [fixture]: rawButtons(stripComments(text)) }, {}), [], "a registered local button counts as no interim raw button");
+  assert.equal(rawButtons(stripComments(`<button type="button">Go</button>`)), 1, "an unnamed raw button still counts for the interim list");
   // The real tree: the interim counts match the kit-drawn screens' raw buttons.
   assert.deepEqual(kitDrawnInterimProblems(), []);
 });

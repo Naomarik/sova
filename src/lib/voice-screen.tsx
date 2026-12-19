@@ -5,33 +5,33 @@
  * the same factory through the form they are handed, as Keyboard's factory does.
  *
  * Today's behaviour and words (src/components/VoiceSetup.tsx, VoiceModels.tsx, VoiceCalibration.tsx before the
- * rebuild): every action acts at once over the transport; a confirm shows today's filled question once and its
- * confirm button presses the declared action binding (already answered), Cancel sends nothing. Temporary per-item
- * state (the setup log, the copied mark, an open confirm, the mic result, the calibration flow, an opened compare row,
- * a reverted result) resets when the active model or device changes, when the screen is left and when Settings closes.
- * Native buttons are the interim for Kit 88 (part buttons and view-only buttons), with the marked gaps Kit 88/101/65.
+ * rebuild): every action acts at once over the transport; declared action buttons are Kit ButtonRows over
+ * createAction bindings (Kit 82 placement labels, the part marks wrapped around them); the four confirms are Kit's
+ * own confirm (Kit 65 + 101): the declaration's template filled from the live status, its own yes label, asked once,
+ * Cancel sends nothing; the views' view-only controls and the bespoke editors' own buttons are Kit 88 `data-local`
+ * buttons listed in server/form-inventory.test.ts LOCAL_BUTTONS. Temporary per-item state (the setup log, the copied
+ * mark, the mic result, the calibration flow, an opened compare row, a reverted result) resets when the active model
+ * or device changes, when the screen is left and when Settings closes; the open confirm lives on its binding and
+ * closes with it (Kit's clearActionConfirms).
  */
 import { createSignal, For, Show, type Accessor, type JSX } from "solid-js";
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceDeviceInfo, VoiceModelScore, VoiceModelState, VoiceStatus, VoiceStep } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { VOICE } from "../../shared/settings/voice";
 import { announce } from "./ui-state";
-import { createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { Banner, Chip, Icon } from "../components/ui";
-import { ChangedMark, readLineId, rowBusy } from "../components/form/rows";
+import { ButtonRow, ChangedMark, readLineId, rowBusy } from "../components/form/rows";
 import { captureSupported, startCapture, type Recorder } from "./voice/capture";
 import { voiceDeviceInfo } from "./voice/device";
 import {
   BACKEND_LABEL,
   clock,
-  deleteClipsQuestion,
-  deleteModelQuestion,
   diskSize,
   ENGINE_LABEL,
   etaSentence,
-  forgetDeviceQuestion,
   languagesWord,
   micErrorSentence,
   modelName,
@@ -52,7 +52,6 @@ import { UNREACHABLE } from "./settings-kit/http";
 /** The words the screen's banners say (Kit's read-failed banner: today's title; no unchanged sentence, as today). */
 export const VOICE_WORDS = { readFailed: "Couldn't read the voice status.", readUnchanged: "", saveFailed: "Couldn't save that.", saveUnchanged: "Nothing changed." } as const;
 
-type Confirm = { kind: "uninstall" } | { kind: "delete-model"; id: string } | { kind: "delete-clips" } | { kind: "forget-device"; id: string; label: string };
 type MicKind = "heard" | "nothing" | "no-recording" | "blocked" | "timeout" | "other";
 type ViewCtx = { forms?: readonly FormBinding<any>[]; reading?: () => boolean };
 
@@ -107,6 +106,102 @@ function estimate(st: VoiceStatus, clips: number): { settings: number; sec: numb
 /** The model row's parity part: the id with dots and other marks as dashes (`ggml-distil-large-v3-5`). */
 const modelPart = (id: string) => id.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
 
+/** The four declared confirms (Kit 65 + 101): today's words are the declaration's `{…}` template filled from live data. */
+type ConfirmActionId = "voice.uninstall" | "voice.delete-model" | "voice.delete-clips" | "voice.forget-device";
+type ConfirmTarget =
+  | { kind: "voice.uninstall" }
+  | { kind: "voice.delete-model"; id: string }
+  | { kind: "voice.delete-clips" }
+  | { kind: "voice.forget-device"; id: string; label: string };
+
+/** The declaration's confirm template, by action id. */
+function confirmTemplateOf(id: ConfirmActionId): string {
+  switch (id) {
+    case "voice.uninstall":
+      return VOICE["voice.uninstall"].confirm ?? "";
+    case "voice.delete-model":
+      return VOICE["voice.delete-model"].confirm ?? "";
+    case "voice.delete-clips":
+      return VOICE["voice.delete-clips"].confirm ?? "";
+    case "voice.forget-device":
+      return VOICE["voice.forget-device"].confirm ?? "";
+  }
+}
+
+/** Today's plain-data values for one confirm's placeholders, from the live status (safe defaults while it is unread). */
+function confirmValuesOf(id: ConfirmActionId, target: ConfirmTarget, s: VoiceStatus | null): Record<string, string> {
+  switch (id) {
+    case "voice.uninstall":
+      return {
+        "The voice folder and its size": s && s.diskBytes !== undefined ? `The voice folder (${diskSize(s.diskBytes)})` : "The voice folder",
+        "the models on disk": s ? modelsOnDisk(s) : "0 models",
+      };
+    case "voice.delete-model": {
+      const modelId = (target as { id?: string }).id;
+      const m = s?.models?.find((x) => x.id === modelId);
+      return { model: m ? modelName(m) : "the model", size: m ? diskSize(m.bytes) : "0 MB" };
+    }
+    case "voice.delete-clips": {
+      const n = s?.calibration?.clips.length ?? 0;
+      return { count: String(n), sentences: n === 1 ? "sentence" : "sentences" };
+    }
+    case "voice.forget-device": {
+      const t = target as { id?: string; label?: string };
+      const d = s?.devices?.find((x) => x.id === t.id);
+      return { device: d ? `${d.label}${d.app ? " (app)" : ""}` : (t.label ?? "this device") };
+    }
+  }
+}
+
+/** Fill the declaration's confirm template with these values (Kit 101's rule: exact placeholder text inside braces). */
+function fillConfirm(id: ConfirmActionId, values: Readonly<Record<string, string>>): string {
+  return confirmTemplateOf(id).replace(/\{([^{}]+)\}/g, (whole, key: string) => (typeof values[key] === "string" ? values[key]! : whole));
+}
+
+/**
+ * A createAction binding whose confirm question is the declaration's template filled from live data at ask time: the
+ * binding is made once (its running, error and confirm state stay put across polls) while its question follows the
+ * status, so sizes, model counts and clip counts are today's when the confirm opens (Kit 101 fills values at creation).
+ */
+function withLiveConfirm(inner: ActionBinding, live: () => string): ActionBinding {
+  return {
+    ...inner,
+    press: (ask) => inner.press((_question, options, gate) => ask(live(), options, gate)),
+    asking: () => {
+      const a = inner.asking();
+      if (!a) return null;
+      return {
+        ...a,
+        get question() {
+          return live();
+        },
+      };
+    },
+  };
+}
+
+/** A binding made once and kept (a factory's cached placement or row binding). */
+function cachedOnce<T>(make: () => T): () => T {
+  let made = false;
+  let value: T;
+  return () => {
+    if (!made) {
+      made = true;
+      value = make();
+    }
+    return value;
+  };
+}
+
+/** Why a model row's Download/Retry is off now (today's words): a running download, or not enough disk space. */
+function downloadBlockedNow(s: VoiceStatus | null, m: VoiceModelState): string | null {
+  const job = s?.modelJob && !s.modelJob.outcome ? s.modelJob : undefined;
+  if (job) return "Another download is running.";
+  const free = s?.diskFree;
+  if (free !== undefined && free < needBytes(m)) return `Needs ${diskSize(needBytes(m))}; this disk has ${diskSize(free)} free.`;
+  return null;
+}
+
 interface JsonAnswer {
   ok: true;
   body: unknown;
@@ -143,6 +238,14 @@ const isStatus = (b: unknown): b is VoiceStatus => !!b && typeof b === "object" 
 export interface VoiceState {
   words: typeof VOICE_WORDS;
   actions: Record<string, ActionBinding>;
+  /** Every binding the factory made (principals and per-row placements), for a visit's end and tests. */
+  allActions(): ActionBinding[];
+  /** Every binding by a stable key, as PageView's actions map: a visit's end clears their errors and open confirms. */
+  pageActions(): Record<string, ActionBinding>;
+  /** The row's Delete Model binding (cached per model id): what its ButtonRow draws and its confirm lives on. */
+  deleteModelAction(id: string): ActionBinding;
+  /** The row's Forget binding (cached per device id and label): what its ButtonRow draws and its confirm lives on. */
+  forgetAction(id: string, label: string): ActionBinding;
   renderSetup(): JSX.Element;
   renderEngine(): JSX.Element;
   renderModels(field: EditorProps<"voice.model">["fields"]["voice.model"]): JSX.Element;
@@ -157,11 +260,6 @@ export interface VoiceState {
   cancelSetup(): Promise<SaveOutcome>;
   repair(): Promise<SaveOutcome>;
   uninstall(): Promise<SaveOutcome>;
-  openConfirm(c: Confirm): void;
-  closeConfirm(): void;
-  confirming(): Confirm | null;
-  confirmQuestion(): { title: string; body: string } | null;
-  confirmPress(): Promise<SaveOutcome | undefined>;
   toggleLog(): void;
   logOpen(): boolean;
   copySetupCommand(cmd: string): Promise<void>;
@@ -246,14 +344,25 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     await navigator.clipboard.writeText(text);
   };
 
+  // ---- the bindings this factory makes (principal and per-placement), kept for errors, confirms and a visit's end ----
+  const allBindings: ActionBinding[] = [];
+  /** The createAction binding behind a live-confirm wrapper (the kit's error/confirm clearers are keyed by the inner one). */
+  const innerOf = new WeakMap<ActionBinding, ActionBinding>();
+  const pageBindings = new Map<string, ActionBinding>();
+  const register = (key: string, b: ActionBinding): ActionBinding => {
+    if (!allBindings.includes(b)) allBindings.push(b);
+    if (![...pageBindings.values()].includes(b)) pageBindings.set(key, b);
+    return b;
+  };
+
   // ---- temporary per-item state ----
-  const [confirm, setConfirm] = createSignal<Confirm | null>(null);
   const [logOpen, setLogOpen] = createSignal(false);
   const [copied, setCopied] = createSignal<string | null>(null);
   const [copyFailed, setCopyFailed] = createSignal<string | null>(null);
   const [localError, setLocalError] = createSignal<string | null>(null);
   const [setupMode, setSetupMode] = createSignal<"gpu" | "resume" | "cpu">("gpu");
   const [targetModel, setTargetModel] = createSignal<string | null>(null);
+  const [targetLabel, setTargetLabel] = createSignal("");
   const [modelOp, setModelOp] = createSignal<"download" | "check" | "cancel">("download");
   const [clipUpload, setClipUpload] = createSignal<{ n: number; wav: Uint8Array } | null>(null);
   const [findOp, setFindOp] = createSignal<"run" | "stop">("run");
@@ -288,16 +397,20 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     calRec?.cancel();
     calRec = null;
   };
+  const clearable = (b: ActionBinding): ActionBinding => innerOf.get(b) ?? b;
   const resetItemState = (): void => {
     dropMic();
     dropCal();
-    setConfirm(null);
+    clearActionConfirms(allBindings.map(clearable));
     setLogOpen(false);
     setCopied(null);
     setCopyFailed(null);
     setLocalError(null);
     setSetupMode("gpu");
     setTargetModel(null);
+    setTargetLabel("");
+    setModelOp("download");
+    setFindOp("run");
     setClipUpload(null);
     setPendingClip(null);
     setLastTranscript(null);
@@ -329,35 +442,99 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     seenKey = s ? `${s.state}|${s.activeModel}|${s.device?.id ?? ""}` : "";
   };
 
-  // ---- the declared actions, through createAction (rule R2/R5) ----
+  // ---- the declared actions, through createAction (rules R2/R5) ----
   type ActionId = "voice.setup" | "voice.cancel-setup" | "voice.repair" | "voice.uninstall" | "voice.test-mic" | "voice.download-model" | "voice.delete-model" | "voice.calibrate" | "voice.find-best" | "voice.delete-clips" | "voice.forget-device";
-  const mk = (id: ActionId, run: ActionRun, opts: ActionOptions = {}): ActionBinding => o.actions?.[id] ?? createAction(VOICE[id], run, transport, cells, opts);
   const notRead = (): string | null => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : null);
-  const busyNow = (): boolean => Object.values(actions).some((a) => a.running());
+  const busyNow = (): boolean => allBindings.some((a) => a.running());
+  const off = (why?: string | null): boolean => busyNow() || !form.loaded() || !!why;
+  const offWhy = (why?: string | null): string | null => notRead() ?? (busyNow() ? "Another action is running." : null) ?? (why ?? null);
+  const mk = (id: ActionId, run: ActionRun, opts: ActionOptions = {}): ActionBinding => {
+    if (o.actions?.[id]) return register(id, o.actions[id]!);
+    return register(id, createAction(VOICE[id], run, transport, cells, opts));
+  };
+  const mkPlacement = (key: string, id: ActionId, run: ActionRun, opts: ActionOptions = {}): ActionBinding =>
+    register(key, createAction(VOICE[id], run, transport, cells, opts));
+  /** A templated confirm (Kit 65 + 101): filled from live data when it opens, its own labels and Cancel in the kit's group. */
+  const mkConfirm = (key: string, id: ConfirmActionId, target: () => ConfirmTarget, run: ActionRun, opts: ActionOptions = {}): ActionBinding => {
+    if (key === id && o.actions?.[id]) return register(id, o.actions[id]!);
+    const values = () => confirmValuesOf(id, target(), liveStatus());
+    const inner = createAction(VOICE[id], run, transport, cells, { ...opts, values: values() });
+    const b = register(key, withLiveConfirm(inner, () => fillConfirm(id, values())));
+    innerOf.set(b, inner);
+    return b;
+  };
 
-  const setupRun: ActionRun = async (tr) => {
-    const mode = setupMode() === "cpu" ? "cpu" : setupMode() === "resume" ? (status()?.install?.mode ?? "gpu") : "gpu";
+  // One route each, shared by a principal binding and the placements a view draws.
+  const postSetup = async (tr: Transport, mode: "gpu" | "cpu"): Promise<SaveOutcome> => {
     const a = await send(tr, "/api/voice/install", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ backend: mode }) });
     if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
     if (isStatus(a.body)) adopt(a.body);
     return done;
   };
+  const postDownload = async (tr: Transport, id: string): Promise<SaveOutcome> => {
+    const a = await send(tr, `/api/voice/models/${encodeURIComponent(id)}/download`, { method: "POST", headers: JSON_HEADERS });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    return done;
+  };
+  const postCancelDownload = async (tr: Transport): Promise<SaveOutcome> => {
+    const a = await send(tr, "/api/voice/models/cancel", { method: "POST", headers: JSON_HEADERS });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    return done;
+  };
+  const deleteModelDo = async (tr: Transport, id: string): Promise<SaveOutcome> => {
+    const a = await send(tr, `/api/voice/models/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    await refresh();
+    return done;
+  };
+  const forgetDo = async (tr: Transport, id: string): Promise<SaveOutcome> => {
+    const a = await send(tr, `/api/voice/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    return done;
+  };
+  const findBestDo = async (tr: Transport, op: "run" | "stop"): Promise<SaveOutcome> => {
+    const info = device();
+    if (op === "stop") {
+      const a = await send(tr, `/api/voice/calibration/stop?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS });
+      if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+      if (isStatus(a.body)) adopt(a.body);
+      return done;
+    }
+    const a = await send(tr, `/api/voice/calibration/run?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info }) });
+    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
+    if (isStatus(a.body)) adopt(a.body);
+    return done;
+  };
+
+  // Principal bindings (the declared actions' own ids; tests and named states press them).
+  const setupRun: ActionRun = async (tr) => {
+    const mode = setupMode() === "cpu" ? "cpu" : setupMode() === "resume" ? (status()?.install?.mode === "cpu" ? "cpu" : "gpu") : "gpu";
+    const out = await postSetup(tr, mode);
+    if (out.status === "saved") announce("Setting up voice.");
+    return out;
+  };
   const cancelSetupRun: ActionRun = async (tr) => {
     const a = await send(tr, "/api/voice/install/cancel", { method: "POST", headers: JSON_HEADERS });
     if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
     if (isStatus(a.body)) adopt(a.body);
+    announce("Setup cancelled.");
     return done;
   };
   const repairRun: ActionRun = async (tr) => {
     const a = await send(tr, "/api/voice/repair", { method: "POST", headers: JSON_HEADERS });
     if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
     if (isStatus(a.body)) adopt(a.body);
+    announce("Repairing voice.");
     return done;
   };
   const uninstallRun: ActionRun = async (tr) => {
     const a = await send(tr, "/api/voice", { method: "DELETE" });
     if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
     await refresh();
+    announce("Voice uninstalled.");
     return done;
   };
   const testMicRun: ActionRun = async (tr) => {
@@ -372,25 +549,23 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const downloadRun: ActionRun = async (tr) => {
     const op = modelOp();
     if (op === "cancel") {
-      const a = await send(tr, "/api/voice/models/cancel", { method: "POST", headers: JSON_HEADERS });
-      if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-      if (isStatus(a.body)) adopt(a.body);
-      return done;
+      const out = await postCancelDownload(tr);
+      if (out.status === "saved") announce("Download cancelled.");
+      return out;
     }
     const id = targetModel();
     if (!id) return { status: "refused", message: "No model was chosen.", partial: false };
-    const a = await send(tr, `/api/voice/models/${encodeURIComponent(id)}/download`, { method: "POST", headers: JSON_HEADERS });
-    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-    if (isStatus(a.body)) adopt(a.body);
-    return done;
+    const out = await postDownload(tr, id);
+    if (out.status === "saved" && op !== "check") announce(`Downloading ${nameOf(status(), id)}.`);
+    return out;
   };
   const deleteModelRun: ActionRun = async (tr) => {
     const id = targetModel();
     if (!id) return { status: "refused", message: "No model was chosen.", partial: false };
-    const a = await send(tr, `/api/voice/models/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-    await refresh();
-    return done;
+    const name = status() ? nameOf(status(), id) : id;
+    const out = await deleteModelDo(tr, id);
+    if (out.status === "saved") announce(`Deleted ${name}.`);
+    return out;
   };
   const calibrateRun: ActionRun = async (tr) => {
     const c = clipUpload();
@@ -401,48 +576,182 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     return done;
   };
   const findBestRun: ActionRun = async (tr) => {
-    const info = device();
     if (findOp() === "stop") {
-      const a = await send(tr, `/api/voice/calibration/stop?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS });
-      if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-      if (isStatus(a.body)) adopt(a.body);
-      return done;
+      const out = await findBestDo(tr, "stop");
+      if (out.status === "saved") announce("Calibration stopped.");
+      return out;
     }
-    const a = await send(tr, `/api/voice/calibration/run?device=${encodeURIComponent(info.id)}`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ device: info }) });
-    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-    if (isStatus(a.body)) adopt(a.body);
-    return done;
+    setCalOpen(null);
+    setCalHidden(null);
+    const out = await findBestDo(tr, "run");
+    if (out.status === "saved") announce("Finding the best settings.");
+    return out;
   };
   const deleteClipsRun: ActionRun = async (tr) => {
     const a = await send(tr, `/api/voice/calibration/clips?device=${encodeURIComponent(device().id)}`, { method: "DELETE" });
     if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
     if (isStatus(a.body)) adopt(a.body);
+    announce("Clips deleted.");
     return done;
   };
   const forgetRun: ActionRun = async (tr) => {
     const id = targetModel();
     if (!id) return { status: "refused", message: "No device was chosen.", partial: false };
-    const a = await send(tr, `/api/voice/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!a.ok) return { status: a.outcome, message: a.message, partial: false };
-    if (isStatus(a.body)) adopt(a.body);
-    return done;
+    const label = targetLabel() || id;
+    const out = await forgetDo(tr, id);
+    if (out.status === "saved") announce(`Forgot ${label}.`);
+    return out;
   };
 
   const actions: Record<string, ActionBinding> = {
-    "voice.setup": mk("voice.setup", setupRun, { disabled: notRead }),
-    "voice.cancel-setup": mk("voice.cancel-setup", cancelSetupRun, { disabled: notRead }),
-    "voice.repair": mk("voice.repair", repairRun, { disabled: notRead }),
-    "voice.uninstall": mk("voice.uninstall", uninstallRun, { disabled: notRead }),
+    "voice.setup": mk("voice.setup", setupRun, { disabled: () => offWhy() }),
+    "voice.cancel-setup": mk("voice.cancel-setup", cancelSetupRun, { disabled: () => offWhy() }),
+    "voice.repair": mk("voice.repair", repairRun, { disabled: () => offWhy() }),
+    "voice.uninstall": mkConfirm("voice.uninstall", "voice.uninstall", () => ({ kind: "voice.uninstall" }), uninstallRun, { disabled: () => offWhy() }),
     "voice.test-mic": mk("voice.test-mic", testMicRun, { disabled: notRead }),
     "voice.download-model": mk("voice.download-model", downloadRun, { disabled: notRead }),
-    "voice.delete-model": mk("voice.delete-model", deleteModelRun, { disabled: notRead }),
+    "voice.delete-model": mkConfirm("voice.delete-model", "voice.delete-model", () => ({ kind: "voice.delete-model", id: targetModel() ?? "" }), deleteModelRun, { disabled: () => offWhy() }),
     "voice.calibrate": mk("voice.calibrate", calibrateRun, { disabled: notRead }),
     "voice.find-best": mk("voice.find-best", findBestRun, { disabled: notRead }),
-    "voice.delete-clips": mk("voice.delete-clips", deleteClipsRun, { disabled: notRead }),
-    "voice.forget-device": mk("voice.forget-device", forgetRun, { disabled: notRead }),
+    "voice.delete-clips": mkConfirm("voice.delete-clips", "voice.delete-clips", () => ({ kind: "voice.delete-clips" }), deleteClipsRun, { disabled: () => offWhy() }),
+    "voice.forget-device": mkConfirm("voice.forget-device", "voice.forget-device", () => ({ kind: "voice.forget-device", id: targetModel() ?? "", label: targetLabel() }), forgetRun, { disabled: () => offWhy() }),
+  };
+
+  // Placements and row bindings the views draw (their own runs, no shared target signal).
+  const setupBindings = new Map<string, ActionBinding>();
+  const setupBinding = (kind: "gpu" | "resume" | "cpu"): ActionBinding => {
+    let b = setupBindings.get(kind);
+    if (!b) {
+      b = mkPlacement(`voice.setup:${kind}`, "voice.setup", async (tr) => {
+        const mode = kind === "cpu" ? "cpu" : kind === "resume" ? (liveStatus()?.install?.mode === "cpu" ? "cpu" : "gpu") : "gpu";
+        const out = await postSetup(tr, mode);
+        if (out.status === "saved") announce("Setting up voice.");
+        return out;
+      }, { disabled: () => offWhy() });
+      setupBindings.set(kind, b);
+    }
+    return b;
+  };
+  const downloadBindings = new Map<string, ActionBinding>();
+  const downloadBindingFor = (id: string): ActionBinding => {
+    let b = downloadBindings.get(id);
+    if (!b) {
+      b = mkPlacement(`voice.download-model:${id}:download`, "voice.download-model", async (tr) => {
+        const out = await postDownload(tr, id);
+        if (out.status === "saved") announce(`Downloading ${nameOf(status(), id)}.`);
+        return out;
+      }, { disabled: () => offWhy(downloadBlocking(id)) });
+      downloadBindings.set(id, b);
+    }
+    return b;
+  };
+  const checkAgainBindings = new Map<string, ActionBinding>();
+  const checkAgainBindingFor = (id: string): ActionBinding => {
+    let b = checkAgainBindings.get(id);
+    if (!b) {
+      b = mkPlacement(`voice.download-model:${id}:check-again`, "voice.download-model", (tr) => postDownload(tr, id), { disabled: () => offWhy() });
+      checkAgainBindings.set(id, b);
+    }
+    return b;
+  };
+  const cancelDownloadBinding = cachedOnce(() =>
+    mkPlacement("voice.download-model:cancel", "voice.download-model", async (tr) => {
+      const out = await postCancelDownload(tr);
+      if (out.status === "saved") announce("Download cancelled.");
+      return out;
+    }, { disabled: () => offWhy() }),
+  );
+  const deleteModelBindings = new Map<string, ActionBinding>();
+  const deleteModelAction = (id: string): ActionBinding => {
+    let b = deleteModelBindings.get(id);
+    if (!b) {
+      b = mkConfirm(`voice.delete-model:${id}`, "voice.delete-model", () => ({ kind: "voice.delete-model", id }), async (tr) => {
+        const name = status() ? nameOf(status(), id) : id;
+        const out = await deleteModelDo(tr, id);
+        if (out.status === "saved") announce(`Deleted ${name}.`);
+        return out;
+      }, { disabled: () => offWhy(jobRunningNow() !== undefined ? "Another download is running." : null) });
+      deleteModelBindings.set(id, b);
+    }
+    return b;
+  };
+  const forgetBindings = new Map<string, ActionBinding>();
+  const forgetAction = (id: string, label: string): ActionBinding => {
+    const key = `${id}|${label}`;
+    let b = forgetBindings.get(key);
+    if (!b) {
+      b = mkConfirm(`voice.forget-device:${key}`, "voice.forget-device", () => ({ kind: "voice.forget-device", id, label }), async (tr) => {
+        const out = await forgetDo(tr, id);
+        if (out.status === "saved") announce(`Forgot ${label}.`);
+        return out;
+      }, { disabled: () => offWhy() });
+      forgetBindings.set(key, b);
+    }
+    return b;
+  };
+  const visibleTestMicBinding = cachedOnce(() =>
+    mkPlacement("voice.test-mic:control", "voice.test-mic", async () => {
+      if (micPhase() === "idle") {
+        micPressStart();
+        return done;
+      }
+      if (micPhase() === "recording") {
+        await finishMic();
+        return done;
+      }
+      return { status: "skipped", why: "busy" };
+    }, { disabled: () => notRead() ?? (micPhase() === "working" ? "Transcribing…" : null) }),
+  );
+  const recordBinding = cachedOnce(() =>
+    mkPlacement("voice.calibrate:record", "voice.calibrate", async () => {
+      if (calPhase() === "idle") {
+        calPressStart();
+        return done;
+      }
+      if (calPhase() === "recording") {
+        await finishCal();
+        return done;
+      }
+      return { status: "skipped", why: "busy" };
+    }, { disabled: () => notRead() ?? (calPhase() === "uploading" ? "Saving the clip…" : null) }),
+  );
+  const findBestStopBinding = cachedOnce(() =>
+    mkPlacement("voice.find-best:stop", "voice.find-best", async (tr) => {
+      const out = await findBestDo(tr, "stop");
+      if (out.status === "saved") announce("Calibration stopped.");
+      return out;
+    }, { disabled: () => offWhy() }),
+  );
+  /** The Find Best Settings / Score This Model control: the run binding, off while busy or without enough clips. */
+  const findBestRunBinding = cachedOnce(() =>
+    mkPlacement("voice.find-best:run", "voice.find-best", async (tr) => {
+      setCalOpen(null);
+      setCalHidden(null);
+      const out = await findBestDo(tr, "run");
+      if (out.status === "saved") announce("Finding the best settings.");
+      return out;
+    }, { disabled: () => offWhy(findBestBlocked()) }),
+  );
+  const jobRunningNow = (): VoiceStatus["modelJob"] | undefined => {
+    const j = liveStatus()?.modelJob;
+    return j && !j.outcome ? j : undefined;
+  };
+  const downloadBlocking = (id: string): string | null => {
+    const s = liveStatus();
+    const m = s?.models?.find((x) => x.id === id);
+    return m ? downloadBlockedNow(s, m) : null;
+  };
+  const findBestBlocked = (): string | null => {
+    const s = liveStatus();
+    const myId = s?.device?.id ?? device().id;
+    if (s?.sweep && s.sweep.device !== myId) return `Calibration is running for ${s.sweep.deviceLabel}.`;
+    if (jobRunningNow()) return "Another download is running.";
+    const clips = s?.calibration?.clips.length ?? 0;
+    if (clips < (s?.calibration?.minClips ?? 4)) return "At least 4 clips are needed.";
+    return null;
   };
   const actionError = (): string | null => {
-    for (const a of Object.values(actions)) {
+    for (const a of allBindings) {
       const e = a.error();
       if (e) return e.message;
     }
@@ -452,74 +761,15 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const line = !form.loaded() && form.loadError() === null ? readLineId("voice") : undefined;
     return [line, ...more].filter(Boolean).join(" ") || undefined;
   };
-  const off = (why?: string | null): boolean => busyNow() || !form.loaded() || !!why;
 
   // ---- handlers ----
   const setup = async (kind: "gpu" | "resume" | "cpu"): Promise<SaveOutcome> => {
     setSetupMode(kind);
-    const out = await actions["voice.setup"]!.press(askAlready);
-    if (out.status === "saved") announce("Setting up voice.");
-    return out;
+    return actions["voice.setup"]!.press(askAlready);
   };
-  const cancelSetup = async (): Promise<SaveOutcome> => {
-    const out = await actions["voice.cancel-setup"]!.press(askAlready);
-    if (out.status === "saved") announce("Setup cancelled.");
-    return out;
-  };
-  const repair = async (): Promise<SaveOutcome> => {
-    const out = await actions["voice.repair"]!.press(askAlready);
-    if (out.status === "saved") announce("Repairing voice.");
-    return out;
-  };
-  const uninstall = async (): Promise<SaveOutcome> => {
-    const out = await actions["voice.uninstall"]!.press(askAlready);
-    if (out.status === "saved") {
-      setConfirm(null);
-      announce("Voice uninstalled.");
-    }
-    return out;
-  };
-  const openConfirm = (c: Confirm): void => {
-    setConfirm(c);
-  };
-  const closeConfirm = (): void => {
-    setConfirm(null);
-  };
-  const confirmQuestion = (): { title: string; body: string } | null => {
-    const c = confirm();
-    const s = status();
-    if (!c || !s) return null;
-    if (c.kind === "uninstall") {
-      return {
-        title: "Uninstall voice?",
-        body: `The voice folder${s.diskBytes !== undefined ? ` (${diskSize(s.diskBytes)})` : ""} goes away: whisper.cpp, ${modelsOnDisk(s)}, the calibration clips, and the logs. System packages stay installed.`,
-      };
-    }
-    if (c.kind === "delete-model") {
-      const m = s.models.find((x) => x.id === c.id);
-      return m ? deleteModelQuestion(m) : null;
-    }
-    if (c.kind === "delete-clips") return deleteClipsQuestion(s.calibration?.clips.length ?? 0);
-    return forgetDeviceQuestion(c.label);
-  };
-  const confirmPress = async (): Promise<SaveOutcome | undefined> => {
-    const c = confirm();
-    if (!c) return undefined;
-    if (c.kind === "uninstall") return uninstall();
-    if (c.kind === "delete-model") {
-      const out = await deleteModel(c.id);
-      if (out.status === "saved") setConfirm(null);
-      return out;
-    }
-    if (c.kind === "delete-clips") {
-      const out = await deleteClips();
-      if (out.status === "saved") setConfirm(null);
-      return out;
-    }
-    const out = await forgetDevice(c.id, c.label);
-    if (out.status === "saved") setConfirm(null);
-    return out;
-  };
+  const cancelSetup = (): Promise<SaveOutcome> => actions["voice.cancel-setup"]!.press(askAlready);
+  const repair = (): Promise<SaveOutcome> => actions["voice.repair"]!.press(askAlready);
+  const uninstall = (): Promise<SaveOutcome> => actions["voice.uninstall"]!.press(askAlready);
   const copyText = async (text: string, key: string, onFail: "setup" | null): Promise<void> => {
     try {
       await clipCopy(text);
@@ -575,9 +825,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       setMicPhase("idle");
     }
   };
-  const micPress = (): void => {
-    if (micPhase() === "recording") return void finishMic();
-    if (micPhase() !== "idle") return;
+  /** Starts capture for Test Microphone (the idle half of a press; the visible binding runs it). */
+  const micPressStart = (): void => {
     const why = captureWhy();
     if (why) return micSay("no-recording", why);
     setMicResult(null);
@@ -601,11 +850,14 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       },
     );
   };
+  /** The Test Microphone control's press (the visible ButtonRow binding runs it). */
+  const micPress = (): void => {
+    void visibleTestMicBinding().press(askAlready);
+  };
 
   // ---- models ----
   const useModel = async (id: string): Promise<SaveOutcome> => {
     const field = form.field("voice.model") as unknown as { pick(v: string): void };
-    setTargetModel(id);
     field.pick(id);
     const out = await form.save();
     return out;
@@ -614,31 +866,21 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     setModelOp(op);
     setTargetModel(id);
   };
-  const downloadModel = async (id: string): Promise<SaveOutcome> => {
+  const downloadModel = (id: string): Promise<SaveOutcome> => {
     setOpModel("download", id);
-    const out = await actions["voice.download-model"]!.press(askAlready);
-    if (out.status === "saved") announce(`Downloading ${nameOf(status()!, id)}.`);
-    return out;
+    return actions["voice.download-model"]!.press(askAlready);
   };
-  const checkModelPackages = async (id: string): Promise<SaveOutcome> => {
+  const checkModelPackages = (id: string): Promise<SaveOutcome> => {
     setOpModel("check", id);
     return actions["voice.download-model"]!.press(askAlready);
   };
-  const cancelDownload = async (): Promise<SaveOutcome> => {
+  const cancelDownload = (): Promise<SaveOutcome> => {
     setOpModel("cancel", null);
-    const out = await actions["voice.download-model"]!.press(askAlready);
-    if (out.status === "saved") announce("Download cancelled.");
-    return out;
+    return actions["voice.download-model"]!.press(askAlready);
   };
-  const deleteModel = async (id: string): Promise<SaveOutcome> => {
+  const deleteModel = (id: string): Promise<SaveOutcome> => {
     setTargetModel(id);
-    const name = status() ? nameOf(status()!, id) : id;
-    const out = await actions["voice.delete-model"]!.press(askAlready);
-    if (out.status === "saved") {
-      setConfirm(null);
-      announce(`Deleted ${name}.`);
-    }
-    return out;
+    return actions["voice.delete-model"]!.press(askAlready);
   };
 
   const transcribe = async (wav: Uint8Array): Promise<SaveOutcome> => {
@@ -710,9 +952,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     }
     setCalPhase("idle");
   };
-  const calPress = (): void => {
-    if (calPhase() === "recording") return void finishCal();
-    if (calPhase() !== "idle") return;
+  /** Starts capture for a sentence (the idle half of a press; the visible record binding runs it). */
+  const calPressStart = (): void => {
     const sentence = status()?.calibration?.sentences[calIndex()];
     const why = captureWhy();
     if (why) {
@@ -748,6 +989,10 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       },
     );
   };
+  /** The Record Sentence / Record Again control's press (the visible ButtonRow binding runs it). */
+  const calPress = (): void => {
+    void recordBinding().press(askAlready);
+  };
   const calKeyDown = (e: { key: string; stopPropagation?(): void; preventDefault?(): void }): void => {
     if (e.key === "Escape" && calPhase() === "recording") {
       e.stopPropagation?.();
@@ -760,19 +1005,13 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     setCalLine(line);
     setCalSec(sec);
   };
-  const startFindBest = async (): Promise<SaveOutcome> => {
+  const startFindBest = (): Promise<SaveOutcome> => {
     setFindOp("run");
-    setCalOpen(null);
-    setCalHidden(null);
-    const out = await actions["voice.find-best"]!.press(askAlready);
-    if (out.status === "saved") announce("Finding the best settings.");
-    return out;
+    return actions["voice.find-best"]!.press(askAlready);
   };
-  const stopFindBest = async (): Promise<SaveOutcome> => {
+  const stopFindBest = (): Promise<SaveOutcome> => {
     setFindOp("stop");
-    const out = await actions["voice.find-best"]!.press(askAlready);
-    if (out.status === "saved") announce("Calibration stopped.");
-    return out;
+    return actions["voice.find-best"]!.press(askAlready);
   };
   const applyRow = async (key: string): Promise<void> => {
     const info = device();
@@ -794,22 +1033,11 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     setReverted(true);
     announce("Back to the previous settings.");
   };
-  const deleteClips = async (): Promise<SaveOutcome> => {
-    const out = await actions["voice.delete-clips"]!.press(askAlready);
-    if (out.status === "saved") {
-      setConfirm(null);
-      announce("Clips deleted.");
-    }
-    return out;
-  };
-  const forgetDevice = async (id: string, label: string): Promise<SaveOutcome> => {
+  const deleteClips = (): Promise<SaveOutcome> => actions["voice.delete-clips"]!.press(askAlready);
+  const forgetDevice = (id: string, label: string): Promise<SaveOutcome> => {
     setTargetModel(id);
-    const out = await actions["voice.forget-device"]!.press(askAlready);
-    if (out.status === "saved") {
-      setConfirm(null);
-      announce(`Forgot ${label}.`);
-    }
-    return out;
+    setTargetLabel(label);
+    return actions["voice.forget-device"]!.press(askAlready);
   };
 
   // ---- views ----
@@ -834,7 +1062,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const LogBlock = (): JSX.Element => (
     <div class="voice-log">
-      <button type="button" class="button button-sm button-ghost" data-item="voice.setup#log" aria-expanded={logOpen() ? "true" : "false"} aria-describedby={described()} disabled={!form.loaded()} onClick={() => setLogOpen(!logOpen())}>
+      <button type="button" class="button button-sm button-ghost" data-local="Show Log" data-item="voice.setup#log" aria-expanded={logOpen() ? "true" : "false"} aria-describedby={described()} disabled={!form.loaded()} onClick={() => setLogOpen(!logOpen())}>
         <Icon name={logOpen() ? "chevron-down" : "chevron-right"} small />
         {logOpen() ? "Hide Log" : "Show Log"}
       </button>
@@ -897,10 +1125,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               </p>
             </Show>
             <div class="voice-actions">
-              <button type="button" class="button button-primary" data-item="voice.setup" aria-describedby={described()} disabled={off()} onClick={() => void setup("gpu")}>
-                <Icon name="mic" small />
-                Set Up Voice
-              </button>
+              <ButtonRow action={setupBinding("gpu")} />
             </div>
           </div>
         </Show>
@@ -911,9 +1136,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </p>
           <StepList steps={s.install?.steps ?? []} />
           <div class="voice-actions">
-            <button type="button" class="button button-ghost" data-item="voice.cancel-setup" aria-describedby={described()} disabled={off()} onClick={() => void cancelSetup()}>
-              Cancel Setup
-            </button>
+            <ButtonRow action={actions["voice.cancel-setup"]!} look="quiet" />
           </div>
           <LogBlock />
           </div>
@@ -933,22 +1156,21 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                 )}
               </Show>
               <div class="voice-actions">
-                <button type="button" class="button button-primary" data-item="voice.setup#check-again" aria-describedby={described()} disabled={off()} onClick={() => void setup("resume")}>
-                  <Icon name="refresh" small />
-                  Check Again
-                </button>
+                <div data-item="voice.setup#check-again">
+                  <ButtonRow action={setupBinding("resume")} label="Check Again" />
+                </div>
                 <Show when={m().command}>
                   {(cmd) => (
-                    <button type="button" class="button" data-item="voice.setup#copy-command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copySetupCommand(cmd())}>
+                    <button type="button" class="button" data-local="Copy Command" data-item="voice.setup#copy-command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copySetupCommand(cmd())}>
                       <Icon name={copied() === "setup" ? "check" : "copy"} small />
                       {copied() === "setup" ? "Copied." : "Copy Command"}
                     </button>
                   )}
                 </Show>
                 <Show when={offerCpu()}>
-                  <button type="button" class="button button-ghost" data-item="voice.setup#cpu" aria-describedby={described()} disabled={off()} onClick={() => void setup("cpu")}>
-                    Use CPU Instead
-                  </button>
+                  <div data-item="voice.setup#cpu">
+                    <ButtonRow action={setupBinding("cpu")} label="Use CPU Instead" look="quiet" />
+                  </div>
                 </Show>
               </div>
               <Show when={copyFailed() === "setup"}>
@@ -968,13 +1190,13 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
             />
           </div>
           <div class="voice-actions">
-            <button type="button" class="button button-primary" data-item="voice.setup#retry" aria-describedby={described()} disabled={off()} onClick={() => void setup("resume")}>
-              Retry
-            </button>
+            <div data-item="voice.setup#retry">
+              <ButtonRow action={setupBinding("resume")} label="Retry" />
+            </div>
             <Show when={offerCpu()}>
-              <button type="button" class="button button-ghost" data-item="voice.setup#cpu" aria-describedby={described()} disabled={off()} onClick={() => void setup("cpu")}>
-                Use CPU Instead
-              </button>
+              <div data-item="voice.setup#cpu">
+                <ButtonRow action={setupBinding("cpu")} label="Use CPU Instead" look="quiet" />
+              </div>
             </Show>
           </div>
           <Show when={(s.install?.steps ?? []).length > 0}>
@@ -1007,18 +1229,10 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
             </div>
           </Show>
           <div class="voice-test">
-            <button
-              type="button"
-              class="button"
-              data-item="voice.test-mic"
-              aria-describedby={described()}
-              disabled={!form.loaded() || micPhase() === "working"}
-              aria-busy={actions["voice.test-mic"]!.running() ? "true" : undefined}
-              onClick={() => micPress()}
-            >
-              <Icon name={micPhase() === "recording" ? "stop" : "mic"} small />
-              {micPhase() === "recording" ? `Stop (${micLeft()} s)` : micPhase() === "working" ? "Transcribing…" : "Test Microphone"}
-            </button>
+            <ButtonRow
+              action={visibleTestMicBinding()}
+              label={micPhase() === "recording" ? `Stop (${micLeft()} s)` : micPhase() === "working" ? "Transcribing…" : "Test Microphone"}
+            />
             <Show when={micResult()}>
               {(r) => (
                 <p class="voice-test-result" data-item={micTag()}>
@@ -1117,7 +1331,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                       </p>
                       <Show when={m().importedFrom}>
                         {(path) => (
-                          <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyPath(id, path())}>
+                          <button type="button" class="button button-sm button-ghost" data-local="Copy Path" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyPath(id, path())}>
                             <Icon name={copied() === `path:${id}` ? "check" : "copy"} small />
                             Copy Path
                           </button>
@@ -1180,37 +1394,30 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                             </span>
                           )}
                         </Show>
-                        <button
-                          type="button"
-                          class="button button-sm"
-                          data-item="voice.download-model"
-                          aria-describedby={described()}
-                          disabled={off(downloadBlocked(m()))}
+                        <ButtonRow
+                          action={downloadBindingFor(m().id)}
+                          label={m().state === "failed" ? "Retry" : "Download"}
+                          name={`${m().state === "failed" ? "Retry" : "Download"} ${modelName(m())}`}
                           title={downloadBlocked(m()) ?? undefined}
-                          onClick={() => void downloadModel(m().id)}
-                        >
-                          {m().state === "failed" ? "Retry" : "Download"}
-                        </button>
+                        />
                       </Show>
                       <Show when={m().state === "needs-packages"}>
-                        <span class="cluster" data-item="voice.download-model#check-again">
-                          <button type="button" class="button button-sm" aria-describedby={described()} disabled={off()} onClick={() => void checkModelPackages(m().id)}>
-                            Check Again
-                          </button>
+                        <div class="cluster" data-item="voice.download-model#check-again">
+                          <ButtonRow action={checkAgainBindingFor(m().id)} label="Check Again" name={`Check Again ${modelName(m())}`} />
                           <Show when={m().missing?.command}>
                             {(cmd) => (
-                              <button type="button" class="button button-sm" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyModelCommand(m().id, cmd())}>
+                              <button type="button" class="button button-sm" data-local="Copy Command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyModelCommand(m().id, cmd())}>
                                 <Icon name={copied() === `model:${m().id}` ? "check" : "copy"} small />
                                 {copied() === `model:${m().id}` ? "Copied." : "Copy Command"}
                               </button>
                             )}
                           </Show>
-                        </span>
+                        </div>
                       </Show>
                       <Show when={m().state === "downloading" || m().state === "verifying"}>
-                        <button type="button" class="button button-sm button-ghost" data-item="voice.download-model#cancel" aria-describedby={described()} disabled={off()} onClick={() => void cancelDownload()}>
-                          Cancel Download
-                        </button>
+                        <div data-item="voice.download-model#cancel">
+                          <ButtonRow action={cancelDownloadBinding()} label="Cancel Download" name={`Cancel Download ${modelName(m())}`} look="quiet" />
+                        </div>
                       </Show>
                       <Show when={m().state === "ready" && !m().active && !testing(m())}>
                         <div data-item="voice.model#choose">
@@ -1228,9 +1435,12 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                             {(why) => <span class="field-hint">{why()}</span>}
                           </Show>
                         </div>
-                        <button type="button" class="button button-sm button-destructive" data-item="voice.delete-model" aria-describedby={described()} disabled={off(job() ? "Another download is running." : null)} onClick={() => setConfirm({ kind: "delete-model", id: m().id })}>
-                          Delete Model
-                        </button>
+                        <ButtonRow
+                          action={deleteModelAction(m().id)}
+                          name={`Delete Model ${modelName(m())}`}
+                          look="destructive"
+                          confirmCopy={{ confirm: "Delete" }}
+                        />
                       </Show>
                     </div>
                   </li>
@@ -1238,32 +1448,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               }}
             </For>
           </ul>
-          <Show when={confirm()?.kind === "delete-model" && confirmQuestion()}>
-            {(() => {
-              const q = confirmQuestion();
-              const c = confirm();
-              if (!q || c?.kind !== "delete-model") return <></>;
-              return (
-                <div data-item="voice.delete-model#confirm">
-                  <Banner
-                    tone="warn"
-                    title={q.title}
-                    body={q.body}
-                    action={
-                      <span class="cluster">
-                        <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
-                          Cancel
-                        </button>
-                        <button type="button" class="button button-sm button-destructive" aria-describedby={described()} disabled={off()} onClick={() => void confirmPress()}>
-                          Delete
-                        </button>
-                      </span>
-                    }
-                  />
-                </div>
-              );
-            })()}
-          </Show>
           <p class="voice-caption" data-item="voice.models#sizes">
             {models().filter((m) => m.state === "ready").length === 1 ? "1 model" : `${models().filter((m) => m.state === "ready").length} models`} ·{" "}
             {diskSize(models().filter((m) => m.state === "ready").reduce((n, m) => n + m.bytes, 0))} on disk
@@ -1387,11 +1571,9 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </Show>
                         <div class="voice-actions">
                           <Show when={enough()}>
-                            <button type="button" class="button button-primary" data-item="voice.find-best" aria-describedby={described()} disabled={off(runBlocked())} title={runBlocked() ?? undefined} onClick={() => void startFindBest()}>
-                              {s ? runLabelOf(s) : "Find Best Settings"}
-                            </button>
+                            <ButtonRow action={findBestRunBinding()} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? undefined} />
                           </Show>
-                          <button type="button" class="button" data-item="voice.calibrate" aria-describedby={described()} disabled={off(why())} title={why() ?? undefined} onClick={() => !why() && openCalibration()}>
+                          <button type="button" class="button" data-local="Calibrate" data-item="voice.calibrate" aria-describedby={described()} disabled={off(why())} title={why() ?? undefined} onClick={() => !why() && openCalibration()}>
                             <Icon name="mic" small />
                             {(active() && !active()!.tunable ? parakeetScore() : calibrated() || clips() > 0) ? "Calibrate Again" : "Calibrate This Device"}
                           </button>
@@ -1435,7 +1617,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && currentWon()}>
                                 <div class="voice-actions">
-                                  <button type="button" class="button" data-item="voice.device-settings#done" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setCalHidden(r().id)}>
+                                  <button type="button" class="button" data-local="Done" data-item="voice.device-settings#done" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setCalHidden(r().id)}>
                                     Done
                                   </button>
                                 </div>
@@ -1460,7 +1642,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                                       return (
                                         <li class="list-row voice-result">
                                           <div class="list-main">
-                                            <button type="button" class="voice-result-toggle" data-item="voice.device-settings#compare" aria-expanded={compareOpen() === key ? "true" : "false"} onClick={() => setCompareOpen(compareOpen() === key ? null : key)}>
+                                            <button type="button" class="voice-result-toggle" data-local="Compare Row" data-item="voice.device-settings#compare" aria-expanded={compareOpen() === key ? "true" : "false"} onClick={() => setCompareOpen(compareOpen() === key ? null : key)}>
                                               <Icon name={compareOpen() === key ? "chevron-down" : "chevron-right"} small />
                                               <span class="voice-result-name">{tunable() ? settingsWords(row().settings) : s ? nameOf(s, r().model) : r().model}</span>
                                             </button>
@@ -1535,35 +1717,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </Show>
                         <Show when={clips() > 0}>
                           <div class="voice-actions">
-                            <button type="button" class="button button-destructive" data-item="voice.delete-clips" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setConfirm({ kind: "delete-clips" })}>
-                              Delete Clips
-                            </button>
+                            <ButtonRow action={actions["voice.delete-clips"]!} look="destructive" />
                           </div>
-                        </Show>
-                        <Show when={confirm()?.kind === "delete-clips" && confirmQuestion()}>
-                          {(() => {
-                            const q = confirmQuestion();
-                            if (!q || confirm()?.kind !== "delete-clips") return <></>;
-                            return (
-                              <div data-item="voice.delete-clips#confirm">
-                                <Banner
-                                  tone="warn"
-                                  title={q.title}
-                                  body={q.body}
-                                  action={
-                                    <span class="cluster">
-                                      <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
-                                        Cancel
-                                      </button>
-                                      <button type="button" class="button button-sm button-destructive" aria-describedby={described()} disabled={off()} onClick={() => void confirmPress()}>
-                                        Delete Clips
-                                      </button>
-                                    </span>
-                                  }
-                                />
-                              </div>
-                            );
-                          })()}
                         </Show>
                       </>
                     }
@@ -1596,9 +1751,9 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </Show>
                         <p class="settings-intro">You can close Settings; the run keeps going on this host.</p>
                         <div class="voice-actions">
-                          <button type="button" class="button button-ghost" data-item="voice.find-best#stop" aria-describedby={described()} disabled={off()} onClick={() => void stopFindBest()}>
-                            Stop Calibration
-                          </button>
+                          <div data-item="voice.find-best#stop">
+                            <ButtonRow action={findBestStopBinding()} label="Stop Calibration" look="quiet" />
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1610,7 +1765,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                       <span class="text-eyebrow" data-item="voice.calibrate#sentence">
                         {eyebrow()}
                       </span>
-                      <button type="button" class="button button-sm button-ghost" data-item="voice.calibrate#cancel" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeCalibration()}>
+                      <button type="button" class="button button-sm button-ghost" data-local="Cancel Calibration" data-item="voice.calibrate#cancel" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeCalibration()}>
                         Cancel Calibration
                       </button>
                     </div>
@@ -1624,9 +1779,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               : "At least 4 clips are needed."}
                           </p>
                           <div class="voice-actions">
-                            <button type="button" class="button button-primary" data-item="voice.find-best" aria-describedby={described()} disabled={off(runBlocked() || (enough() ? null : "At least 4 clips are needed."))} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} onClick={() => enough() && !runBlocked() && void startFindBest()}>
-                              {s ? runLabelOf(s) : "Find Best Settings"}
-                            </button>
+                            <ButtonRow action={findBestRunBinding()} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} />
                           </div>
                         </>
                       }
@@ -1659,30 +1812,20 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                             <Show
                               when={calPhase() === "idle" && clipOf(sn().n)}
                               fallback={
-                                <button
-                                  type="button"
-                                  class="button"
-                                  classList={{ "button-primary": calPhase() !== "recording" }}
-                                  data-item="voice.calibrate#record"
-                                  aria-describedby={described()}
-                                  disabled={!form.loaded() || calPhase() === "uploading"}
-                                  onClick={() => calPress()}
-                                >
-                                  <Icon name={calPhase() === "recording" ? "stop" : "mic"} small />
-                                  {calPhase() === "recording" ? "Stop Recording" : "Record Sentence"}
-                                </button>
+                                <div data-item="voice.calibrate#record">
+                                  <ButtonRow action={recordBinding()} label={calPhase() === "recording" ? "Stop Recording" : "Record Sentence"} />
+                                </div>
                               }
                             >
-                              <button type="button" class="button button-primary" data-item="voice.calibrate#next" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
+                              <button type="button" class="button button-primary" data-local="Next Sentence" data-item="voice.calibrate#next" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
                                 Next Sentence
                               </button>
-                              <button type="button" class="button" data-item="voice.calibrate#record-again" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calPress()}>
-                                <Icon name="mic" small />
-                                Record Again
-                              </button>
+                              <div data-item="voice.calibrate#record-again">
+                                <ButtonRow action={recordBinding()} label="Record Again" />
+                              </div>
                             </Show>
                             <Show when={calPhase() === "idle" && !clipOf(sn().n)}>
-                              <button type="button" class="button button-ghost" data-item="voice.calibrate#skip" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
+                              <button type="button" class="button button-ghost" data-local="Skip Sentence" data-item="voice.calibrate#skip" aria-describedby={described()} disabled={!form.loaded()} onClick={() => calGo(calIndex() + 1)}>
                                 Skip Sentence
                               </button>
                             </Show>
@@ -1704,6 +1847,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const s = status();
     const myId = s.device?.id ?? device().id;
     const others = () => (s.state === "ready" ? (s.devices ?? []) : []).filter((d) => d.id !== myId && d.calibrated.length > 0);
+    const labelOf = (d: { label: string; app: boolean }) => `${d.label}${d.app ? " (app)" : ""}`;
     return (
       <div data-item="voice.device-settings#other-devices">
         <Show when={others().length > 0} fallback={<p class="settings-intro">No other device has calibrated settings on this host.</p>}>
@@ -1712,48 +1856,18 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               {(d) => (
                 <li class="list-row">
                   <div class="list-main">
-                    <p class="voice-model-name">
-                      {d.label}
-                      {d.app ? " (app)" : ""}
-                    </p>
+                    <p class="voice-model-name">{labelOf(d)}</p>
                     <p class="voice-model-meta">
                       seen {relativeTime(d.lastSeenAt)} · calibrated for {d.calibrated.map((id) => nameOf(s, id)).join(", ")}
                     </p>
                   </div>
                   <div class="voice-model-actions">
-                    <button type="button" class="button button-sm button-destructive" data-item="voice.forget-device" aria-describedby={described()} disabled={!form.loaded()} onClick={() => setConfirm({ kind: "forget-device", id: d.id, label: d.label + (d.app ? " (app)" : "") })}>
-                      Forget
-                    </button>
+                    <ButtonRow action={forgetAction(d.id, labelOf(d))} name={`Forget ${labelOf(d)}`} look="destructive" />
                   </div>
                 </li>
               )}
             </For>
           </ul>
-        </Show>
-        <Show when={confirm()?.kind === "forget-device" && confirmQuestion()}>
-          {(() => {
-            const q = confirmQuestion();
-            if (!q) return <></>;
-            return (
-          <div data-item="voice.forget-device#confirm">
-            <Banner
-              tone="warn"
-              title={q.title}
-              body={q.body}
-              action={
-                <span class="cluster">
-                  <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
-                    Cancel
-                  </button>
-                  <button type="button" class="button button-sm button-destructive" aria-describedby={described()} disabled={off()} onClick={() => void confirmPress()}>
-                    Forget
-                  </button>
-                </span>
-              }
-            />
-          </div>
-            );
-          })()}
         </Show>
       </div>
     );
@@ -1762,40 +1876,13 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const renderMaintenance = (): JSX.Element => {
     const s = status();
     const show = () => s.state === "ready";
-    const isUninstall = () => confirm()?.kind === "uninstall";
     return (
       <div>
         <Show when={show()}>
           <div class="voice-actions" data-item="voice.uninstall#open">
-            <button type="button" class="button" data-item="voice.repair" aria-describedby={described()} disabled={off()} title="Checks every file again, every model included, and reruns the self-test." onClick={() => void repair()}>
-              <Icon name="wrench" small />
-              Repair
-            </button>
-            <button type="button" class="button button-destructive" aria-describedby={described()} disabled={!form.loaded()} onClick={() => openConfirm({ kind: "uninstall" })}>
-              Uninstall Voice
-            </button>
+            <ButtonRow action={actions["voice.repair"]!} title="Checks every file again, every model included, and reruns the self-test." />
+            <ButtonRow action={actions["voice.uninstall"]!} look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
           </div>
-          <Show when={isUninstall() ? confirmQuestion() : null}>
-            {(q) => (
-            <div data-item="voice.uninstall#confirm">
-              <Banner
-                tone="warn"
-                title={q().title}
-                body={q().body}
-                action={
-                  <span class="cluster" data-item="voice.uninstall">
-                    <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
-                      Cancel
-                    </button>
-                    <button type="button" class="button button-sm button-destructive" aria-describedby={described()} disabled={off()} onClick={() => void confirmPress()}>
-                      Uninstall
-                    </button>
-                  </span>
-                }
-              />
-            </div>
-            )}
-          </Show>
         </Show>
       </div>
     );
@@ -1804,6 +1891,10 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const state: VoiceState = {
     words: VOICE_WORDS,
     actions,
+    allActions: () => [...allBindings].map(clearable),
+    pageActions: () => Object.fromEntries([...pageBindings].map(([k, b]) => [k, clearable(b)])),
+    deleteModelAction,
+    forgetAction,
     renderSetup,
     renderEngine,
     renderModels,
@@ -1816,11 +1907,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     cancelSetup,
     repair,
     uninstall,
-    openConfirm,
-    closeConfirm,
-    confirming: confirm,
-    confirmQuestion,
-    confirmPress,
     toggleLog: () => setLogOpen(!logOpen()),
     logOpen,
     copySetupCommand,

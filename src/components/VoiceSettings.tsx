@@ -74,7 +74,9 @@ export function VoiceSettingsSection() {
   const face = createMemo(() => (voiceStatus()?.state === "ready" ? "ready" : "setup"));
   return (
     <Show when={face()} keyed>
-      {(f) => <PageView page={pageFor(f === "ready")} forms={[_form]} words={VOICE_WORDS} views={VOICE_VIEWS} editors={VOICE_EDITORS} />}
+      {(f) => (
+        <PageView page={pageFor(f === "ready")} forms={[_form]} words={VOICE_WORDS} views={VOICE_VIEWS} editors={VOICE_EDITORS} actions={LIVE.pageActions()} />
+      )}
     </Show>
   );
 }

@@ -13,9 +13,9 @@ import type { Page } from "../../../shared/settings-kit";
  *
  * Two faces: the screen filters this page's sections by the host's live status before PageView (Setup only while
  * Voice isn't Ready; the other sections only when Ready). The declarations carry no `visibleWhen` for a probe fact,
- * so Kit's sectionState / the find box cannot hide the inactive face: a named gap (Kit 89/40b).
- * The when-line prints nothing (ruling 8). The confirm templates need values (Kit 101) and own labels (Kit 65); until
- * they land the views draw today's filled question once and press the declared binding with it already answered.
+ * so Kit's sectionState / the find box cannot hide the inactive face: a named known red (Kit 115).
+ * The when-line prints nothing (ruling 8). The four templated confirms are Kit's own confirm (Kit 65 + 101): the
+ * declaration's template filled from live data, its own yes label, asked once, Cancel sends nothing.
  */
 export const PAGE = {
   screen: "voice",

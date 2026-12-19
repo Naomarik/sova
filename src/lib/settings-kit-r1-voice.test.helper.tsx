@@ -12,11 +12,11 @@
  * confirm, maintenance with the Uninstall confirm, the model Delete confirm, and an action error banner.
  */
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceCalibrationSentence, VoiceDeviceState, VoiceStatus } from "../../shared/protocol";
-import type { FormBinding, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { VOICE_EDITORS, VOICE_VIEWS, VOICE_WORDS } from "../components/VoiceSettings";
 import { voiceScreen, type VoiceOverrides, type VoiceState } from "./voice-screen";
 import { plainCells } from "./settings-kit/cells";
-import type { R1State } from "./settings-kit/r1.test.helper";
+import type { R1Bindings, R1State } from "./settings-kit/r1.test.helper";
 
 export { endVisit } from "../components/form/page";
 
@@ -142,15 +142,21 @@ const CALIBRATED = (): VoiceStatus =>
 const OK_TRANSPORT: Transport = async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
 const FAILING_TRANSPORT: Transport = async () => new Response(JSON.stringify({ error: "Setup is running. Wait for it to finish." }), { status: 409, headers: { "Content-Type": "application/json" } });
 
-function state(shows: readonly string[], enter: (sc: VoiceState, forms: readonly FormBinding<any>[]) => void | Promise<void>, st: VoiceStatus | null, extra: VoiceOverrides = {}): R1State {
+function state(shows: readonly string[], enter: (sc: VoiceState, forms: readonly FormBinding<any>[]) => void | R1Bindings | Promise<void | R1Bindings>, st: VoiceStatus | null, extra: VoiceOverrides = {}): R1State {
   return {
     shows,
     async enter({ forms }) {
       const sc = voiceScreen(forms as FormBinding<any>[], OK_TRANSPORT, plainCells, { status: () => st, ...extra });
-      await enter(sc, forms);
-      return {};
+      const b = await enter(sc, forms);
+      return b ?? {};
     },
   };
+}
+
+/** Opens a Kit confirm on a binding (item 65): its ask waits, so asking() stays open for the render; the state returns it. */
+function openConfirm(b: ActionBinding): R1Bindings {
+  void b.press(() => new Promise<never>(() => {}));
+  return { actions: { [b.decl.id]: b } };
 }
 
 const NO_STATUS = null;
@@ -475,9 +481,7 @@ export const VOICE_STATES: Readonly<Record<string, R1State>> = {
   ),
   "device delete clips confirm": state(
     ["voice.delete-clips", "voice.delete-clips#confirm"],
-    (sc) => {
-      sc.openConfirm({ kind: "delete-clips" });
-    },
+    (sc) => openConfirm(sc.actions["voice.delete-clips"]!),
     status({ models: models({ [DEFAULT_MODEL]: { state: "ready" } }), calibration: { sentences: SENTENCES, clips: clips([1, 2, 3, 4]), minClips: 4, scores: [] } }),
   ),
   "device other devices": state(
@@ -490,9 +494,7 @@ export const VOICE_STATES: Readonly<Record<string, R1State>> = {
   ),
   "other device forget confirm": state(
     ["voice.forget-device#confirm"],
-    (sc) => {
-      sc.openConfirm({ kind: "forget-device", id: OTHER_DEVICE.id, label: `${OTHER_DEVICE.label} (app)` });
-    },
+    (sc) => openConfirm(sc.forgetAction(OTHER_DEVICE.id, `${OTHER_DEVICE.label} (app)`)),
     status({
       models: models({ [DEFAULT_MODEL]: { state: "ready" } }),
       devices: devicesList([{ ...OTHER_DEVICE, lastSeenAt: 1_700_000_000_000, calibrated: [DEFAULT_MODEL] }]),
@@ -502,17 +504,13 @@ export const VOICE_STATES: Readonly<Record<string, R1State>> = {
   // ---- Maintenance ----
   "maintenance ready": state(["voice.repair", "voice.uninstall#open"], () => {}, status({ models: models({ [DEFAULT_MODEL]: { state: "ready" } }) })),
   "uninstall confirm": state(
-    ["voice.uninstall#confirm", "voice.uninstall"],
-    (sc) => {
-      sc.openConfirm({ kind: "uninstall" });
-    },
+    ["voice.uninstall#confirm", "voice.uninstall#open"],
+    (sc) => openConfirm(sc.actions["voice.uninstall"]!),
     status({ models: models({ [DEFAULT_MODEL]: { state: "ready" } }) }),
   ),
   "model delete confirm": state(
     ["voice.delete-model#confirm"],
-    (sc) => {
-      sc.openConfirm({ kind: "delete-model", id: TURBO_Q8 });
-    },
+    (sc) => openConfirm(sc.deleteModelAction(TURBO_Q8)),
     status({ models: models({ [DEFAULT_MODEL]: { state: "ready" }, [TURBO_Q8]: { state: "ready" } }) }),
   ),
 

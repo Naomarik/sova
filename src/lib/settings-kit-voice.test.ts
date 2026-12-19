@@ -16,11 +16,12 @@ import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
 import type { VoiceStatus } from "../../shared/protocol";
-import type { Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ConfirmAnswer, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/voice";
 import { VOICE_FORM, VOICE_READ_FAILED, makeVoiceForm, voiceStatusPort } from "./settings-forms/voice";
 import { plainCells } from "./settings-kit/cells";
 import { UNREACHABLE } from "./settings-kit/http";
+import { diskSize, modelName } from "./voice/format";
 
 const { compileSsr, loadR1Screen, textOf } = await import("./settings-kit/r1.test.helper");
 const helperUrl = new URL("./settings-kit-r1-voice.test.helper.tsx", import.meta.url);
@@ -226,7 +227,7 @@ test("Test Microphone posts the clip to transcribe and keeps the transcript for 
   assert.deepEqual(sc.transcript(), { text: "Sova worktree type check", ms: 420 });
 });
 
-test("the four confirms ask once with the declaration's words, Cancel sends nothing, and the view shows today's filled question once", async () => {
+test("the four confirms are Kit's own (65 + 101): today's filled question from the declaration's template, asked once, their own labels, Cancel sends nothing", async () => {
   const status = baseStatus({ diskBytes: 1_200_000_000 });
   const { calls, t } = standIn((path, init) => {
     if (path === "/api/voice" && init?.method === "DELETE") return json({ freed: 1000 });
@@ -238,39 +239,70 @@ test("the four confirms ask once with the declaration's words, Cancel sends noth
   });
   const form = makeVoiceForm(t, plainCells);
   const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
-  const ids = ["voice.uninstall", "voice.delete-model", "voice.delete-clips", "voice.forget-device"];
-  for (const id of ids) {
+  const model = status.models.find((m) => m.id === OTHER_MODEL)!;
+  const bindings: [string, ActionBinding][] = [
+    ["voice.uninstall", sc.actions["voice.uninstall"]!],
+    ["voice.delete-model", sc.deleteModelAction(OTHER_MODEL)],
+    ["voice.delete-clips", sc.actions["voice.delete-clips"]!],
+    ["voice.forget-device", sc.forgetAction("dev-other-0001", "iPhone (app)")],
+  ];
+  const expected: Record<string, string> = {
+    "voice.uninstall": "Uninstall voice? The voice folder (1.2 GB) goes away: whisper.cpp, 2 models, the calibration clips, and the logs. System packages stay installed.",
+    "voice.delete-model": `Delete ${modelName(model)}? Its ${diskSize(model.bytes)} file goes away. Its calibration results stay, in case you download it again.`,
+    "voice.delete-clips": "Delete this device's clips? Its 1 recorded sentence and their results go. Its saved settings stay.",
+    "voice.forget-device": "Forget iPhone (app)? Its settings and calibration clips go. It dictates with the defaults until it's calibrated again.",
+  };
+  for (const [id, b] of bindings) {
     const asked: string[] = [];
-    const out = await sc.actions[id]!.press((q: string) => {
-      asked.push(q);
+    const out = await b.press((q) => {
+      asked.push(typeof q === "string" ? q : q.join(" "));
       return Promise.resolve(false);
     });
     assert.equal(out.status, "skipped", `${id}: Cancel skips the run`);
     assert.equal(asked.length, 1, `${id}: asks once`);
-    assert.equal(asked[0], sc.actions[id]!.decl.confirm, `${id}: its declared confirm words`);
+    assert.equal(asked[0], expected[id], `${id}: today's filled question from the declaration's template`);
   }
   assert.equal(calls.length, 0, "Cancel sends nothing for any confirm");
-  // The view's own confirm shows today's filled question once and its confirm button sends the request once.
-  sc.openConfirm({ kind: "delete-model", id: OTHER_MODEL });
-  const shown = html([form]);
-  assert.equal(shown.split("Delete large-v3-turbo · q8_0?").length - 1, 1, "the filled question shows once");
-  await sc.confirmPress();
-  assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => c.path), [`/api/voice/models/${OTHER_MODEL}`], "one DELETE");
+  // The open confirm is the kit's own group: today's question once, its own yes and Cancel marks (own yes labels).
+  const yesLabels: Record<string, string> = { "voice.uninstall": "Uninstall", "voice.delete-model": "Delete", "voice.delete-clips": "Delete Clips", "voice.forget-device": "Forget" };
+  for (const [id, b] of bindings) {
+    let answer: ((a: ConfirmAnswer) => void) | undefined;
+    const pressed = b.press(
+      () =>
+        new Promise<ConfirmAnswer>((res) => {
+          answer = res;
+        }),
+    );
+    const shown = html([form]);
+    assert.equal(textOf(shown).split(expected[id]!).length - 1, 1, `${id}: the filled question shows once`);
+    assert.ok(shown.includes(`data-item="${id}#confirm"`), `${id}: kit's confirm group`);
+    assert.ok(shown.includes(`data-item="${id}#now"`), `${id}: its own yes mark`);
+    assert.ok(shown.includes(`data-item="${id}#cancel"`), `${id}: its cancel mark`);
+    const group = shown.slice(shown.indexOf(`data-item="${id}#confirm"`));
+    assert.ok(group.includes(`>${yesLabels[id]}</button>`), `${id}: its own yes label ${yesLabels[id]}`);
+    answer!(false);
+    await pressed;
+  }
+  assert.equal(calls.length, 0, "a Cancel in the open confirm sends nothing");
+  // Confirming Delete Model on its row binding sends one DELETE and reads the status once after the answer.
+  const b = sc.deleteModelAction(OTHER_MODEL);
+  let answer!: (a: ConfirmAnswer) => void;
+  const pressed = b.press(
+    () =>
+      new Promise<ConfirmAnswer>((res) => {
+        answer = res;
+      }),
+  );
+  assert.equal(html([form]).split("Delete large-v3-turbo · q8_0?").length - 1, 1, "the filled question shows once");
+  answer({ yes: true, options: {} });
+  await pressed;
+  assert.deepEqual(
+    calls.filter((c) => c.method === "DELETE").map((c) => c.path),
+    [`/api/voice/models/${OTHER_MODEL}`],
+    "one DELETE",
+  );
   assert.equal(calls.filter((c) => c.path === "/api/voice" && c.method === "GET").length, 1, "Delete Model reads the status once after its answer");
-  assert.equal(sc.confirming(), null, "the confirm closes after it lands");
-  // Other devices and Maintenance questions.
-  sc.openConfirm({ kind: "uninstall" });
-  const un = html([form]);
-  assert.equal(un.split("Uninstall voice?").length - 1, 1);
-  assert.ok(textOf(un).includes("The voice folder (1.2 GB) goes away: whisper.cpp, 2 models, the calibration clips, and the logs. System packages stay installed."));
-  sc.closeConfirm();
-  sc.openConfirm({ kind: "forget-device", id: "dev-other-0001", label: "iPhone (app)" });
-  assert.equal(html([form]).split("Forget iPhone (app)?").length - 1, 1);
-  sc.closeConfirm();
-  sc.openConfirm({ kind: "delete-clips" });
-  assert.equal(html([form]).split("Delete this device's clips?").length - 1, 1);
-  sc.closeConfirm();
-  assert.equal(calls.length, 2, "opening and closing a confirm sends nothing");
+  assert.equal(b.asking(), null, "the confirm closes after it lands");
 });
 
 test("Uninstall, Delete Model, Delete Clips and Forget send their one request and read the status as today", async () => {
@@ -329,9 +361,10 @@ test("temporary per-item state resets when the active model changes, when the sc
   const form = makeVoiceForm(t, plainCells);
   const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
   sc.sync();
+  const uninstall = sc.actions["voice.uninstall"]!;
   const dirty = () => {
     sc.toggleLog();
-    sc.openConfirm({ kind: "uninstall" });
+    void uninstall.press(() => new Promise<never>(() => {}));
     sc.micSay("heard", "Heard: “x” (0.4 s)");
     sc.setCompareOpen("k");
     sc.setReverted(true);
@@ -339,17 +372,18 @@ test("temporary per-item state resets when the active model changes, when the sc
   };
   dirty();
   assert.equal(sc.logOpen(), true);
-  assert.ok(sc.confirming() !== null);
+  assert.ok(uninstall.asking() !== null, "the kit confirm is open on its binding");
   assert.ok(sc.micResult() !== null);
   assert.equal(sc.compareOpen(), "k");
   assert.equal(sc.reverted(), true);
   assert.ok(sc.calOpen() !== null);
   sc.sync();
   assert.equal(sc.logOpen(), true, "an unchanged status keeps the state");
+  assert.ok(uninstall.asking() !== null, "an unchanged status keeps the open confirm");
   status = baseStatus({ activeModel: OTHER_MODEL });
   sc.sync();
   assert.equal(sc.logOpen(), false, "a model change resets the log's fold");
-  assert.equal(sc.confirming(), null, "a model change closes an open confirm");
+  assert.equal(uninstall.asking(), null, "a model change closes an open confirm");
   assert.equal(sc.micResult(), null, "a model change clears the mic result");
   assert.equal(sc.compareOpen(), null, "a model change closes a compare row");
   assert.equal(sc.reverted(), false, "a model change clears the reverted line");
@@ -357,7 +391,7 @@ test("temporary per-item state resets when the active model changes, when the sc
   dirty();
   sc.reset();
   assert.equal(sc.logOpen(), false, "leaving resets the log's fold");
-  assert.equal(sc.confirming(), null, "leaving closes an open confirm");
+  assert.equal(uninstall.asking(), null, "leaving closes an open confirm");
   assert.equal(sc.micResult(), null, "leaving clears the mic result");
   assert.equal(sc.calOpen(), null, "leaving leaves the recording flow");
   assert.equal(sc.compareOpen(), null);
@@ -387,7 +421,7 @@ test("a failed action says That didn't work. and its reason, survives a re-read,
   assert.equal(calls.filter((c) => c.method === "GET").length, gets + 1);
   assert.ok(textOf(html([form])).includes("A model download or switch is running. Cancel it first."), "the reason survives a re-read");
   fail = false;
-  (graph as unknown as { endVisit: (f: unknown[]) => void }).endVisit([form]);
+  (graph as unknown as { endVisit: (f: unknown[], actions: unknown[]) => void }).endVisit([form], sc.allActions());
   assert.equal(sc.actions["voice.repair"]!.error(), null, "leaving clears the action's error");
   assert.equal(textOf(html([form])).includes("That didn't work."), false);
 });

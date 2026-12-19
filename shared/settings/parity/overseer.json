@@ -54,7 +54,7 @@
     },
     "OVR-011": {
       "kind": "button",
-      "text": "\"Reset to Defaults\" in the head of Limits, Quick actions and Idea explorer: fills that group with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "text": "\"Reset to Defaults\" in the head of Quick actions: fills the group with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
       "to": "overseer.quick-actions#reset"
     },
     "OVR-012": {
@@ -281,6 +281,16 @@
       "kind": "state",
       "text": "Save preserves newer composer model and notes added by Overseer; applies each edited limit separately — saves: footer; kept: computer; src/lib/overseer-draft.test.ts:120",
       "to": "frame:overseer#form"
+    },
+    "OVR-057": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\" in the head of Limits: fills the group (all nine limits and Notes each way) with its defaults in the unsaved form only; greyed out while the group already holds its defaults or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "to": "overseer.running-at-once#reset"
+    },
+    "OVR-058": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\" in the head of Idea explorer: fills the worker row with its default in the unsaved form only; greyed out while it already holds its default or a save runs — saves: footer; kept: n/a; src/components/OverseerSettings.tsx:194",
+      "to": "overseer.explorer#reset"
     }
   },
   "dropped": {}

@@ -18,7 +18,7 @@ import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { json, proofEnv } from "./harness.test.helper";
 import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
-import { stableIds } from "./tests/subagents-world.fixture";
+import { stableIds } from "./tests/subagents-world.test.helper";
 import type { ProofEnv, SettingBinding } from "./engine.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { chatState, cwdOf } from "./bindings/profiles.test.helper";

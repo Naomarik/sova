@@ -19,8 +19,8 @@ import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
 import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
-import { claudeLaunchCtx } from "./tests/claude-code-ctx.fixture";
-import { stableIds } from "./tests/subagents-world.fixture";
+import { claudeLaunchCtx } from "./tests/claude-code-ctx.test.helper";
+import { stableIds } from "./tests/subagents-world.test.helper";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 // By computed paths: pi-config's provider code is outside Sova's root tsconfig program (its lib has findLastIndex,

@@ -222,6 +222,16 @@ const held: HeldEdit[] = [];
 export function registerHeldEdit(h: HeldEdit): void {
   held.push(h);
 }
+/**
+ * A Settings kit form held for its screen's own confirm (a FormSpec saving `own-confirm`, src/lib/settings-kit/held.ts)
+ * joins the close-hold as a held edit: closing over it asks first, Discard and Close drops it, and Save Changes never
+ * writes it. Once per form, when the page makes it.
+ */
+export function joinHold(form: FormStatus): void {
+  if (form.saves !== "own-confirm") throw new Error(`settings: ${form.label} saves ${form.saves}, not by its screen's own confirm`);
+  registerHeldEdit({ tab: form.screen, label: form.label, dirty: form.dirty, discard: form.discard });
+}
+
 /** The held edits not saved yet. Tracked. */
 export const heldEdits = (): HeldEdit[] => held.filter((h) => h.dirty());
 

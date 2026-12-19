@@ -8,6 +8,9 @@
  *   model's thinking ladder from models.ts thinkingLevelsFor, keeping an unsupported thinking level
  *   off on a model change (model-pick.ts pickWithModel);
  * - `ref`: a model ref string (or null = pi's default) over the model list, grouped by provider.
+ * A model that may hold none (`copy.none`) draws its none control above the picker: the two cards (None / A model) or
+ * a switch (`form: "switch"`, labelled `label`, its `offLine` under it while off). While none is held the picker is
+ * hidden; turning it on (or picking "A model") starts choosing with no half-made value, and off picks null.
  * A model row with no picker throws: the page names every model row's picker (the rule test holds it).
  *
  * The row holds no copy of the value: it reads field.value(), field.problem(), field.disabled(),
@@ -16,13 +19,13 @@
  * starts on mount, so a string render reads whatever the catalogue holds. The picker is the
  * contract's RowCopy.picker ("worker" | "pick" | "ref").
  */
-import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
 import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
-import type { RowProps } from "../../../shared/settings-kit";
+import type { OptionCopy, RowCopy, RowProps } from "../../../shared/settings-kit";
 import { effortSelectOptions, modelSelectOptions, withBackend, withModel, type DraftChoice } from "../../lib/delegate-form";
 import { thinkingLevelsFor } from "../../lib/models";
 import { pickWithModel } from "../../lib/model-pick";
@@ -37,7 +40,7 @@ import {
 } from "./model-catalog";
 import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
-/** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
+/** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
   /** The row's own save, on an immediate form (AtOnceLines). */
   atOnce?: JSX.Element;
@@ -49,6 +52,12 @@ function RowFrame(props: {
   problem: string | null;
   why: string | null;
   copy?: LinesCopy;
+  /** Above the picker: a model row's "none" choice or fallback switch. */
+  head?: JSX.Element;
+  /** Whether the picker shows (a model that may hold none hides it while it holds none). */
+  showPicker: boolean;
+  /** The picker's parity part (`<id>#model`), when the row offers none. */
+  pickerMark?: string;
   children: JSX.Element;
 }) {
   return (
@@ -57,7 +66,12 @@ function RowFrame(props: {
         {props.label}
         <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
       </legend>
-      <div class="picker-grid">{props.children}</div>
+      {props.head}
+      <Show when={props.showPicker}>
+        <div class="picker-grid" data-item={props.pickerMark}>
+          {props.children}
+        </div>
+      </Show>
       <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`} data-item={`${props.id}#problems`}>{p()}</span>}</Show>
       <span class="field-hint row-hint" id={`${props.fid}-hint`}>
         <RowLines id={props.id} copy={props.copy} />
@@ -288,6 +302,21 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
   );
 }
 
+/**
+ * Choosing "none" or a model in a row that may hold none (`copy.none`): `"none"` (the None card, or a switch turned
+ * off) picks null when the draft holds a model, and stages nothing when it already holds none; `"some"` (the "A
+ * model" card, or the switch turned on) starts choosing — the picker shows and the value stays null until a whole
+ * model is picked, so no half-made value is ever staged. The row's switch on is `value !== null || choosing`.
+ */
+export function chooseNone(field: RowProps<unknown>["field"], choice: "none" | "some", setChoosing: (choosing: boolean) => void): void {
+  if (choice === "some") {
+    setChoosing(true);
+    return;
+  }
+  setChoosing(false);
+  if (field.value() !== null) field.pick(null);
+}
+
 /** The model row: switch on `copy.picker` (worker | pick | ref); throws when a model row names none. */
 export function ModelRow<T>(props: RowProps<T>) {
   const field = props.field;
@@ -295,6 +324,15 @@ export function ModelRow<T>(props: RowProps<T>) {
   const fid = `setting-${id}`;
   const picker = props.copy?.picker;
   if (!picker) throw new Error(`settings kit: ${id} is a model row with no picker (copy.picker: "worker" | "pick" | "ref")`);
+  const none = (props.copy as RowCopy<unknown> | undefined)?.none;
+  const [choosing, setChoosing] = createSignal(false);
+  // Back to what is read (a discard or a landed save): the start-choosing state ends, so a row holding none shows off.
+  let wasDirty = false;
+  createEffect(() => {
+    const dirty = field.dirty();
+    if (wasDirty && !dirty) setChoosing(false);
+    wasDirty = dirty;
+  });
   onMount(() => {
     if (picker === "worker") ensureDelegateCatalog();
     else ensureModelCatalogue();
@@ -302,6 +340,65 @@ export function ModelRow<T>(props: RowProps<T>) {
   const problem = () => field.problem();
   const why = rowWhy(field);
   const describedBy = rowDescribedBy(field, fid, why);
+  const value = () => field.value() as unknown;
+  // On: a model is held, or the person is choosing one (the switch turned on, the "A model" card picked).
+  const on = () => value() !== null || choosing();
+  const showPicker = () => none === undefined || on();
+  const choose = (which: "none" | "some") => chooseNone(field as RowProps<unknown>["field"], which, setChoosing);
+  const head = () => {
+    if (none === undefined) return undefined;
+    if (none.form === "switch") {
+      const offId = `${fid}-off`;
+      return (
+        <div class="row-none">
+          <label class="toggle toggle-switch spread" data-item={`${id}#none`}>
+            <span class="toggle-text">
+              <span class="toggle-title">{none.label}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={on()}
+              disabled={field.disabled() !== null}
+              aria-describedby={[describedBy(), !on() && offId].filter(Boolean).join(" ") || undefined}
+              onChange={(e) => choose(e.currentTarget.checked ? "some" : "none")}
+            />
+            <span class="toggle-box" aria-hidden="true" />
+          </label>
+          <Show when={!on()}>
+            <p class="field-hint row-off" id={offId}>
+              {none.offLine}
+            </p>
+          </Show>
+        </div>
+      );
+    }
+    const cards: readonly { key: "none" | "some"; words: OptionCopy; part: string }[] = [
+      { key: "none", words: none.none, part: none.none.part ?? "none" },
+      { key: "some", words: none.some, part: none.some.part ?? "model" },
+    ];
+    return (
+      <div class="choices row-none" role="radiogroup" aria-label={field.decl.label}>
+        <For each={cards}>
+          {(o) => (
+            <label class="choice" data-item={`${id}#${o.part}`}>
+              <input
+                type="radio"
+                name={`${fid}-none`}
+                checked={o.key === "none" ? !on() : on()}
+                disabled={field.disabled() !== null}
+                onChange={() => choose(o.key)}
+              />
+              <span class="choice-text">
+                <span class="choice-title">{o.words.label}</span>
+                <Show when={o.words.hint}>{(h) => <span class="choice-desc">{h()}</span>}</Show>
+              </span>
+            </label>
+          )}
+        </For>
+      </div>
+    );
+  };
   return (
     <Show when={field.shown()}>
       <RowFrame
@@ -313,6 +410,9 @@ export function ModelRow<T>(props: RowProps<T>) {
         problem={problem()}
         why={why()}
         copy={props.copy as LinesCopy | undefined}
+        head={head()}
+        showPicker={showPicker()}
+        pickerMark={none === undefined ? undefined : `${id}#model`}
         atOnce={<AtOnceLines field={field} fid={fid} />}
       >
         {picker === "worker" ? (

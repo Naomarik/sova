@@ -1,7 +1,7 @@
 import { onMount } from "solid-js";
 import { ORGANIZATIONS } from "../../shared/settings/organizations";
 import { organizationsForm } from "../lib/baton-settings-draft";
-import { assistantWarning, priceDraft, readAssistantPrice, reloadPriceOnSave } from "../lib/organizations-assistant";
+import { assistantWarning, PRICE_READ_FAILED, priceDraft, readAssistantPrice, reloadPriceOnSave } from "../lib/organizations-assistant";
 import { PAGE } from "../lib/settings-pages/organizations";
 import { createFact } from "../lib/settings-kit/facts";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
@@ -27,11 +27,13 @@ export const ORGANIZATIONS_VIEWS = {
 
 /**
  * The default's price (ORG-018), the declared fact: the saved pick's price line, read from the hand-off settings' own
- * route; while the pick on screen differs from the saved one, that its price shows once saved (a draft has none yet).
+ * route; while the pick on screen differs from the saved one, that its price shows once saved (a draft has none yet);
+ * a failed read says so in the screen's words, never the server's text.
  * Read again whenever the tab opens and whenever a save changes the default.
  */
 const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
   draft: priceDraft(pick()),
+  failed: PRICE_READ_FAILED,
 });
 export const ORGANIZATIONS_FACTS = { "organizations.assistant-price": price };
 

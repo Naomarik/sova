@@ -31,6 +31,9 @@ export async function readAssistantPrice(t: Transport): Promise<string | null> {
   return s.assistant ? priceLine(s.assistant) : null;
 }
 
+/** What the price row says when its read fails: the screen's words, never the server's own text. */
+export const PRICE_READ_FAILED = "Couldn't read the price.";
+
 /** What a pick on screen that isn't the saved one says instead of a price: a draft has none yet. */
 export const UNSAVED_PRICE = "Its price shows once saved.";
 

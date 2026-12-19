@@ -75,7 +75,7 @@ test("an open page's price follows a save that changes the default; a limits-onl
 
 test("Settings → Hand-off defaults makes its price and follows the saves with these very reads", () => {
   const src = readFileSync(new URL("../components/BatonSettings.tsx", import.meta.url), "utf8");
-  assert.match(src, /createFact\(ORGANIZATIONS\["organizations\.assistant-price"\], readAssistantPrice, pageTransport, solidCells, \{\s*draft: priceDraft\(pick\(\)\),\s*\}\)/, "the price fact, its draft word from the pick on screen");
+  assert.match(src, /createFact\(ORGANIZATIONS\["organizations\.assistant-price"\], readAssistantPrice, pageTransport, solidCells, \{\s*draft: priceDraft\(pick\(\)\),\s*failed: PRICE_READ_FAILED,\s*\}\)/, "the price fact, its draft word from the pick on screen and its own words for a failed read");
   const section = src.slice(src.indexOf("export function BatonSettingsSection"));
   assert.match(section, /\n\s*reloadPriceOnSave\(pick\(\), price\);/, "the page reads the price again after a save that changes the default");
 });

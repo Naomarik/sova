@@ -18,7 +18,7 @@ import { ORGANIZATIONS } from "../../shared/settings/organizations";
 import type { ModelInfo } from "../../shared/protocol";
 import { cacheModelPolicy, EMPTY_POLICY } from "./model-policy";
 import { loadModels } from "./models";
-import { assistantWarning, priceDraft, readAssistantPrice, UNSAVED_PRICE } from "./organizations-assistant";
+import { assistantWarning, PRICE_READ_FAILED, priceDraft, readAssistantPrice, UNSAVED_PRICE } from "./organizations-assistant";
 import { ORGANIZATIONS_FORM } from "./settings-forms/organizations";
 import { PAGE } from "./settings-pages/organizations";
 import { plainCells } from "./settings-kit/cells";
@@ -283,6 +283,23 @@ test("changing only the Provider stages nothing: Save Changes keeps the saved de
     assert.ok(!s.puts.some((p) => p.startsWith("assistant ")), `the default's route isn't written: ${JSON.stringify(s.puts)}`);
     assert.equal(s.assistant?.model, "anthropic/claude-opus-5-5", "the saved default is kept");
     assert.equal(own.chooseProvider(field, "anthropic"), null, "the saved model's own provider: nothing to browse");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a failed price read says the screen's words in the price row, never the server's text (Kit item 58)", async () => {
+  const own = await ownScreen();
+  const realFetch = globalThis.fetch;
+  const RAW = "EACCES: permission denied, open '/srv/sova/baton-settings.json'";
+  globalThis.fetch = (async () => Response.json({ error: RAW }, { status: 500 })) as typeof fetch;
+  try {
+    const price = own.screen.ORGANIZATIONS_FACTS["organizations.assistant-price"];
+    await price.reload();
+    const out = html(() => own.PageView({ page: PAGE, forms: [own.organizationsForm], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, facts: own.screen.ORGANIZATIONS_FACTS }));
+    const row = elementsOf(out, "organizations.assistant-price").map(textOf).join(" ");
+    assert.match(row, new RegExp(PRICE_READ_FAILED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the row says the screen's words");
+    assert.ok(!out.includes("EACCES") && !out.includes("/srv/sova"), "the server's own text is never drawn");
   } finally {
     globalThis.fetch = realFetch;
   }

@@ -24,7 +24,7 @@ import { ANTIGRAVITY_CONTEXT_FULL, ANTIGRAVITY_PROVIDER, ANTIGRAVITY_SWITCHED_OF
 import { type AgyBlock, type AgyMessage, AgyRefusal, getAgyBridge } from "../../antigravity/bridge";
 import { type AntigravityModel, DEFAULT_CONTEXT_WINDOW, loadAntigravityCatalog } from "../../antigravity/catalog";
 import type { McpTool } from "../../antigravity/mcp-server";
-import { antigravityOn } from "../../web-settings";
+import { webInForce } from "../../web-settings";
 
 /** Required by registerProvider, never dialled: agy is a local program. */
 const BASE_URL = "antigravity-cli://local";
@@ -130,7 +130,7 @@ export function keepRecordedAntigravityModel(runtime: Pick<ModelRuntime, "regist
 
 /** Why a model pick on `ref` is refused now: Antigravity models can't be picked while the switch is off. */
 export function antigravityPickRefusal(ref: string): string | null {
-  return isAntigravityRef(ref) && !antigravityOn() ? ANTIGRAVITY_SWITCHED_OFF : null;
+  return isAntigravityRef(ref) && !webInForce()["experimental.antigravity"].value ? ANTIGRAVITY_SWITCHED_OFF : null;
 }
 
 /** The agy thinking level for a request: the model's map, else (thinking off) its lowest level. */
@@ -199,7 +199,7 @@ export function streamAntigravity(model: Model<Api>, context: TranscriptContext,
       open = null;
     };
     try {
-      if (!antigravityOn()) throw new AgyRefusal(ANTIGRAVITY_SWITCHED_OFF);
+      if (!webInForce()["experimental.antigravity"].value) throw new AgyRefusal(ANTIGRAVITY_SWITCHED_OFF);
       const sessionId = options?.sessionId;
       if (!sessionId) throw new AgyRefusal("Antigravity needs a chat to run in; this request has none.");
       const request = {
@@ -294,7 +294,7 @@ export function antigravityProviderConfig(models: ChatModelConfig[] = antigravit
     apiKey: API_KEY,
     api: ANTIGRAVITY_PROVIDER as Api,
     models,
-    refreshModels: async () => (antigravityOn() ? antigravityPiModels() : keptPiModels()),
+    refreshModels: async () => (webInForce()["experimental.antigravity"].value ? antigravityPiModels() : keptPiModels()),
     streamSimple: streamAntigravity,
   };
 }
@@ -304,7 +304,7 @@ export function antigravityProviderConfig(models: ChatModelConfig[] = antigravit
  * the provider on `runtime`. Removing is safe
  * where nothing streams through this runtime on it; a chat process reads the switch again at each request.
  */
-export function syncAntigravityProvider(runtime: Pick<ModelRuntime, "registerProvider" | "unregisterProvider">, on: boolean = antigravityOn()): boolean {
+export function syncAntigravityProvider(runtime: Pick<ModelRuntime, "registerProvider" | "unregisterProvider">, on: boolean = webInForce()["experimental.antigravity"].value): boolean {
   const config = antigravityProviderConfig(on ? antigravityPiModels() : keptPiModels());
   if (config.models.length > 0) {
     runtime.registerProvider(ANTIGRAVITY_PROVIDER, config as unknown as Parameters<ModelRuntime["registerProvider"]>[1]);

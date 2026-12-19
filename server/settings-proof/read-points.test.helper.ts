@@ -14,7 +14,7 @@ import type { ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { decisionsInForce } from "../decide-settings";
-import { reviewInForce } from "../web-settings";
+import { webInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
   // Every field of the file, with no profile (a chat's profile is the read point's own argument).
@@ -22,14 +22,11 @@ export const READ_POINTS: ReadPoints = {
   // Adversarial review's entry, by its id: the file's one setting with a read point so far.
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
-  web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
+  web: { by: "server/web-settings.ts#webInForce", read: () => webInForce() },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
-export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {
-  "general.chat-homes": "read as readWebSettings().storage.chatHomes (server/web-settings.ts chatHomesOn); its read point comes with the web store's move",
-  "experimental.antigravity": "read as readWebSettings().experimental.antigravity (server/web-settings.ts antigravityOn); its read point comes with the web store's move",
-};
+export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {};
 
 /** Why a store that keeps settings has no read point yet: the stores move to one in turn (the settings rebuild's plan). */
 const NOT_MOVED = "not moved to one read point yet: its rows still read through settings-readers.test.ts's READERS";

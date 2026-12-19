@@ -11,7 +11,7 @@ import {
   type AntigravityStatus,
   type AntigravityUsage,
 } from "../../shared/antigravity";
-import { antigravityOn } from "../web-settings";
+import { webInForce } from "../web-settings";
 import { antigravityRoot, launchAgy } from "./launch";
 
 /** How long one `agy -p /usage` may take before it is stopped. */
@@ -37,7 +37,7 @@ const defaultDeps = (): AntigravityStatusDeps => ({
   probe: async () => (await import("./probe")).probeAntigravity(),
   reapplyModels: async () => (await import("../harness/pi/antigravity")).reapplyAntigravityModels(),
   runUsage: runAgyUsage,
-  enabled: antigravityOn,
+  enabled: () => webInForce()["experimental.antigravity"].value,
   now: Date.now,
   file: join(antigravityRoot(), "status.json"),
 });

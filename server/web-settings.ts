@@ -5,6 +5,8 @@ import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profile
 import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import { ALIGNMENT } from "../shared/settings/alignment";
+import { EXPERIMENTAL } from "../shared/settings/experimental";
+import { GENERAL } from "../shared/settings/general";
 import { inForce, type InForce } from "../shared/settings/in-force";
 import type { InForceOf } from "../shared/settings-kit/read-point";
 import type { BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
@@ -208,25 +210,34 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
   return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }), teamBriefing: briefing ? { on: briefing.on, mode: briefing.mode, file: briefing.file } : storedTeamBriefing() };
 }
 
+export type WebInForce = InForceOf<"alignment.review" | "experimental.antigravity" | "general.chat-homes">;
+
 /**
- * Settings → Alignment's Adversarial review, its one read point (rule R3): the value in force, what is stored and why,
- * read afresh from the file at every call. A chat's first start (chat-manager.ts) and the settings card read it here;
- * the screen's GET (readWebSettings) reads the same rule over the same file.
+ * Sova's own settings file (settings.json), its one read point (rule R3): each of the web store's settings' value in
+ * force, what is stored and why, by the shared in-force rule over the declaration and read afresh from the file at
+ * every call. A document of another version, or none, is the defaults. Every consumer reads its value here; the
+ * screen's GET (readWebSettings) reads the same rule over the same file.
  */
-export function reviewInForce(): InForceOf<"alignment.review">["alignment.review"] {
+export function webInForce(file: string = FILE): WebInForce {
   let doc: unknown;
   try {
-    doc = JSON.parse(readFileSync(FILE, "utf8"));
+    doc = JSON.parse(readFileSync(file, "utf8"));
   } catch {
     doc = undefined; // missing or corrupt: nothing stored
   }
-  return reviewIn(doc);
+  return {
+    "alignment.review": reviewIn(doc),
+    "experimental.antigravity": inForce(EXPERIMENTAL["experimental.antigravity"], { doc }),
+    "general.chat-homes": inForce(GENERAL["general.chat-homes"], { doc }),
+  };
 }
 
-/** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
-    Antigravity model would be listed or agy started, so turning it off takes effect at once. */
-export const antigravityOn = (): boolean => readWebSettings().experimental.antigravity;
+/** Settings → Alignment's Adversarial review, its value from the web store's read point (a chat's first start reads it). */
+export const reviewInForce = (): InForceOf<"alignment.review">["alignment.review"] => webInForce()["alignment.review"];
 
-/** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
-export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;
+/** Settings → Experimental's Antigravity (Google) switch, from the web store's read point. */
+export const antigravityOn = (): boolean => webInForce()["experimental.antigravity"].value;
+
+/** Settings → General's Chat homes switch, from the web store's read point. */
+export const chatHomesOn = (): boolean => webInForce()["general.chat-homes"].value;
 /** Settings → General's automatic compression switch as saved now (ON unless stored false). */

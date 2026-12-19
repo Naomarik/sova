@@ -160,13 +160,23 @@ export function trapFocus(root: HTMLElement, opts: { focus?: "first" | "root" } 
     }
     const first = focusable[0]!;
     const last = focusable[focusable.length - 1]!;
-    if (!focusable.includes(document.activeElement as HTMLElement)) {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !focusable.includes(active)) {
       e.preventDefault();
-      (e.shiftKey ? last : first).focus();
-    } else if (e.shiftKey && document.activeElement === first) {
+      // Focus sits inside the trap on what it doesn't tab to (a heading or row made focusable with tabindex -1):
+      // Tab goes to the next tabbable control after it in document order, Shift+Tab to the one before, wrapping at
+      // the ends. Outside the trap (or on the dialog itself) it still goes to the first or last control.
+      if (active && active !== root && root.contains(active)) {
+        const after = focusable.find((el) => !!(active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const before = [...focusable].reverse().find((el) => !!(active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING));
+        (e.shiftKey ? before ?? last : after ?? first).focus();
+      } else {
+        (e.shiftKey ? last : first).focus();
+      }
+    } else if (e.shiftKey && active === first) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && active === last) {
       e.preventDefault();
       first.focus();
     }

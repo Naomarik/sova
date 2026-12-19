@@ -613,9 +613,39 @@ async function quiesce(form: FormBinding<any>): Promise<void> {
   if (form.spec.save === "immediate" && form.saving()) await form.save();
 }
 
+/**
+ * A setting whose typical value R2 neither generates nor proves itself (item 117 follow-up, main chat choice (c)): the
+ * proof binding that proves it, by the proof helper's exported table and its row. R2 keeps the empty-box edge it
+ * proves, and records the typical value as proven by that binding; the "proven-by" check resolves the name against
+ * the proof's exported bindings and fails if it is renamed, removed or pending.
+ */
+export interface R2ProvenBy {
+  /** The proof helper module (repo-relative path). */
+  readonly module: string;
+  /** The binding table it exports (e.g. POOL_BINDINGS). */
+  readonly exports: string;
+  /** The binding's id in that table (the setting's id). */
+  readonly binding: string;
+}
+export const R2_PROVEN_BY: Readonly<Record<string, R2ProvenBy>> = {
+  "accounts.pool-keeper": { module: "server/settings-proof/bindings/accounts-pool.test.helper.ts", exports: "POOL_BINDINGS", binding: "accounts.pool-keeper" },
+};
+
+/** Resolves one R2_PROVEN_BY entry against the proof helper's exported binding table; fails when the table, the binding or its proof is gone. */
+export async function provenByBinding(id: string, entry: R2ProvenBy): Promise<unknown> {
+  const url = new URL(`../../../${entry.module}`, import.meta.url).href;
+  const mod = (await import(url)) as Record<string, unknown>;
+  const table = mod[entry.exports];
+  assert.ok(table && typeof table === "object", `${id}: its typical value is proven by ${entry.exports}["${entry.binding}"] in ${entry.module}, which exports no such binding table`);
+  const binding = (table as Record<string, unknown>)[entry.binding];
+  assert.ok(binding && typeof binding === "object", `${id}: its typical value is proven by ${entry.exports}["${entry.binding}"] in ${entry.module}, which is gone (renamed or removed)`);
+  assert.ok(!("pending" in (binding as object)), `${id}: its typical value's proof binding ${entry.exports}["${entry.binding}"] in ${entry.module} is pending, not proven`);
+  return binding;
+}
+
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy" | "proven-by";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
@@ -946,6 +976,16 @@ export const R2_CHECKS: readonly R2Check[] = [
       } finally {
         form.reset();
       }
+    },
+  },
+  {
+    key: "proven-by",
+    title: (id) => `${id}: its typical value is proven by the proof binding ${R2_PROVEN_BY[id]?.binding ?? "?"} in ${R2_PROVEN_BY[id]?.module ?? "?"} ${R2_PROVEN_BY[id]?.exports ?? "?"}`,
+    applies: (decl) => Object.hasOwn(R2_PROVEN_BY, decl.id),
+    async run(decl) {
+      const entry = R2_PROVEN_BY[decl.id];
+      assert.ok(entry, `${decl.id}: no provenBy entry`);
+      await provenByBinding(decl.id, entry);
     },
   },
 ];

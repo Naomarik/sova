@@ -45,7 +45,7 @@ export const FORM_SENTENCES = {
 export interface FormWords {
   /** The read-failed title: "Couldn't read the alignment settings.". */
   readFailed: string;
-  /** After the reason, on a failed read (Profiles: "Your profiles are unchanged."). */
+  /** The failed-read banner's body (Profiles: "Your profiles are unchanged."). */
   readUnchanged?: string;
   /** The save-failed title (Experimental: "Couldn't save the experimental settings."). */
   saveFailed?: string;
@@ -88,9 +88,9 @@ export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<a
   return formWordsFor(words, failed[0]!).readFailed;
 };
 
-/** The failed-read banner's body: each failed form's reason and its unchanged words, once each (a shared reason once). */
+/** The failed-read banner's body: each failed form's unchanged words, once each; never the read's error text (item 118). */
 export const readFailedBodies = (words: PageWords, failed: readonly FormBinding<any>[]): string =>
-  [...new Set(failed.map((f) => readFailedBody(f.loadError() ?? "", formWordsFor(words, f))))].join(" ");
+  [...new Set(failed.map((f) => readFailedBody(formWordsFor(words, f))))].join(" ");
 
 /** The words one form's banners say on this page, resolved. */
 export const formWordsFor = (words: PageWords, form: FormStatus): ResolvedFormWords => formWordsOf(typeof words === "function" ? words(form) : words);
@@ -104,8 +104,8 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   savedWithNotes: FORM_SENTENCES.savedWithNotes,
 });
 
-/** A failed read's banner body: the reason, then that nothing changed. */
-export const readFailedBody = (reason: string, w: ResolvedFormWords): string => `${sentence(reason)} ${w.readUnchanged}`;
+/** A failed read's banner body: the screen's own unchanged words only, never the read's error text (item 118). */
+export const readFailedBody = (w: ResolvedFormWords): string => w.readUnchanged;
 
 /**
  * A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. A save
@@ -364,8 +364,9 @@ export const tryAgainFailed = (forms: readonly FormBinding<any>[]) => (): void =
 };
 
 /**
- * The page's one failed read, at the top of the page, in the screen's words and the server's, with one Try Again that
- * reads every failed form again (item 85: one banner for the page, never one per form).
+ * The page's one failed read, at the top of the page, in the screen's own words only (never the server's error text,
+ * item 118), with one Try Again that reads every failed form again (item 85: one banner for the page, never one per
+ * form).
  */
 function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWords; screen: Screen }): JSX.Element {
   const failed = () => props.forms.filter((f) => f.loadError() !== null);

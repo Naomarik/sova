@@ -4,7 +4,12 @@
 // It counts what the helper itself compiled and the check loads, by following the compiled files' imports (no walk of
 // its own; a type-only import the helper also compiles isn't counted). One lazy import() in Markdown.tsx, reached
 // through ui.tsx's viewer, once made it most of the app: 106 modules loaded (159 compiled, 1.9 MB of source), 8-10 s
-// cold for each R1 file; today 8 modules, about 66 KB, under 1 s cold.
+// cold for each R1 file; the guard must still catch that class. Budget (main-chat ruling on FR-2, option (a)): 32
+// modules / 300 KB per screen component. Basis measured in FR-2 on feat/settings-accounts 20ff03e0f: cold compile is
+// about 20 ms per kit-size module plus a fixed cost (~0.45-0.65 s tool load in a fresh process), so 32 modules compile
+// in under 1 s and an Accounts-size test (28 modules, 265 KB) is 2.4-2.6 s cold, still under R6's 5 s ceiling; that
+// ceiling sits at about 140-160 kit-size modules (>1 MB). 32 is 3.3x below the 106 loaded / 5x below the 159 compiled
+// class and keeps the 300 KB byte cap.
 // First run in a fresh checkout compiles (under 1 s); later runs reuse .cache/settings-kit-ssr.
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -19,7 +24,7 @@ const PAGE_TSX = resolve(LIB, "../components/form/page.tsx");
 const CACHE_DIR = resolve(LIB, "../../.cache/settings-kit-ssr");
 
 /** Per screen: the most modules and compiled kilobytes the R1 check may compile (PageView's own share included). */
-const MAX_MODULES = 24;
+const MAX_MODULES = 32;
 const MAX_KB = 300;
 
 /** Every .tsx a test under src/lib hands the R1 helper as a screen's component (`component: new URL("…", import.meta.url)`). */

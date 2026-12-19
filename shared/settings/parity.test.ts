@@ -118,11 +118,13 @@ const holds = (t: Item, id: string, itemId?: string): boolean =>
 /** Why a target is no target, or null when it names something real. */
 function targetProblem(item: Item, to: string): string | null {
   if (to.startsWith("frame:")) {
-    const m = /^frame:([a-z-]+)#([a-z-]+)$/.exec(to);
+    const m = /^frame:([a-z-]+)#([a-z0-9-]+)$/.exec(to);
     if (!m) return "a frame target is frame:<screen>#<part>";
     if (![...SCREENS, ...NOT_SCREENS].includes(m[1]!)) return `no screen ${m[1]}`;
     const parts: readonly string[] = m[1] === "shell" ? [...FRAME_PARTS, ...SHELL_PARTS] : FRAME_PARTS;
-    if (!parts.includes(m[2]!)) return `the frame has no part ${m[2]} (${parts.join(", ")})`;
+    // A titled section's heading is the frame's part `section-<id>` (item 30): the page's section id, its heading's mark.
+    const sectionHeading = m[1] !== "shell" && /^section-[a-z0-9][a-z0-9-]*$/.test(m[2]!);
+    if (!parts.includes(m[2]!) && !sectionHeading) return `the frame has no part ${m[2]} (${parts.join(", ")})`;
     // A screen's search box filters what it shows, its scope picks what it shows; both keep nothing: the frame's only controls.
     if (item.kind === "control" && !(FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return "a control is a setting, never the frame, unless it is the screen's search box or its scope";
     if (item.kind !== "control" && (FRAME_CONTROLS as readonly string[]).includes(m[2]!)) return `only a control is the frame's ${m[2]}`;
@@ -245,6 +247,14 @@ test("every way into Settings listed is one today's inventory shows", () => {
   for (const screen of SCREENS)
     for (const part of ["heading", "where"]) assert.equal(targetProblem({ kind: "state", text: "x", to: `frame:${screen}#${part}` }, `frame:${screen}#${part}`), null, `frame:${screen}#${part}`);
   assert.ok(targetProblem({ kind: "state", text: "x", to: "frame:general#footer" }, "frame:general#footer"));
+  // A titled section's heading: frame:<screen>#section-<id>, a fact of that screen (item 30). Never a section of the shell, never a malformed slug.
+  for (const screen of SCREENS) {
+    const to = `frame:${screen}#section-summary-sizes`;
+    assert.equal(targetProblem({ kind: "fact", text: "x", to }, to), null, to);
+  }
+  assert.ok(targetProblem({ kind: "fact", text: "x", to: "frame:shell#section-x" }, "frame:shell#section-x"));
+  assert.ok(targetProblem({ kind: "fact", text: "x", to: "frame:general#section-" }, "frame:general#section-"));
+  assert.ok(targetProblem({ kind: "fact", text: "x", to: "frame:general#sections-x" }, "frame:general#sections-x"));
 });
 
 test("the check itself: a button holds a setting only by choosing a staged one-pick setting", () => {

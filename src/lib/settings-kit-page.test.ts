@@ -124,3 +124,13 @@ test("an immediate form says a failed change on its row (<id>#failed) and draws 
   assert.match(out, /data-item="general\.summary-line#failed"[^>]*>Summary lines are off on this host\.</, "said on the row");
   assert.doesNotMatch(out, /#save-error/, "and not again on the page");
 });
+
+test("a titled section's heading draws its mark frame:<screen>#section-<id>; an untitled section draws no heading mark (item 30)", async () => {
+  const { form } = await staged();
+  const out = render(ALIGN, form);
+  assert.match(out, /<h3 class="sec-title" id="settings-alignment-choices-title" data-item="frame:alignment#section-choices" tabindex="-1">Plan choices<\/h3>/);
+  const untitled: Page<"alignment"> = { screen: "alignment", sections: [{ id: "opening", items: [{ row: "alignment.visuals" }] }] };
+  const bare = render(untitled, form);
+  assert.doesNotMatch(bare, /frame:alignment#section-opening/, "an untitled section has no heading to mark");
+  assert.doesNotMatch(bare, /<h3 class="sec-title"/);
+});

@@ -24,6 +24,7 @@ import {
   lineModelsInForce,
   loadConfig,
   saveSummarizerChain,
+  saveSummaryLineLimits,
   type SummarizerSettings,
 } from "../../pi-config/extensions/topic-outline/config.ts";
 import { readSummarizerSettings, summarizerChainEntries } from "../topic-outline-settings";
@@ -37,10 +38,16 @@ mkdirSync(dir, { recursive: true });
 const file = join(dir, "topic-outline.json");
 const HAIKU = latestClaude("haiku").id;
 const SONNET = latestClaude("sonnet").id;
-const VALUE_A: SummarizerSettings = { primary: { backend: "pi", model: "prov/one" }, fallback: { backend: "claude-code", model: HAIKU } };
-const VALUE_B: SummarizerSettings = { primary: { backend: "claude-code", model: SONNET }, fallback: { backend: "pi", model: "prov/two" } };
+const VALUE_A: SummarizerSettings = { primary: { backend: "pi", model: "prov/one", timeoutMs: 5000 }, fallback: { backend: "claude-code", model: HAIKU, maxBudgetUsd: 1 } };
+const VALUE_B: SummarizerSettings = { primary: { backend: "claude-code", model: SONNET, timeoutMs: 45000, maxBudgetUsd: 0.05 }, fallback: { backend: "pi", model: "prov/two", timeoutMs: 7000 } };
 const VALUES = [VALUE_A, VALUE_B];
 const entriesOf = (v: SummarizerSettings) => [v.primary, ...(v.fallback ? [v.fallback] : [])];
+/** The choices only (backend and model), as the model picker's GET names them: the limits are the value's own members. */
+const choicesOf = (v: SummarizerSettings): SummarizerSettings => ({
+  primary: { backend: v.primary.backend, model: v.primary.model },
+  fallback: v.fallback ? { backend: v.fallback.backend, model: v.fallback.model } : null,
+});
+const chainChoices = (v: SummarizerSettings) => entriesOf(v).map((m) => ({ backend: m.backend, model: m.model }));
 
 /** Each way the summary line is read: the read point, Sova's row, the extension's chain for a session, the merge queue's. */
 function reads() {
@@ -54,9 +61,9 @@ function reads() {
 }
 const all = (v: SummarizerSettings) => ({
   lineModelsInForce: { value: v, why: "stored", stored: v },
-  "readSummarizerSettings (the row's read)": v,
-  "loadConfig (a session's chain)": entriesOf(v),
-  "summarizerChainEntries (the merge queue)": entriesOf(v),
+  "readSummarizerSettings (the row's read)": choicesOf(v),
+  "loadConfig (a session's chain)": chainChoices(v),
+  "summarizerChainEntries (the merge queue)": chainChoices(v),
 });
 
 describe("the Summary line's read point follows every write", () => {
@@ -83,7 +90,8 @@ describe("the Summary line's read point says what is stored and why", () => {
     const defaults = defaultLineModels();
     rmSync(file, { force: true });
     assert.deepEqual(lineModelsInForce(dir)[ID], { value: defaults, why: "default", stored: undefined });
-    assert.deepEqual(readSummarizerSettings(file).settings, defaults);
+    assert.deepEqual(readSummarizerSettings(file).settings, choicesOf(defaults));
+    assert.deepEqual(readSummarizerSettings(file).defaults, choicesOf(defaults));
     assert.equal(readSummarizerSettings(file).usingDefaults, true);
     assert.equal(readSummarizerSettings(file).unreadable, undefined);
     assert.equal(readSummarizerSettings(file).beyond, 0);
@@ -91,7 +99,7 @@ describe("the Summary line's read point says what is stored and why", () => {
       writeFileSync(file, text);
       assert.deepEqual(lineModelsInForce(dir)[ID], { value: defaults, why: "default", stored: undefined }, text);
       assert.ok(readSummarizerSettings(file).unreadable, text);
-      assert.deepEqual(readSummarizerSettings(file).settings, defaults, text);
+      assert.deepEqual(readSummarizerSettings(file).settings, choicesOf(defaults), text);
     }
     writeFileSync(file, JSON.stringify({ summarizers: [{ backend: "bogus", model: "x" }, { backend: "pi", model: "" }, null, 3] }));
     assert.deepEqual(lineModelsInForce(dir)[ID], { value: defaults, why: "default", stored: undefined });
@@ -102,6 +110,16 @@ describe("the Summary line's read point says what is stored and why", () => {
     assert.deepEqual(lineModelsInForce(dir)[ID], { value: stored, why: "stored", stored });
     assert.equal(readSummarizerSettings(file).beyond, 2);
     assert.deepEqual(readSummarizerSettings(file).settings, stored);
+  });
+
+  test("the limits members are saved through the owner's writer and read back", () => {
+    assert.equal(saveSummarizerChain(VALUE_A, dir), null);
+    assert.equal(saveSummaryLineLimits([{ timeoutMs: 9000, maxBudgetUsd: 2 }, { timeoutMs: 3000 }], dir), null);
+    assert.deepEqual(lineModelsInForce(dir)[ID].value, {
+      primary: { backend: "pi", model: "prov/one", timeoutMs: 9000, maxBudgetUsd: 2 },
+      fallback: { backend: "claude-code", model: HAIKU, timeoutMs: 3000 },
+    });
+    assert.ok(!("timeoutMs" in readSummarizerSettings(file).settings.primary), "the model picker's GET keeps to backend and model");
   });
 
   test("the read point takes its directory as an argument and reads it afresh", () => {
@@ -138,13 +156,11 @@ const ANY = [
   "lineModelsOfChain",
   "parseLineModels",
   "lineModelsOfDoc",
+  "SummaryLineLimit",
 ];
 /** Modules that may take more from the owner, the names, and why. */
 const PER: Record<string, { names: string[]; why: string }> = {
-  "server/sova-settings.ts": {
-    names: ["readSummarizerLimits", "checkSummarizerLimits", "writeSummarizerLimits"],
-    why: "the Create chat's summaries.limits card reads and saves each entry's timeoutMs / maxBudgetUsd through the owner (not declared settings yet: Kit item 76)",
-  },
+  "server/sova-settings.ts": { names: ["saveSummaryLineLimits"], why: "the Create chat's summaries.limits card saves the limits members through the owner writer" },
 };
 /** Product modules that name topic-outline.json outside the owner, and why none of them acts on a value. */
 const NAMES_FILE: Record<string, string> = {
@@ -156,6 +172,7 @@ const NAMES_FILE: Record<string, string> = {
 /** Callers that only show or save the summary line, and why. */
 const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
   "server/topic-outline-settings.ts": { shows: "all", why: "Settings → Summaries' own reader and writer: the row's GET and PUT and the merge queue's chain entries, through the owner" },
+  "server/sova-settings.ts": { shows: "all", why: "a Create chat's settings card reads the chain through the read point and writes its limits through the owner writer" },
 };
 
 const sources = productSources();

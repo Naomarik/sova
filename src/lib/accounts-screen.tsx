@@ -479,8 +479,14 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       key: (provider) => sliceNowOf(partForProvider(provider)).keyActionFor!(rt, provider),
       takeBack: (id) => sliceNowOf("claude").takeBackFor!(rt, id),
       addLogin,
+      get addLoginCancel() {
+        return sliceNowOf("claude").addLoginCancel!(rt);
+      },
       openaiSignIn,
       openaiSignOut,
+      get openaiCancel() {
+        return sliceNowOf("openai").openaiCancel!(rt);
+      },
       antiCheck,
     },
     clearConfirms,

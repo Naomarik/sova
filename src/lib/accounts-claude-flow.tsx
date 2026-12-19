@@ -18,6 +18,7 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
   const [copied] = ctx.ui.claudeCopied;
   const [target] = ctx.ui.flowTarget;
   const f = flow;
+  const cancelPart = claudeSlice.addLoginCancel(ctx);
   return (
     <div class="accounts-flow" aria-live="polite">
       <Show when={f()?.state === "starting"}>
@@ -52,7 +53,7 @@ export function ClaudeFlowPanel(p: { ctx: AccountsEditorCtx }): JSX.Element {
             />
           </div>
           <span class="button-row">
-            <button type="button" class="button button-sm button-ghost" disabled={false} onClick={() => void ctx.cancelClaudeFlow()}>Cancel</button>
+            <ButtonRow action={cancelPart} />
             <ButtonRow action={ctx.addLogin} label={f()?.state === "finishing" ? "Signing In…" : "Finish Sign-In"} />
           </span>
         </div>

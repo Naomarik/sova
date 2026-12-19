@@ -717,6 +717,31 @@ test("ACC-054: closing Settings mid-sign-in cancels the Claude and OpenAI sign-i
   assert.equal(sc.state.ui.openaiFlow[0](), null);
 });
 
+test("Kit 52/127: the Claude and OpenAI sign-in Cancels are the declared parts accounts.add-login#cancel and accounts.openai-sign-in#cancel: they DELETE the flow and close it", async () => {
+  const { srv, sc } = await setup({ open: "claude" });
+  await sc.state.bindings.addLogin.press(async () => true);
+  assert.equal(sc.state.ui.claudeFlow[0]()?.state, "waiting");
+  const claudeCancel = sc.state.bindings.addLoginCancel;
+  assert.equal(claudeCancel.decl.id, "accounts.add-login#cancel");
+  assert.equal(claudeCancel.decl.label, "Cancel");
+  srv.reqs.length = 0;
+  await claudeCancel.press(async () => true);
+  assert.deepEqual(srv.reqs.map((r) => `${r.method} ${r.path}`), ["DELETE /api/claude/accounts/flow"]);
+  assert.equal(sc.state.ui.claudeFlow[0](), null);
+
+  const openai = await setup({ open: "openai" });
+  await openai.sc.state.bindings.openaiSignIn.press(async () => true);
+  openai.srv.s.loginPoll = [];
+  openai.sc.state.ui.openaiFlow[1]({ state: "code", userCode: "ABCD", url: "https://auth.openai.com/codex", expiresAt: NOW + 900_000 });
+  const openaiCancel = openai.sc.state.bindings.openaiCancel;
+  assert.equal(openaiCancel.decl.id, "accounts.openai-sign-in#cancel");
+  assert.equal(openaiCancel.decl.label, "Cancel");
+  openai.srv.reqs.length = 0;
+  await openaiCancel.press(async () => true);
+  assert.deepEqual(openai.srv.reqs.filter((r) => r.method !== "GET").map((r) => `${r.method} ${r.path}`), ["DELETE /api/settings/accounts/openai/login"]);
+  assert.equal(openai.sc.state.ui.openaiFlow[0](), null);
+});
+
 test("ACC-060: Enter in the paste box saves a key through the form (one PUT), and the paste stays when refused", async () => {
   const { srv, form, sc, live } = await setup({ open: "deepseek" });
   const part = form.part("accounts.api-keys", {

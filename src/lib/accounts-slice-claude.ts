@@ -4,9 +4,9 @@
  */
 import type { ClaudeLoginRow } from "../../shared/protocol";
 import { ACCOUNTS } from "../../shared/settings/accounts";
-import type { ActionBinding, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, Transport } from "../../shared/settings-kit";
 import type { AccountsRuntime } from "./accounts-runtime";
-import { makeAction } from "./accounts-action";
+import { makeAction, makeActionPart } from "./accounts-action";
 import { nameOf } from "./accounts-text";
 import { removeLoginQuestion } from "./claude-pool";
 import { readRoute } from "./settings-kit/http";
@@ -33,6 +33,20 @@ export function ensureCli(rt: AccountsRuntime): void {
       { failed: "Claude Code CLI: couldn't check." },
     ),
   );
+}
+
+const cancelParts = new WeakMap<AccountsRuntime, ActionPartBinding>();
+/** The Add Login flow's Cancel button: the declared accounts.add-login#cancel part (Kit 52/127). */
+export function addLoginCancel(rt: AccountsRuntime): ActionPartBinding {
+  let b = cancelParts.get(rt);
+  if (!b) {
+    b = makeActionPart(ACCOUNTS["accounts.add-login"], "cancel", async () => {
+      await rt.cancelClaudeFlow();
+      return { status: "saved", notes: [] };
+    }, rt.t, rt.cells);
+    cancelParts.set(rt, b);
+  }
+  return b;
 }
 
 export const onOpen = ensureCli;

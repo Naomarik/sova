@@ -15,7 +15,7 @@ import { Chip } from "../components/ui";
 export const slice: PartSlice = { ...openaiSlice, ...keysSlice };
 
 export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
-  const { live, ui, openaiSignIn, openaiSignOut, cancelOpenAiFlow } = ctx;
+  const { live, ui, openaiSignIn, openaiSignOut } = ctx;
   const [openaiFlow, setOpenaiFlow] = ui.openaiFlow;
   const [openaiAnswer, setOpenaiAnswer] = ui.openaiAnswer;
   const [openaiCopied] = ui.openaiCopied;
@@ -24,6 +24,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
   const [now] = ui.now;
   const info = () => live.keys.get();
   const oa = () => live.openai.get();
+  const cancelPart = openaiSlice.openaiCancel(ctx);
   return (
     <>
       <div data-item="accounts.openai-sign-in#intro">
@@ -67,7 +68,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                       <Show when={f().state === "starting"}>
                         <div data-item="accounts.openai-sign-in#starting">
                           <p class="field-hint">Starting OpenAI's sign-in…</p>
-                          <button type="button" class="button button-sm button-ghost" onClick={() => void cancelOpenAiFlow()}>Cancel</button>
+                          <ButtonRow action={cancelPart} />
                         </div>
                       </Show>
                       <Show when={f().state === "code"}>
@@ -83,7 +84,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                               </p>
                               <p class="field-hint">We'll finish here once OpenAI accepts the code.</p>
                               <span class="button-row">
-                                <button type="button" class="button button-sm button-ghost" onClick={() => void cancelOpenAiFlow()}>Cancel</button>
+                                <ButtonRow action={cancelPart} />
                               </span>
                             </div>
                           );
@@ -119,7 +120,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                                 />
                               </div>
                               <span class="button-row">
-                                <button type="button" class="button button-sm button-ghost" onClick={() => void cancelOpenAiFlow()}>Cancel</button>
+                                <ButtonRow action={cancelPart} />
                                 <ButtonRow action={openaiSignIn} label="Finish Sign-In" />
                               </span>
                             </div>
@@ -130,7 +131,7 @@ export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX
                         <div data-item="accounts.openai-sign-in#done">
                           <p class="field-hint">Signing in…</p>
                           <span class="button-row">
-                            <button type="button" class="button button-sm button-ghost" onClick={() => void cancelOpenAiFlow()}>Cancel</button>
+                            <ButtonRow action={cancelPart} />
                           </span>
                         </div>
                       </Show>

@@ -11,7 +11,7 @@ import type {
   ProviderKeyRow,
   UsageProvider,
 } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FactBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, EditorProps, FactBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import type { EditorDraw } from "../components/form/editor";
 import type { Cells } from "./settings-kit/cells";
 import type { FactHandle } from "./settings-kit/facts";
@@ -70,8 +70,10 @@ export interface AccountsState {
     key(provider: string): { remove: ActionBinding; test: ActionBinding };
     takeBack(id: string): ActionBinding;
     addLogin: ActionBinding;
+    addLoginCancel: ActionPartBinding;
     openaiSignIn: ActionBinding;
     openaiSignOut: ActionBinding;
+    openaiCancel: ActionPartBinding;
     antiCheck: ActionBinding;
   };
   /** Close every confirm and clear every action error this factory made (a visit's end / a named state's start). */
@@ -132,6 +134,7 @@ export interface PartSlice {
   loginAction?(rt: AccountsRuntime, id: string, pooled: boolean, opts?: { signInAgain?: boolean }): { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding };
   takeBackFor?(rt: AccountsRuntime, id: string): ActionBinding;
   addLoginDisabled?(rt: AccountsRuntime): string | null;
+  addLoginCancel?(rt: AccountsRuntime): ActionPartBinding;
   addLoginRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   clearRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
   removeRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
@@ -144,6 +147,7 @@ export interface PartSlice {
   // OpenAI
   openaiSignInDisabled?(rt: AccountsRuntime): string | null;
   openaiSignOutQuestion?(rt: AccountsRuntime): string;
+  openaiCancel?(rt: AccountsRuntime): ActionPartBinding;
   openaiSignInRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   openaiSignOutRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   copyOpenaiUrl?(rt: AccountsRuntime, url: string): Promise<void>;

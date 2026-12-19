@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ConfirmAnswer, type ConfirmOptionAsk, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -108,6 +108,36 @@ export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Chec
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
 
+// Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
+// (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
+// plain data too.
+export const ROW_TITLE: RowCopy<boolean> = { title: "Draws a picture when it helps." };
+// @ts-expect-error a tooltip is plain words, never a function
+const ROW_TITLE_FN: RowCopy<boolean> = { title: () => "Draws a picture when it helps." };
+export const BUTTON_PLACEMENT: ButtonRowProps = { action: null as never, label: "Manage office", name: "Manage office", look: "destructive", title: "Remove this sender." };
+export const BUTTON_QUIET: ButtonRowProps = { action: null as never, look: "quiet" };
+// @ts-expect-error a button's look is destructive or quiet only
+const BUTTON_LOOK_OTHER: ButtonRowProps = { action: null as never, look: "danger" };
+// @ts-expect-error a placement label is plain words
+const BUTTON_LABEL_FN: ButtonRowProps = { action: null as never, label: () => "Manage" };
+// Item 17: a list row drawn as one textarea of `rows` lines.
+export const LIST_LINES: RowCopy<string[]> = { lines: { rows: 3 }, placeholder: "~/work/client" };
+// @ts-expect-error lines gives its row count as a number
+const LIST_LINES_BAD: RowCopy<string[]> = { lines: { rows: "3" } };
+// @ts-expect-error lines is plain data, never a function
+const LIST_LINES_FN: RowCopy<string[]> = { lines: () => ({ rows: 3 }) };
+// Item 87: a fact part's disclosure (DisclosureBinding, DisclosureRowProps) opens a document in the reading window
+// and saves nothing. Its words are plain data; the read answers the document.
+export const DISCLOSURE_DOC: DisclosureDoc = { title: "Release notes", subtitle: "v0.42.0", markdown: "# Notes" };
+// @ts-expect-error a disclosure's document carries its markdown
+const DISCLOSURE_DOC_NO_MARKDOWN: DisclosureDoc = { title: "Release notes" };
+export const DISCLOSURE_PROPS: DisclosureRowProps = {
+  disclosure: { decl: SETTINGS["general.version"], part: "built-in-notes", label: "Release Notes", failed: "Couldn't read the release notes.", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC },
+  title: "Read this copy's built-in notes",
+};
+// @ts-expect-error a disclosure's words are plain strings
+const DISCLOSURE_LABEL_BAD: DisclosureBinding = { decl: SETTINGS["general.version"], part: "built-in-notes", label: 3, failed: "x", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC };
+
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.
 export const confirmAsk = (a: ActionBinding): Promise<SaveOutcome> => a.press(async (q, options): Promise<ConfirmAnswer> => (options.length ? { yes: true, options: { [options[0]!.key]: true } } : q.length > 0));
@@ -120,6 +150,21 @@ export const CONFIRM_NO_YES: ConfirmAnswer = { options: {} };
 export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-data": "yes" } };
 // @ts-expect-error every offered option says its boolean default (never omitted)
 export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
+
+// Change 20 (item 65): a confirm's question is one string or several lines; asking() carries it; ButtonRow props carry
+// own button words/part names and a declared confirmAction; change 22 (item 110): a gated confirm's answer carries the
+// typed text.
+export const CONFIRM_QUESTION: ConfirmQuestion[] = ["One line.", ["First line.", "Second line."]];
+export const CONFIRM_TYPED: ConfirmAnswer = { yes: true, options: {}, typed: "UNLINK" };
+export const CONFIRM_ASK: ConfirmAsk = { question: ["First line."], options: [{ key: "delete-data", label: "Also delete its data", default: false }] };
+export const BUTTON_CONFIRM_COPY: ButtonRowProps = {
+  action: null as never,
+  confirmCopy: { confirm: "Restart Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now", cancel: "cancel" } },
+};
+// @ts-expect-error a confirm's typed gate text is a string
+export const CONFIRM_TYPED_BAD: ConfirmAnswer = { yes: true, options: {}, typed: 7 };
+// @ts-expect-error a confirmCopy part name is a string
+export const BUTTON_CONFIRM_PARTS_BAD: ButtonRowProps = { action: null as never, confirmCopy: { parts: { question: 1 } } };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [

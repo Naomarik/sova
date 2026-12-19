@@ -32,6 +32,7 @@ import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
+import { clearActionConfirms } from "./actions";
 import { plainCells } from "./cells";
 import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
 import type { OfferRead } from "../../components/form/model-catalog";
@@ -142,10 +143,11 @@ export interface R1Words {
   readUnchanged?: string;
   saveFailed?: string;
   saveUnchanged?: string;
+  savePartial?: string;
 }
 
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
-export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+export type R1Sentences = Required<Omit<R1Words, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
 export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
@@ -941,8 +943,27 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
  * when the mark it belongs to may no longer be drawn). A quoted word found in none of them is unsaid.
  */
 export function textsOfMark(to: string, own: string, named: readonly string[], spoken: readonly string[] = []): string[] {
-  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)])), ...spoken.filter(Boolean)];
+  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el), ...titlesOf(el)])), ...spoken.filter(Boolean)];
 }
+
+/**
+ * The title attributes of a marked element and of every element inside it (item 95): words a browser shows on hover.
+ * Entities are read as their characters and tags stay text, so a "<provider>" placeholder in a title still matches.
+ */
+export function titlesOf(el: string): string[] {
+  return [...el.matchAll(/\stitle="([^"]*)"/g)].map((m) => attrTextOf(m[1]!)).filter(Boolean);
+}
+
+/** An attribute's words as a browser reads them: entities decoded, whitespace collapsed, tags never stripped. */
+const attrTextOf = (s: string): string =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
 export function placeholdersOf(el: string): string[] {
@@ -1069,18 +1090,25 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[]> {
   const { PageView, words, views, editors, facts, actions, options, offer, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
   };
+  // A named state opens a confirm by calling its binding's press with an ask that waits (item 65): each state starts
+  // with no confirm open on the actions seen so far, as a fresh visit does.
+  const seenActions: ActionBinding[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
+    // Desk 2 (c) / item 111: one tick before the state sets itself up, so the previous render's deferred SSR cleanup
+    // (cleanNode: a view's or row's onCleanup) has run first and can't wipe what this state prepares (an action error).
+    await new Promise((r) => setTimeout(r, 0));
+    clearActionConfirms(seenActions);
     const b = await state.enter({ forms });
     // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
     // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.
@@ -1088,10 +1116,11 @@ export async function drawNamedStates(
     const spoken = announcement();
     clearSpoken();
     const all = { ...actions, ...b.actions };
+    for (const a of Object.values(b.actions ?? {})) seenActions.push(a);
     const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all, ...(offer ? { offer } : {}) }));
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all) });
   }
   return named;
 }
@@ -1485,6 +1514,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
       if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
+      if (f.sentences.savePartial) need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
     }
   }
   // A save that landed in part never says the saved setting is unchanged.
@@ -1501,8 +1531,48 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+    if (r.partial.sentences.savePartial) need(says(part, r.partial.sentences.savePartial), `the partial save doesn't say "${r.partial.sentences.savePartial}"`);
   }
   return out;
+}
+
+/**
+ * Item 65's confirm checks over one render: for each action binding asking a confirm in it (a named state opens it on
+ * the binding), the confirm group (role="group" marked `<id>#<question part>`) must hold every line of the question,
+ * its yes button and its cancel button (marks `<id>#<part>` inside the group), and every declared action drawn inside
+ * the group (a confirmAction) must be labelled from its declaration. Each problem is one line.
+ */
+export function confirmProblems(screen: Screen, out: string, actions: readonly ActionBinding[]): string[] {
+  const problems: string[] = [];
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const action of actions) {
+    const a = action.asking();
+    if (!a) continue;
+    const id = action.decl.id;
+    const group = [...out.matchAll(/<[a-zA-Z][^>]*\srole="group"[^>]*>/g)]
+      .map((m) => elementAt(out, m.index!) ?? "")
+      .find((el) => new RegExp(`\\sdata-item="${esc(id)}#[^"]*"`).test(el));
+    if (!group) {
+      problems.push(`confirm ${id}: its confirm group (role="group" marked ${id}#<part>) isn't drawn`);
+      continue;
+    }
+    const text = textOf(group);
+    const lines = typeof a.question === "string" ? [a.question] : a.question;
+    for (const line of lines) if (!text.includes(textOf(line))) problems.push(`confirm ${id}: its question line "${line}" isn't drawn inside the confirm group`);
+    const buttons = [...group.matchAll(/<button\b[^>]*>/g)].map((m) => elementAt(group, m.index!) ?? m[0]);
+    const own = buttons.filter((b) => new RegExp(`\\sdata-item="${esc(id)}#[^"]*"`).test(b));
+    if (own.length < 2) problems.push(`confirm ${id}: draws ${own.length} of its own buttons inside the confirm group (a yes button and a cancel button are expected)`);
+    for (const b of buttons) {
+      const mark = /\sdata-item="([^"]+)"/.exec(b)?.[1];
+      if (!mark || mark.startsWith(`${id}#`)) continue;
+      const d = declOf(mark.split("#")[0]!);
+      if (d && isAction(d)) {
+        const named = textOf(b) || /\saria-label="([^"]*)"/.exec(b)?.[1] || "";
+        if (named !== d.label) problems.push(`confirm ${id}: the action ${mark} inside the confirm isn't labelled from its declaration ("${d.label}"): "${named}"`);
+      }
+    }
+  }
+  return problems;
 }
 
 /**
@@ -1765,6 +1835,12 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
     fail(misnamed, `${screen}: rows whose name isn't their label`);
+    // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
+    // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.
+    fail(
+      named.flatMap((n) => confirmProblems(screen, n.out, n.actions ?? []).map((p) => `state ${n.name}: ${p}`)),
+      `${screen}: confirms whose question lines, buttons or confirmAction aren't drawn as declared`,
+    );
 
     // A composite's problem across its parts (its form's check) is said on the page, under <id>#problems.
     const lines = await checkLineProblems(() => makeForms(screen, {}, options), render, prime);

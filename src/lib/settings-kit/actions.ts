@@ -245,7 +245,15 @@ export function createActionPart(decl: Action | Setting, key: string, run: Actio
   const part = (decl.parts ?? []).find((p) => p.key === key);
   if (!part) throw new Error(`settings kit: ${decl.id}#${key} is not a declared part of ${decl.id}: declare it in its parts`);
   const id = `${decl.id}#${key}` as const;
-  const partDecl: ActionPartDecl = { id, label: part.label, of: decl, ...(part.confirm !== undefined ? { confirm: part.confirm } : {}) };
+  const partDecl: ActionPartDecl = {
+    id,
+    label: part.label,
+    of: decl,
+    ...(part.confirm !== undefined ? { confirm: part.confirm } : {}),
+    ...(part.icon !== undefined ? { icon: part.icon } : {}),
+    ...(part.iconSmall !== undefined ? { iconSmall: part.iconSmall } : {}),
+    ...(part.size !== undefined ? { size: part.size } : {}),
+  };
   const shape: ActionShape = { id, ...(part.confirm !== undefined ? { confirm: part.confirm } : {}) };
   return made(shape, run, transport, cells, opts, (core) => ({ decl: partDecl, ...core }));
 }

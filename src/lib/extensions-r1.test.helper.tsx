@@ -44,24 +44,24 @@ type Snap = keyof typeof EXTENSIONS_SNAPSHOTS;
 const r1Live = snapshotLive();
 const bindings = (live: ExtensionsLive) => ({ views: makeExtensionsViews(live.source), editors: makeExtensionsEditors(live.source) });
 
-const state = (shows: readonly string[], setup: (live: ExtensionsLive) => void): R1State => ({
+const state = (shows: readonly string[], setup: (live: ExtensionsLive) => void | Promise<void>): R1State => ({
   shows,
-  enter() {
+  async enter() {
     r1Live.reset();
-    setup(r1Live);
+    await setup(r1Live);
     return bindings(r1Live);
   },
 });
 
 /** A named state over one snapshot of the installed list. */
-const snap = (shows: readonly string[], name: Snap, extra?: (live: ExtensionsLive) => void): R1State =>
+const snap = (shows: readonly string[], name: Snap, extra?: (live: ExtensionsLive) => void | Promise<void>): R1State =>
   state(shows, (live) => {
     live.noteAnswer(EXTENSIONS_SNAPSHOTS[name] as never);
     extra?.(live);
   });
 
 /** A named state over an empty list with an add-flow state. */
-const flow = (shows: readonly string[], add: Parameters<ExtensionsLive["setAdd"]>[0], extra?: (live: ExtensionsLive) => void): R1State =>
+const flow = (shows: readonly string[], add: Parameters<ExtensionsLive["setAdd"]>[0], extra?: (live: ExtensionsLive) => void | Promise<void>): R1State =>
   state(shows, (live) => {
     live.noteAnswer(installedInfo([]));
     live.setAdd(add);
@@ -78,7 +78,11 @@ export const EXTENSIONS_STATES: R1States = {
   "extensions.installed#not-usable": snap(["extensions.installed#not-usable", "extensions.installed#row", "extensions.installed#status", "extensions.remove"], "not-usable"),
   "extensions.installed#folder-not-found": snap(["extensions.installed#folder-not-found", "extensions.installed#row", "extensions.installed#status", "extensions.choose-folder", "extensions.remove"], "folder-not-found"),
   "extensions.installed#needs-newer": snap(["extensions.installed#needs-newer", "extensions.installed#row", "extensions.installed#status", "extensions.installed#restart-sova", "extensions.remove"], "needs-newer"),
-  "extensions.installed#restart-sova": snap(["extensions.installed#needs-newer", "extensions.installed#restart-sova", "extensions.remove"], "needs-newer", (live) => live.setRestartAvailable(true)),
+  "extensions.installed#restart-sova": snap(["extensions.installed#needs-newer", "extensions.installed#restart-sova", "extensions.remove"], "needs-newer", async (live) => {
+    // After the answer's updates probe settled (stand-ins: no newer code), say newer code here can restart.
+    await new Promise((r) => setTimeout(r, 0));
+    live.setRestartAvailable(true);
+  }),
   "extensions.installed#waiting": snap(["extensions.installed#waiting", "extensions.installed#row", "extensions.installed#status", "extensions.approve#open", "extensions.remove"], "waiting"),
   "extensions.installed#changed": snap(["extensions.installed#changed", "extensions.installed#row", "extensions.installed#status", "extensions.approve#open", "extensions.installed#log", "extensions.remove"], "changed"),
   "extensions.installed#off": snap(["extensions.installed#off", "extensions.installed#row", "extensions.installed", "extensions.remove"], "off"),

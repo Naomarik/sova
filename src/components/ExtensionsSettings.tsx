@@ -813,19 +813,22 @@ function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.lin
   const info = () => extensionsAnswer();
   const rows = () => info()?.rows ?? [];
   const homeOf = () => info()?.home ?? home();
+  const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
   return (
-    <Show when={info()}>
-      <div class="exts-installed">
-        <Show when={rows().length}>
-          <p class="exts-count" role="status">
-            {countLine(rows())}
-          </p>
-          <div class="exts-cards">
-            <For each={rows()}>{(row) => <Card row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
-          </div>
+    <div class="exts-installed" data-item="extensions.installed" aria-busy={busy() ? "true" : undefined}>
+      <div class="exts-installed-inner" data-item="extensions.link-trust" aria-busy={busy() ? "true" : undefined}>
+        <Show when={info()}>
+          <Show when={rows().length}>
+            <p class="exts-count" role="status">
+              {countLine(rows())}
+            </p>
+            <div class="exts-cards">
+              <For each={rows()}>{(row) => <Card row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
+            </div>
+          </Show>
         </Show>
       </div>
-    </Show>
+    </div>
   );
 }
 

@@ -48,10 +48,11 @@ export const PAGE = {
       items: [
         {
           view: "theme-files",
-          parts: ["frame:themes#load-error", "themes.files#folder-error", "themes.files#failed", "themes.files#folder"],
+          parts: ["frame:themes#load-error", "themes.files#folder-error", "themes.files#failed"],
         },
         { fact: "themes.files" },
         { button: "themes.refresh" },
+        { view: "theme-files-folder", parts: ["themes.files#folder"] },
       ],
     },
     {

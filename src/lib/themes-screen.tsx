@@ -162,7 +162,7 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
   const { actions, refresh, tryAgain, themeFonts } = themesActions(forms, t, o);
   const facts = themesFacts(t, solidCells);
 
-  /** Theme files: the folder error, the failed files, the count beside Refresh, the folder path with Copy Path. */
+  /** Theme files: the load error, the folder error and the failed files gathered with their reasons. */
   const themeFiles = (): JSX.Element => {
     const list = () => themeList();
     const dir = () => {
@@ -218,17 +218,27 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
             </div>
           </div>
         </Show>
-        <Show when={dir()}>
-          {(folder) => (
-            <div class="settings-theme-footer" data-item="themes.files#folder">
-              <span>
-                Drop a <code>.json</code> file in <code>{folder()}/</code> and it shows up here.
-              </span>
-              <CopyButton label="Copy Path" text={() => folder()} onCopy={(text) => copyText(text, "Path copied.")} />
-            </div>
-          )}
-        </Show>
       </>
+    );
+  };
+
+  /** The footer after Refresh: the folder a dropped-in theme goes in, with Copy Path beside it. */
+  const themeFilesFolder = (): JSX.Element => {
+    const dir = () => {
+      const d = themeList()?.dir;
+      return d ? tildePath(d, home()) : null;
+    };
+    return (
+      <Show when={dir()}>
+        {(folder) => (
+          <div class="settings-theme-footer" data-item="themes.files#folder">
+            <span>
+              Drop a <code>.json</code> file in <code>{folder()}/</code> and it shows up here.
+            </span>
+            <CopyButton label="Copy Path" text={() => folder()} onCopy={(text) => copyText(text, "Path copied.")} />
+          </div>
+        )}
+      </Show>
     );
   };
 
@@ -249,6 +259,7 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
 
   const views = {
     "theme-files": themeFiles,
+    "theme-files-folder": themeFilesFolder,
     preview,
   };
 

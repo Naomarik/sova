@@ -37,6 +37,22 @@ export interface CompositeGridProps<C> {
   labelledBy?: string;
 }
 
+/**
+ * One keydown on the grid's radios (item 149): the focused radio's index is its data-grid-index; returns the next
+ * usable index (null = stay) and prevents the native event whenever the grid moves to an option OR stops at an edge
+ * on an arrow (Up/Down at the top or bottom row, Left/Right at the ends where they wrap, Home/End). A native radio
+ * group moves and selects on every arrow key even when no listener acts, so a stopped edge still calls
+ * preventDefault; other keys (Tab, letters) are left alone. Exported so the edge rules are testable without a DOM.
+ */
+export function gridKeyDown(e: { key: string; target: unknown; preventDefault(): void }, count: number, columns: number): number | null {
+  const index = (e.target as { dataset?: { gridIndex?: string } } | null)?.dataset?.gridIndex;
+  if (index === undefined) return null;
+  const to = gridNextIndex(e.key, Number(index), count, columns);
+  const nav = e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End";
+  if (to !== null || nav) e.preventDefault();
+  return to;
+}
+
 export function CompositeGrid<C>(props: CompositeGridProps<C>): JSX.Element {
   const field = props.field;
   const id = field.decl.id;
@@ -64,12 +80,9 @@ export function CompositeGrid<C>(props: CompositeGridProps<C>): JSX.Element {
   // Item 146 (today's Themes, bffc7920f:src/components/ThemesSettings.tsx:143-181): arrows move and pick the way the
   // rail does; the index math is DOM-free in src/lib/settings-kit/grid-keyboard.ts.
   const onKeyDown = (e: KeyboardEvent) => {
-    const index = (e.target as HTMLElement | null)?.dataset?.gridIndex;
-    if (index === undefined) return;
     const list = usable();
-    const to = gridNextIndex(e.key, Number(index), list.length, columns());
+    const to = gridKeyDown(e, list.length, columns());
     if (to === null) return;
-    e.preventDefault();
     const next = list[to]!;
     if (!next.is(field.value())) chooseComposite(field, next);
     inputs[to]?.focus?.();

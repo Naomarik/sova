@@ -1,11 +1,3 @@
 {
-  "pending": [
-    "keyboard.new-set",
-    "keyboard.rename-set",
-    "keyboard.delete-set",
-    "keyboard.reset-all",
-    "keyboard.dismiss-moved",
-    "keyboard.sets × page × opened",
-    "keyboard.set × page × opened"
-  ]
+  "pending": []
 }

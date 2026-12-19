@@ -999,6 +999,10 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
+    // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
+    const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
+    const readBanner = readFailed.indexOf(`data-item="frame:${screen}#load-error"`);
+    assert.ok(firstSection < 0 || (readBanner >= 0 && readBanner < firstSection), `${screen}: the read-failed banner is drawn below the first section`);
     // Every banner sentence as this screen says it (page.tsx formWordsOf: its own words, else the kit's).
     assert.deepEqual(
       bannerProblems(screen, {

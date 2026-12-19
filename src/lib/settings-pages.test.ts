@@ -153,3 +153,19 @@ test("every address a way in opens today is on its screen's page", () => {
   });
   assert.deepEqual(missing, [], "an address the openers use was renamed or dropped: old links would open nowhere");
 });
+
+test("FORM_TO_COME only shrinks, and each entry is an addressed editor's setting whose form is to come", () => {
+  // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
+  // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
+  const ALLOWED = ["profiles.helpers"];
+  const keys = Object.keys(FORM_TO_COME);
+  assert.ok(keys.every((id) => ALLOWED.includes(id)), `FORM_TO_COME may only shrink: ${keys.filter((id) => !ALLOWED.includes(id))} added`);
+  const bad: string[] = [];
+  for (const id of keys) {
+    const s = id.slice(0, id.indexOf(".")) as Screen;
+    const holders = itemsOf(pageOf(s)).filter((i) => "editor" in i && (i.settings as readonly string[]).includes(id));
+    if (settingOf(id)?.kind !== "composite") bad.push(`${id} isn't a composite (a G3 editor's setting)`);
+    if (holders.length !== 1 || !holders.every((i) => "addresses" in i && (i.addresses?.length ?? 0) > 0)) bad.push(`${id} isn't drawn by exactly one editor that carries an address`);
+  }
+  assert.deepEqual(bad, []);
+});

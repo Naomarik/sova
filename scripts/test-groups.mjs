@@ -280,6 +280,7 @@ export const GROUPS = [
       "server/overseer-store.ts",
       "server/overseer-run-note.ts",
       "server/align-settings.ts",
+      "server/session-profile-routes.ts",
       // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app.
       "server/settings-proof/bindings/**",
       "server/settings-proof/engine.test.helper.ts",

@@ -131,6 +131,7 @@ describe("what a landing runs", () => {
       "server/overseer-store.ts",
       "server/overseer-run-note.ts",
       "server/align-settings.ts",
+      "server/session-profile-routes.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/chat-worker.ts",
       "pi-config/extensions/subagents/teams.ts",

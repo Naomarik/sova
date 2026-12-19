@@ -59,7 +59,7 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
       test(`${decl.id} is followed everywhere it says`, async () => {
         assert.deepEqual(await proveSetting(decl, b, env), []);
       });
-    else if (isAction(decl) && isActionBinding(b))
+    else if (isAction(decl) && isActionBinding(b) && (part === undefined || part === 0))
       test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
         assert.deepEqual(await proveAction(decl, b, env), []);
       });

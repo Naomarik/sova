@@ -117,7 +117,10 @@ const ok = async (res: Response, what: string): Promise<Response> => {
 };
 /** The form's Save: the whole form as the page's draft of the file holds it, with `change` made. */
 async function saveForm(env: ProofEnv, change: Partial<Pick<File, "sender" | "acceptFrom" | "numbers" | "labels">>): Promise<Response> {
-  const { file } = (await (await env.request("/api/outreach")).json()) as { file: File };
+  // The draft's base read comes from the owner's one read point (no sender probe per save); the save itself is the
+  // screen's own PUT route, whole, as the page sends it.
+  const { readOutreachState } = await import("../../outreach/settings");
+  const file = readOutreachState().file;
   return env.request("/api/outreach", json("PUT", { sender: file.sender, acceptFrom: file.acceptFrom, numbers: file.numbers ?? [], labels: file.labels ?? {}, ...change }));
 }
 /** The organization's page's pick (null: the default). */
@@ -375,11 +378,45 @@ async function hostState(): Promise<string> {
   const { defaultTarget } = await import("../../outreach/targets");
   return (await whatsapp.status(defaultTarget())).state;
 }
-/** Until this host's sender has settled (no longer connecting); the count only guards a hang. */
+// The sender's own state events (server/outreach/health.ts onSenderChange, fed by whatsapp.ts's event dispatch): waits
+// on the state a press is heading for instead of polling a timer. One hook for the proof file; a timed wait only
+// guards a hang.
+type StateWait = { match: (state: string) => boolean; resolve: () => void };
+const stateWaits: StateWait[] = [];
+let stateHook: Promise<void> | null = null;
+function waitHook(): Promise<void> {
+  stateHook ??= import("../../outreach/health").then(({ onSenderChange }) => {
+    onSenderChange((id, status) => {
+      if (id !== "local") return;
+      for (const w of [...stateWaits]) {
+        if (!w.match(status.state)) continue;
+        stateWaits.splice(stateWaits.indexOf(w), 1);
+        w.resolve();
+      }
+    });
+  });
+  return stateHook;
+}
+function waitChange(match: (state: string) => boolean, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const waiter: StateWait = { match, resolve: () => (clearTimeout(timer), resolve()) };
+    const timer = setTimeout(() => {
+      const i = stateWaits.indexOf(waiter);
+      if (i >= 0) stateWaits.splice(i, 1);
+      resolve();
+    }, ms);
+    stateWaits.push(waiter);
+  });
+}
+/** Until this host's sender has settled (no longer connecting); its state event wakes the wait. */
 async function settled(): Promise<string> {
+  await waitHook();
+  const { senderReading } = await import("../../outreach/health");
   let s = await hostState();
-  for (let i = 0; i < 200 && s === "connecting"; i++) {
-    await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 20 && s === "connecting"; i++) {
+    s = senderReading("local")?.status.state ?? s;
+    if (s !== "connecting") break;
+    await waitChange((next) => next !== "connecting", 5);
     s = await hostState();
   }
   return s;
@@ -406,9 +443,18 @@ async function readyHost(env: ProofEnv): Promise<void> {
   await ok(await post(env, "pause", { on: false }), "resuming");
   if ((await settled()) !== "open") throw new Error(`settings proof: this host's sender didn't open (${await hostState()})`);
 }
-/** Until this host's sender reads `state` (a close's event reaches Sova on its own). */
+/** Until this host's sender reads `state` (a close's event reaches Sova on its own, and wakes the wait). */
 async function until(state: string): Promise<void> {
-  for (let i = 0; i < 200 && (await hostState()) !== state; i++) await new Promise((r) => setTimeout(r, 5));
+  await waitHook();
+  const { senderReading } = await import("../../outreach/health");
+  if (senderReading("local")?.status.state === state) return;
+  if ((await hostState()) === state) return;
+  for (let i = 0; i < 20; i++) {
+    await waitChange((next) => next === state, 5);
+    if (senderReading("local")?.status.state === state) return;
+    if ((await hostState()) === state) return;
+  }
+  throw new Error(`settings proof: this host's sender never read ${state} (reads ${senderReading("local")?.status.state ?? "none"})`);
 }
 
 const PAUSE_SENDER: ActionBinding = {

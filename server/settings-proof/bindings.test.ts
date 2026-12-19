@@ -116,6 +116,8 @@ test("a setting proven in parts holds each of its contexts in exactly one part, 
     const held = parts.flat();
     assert.deepEqual([...held].sort(), [...new Set(followersOf(decl).map((f) => f.context))].sort(), `${id}: its parts hold each of its contexts exactly once`);
     const screen = id.split(".")[0];
-    parts.forEach((_, i) => assert.ok(files.some((t) => t.includes(`proveScreen("${screen}", ${i})`)), `${id}: part ${i} has no test file proving it (proveScreen("${screen}", ${i}))`));
+    // Its call: proveScreen("screen", i) or proveScreen("screen", i, world).
+    const namesPart = (t: string, i: number) => t.includes(`proveScreen("${screen}", ${i})`) || t.includes(`proveScreen("${screen}", ${i},`);
+    parts.forEach((_, i) => assert.ok(files.some((t) => namesPart(t, i)), `${id}: part ${i} has no test file proving it (proveScreen("${screen}", ${i}))`));
   }
 });

@@ -37,10 +37,6 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
     { module: "pi-config/extensions/topic-outline/config", names: ["loadConfig"] },
   ],
   "session-titles": [{ module: "session-titles-settings", names: ["readSessionTitleSettings", "normalizeSessionTitleSettings", "sessionTitleSettingsInfo"] }],
-  align: [
-    { module: "align-settings", names: ["alignSettingsInfo", "alignNow", "alignForPick"] },
-    { module: "pi-config/extensions/mode/align-settings", names: ["loadAlignSettings", "alignSettingsReader"] },
-  ],
   // A new chat's place is read through chat-homes/place.ts, which reads the chat homes switch itself.
   web: [
     { module: "web-settings", names: ["readWebSettings", "reviewSaved", "antigravityOn", "chatHomesOn"] },
@@ -180,6 +176,13 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
 };
 
 /**
+ * Stores with one read point (rule R3): each setting's value in force comes from one exported function of the store's
+ * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
+ * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
+ */
+const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+
+/**
  * Modules that read a store only to show or save it, or to hand it on to a place named elsewhere; each with
  * why. A module whose other code may grow into a real place (a composition root) is exempt only for the
  * exact uses in `only`: any other use of a reader in it still counts.
@@ -193,7 +196,7 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
   },
   "server/project-assistant-routes.ts": { why: "Settings → Organizations' own GET and the assistant default's route" },
   "server/app.ts": {
-    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' and Alignment's own GETs, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on, and its Save as Default answers with the modes new chats then start in",
+    why: "composition root: hands decisionSettings to alignment triage and worker checks, and the title settings to the title sweep and the versions' summaries, all declared; Settings → Summaries' own GET, Profiles' helper library GET (a chat's pick, read for the page) and its Restore Previous Library route; the mode menu's GET shows the memory choice new chats start on, and its Save as Default answers with the modes new chats then start in",
     only: [
       "{ settings: decisionSettings,",
       "modeInfo(readMode(), defaultMemoryChoice())",
@@ -201,7 +204,6 @@ const NOT_PLACES: Record<string, { why: string; only?: readonly string[] }> = {
       "summaryFromChain(readSessionTitleSettings(), prompt, titleDeps())",
       "sessionTitleSettingsInfo(titleModelProblem)",
       'app.get("/api/settings/summarizer", (c) => c.json(readSummarizerSettings()));',
-      'app.get("/api/settings/align", (c) => c.json(alignSettingsInfo()));',
       "return c.json(subagentProfilesInfo(restorePick((await deps.extensionEntriesOf(path)) as Parameters<typeof restorePick>[0])));",
       "return c.json(subagentProfilesInfo());",
       "const result = restoreReplacedProfiles(file);",
@@ -343,7 +345,14 @@ function readersOf(store: StoreId, exempt = false, key?: string): string[] {
 const declaredStores = [...new Set(settingsList().flatMap((d) => (isSetting(d) ? [d.store] : isAction(d) && d.store ? [d.store] : [])))];
 
 test("every store with declared settings has its readers listed here", () => {
-  assert.deepEqual(declaredStores.filter((s) => !(STORES[s] as Store).single && !READERS[s]), []);
+  assert.deepEqual(declaredStores.filter((s) => !(STORES[s] as Store).single && !READERS[s] && !READ_POINTS[s]), []);
+});
+
+test("a store with one read point has its test and no rows here", () => {
+  for (const [store, file] of Object.entries(READ_POINTS)) {
+    assert.ok(statSync(join(ROOT, file!)).isFile(), `${store}: ${file} is its read point's test`);
+    assert.equal(READERS[store as StoreId], undefined, `${store}: its read point's test scans its readers`);
+  }
 });
 
 for (const store of declaredStores.filter((s) => READERS[s]))

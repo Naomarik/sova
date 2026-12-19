@@ -59,14 +59,14 @@ export const ALIGNMENT_BINDINGS = {
     prepare: quietTurns,
     save: (v: string, env) => saveAlign(env, { eagerness: v }),
     places: {
-      "open-chats": toldPlace("server/modes/engine.ts alignNow (mode-align.json, read at each turn) → the Eagerness its turn's model request gives a chat with align on", field("eagerness"), (v) => v),
+      "open-chats": toldPlace("server/modes/engine.ts alignNow (server/align-settings.ts alignInForce over mode-align.json, read at each turn) → the Eagerness its turn's model request gives a chat with align on", field("eagerness"), (v) => v),
     },
   },
   "alignment.style": {
     prepare: quietTurns,
     save: (v: string, env) => saveAlign(env, { style: v }),
     places: {
-      "open-chats": toldPlace("server/modes/engine.ts alignNow (mode-align.json, read at each turn) → the writing style its turn's model request gives a chat with align on", field("style"), (v) => v),
+      "open-chats": toldPlace("server/modes/engine.ts alignNow (server/align-settings.ts alignInForce over mode-align.json, read at each turn) → the writing style its turn's model request gives a chat with align on", field("style"), (v) => v),
     },
   },
   "alignment.visuals": {
@@ -74,7 +74,7 @@ export const ALIGNMENT_BINDINGS = {
     save: (v: boolean, env) => saveAlign(env, { visuals: v }),
     places: {
       "new-chats": {
-        seam: "server/chat-manager.ts alignLaunchOf (alignForPick over mode-align.json) → the Visuals a new chat's launch record starts it with",
+        seam: "server/chat-manager.ts alignLaunchOf (alignInForcePick over mode-align.json) → the Visuals a new chat's launch record starts it with",
         observe: async (env) => launchVisuals(await plainChat(env)),
         expect: (v: boolean) => v,
         opened: { take: async (env) => hold(await plainChat(env)), observe: async (h) => launchVisuals(h as string) },

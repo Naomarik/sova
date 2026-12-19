@@ -358,7 +358,7 @@ export const PROFILES_BINDINGS = {
           opened: { take: (env) => heldChat(env, { link: true }), observe: async (h) => (({ model, thinking }) => ({ model, thinking }))(await chatState(h as string)) },
         },
         {
-          seam: "server/align-settings.ts alignForPick (subagent-profiles-default.json, written to match) → the Visuals a new chat with no helper pick starts with",
+          seam: "server/align-settings.ts alignInForcePick (subagent-profiles-default.json, written to match) → the Visuals a new chat with no helper pick starts with",
           // A chat on no profile (no default applied, so no helper pick of its own).
           observe: async (env) => launchVisuals(await newChat(env, { ownProfile: true })),
           expect: (v: Id | null) => (v ? PROFILES[v].visuals : VISUALS_NONE),

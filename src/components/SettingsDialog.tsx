@@ -2,7 +2,7 @@ import { createEffect, createMemo, createResource, createSignal, For, type JSX, 
 import { getClaudeCliStatus } from "../lib/api";
 import { accountSetup } from "../lib/account-setup";
 import { settingsAttention } from "../lib/updates";
-import { clearSettingsNotice, openSettings, settingsNotice, settingsProject, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
+import { clearSettingsNotice, clearSettingsSection, openSettings, settingsNotice, settingsProject, settingsSectionAsk, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { screenScope } from "../lib/settings/screen-scope";
 import { AlignmentSettings } from "./AlignmentSettings";
@@ -251,7 +251,7 @@ export function SettingsDialog(props: {
             unsaved={unsavedTabs()}
             onPick={(screen, section) => {
               setTab(screen);
-              if (section) showSettingsSection(section);
+              if (section) showSettingsSection(screen, section);
               tabButtons.get(screen)?.focus();
             }}
           />
@@ -386,6 +386,36 @@ function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
     const mo = new MutationObserver(quiet);
     mo.observe(panel, { childList: true, subtree: true });
     onCleanup(() => mo.disconnect());
+  });
+  // The one scroller for every screen's sections: a section asked for (a link, a find-box pick, an opener) is the
+  // element `settings-<screen>-<id>` (the kit's PageView names each section so; a screen drawn by hand gives its
+  // section the same id). Once it is in the panel, the panel alone scrolls to it (scrollIntoView would also scroll
+  // the modal, hiding its title), its heading takes focus, and the ask is answered. A screen that reads before it
+  // draws puts the section in later, so the panel watches for it. An ask the screen never answers goes when the
+  // screen is left, so it never fires on a later visit.
+  createEffect(() => {
+    const ask = settingsSectionAsk();
+    if (!ask || ask.tab !== id) return;
+    const target = `settings-${id}-${ask.id}`;
+    let answered = false;
+    const answer = () => {
+      const el = answered ? null : document.getElementById(target);
+      if (!el || !panel.contains(el)) return;
+      answered = true;
+      clearSettingsSection(ask);
+      requestAnimationFrame(() => {
+        panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+        document.getElementById(`${target}-title`)?.focus({ preventScroll: true });
+      });
+    };
+    answer();
+    if (answered) return;
+    const mo = new MutationObserver(answer);
+    mo.observe(panel, { childList: true, subtree: true });
+    onCleanup(() => {
+      mo.disconnect();
+      if (!answered) clearSettingsSection(ask);
+    });
   });
   return (
     <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} ref={panel} data-mesh-ui={id === "mesh" ? "" : undefined}>

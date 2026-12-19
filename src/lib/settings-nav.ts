@@ -55,16 +55,25 @@ export const subagentSettingsChat = chatKey;
     Profiles → Models → Spec writer; "overseer-limits": Overseer → Limits; "server": General → Server · this
     machine); null = the tab's top. Section ids are append-only: an old link names the same section. */
 export type SettingsSection = string;
-const [section, setSection] = createSignal<SettingsSection | null>(null);
+/** One ask to bring a section of one screen into view: a fresh object per ask, so asking again for the same section
+    scrolls again, and an answer or a give-up clears only its own ask. */
+export interface SectionAsk {
+  tab: SettingsTab;
+  id: SettingsSection;
+}
+const [sectionAsk, setSectionAsk] = createSignal<SectionAsk | null>(null);
 
+/** The open ask, until its screen brings the section into view (SettingsDialog's panel) or is left. */
+export const settingsSectionAsk = sectionAsk;
 /** The section the last openSettings asked for, until that section has scrolled itself into view. */
-export const settingsSection = section;
-export const clearSettingsSection = (): void => {
-  setSection(null);
+export const settingsSection = (): SettingsSection | null => sectionAsk()?.id ?? null;
+/** Drop the ask: `ask` given, only while it is still the open one. */
+export const clearSettingsSection = (ask?: SectionAsk): void => {
+  if (!ask || sectionAsk() === ask) setSectionAsk(null);
 };
-/** Inside an open dialog (a find-box pick): bring one of the screen's sections into view. */
-export const showSettingsSection = (id: SettingsSection): void => {
-  setSection(id);
+/** Inside an open dialog (a find-box pick): bring one of a screen's sections into view. */
+export const showSettingsSection = (tab: SettingsTab, id: SettingsSection): void => {
+  setSectionAsk({ tab, id });
 };
 
 /** Why the last address opened its screen rather than the section it named, for that screen; null = nothing to say. */
@@ -113,7 +122,7 @@ export function openProfiles(opts: { profile?: string; path?: string; chat?: str
 /** Open Settings at `tab` (General by default), optionally at one of its sections, and for a
     project-scoped tab on one project (its id). Opening it changes nothing else — no mode switch. */
 export function openSettings(tab: SettingsTab = "general", at: SettingsSection | null = null, opts: { project?: string; account?: AccountTab; notice?: string } = {}): void {
-  setSection(at);
+  setSectionAsk(at === null ? null : { tab, id: at });
   setNotice(opts.notice ? { tab, text: opts.notice } : null);
   setProject(opts.project ?? null);
   setAccountTab(opts.account ?? null);

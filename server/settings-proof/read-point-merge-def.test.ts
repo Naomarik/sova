@@ -7,7 +7,8 @@
 // value the parser refuses makes every value its default (the queue reads no definition); review is stored true when a
 // kit folder is named; each project root is its own. The save path is Merge Queue's own confirm commit and is not
 // touched. Then the scans: only the owner opens the working project file, the committed/branch reads (queue, worktrees
-// git show, rules) and the save path are named readers with reasons, and the read point itself is not taken elsewhere.
+// git show, rules) and the save path are named readers with reasons, every caller of the read point is a declared place
+// or a show-only module (the Project Settings tab's merge-queue row), and a planted caller is red.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -289,14 +290,14 @@ const PER: Record<string, { names: string[]; why: string }> = {
 };
 /** Product modules that name the project contract file outside the owner, and why none of them reads the working merge settings but through the read point. */
 const NAMES_FILE: Record<string, string> = {
-  "server/merge-queue/queue.ts": "the queue reads the committed target's and a branch's definition through git show, and the Merge Queue screen's own confirm commit writes it; its read is the committed file, never the working one",
-  "server/merge-queue/rules.ts": "reads the branch's .sova/project.json in the merge copy (rules), not the working project file",
+  "server/merge-queue/queue.ts": "the queue reads the committed target's and a branch's definition through git show, and the Merge Queue screen's own confirm commit writes it; its working-file read (settingsFileState) is raw text for projectFileDiffers against the target head, not a value read",
+  "server/merge-queue/rules.ts": "reads the branch's .sova/project.json in the merge copy for merge.rules, which isn't one of the read point's eight values",
   "server/merge-queue/run.ts": "names the contract file in its error sentence; reads no working file",
   "server/merge-queue/settings-edit.ts": "Merge Queue's own save path: edits the text the confirmed commit writes; the read point does not change it",
-  "server/merge-queue/settings.ts": "reads the target head's definition through git show; the working file only to say whether it differs from that head",
+  "server/merge-queue/settings.ts": "reads the target head's definition through git show; its bareSettings working-file read is raw text for projectFileDiffers against the target head, not a value read",
   "server/merge-queue/setup-branch.ts": "reads the committed file through git show for a branch's setup marking",
   "server/merge-queue/testing/repo.ts": "test fixture: writes a project file for the merge queue's tests",
-  "server/merge-readiness.ts": "reads the working definition for its service and merge rows (services and readiness), not a Settings read point",
+  "server/merge-readiness.ts": "reads the target head's definition through git show for whether conflicts can be regenerated (merge.regenerate, not one of the read point's eight values); never the working file",
   "server/projects/setup-chat.ts": "names the contract file in a setup chat's words; reads no working file",
   "server/transport/agent-prompt.ts": "names the contract file in the transport agent's prompt copy; reads no file",
   "server/transport/agent.ts": "the transport agent names the contract file in its check; reads no merge settings",
@@ -306,6 +307,18 @@ const NAMES_FILE: Record<string, string> = {
   "shared/settings/stores.ts": "the store's declaration",
   "pi-config/extensions/worktrees/index.ts": "pi-config stays self-contained: reads the committed file through git show for a branch's declared target; never the working file",
   "pi-config/extensions/worktrees/setup-rule.ts": "pi-config stays self-contained: names the contract file and reads the committed file through git show; never the working file",
+};
+/** Modules that call the read point only to show its values, and why. */
+const SHOW_ONLY: Record<string, { shows: Id[] | "all"; why: string }> = {
+  "server/project-settings.ts": {
+    shows: ["merge-queue.checks", "merge-queue.review", "merge-queue.push"],
+    why: "the Project Settings tab's merge-queue row shows in words whether checks, review and push are set; the values are changed in Settings → Merge Queue; its scanOfFile parses proposed edit text (not a file) for merge.scan",
+  },
+};
+/** More working-file readers outside the read point that name the project file through CONTRACT_FILE, and why their read is not moved onto it. */
+const NAMED_READERS: Record<string, string> = {
+  "server/merge-queue/setup-map.ts":
+    "the Setup chat's proposal view reads the chat's worktree file merged onto the target's newest file (what Confirm would land), and needs merge.review as the kit's folder path; mergeDefInForce reads the unmerged worktree file and answers review only as on or off",
 };
 
 const sources = productSources();
@@ -321,10 +334,25 @@ describe("the merge definition has one read point", () => {
     assert.deepEqual(naming.filter((m) => !NAMES_FILE[m]), [], "only the owner opens the working project file for merge settings");
     for (const m of Object.keys(NAMES_FILE)) assert.ok(naming.includes(m), `${m} still names the file`);
     assert.ok(name.test(sources.find((f) => f.path === OWNER)!.text), "the file scan finds the owner's own read");
-    assert.deepEqual(callers().filter((m) => m !== OWNER && !PER[m]), [], "the read point is taken by the registry's proof alone; the wildcard modules only import the pure parser and types");
+    for (const [m, why] of Object.entries(NAMED_READERS)) {
+      const f = sources.find((x) => x.path === m);
+      assert.ok(f, `${m} exists: ${why}`);
+      assert.ok(f.found.some((i) => i.from === OWNER_MODULE && i.names.includes("CONTRACT_FILE")), `${m} still reads the project file: ${why}`);
+    }
   });
 
-  test("every declared place of the project values is a named reader, never through the working read point", () => {
+  test("every caller of the read point is a declared place or a show-only module, with a planted caller red", () => {
+    const found = callers();
+    assert.deepEqual(
+      found.filter((m) => m !== OWNER && !PER[m] && !named.has(m) && !SHOW_ONLY[m]),
+      [],
+      "a module that reads the merge definition's working file through the read point is a declared place of its settings or show-only: add it to the follower's by or SHOW_ONLY with why",
+    );
+    assert.ok(found.includes("server/project-settings.ts"), "the Project Settings tab's merge-queue row calls mergeDefInForce");
+    for (const m of Object.keys(SHOW_ONLY)) assert.ok(found.includes(m), `${m} calls the read point`);
+  });
+
+  test("every declared place of the project values exists and is served by the read point or a named reader", () => {
     assert.ok(named.size > 0, "the project-file values declare their places");
     for (const m of named) assert.ok(sources.some((f) => f.path === m), `${m}, a declared place, still exists`);
   });

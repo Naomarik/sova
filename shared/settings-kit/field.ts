@@ -16,6 +16,7 @@
  *
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
+import type { Rule } from "../form-rules";
 import type { Action, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
@@ -123,6 +124,11 @@ export interface FormStatus {
   saving(): boolean;
   /** Why the last save failed, until the next edit, discard or save. */
   error(): SaveFailure | null;
+  /**
+   * What the last save that landed said (the server's notes, possibly none), while nothing is unsaved; null before
+   * one, after an edit, a failed save, a discard or a reset. The page's "Saved, with notes." banner shows it.
+   */
+  said(): readonly string[] | null;
   save(): Promise<SaveOutcome>;
   /** Discard Changes: back to what was read. */
   discard(): void;
@@ -140,6 +146,12 @@ export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> extends 
   readonly [madeByForm]: "form";
   readonly spec: FormSpec<Ids>;
   field<I extends Ids>(id: I): FieldBinding<ValueOf<I>>;
+  /**
+   * One part of a composite setting's value (`PartSpec`), bound like a field: what was typed into it is kept, its rule's
+   * problem is the composite's (so Save waits), and its value goes into the composite's draft. The one maker of a
+   * `PartBinding`; the same spec key answers the same binding.
+   */
+  part<I extends Ids, P>(id: I, spec: PartSpec<ValueOf<I>, P>): PartBinding<P>;
 }
 
 /**
@@ -176,7 +188,9 @@ export interface FieldBinding<T> {
   /**
    * Why it can't be changed now (`enabledWhen`'s reason, a save in flight, not read yet), or null. An immediate
    * field that is picked (a switch, a choice, a picker) is off while its own change is written ("Saving…"); an
-   * immediate box never is: keys typed meanwhile are saved right after it.
+   * immediate box never is: keys typed meanwhile are saved right after it. A setting declared `pinnedWhenOverridden`
+   * is off while its read point says `overridden`, with the read point's own words (`inForce().from`); its row then
+   * shows the value in force (`inForce().value`) under `<id>#pinned`, and never stages it.
    */
   disabled(): string | null;
   /**
@@ -190,6 +204,55 @@ export interface FieldBinding<T> {
   /** Its default, staged like any edit (a section's Reset to Defaults). */
   toDefault(): void;
 }
+
+/**
+ * One part of a composite setting's value, typed or picked on its own row inside the composite's editor (a gateway's
+ * public address, its port). Its parity mark is `<id>#<key>`. `rule` is the shared rule the server checks the part by
+ * (shared/*-limits.ts).
+ */
+export interface PartSpec<C, P> {
+  key: string;
+  label: string;
+  kind: "text" | "number" | "switch" | "choice";
+  rule?: Rule;
+  choices?: readonly P[];
+  /** A secret's box (a password box, never filled in). */
+  secret?: true;
+  /** The part in the whole value; default `whole?.[key]`. */
+  read?(whole: C | undefined): P | undefined;
+  /** The whole value with this part changed; default `{ ...whole, [key]: part }`. */
+  toValue?(whole: C | undefined, part: P): C;
+  /**
+   * Its own read point inside the composite's (an environment variable that pins this part alone), as the owner's
+   * resolver answers it. While it says `overridden` the part is off, in its `from`'s words, as a pinned field is.
+   */
+  inForce?(whole: InForce<C> | undefined): InForce<P> | undefined;
+}
+
+/** A part's handle, as a row reads a declaration: never a `Setting`, so a part can't pass for a declared setting. */
+export interface PartDecl<P> {
+  readonly id: `${SettingOnlyId}#${string}`;
+  readonly label: string;
+  readonly kind: PartSpec<unknown, P>["kind"];
+  readonly rule?: Rule;
+  readonly choices?: readonly P[];
+  readonly secret?: true;
+  /** The composite setting it is part of. */
+  readonly of: Setting<unknown>;
+}
+
+/**
+ * A part of a composite's field, made only by its form (`FormBinding.part`). Every accessor means what the field's
+ * does, over the part: `saved()` is the part of the read value, `dirty()` the part changed, `shown()` and `atOnce()`
+ * the composite's. No `toDefault`: a composite goes back to its default whole.
+ */
+export interface PartBinding<P> extends Omit<FieldBinding<P>, typeof madeByForm | "decl" | "toDefault"> {
+  readonly [madeByForm]: "part";
+  readonly decl: PartDecl<P>;
+}
+
+/** What a row is drawn over: a declared setting's field, or a part of a composite's. */
+export type RowBinding<T> = FieldBinding<T> | PartBinding<T>;
 
 /** A read-only fact's row: its declaration and what it says now. */
 export interface FactBinding {
@@ -237,14 +300,35 @@ export type RowCopy<T> = {
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */
   picker?: "worker" | "pick" | "ref";
-} & (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
+  /**
+   * A model row: the options list couldn't be read. A warn banner under `<id>#options-unchecked` with `title`, `body`
+   * and a `retry` button that reads the list again; drawn only while the value isn't none.
+   */
+  unchecked?: { title: string; body: string; retry: string };
+  /**
+   * The words after the server's reason when a save is refused naming this setting (`SaveFailure.setting`): the row
+   * says "<reason> <refused>" under `<id>#refused` until the next edit, and the form's banner keeps its title alone.
+   */
+  refused?: string;
+} & (null extends T
+  ? {
+      /**
+       * A model setting that may hold none: a two-way choice before its picker. `none` (`<id>#none`) picks none; `some`
+       * (`<id>#model`) opens the picker, and nothing is picked until a whole choice is (the model row's own state).
+       * Words only.
+       */
+      none?: { none: OptionCopy; some: OptionCopy };
+    }
+  : { none?: never }) &
+  (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */
 export type IsChoice<T> = [T] extends [boolean] ? false : [Exclude<T, null>] extends [string | number] ? (string extends Exclude<T, null> ? false : number extends Exclude<T, null> ? false : true) : false;
 
 /** A setting's row: switch, choice, number, text (gate G1); list and model (G2). */
 export interface RowProps<T> {
-  field: FieldBinding<T>;
+  /** A declared setting's field, or a part of a composite's (inside its editor). */
+  field: RowBinding<T>;
   copy?: RowCopy<T>;
 }
 export interface FactRowProps {

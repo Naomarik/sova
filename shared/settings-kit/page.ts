@@ -7,7 +7,7 @@
  * views it has. Every label, rule, choice, default, store and save kind is the declaration's. A page names only
  * its own screen's declarations (the types hold it), so a row can't be drawn from anywhere else.
  *
- * Rendered, every element a page item draws carries its parity target (shared/settings/parity.json `to`), as
+ * Rendered, every element a page item draws carries its parity target (shared/settings/parity/<screen>.json `to`), as
  * `data-item="<id>"` or `data-item="<id>#<part>"`, and the frame's parts carry `data-item="frame:<screen>#<part>"`.
  * Rule R1's check finds each parity item of the screen by that mark in the string render.
  *

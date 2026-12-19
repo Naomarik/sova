@@ -20,7 +20,6 @@ await r1Render("public-links", {
     "PUB-053": { file: "src/lib/settings-kit-public-links.test.ts", test: "Visitor logging is its own draft (PUB-053): its edits never make Public links unsaved, and each saves alone" },
   },
   unquoted: {
-    "PUB-028": { "Through {name}": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its value (Through vps)" },
     "PUB-037": { "Starting Chat…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-041": { "Verifying…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-042": { "Canceling…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
@@ -30,11 +29,8 @@ await r1Render("public-links", {
     "PUB-062": { "Downloading…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
     "PUB-067": { "Token saved.": "Kit item 49: the text row's stored-state line, waiting on Kit (the main chat's ruling 2: never hand-written)" },
     "PUB-069": { "Removing…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
-    "PUB-078": { "Set by environment ({name}). Change it there, then restart Sova.": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its value (Set by environment (SOVA_SHARE_PREVIEW_URL). …)" },
     "PUB-090": { "Copied the step.": "said by the app's toast after the copy (copyText), not on the page" },
     "PUB-091": { "Hosts sending links here": "the section's own heading (the page's), over the list" },
     "PUB-095": { "Verifying…": "Kit item 16: a button's row says it runs by aria-busy, not by busy words yet" },
-    "PUB-099": { "Verified {time}.": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its value (Verified 18 days ago.)" },
-    "PUB-102": { "Couldn't reach {url}.": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its value (Couldn't reach https://share.example.com.)" },
   },
 });

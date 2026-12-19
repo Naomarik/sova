@@ -357,3 +357,31 @@ test("a confirm gate needs a question, a label, a word and a field of its own", 
   const by = action({ ...base, confirm: "Type {x}", confirmBy: { module: "src/lib/x.ts", name: "q" }, confirmGate: gate });
   assert.equal(by.confirmGate?.word, "UNLINK");
 });
+
+test("a part of a setting or action is declared with plain words: a part key, a label, an optional question, each once", () => {
+  const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+  const baseAction = { id: "decisions.unlink-probe", label: "Unlink", effects };
+  const okAction = action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "retry-now", label: "Try Again", confirm: "Try again?" }] });
+  assert.deepEqual(okAction.parts?.map((p) => p.key), ["cancel", "retry-now"]);
+  assert.equal(okAction.parts?.[1]?.confirm, "Try again?");
+  const settingBase = {
+    id: "decisions.parts-probe",
+    kind: "composite" as const,
+    label: "Probe",
+    default: {},
+    store: "decisions" as const,
+    key: "probe",
+    save: "staged" as const,
+    followers: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const,
+  };
+  const okSetting = setting<unknown>({ ...settingBase, parts: [{ key: "entry", label: "Use These Settings" }] });
+  assert.deepEqual(okSetting.parts, [{ key: "entry", label: "Use These Settings" }]);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a#b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "Cancel", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: " " }] }), /has no label/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "cancel", label: "Again" }] }), /names part "cancel" twice/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel", confirm: " " }] }), /has a blank confirm/);
+  assert.throws(() => setting<unknown>({ ...settingBase, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+});

@@ -15,6 +15,7 @@ import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
 import { findTable, placedFacts, renderFindTable } from "./find-table-source";
+import { hitDesc } from "./find-label";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
 import { drawsNothing, searchSectionsOfPages } from "./page-sections";

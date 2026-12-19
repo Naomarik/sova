@@ -11,8 +11,9 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
  * (src/lib/settings-forms/mesh.ts): this host's name, the sync switches, which logins sync and the front door, all in
  * peers.json, saved with the footer (staged). It joins the footer and the close-hold once, here.
  */
-// mesh.on is a fact outside the form (Kit item 11): the sync switches show while the mesh is on.
-export const meshForm = createForm(MESH_FORM, pageTransport, solidCells, { outside: (id) => (id === "mesh.on" ? meshOn() : undefined) });
+/** The form's outside answers: whether the mesh is on (mesh.on, item 11), read from the app's /api/mesh state. */
+export const meshFormOutside = (id: string): unknown => (id === "mesh.on" ? meshOn() : undefined);
+export const meshForm = createForm(MESH_FORM, pageTransport, solidCells, { outside: meshFormOutside });
 joinFooter(meshForm);
 
 // The name shows on the card, in New Session and on the Mesh page: they read the mesh state, so a save refreshes it.

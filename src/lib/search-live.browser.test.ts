@@ -62,10 +62,11 @@ function info(on: boolean, over: Partial<LocalSearchState> = {}, extra: Partial<
   };
 }
 
+// A bounded number of microtask turns, never a macrotask wait: a break that leaves the follow effect reloading
+// (a plain transport feeding a stale poll) keeps the microtask queue busy forever, so a setImmediate here would
+// never fire and the test would hang instead of reaching its failing assertion.
 const flush = async () => {
-  for (let i = 0; i < 12; i++) await Promise.resolve();
-  await new Promise<void>((r) => setImmediate(r));
-  for (let i = 0; i < 12; i++) await Promise.resolve();
+  for (let i = 0; i < 40; i++) await Promise.resolve();
 };
 
 interface MountOptions {
@@ -148,8 +149,9 @@ function mount(opts: MountOptions) {
 
 test("a saved switch change announces once with the right word and its PUT answer becomes the standing", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
+  let w!: ReturnType<typeof mount>;
   try {
-    const w = mount({ initial: () => info(false) });
+    w = mount({ initial: () => info(false) });
     await flush();
     assert.equal(w.field().saved(), false);
     assert.equal(w.poll.data()?.settings.localService, false);
@@ -171,16 +173,17 @@ test("a saved switch change announces once with the right word and its PUT answe
     assert.deepEqual(w.announces, ["Local search service on.", "Local search service off."], "once per saved change");
     assert.equal(w.poll.data()?.settings.localService, false);
     assert.equal(w.calls.put, 2);
-    w.dispose();
   } finally {
+    w?.dispose();
     mock.timers.reset();
   }
 });
 
 test("a failed switch change announces nothing and leaves the standing and the switch as they were", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
+  let w!: ReturnType<typeof mount>;
   try {
-    const w = mount({ initial: () => info(false) });
+    w = mount({ initial: () => info(false) });
     await flush();
     w.setPutFails(true);
     w.field().pick(true);
@@ -190,16 +193,17 @@ test("a failed switch change announces nothing and leaves the standing and the s
     assert.equal(w.poll.data()?.settings.localService, false, "the standing stays off");
     assert.equal(w.field().saved(), false, "the switch reverts");
     assert.equal(w.form.error()?.message, "Couldn't turn the local search service on. The settings file is locked.");
-    w.dispose();
   } finally {
+    w?.dispose();
     mock.timers.reset();
   }
 });
 
 test("a change made elsewhere reaches the switch on the poll", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
+  let w!: ReturnType<typeof mount>;
   try {
-    const w = mount({ initial: () => info(false) });
+    w = mount({ initial: () => info(false) });
     await flush();
     assert.equal(w.field().saved(), false);
     w.setServer(info(true));
@@ -208,8 +212,8 @@ test("a change made elsewhere reaches the switch on the poll", async () => {
     assert.equal(w.calls.poll, 2, "the 5 s poll read again");
     assert.equal(w.poll.data()?.settings.localService, true);
     assert.equal(w.field().saved(), true, "the standing read elsewhere reached the switch");
-    w.dispose();
   } finally {
+    w?.dispose();
     mock.timers.reset();
   }
 });
@@ -219,16 +223,17 @@ test("the standing is read again at 5 s, and at 1.5 s while the service is settl
   assert.equal(SEARCH_POLL_MS, 5000);
   assert.equal(SEARCH_SETTLING_MS, 1500);
   mock.timers.enable({ apis: ["setTimeout"] });
+  let moving!: ReturnType<typeof mount>;
+  let idle!: ReturnType<typeof mount>;
   try {
-    const moving = mount({ initial: () => info(true, { phase: "building", busy: true }) });
+    moving = mount({ initial: () => info(true, { phase: "building", busy: true }) });
     await flush();
     assert.equal(moving.calls.poll, 1);
     mock.timers.tick(1500);
     await flush();
     assert.equal(moving.calls.poll, 2, "settling reads again at 1.5 s");
-    moving.dispose();
 
-    const idle = mount({ initial: () => info(false) });
+    idle = mount({ initial: () => info(false) });
     await flush();
     assert.equal(idle.calls.poll, 1);
     mock.timers.tick(1500);
@@ -237,8 +242,9 @@ test("the standing is read again at 5 s, and at 1.5 s while the service is settl
     mock.timers.tick(5000);
     await flush();
     assert.equal(idle.calls.poll, 2, "the standing is read again at 5 s");
-    idle.dispose();
   } finally {
+    moving?.dispose();
+    idle?.dispose();
     mock.timers.reset();
   }
 });
@@ -275,9 +281,10 @@ test("a failed first form read heals when the poll brings the standing", async (
 
 test("the screen's default announce is the app's own live region", async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
+  let w!: ReturnType<typeof mount>;
   try {
     unannounce(announcement());
-    const w = mount({ initial: () => info(false), defaultAnnounce: true });
+    w = mount({ initial: () => info(false), defaultAnnounce: true });
     await flush();
     w.field().pick(true);
     await w.form.save();
@@ -288,8 +295,8 @@ test("the screen's default announce is the app's own live region", async () => {
     await flush();
     assert.equal(announcement(), "Local search service off.");
     unannounce(announcement());
-    w.dispose();
   } finally {
+    w?.dispose();
     mock.timers.reset();
   }
 });

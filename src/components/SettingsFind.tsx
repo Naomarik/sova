@@ -21,6 +21,8 @@ interface FindOption {
   end?: string;
   screen: SettingsTab;
   section?: string;
+  /** The declaration a find hit names: its row is scrolled to and focused in its section. */
+  item?: string;
 }
 
 /** The search index (the declarations, Kit's pages and the sections), loaded when the box first opens or its trigger
@@ -39,6 +41,7 @@ function hitOption(hit: SearchEntry, i: number): FindOption {
     desc: hit.kind === "screen" ? screenDesc(hit.screen) : `In ${page.title}${section ? ` · ${section}` : ""}`,
     screen: hit.screen,
     ...(hit.section ? { section: hit.section } : {}),
+    ...(hit.id ? { item: hit.id } : {}),
   };
 }
 
@@ -54,8 +57,8 @@ export function SettingsFind(props: {
   current: SettingsTab;
   /** The screens holding unsaved changes: their rows say Changed. */
   unsaved: ReadonlySet<SettingsTab>;
-  /** A row was chosen: open its screen, at its section when it names one. */
-  onPick(screen: SettingsTab, section?: string): void;
+  /** A row was chosen: open its screen, at its section (and its row, for a declaration hit) when it names one. */
+  onPick(screen: SettingsTab, section?: string, item?: string): void;
 }) {
   const [open, setOpen] = createSignal(false);
   const [query, setQuery] = createSignal("");
@@ -127,7 +130,7 @@ export function SettingsFind(props: {
   const pick = (o: FindOption | undefined) => {
     if (!o) return;
     setOpen(false);
-    props.onPick(o.screen, o.section);
+    props.onPick(o.screen, o.section, o.item);
   };
 
   onMount(() => {

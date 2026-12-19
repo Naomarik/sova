@@ -1848,16 +1848,18 @@ const defAnswer = <T>(value: T | undefined, dflt: T) => (value !== undefined ? {
  * squash, push (absent: null), deleteBranches, scan (absent: names-and-secrets), checks (absent: null), reuse (absent:
  * true; any value but false is true), and review (a kit folder is named: true, else absent: false). The committed
  * target's definition the queue and worktrees read through git show, and the Merge Queue screen's own confirm commit
- * that writes this file, are left as they are.
+ * that writes this file, are left as they are. `text` is a caller's own single read of that file: when given, it is
+ * parsed instead of reading the file again (server/project-settings.ts reads the file once for its services and
+ * merge-queue rows, so the two can't disagree).
  */
-export function mergeDefInForce(root: string, file?: string): MergeDefInForce {
+export function mergeDefInForce(root: string, file?: string, text?: string): MergeDefInForce {
   const proc = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process;
   const fs = proc?.getBuiltinModule?.("node:fs") as typeof import("node:fs") | undefined;
   const path = proc?.getBuiltinModule?.("node:path") as typeof import("node:path") | undefined;
   const at = file ?? (path ? path.join(root, CONTRACT_FILE) : `${root}/${CONTRACT_FILE}`);
   let def: ProjectDef | null;
   try {
-    def = parseDefinition((fs as typeof import("node:fs")).readFileSync(at, "utf8"));
+    def = parseDefinition(text !== undefined ? text : (fs as typeof import("node:fs")).readFileSync(at, "utf8"));
   } catch {
     def = null;
   }

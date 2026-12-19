@@ -277,6 +277,9 @@ export const GROUPS = [
       "server/model-policy.ts",
       "server/projects/folder-rule.ts",
       "server/overseer.ts",
+      "server/overseer-store.ts",
+      "server/overseer-run-note.ts",
+      "server/align-settings.ts",
       // The proof: the bindings (each setting's places and its elsewhere proofs), the engine and the in-process app.
       "server/settings-proof/bindings/**",
       "server/settings-proof/engine.test.helper.ts",

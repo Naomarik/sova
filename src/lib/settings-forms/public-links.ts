@@ -76,8 +76,9 @@ function accountToSave(a: CloudflareAccountSetting): CloudflareAccountSetting {
 /**
  * What a save sends (today's publicLinksChanges): the route when it changed, or always over a setting that can't be
  * read; the Account when the route is Account and it (or the route) changed; the whole gateway when the route is this
- * host and any of its fields did (the server keeps it while the route is another); the ingress port whenever it
- * changed (kept in the file, acting while routed through another computer). Empty when nothing changed.
+ * host and any of its fields did (the server keeps it while the route is another); the ingress port only while the
+ * route is through another computer and it changed (today's behaviour: on any other route an edited port is never
+ * sent). Empty when nothing changed.
  */
 export function linkPatch(next: Values<LinkIds>, was: Values<LinkIds>, broken: boolean): PublicLinksPatch {
   const out: PublicLinksPatch = {};
@@ -96,8 +97,9 @@ export function linkPatch(next: Values<LinkIds>, was: Values<LinkIds>, broken: b
     if (!s || s.publicUrl !== g.publicUrl || s.front !== g.front || s.sharePort !== g.sharePort || !sameAccept(s.acceptFrom, g.acceptFrom) || (s.previewUrl ?? "") !== (g.previewUrl ?? ""))
       out.gateway = g;
   }
-  // Kept whatever the route (the server keeps it in the file); it acts while routed through another computer.
-  if (next["public-links.ingress-port"] !== was["public-links.ingress-port"]) out.ingressPort = next["public-links.ingress-port"];
+  // Only through another computer, as today: the port is that route's own.
+  if (typeof routeNow === "object" && routeNow !== null && next["public-links.ingress-port"] !== was["public-links.ingress-port"])
+    out.ingressPort = next["public-links.ingress-port"];
   return out;
 }
 

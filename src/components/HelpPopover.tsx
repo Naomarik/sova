@@ -1,4 +1,5 @@
 import { createSignal, onCleanup, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
 import { placeHelpCard, refocusAfterClose, type HelpCloseReason } from "../lib/help-popover";
 import { Icon } from "./ui";
 import "./help-popover.css";
@@ -74,16 +75,19 @@ export function HelpPopover(props: {
     if (sheet()) addEventListener("click", swallowClick, true);
     close("outside");
   };
-  addEventListener("pointerdown", onPointerDown, true);
-  addEventListener("resize", place);
-  addEventListener("scroll", place, true);
-  onCleanup(() => {
-    removeEventListener("pointerdown", onPointerDown, true);
-    removeEventListener("click", swallowClick, true);
-    removeEventListener("resize", place);
-    removeEventListener("scroll", place, true);
-    if (card.isConnected && card.matches(":popover-open")) card.hidePopover();
-  });
+  // String renders (R1's SSR check, a test's renderToString) have no DOM: no listeners, no card ref.
+  if (!isServer) {
+    addEventListener("pointerdown", onPointerDown, true);
+    addEventListener("resize", place);
+    addEventListener("scroll", place, true);
+    onCleanup(() => {
+      removeEventListener("pointerdown", onPointerDown, true);
+      removeEventListener("click", swallowClick, true);
+      removeEventListener("resize", place);
+      removeEventListener("scroll", place, true);
+      if (card && card.isConnected && card.matches(":popover-open")) card.hidePopover();
+    });
+  }
 
   return (
     <span class="help-anchor">

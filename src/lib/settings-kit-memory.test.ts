@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MemorySettings, MemorySettingsInfo, WorkerChoice } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
-import { MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS } from "./memory-help";
+import { MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES } from "./memory-help";
+import { sizeLabel } from "./memory-ui";
 import { MEMORY_FORM } from "./settings-forms/memory";
 import { PAGE } from "./settings-pages/memory";
 import { plainCells } from "./settings-kit/cells";
@@ -21,10 +22,13 @@ import "./settings-kit/all-declarations.test.helper";
 const { renderToString } = await import("solid-js/web");
 // PageView and Memory's own words and views, from one compiled SSR graph (cached by file content).
 const componentUrl = new URL("../components/MemorySettings.r1.test.helper.tsx", import.meta.url);
-const { PageView, words, views } = await loadR1Screen("memory", {
+const { PageView, words, views, rowDrawers, values, offer } = await loadR1Screen("memory", {
   component: componentUrl,
   words: "MEMORY_WORDS",
   views: "MEMORY_VIEWS",
+  rowDrawers: "MEMORY_ROW_DRAWERS",
+  values: "MEMORY_VALUES",
+  offer: "MEMORY_OFFER",
 });
 const { createMemoryLive } = await import("./memory-screen");
 const { makeMemoryViews } = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as {
@@ -149,6 +153,7 @@ function liveOver(init?: Parameters<typeof server>[0]) {
       calls.copy = { text, done };
       return true;
     },
+    readOptions: async () => ({ backends: [] }),
   });
   return { s, t, form, live, calls };
 }
@@ -162,7 +167,7 @@ test("the live factory: open reads the form and the file path; the views show an
   assert.equal(live.source.form.loaded(), true, "open reads the form");
   assert.equal(live.source.pathShown(), "~/mode-memory.json", "open's read names the file, shown under home");
   assert.equal(live.source.savedType(), "zoomable", "the saved default type is what the help opens on");
-  const out = html(() => PageView({ page: PAGE, forms: [live.source.form], words, views: views2 }));
+  const out = html(() => PageView({ page: PAGE, forms: [live.source.form], words, views: views2, rowDrawers, values, offer } as never));
   assert.ok(out.includes("Stored in <code>~/mode-memory.json</code>."), "the stored-in view draws the read path");
   assert.match(out, /<button[^>]*>[\s\S]*?Copy Path/);
   assert.equal(await live.source.copyPath("~/mode-memory.json"), true);
@@ -182,15 +187,21 @@ test("V1: a failed read draws one banner at the top, and no raw server text outs
   const { s, t } = server();
   s.readFails = true;
   const form = createForm(MEMORY_FORM, t, plainCells);
-  const live = createMemoryLive({ form, transport: t, cells: plainCells, home: () => "/home/proof", copyText: async () => true });
+  const live = createMemoryLive({
+    form,
+    transport: t,
+    cells: plainCells,
+    home: () => "/home/proof",
+    copyText: async () => true,
+    readOptions: async () => ({ backends: [] }),
+  });
   await live.open();
   const views2 = makeMemoryViews(live.source);
-  const out = html(() => PageView({ page: PAGE, forms: [form], words, views: views2 }));
+  const out = html(() => PageView({ page: PAGE, forms: [form], words, views: views2, rowDrawers, values, offer } as never));
   assert.equal([...out.matchAll(/data-item="frame:memory#load-error"/g)].length, 1, "one read-failed banner for the one form");
-  const banner = /<div[^>]*data-item="frame:memory#load-error"[\s\S]*?<\/div>/.exec(out)?.[0] ?? "";
   assert.ok(out.includes("Couldn't load the memory settings."), "the banner says the screen's words");
-  assert.ok(out.includes("boom"), "the banner carries the server's reason");
-  assert.ok(!out.replace(banner, "").includes("boom"), "the server's raw text stays inside the banner");
+  assert.ok(out.includes("Nothing was changed."), "the banner's unchanged words");
+  assert.ok(!out.includes("boom"), "the raw server text appears nowhere (Kit 118: never the read's error text)");
   assert.ok(out.includes('<code>…</code>'), "a failed read leaves the stored path blank");
   assert.doesNotMatch(out, /Copy Path/, "no Copy Path before a read landed");
 });
@@ -220,7 +231,7 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it (its own words and views), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views }));
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views, rowDrawers, values, offer } as never));
 
 test("the sections are the brief's, in order, with today's intro and reset buttons under their marks", async () => {
   const { form } = await loaded();
@@ -236,19 +247,31 @@ test("the sections are the brief's, in order, with today's intro and reset butto
   assert.match(out, /<div class="cluster" data-item="memory\.size-uniichat#reset"><button type="button" class="button button-ghost"[^>]*>Reset to Defaults<\/button>/);
 });
 
-test("the sizes' names, defaults and costs are today's, and the line under them says when they apply", async () => {
+test("the sizes' names, defaults and costs are today's selects, and the line under them says when they apply", async () => {
   const { form } = await loaded();
   const out = render(form);
-  const options = [...out.matchAll(/<span class="choice-title"[^>]*>([^<]*)<\/span>(?:<span class="choice-desc"[^>]*>([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(options.slice(0, 5), [
-    ["8–16 KB", "is about 2,000–4,000 tokens"],
-    ["16–32 KB", "is about 4,000–8,000 tokens"],
-    ["32–64 KB", "is about 8,000–16,000 tokens"],
-    ["64–128 KB (default)", "is about 16,000–32,000 tokens"],
-    ["128–256 KB", "is about 32,000–64,000 tokens"],
-  ]);
-  assert.deepEqual(options.slice(5), [["16 KB", undefined], ["32 KB (default)", undefined], ["64 KB", undefined], ["128 KB", undefined], ["256 KB", undefined]]);
-  assert.ok(out.includes("How much a compaction keeps. Bigger keeps more detail, but the next compaction comes sooner."));
+  assert.ok(!out.includes('type="radio"'), "both sizes are select rows, not choice cards");
+  const selectHtml = (id: string) => new RegExp(`<select[^>]*id="setting-${id}"[^>]*>([\\s\\S]*?)</select>`).exec(out)?.[1] ?? "";
+  const optionsOf = (id: string) =>
+    [...selectHtml(id).matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map((m) => ({
+      mark: /data-item="([^"]+)"/.exec(m[1]!)?.[1] ?? "",
+      label: m[2]!,
+      selected: /\sselected(?:=""|\s|>)/.test(m[0]!),
+    }));
+  const hintOf = (id: string): string => {
+    const m = new RegExp(`<span class="field-hint row-hint" id="setting-${id}-hint"[^>]*>([\\s\\S]*?)</span>\\s*(?:<span class="field-hint row-why"|<\/fieldset>)`).exec(out);
+    return (m?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  };
+  assert.deepEqual(
+    optionsOf("memory.size-uniichat").map((o) => [o.mark, o.label, o.selected]),
+    [16, 32, 64, 128, 256].map((n) => [`memory.size-uniichat#${n}`, `${sizeLabel("uniichat", n)}${n === 128 ? " (default)" : ""}`, n === 128]),
+  );
+  assert.deepEqual(
+    optionsOf("memory.size-zoomable").map((o) => [o.mark, o.label, o.selected]),
+    [16, 32, 64, 128, 256].map((n) => [`memory.size-zoomable#${n}`, `${sizeLabel("zoomable", n)}${n === 32 ? " (default)" : ""}`, n === 32]),
+  );
+  assert.equal(hintOf("memory.size-uniichat"), SIZE_LINES.uniichat(128), "UniiChat's hint is today's sentence for the chosen size");
+  assert.equal(hintOf("memory.size-zoomable"), SIZE_LINES.zoomable, "Zoomable compaction's hint is today's sentence");
   assert.match(out, /data-item="memory\.size-uniichat#applies">Applies from each chat's next message \(UniiChat\) or next compaction\. Nothing is deleted: making it bigger keeps finer detail from now on, and older lines stay merged\.<\/p>/);
 });
 
@@ -262,6 +285,78 @@ test("the help is drawn in place: the ? button, 'How memory works', the credit l
   assert.match(out, /data-item="memory\.how-it-works#keyboard"/);
   const help = out.slice(out.indexOf('data-item="memory.how-it-works#open"'));
   for (const word of ["?", "How memory works", "Read the design ↗", "What the settings change"]) assert.ok(help.includes(word), `help mark holds ${word}`);
+});
+
+test("item 24 drift (MEM-015): Memory's real page data draws a stored UniiChat size outside the list (96 and 90) with today's label and full sentence", async () => {
+  const hintOf = (out: string, id: string): string => {
+    const m = new RegExp(`<span class="field-hint row-hint" id="setting-${id}-hint"[^>]*>([\\s\\S]*?)</span>\\s*(?:<span class="field-hint row-why"|<\\/fieldset>)`).exec(out);
+    return (m?.[1] ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  };
+  const optionsOf = (out: string, id: string) => {
+    const html = new RegExp(`<select[^>]*id="setting-${id}"[^>]*>([\\s\\S]*?)</select>`).exec(out)?.[1] ?? "";
+    return [...html.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map((m) => ({
+      mark: /data-item="([^"]+)"/.exec(m[1]!)?.[1] ?? "",
+      label: m[2]!,
+      selected: /\sselected(?:=""|\s|>)/.test(m[0]!),
+    }));
+  };
+  for (const n of [96, 90]) {
+    const { form } = await loaded({ settings: { version: 1, summarizer: { primary: { ...HAIKU }, fallback: null }, sizes: { uniichat: n, zoomable: 32 } } });
+    const out = render(form);
+    const options = optionsOf(out, "memory.size-uniichat");
+    const outside = options.find((o) => o.mark === "memory.size-uniichat#outside");
+    assert.ok(outside, `${n}: an outside stored UniiChat size is listed as its own option`);
+    assert.equal(outside!.label, sizeLabel("uniichat", n), `${n}: its label is today's range`);
+    assert.equal(outside!.selected, true, `${n}: the outside stored size stays selected`);
+    assert.equal(options.filter((o) => o.selected).length, 1, `${n}: only the outside option is selected`);
+    assert.equal(hintOf(out, "memory.size-uniichat"), SIZE_LINES.uniichat(n), `${n}: its hint is today's full sentence with the range and token figures`);
+    // The zoomable select keeps a stored size outside its list too, labelled as today's screen reads it.
+    const zoom = optionsOf(out, "memory.size-zoomable").find((o) => o.mark === "memory.size-zoomable#outside");
+    assert.equal(zoom, undefined, "32 KB is in its list");
+  }
+  // A stored zoomable size outside its choices stays listed with sizeLabel and its own static hint.
+  const { form: zoomForm } = await loaded({ settings: { version: 1, summarizer: { primary: { ...HAIKU }, fallback: null }, sizes: { uniichat: 128, zoomable: 90 } } });
+  const zoomOut = render(zoomForm);
+  const zoomOutside = optionsOf(zoomOut, "memory.size-zoomable").find((o) => o.mark === "memory.size-zoomable#outside");
+  assert.equal(zoomOutside?.label, sizeLabel("zoomable", 90));
+  assert.equal(zoomOutside?.selected, true);
+  assert.equal(hintOf(zoomOut, "memory.size-zoomable"), SIZE_LINES.zoomable);
+});
+
+test("the live factory: the offer read follows the model options read; a failed read shows the couldn't-check banner and Check Again retries it", async () => {
+  const { t } = server();
+  const form = createForm(MEMORY_FORM, t, plainCells);
+  let fails = true;
+  let reads = 0;
+  const live = createMemoryLive({
+    form,
+    transport: t,
+    cells: plainCells,
+    home: () => "/home/proof",
+    copyText: async () => true,
+    readOptions: async () => {
+      reads++;
+      if (fails) throw new Error("no options");
+      return { backends: [] };
+    },
+  });
+  await live.open();
+  assert.equal(reads, 1, "open reads the model options");
+  assert.equal(live.offer.failed(), true, "a failed options read is the offer's failed state");
+  const views2 = makeMemoryViews(live.source);
+  const withBanner = html(() => PageView({ page: PAGE, forms: [form], words, views: views2, rowDrawers, values, offer: live.offer } as never));
+  assert.match(withBanner, /<div data-item="memory\.summarizer#options-unchecked">/);
+  assert.ok(withBanner.includes("Couldn't check which models are offered."), "the kit's banner title");
+  assert.ok(withBanner.includes("Your saved choices stay, marked not verified."), "the kit's banner body");
+  assert.match(withBanner, />Check Again<\/button>/);
+  fails = false;
+  live.offer.retry?.();
+  const deadline = Date.now() + 500;
+  while ((reads < 2 || live.offer.failed()) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 1));
+  assert.equal(reads, 2, "Check Again reads the model options again");
+  assert.equal(live.offer.failed(), false, "a successful re-read clears the failed state");
+  const cleared = html(() => PageView({ page: PAGE, forms: [form], words, views: views2, rowDrawers, values, offer: live.offer } as never));
+  assert.doesNotMatch(cleared, /memory\.summarizer#options-unchecked/, "the banner clears when the read works");
 });
 
 test("Reset to Defaults is off while every setting it names holds its default, on again once one doesn't", async () => {

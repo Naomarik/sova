@@ -1,8 +1,9 @@
 import type { FormBinding } from "../../shared/settings-kit";
 import { createSignal, For, onMount, Show } from "solid-js";
 import type { MemoryType } from "../../shared/protocol";
-import { initialHelpTab, MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES, type HelpDrawing } from "../lib/memory-help";
+import { initialHelpTab, MEMORY_HELP_SETTINGS, MEMORY_HELP_TABS, SIZE_LINES, uniichatTokens, type HelpDrawing } from "../lib/memory-help";
 import { createMemoryLive, type MemoryViewSource } from "../lib/memory-screen";
+import { sizeLabel } from "../lib/memory-ui";
 import { memoryForm } from "../lib/memory-draft";
 import { PAGE } from "../lib/settings-pages/memory";
 import { copyText, home } from "../lib/ui-state";
@@ -11,6 +12,7 @@ import { parseVis } from "../vis/parse";
 import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
 import { PageView, type FormWords } from "./form/page";
+import { MODEL_ROW_DRAWER } from "./form/model-row";
 import { readLineId } from "./form/rows";
 import { HelpPopover } from "./HelpPopover";
 import { CopyButton } from "./ui";
@@ -20,6 +22,15 @@ export const MEMORY_WORDS: FormWords = {
   readFailed: "Couldn't load the memory settings.",
   saveFailed: "Couldn't save the memory settings.",
   saveUnchanged: "Your saved choice is unchanged.",
+};
+
+/** Memory's page row drawers (Kit item 138): ModelRow for its two model rows, in this screen's own chunk. */
+export const MEMORY_ROW_DRAWERS = { model: MODEL_ROW_DRAWER };
+
+/** Memory's select-row templates (Kit item 24): the range and token figures MEM-015's outside size names. */
+export const MEMORY_VALUES = {
+  "memory.size-uniichat": (value: unknown) => ({ range: sizeLabel("uniichat", Number(value)), tokens: uniichatTokens(Number(value)) }),
+  "memory.size-zoomable": (value: unknown) => ({ range: sizeLabel("zoomable", Number(value)) }),
 };
 
 /**
@@ -59,6 +70,7 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
               type="button"
               role="tab"
               class="tab"
+              data-local="Memory help tab"
               id={`memory-help-tab-${t.type}`}
               aria-selected={tab() === t.type}
               aria-controls={`memory-help-panel-${t.type}`}
@@ -176,5 +188,15 @@ export function MemorySettings() {
   });
   onMount(() => void live.open());
   const views = makeMemoryViews(live.source);
-  return <PageView page={PAGE} forms={[memoryForm]} words={MEMORY_WORDS} views={views} />;
+  return (
+    <PageView
+      page={PAGE}
+      forms={[memoryForm]}
+      words={MEMORY_WORDS}
+      views={views}
+      rowDrawers={MEMORY_ROW_DRAWERS}
+      values={MEMORY_VALUES}
+      offer={live.offer}
+    />
+  );
 }

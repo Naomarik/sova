@@ -9,4 +9,8 @@ await r1Render("memory", {
   component: new URL("../components/MemorySettings.r1.test.helper.tsx", import.meta.url),
   words: "MEMORY_WORDS",
   views: "MEMORY_VIEWS",
+  rowDrawers: "MEMORY_ROW_DRAWERS",
+  values: "MEMORY_VALUES",
+  offer: "MEMORY_OFFER",
+  states: "MEMORY_STATES",
 });

@@ -1,5 +1,6 @@
-import type { MemorySettingsInfo, MemoryType } from "../../shared/protocol";
-import type { FormBinding, Transport } from "../../shared/settings-kit";
+import type { DelegateOptions, MemorySettingsInfo, MemoryType } from "../../shared/protocol";
+import type { FormBinding, OfferRead, Transport } from "../../shared/settings-kit";
+import { getMemoryOptions } from "./api";
 import { tildePath } from "./format";
 import type { Cells } from "./settings-kit/cells";
 import { route } from "./settings-kit/http";
@@ -35,14 +36,36 @@ export interface MemoryDeps {
   home(): string | null;
   /** copyText(text, done) from the app's toasts. */
   copyText(text: string, done: string): Promise<boolean>;
+  /** The model offer list the couldn't-check banner follows (default: GET /api/settings/memory/options). */
+  readOptions?(): Promise<DelegateOptions>;
 }
 
 /** The live screen's source and its open call (what the tab runs when it mounts). */
 export interface MemoryLive {
   source: MemoryViewSource;
-  /** Read the form and the answer's stored path and saved default type: what the tab does when it opens. */
+  /** The screen's live offer read (Kit item 107): the model list's failure state and its Check Again retry. */
+  offer: OfferRead;
+  /** Read the form, the answer's stored path and saved default type, and the model offer: what the tab does when it opens. */
   open(): Promise<void>;
 }
+
+/** Set by the R1 named states (a test helper) to drive the exported offer read's failure without a server. */
+let offerFailedOverride: boolean | null = null;
+export function setMemoryOfferOverride(next: boolean | null): void {
+  offerFailedOverride = next;
+}
+
+/** The exported offer read (R1's R1Parts.offer): its failure follows the named state's override, else the last read. */
+let lastOfferFailed = false;
+async function loadMemoryOptions(): Promise<void> {
+  lastOfferFailed = false;
+  try {
+    await getMemoryOptions();
+  } catch {
+    lastOfferFailed = true;
+  }
+}
+export const MEMORY_OFFER: OfferRead = { failed: () => offerFailedOverride ?? lastOfferFailed, retry: () => void loadMemoryOptions() };
 
 /**
  * The live Settings → Memory screen in one DOM-free factory: the one GET's answer for the stored path and default
@@ -52,6 +75,16 @@ export interface MemoryLive {
 export function createMemoryLive(deps: MemoryDeps): MemoryLive {
   const { form, cells } = deps;
   const info = cells.cell<MemorySettingsInfo | null>(null);
+  const optionsFailed = cells.cell(false);
+  const loadOptions = async (): Promise<void> => {
+    optionsFailed.set(false);
+    try {
+      await (deps.readOptions ?? getMemoryOptions)();
+    } catch {
+      optionsFailed.set(true);
+    }
+  };
+  const offer: OfferRead = { failed: () => offerFailedOverride ?? optionsFailed.get(), retry: () => void loadOptions() };
   const readInfo = async (): Promise<void> => {
     const a = await route<MemorySettingsInfo>(deps.transport, "/api/settings/memory");
     // The form's read owns the page's load-error banner; a failed info read leaves the path blank ("…").
@@ -72,8 +105,9 @@ export function createMemoryLive(deps: MemoryDeps): MemoryLive {
   };
   return {
     source,
+    offer,
     open: async () => {
-      await Promise.all([form.load(), readInfo()]);
+      await Promise.all([form.load(), readInfo(), loadOptions()]);
     },
   };
 }

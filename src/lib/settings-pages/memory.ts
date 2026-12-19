@@ -1,6 +1,10 @@
 import type { Page } from "../../../shared/settings-kit";
-import { SIZE_LINES, uniichatTokens } from "../memory-help";
+import { SIZE_LINES } from "../memory-help";
 import { sizeLabel } from "../memory-ui";
+
+/** MEM-015's sentence for a stored UniiChat size outside the list, filled from the screen's values ({range}, {tokens}). */
+const UNIICHAT_OUTSIDE_HINT =
+  "How much summary the model reads each message. Bigger keeps more of the chat in fine detail but costs more each message ({range} is about {tokens} tokens); smaller merges older lines sooner and leans on the model opening them.";
 
 /**
  * Settings → Memory's page (shared/settings-kit/page.ts), as its brief places the inventory items
@@ -57,19 +61,22 @@ export const PAGE = {
         {
           row: "memory.size-uniichat",
           copy: {
-            hint: "How much summary the model reads each message. Bigger keeps more of the chat in fine detail but costs more each message; smaller merges older lines sooner and leans on the model opening them.",
+            as: "select",
             choices: {
-              "16": { label: `${sizeLabel("uniichat", 16)}`, hint: `is about ${uniichatTokens(16)} tokens` },
-              "32": { label: `${sizeLabel("uniichat", 32)}`, hint: `is about ${uniichatTokens(32)} tokens` },
-              "64": { label: `${sizeLabel("uniichat", 64)}`, hint: `is about ${uniichatTokens(64)} tokens` },
-              "128": { label: `${sizeLabel("uniichat", 128)} (default)`, hint: `is about ${uniichatTokens(128)} tokens` },
-              "256": { label: `${sizeLabel("uniichat", 256)}`, hint: `is about ${uniichatTokens(256)} tokens` },
+              "16": { label: sizeLabel("uniichat", 16), hint: SIZE_LINES.uniichat(16) },
+              "32": { label: sizeLabel("uniichat", 32), hint: SIZE_LINES.uniichat(32) },
+              "64": { label: sizeLabel("uniichat", 64), hint: SIZE_LINES.uniichat(64) },
+              "128": { label: `${sizeLabel("uniichat", 128)} (default)`, hint: SIZE_LINES.uniichat(128) },
+              "256": { label: sizeLabel("uniichat", 256), hint: SIZE_LINES.uniichat(256) },
             },
+            outside: "{range}",
+            outsideHint: UNIICHAT_OUTSIDE_HINT,
           },
         },
         {
           row: "memory.size-zoomable",
           copy: {
+            as: "select",
             hint: SIZE_LINES.zoomable,
             choices: {
               "16": { label: sizeLabel("zoomable", 16) },
@@ -78,6 +85,7 @@ export const PAGE = {
               "128": { label: sizeLabel("zoomable", 128) },
               "256": { label: sizeLabel("zoomable", 256) },
             },
+            outside: "{range}",
           },
         },
         { view: "sizes-applies", parts: ["memory.size-uniichat#applies"] },

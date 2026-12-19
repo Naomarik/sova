@@ -151,6 +151,17 @@ describe("the factories refuse a declaration that isn't one", () => {
       assert.match(text, new RegExp(`export function ${c.name}\\(`), `${d.id}: ${c.module} exports no function ${c.name}`);
     }
   });
+  test("a button's confirm options are boolean checkboxes beside its question, with a key for each mark", () => {
+    const ok = action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "delete-data", label: "Also delete its data" }, { key: "keep-copy", label: "Keep a copy", default: true }], effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] });
+    assert.deepEqual(ok.confirmOptions?.map((o) => [o.key, o.default]), [["delete-data", undefined], ["keep-copy", true]]);
+    const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a#b", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a b", label: "X" }], effects: [...effects] }), /no spaces or #/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a", label: " " }], effects: [...effects] }), /no label/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirm: "Sure?", confirmOptions: [{ key: "a", label: "A" }, { key: "a", label: "B" }], effects: [...effects] }), /twice/);
+    assert.throws(() => action({ id: "decisions.y", label: "Y", confirmOptions: [{ key: "a", label: "A" }], effects: [...effects] }), /no question to ask them beside/);
+  });
   test("only a project's file saves by its own confirm, and it always does", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", save: "own-confirm" }), /isn't in a project's file/);
     for (const [id, store] of Object.entries(STORES) as [string, Store][])

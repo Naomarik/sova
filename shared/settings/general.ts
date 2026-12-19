@@ -4,12 +4,20 @@
  * (context-approval.json), the agents' CPU ceiling (agent-cpu.json) and how Sova updates (updates.json); and the
  * buttons that move the chats folder, restart Sova and upgrade it.
  */
-import { parseNice } from "../../pi-config/extensions/subagents/priority.ts";
 import { agentCoresRule } from "../agent-cpu";
 import { action, fact, screen, setting } from "./declare";
 
 /** A browser switch kept as the text "true" or "false" (its parse also takes the value itself). */
 const browserSwitch = (on: boolean) => (raw: unknown) => (raw === true || raw === "true" ? true : raw === false || raw === "false" ? false : on ? true : false);
+
+/**
+ * A niceness from anything: an integer 0..19, else undefined. The same rule as pi-config's `parseNice` (the
+ * owner's parse), kept here because this file is in the browser bundle and pi-config's module imports node:os.
+ */
+function parseNice(raw: unknown): number | undefined {
+  const n = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 19 ? n : undefined;
+}
 
 export const GENERAL = screen("general", {
   "general.recent-count": setting<number>({
@@ -85,7 +93,7 @@ export const GENERAL = screen("general", {
     words: ["workers", "niceness", "nice", "priority"],
     rule: { kind: "whole", label: "Worker priority", min: 0, max: 19 },
     default: 10,
-    // Sova's settings.json keeps workerNice as a number 0..19 (a numeric text reads as one, pi-config's parseNice).
+    // Sova's settings.json keeps workerNice as a number 0..19 (a numeric text reads as one, as pi-config's parseNice does).
     parse: (raw) => parseNice(raw),
     store: "web",
     key: "workerNice",

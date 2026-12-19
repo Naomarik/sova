@@ -38,7 +38,7 @@ import { type ListenerDeps, PeerListener } from "./listener";
 import { addressIdentity, identityMode } from "./address-identity";
 import { REFUSED_HEADER } from "./hello";
 import { getIdentity, setIdentity, type TailnetStatus } from "./localapi";
-import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, readPeers, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
+import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, peersFileIn, meshInForce, meshInForceOfConfig, type MeshInForce, readPeers, readPeersFile, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
 import { clickProofFor, takeClick } from "./click-proof";
 import { localRequest, PROXIED_HEADER, peerSocketRoute, RELAYED_HEADER, proxyTail, proxyPeer, upgradePeerSocket } from "./proxy";
 import { fetchPeer, setLanClients } from "./dial";
@@ -131,6 +131,89 @@ function sawPeer(id: string, up: boolean): void {
 
 const emptyConfig = (): PeersConfig => ({ self: { id: defaultSelfId(), label: defaultSelfId() }, peers: [], sync: {}, frontDoor: null });
 
+/**
+ * The document and config of the runtime's last good read of peers.json, remembered at every good read (not only at
+ * a reload): while the file is missing or unusable the settings stay the ones last read beside the peer list the
+ * runtime holds, never the declaration defaults (a credentials path: sync asks mesh.settings() over mesh.peers()
+ * without reloading).
+ */
+let lastGoodPeers: { doc: unknown; config: PeersConfig } | null = null;
+
+/** Whether `home` names another machine than this host's. */
+const otherMachineOf = (home: HomeBinding | undefined, here: HomeBinding): boolean => !!(home?.machine && here.machine && home.machine !== here.machine);
+
+/**
+ * M8/M9/M10: another folder's no-peers file that is not another computer's — on this same machine (both machine
+ * ids present and equal), or a home with no machine id (macOS has none). Until Sova notices the file the last good
+ * settings stand; the next reload reads it as this host's own, and a save binds it here. A file with peers, another
+ * machine's file, or a file carrying a machine id on a computer with none keeps the folder rule (unusable).
+ */
+function ownNoPeersAfterNotice(config: PeersConfig, here: HomeBinding): boolean {
+  const home = config.self.home;
+  if (!home || config.peers.length > 0 || home.path === here.path) return false;
+  if (home.machine) return !!here.machine && home.machine === here.machine;
+  return true;
+}
+
+/**
+ * Whether a valid document is kept out until reload: another machine's file whatever peers it lists (M5), or any
+ * file from another folder (M10: with a machine id or not, the last good settings stand until Sova notices the
+ * file). `ownNoPeersAfterNotice` lets the next reload read a no-peers file as this host's own (M8, M9); a file with
+ * peers from another folder stays unusable (M3). An unbound file with no peers is this host's own, as before.
+ */
+function belongsElsewhere(config: PeersConfig): boolean {
+  const here = hereHome();
+  const home = config.self.home;
+  if (!home) {
+    if (!config.peers.length) return false;
+    const dir = process.env.PI_CODING_AGENT_DIR;
+    return !!(dir && realpath(agentRoot()) !== realpath(homeDeps.defaultRoot()));
+  }
+  if (otherMachineOf(home, here)) return true;
+  return home.path !== here.path;
+}
+
+/**
+ * Settings → Mesh's seven settings as this runtime acts on them. A usable peers.json belonging to this host is read
+ * afresh once at every call through the owner's parse and `inForce` rule (`meshInForceOfConfig`), and that read is
+ * remembered as the last good one. While the file is missing, unusable, or valid but belonging to another computer,
+ * the last good settings stand beside the peer list the runtime holds, never the declaration defaults; the mesh
+ * itself goes off at the next reload, as today. While peers.json belongs to another folder or machine the mesh is
+ * off and acts on no file, as before: every setting its default, the name inherited.
+ */
+const settingsNow = (): MeshInForce => {
+  if (rt.homeMismatch) return meshInForce(null);
+  const { read, doc } = readPeersFile(peersFile());
+  if (read.ok && !belongsElsewhere(read.config)) {
+    lastGoodPeers = { doc, config: read.config };
+    return meshInForceOfConfig(doc, read.config);
+  }
+  return lastGoodPeers ? meshInForceOfConfig(lastGoodPeers.doc, lastGoodPeers.config) : meshInForceOfConfig(undefined, undefined);
+};
+
+/**
+ * `c` (the runtime's config: its peer list, serve URL, front-door order and the rest) with the seven settings as stored
+ * now, through the read point: the name in force (stored, else inherited), each sync category and subscriptions as
+ * stored (absent: the default), the front door. SOVA_SYNC_LOGIN_KINDS is readMeshSettings', as before.
+ */
+function withSettings(c: PeersConfig): PeersConfig {
+  const f = settingsNow();
+  const sync: PeersConfig["sync"] = {};
+  for (const k of SYNC_CATEGORIES) {
+    const v = f[`mesh.sync-${k}`].stored;
+    if (v !== undefined) sync[k] = v;
+  }
+  const { loginKinds: _kinds, ...rest } = c;
+  return {
+    ...rest,
+    // Never null: an unnamed host inherits its id (the declared default null is the stored side's).
+    self: { ...c.self, label: f["mesh.host-name"].value ?? c.self.id },
+    sync,
+    frontDoor: f["mesh.front-door"].value,
+    ...(f["mesh.subscriptions"].stored === "api-keys" ? { loginKinds: "api-keys" as const } : {}),
+  };
+}
+
 export const meshEnabled = (): boolean => (rt.config?.peers.length ?? 0) > 0;
 
 const realpath = (p: string): string => {
@@ -157,7 +240,7 @@ const hereHome = (): HomeBinding => {
 };
 /** Whether `home` is still claimed by its own folder's peers.json (the original of a copy). */
 const homeInUse = (home: HomeBinding): boolean => {
-  const r = readPeers(join(home.path, "peers.json"));
+  const r = readPeers(peersFileIn(home.path));
   return r.ok && r.config.self.home?.path === home.path;
 };
 
@@ -182,13 +265,18 @@ function checkHome(config: PeersConfig): HomeMismatch | null {
 /** Re-read peers.json into the runtime (no side effects beyond the listener it implies). */
 function reload(): void {
   peersStamp = stampOf(peersFile());
-  const r = readPeers();
-  const mismatch = r.ok && r.config.peers.length ? checkHome(r.config) : null;
+  const { read: r, doc } = readPeersFile();
+  // A file with peers is checked as before, and a file that belongs to another computer is checked whatever it
+  // lists (M5); a file with peers from another folder stays unusable (M3); a no-peers file from another folder on
+  // this machine, or with no machine id, is read as this host's own once noticed here (M8, M9, M10).
+  const here = hereHome();
+  const mismatch = r.ok && (r.config.peers.length || (r.config.self.home && belongsElsewhere(r.config) && !ownNoPeersAfterNotice(r.config, here))) ? checkHome(r.config) : null;
   if (mismatch !== rt.homeMismatch && mismatch) console.warn(`[mesh] peers.json belongs to another folder or machine (${mismatch}); the mesh is off`);
   if (mismatch) rt.homeMismatch = mismatch;
   else delete rt.homeMismatch;
   if (r.ok && !mismatch) {
     rt.config = r.config;
+    if (doc !== undefined) lastGoodPeers = { doc, config: r.config };
     delete rt.error;
   } else if (r.ok) {
     rt.config = null;
@@ -353,8 +441,9 @@ function pinnedLoginKinds(): "all" | "api-keys" | null {
 }
 let warnedLoginKinds = false;
 
-export function readMeshSettings(config: PeersConfig | null = rt.config): MeshLocalSettings {
-  const c = config ?? emptyConfig();
+export function readMeshSettings(config?: PeersConfig | null): MeshLocalSettings {
+  // None given: the settings in force now; a config given (a write's result) is read as it is.
+  const c = config === undefined ? withSettings(rt.config ?? emptyConfig()) : (config ?? emptyConfig());
   const pinned = pinnedLoginKinds();
   const loginKinds = pinned ?? c.loginKinds;
   const sync = Object.fromEntries(SYNC_CATEGORIES.map((k) => [k, c.sync[k] ?? true])) as Record<SyncCategory, boolean>;
@@ -370,9 +459,36 @@ export function readMeshSettings(config: PeersConfig | null = rt.config): MeshLo
   };
 }
 
+/**
+ * GET /api/mesh/settings: Settings → Mesh's row read, through the runtime's in-force values (`settingsNow`: a good
+ * file read afresh, a missing or unusable one the last good read, never the declaration defaults), with each
+ * setting's value in force beside the settings the Mesh page reads (its front-door order and exclusions).
+ */
+export function meshSettingsRead(): MeshLocalSettings & { inForce: MeshInForce } {
+  const f = settingsNow();
+  const { loginKinds: _kinds, loginKindsPinned: _pinned, ...rest } = readMeshSettings();
+  return {
+    ...rest,
+    hostLabel: f["mesh.host-name"].value ?? rest.hostLabel,
+    sync: {
+      settings: f["mesh.sync-settings"].value,
+      themes: f["mesh.sync-themes"].value,
+      extensions: f["mesh.sync-extensions"].value,
+      logins: f["mesh.sync-logins"].value,
+    },
+    frontDoor: f["mesh.front-door"].value,
+    ...(f["mesh.subscriptions"].value === "api-keys" ? { loginKinds: "api-keys" as const } : {}),
+    ...(f["mesh.subscriptions"].why === "overridden" ? { loginKindsPinned: true as const } : {}),
+    inForce: f,
+  };
+}
+
 /** The current allowlist (for server/sync). */
 export const meshPeers = (): PeerEntry[] => rt.config?.peers ?? [];
-export const meshSelf = (): { id: string; label: string } => (rt.config ?? emptyConfig()).self;
+export const meshSelf = (): { id: string; label: string } => {
+  const { id } = (rt.config ?? emptyConfig()).self;
+  return { id, label: settingsNow()["mesh.host-name"].value ?? id };
+};
 
 /**
  * A route under /api/peer/*: the calling peer (the peer listener put it there), else null. A
@@ -550,7 +666,7 @@ export const meshApi = {
   /** The config as peers.json has it now (a hand edit is picked up with one stat). */
   config: (): PeersConfig | null => {
     reloadIfChanged();
-    return rt.config;
+    return rt.config && withSettings(rt.config);
   },
   /** Whether this host shares `cap` with a peer (§mesh.peers/grants; every cap without mesh-access.json). */
   mayShareWith,
@@ -588,7 +704,7 @@ async function peerStatuses(): Promise<PeerStatusView[]> {
 }
 
 async function meshInfo(): Promise<MeshInfoView> {
-  const c = rt.config ?? emptyConfig();
+  const c = withSettings(rt.config ?? emptyConfig());
   const on = meshEnabled();
   const info: MeshInfoView = {
     enabled: on,
@@ -596,6 +712,7 @@ async function meshInfo(): Promise<MeshInfoView> {
     peers: on ? await peerStatuses() : [],
     sync: on && syncProvider ? syncProvider() : [],
     frontDoor: c.frontDoor,
+    ...(readMeshSettings().loginKinds === "api-keys" ? { loginKinds: "api-keys" as const } : {}),
     ...(rt.error ? { error: rt.error } : {}),
     ...(rt.homeMismatch ? { homeMismatch: rt.homeMismatch } : {}),
   };
@@ -689,10 +806,33 @@ async function candidates(): Promise<MeshCandidate[]> {
 /** The config a write starts from: the file as it is now; a malformed file is never overwritten. */
 function baseForWrite(): { config: PeersConfig } | { error: string } {
   const r = readPeers();
-  // A file with no peers yet has no mesh to protect: the write that pairs on it binds it here.
-  if (r.ok) return { config: r.config.peers.length || r.config.self.home ? r.config : { ...r.config, self: { ...r.config.self, home: hereHome() } } };
-  if (r.missing) return { config: { ...emptyConfig(), self: { ...emptyConfig().self, home: hereHome() } } };
-  return { error: `${r.error}; fix or remove it first` };
+  if (r.ok) {
+    const c = r.config;
+    // A file with peers is this host's mesh (a home check happens on reload). A file with no peers yet has no mesh
+    // to protect: the write that pairs on it binds it here, as before (M8/M9/M10: another folder's no-peers file
+    // that is this host's own, or an unbound file, is bound here); another computer's file is left as it is.
+    if (c.peers.length > 0 || (c.self.home && belongsElsewhere(c) && !ownNoPeersAfterNotice(c, hereHome()))) return { config: c };
+    return { config: { ...c, self: { ...c.self, home: hereHome() } } };
+  }
+  if (r.missing) {
+    // A save while the file is missing starts from the last good settings only (M6/M7, ruling (a)): the name, the
+    // four switches, subscriptions and the front door, on an empty peer list (never the old peers; the mesh stays
+    // off). While the runtime's home mismatch is set (another computer's file; the screen shows defaults), no
+    // earlier file is used.
+    const base = emptyConfig();
+    const last = rt.homeMismatch ? undefined : lastGoodPeers?.config;
+    if (!last) return { config: { ...base, self: { ...base.self, home: hereHome() } } };
+    return {
+      config: {
+        ...base,
+        self: { ...base.self, label: last.self.label, home: hereHome() },
+        sync: { ...last.sync },
+        frontDoor: last.frontDoor,
+        ...(last.loginKinds ? { loginKinds: last.loginKinds } : {}),
+      },
+    };
+  }
+  return { error: "The mesh settings file can't be read; fix or remove it first." };
 }
 
 function resolveNode(status: TailnetStatus, name: string) {
@@ -1002,7 +1142,7 @@ async function putSettings(c: Context): Promise<Response> {
 // ---- routes -----------------------------------------------------------------------------------
 
 /** The peer list file as it stands, for a card's reads. */
-export const readMeshConfig = (): PeersConfig | null => rt.config;
+export const readMeshConfig = (): PeersConfig | null => rt.config && withSettings(rt.config);
 
 /** One computer's stored grant, or null: its default. */
 export function meshGrantOf(id: string): MeshGrant | null {
@@ -1091,13 +1231,13 @@ export function meshRoutes(app: Hono): void {
     }
   });
   app.get("/api/mesh/sessions", async (c) => c.json(meshEnabled() ? await meshSessions(parseLabelPairs(c.req.query("labels"))) : { peers: [] }));
-  app.get("/api/mesh/settings", (c) => c.json(readMeshSettings()));
+  app.get("/api/mesh/settings", (c) => c.json(meshSettingsRead()));
   app.put("/api/mesh/settings", putSettings);
   // Generated only, from local state: no Tailscale call (this node's name is the one the listener
   // already learnt, while on), no file written.
   app.get("/api/mesh/front-door", (c) => {
     reload();
-    const config = rt.config ?? emptyConfig();
+    const config = withSettings(rt.config ?? emptyConfig());
     // Browser access is a mesh fact: while off, the answer is exactly what it was without it.
     return c.json(meshEnabled() ? frontDoorConfig(config, rt.self?.dnsName ?? null, noBrowserIds(config)) : frontDoorConfig(config, null));
   });

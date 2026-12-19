@@ -85,7 +85,6 @@ await import("./alignment-draft");
 await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
-const mesh = await import("./mesh-draft");
 const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
@@ -332,22 +331,6 @@ const ROWS: Row[] = [
       { name: "Summarizer", apply: memory.resetMemorySummarizer, spoil: { primary: pick("claude-code", "", "low") } },
       { name: "Summary size", apply: memory.resetMemorySizes },
     ],
-  },
-  {
-    label: "Mesh",
-    load: async () => mesh.setMeshSaved(await api.getMeshSettings()),
-    draft: () => mesh.meshDraft(),
-    setDraft: mesh.setMeshDraft,
-    expand: ["sync"],
-    fields: {
-      hostLabel: { valid: "test-box", invalid: ["", "   "] },
-      "sync.settings": { valid: false },
-      "sync.themes": { valid: false },
-      "sync.extensions": { valid: false },
-      "sync.logins": { valid: false },
-      frontDoor: { valid: "" },
-      loginKinds: { valid: "api-keys" },
-    },
   },
   {
     label: "Public links",

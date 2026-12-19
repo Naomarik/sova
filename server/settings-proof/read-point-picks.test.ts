@@ -9,7 +9,7 @@ import { localNamesOf, readsThrough, usesOf, type Use } from "./read-point-picks
 type Id = "x.a" | "x.b";
 /** One reader `x`, whose answer reads `x.a` or `x.b` by field, or both whole. */
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
-  x: (u) => ("whole" in u ? ["x.a", "x.b"] : u.field === "a" ? ["x.a"] : u.field === "b" ? ["x.b"] : []),
+  x: (u) => ("whole" in u ? ["x.a", "x.b"] : u.field === "a" || u.field === "x.a" ? ["x.a"] : u.field === "b" || u.field === "x.b" ? ["x.b"] : []),
 };
 const through = (text: string, taken: readonly string[] = ["x"]) => readsThrough(text, READERS, taken);
 
@@ -60,5 +60,30 @@ describe("the reads scan follows every local name an import binds", () => {
     assert.deepEqual(usesOf("const r = x();", "x"), [{ whole: true }]);
     assert.deepEqual(usesOf("obj.x(a);", "x"), []);
     assert.deepEqual(usesOf("function x() { return 1; }", "x"), [], "a definition is no call");
+  });
+
+  test("F1: a destructuring's default and quoted key are the key, not part of it", () => {
+    assert.deepEqual(usesOf("const { a = null, b: c = 1 } = x();", "x"), [{ field: "a" }, { field: "b" }]);
+    assert.deepEqual(usesOf('const { "x.a": a } = x();', "x"), [{ field: "x.a" }]);
+    assert.deepEqual(usesOf("const { ...rest } = x();", "x"), [{ whole: true }]);
+    assert.deepEqual(through('const { a = null } = x();'), ["x.a"]);
+    assert.deepEqual(through('const { "x.b": b } = x();'), ["x.b"]);
+  });
+
+  test("F1: a local name named without a call beside a real call is read whole", () => {
+    assert.deepEqual(through('const a = x().a;\nconst d = x;\nd().b;'), ["x.a", "x.b"], "the handed-on copy is read whole beside the call");
+    assert.deepEqual(through('import { x as y } from "./m";\nconst a = y().a;\nconst d = y;'), ["x.a", "x.b"], "the alias handed on is read whole too");
+    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;\nexport { x };'), ["x.a"], "an export list alone is no use handed on");
+    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;'), ["x.a"], "a plain call is not read whole");
+  });
+
+  test("deep: a property chain is one dotted field; a bracketed id stops the chain", () => {
+    const readers: Record<string, (use: Use) => readonly Id[]> = {
+      x: (u) => ("whole" in u ? ["x.a", "x.b"] : u.field === "a.b" ? ["x.b"] : u.field === "a" ? ["x.a"] : []),
+    };
+    assert.deepEqual(usesOf("const v = x().a.b;", "x", true), [{ field: "a.b" }]);
+    assert.deepEqual(usesOf('const v = x()["x.a"].value;', "x", true), [{ field: "x.a" }]);
+    assert.deepEqual(readsThrough("const v = x().a.b;", readers, ["x"], { deep: true }), ["x.b"]);
+    assert.deepEqual(readsThrough("const v = x()?.a?.b;", readers, ["x"], { deep: true }), ["x.b"]);
   });
 });

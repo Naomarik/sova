@@ -14,6 +14,7 @@ import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { batonInForce } from "../baton-settings";
+import { meshInForce } from "../mesh/peers";
 import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
 import { jevKeyInForce } from "../decide-secret";
@@ -44,6 +45,8 @@ export const READ_POINTS: ReadPoints = {
   baton: { by: "server/baton-settings.ts#batonInForce", read: () => batonInForce() },
   // Every setting of Sova's settings.json.
   web: { by: "server/web-settings.ts#webInForce", read: () => webInForce() },
+  // Settings → Mesh's seven settings, read afresh from peers.json; the peer list stays the mesh runtime's.
+  peers: { by: "server/mesh/peers.ts#meshInForce", read: () => meshInForce() },
   // Settings → Search's search-settings.json.
   "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
   // The two files Settings → Experimental keeps beside the agent dir's root, each owned by the extension that reads it.
@@ -98,7 +101,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     [
       "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

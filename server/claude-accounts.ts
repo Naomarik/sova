@@ -34,7 +34,7 @@ import type { ClaudeLoginIdentity as WireIdentity } from "../shared/protocol";
 import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginRow } from "../shared/protocol";
 import { ownClaudeLoginUnreadable } from "./auth-status";
 import { deleteKeychainItem, type KeychainOptions } from "../pi-config/extensions/claude-code/keychain.ts";
-import { readPeers, type PeerEntry } from "./mesh/peers";
+import { meshInForce, peersFileIn, readPeers, type PeerEntry } from "./mesh/peers";
 import { poolAgent } from "./claude-pool";
 import type { PoolAgent } from "./claude-pool/agent";
 import { deleteLoginFiles } from "./claude-pool/creds";
@@ -146,8 +146,9 @@ export class ClaudeAccountsService {
 
   private deviceLabel(device: string): string {
     if (device === LOCAL_DEVICE_ID) return "This device";
-    const peers = readPeers(join(this.agentDir, "sova", "peers.json"));
-    return peers.ok && peers.config.self.id === device ? peers.config.self.label : device;
+    const file = peersFileIn(join(this.agentDir, "sova"));
+    const peers = readPeers(file);
+    return peers.ok && peers.config.self.id === device ? (meshInForce(file)["mesh.host-name"].value ?? device) : device;
   }
 
   private row(id: string, accounts: ClaudeAccountsFile): ClaudeLoginRow {

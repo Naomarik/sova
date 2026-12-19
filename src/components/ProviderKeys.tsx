@@ -3,7 +3,8 @@ import { createEffect, createResource, createSignal, For, type JSX, on, onCleanu
 import { getAntigravity, getProviderKeys, removeProviderKey, revealProviderKey, saveProviderKey, testProviderKey } from "../lib/api";
 import { antigravityChip } from "../lib/antigravity-account";
 import type { AntigravityInfo } from "../../shared/antigravity";
-import { readAccountSetup } from "../lib/account-setup";
+import { followAccountSetupSubscriptions, readAccountSetup } from "../lib/account-setup";
+import { followMeshLogins } from "../lib/mesh";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { createFireworksStatus } from "../lib/fireworks-status";
 import { loadModels } from "../lib/models";
@@ -50,6 +51,9 @@ function storedTab(): string | null {
  */
 export function AccountsPanel(props: { claudeCli: () => JSX.Element }) {
   const [info, { mutate, refetch }] = createResource(getProviderKeys);
+  // The keys rows and their removal question follow the Logins switch; the account setup follows subscriptions.
+  followMeshLogins(refetch);
+  followAccountSetupSubscriptions();
   const loaded = () => (info.error ? undefined : info());
   const [tab, setTab] = createSignal<AccountTab>(initialAccountTab(accountTabRequest(), storedTab()));
   createEffect(on(accountTabRequest, (asked) => asked && setTab(asked), { defer: true }));

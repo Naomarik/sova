@@ -29,7 +29,9 @@ import {
   meshState,
   peerReading,
   peerUnavailable,
+  selfHostName,
   selfLabel,
+  selfName,
   setMeshState,
   STALE_BUILD_NOTE,
   type HelloChange,
@@ -271,7 +273,7 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
         <Show when={state()} fallback={<span>Not read yet</span>}>
           {(s) => (
             <span>
-              Served by <strong>{s().self.label || s().self.hostname}</strong>
+              Served by <strong>{selfName(s())}</strong>
               <Show when={s().peers.length > 0} fallback=" · no peers yet">
                 {" · "}
                 {s().peers.filter((p) => peerReading(p) === "works").length} of {s().peers.length} peers up
@@ -340,8 +342,8 @@ export function MeshView(props: { now: number; titleRef?(el: HTMLHeadingElement)
           <li class="list-row mesh-host">
             <Icon name="terminal" small />
             <div class="list-main">
-              <p class="list-title">{state()?.self.label || state()?.self.hostname || "This host"}</p>
-              <Show when={state()?.self.dnsName ?? state()?.self.hostname}>{(n) => <p class="list-meta text-mono">{n()}</p>}</Show>
+              <p class="list-title">{selfName(state())}</p>
+              <Show when={selfHostName(state())}>{(n) => <p class="list-meta text-mono">{n()}</p>}</Show>
               <Show when={state()?.self.listen?.error}>
                 {(e) => <p class="mesh-host-error">Peers can't reach this host yet: {e().replace(/[.\s]+$/, "")}.</p>}
               </Show>
@@ -807,7 +809,7 @@ function FrontDoorSection(props: { frontDoor: string | null }) {
   const leftOut = () => {
     const st = meshState();
     if (!st || !meshOn()) return [];
-    const hosts = [{ id: st.self.id, label: st.self.label || st.self.hostname }, ...meshPeers().map((p) => ({ id: p.id, label: p.label }))];
+    const hosts = [{ id: st.self.id, label: selfName(st) }, ...meshPeers().map((p) => ({ id: p.id, label: p.label }))];
     // A host with no browser address is out whatever the switches say: it is listed on its own.
     const noBrowser = new Set((config.latest?.noBrowser ?? []).map((h) => h.id));
     return frontDoorLeftOut(hosts, settings.latest?.frontDoorExclude, (config.latest?.order ?? []).map((h) => h.id)).filter((h) => !noBrowser.has(h.id));

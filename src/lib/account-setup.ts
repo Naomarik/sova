@@ -2,6 +2,7 @@ import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { type AccountSetup, sendBlock, type SendBlock } from "../../shared/account-setup";
 import { getAccountSetup } from "./api";
+import { followMeshSubscriptions } from "./mesh";
 import { pollReads } from "./request-gate";
 
 /** While nothing works here, or a place waits for Claude Code: a sign-in or an install elsewhere shows this soon. */
@@ -44,6 +45,11 @@ export function readAccountSetup(read: () => Promise<AccountSetup> = getAccountS
     },
     () => {},
   );
+}
+
+/** Read the setup again when this host's "Sync subscriptions to this host" changes while the page is open. */
+export function followAccountSetupSubscriptions(): void {
+  followMeshSubscriptions(() => void readAccountSetup());
 }
 
 /** App's one watcher: a read at the start, whenever Settings closes and when the tab is shown again, and the poll above. */

@@ -30,8 +30,8 @@
     "server/tests/worktree-retire-oracle.fixture.ts": 2,
     "server/tours/runner-header.ts": 1,
     "server/worktree-leftovers.ts": 2,
-    "src/components/MeshSettings.tsx": 1,
-    "src/lib/insights.ts": 2
+    "src/lib/insights.ts": 2,
+    "src/lib/settings-pages/mesh.ts": 1
   },
   "claude-accounts": {
     "pi-config/extensions/subagents/builtin-profiles.ts": 1,
@@ -141,11 +141,10 @@
     "pi-config/extensions/claude-code/accounts.ts": 2,
     "pi-config/extensions/subagents/builtin-profiles.ts": 1,
     "server/auth.ts": 1,
-    "server/claude-accounts.ts": 1,
     "server/claude-pool/pool-test-fixtures.ts": 1,
     "server/mesh/address-identity.ts": 2,
     "server/mesh/hello.ts": 2,
-    "server/mesh/index.ts": 4,
+    "server/mesh/index.ts": 3,
     "server/mesh/lan-routes.ts": 1,
     "server/mesh/listener.ts": 1,
     "server/share/router.ts": 1,

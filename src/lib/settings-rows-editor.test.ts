@@ -163,6 +163,29 @@ describe("editor host", () => {
     );
   });
 
+  test("item 104: ButtonRow renders inside a G3 editor over editor.actions, so a screen's editor buttons are kit rows (no raw <button>)", async () => {
+    const { createAction } = await import("./settings-kit/actions");
+    const { SETTINGS } = await import("../../shared/settings/index");
+    const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+    const fixture = await importSsr(new URL("./settings-kit/editor-button.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    const action = createAction(SETTINGS["alignment.reset"], async () => ({ status: "saved", notes: [] as string[] }), noTransport, plainCells);
+    const editors = {
+      "button-editor": (p: EditorProps<Ids>) => fixture.EditorWithButton({ id: "alignment.eagerness", action, field: p.fields["alignment.review"] }),
+    };
+    const item = { editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] as const };
+    const out = html(() => host.Editor({ item, forms: [form], editors }));
+    const root = /<fieldset class="editor" data-item="alignment\.eagerness">[\s\S]*<\/fieldset>/.exec(out)?.[0] ?? "";
+    assert.match(root, /<div class="field row-button" data-row="alignment\.reset"><div class="cluster"><button[^>]*type="button"[^>]*class="button"[^>]*data-item="alignment\.reset"[^>]*>Reset Alignment to Defaults<\/button>/, "ButtonRow's own kit row and button (not a raw <button>), inside the editor's root");
+    assert.equal([...out.matchAll(/<button\b/g)].length, 1, "the editor draws no other button");
+    assert.equal([...root.matchAll(/data-item="alignment\.eagerness"/g)].length, 1, "the root is the editor's own mark");
+    // R1's declared-drawn check: the action is drawn inside the editor's root; it passes when declared, and an
+    // undeclared action inside an editor is red (so the editor lists it in editor.actions).
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"], actions: ["alignment.reset"] }], [out]), []);
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] }], [out]), ["editor button-editor: draws action alignment.reset, which it doesn't declare (actions)"]);
+  });
+
   test("item 98: an editor's settings may span several forms: each field is its form's, part(id) calls that form, and each form saves, fails and reverts on its own (the footer counts both)", async () => {
     type Ids2 = "public-links.gateway" | "public-links.log-visitors";
     const writeModes = { a: "fail" as "fail" | "ok", b: "ok" as "fail" | "ok" };

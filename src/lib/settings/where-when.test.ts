@@ -12,7 +12,7 @@ import {
   type Moment,
   type SaveKind,
 } from "../../../shared/settings/declare";
-import { settingsList } from "../../../shared/settings/index";
+import { declOf, settingsList } from "../../../shared/settings/index";
 import { PLACES, STORES, STORE_IDS, type SyncCategory } from "../../../shared/settings/stores";
 import { SAVE_ICONS, SAVE_WORDS, WHEN_CLASSES, saveIcon, saveWord, storeOfDecl, whereOf, whereWord, whenLine } from "./where-when";
 
@@ -35,8 +35,16 @@ test("every where word is one of PLACES, from the store through whereKept", () =
     const w = whereOf(d, () => false);
     const store = storeOfDecl(d);
     if (store === undefined) {
-      assert.equal(w, undefined, `${d.id} keeps nothing: no where word`);
-      assert.ok(d.kind === "fact" || d.kind === "action", `${d.id}: only a probe fact or a button without a store has none`);
+      if (d.kind === "fact" && d.source === "probe" && d.where) {
+        assert.ok(w, `${d.id} declares its where`);
+        assert.equal(w.word, PLACES[d.where], d.id);
+        assert.equal(w.place, d.where, d.id);
+        assert.equal(w.synced, false, `${d.id}: a probe fact is never synced`);
+        assert.ok(placeWords.has(w.word), `${d.id}: ${w.word} is not one of PLACES`);
+      } else {
+        assert.equal(w, undefined, `${d.id} keeps nothing: no where word`);
+        assert.ok(d.kind === "fact" || d.kind === "action", `${d.id}: only a probe fact or a button without a store has none`);
+      }
     } else {
       assert.ok(w, `${d.id} has a where word`);
       assert.ok(placeWords.has(w.word), `${d.id}: ${w.word} is not one of PLACES`);
@@ -73,6 +81,19 @@ test("synced comes from the live sync status passed in, never typed", () => {
   assert.equal(whereWord(local, () => true).synced, false);
   // The place word never changes with sync status.
   assert.equal(whereWord("web", () => true).word, whereWord("web", () => false).word);
+});
+
+test("item 21: a probe fact may declare its where (This host); any other fact refuses one", () => {
+  for (const id of ["search.engine", "search.sources", "search.helpers"]) {
+    const d = declOf(id)!;
+    assert.equal(d.kind, "fact", id);
+    assert.deepEqual(whereOf(d, () => true), { word: "This host", place: "host", synced: false }, `${id} says This host, never synced`);
+  }
+  assert.equal(whereOf(declOf("accounts.claude-cli")!, () => true), undefined, "a probe fact without where keeps no where word");
+  assert.throws(() => fact({ id: "search.z", label: "Z", source: "web", where: "host" }), /where is for a probe fact only/);
+  assert.doesNotThrow(() => fact({ id: "search.z", label: "Z", source: "probe", where: "host" }));
+  // Another place is any of PLACES, never a typed word.
+  assert.deepEqual(whereOf(fact({ id: "search.y", label: "Y", source: "probe", where: "computer" }), () => true), { word: "This computer", place: "computer", synced: false });
 });
 
 test("every declaration's save word is one of the fixed set, exact for its save kind", () => {

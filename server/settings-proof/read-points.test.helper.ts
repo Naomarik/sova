@@ -23,6 +23,7 @@ import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
+import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
 import { pushInForce } from "../push-store";
@@ -69,6 +70,8 @@ export const READ_POINTS: ReadPoints = {
   "overseer-notes": { by: "server/overseer-store.ts#overseerNotesInForce", read: () => overseerNotesInForce() },
   // Phone notifications' settings: each of push.json's settings (a missing or malformed file holds every default).
   push: { by: "server/push-store.ts#pushInForce", read: () => pushInForce() },
+  // The Models "At once" limits: the provider-limits extension's gate read point over its file (missing/malformed: the defaults).
+  "provider-limits": { by: "pi-config/extensions/provider-limits/gate.ts#providerLimitsInForce", read: () => providerLimitsInForce() as unknown as InForceOf<"models.request-limits"> },
   // The Summary line: the topic-outline extension's own read point over its file (a missing or malformed file holds the defaults).
   "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
   // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
@@ -85,7 +88,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "baton",
-      "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
+      "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",

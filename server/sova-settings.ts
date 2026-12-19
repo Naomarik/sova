@@ -34,7 +34,7 @@ import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
 import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
-import { parseProviderLimits, readProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
+import { parseProviderLimits, providerLimitsInForce } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
 import { policyFilePath, validatePolicyFile } from "../pi-config/extensions/sandbox/policy.ts";
 import { parseSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
@@ -145,8 +145,8 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   "models.limits": {
     files: () => [join(agentRoot(), "provider-limits.json")],
     read() {
-      const s = readProviderLimits(agentRoot());
-      return s.state === "ok" ? { limits: s.value.limits } : { limits: {} };
+      const p = providerLimitsInForce(agentRoot())["models.request-limits"];
+      return { limits: p.why === "stored" ? { ...p.value } : {} };
     },
     check(v) {
       const parsed = parseProviderLimits({ version: 1, limits: isObj(v) ? v.limits : undefined });

@@ -153,7 +153,7 @@ try {
     ["Extensions", dialog.locator("#settings-ext-title")],
     ["Alignment", panel.getByText("How the align mode plans with you.", { exact: true })],
     ["Profiles", firstMine],
-    ["Overseer", dialog.locator(".overseer-advanced")],
+    ["Overseer", dialog.locator('[data-item="frame:overseer#form"]')],
     ["Notifications", dialog.locator("#settings-push-title")],
     ["Decisions", dialog.locator("#decisions-exclusions")],
     ["Summaries", dialog.locator("#settings-summaries-title")],

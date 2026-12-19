@@ -1,6 +1,6 @@
 import type { OverseerCaps, OverseerSaveResult, OverseerSettings, OverseerSettingsInfo } from "../../../shared/protocol";
 import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
-import { DEFAULT_PAIR_NOTES, NOTES_MAX, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS, qaLabel, QA_RULES } from "../../../shared/overseer-limits";
+import { DEFAULT_PAIR_NOTES, NOTES_MAX, NOTES_RULE, QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS, qaLabel, QA_RULES } from "../../../shared/overseer-limits";
 import { problemOf } from "../../../shared/form-rules";
 import { OVERSEER } from "../../../shared/settings/overseer";
 import { knowDeclarations } from "../settings-kit/declarations";
@@ -131,6 +131,10 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   const freshNotes = f.notes;
   const freshSettings = f.info.settings;
   const baseNotes = priorNotes.get(t) ?? freshNotes;
+  // The notes box's own rule refuses a typed value past 8,000 in the rule's own words, as the server's PUT does;
+  // the merged-too-long refusal below is only for a text of the user's that passed and grew past the limit by an append.
+  const ownNotesProblem = problemOf(NOTES_RULE, next["overseer.notes"]);
+  if (ownNotesProblem) return { ok: false, outcome: "refused", message: ownNotesProblem, partial: false };
   const merged = mergeNotes(next["overseer.notes"], baseNotes, freshNotes);
   if (merged === null) return { ok: false, outcome: "refused", message: NOTES_CONFLICT_MESSAGE, partial: false };
   if (merged.length > NOTES_MAX) return { ok: false, outcome: "refused", message: NOTES_TOO_LONG_MESSAGE, partial: false };
@@ -161,6 +165,7 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   }
   const settingsNow = settingsLanded ? info.settings : freshSettings;
   const answer: OverseerRead = { values: overseerValues(settingsNow, savedNotes), info: { ...info, settings: settingsNow }, notes: savedNotes };
+  latestNotes.set(t, savedNotes);
   return { ok: true, read: answer, ...(warnings.length ? { notes: warnings } : {}) };
 }
 

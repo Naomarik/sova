@@ -32,7 +32,10 @@ const { testApp } = await import("./mesh/app-test-fixtures");
 const { pageHeaders } = await import("./testing/page");
 const app = await testApp();
 
-const overseer = await import("../src/lib/overseer-draft");
+const { OVERSEER_FORM, OVERSEER_IDS, SETTINGS_ROUTE } = await import("../src/lib/settings-forms/overseer");
+const { CAP_SETTING } = await import("../src/lib/overseer-form");
+const { createForm } = await import("../src/lib/settings-kit/form");
+const { plainCells } = await import("../src/lib/settings-kit/cells");
 const providerLimits = await import("../src/lib/provider-limits");
 const baton = await import("../src/lib/baton-settings-draft");
 const titles = await import("../src/lib/session-title-settings-form");
@@ -135,8 +138,57 @@ const subProfile = (edit: (p: Json) => void): Json => {
 const subClient = (edit: (p: Json) => void) => firstIssue(profiles.profilesFields({ version: 1, default: fresh.subagents.default, profiles: [subProfile(edit)] }))?.message ?? null;
 const subServer = (edit: (p: Json) => void) => putStatus("/api/settings/subagents", { version: 1, profiles: [subProfile(edit)] });
 const ovSettings = (): Json => JSON.parse(JSON.stringify(fresh.overseer.settings));
-/** The Overseer's form check over settings `s` (its boxes hold text, as the form keeps them). */
-const ovClient = (s: Json, notes = "") => overseer.overseerDraftProblem(overseer.toOverseerForm({ settings: s, notes }));
+/**
+ * The Overseer's own form check over settings `s` (its boxes hold text, as the form keeps them): the kit form made
+ * over a fake read of the current server settings, with `s`'s differences typed or picked into its fields as the
+ * screen does, then its problem sentence without the form's "Overseer: " prefix.
+ */
+const ovClient = async (s: Json, notes = ""): Promise<string | null> => {
+  const t = async (path: string) => (path === SETTINGS_ROUTE ? Response.json(fresh.overseer) : Response.json({ text: "" }));
+  const form = createForm(OVERSEER_FORM, t as never, plainCells);
+  await form.load();
+  const f = (id: string) => form.field(id as never) as unknown as { value(): unknown; input(raw: string): void; pick(v: unknown): void };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const id of OVERSEER_IDS) {
+    if (id === "overseer.notes") {
+      if (notes !== "") f(id).input(notes);
+      continue;
+    }
+    if (id === "overseer.quick-actions") {
+      if (!same(f(id).value(), s.quickActions)) f(id).pick(s.quickActions);
+      continue;
+    }
+    if (id === "overseer.explorer") {
+      if (!same(f(id).value(), s.explorer)) f(id).pick(s.explorer);
+      continue;
+    }
+    if (id === "overseer.extra-instructions") {
+      if (f(id).value() !== s.extraSystemPrompt) f(id).input(String(s.extraSystemPrompt));
+      continue;
+    }
+    if (id === "overseer.pair-notes") {
+      const v = s.pairNotesEachWay;
+      if (v === null) {
+        if (f(id).value() !== null) f(id).pick(null);
+      } else if (f(id).value() !== v) f(id).input(String(v));
+      continue;
+    }
+    const capKey = (CAP_SETTING as Record<string, string>)[id];
+    if (capKey) {
+      const v = s.caps?.[capKey];
+      if (f(id).value() !== v) f(id).input(String(v));
+      continue;
+    }
+    if (id === "overseer.auto-resume") {
+      if (f(id).value() !== (s.autoResume !== false)) f(id).pick(s.autoResume !== false);
+      continue;
+    }
+    const raw = id === "overseer.proactivity" ? s.proactivity : id === "overseer.model" ? s.model : id === "overseer.thinking" ? s.thinking : undefined;
+    if (raw !== undefined && !same(f(id).value(), raw)) f(id).pick(raw);
+  }
+  const p = form.problem();
+  return p?.startsWith("Overseer: ") ? p.slice("Overseer: ".length) : p;
+};
 const ovServer = (s: Json) => putStatus("/api/settings/overseer", s);
 const withAction = (patch: Json) => {
   const s = ovSettings();
@@ -187,7 +239,7 @@ const LIMITS: Limit[] = [
     client: async (v) => outreach.outreachProblem({ ...(await outreachDraft()), numbers: [{ id: v as string, socket: "/srv/wa/sales.sock" }] }),
     server: (v) => outreachSave({ numbers: [{ id: v, socket: "/srv/wa/sales.sock" }] }),
   },
-  ...overseer.CAP_KEYS.map(
+  ...limits.CAP_KEYS.map(
     (k): Limit => ({
       ...ruled(limits.CAP_RULES[k]),
       // The box holds what was typed: the text of the number.

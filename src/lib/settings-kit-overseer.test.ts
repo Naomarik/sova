@@ -9,7 +9,20 @@ import { test } from "node:test";
 import type { OverseerSettings, OverseerSettingsInfo } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer } from "../../shared/overseer-limits";
-import { NOTES_CONFLICT_MESSAGE, NOTES_TOO_LONG_MESSAGE, EXPLORER_NEEDS } from "./overseer-form";
+import {
+  NOTES_CONFLICT_MESSAGE,
+  NOTES_TOO_LONG_MESSAGE,
+  EXPLORER_NEEDS,
+  NEVER_EXPLORER_MODEL,
+  canAddQuickAction,
+  capOf,
+  capsChangedFromDefault,
+  explorerOptions,
+  moveQuickAction,
+  newQuickAction,
+  perMessageSummary,
+  runningNowLine,
+} from "./overseer-form";
 import { NOTES_ROUTE, OVERSEER_FORM, SETTINGS_ROUTE } from "./settings-forms/overseer";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -263,4 +276,76 @@ test("a limit box keeps what was typed, goes red in the limit's own words and bl
   assert.equal(form.dirty(), false, "the saved number typed back is no change");
   form.field("overseer.pair-notes").input("0");
   assert.equal(form.field("overseer.pair-notes").problem(), "Notes each way, per pairing must be a whole number from 1 to 1,000.");
+});
+
+test("notes each way: Unlimited (null) saves through the same form and reads back as null; missing reads as the default", async () => {
+  const { s, t, form } = await loaded();
+  (form.field("overseer.pair-notes") as unknown as { pick(v: unknown): void }).pick(null);
+  assert.equal(form.problem(), null);
+  assert.equal(form.dirty(), true);
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(s.puts.at(-1)!.pairNotesEachWay, null, "stored as no limit");
+  assert.equal(form.field("overseer.pair-notes").value(), null);
+  const again = createForm(OVERSEER_FORM, t, plainCells);
+  await again.load();
+  assert.equal(again.field("overseer.pair-notes").value(), null, "a fresh read holds Unlimited");
+});
+
+test("a notes edit the file already holds, or the Overseer's append to an untouched box, writes only what changed", async () => {
+  const { s, form } = await loaded({ notes: "Old.\n" });
+  // The Overseer appended while the box was untouched.
+  s.notes = "Old.\nNew line.\n";
+  assert.equal((await form.save()).status, "skipped", "nothing to save when the form is clean");
+  await form.load();
+  assert.equal(form.field("overseer.notes").value(), "Old.\nNew line.\n", "a fresh read takes the appended note");
+  assert.equal(s.puts.length, 0);
+  assert.equal(s.notesPuts.length, 0);
+});
+
+test("quick action helpers: new ids skip taken ones, moves stay in range, add stops at 12; limits' summary and live line", () => {
+  const one = newQuickAction([]);
+  assert.equal(one.id, "custom-1");
+  assert.deepEqual([one.label, one.description, one.prompt], ["", "", ""]);
+  const taken = [{ ...one, id: "custom-2" }, { ...one, id: "custom-1" }];
+  assert.equal(newQuickAction(taken).id, "custom-3");
+  assert.equal(newQuickAction(Array.from({ length: 12 }, (_, i) => ({ ...one, id: `custom-${i + 1}` }))).id, "custom-13");
+  const list = ["a", "b", "c"] as const;
+  assert.deepEqual([...moveQuickAction(list, 0, 1)], ["b", "a", "c"]);
+  assert.deepEqual([...moveQuickAction(list, 2, 1)], ["a", "b", "c"], "out of range changes nothing");
+  assert.equal(canAddQuickAction(Array.from({ length: 11 }, () => one)), true);
+  assert.equal(canAddQuickAction(Array.from({ length: 12 }, () => one)), false);
+  assert.equal(capOf("1000"), 1000);
+  assert.equal(capOf("1001"), null);
+  assert.equal(capOf("1e"), null);
+  assert.equal(capsChangedFromDefault({ ...DEFAULT_CAPS, createPerTurn: 7, gatherPerTurn: "1e" }, DEFAULT_CAPS), 2, "a cleared field counts changed");
+  assert.equal(perMessageSummary(0), "All at default");
+  assert.equal(perMessageSummary(2), "2 changed from default");
+  assert.equal(runningNowLine(3, "10", 7), "Now: 3 of 10 running.", "of the number in the field");
+  assert.equal(runningNowLine(3, "1e", 7), "Now: 3 of 7 running.", "or the saved limit while the field isn't a whole number");
+  assert.equal(runningNowLine(3, "", 7), "Now: 3 of 7 running.");
+});
+
+test("the explorer's option lists: Claude Opus 5 is never offered, the shipped default stays, a failed backend stays unlisted", () => {
+  const shipped = { backend: "claude-code" as const, model: "claude-opus-5-5", effort: "medium" };
+  const info = { backends: [{ id: "claude-code" as const, label: "Claude Code", efforts: ["low", "medium", "high"] }] };
+  const options = {
+    backends: [
+      {
+        id: "claude-code" as const,
+        label: "Claude Code",
+        models: [
+          { id: "claude-opus-5", name: "Opus 5", efforts: ["high"] },
+          { id: "claude-opus-5[1m]", name: "Opus 5 1m", efforts: ["high"] },
+          { id: "claude-sonnet-5-5", name: "Sonnet 5.5", efforts: ["low", "medium", "high"] },
+        ],
+      },
+      { id: "pi" as const, label: "pi", models: null, error: "no CLI" },
+    ],
+  };
+  const out = explorerOptions(options, info, shipped)!;
+  assert.deepEqual(out.backends[0]!.models!.map((m) => m.id), ["claude-opus-5-5", "claude-sonnet-5-5"], "Opus 5 dropped, the shipped default kept first");
+  assert.equal(out.backends[1]!.models, null, "a backend that couldn't list its models stays unlisted");
+  assert.equal(explorerOptions(undefined, info, shipped), undefined);
+  assert.ok(NEVER_EXPLORER_MODEL.test("claude-opus-5") && NEVER_EXPLORER_MODEL.test("zai/claude-opus-5[1m]"));
+  assert.ok(!NEVER_EXPLORER_MODEL.test("claude-opus-5-5"));
 });

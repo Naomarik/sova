@@ -23,6 +23,7 @@ export interface OverseerOverride {
   /** The saved explorer choice the failure line names while the backends didn't load. */
   explorerSaved?: { backend: string; model: string; effort: string } | null;
   delegateOptions?: DelegateOptions | undefined;
+  delegateOptionsFailed?: boolean;
   delegateFailed?: boolean;
   delegateLoading?: boolean;
 }
@@ -30,6 +31,7 @@ export interface OverseerOverride {
 const [overseerInfo, setOverseerInfoSignal] = createSignal<OverseerSettingsInfo | null>(null);
 const [autonomy, setAutonomySignal] = createSignal<OverseerAutonomy | null>(null);
 const [delegateOptions, setDelegateOptionsSignal] = createSignal<DelegateOptions | undefined>(undefined);
+const [delegateOptionsFailed, setDelegateOptionsFailedSignal] = createSignal(false);
 const [delegateFailed, setDelegateFailedSignal] = createSignal(false);
 const [delegateLoading, setDelegateLoadingSignal] = createSignal(true);
 const [liveOpen, setLiveOpen] = createSignal<ReadonlySet<string>>(new Set());
@@ -37,8 +39,18 @@ const [liveOpen, setLiveOpen] = createSignal<ReadonlySet<string>>(new Set());
 export const setOverseerInfo = (next: OverseerSettingsInfo | null): void => void setOverseerInfoSignal(next);
 export const setOverseerAutonomy = (next: OverseerAutonomy | null): void => void setAutonomySignal(next);
 export const setOverseerDelegateOptions = (next: DelegateOptions | undefined): void => void setDelegateOptionsSignal(next);
+export const setOverseerDelegateOptionsFailed = (next: boolean): void => void setDelegateOptionsFailedSignal(next);
 export const setOverseerDelegateFailed = (next: boolean): void => void setDelegateFailedSignal(next);
 export const setOverseerDelegateLoading = (next: boolean): void => void setDelegateLoadingSignal(next);
+
+/** The Check Again action on the options-unchecked banner (the live screen's refetch). */
+let optionsRetry: (() => void) | null = null;
+export function setOverseerOptionsRetry(fn: (() => void) | null): void {
+  optionsRetry = fn;
+}
+export function retryOverseerOptions(): void {
+  optionsRetry?.();
+}
 
 export const toggleQuickActionOpen = (id: string, open: boolean): void =>
   void setLiveOpen((cur) => {
@@ -64,6 +76,7 @@ export function snapshotOverseer<K extends keyof OverseerOverride>(key: K, live:
 export const overseerInfoNow = (): OverseerSettingsInfo | null => snapshotOverseer("info", overseerInfo());
 export const overseerAutonomyNow = (): OverseerAutonomy | null => snapshotOverseer("autonomy", autonomy());
 export const overseerDelegateOptionsNow = (): DelegateOptions | undefined => snapshotOverseer("delegateOptions", delegateOptions());
+export const overseerDelegateOptionsFailedNow = (): boolean => snapshotOverseer("delegateOptionsFailed", delegateOptionsFailed());
 export const overseerDelegateFailedNow = (): boolean => snapshotOverseer("delegateFailed", delegateFailed());
 export const overseerDelegateLoadingNow = (): boolean => snapshotOverseer("delegateLoading", delegateLoading());
 export const overseerQuickActionsOpenNow = (): ReadonlySet<string> => {

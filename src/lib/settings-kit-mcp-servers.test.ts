@@ -263,7 +263,7 @@ describe("the cards form saves per-row switches and secrets through its own writ
     assert.equal(patched, 2);
   });
 
-  test("two servers: a failed New Chats save must not show on the other server's row (E2; known red waiting on Kit item 94)", async () => {
+  test("two servers: a failed New Chats save must not show on the other server's row", async () => {
     const rows = serversOf([
       sampleRow({ id: "one", name: "one", newChats: true }),
       sampleRow({ id: "two", name: "two", newChats: true }),
@@ -286,7 +286,7 @@ describe("the cards form saves per-row switches and secrets through its own writ
     assert.equal(two.atOnce(), null, "the other server's row must not show one server's switch result");
   });
 
-  test("two servers: a landed New Chats save must not show Saved. on the other server's row (E2; known red waiting on Kit item 94)", async () => {
+  test("two servers: a landed New Chats save must not show Saved. on the other server's row", async () => {
     let oneOn = true;
     const rowOf = (id: string, on: boolean) => sampleRow({ id, name: id, newChats: on });
     const fake: Transport = async (path, init) => {

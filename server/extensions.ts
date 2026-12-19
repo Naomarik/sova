@@ -17,6 +17,9 @@ import { contractTooNew, parseContract } from "../shared/extension-loader";
 import { approvalOf, codeReadingOf, entryHash, trustDecided } from "./extension-gate";
 import { viewOffersOf } from "./extension-views";
 import { isExtensionKey, sovaToken } from "./auth";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { EXTENSIONS } from "../shared/settings/extensions";
 
 export const contractWords = (): string => `1.${EXTENSION_CONTRACT}`;
 
@@ -216,30 +219,55 @@ export interface ListedExtension {
   approvedBefore?: boolean;
 }
 
-/** The manifest's text whole, [] when missing, null when it is there but unreadable. */
-function manifestRaw(): unknown[] | null {
-  const file = extensionsFile();
+/** The manifest file read afresh: its parsed JSON, or undefined when it is missing, unreadable or not JSON. The
+    warnings are logged once per message, as they always were when the list is read. */
+function manifestDoc(file: string): unknown {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     warnOnce(`${file}: ${(err as Error).message}`);
-    return null;
+    return undefined;
   }
   let doc: unknown;
   try {
     doc = JSON.parse(text);
   } catch (err) {
     warnOnce(`${file}: not JSON (${(err as Error).message})`);
-    return null;
+    return undefined;
   }
   const d = doc as { version?: unknown; extensions?: unknown } | null;
-  if (!d || d.version !== 1 || !Array.isArray(d.extensions)) {
-    warnOnce(`${file}: expected {"version": 1, "extensions": [...]}`);
-    return null;
-  }
-  return d.extensions;
+  if (!d || d.version !== 1 || !Array.isArray(d.extensions)) warnOnce(`${file}: expected {"version": 1, "extensions": [...]}`);
+  return doc;
+}
+
+/** Settings → Extensions' read point's answer: the installed list's value in force, what is stored and why. */
+export type ExtensionsInForce = InForceOf<"extensions.installed">;
+
+/**
+ * The one read point of Settings → Extensions' manifest (rule R3): `extensions.installed`'s value in force — the
+ * manifest's entries as written, in list order — what is stored and why, by the shared in-force rule over its
+ * declaration, read afresh at every call. A file `{version: 1, extensions: [...]}` is stored, an empty list too; a
+ * file that is missing, unreadable, not JSON or another shape holds none (the default, []). Every reader below and the
+ * row's read (listedExtensions) answer through it: nothing else opens the manifest.
+ */
+export function extensionsInForce(file = extensionsFile()): ExtensionsInForce {
+  return {
+    "extensions.installed": inForce(EXTENSIONS["extensions.installed"], {
+      doc: manifestDoc(file),
+      parse: (raw) => (Array.isArray(raw) ? raw : undefined),
+    }),
+  };
+}
+
+/** The manifest's text whole, [] when missing, null when it is there but unreadable. */
+function manifestRaw(): unknown[] | null {
+  const point = extensionsInForce()["extensions.installed"];
+  if (point.why === "stored") return point.value as unknown[];
+  // The default: nothing stored held a usable list. A file that isn't there is none; one that is there and can't be
+  // read whole is null.
+  return existsSync(extensionsFile()) ? null : [];
 }
 
 /** One valid entry's state: the first that applies, read from the trust file and the pass's last reading. */

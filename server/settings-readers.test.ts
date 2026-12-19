@@ -20,6 +20,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
+  extensions: "server/settings-proof/read-point-extensions.test.ts",
   "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
   "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };

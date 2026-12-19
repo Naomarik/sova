@@ -1,0 +1,35 @@
+// Run: pnpm test -- src/lib/settings/frozen-screens.test.ts
+// The hand-drawn screens not yet rebuilt are frozen (decision §3): their old component takes no edit until its
+// screen is rebuilt by the kit (KIT_DRAWN, src/lib/settings/kit-drawn.ts). This keeps a content hash per frozen
+// file; a change fails until the screen is in KIT_DRAWN, or the change restores a save/reload value test (the
+// retired Chrome case) and updates the hash here in the same commit.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { kitDraws } from "./kit-drawn";
+
+/** Each frozen file, its screen and the sha256 of its bytes when frozen. */
+const FROZEN = [
+  { file: "src/components/UpdatesSettings.tsx", screen: "general", hash: "9d4289ca3f993f2d4b2a471feceed21f945ef05a150eb2199b37c809e8b00625" },
+  { file: "src/components/PushSettings.tsx", screen: "notifications", hash: "9c8fa68e5d33196bcf3701c1039fb61ca4d4b06447abade7f83eb9338b7a6961" },
+  { file: "src/components/PublicLinksSettings.tsx", screen: "public-links", hash: "8465bf9bf4a9397d5b8a912151fe823f2943f2a33f24872cadfa3b21b0412df9" },
+] as const;
+
+const ROOT = new URL("../../../", import.meta.url);
+const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+test("the hand-drawn screens awaiting their rebuild are frozen: an edit fails until the screen is rebuilt or its save/reload value test is restored", () => {
+  const changed: string[] = [];
+  for (const f of FROZEN) {
+    // Rebuilt by the kit: the old hand-drawn file is free to change or go.
+    if (kitDraws(f.screen)) continue;
+    const now = sha256(readFileSync(new URL(f.file, ROOT)));
+    if (now !== f.hash) {
+      changed.push(`${f.file} (${f.screen}): this screen is frozen until it is rebuilt: rebuild it, or restore a save/reload test and update the hash (frozen at ${f.hash}, now ${now})`);
+    }
+  }
+  assert.deepEqual(changed, []);
+  // Not vacuous: at least one frozen file is still hand-drawn (not in KIT_DRAWN), so the hashes are checked.
+  assert.ok(FROZEN.some((f) => !kitDraws(f.screen)), "no frozen screen is still hand-drawn: the guard's list is stale");
+});

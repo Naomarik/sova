@@ -92,3 +92,29 @@ test("the quiet line is drawn once above the model rows, not once per row", asyn
   assert.equal(lines, 1, `the quiet line is drawn once, not once per row (drawn ${lines} times)`);
   assert.match(out, new RegExp(`<p class="field-hint">${LAST_KNOWN_LIST_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</p>`));
 });
+
+test("the quiet line goes after a good read: with the flag off no line is drawn, and the model rows stay", async () => {
+  // A good read (or no Claude program at all: the server's status says readable with nothing wrong) puts the
+  // flag off; the line is only for the last-known list.
+  globalThis.fetch = (async () => Response.json({ data: { models: [] }, lastKnown: false })) as typeof fetch;
+  await loadClaudeCatalog();
+  assert.equal(claudeListIsLastKnown(), false, "the page holds the good-read flag");
+  const out = html(() =>
+    ProfileModelsPart({
+      idPrefix: "p",
+      readOnly: false,
+      disabled: false,
+      chat: { model: null, thinking: null },
+      profile,
+      change() {},
+      replace: (fn: (p: SubagentProfile) => SubagentProfile) => fn(profile),
+      noHelpers: "No helpers.",
+      rows,
+      options,
+      models: [],
+      teamsSeed: null,
+    } as never),
+  );
+  assert.ok(!out.includes(LAST_KNOWN_LIST_LINE), "no quiet line when the list is not last known");
+  assert.ok((out.match(/class="profile-model-row/g) ?? []).length >= 5, "the model rows are still drawn");
+});

@@ -45,7 +45,12 @@ test("the rail entry carries the update dot and says why in its name, and carrie
   assert.match(rail[1]!, /<span class="settings-tab-name">General<\/span>\s*<span class="update-dot" aria-hidden="true"><\/span>/, "the General tab carries the dot");
   assert.equal(rail[1]!.replace(/<[^>]*>/g, "").trim(), "General", "the dot adds nothing to the tab's text");
   // The one dot in the rail is General's; no other tab carries one.
-  assert.equal((on.match(/class="update-dot"/g) ?? []).length, 1, "a dot on a tab other than General");
+  const railList = /<nav class="settings-rail-wrap"[\s\S]*?<\/nav>/.exec(on)?.[0];
+  assert.ok(railList, "the rail is drawn");
+  assert.equal((railList.match(/class="update-dot"/g) ?? []).length, 1, "exactly one update dot in the rail list: a dot on a tab other than General");
+  for (const [, id, body] of railList.matchAll(/<button[^>]*id="settings-tab-([a-z-]+)"[^>]*>([\s\S]*?)<\/button>/g)) {
+    assert.equal(body!.includes('class="update-dot"'), id === "general", `${id} carries the dot only when it is General`);
+  }
   // No update: no dot on the rail entry, and its name is its own text (no aria-label with a reason).
   setUpdatesState({ ...updates, available: false });
   const off = html(() => SettingsDialog({ onClose() {} }));

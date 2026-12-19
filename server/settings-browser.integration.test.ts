@@ -50,7 +50,7 @@ async function open(tab: string, ready: () => ReturnType<Page["locator"]>): Prom
   await dialog().waitFor({ timeout: 30_000 });
   await dialog().getByRole("tab", { name: NAMES[tab], exact: true }).or(dialog().locator("nav").getByRole("button", { name: NAMES[tab], exact: true })).first().click();
   await ready().first().waitFor({ state: "attached", timeout: 15_000 });
-  await statusIs("");
+  await statusIs("No unsaved changes.");
   assert.equal(await saveButton().count(), 0, `${tab}: Save Changes shows on a clean dialog`);
   assert.equal(await dialog().locator('[aria-invalid="true"]').count(), 0, `${tab}: a red box on a clean dialog`);
 }

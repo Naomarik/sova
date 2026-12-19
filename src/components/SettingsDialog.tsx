@@ -2,8 +2,9 @@ import { createEffect, createMemo, createResource, createSignal, For, type JSX, 
 import { getClaudeCliStatus } from "../lib/api";
 import { accountSetup } from "../lib/account-setup";
 import { settingsAttention } from "../lib/updates";
-import { openSettings, settingsProject, settingsTabRequest, tabName, type SettingsTab } from "../lib/settings-nav";
+import { openSettings, settingsProject, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
+import { screenScope } from "../lib/settings/screen-scope";
 import { AlignmentSettings } from "./AlignmentSettings";
 import { KeyboardSettingsSection } from "./KeyboardSettings";
 import {
@@ -41,6 +42,7 @@ import { ExperimentalPanel } from "./ExperimentalSettings";
 import { GeneralPanel } from "./GeneralSettings";
 import { ModelsPanel } from "./ModelsSettings";
 import { ThemesPanel } from "./ThemesSettings";
+import { SettingsFind } from "./SettingsFind";
 import "./SettingsDialog.css";
 
 /** The rail's order, top to bottom: design J's five groups (lib/settings/pages), which arrow keys step through. */
@@ -242,6 +244,15 @@ export function SettingsDialog(props: {
           <h2 class="modal-title" id="settings-title">
             Settings
           </h2>
+          <SettingsFind
+            current={tab()}
+            unsaved={unsavedTabs()}
+            onPick={(screen, section) => {
+              setTab(screen);
+              if (section) showSettingsSection(section);
+              tabButtons.get(screen)?.focus();
+            }}
+          />
         </div>
         <div class="settings-body" data-item="frame:shell#layout">
           <nav class="settings-rail-wrap" aria-label="Settings sections" data-item="frame:shell#rail">
@@ -358,6 +369,9 @@ export function SettingsDialog(props: {
 function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
   let panel!: HTMLDivElement;
   const id = props.page.id;
+  /** Where the screen's settings are kept and how they save, when every one of them agrees (lib/settings/screen-scope).
+      The place word is PLACES' own; whether a store syncs isn't shown at the head yet, so nothing reads the sync switch here. */
+  const scope = screenScope(id, () => false);
   onMount(() => {
     const quiet = () => {
       for (const h of panel.querySelectorAll<HTMLElement>("h3:not(.settings-page-title)")) {
@@ -377,6 +391,12 @@ function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
         <h3 class="settings-page-title" id={`settings-page-title-${id}`}>
           {props.page.title}
         </h3>
+        <Show when={scope.where || scope.save}>
+          <p class="settings-page-scope" data-item={`frame:${id}#where`}>
+            <Show when={scope.where}>{(w) => <span class="chip">{w().word}</span>}</Show>
+            <Show when={scope.save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
+          </p>
+        </Show>
       </div>
       {props.children}
     </div>

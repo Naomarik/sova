@@ -34,6 +34,13 @@ export interface FormOptions {
   locked?(): string | null;
 }
 
+/**
+ * A screen's options for each of its forms, as its component hands them to createForm: one call per form spec, with
+ * the screen's forms read lazily (a form's options may name a sibling made after it: one form's save locks another,
+ * a condition names a setting in another form). The render check (R1) makes the screen's forms with the same export.
+ */
+export type ScreenFormOptions = (spec: FormSpec<any>, forms: () => readonly FormBinding<any>[]) => FormOptions;
+
 type AnyValues = Record<string, unknown>;
 
 /** Structural equality of two stored values (JSON-shaped). */

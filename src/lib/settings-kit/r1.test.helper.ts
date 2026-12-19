@@ -4,7 +4,8 @@
  * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
  * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
  *
- * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors? })`.
+ * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options? })`;
+ * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms.
  * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
  * content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only itself).
  *
@@ -23,10 +24,11 @@ import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
-import { createForm, createHeld } from "./form";
+import { createForm, createHeld, type ScreenFormOptions } from "./form";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CACHE_DIR = join(ROOT, ".cache", "settings-kit-ssr");
@@ -44,6 +46,13 @@ export interface R1Parts {
   editors?: string;
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
+  /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
+  actions?: string;
+  /**
+   * The export name of its form options (form.ts `ScreenFormOptions`), when its forms take any (`locked`, `outside`):
+   * the render check makes the screen's forms with them, as its component does.
+   */
+  options?: string;
   /**
    * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
    * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
@@ -77,12 +86,23 @@ export interface R1State {
 /** A screen's named states, by name ("search.local-service#off"): the component module's `R1Parts.states` export. */
 export type R1States = Readonly<Record<string, R1State>>;
 
+/** A screen's banner words (page.tsx FormWords): its read-failed title, and any of the kit's sentences it says its own way. */
+export interface R1Words {
+  readFailed: string;
+  readUnchanged?: string;
+  saveFailed?: string;
+  saveUnchanged?: string;
+}
+
+/** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
+export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
   PageView: (props: {
     page: Page<any>;
     forms: readonly FormBinding<any>[];
-    words: { readFailed: string };
+    words: R1Words;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
     facts?: Record<string, FactBinding>;
@@ -90,12 +110,17 @@ export interface R1Screen {
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
-  // The kit's own banner sentences (page.tsx FORM_SENTENCES), checked inside their banners.
-  sentences: { readUnchanged: string; saveFailed: string; saveUnchanged: string };
-  words: { readFailed: string };
+  /**
+   * The banners' sentences as the page says them on this screen: its own words with the kit's filled in where it says
+   * none (page.tsx formWordsOf), checked inside their banners.
+   */
+  sentences: R1Sentences;
+  words: R1Words;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
   facts?: Record<string, FactBinding>;
+  actions?: Record<string, ActionBinding>;
+  options?: ScreenFormOptions;
   states?: R1States;
 }
 
@@ -313,9 +338,9 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView, tryAgain, FORM_SENTENCES } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(entry, `export { PageView, tryAgain, formWordsOf } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; FORM_SENTENCES: R1Screen["sentences"]; screen: Record<string, unknown> };
+  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; formWordsOf: (w: R1Words) => R1Sentences; screen: Record<string, unknown> };
   const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
   assert.ok(words && typeof words.readFailed === "string", `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed })`);
   const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
@@ -324,16 +349,22 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
   const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
   assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
+  const actions = parts.actions ? (mod.screen[parts.actions] as R1Screen["actions"]) : undefined;
+  assert.ok(!parts.actions || actions, `r1: ${screen}: ${parts.component.href} exports no actions "${parts.actions}"`);
+  const options = parts.options ? (mod.screen[parts.options] as R1Screen["options"]) : undefined;
+  assert.ok(!parts.options || typeof options === "function", `r1: ${screen}: ${parts.component.href} exports no form options "${parts.options}" (ScreenFormOptions)`);
   const states = parts.states ? (mod.screen[parts.states] as R1States | undefined) : undefined;
   assert.ok(!parts.states || states, `r1: ${screen}: ${parts.component.href} exports no states "${parts.states}"`);
   return {
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
-    sentences: mod.FORM_SENTENCES,
+    sentences: mod.formWordsOf(words),
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
     ...(facts ? { facts } : {}),
+    ...(actions ? { actions } : {}),
+    ...(options ? { options } : {}),
     ...(states ? { states } : {}),
   };
 }
@@ -358,7 +389,9 @@ function defaultsOf(spec: FormSpec<any>): FormRead<any> {
 }
 
 /** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
-type WriteMode = "fail" | "partial" | "hang";
+export type WriteMode = "fail" | "partial" | "hang" | "notes";
+/** What the server says about a landed save in the saved-with-notes state. */
+export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
   return {
     ...spec,
@@ -370,15 +403,27 @@ function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode 
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
       if (mode.write === "partial") return { ok: false, outcome: "failed", message: "r1: one part didn't land", partial: true };
       if (mode.write === "hang") return new Promise<never>(() => {});
+      if (mode.write === "notes") return { ok: true, read: defaultsOf(spec), notes: [...R1_NOTES] };
       return { ok: true, read: defaultsOf(spec) };
     }) as FormSpec<any>["write"],
   };
 }
 
-function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = {}): FormBinding<any>[] {
+function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions): FormBinding<any>[] {
   const specs = FORMS[screen] as readonly ScreenForm<Screen>[] | undefined;
   assert.ok(specs, `r1: ${screen} has no forms`);
-  return specs.map((spec) => createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells) as unknown as FormBinding<any>);
+  return formsOver(specs, mode, options);
+}
+
+/**
+ * The render check's forms over these specs: each one in memory (fakeSpec), made with the screen's own options for it
+ * (`R1Parts.options`), which see the whole list once made. Exported for the kit's own test of that wiring.
+ */
+export function formsOver(specs: readonly FormSpec<any>[], mode: { read?: "fail"; write?: WriteMode } = {}, options?: ScreenFormOptions): FormBinding<any>[] {
+  const forms: FormBinding<any>[] = [];
+  const all = (): readonly FormBinding<any>[] => forms;
+  for (const spec of specs) forms.push(createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells, options?.(spec, all) ?? {}) as unknown as FormBinding<any>);
+  return forms;
 }
 
 /** Sets each declared visibleWhen/enabledWhen condition through the screen's forms, so dependent rows render. */
@@ -598,13 +643,9 @@ export interface ParityItem {
  * The `frame:<screen>#<part>` parts the Settings frame draws for each screen, not the screen's page: its heading, the
  * where-kept words, its way in (the rail's entry), the footer's line naming its field problems, and its chunk's
  * failed and loading states. Frame's own tests hold them, so R1 skips exactly these.
- * Frame's list is `FRAME_DRAWS` (src/lib/settings/frame-draws.ts, on the UI trunk at faf1fa8e8): until the trunk is
- * merged into Kit this stands in for it, word for word, and then imports it instead.
+ * Frame's own list, `FRAME_DRAWS` (src/lib/settings/frame-draws.ts): R1 keeps no copy of it.
  */
-export const FRAME_DRAWN: readonly string[] = ["heading", "where", "way-in", "field-problems", "chunk-error", "chunk-loading"];
-
-/** The frame's parts as a set (`FRAME_DRAWN`). */
-export const frameDrawnParts = (): ReadonlySet<string> => new Set(FRAME_DRAWN);
+export const frameDrawnParts = (): ReadonlySet<string> => new Set(FRAME_DRAWS);
 
 /** The `frame:<screen>#<part>` parts the kit's own page states draw, whether marked today or still to come: never the frame's. */
 export const KIT_PAGE_PARTS: readonly string[] = ["form", "intro", "loading", "load-error", "save-error", "save-notes"];
@@ -656,6 +697,75 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
 }
 
 /**
+ * The screen's named states (`R1Parts.states`), each drawn by PageView: from forms over these specs made with the
+ * screen's options and read (conditional rows shown), put in the state by its `enter`, and drawn with the bindings it
+ * answers over the screen's own. In the states' order.
+ */
+export async function drawNamedStates(
+  loaded: R1Screen,
+  page: Page<any>,
+  specs: readonly FormSpec<any>[],
+  html: (f: () => unknown) => string,
+): Promise<{ name: string; out: string; marks: Set<string> }[]> {
+  const { PageView, words, views, editors, facts, actions, options, states } = loaded;
+  const named: { name: string; out: string; marks: Set<string> }[] = [];
+  for (const [name, state] of Object.entries(states ?? {})) {
+    const forms = formsOver(specs, {}, options);
+    for (const f of forms) await f.load();
+    showConditionalRows(forms);
+    const b = await state.enter({ forms });
+    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions } }));
+    named.push({ name, out, marks: marksOf(out) });
+  }
+  return named;
+}
+
+/** The page in each state whose banners R1 reads. */
+export interface BannerRenders {
+  ready: string;
+  readFailed: string;
+  saveFailed: string;
+  partial: string;
+  savedWithNotes: string;
+}
+
+/**
+ * What the screen's banners fail to say, each as one line: every sentence as this screen says it (`sentences`, page.tsx
+ * formWordsOf: its own words, else the kit's), inside its own banner. A failed or partial save of an immediate form
+ * (`immediate`) is said on its row (`<id>#failed`) and never in a page banner.
+ */
+export function bannerProblems(screen: Screen, sentences: R1Sentences, r: BannerRenders, immediate: { saveFailed: boolean; partial: boolean }): string[] {
+  const out: string[] = [];
+  const banner = (html: string, part: string) => elementsOf(html, `frame:${screen}#${part}`).map(textOf);
+  const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
+  const need = (ok: boolean, why: string) => void (ok || out.push(why));
+  const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
+  need(says(banner(r.readFailed, "load-error"), sentences.readFailed), `the read-failed banner doesn't say "${sentences.readFailed}"`);
+  need(says(banner(r.readFailed, "load-error"), sentences.readUnchanged), `the read-failed banner doesn't say "${sentences.readUnchanged}"`);
+  const notes = banner(r.savedWithNotes, "save-notes");
+  need(says(notes, sentences.savedWithNotes), `the saved-with-notes banner doesn't say "${sentences.savedWithNotes}"`);
+  for (const note of R1_NOTES) need(says(notes, note), `the saved-with-notes banner doesn't say the server's note "${note}"`);
+  need(!says(banner(r.ready, "save-notes"), sentences.savedWithNotes), `"${sentences.savedWithNotes}" before any save`);
+  if (immediate.saveFailed) {
+    need(failedRow(r.saveFailed), "an immediate form's failed save shows no <id>#failed on its row");
+    need(banner(r.saveFailed, "save-error").length === 0, "an immediate form's failed save is said again in a page banner");
+  } else {
+    need(says(banner(r.saveFailed, "save-error"), sentences.saveFailed), `the save-failed banner doesn't say "${sentences.saveFailed}"`);
+    need(says(banner(r.saveFailed, "save-error"), sentences.saveUnchanged), `a save that landed nothing doesn't say "${sentences.saveUnchanged}"`);
+  }
+  // A save that landed in part never says the saved setting is unchanged.
+  const part = banner(r.partial, "save-error");
+  if (immediate.partial) {
+    need(failedRow(r.partial), "an immediate form's partial save shows no <id>#failed on its row");
+    need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+  } else {
+    need(says(part, sentences.saveFailed), `the partial save shows no banner saying "${sentences.saveFailed}"`);
+    need(!says(part, sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+  }
+  return out;
+}
+
+/**
  * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
  * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
  * - every parity item of the screen is found by its `data-item` mark: `frame:<screen>#loading` while reading,
@@ -665,33 +775,34 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  *   carry the screen's read-failed words and the save-failed sentence.
  */
 export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
-  const { PageView, words, views, editors, facts, sentences, states } = await loadR1Screen(screen, parts);
+  const loaded = await loadR1Screen(screen, parts);
+  const { PageView, words, views, editors, facts, actions, sentences, options, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
     renderToString(f as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts }));
+  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts, actions }));
 
   test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
     const items = parityItemsOf(screen);
     // Read: the forms loaded with their defaults, conditional rows shown.
-    const readyForms = makeForms(screen);
+    const readyForms = makeForms(screen, {}, options);
     for (const f of readyForms) await f.load();
     showConditionalRows(readyForms);
     const drawn = marksOf(render(readyForms));
 
     // Reading: the forms created but never read.
-    const reading = marksOf(render(makeForms(screen)));
+    const reading = marksOf(render(makeForms(screen, {}, options)));
 
     // Read failed: each form's read throws.
-    const badForms = makeForms(screen, { read: "fail" });
+    const badForms = makeForms(screen, { read: "fail" }, options);
     for (const f of badForms) await f.load();
     const readFailed = render(badForms);
 
     // Save failed: a valid edit whose write fails.
-    const failedForms = makeForms(screen, { write: "fail" });
+    const failedForms = makeForms(screen, { write: "fail" }, options);
     for (const f of failedForms) await f.load();
     showConditionalRows(failedForms);
     assert.ok(makeDirty(failedForms), `r1: ${screen}: no drawn field can be changed to show the save-failed state`);
@@ -703,7 +814,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const saveFailed = render(failedForms);
 
     // Saving: a valid edit whose write is still in flight.
-    const savingForms = makeForms(screen, { write: "hang" });
+    const savingForms = makeForms(screen, { write: "hang" }, options);
     for (const f of savingForms) await f.load();
     showConditionalRows(savingForms);
     assert.ok(makeDirty(savingForms), `r1: ${screen}: no drawn field can be changed to show the saving state`);
@@ -712,24 +823,27 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const saving = render(savingForms);
 
     // Saved in part: one part landed, the rest didn't.
-    const partForms = makeForms(screen, { write: "partial" });
+    const partForms = makeForms(screen, { write: "partial" }, options);
     for (const f of partForms) await f.load();
     showConditionalRows(partForms);
     assert.ok(makeDirty(partForms), `r1: ${screen}: no drawn field can be changed to show the partial state`);
-    await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
+    const partForm = partForms.find((f) => f.dirty() && f.problem() === null)!;
+    await sendOf(partForm);
     const partial = render(partForms);
+
+    // Saved, with notes: a valid edit whose write lands, the server saying something about it.
+    const notedForms = makeForms(screen, { write: "notes" }, options);
+    for (const f of notedForms) await f.load();
+    showConditionalRows(notedForms);
+    assert.ok(makeDirty(notedForms), `r1: ${screen}: no drawn field can be changed to show the saved-with-notes state`);
+    const noted = notedForms.find((f) => f.dirty() && f.problem() === null)!;
+    const notedOut = await sendOf(noted);
+    assert.equal(notedOut.status, "saved", `r1: ${screen}: a landing write answered ${notedOut.status}`);
+    const savedWithNotes = render(notedForms);
 
     const ready = render(readyForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
-    const named: { name: string; out: string; marks: Set<string> }[] = [];
-    for (const [name, state] of Object.entries(states ?? {})) {
-      const forms = makeForms(screen);
-      for (const f of forms) await f.load();
-      showConditionalRows(forms);
-      const b = await state.enter({ forms });
-      const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, ...(b.actions ? { actions: b.actions } : {}) }));
-      named.push({ name, out, marks: marksOf(out) });
-    }
+    const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
     assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
@@ -742,6 +856,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: marksOf(readFailed),
       [`frame:${screen}#save-error`]: marksOf(saveFailed),
+      [`frame:${screen}#save-notes`]: marksOf(savedWithNotes),
     };
     // The frame's own parts are the frame's tests' to find; a part both claim would be found by neither.
     const frameDraws = frameDrawnParts();
@@ -753,7 +868,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#form`]: drawn,
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: where[`frame:${screen}#load-error`]!,
-      [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]!,
+      // An immediate form says a failed change on its row (`<id>#failed`), never again on the page (below).
+      ...(failing.saves === "immediate" ? {} : { [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]! }),
+      [`frame:${screen}#save-notes`]: where[`frame:${screen}#save-notes`]!,
     };
     for (const [mark, set] of Object.entries(stateMarks)) assert.ok(set.has(mark), `${screen}: no ${mark} mark in its state`);
     assert.ok(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
@@ -764,22 +881,16 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
-    // The kit's own sentences (page.tsx FORM_SENTENCES), each inside its own banner, as the export says them.
-    const banner = (out: string, part: string) => elementsOf(out, `frame:${screen}#${part}`).map(textOf);
-    const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
-    assert.ok(says(banner(readFailed, "load-error"), words.readFailed), `${screen}: the read-failed banner doesn't say "${words.readFailed}"`);
-    assert.ok(says(banner(readFailed, "load-error"), sentences.readUnchanged), `${screen}: the read-failed banner doesn't say "${sentences.readUnchanged}"`);
-    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveFailed), `${screen}: the save-failed banner doesn't say "${sentences.saveFailed}"`);
-    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveUnchanged), `${screen}: a save that landed nothing doesn't say "${sentences.saveUnchanged}"`);
-
-    // A save that landed in part never says the saved setting is unchanged.
-    const partBanner = banner(partial, "save-error");
-    assert.ok(says(partBanner, sentences.saveFailed), `${screen}: the partial save shows no banner saying "${sentences.saveFailed}"`);
-    assert.ok(!says(partBanner, sentences.saveUnchanged) && !partBanner.some((t) => /unchanged/.test(t)), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner.join(" | ")}`);
+    // Every banner sentence as this screen says it (page.tsx formWordsOf: its own words, else the kit's).
+    assert.deepEqual(
+      bannerProblems(screen, sentences, { ready, readFailed, saveFailed, partial, savedWithNotes }, { saveFailed: failing.saves === "immediate", partial: partForm.saves === "immediate" }),
+      [],
+      `${screen}: banners that don't say what this screen says`,
+    );
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors, facts }))), [], `${screen}: controls on before the read`);
+    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
 
     // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen
@@ -787,7 +898,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // page's line as its description, so a switch says why it is off.
     const settingIds = (forms: readonly FormBinding<any>[]) => forms.flatMap((f) => f.spec.settings as readonly string[]);
     const lineId = `settings-${screen}-not-read`;
-    const readingOut = render(makeForms(screen));
+    const readingOut = render(makeForms(screen, {}, options));
     const notRead = textOf(readingOut).split("Not read yet.").length - 1;
     assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
     assert.equal(textOf(elementById(readingOut, lineId) ?? ""), "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
@@ -821,7 +932,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
 
     // A row's name is its label, changed or not: the Changed word describes the control, never names it, and the
     // description is the plain word (visually hidden), never the chip's styled text.
-    const changedForms = makeForms(screen);
+    const changedForms = makeForms(screen, {}, options);
     for (const f of changedForms) await f.load();
     showConditionalRows(changedForms);
     assert.ok(makeDirty(changedForms), `r1: ${screen}: no drawn field can be changed to check a changed row's name`);
@@ -877,6 +988,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const renders: Record<string, string> = {
       [`frame:${screen}#load-error`]: readFailed,
       [`frame:${screen}#save-error`]: saveFailed,
+      [`frame:${screen}#save-notes`]: savedWithNotes,
     };
     const unsaid: string[] = [];
     for (const [id, it] of items) {

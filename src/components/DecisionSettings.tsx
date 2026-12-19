@@ -35,9 +35,11 @@ import {
   testDecisionAction,
 } from "../lib/decisions-draft";
 import { DECISION_SNAPSHOTS } from "../lib/decisions-states";
+import { createAction } from "../lib/settings-kit/actions";
+import { plainCells } from "../lib/settings-kit/cells";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
-import { copyText, home } from "../lib/ui-state";
+import { announce, copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, readingId, TextRow } from "./form/rows";
@@ -236,7 +238,18 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
     const text = field.text();
     return text.trim() ? keyInputIssue(text) : null;
   };
-  const refusal = () => snapshotDecision("keyRefusal", saveAction().error()?.message ?? decisionsKeyForm.error()?.message ?? null) ?? null;
+  /** The key form's own failed save: the row says it under the box (`decisions.jev-key#failed`), once only. */
+  const rowFailed = () => field.atOnce()?.state === "failed";
+  /**
+   * The refusal warning the screen draws itself (DEC-016): a named state's, or an action error the key row doesn't
+   * already say. A form save that failed is said under the box by the row, never twice.
+   */
+  const refusal = (): string | null => {
+    const snap = snapshotDecision("keyRefusal", null);
+    if (snap) return snap;
+    if (rowFailed()) return null;
+    return saveAction().error()?.message ?? decisionsKeyForm.error()?.message ?? null;
+  };
   const removeError = () => snapshotDecision("keyRemoveError", removeAction().error()?.message ?? null) ?? null;
   const ask = (question: string) =>
     new Promise<boolean>((resolve) => {
@@ -269,7 +282,7 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
         </p>
       </Show>
       <Show when={showBox()}>
-        <div class="decisions-key">
+        <div class="decisions-key" data-item={rowFailed() ? "decisions.jev-key#refused" : undefined}>
           <div data-item="decisions.jev-key#enter">
             <TextRow field={field} copy={{ placeholder: "Paste a key" }} />
             <Show when={typedIssue()}>{(issue) => <span class="field-error">{issue()}</span>}</Show>
@@ -459,20 +472,30 @@ export const DECISIONS_EDITORS: Readonly<Record<string, (props: EditorProps<any>
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };
 
-/** A button binding in a snapshot state: the live action's answers, with running or error overridden. */
-function snapshotAction(base: ActionBinding, over: { running?: boolean; error?: { message: string; partial: boolean }; disabled?: () => string | null }): ActionBinding {
+/** A button binding in a snapshot state: the live action's answers, with error or disabled overridden. */
+function snapshotAction(base: ActionBinding, over: { error?: { message: string; partial: boolean }; disabled?: () => string | null }): ActionBinding {
   return {
     decl: base.decl,
     press: (ask) => base.press(ask),
-    running: () => over.running ?? base.running(),
+    running: () => base.running(),
     error: () => (over.error !== undefined ? over.error : base.error()),
     disabled: () => (over.disabled !== undefined ? over.disabled() : base.disabled()),
   };
 }
 
+/** An action binding that is running now and says its busy words (createAction's `busy` look): R1's busy state. */
+function runningAction(base: ActionBinding, busy: string): ActionBinding {
+  const a = createAction(base.decl, () => new Promise<never>(() => {}), async () => {
+    throw new Error("r1 snapshot: nothing is sent");
+  }, plainCells, { busy });
+  void a.press(() => Promise.resolve(true));
+  return a;
+}
+
 type DecisionsState = {
   shows: readonly string[];
   enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> | Promise<Record<string, never>>;
+  announce?: string;
 };
 
 /** The screen's named states (rule R1's per-state render): one snapshot per state a parity item shows in. */
@@ -481,20 +504,27 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
     name,
     {
       shows: state.shows,
+      ...(state.announce ? { announce: state.announce } : {}),
       enter(ctx: { forms: readonly FormBinding<any>[] }) {
         const snap = { ...state.snapshot, forms: ctx.forms };
-        if (snap.testBusy) snap.testAction = snapshotAction(testDecisionAction, { running: true });
-        if (snap.keyBusy === "save") snap.saveKeyAction = snapshotAction(saveKeyAction, { running: true });
-        if (snap.keyBusy === "remove") snap.removeKeyAction = snapshotAction(removeKeyAction, { running: true });
+        if (snap.testBusy) snap.testAction = runningAction(testDecisionAction, "Asking…");
+        if (snap.keyBusy === "save") snap.saveKeyAction = runningAction(saveKeyAction, "Checking…");
+        if (snap.keyBusy === "remove") snap.removeKeyAction = runningAction(removeKeyAction, "Removing…");
         const keyRefusal = snap.keyRefusal;
         if (keyRefusal) snap.saveKeyAction = snapshotAction(saveKeyAction, { error: { message: keyRefusal, partial: false }, disabled: () => keyRefusal });
         const keyRemoveError = snap.keyRemoveError;
         if (keyRemoveError) snap.removeKeyAction = snapshotAction(removeKeyAction, { error: { message: keyRemoveError, partial: false }, disabled: () => keyRemoveError });
         setDecisionOverride(snap);
         state.edit?.(ctx.forms);
-        if (!state.save) return {};
-        // The saved-with-notes banner (DEC-006): a staged save whose write answers with the server's notes.
+        if (!state.save && !state.announce) return {};
         return (async () => {
+          if (state.announce) {
+            announce(state.announce);
+            // The live region's polite announcement lands a microtask after announce().
+            await new Promise((r) => setTimeout(r, 0));
+          }
+          if (!state.save) return {};
+          // The saved-with-notes banner (DEC-006): a staged save whose write answers with the server's notes.
           const form = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
           if (!form) return {};
           const values = Object.fromEntries((form.spec.settings as readonly string[]).map((id) => [id, form.field(id as never).saved()]));
@@ -529,6 +559,14 @@ export function DecisionSettingsSection() {
     for (const id of ["decisions.jev", "decisions.fallback", "decisions.attention", "decisions.reconcile", "decisions.message-labels", "decisions.never-send-tui", "decisions.exclusions"] as const)
       decisionsForm.field(id).saved();
     void readDecisionInfo();
+  });
+  // After the key form's own save lands (Enter in the box or Save Key): the server's key state is what the lines
+  // beside it say, and a stored key is announced (DEC-015).
+  createEffect(() => {
+    const state = decisionsKeyForm.field("decisions.jev-key").atOnce()?.state;
+    void decisionsKeyForm.saving();
+    void readDecisionInfo();
+    if (state === "saved") announce("Jev key saved.");
   });
   return <PageView page={PAGE} forms={[decisionsForm, decisionsKeyForm]} words={DECISIONS_WORDS} views={DECISIONS_VIEWS} editors={DECISIONS_EDITORS} />;
 }

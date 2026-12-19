@@ -4,7 +4,7 @@ import type { ActionBinding, FormBinding, FormSpec, SaveFailure } from "../../sh
 import { getDecisionOptions, getDecisionSettings } from "./api";
 import { keyAfterProbe, keyInputIssue, type PlacedWarnings } from "./decision-form";
 import { joinFooter } from "./settings-draft";
-import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings, putKey } from "./settings-forms/decisions";
+import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings } from "./settings-forms/decisions";
 import { createAction } from "./settings-kit/actions";
 import { createForm, type FormOptions } from "./settings-kit/form";
 import { route } from "./settings-kit/http";
@@ -148,36 +148,23 @@ export const testDecisionAction = createAction(
       const i = info();
       return i && !i.chain.ready ? "Nobody can answer right now." : null;
     },
+    busy: "Asking…",
   },
 );
 
-/** Save Key: checks the typed key with Jev, then stores it; announces "Jev key saved." (DEC-015). */
+/**
+ * Save Key: commits what is typed in the key box through the key form's own save (DEC-015): checks with Jev, then
+ * stores. The form's write is the one save path Enter in the box also commits through (DEC-014); a refusal or
+ * failure lands on the form (its row says it, `decisions.jev-key#failed`) and on this action.
+ */
 export const saveKeyAction = createAction(
   DECISIONS["decisions.save-key"],
-  async (t) => {
-    const field = decisionsKeyForm.field("decisions.jev-key");
-    const key = field.text();
-    const out = await putKey(t, key);
-    if (!out.ok) return { status: out.outcome, message: out.message, partial: false, ...(out.status ? { http: out.status } : {}) };
-    // The box is never shown the key again; the read is empty by design.
-    decisionsKeyForm.reset();
-    void decisionsKeyForm.load();
-    setInfo((i) =>
-      i
-        ? {
-            ...i,
-            key: { ...i.key, present: true, source: "file", status: "ok", last4: key.trim().slice(-4), checkedAt: Date.now(), message: undefined },
-          }
-        : i,
-    );
-    announce("Jev key saved.");
-    void readDecisionInfo();
-    return { status: "saved", notes: [] };
-  },
+  async () => decisionsKeyForm.save(),
   pageTransport,
   solidCells,
   {
     disabled: () => keyInputIssue(decisionsKeyForm.field("decisions.jev-key").text()),
+    busy: "Checking…",
   },
 );
 

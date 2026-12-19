@@ -81,6 +81,8 @@ export interface DecisionStateData {
   edit?: (forms: readonly FormBinding<any>[]) => void;
   /** Puts the forms through a save before drawing (the saved-with-notes banner, DEC-006): the server's notes. */
   save?: readonly string[];
+  /** What the screen says out loud through its live region in this state (DEC-015, DEC-021). */
+  announce?: string;
 }
 
 /** One section's notes: `placeWarnings`' own shape. */
@@ -189,6 +191,16 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
   "jev-checking": {
     shows: ["decisions.save-key"],
     snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyEditing: true, keyBusy: "save" },
+  },
+  "key-saved": {
+    shows: ["decisions.jev-key#replace", "decisions.remove-key"],
+    snapshot: { info: info({ key: KEY_OK, chain: READY_CHAIN() }), options: OPTIONS, optionsFailed: false },
+    announce: "Jev key saved.",
+  },
+  "key-removed": {
+    shows: ["decisions.jev-key#enter", "decisions.save-key"],
+    snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
+    announce: "Jev key removed.",
   },
   "key-stored": {
     shows: ["decisions.jev-key#replace", "decisions.remove-key"],

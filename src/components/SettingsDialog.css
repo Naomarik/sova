@@ -273,6 +273,13 @@
 .settings-modal .choice input:checked + .toggle-box::after { background: var(--color-accent); }
 .settings-modal .choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .settings-modal .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+/* Item 119: a kit control off while its own write runs is aria-disabled, not natively disabled, so focus
+   stays on it. Each looks exactly as its :disabled state does. */
+.settings-modal .input[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.settings-modal .toggle input[aria-disabled="true"] ~ .toggle-box { opacity: .42; }
+.settings-modal .toggle input[aria-disabled="true"] ~ * { cursor: default; }
+.settings-modal .select[aria-disabled="true"] { opacity: .7; }
+.settings-modal .choice:has(input[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
 .settings-modal .choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .settings-modal .choice-title { font-weight: var(--fw-medium); }
 .settings-modal .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }

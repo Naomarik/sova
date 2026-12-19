@@ -177,9 +177,12 @@ test("M2: a policy read failure draws the policy banner alone (no search, no cou
   const liveAll = makeLive(all.t);
   await liveAll.open();
   const both = render(liveAll);
-  assert.match(both, /data-item="frame:models#load-error"/, "one page banner");
+  assert.equal((both.match(/data-item="frame:models#load-error"/g) ?? []).length, 1, "exactly one page banner");
   assert.match(both, /Couldn't read the model policy/, "today's policy title");
+  // Kit 151: the policy read covers the limits read, so only the policy sentence shows (master SettingsDialog.tsx:813-827).
   assert.match(both, /The list below may not match the server\. Nothing was changed\./);
+  assert.ok(!both.includes("The At once fields are off until they load"), "the covered limits sentence is not joined");
+  assert.equal((both.match(/Nothing was changed\./g) ?? []).length, 1, "one unchanged sentence, never doubled");
   assert.ok(!both.includes("EACCES"), "no raw server text");
   assert.ok(!both.includes('data-item="frame:models#search"'), "no search box under the policy banner");
   assert.ok(!both.includes('data-item="models.list#count"'), "no false count status");
@@ -226,8 +229,11 @@ test("M2: a policy read failure draws the policy banner alone (no search, no cou
   const liveLim = makeLive(lim.t);
   await liveLim.open();
   const limitsOnly = render(liveLim);
+  assert.equal((limitsOnly.match(/data-item="frame:models#load-error"/g) ?? []).length, 1, "one page banner");
   assert.match(limitsOnly, /Couldn't load the request limits\./);
   assert.match(limitsOnly, /The At once fields are off until they load\. Nothing was changed\./);
+  assert.ok(!limitsOnly.includes("Couldn't read the model policy"), "the policy title is not used when only the limits read failed");
+  assert.ok(!limitsOnly.includes("The list below may not match the server"), "the policy sentence is not shown");
   assert.ok(!limitsOnly.includes("limits unavailable raw"), "no raw server text");
   assert.match(limitsOnly, /data-item="frame:models#search"/, "the search box stays when only the limits read failed");
   assert.match(limitsOnly, /1 model with credentials on this machine\./, "the count stays");

@@ -30,6 +30,12 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     why: "copies to the clipboard; changes no setting, sends no write",
   },
   {
+    file: "src/components/ModelsSearch.tsx",
+    name: "Search models and providers",
+    why: "view-only filter: narrows the models and providers this visit lists; changes no setting, saves nothing, sends no write",
+    kind: "input",
+  },
+  {
     file: "src/components/ModelsSettings.tsx",
     name: "Try Again",
     why: "view-only: reads Fireworks' last check again when it couldn't be loaded (MOD-026); no server write",

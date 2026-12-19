@@ -28,7 +28,9 @@ const OLLAMA_CLOUD = "ollama-cloud";
 
 /**
  * The words each form's failures are said in (MOD-003, MOD-009, MOD-010, MOD-012). With both forms failed the one
- * banner keeps today's policy title (the list is replaced by it, as today); one form failed keeps that form's words.
+ * banner keeps today's policy title (the list is replaced by it, as today) and, by Kit 151's readFailedCovers, only
+ * the policy sentence — the limits read is covered (master SettingsDialog.tsx:813-827); one form failed keeps that
+ * form's own words (limits alone: master :1022-1033).
  */
 export const MODELS_WORDS: MultiFormWords & ((form: FormStatus) => FormWords) = Object.assign(
   (form: FormStatus): FormWords =>
@@ -45,7 +47,7 @@ export const MODELS_WORDS: MultiFormWords & ((form: FormStatus) => FormWords) = 
         saveFailed: "Couldn't save the request limits.",
         saveUnchanged: "Your saved limits are unchanged.",
       },
-  { readFailedPage: "Couldn't read the model policy" },
+  { readFailedPage: "Couldn't read the model policy", readFailedCovers: ["Models"] },
 );
 
 const listOf = (f: { value(): unknown }): string[] => (f.value() as string[] | undefined) ?? [];

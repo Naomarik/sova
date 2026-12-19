@@ -127,6 +127,39 @@ test("two forms failing with the same reason: the one banner says it once", asyn
   assert.equal(body.split("The settings file is unreadable.").length - 1, 1, `one copy of a shared reason: ${body}`);
 });
 
+test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
+  const { form } = await staged();
+  const page: Page<"alignment"> = {
+    screen: "alignment",
+    sections: [
+      { id: "sources", title: "Sources", suffix: "sources-count", items: [] },
+      { id: "bare", suffix: "sources-count", items: [] },
+    ],
+  };
+  const views = { "sources-count": () => " · 4" };
+  const out = html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read it." }, views }));
+  const heading = /<h3[^>]*data-item="frame:alignment#section-sources"[^>]*>[\s\S]*?<\/h3>/.exec(out)?.[0] ?? "";
+  assert.match(heading, /id="settings-alignment-sources-title"/);
+  assert.match(heading, /Sources/);
+  assert.match(heading, / · 4/);
+  assert.equal((out.match(/id="settings-alignment-bare-title"/g) ?? []).length, 0, "no title, no heading, no suffix");
+  assert.throws(
+    () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read it." }, views: {} })),
+    /settings kit: alignment's page names the view sources-count, which the screen doesn't draw/,
+  );
+  // The suffix view gets the page's context (item 22).
+  const probePage: Page<"alignment"> = { screen: "alignment", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] };
+  const probe = html(() =>
+    kit.PageView({
+      page: probePage,
+      forms: [form],
+      words: { readFailed: "Couldn't read it." },
+      views: { "sources-count": (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => ` · ${ctx.forms.length} ${ctx.reading() ? "reading" : "read"}` },
+    }),
+  );
+  assert.match(probe, /Sources · 1 read/);
+});
+
 test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });
   s.readFails = "The settings file is unreadable";

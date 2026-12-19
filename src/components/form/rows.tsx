@@ -32,7 +32,7 @@ import type {
   SaveOutcome,
 } from "../../../shared/settings-kit";
 import { actionLook } from "../../lib/settings-kit/actions";
-import { textOf } from "../../lib/settings-kit/form";
+import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -308,20 +308,25 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
   );
   const hint = <RowLines id={id} copy={copy} />;
   const after = unit !== undefined ? <span class="field-hint">{unit}</span> : undefined;
+  // A secret's box draws only what was typed into it: never what was read, picked or followed.
+  const secret = field.decl.secret === true;
   return {
     id: fid,
     class: "settings-field",
     label,
     hint,
     // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
-    // placeholder; else the page's placeholder.
+    // placeholder; else the page's placeholder. A secret's is always the page's.
     get placeholder() {
-      const f = field.inForce();
+      const f = secret ? undefined : field.inForce();
       return f?.why === "inherited" && f.value !== null && f.value !== undefined ? textOf(field.decl, f.value) : (copy as { placeholder?: string } | undefined)?.placeholder;
     },
     rule: field.decl.rule,
     ...(after ? { after, afterClass: "num-line" } : {}),
     get value() {
+      // In this order: a secret draws only what was typed (never a stored or in-force value); a pinned row its value
+      // in force; any other what the field says.
+      if (secret) return typedOf(field) ?? "";
       return rowPinned(field) ? textOf(field.decl, field.inForce()!.value) : field.text();
     },
     get error() {

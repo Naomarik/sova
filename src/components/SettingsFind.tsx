@@ -6,6 +6,7 @@ import { settingsWorld, type SettingsFacts } from "../lib/settings/find-world";
 import { searchSectionsOfPages } from "../lib/settings/page-sections";
 import { PAGES as KIT_PAGES } from "../lib/settings-pages";
 import type { SettingsTab } from "../lib/settings-nav";
+import { enterRow, findKey } from "../lib/settings/find-keys";
 import { SearchField } from "./form";
 import { Icon } from "./ui";
 
@@ -39,8 +40,9 @@ function hitOption(hit: SearchEntry, i: number): FindOption {
 /**
  * "Find a setting · all 22" in the dialog's head (design J): a trigger, and under it a popover with a
  * search box. Empty, it lists the 22 screens in their five groups; typed into, it lists what the
- * search index (lib/settings/search.ts) finds, best first. Arrow keys move, Enter opens, Esc closes
- * the popover alone; `/` anywhere in the dialog but a text box opens it.
+ * search index (lib/settings/search.ts) finds, best first. Arrow keys move, Enter opens (the row stepped to,
+ * else the first match; on the empty list only a row stepped to), Esc closes the popover first, wherever focus
+ * is in the dialog; `/` anywhere in the dialog but where the user is typing opens it.
  */
 export function SettingsFind(props: {
   /** The screen showing: its row in the empty list says Open. */
@@ -119,22 +121,24 @@ export function SettingsFind(props: {
       const t = e.target as Node;
       if (open() && !box.contains(t) && !trigger.contains(t)) hide(false);
     };
-    // `/` opens it while focus is in the dialog, unless the key is typing into a field.
-    const slash = (e: KeyboardEvent) => {
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || open()) return;
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
-      // Stopped here, so the app's own `/` (Search sessions, which fires under a modal) never sees it.
+    // On the dialog itself, so both keys are met before the dialog's own Esc and the app's own `/` (Search
+    // sessions, which fires under a modal), and stopped here.
+    // Esc closes the box first, even once Tab has taken focus out of it; `/` opens it unless the user is typing
+    // where the key was pressed (lib/settings/find-keys.ts).
+    const keys = (e: KeyboardEvent) => {
+      const act = findKey({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, target: e.target as HTMLElement | null }, open());
+      if (!act) return;
       e.preventDefault();
       e.stopPropagation();
-      show();
+      if (act === "close") hide(true);
+      else show();
     };
     const dialog = trigger.closest<HTMLElement>(".settings-modal");
     document.addEventListener("mousedown", down);
-    dialog?.addEventListener("keydown", slash);
+    dialog?.addEventListener("keydown", keys);
     onCleanup(() => {
       document.removeEventListener("mousedown", down);
-      dialog?.removeEventListener("keydown", slash);
+      dialog?.removeEventListener("keydown", keys);
     });
   });
 
@@ -200,12 +204,7 @@ export function SettingsFind(props: {
               move(e.key === "ArrowDown" ? 1 : -1);
             } else if (e.key === "Enter") {
               e.preventDefault();
-              pick(options()[Math.max(active(), 0)]);
-            } else if (e.key === "Escape") {
-              // Esc closes the box, not the dialog.
-              e.preventDefault();
-              e.stopPropagation();
-              hide(true);
+              pick(enterRow(options(), active(), typed()));
             }
           }}
         />

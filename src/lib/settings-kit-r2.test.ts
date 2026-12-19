@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { drawnRows, isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -566,6 +566,29 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
     assert.equal(await world.readOwner(keeper.id as SettingOnlyId), null, "the owner reads none");
     assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, keeper, world), true);
     assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, keeper, world), false, "no rule and no sample: no refused edge");
+  });
+  test("accounts.pool-keeper's typical value is recorded as proven by the proof binding, resolved against the proof's exported bindings; R2 keeps the empty edge it proves", async () => {
+    assert.deepEqual(
+      R2_PROVEN_BY["accounts.pool-keeper"],
+      { module: "server/settings-proof/bindings/accounts-pool.test.helper.ts", exports: "POOL_BINDINGS", binding: "accounts.pool-keeper" },
+      "the typical value is recorded in data as proven by the named proof binding",
+    );
+    assert.deepEqual(r2Edges(keeper).map((e) => [e.input, e.value]), [["", null]], "R2 keeps the empty-box edge it proves");
+    const check = R2_CHECKS.find((c) => c.key === "proven-by")!;
+    assert.equal(r2Applies(check, keeper, stubWorld([keeper])), true, "the proven-by check runs for accounts.pool-keeper");
+    assert.equal(r2Applies(check, def, stubWorld([def])), false, "profiles.default is not recorded as proven by a proof binding");
+    assert.match(check.title(keeper.id as SettingOnlyId), /accounts\.pool-keeper: its typical value is proven by the proof binding accounts\.pool-keeper in server\/settings-proof\/bindings\/accounts-pool\.test\.helper\.ts POOL_BINDINGS/);
+    // The real proof binding resolves in the proof helper's exported table.
+    await check.run(keeper, stubSpec([keeper], "accounts", "Accounts", "immediate"), stubWorld([keeper]));
+    // A recorded binding that does not resolve in the exported table fails the check (the data is checked, never a note).
+    await assert.rejects(
+      provenByBinding("organizations.r2-gone", { module: "server/settings-proof/bindings/accounts-pool.test.helper.ts", exports: "POOL_BINDINGS", binding: "organizations.r2-gone" }),
+      /organizations\.r2-gone: its typical value is proven by POOL_BINDINGS\["organizations\.r2-gone"\] in server\/settings-proof\/bindings\/accounts-pool\.test\.helper\.ts, which is gone \(renamed or removed\)/,
+    );
+    await assert.rejects(
+      provenByBinding("organizations.r2-table", { module: "server/settings-proof/bindings/accounts-pool.test.helper.ts", exports: "NO_SUCH_TABLE", binding: "x" }),
+      /organizations\.r2-table: its typical value is proven by NO_SUCH_TABLE\["x"\] in server\/settings-proof\/bindings\/accounts-pool\.test\.helper\.ts, which exports no such binding table/,
+    );
   });
 });
 

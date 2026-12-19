@@ -97,6 +97,12 @@ export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none:
 export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
 // @ts-expect-error None is words, never a function that makes a value
 export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+// Change 9 (round 4's fallback switch, amending change 4): a fallback switch's words; offLine is required, cards' options are not it.
+export const NONE_SWITCH: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: sessions keep their titles." } };
+// @ts-expect-error a switch says what is shown while it is off
+export const NONE_NO_OFF: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback" } };
+// @ts-expect-error a switch has no cards' options
+export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", some: { label: "A model" } } };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.
@@ -124,6 +130,18 @@ export const editorPartOf = (p: EditorProps<"public-links.gateway">): PartBindin
 export const EDITOR_NO_PART: EditorProps<"alignment.review"> = { fields: {} as never };
 // @ts-expect-error a part's spec reads its own composite's value, as form.part does
 export const editorPartWrongWhole = (p: EditorProps<"public-links.gateway">) => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// Change 13 (item 107): the screen's live offer read reaches the editor (EditorProps.offer), and its model list's
+// "couldn't check" banner words live in the editor's copy (`copy.unchecked`, the shape RowCopy.unchecked takes).
+export const EDITOR_OFFER: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: () => true, retry: () => undefined } };
+export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
+  fields: {} as never,
+  part: (() => undefined) as never,
+  copy: { note: "x", unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } },
+};
+// @ts-expect-error an offer's failure state is a boolean function
+export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
+// @ts-expect-error an unchecked banner needs its button's words too
+export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

@@ -296,9 +296,10 @@ async function bannerCheck(
     return { out: draw(forms), sentences: screen.sentencesOf(form), immediate: form.saves === "immediate", forms };
   };
   const read = await state({ read: "fail" }, null);
+  const pageTitle = specs.length > 1 ? (pageWords as { readFailedPage?: string }).readFailedPage : undefined;
   return bannerProblems(s, {
     ready: (await state({}, null)).out,
-    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf) },
+    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
     partial: await state({ write: "partial" }, 0),
     savedWithNotes: await state({ write: "notes" }, 0),
@@ -401,6 +402,15 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  // Item 99: an editor declares the facts it draws, checked both ways; an empty editor (or view) declaring one is red.
+  const editorFact = (facts?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnFact = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(), [drawnFact]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), ["<p>nothing</p>"]), ["editor e: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact, drawnFact]), [], "one state drawing it is enough");
+  // An empty view declaring a fact (no parts elements to draw it in) is red.
+  assert.deepEqual(declaredDrawnProblems("general", [{ view: "v", parts: [], facts: ["general.version"] }] as never, ["<p>nothing</p>"]), ['view v: declares fact general.version, whose mark isn\'t drawn inside it in any state'], "an empty view can't declare a fact it doesn't draw");
   const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
   const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
   assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
@@ -419,6 +429,37 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
     ["view v: draws fact general.version, which it doesn't declare (facts)", "view v: draws action general.check-now, which it doesn't declare (actions)"],
     "a view's facts and actions are each checked both ways",
   );
+});
+
+test("item 59: R1 requires a titled section's live suffix inside its heading mark after the title (a quote of Sources · 4 matches)", async () => {
+  const { suffixProblems, textsOfMark, unsaidWords } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "search", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] } as never;
+  const good = '<h3 data-item="frame:search#section-sources">Sources · 4</h3>';
+  assert.deepEqual(suffixProblems(page, good, () => " · 4"), [], "the heading carries the title and its suffix");
+  assert.deepEqual(suffixProblems(page, '<h3 data-item="frame:search#section-sources">Sources</h3>', () => " · 4"), ['sources: its heading doesn\'t carry its suffix "· 4"'], "a suffix drawn outside the heading mark is red");
+  assert.deepEqual(suffixProblems(page, good, () => null), ["sources: names the view sources-count, which the screen doesn't draw"], "a suffix naming no view the screen draws is red");
+  assert.deepEqual(suffixProblems(page, "<p>nothing</p>", () => " · 4"), ["sources: its heading (frame:search#section-sources) isn't drawn"], "a missing heading is red");
+  assert.deepEqual(unsaidWords('"Sources · 4"', textsOfMark("frame:search#section-sources", good, [])), [], "a quote of Sources · 4 matches inside the heading mark");
+});
+
+test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const empty = "<div></div>";
+  const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes." }];
+  const pageTitle = "Couldn't load the alignment settings.";
+  const bannerHtml = (title: string, body: string) => `<div data-item="frame:alignment#load-error"><p>${title}</p><p>${body}</p><button>Try Again</button></div>`;
+  const renders = (readOut: string, pageTitle?: string) => ({
+    ready: empty,
+    readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
+    saveFailed: [],
+    partial: { out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false },
+    savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
+  });
+  assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
+  const two = bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed.") + bannerHtml(pageTitle, "second. Nothing was changed."), pageTitle));
+  assert.ok(two.some((p) => /the read-failed state draws 2 load-error banners, not one/.test(p)), `two banners are red: ${two.join(" | ")}`);
+  const wrongTitle = bannerProblems("alignment", renders(bannerHtml("Couldn't read A.", "boom. Nothing was changed."), pageTitle));
+  assert.ok(wrongTitle.some((p) => p.includes(`the read-failed banner doesn't say "${pageTitle}"`)), `a missing readFailedPage title is red: ${wrongTitle.join(" | ")}`);
 });
 
 test("item 81: R1 gathers every failure of a run: two independent faults are both reported, and each alone is red", async () => {
@@ -730,4 +771,157 @@ test("R1 reads a screen's named states from a test helper module beside the comp
   } finally {
     rmSync(helperFile, { force: true });
   }
+});
+
+test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role alert, the reason) leaves the banner its title alone; with no row saying it the banner carries the reason and unchanged sentence", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const sentences = {
+    readFailed: "Couldn't read the decisions settings.",
+    readUnchanged: "Nothing was changed.",
+    saveFailed: "Couldn't save the change.",
+    saveUnchanged: "Your saved setting is unchanged.",
+    savedWithNotes: "Saved, with notes.",
+  };
+  const reason = "Fallback model: that model is off for subagents";
+  const banner = (body?: string) =>
+    `<div data-item="frame:decisions#save-error"><div class="banner banner-error"><p class="banner-title">Couldn't save the change.</p>${body === undefined ? "" : `<p class="banner-body">${body}</p>`}</div></div>`;
+  const notes = `<div data-item="frame:decisions#save-notes"><div class="banner banner-warn"><p class="banner-title">Saved, with notes.</p><p class="banner-body">${R1_NOTES.join("<br>")}</p></div></div>`;
+  const refusedRow = `<span class="field-error row-refused" role="alert" data-item="decisions.fallback#refused">${reason}. Your saved fallback model is unchanged.</span>`;
+  const state = (out: string, extra: { refused?: { setting: string }; reason?: string } = {}) => ({ out, sentences, immediate: false, ...extra });
+  const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}.`))) => ({
+    ready: "<div></div>",
+    readFailed: {
+      out: `<div data-item="frame:decisions#load-error"><div class="banner banner-error"><p class="banner-title">Couldn't read the decisions settings.</p><p class="banner-body">Nothing was changed.</p></div></div>`,
+      sentences: [],
+    },
+    saveFailed: [failed],
+    partial,
+    savedWithNotes: state(notes),
+  });
+  // A row says it: role alert under <setting>#refused with the reason's sentence, and the banner keeps its title alone.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))), []);
+  // The banner says it again (reason, or the unchanged sentence): red.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { refused: { setting: "decisions.fallback" }, reason }))), [
+    `the refused save's banner says the server's reason again: "${reason}."`,
+    `the refused save's banner says "Your saved setting is unchanged." again`,
+  ]);
+  // A refused row without role alert, or without the reason: red.
+  const noAlert = refusedRow.replace(' role="alert"', "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noAlert}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).includes('decisions.fallback#refused isn\'t role="alert"'));
+  const noReason = refusedRow.replace(`${reason}. `, "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noReason}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).some((p) => p.startsWith("the refused row doesn't say the server's reason")));
+  // No row says it: the banner must carry the reason and the unchanged sentence, and no refused line may be drawn.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))), []);
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))),
+    ["a failed save no row says draws a refused line: decisions.fallback#refused"],
+  );
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(banner(`${reason}.`), { reason }))),
+    [`a save that landed nothing doesn't say "Your saved setting is unchanged."`],
+  );
+});
+
+test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", async () => {
+  const { choiceCardProblems } = await import("./settings-kit/r1.test.helper");
+  const page = {
+    screen: "summaries",
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: …" } } }] }],
+  };
+  const toggle = (text: string, input = true) =>
+    `<fieldset class="field picker row-model" data-item="summaries.titles-fallback"><legend class="field-label">Fallback</legend><div class="row-none"><label class="toggle toggle-switch spread" data-item="summaries.titles-fallback#none"><span class="toggle-text"><span class="toggle-title">${text}</span></span>${input ? `<input type="checkbox" role="switch" /><span class="toggle-box" aria-hidden="true" />` : ""}</label></div></fieldset>`;
+  // Right name, no cards, no radio: passes (before the fix the switch was read as a None card: named "Fallback" not "none", and counted as a card).
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback")), []);
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Use a fallback")), ['summaries.titles-fallback#none: named "Use a fallback", not "Fallback"']);
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback", false)), ["summaries.titles-fallback#none: draws no switch"]);
+  // A radio still must be a named choice card: the switch is no card for it.
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback") + `<input type="radio" name="x" />`), ["summaries: a radio drawn outside a choice card the page names"]);
+  // Cards-form none is still checked: each card's radio named by its title and described by its hint.
+  const cardsPage = {
+    screen: "summaries",
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { none: { label: "None", hint: "No fallback." }, some: { label: "A model", hint: "Pick one." } } } }] }],
+  };
+  const card = (key: string, label: string, hint: string) =>
+    `<label class="choice" data-item="summaries.titles-fallback#${key}"><input type="radio" aria-labelledby="setting-summaries.titles-fallback-${key}-title" aria-describedby="setting-summaries.titles-fallback-${key}-desc" /><span class="choice-title" id="setting-summaries.titles-fallback-${key}-title">${label}</span><span class="choice-desc" id="setting-summaries.titles-fallback-${key}-desc">${hint}</span></label>`;
+  const cards = card("none", "None", "No fallback.") + card("model", "A model", "Pick one.");
+  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, cards), []);
+  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, card("none", "No model", "No fallback.") + card("model", "A model", "Pick one.")), ['summaries.titles-fallback#none: named "No model", not "None"']);
+  // A choice row's cards are still checked: a wrong sentence is red.
+  const choicePage = {
+    screen: "alignment",
+    sections: [{ id: "all", items: [{ row: "alignment.eagerness", copy: { choices: { eager: { label: "Eager", hint: "Start right away." }, careful: { label: "Careful", hint: "Ask first." } } } }] }],
+  };
+  const choiceCard = (key: string, label: string, hint: string) =>
+    `<label class="choice" data-item="alignment.eagerness#${key}"><input type="radio" aria-labelledby="setting-alignment.eagerness-${key}-title" aria-describedby="setting-alignment.eagerness-${key}-desc" /><span class="choice-title" id="setting-alignment.eagerness-${key}-title">${label}</span><span class="choice-desc" id="setting-alignment.eagerness-${key}-desc">${hint}</span></label>`;
+  assert.deepEqual(
+    choiceCardProblems("alignment", choicePage as never, choiceCard("eager", "Eager", "Start right away.") + choiceCard("careful", "Careful", "Ask first.")),
+    [],
+  );
+  assert.deepEqual(choiceCardProblems("alignment", choicePage as never, choiceCard("eager", "Eager", "Start right away.") + choiceCard("careful", "Careful", "Later.")), [
+    'alignment.eagerness#careful: described "Later.", not "Ask first."',
+  ]);
+});
+
+test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const screen = await r1.loadR1Screen("summaries", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "OFFER_WORDS",
+    offer: "OFFER",
+    states: "OFFER_STATES",
+  });
+  assert.equal(typeof screen.offer?.failed, "function", "R1 reads the screen's offer export");
+  await assert.rejects(
+    () => r1.loadR1Screen("summaries", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OFFER_WORDS", offer: "NO_SUCH_OFFER" }),
+    /exports no offer read "NO_SUCH_OFFER"/,
+  );
+  const specs = [{ screen: "summaries", label: "Session titles", save: "staged", settings: ["summaries.titles-primary"] }] as never;
+  const page = {
+    screen: "summaries",
+    sections: [
+      {
+        id: "titles",
+        title: "Session titles",
+        items: [
+          {
+            row: "summaries.titles-primary",
+            copy: { picker: "worker", unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } },
+          },
+        ],
+      },
+    ],
+  } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const failed = named.find((n) => n.name === "offer-failed")!;
+  const working = named.find((n) => n.name === "offer-working")!;
+  assert.match(failed.out, /<div data-item="summaries\.titles-primary#options-unchecked">/);
+  assert.ok(failed.out.includes("Couldn't check which models are offered."));
+  assert.match(failed.out, />Check Again<\/button>/);
+  assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
+});
+
+test("item 111: an R1 named state holding an action error, rendered after another state, keeps its error (the SSR visit end doesn't clear it); endVisit still clears it on leaving", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { endVisit } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const screen = await r1.loadR1Screen("general", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "VISIT_WORDS",
+    actions: "VISIT_ACTIONS",
+    states: "VISIT_STATES",
+  });
+  const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
+  const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ button: "general.check-now" }] }] } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const held = named.find((n) => n.name === "visit-held")!;
+  assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
+  assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
+  // Leaving the screen still clears it (item 92 stays green).
+  endVisit([]);
+  assert.equal(screen.actions?.["general.check-now"]!.error(), null);
 });

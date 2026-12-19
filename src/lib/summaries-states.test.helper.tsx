@@ -215,15 +215,21 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
     // SUM-024: a refused save naming the titles row says the server's reason and the row's own words under #refused.
     edit: async (forms) => {
       const form = titlesFormOf(forms);
-      (form.spec as { write: unknown }).write = async () => ({
+      const spec = form.spec as { write: unknown };
+      const write = spec.write;
+      spec.write = async () => ({
         ok: false,
         outcome: "refused",
         message: "Claude Code doesn't offer that model.",
         partial: false,
         setting: "summaries.titles-primary",
       });
-      form.field("summaries.titles-primary").pick({ backend: "claude-code", model: "claude-haiku-5-5", effort: "low" } as never);
-      await form.save();
+      try {
+        form.field("summaries.titles-primary").pick({ backend: "claude-code", model: "claude-haiku-5-5", effort: "low" } as never);
+        await form.save();
+      } finally {
+        spec.write = write;
+      }
     },
   }),
   "titles-interval-invalid": state({
@@ -238,9 +244,32 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
     shows: ["frame:summaries#save-error"],
     edit: async (forms) => {
       const form = titlesFormOf(forms);
-      (form.spec as { write: unknown }).write = async () => ({ ok: false, outcome: "failed", message: "r1: the write failed", partial: false });
-      form.field("summaries.titles-on" as never).pick(false);
-      await form.save();
+      const spec = form.spec as { write: unknown };
+      const write = spec.write;
+      spec.write = async () => ({ ok: false, outcome: "failed", message: "r1: the write failed", partial: false });
+      try {
+        form.field("summaries.titles-on" as never).pick(false);
+        await form.save();
+      } finally {
+        spec.write = write;
+      }
+    },
+  }),
+  "titles-read-failed": state({
+    // SUM-018: the titles form alone failing to read draws the page's one banner in that form's own words (item 85b).
+    shows: ["frame:summaries#load-error"],
+    edit: async (forms) => {
+      const form = titlesFormOf(forms);
+      const spec = form.spec as { read: unknown };
+      const read = spec.read;
+      spec.read = async () => {
+        throw new Error("The session title settings file can't be read.");
+      };
+      try {
+        await form.load();
+      } finally {
+        spec.read = read;
+      }
     },
   }),
   // ---- Shorten Long Titles and Long titles ----

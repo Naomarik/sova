@@ -4,29 +4,26 @@
  * client source src/lib/keyboard-sets.ts. No storage or network here: the form's read and write are the only paths
  * (the pick is this browser's, stored through the client source; the sets are the host's, saved through the route).
  *
- * What the screen draws, by the page's parts:
- * - editor `keyboard-set` over `keyboard.set`: the working pick (a kit Select primitive over the field binding until
- *   Kit 142's runtime-choice select row: options per shared set, saved in this browser with no request, off while
- *   naming or reading), named by the declaration's label.
+ * What the screen draws, by the page's parts (all Kit 142 parts are declared and used):
+ * - editor `keyboard-set` over `keyboard.set`: Kit's choice row (a native select) over optionsFrom keyboard.sets
+ *   (each option marked keyboard.set#<id>), saved in this browser with no request, off while naming or reading.
  * - views `set-notices` (the newer, damaged, stale and fallback notices with Dismiss; the changed-defaults line with
  *   Show Them / Show All Keys and the Dismiss button of the declared action) and `set-actions` (New Set / Rename Set
- *   local openers, the naming form's Kit ButtonRow submits, Delete Set on Kit ButtonRow with Kit's confirm filled
- *   from live values, its last-set branch kept focusable until Kit 142).
+ *   local openers, the naming form's primary Kit ButtonRow submits, Delete Set on Kit ButtonRow with Kit's confirm
+ *   filled from live values, focusableWhenDisabled on the last set with its visible reason).
  * - editor `key-rows` over `keyboard.sets`: the Find an action search, the grouped action rows (one `form.part` per
- *   action, the key button recording through the keyboard rules, No Key shown only while that row's recorder listens)
- *   and every temporary state under a row (prompts, refusals, a browser or system warning, a taken key's swap or
- *   use-here, standing clashes and Take It From).
- * - view `reset-all`: Reset All Keys on Kit ButtonRow with Kit's confirm and a live-filled question; Undo stays raw
- *   until Kit 142 declares keyboard.reset-all#undo.
+ *   action, the key button recording through the keyboard rules, No Key shown only while that row's recorder listens
+ *   and kept through a pointer click's focus change), declared-part Reset / Take It From ButtonRows with Kit 101
+ *   template labels, and the judged-key confirm raised by KeyRecorderRow through Kit's RowConfirm (`keyboard.sets`
+ *   confirmBy; marks #confirm, #now, #cancel and the clash #swap wrapper; Reset Anyway included).
+ * - view `reset-all`: Reset All Keys on Kit ButtonRow with Kit's confirm and a live-filled question; Undo as the
+ *   declared keyboard.reset-all#undo part ButtonRow with its undo icon.
  *
  * Per-item temporary state (the open naming form, a confirm, a recording, a judged key, the Show Them filter and the
  * search) lives here and resets when the set in force changes (`syncSet`, called by the screen's effect and each
- * handler), when the screen is left or Settings closes (`reset`, the screen component's cleanup).
- *
- * Gaps, known reds tied to Kit 142 (listed in the screen's report): the pick's runtime-choice select row (KEY-003),
- * keyboard.sets#no-key and keyboard.reset-all#undo parts (KEY-037, KEY-041), the templated part labels for Reset and
- * Take It From (KEY-038, KEY-036), the judged key confirm raised by KeyRecorderRow (KEY-032/033/034) and the
- * focusable disabled ButtonRow for Delete Set's last-set state (KEY-022).
+ * handler), when the screen is left or Settings closes (`reset`, the screen component's cleanup). Cancelling a row
+ * confirm for another item (another row recording, Delete/Reset open, set switch, visit end) never moves focus; only
+ * the person's Cancel (or a direct dismissJudged) focuses the row.
  */
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
@@ -197,6 +194,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const [recordingRow, setRecordingRow] = createSignal<KeyId | null>(null);
   const [stoppingRow, setStoppingRow] = createSignal<KeyId | null>(null);
   const [manualConfirm, setManualConfirm] = createSignal<{ id: KeyId; r: Extract<Recording, { kind: "clash" | "ok" }>; reset: boolean } | null>(null);
+  const [noKeyHit, setNoKeyHit] = createSignal<KeyId | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
@@ -219,16 +217,35 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const confirms: Record<string, RowConfirmBinding> = {};
   for (const r of REBINDABLE) confirms[`keyboard.sets#confirm:${r.id}`] = createRowConfirm(KEYBOARD["keyboard.sets"], cells);
   const confirmFor = (id: KeyId): RowConfirmBinding => confirms[`keyboard.sets#confirm:${id}`]!;
+  /** Rows whose confirm was answered by a drawn button (Cancel or yes), not cancelled from the screen. */
+  const deliberateAnswer = new Set<KeyId>();
+  /** Cancels every open row confirm from the screen, without moving focus (another item is taking over). */
+  const cancelRowConfirms = (): void => {
+    for (const b of Object.values(confirms)) if (b.asking() !== null) b.cancel();
+    setManualConfirm(null);
+    setJudged(null);
+  };
+  /** The binding KeyRecorderRow draws: its drawn answer is marked deliberate so Cancel can focus the row. */
+  const recorderBinding = (id: KeyId): RowConfirmBinding => {
+    const inner = confirmFor(id);
+    return {
+      ...inner,
+      answer: (reply) => {
+        deliberateAnswer.add(id);
+        inner.answer(reply);
+      },
+    };
+  };
 
   const resetAllState = (): void => {
     const rec = recordingRow();
     if (rec !== null) setStoppingRow(rec); // the kit row stops its capture session when its field turns off
+    cancelRowConfirms();
     setFocusedRow(null);
     setRecordingRow(null);
+    setNoKeyHit(null);
     setNaming(null);
-    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
-    setManualConfirm(null);
-    setJudged(null);
+    clearActionConfirms(Object.values(actions));
     setOnly(null);
     setQuery("");
     setResetting(false);
@@ -236,9 +253,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const recordingChange = (id: KeyId, on: boolean): void => {
     if (on) {
       setStoppingRow(null);
-      for (const b of Object.values(confirms)) if (b.asking() !== null) b.cancel();
-      setManualConfirm(null);
-      setJudged(null);
+      setNoKeyHit(null);
+      cancelRowConfirms(); // another row's confirm closes without moving focus or stopping this recording
       setRecordingRow(id);
     } else {
       if (recordingRow() === id) setRecordingRow(null);
@@ -337,7 +353,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   };
   /** KeyRecorderRow's confirm for one row: a free key picks straight away; a refused key says why; warned/taken keys ask. */
   const recConfirm = (id: KeyId): KeyRecorderConfirm => ({
-    binding: confirmFor(id),
+    binding: recorderBinding(id),
     ask: (chord) => {
       syncSet();
       setActionFailure(null);
@@ -358,11 +374,18 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       return { question: spec.question, yes: spec.yes, ...(spec.parts ? { parts: spec.parts } : {}) };
     },
     onConfirmed: (chord) => {
+      deliberateAnswer.delete(id);
       const r = judgeRecording(set(), id, chord);
       if (r.kind === "clash" || (r.kind === "ok" && r.warn)) void accept(id, r, false);
       else void recorded(id, chord);
     },
-    onCancel: () => dismissJudged(id),
+    onCancel: () => {
+      if (deliberateAnswer.delete(id)) dismissJudged(id);
+      else {
+        if (manualConfirm()?.id === id) setManualConfirm(null);
+        setJudged(null);
+      }
+    },
   });
   /** A chord captured by the key-recorder row: judged first; a refused, warned or taken key asks under the row. */
   const recorded = async (id: KeyId, chord: string): Promise<void> => {
@@ -458,25 +481,19 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     setActionFailure,
     told,
     focusId,
-    clearKeyConfirms: () => {
-      for (const b of Object.values(confirms)) if (b.asking() !== null) b.cancel();
-      setManualConfirm(null);
-      setJudged(null);
-    },
+    clearKeyConfirms: () => cancelRowConfirms(),
   });
 
   const startNew = (): void => {
     syncSet();
-    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
-    setManualConfirm(null);
-    setJudged(null);
+    cancelRowConfirms();
+    clearActionConfirms(Object.values(actions));
     setNaming({ mode: "new", text: "", error: null });
   };
   const startRename = (): void => {
     syncSet();
-    clearActionConfirms([...Object.values(actions), ...Object.values(confirms)]);
-    setManualConfirm(null);
-    setJudged(null);
+    cancelRowConfirms();
+    clearActionConfirms(Object.values(actions));
     setNaming({ mode: "rename", text: set().name, error: null });
   };
   const submitName = async (): Promise<void> => {
@@ -884,7 +901,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                           return { status: "skipped" as const, why: "clean" as const };
                         };
                         const noKeyAct = createActionPart(KEYBOARD["keyboard.sets"], "no-key", okRun(() => removeKey(id)), transport, cells, {
-                          hidden: () => !(recordingRow() === id && chord() !== null),
+                          hidden: () => !((recordingRow() === id || noKeyHit() === id) && chord() !== null),
                           disabled: () => p.disabled(),
                         });
                         return (
@@ -892,7 +909,9 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                             class="list-row kb-row"
                             onFocusIn={() => setFocusedRow(id)}
                             onFocusOut={(e) => {
-                              if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedRow() === id) setFocusedRow(null);
+                              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                              if (focusedRow() === id) setFocusedRow(null);
+                              setNoKeyHit((h) => (h === id ? null : h));
                             }}
                           >
                             <KeyRecorderRow
@@ -918,7 +937,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                                 </span>
                               </p>
                             </Show>
-                            <div class="kb-row-keys">
+                            <div
+                              class="kb-row-keys"
+                              onPointerDown={() => {
+                                if (noKeyAct && (recordingRow() === id || noKeyHit() === id)) setNoKeyHit(id);
+                              }}
+                              onClick={() => setNoKeyHit(null)}
+                            >
                               <ButtonRow action={noKeyAct} look="quiet" title={`${row.label} gets no key`} />
                               <Show when={changed() && !keysReadOnly() && p.disabled() === null && recordingRow() !== id}>
                                 <For each={[`${id}|${moved().has(id) ? backLabel() : "Reset"}`]}>

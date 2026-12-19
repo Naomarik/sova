@@ -27,7 +27,7 @@ import {
   unlinked,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, peerPart } from "../lib/outreach-parts";
-import { createOutreachScreen, offWhen, useOutreachScreen } from "../lib/outreach-screen";
+import { createOutreachScreen, offWhen, useOutreachScreen, type OutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
 import { PageView, type FormWords } from "./form/page";
 import { CompositeChoice, type CompositeOption } from "./form/composite-choice";

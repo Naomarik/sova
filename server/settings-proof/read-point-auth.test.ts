@@ -109,22 +109,34 @@ describe("an API key's read point says what is stored, what is in force and why"
   test("the environment's variable and models.json's key are inherited with their source; a stored key wins over both", async () => {
     rmSync(authFile(), { force: true });
     assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[1] } })), { why: "inherited", is: 1, stored: null, from: "DEEPSEEK_API_KEY" });
-    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: {}, modelsApiKey: KEYS[2] })), { why: "inherited", is: 2, stored: null, from: "models.json" });
-    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[0] }, modelsApiKey: KEYS[2] })), { why: "inherited", is: 0, stored: null, from: "DEEPSEEK_API_KEY" }, "the variable serves before models.json when both are handed in");
+    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: {}, modelsApiKey: KEYS[2], modelsFrom: "models.json" })), { why: "inherited", is: 2, stored: null, from: "models.json" });
+    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[0] }, modelsApiKey: KEYS[2], modelsFrom: "models.json" })), { why: "inherited", is: 0, stored: null, from: "DEEPSEEK_API_KEY" }, "the variable serves before models.json when both are handed in");
     await writer().setApiKey(PROVIDER, KEYS[0]!);
-    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[1] }, modelsApiKey: KEYS[2] })), { why: "stored", is: 0, stored: 0, from: null });
+    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[1] }, modelsApiKey: KEYS[2], modelsFrom: "models.json" })), { why: "stored", is: 0, stored: 0, from: null });
     const svc = service({ DEEPSEEK_API_KEY: KEYS[1] });
     assert.equal(svc.row(PROVIDER, "DeepSeek", "deepseek").source, "saved", "the row reads the stored key over the variable");
     writeFileSync(authFile(), "{}");
     assert.equal(svc.row(PROVIDER, "DeepSeek", "deepseek").source, "env", "with no stored key the row reads the variable");
   });
 
-  test("an oauth sign-in is no API key and blocks no inheritance; a stored file with no api_key entry is stored as none", () => {
-    writeFileSync(authFile(), JSON.stringify({ "openai-codex": { type: "oauth", access: "a-token" } }));
+  test("an oauth sign-in is no API key and blocks inheritance; a stored file with no api_key entry is stored as none", () => {
+    writeFileSync(authFile(), JSON.stringify({ "openai-codex": { type: "oauth", access: "a-token" }, anthropic: { type: "oauth", access: "anthropic-token" } }));
     assert.deepEqual(authInForce()[ID], { value: {}, why: "stored", stored: {} });
     assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: { DEEPSEEK_API_KEY: KEYS[0] } })), { why: "inherited", is: 0, stored: null, from: "DEEPSEEK_API_KEY" });
     const other = apiKeyInForce("openai-codex", { env: { OPENAI_API_KEY: KEYS[1] } })[ID];
     assert.deepEqual({ why: other.why, is: which(other.value["openai-codex"] as string), from: other.from ?? null }, { why: "default", is: null, from: null }, "an oauth sign-in keeps a provider from taking an API key");
+    const oauth = reduced(apiKeyInForce("anthropic", { env: { ANTHROPIC_API_KEY: KEYS[0] }, modelsApiKey: KEYS[1], modelsFrom: "models.json" }));
+    assert.deepEqual(oauth, { why: "default", is: null, stored: null, from: null }, "a provider that has an environment variable (anthropic) takes neither it nor a models file key while an oauth sign-in is stored");
+  });
+
+  test("a byte-order mark is stripped before parsing, as pi does", () => {
+    writeFileSync(authFile(), `\uFEFF${JSON.stringify({ [PROVIDER]: { type: "api_key", key: KEYS[0] } })}`);
+    const force = authInForce()[ID];
+    assert.equal(force.why, "stored");
+    assert.equal(which((force.stored ?? {})[PROVIDER]), 0);
+    assert.deepEqual(reduced(apiKeyInForce(PROVIDER, { env: {} })), { why: "stored", is: 0, stored: 0, from: null });
+    const svc = service();
+    assert.equal(svc.row(PROVIDER, "DeepSeek", "deepseek").source, "saved", "the row reads a key from a file that starts with a byte-order mark");
   });
 
   test("a !command key's text is stored and read, and reading it runs nothing and puts no command text on the wire", async () => {
@@ -209,7 +221,6 @@ const NAMES_FILE: Record<string, string> = {
   "server/overseer-file-tools-fixture.ts": "a test fixture that lays secret files down for the file-tools tests; it reads nothing",
   "server/overseer-redact.ts": "the Overseer's redactor reads the file to scrub its values from what the Overseer reads; never uses a key",
   "server/worktree-leftovers.ts": "recognises the file by name when deciding whether an ignored .agent folder can be rebuilt; reads nothing",
-  "server/harness/pi/quirks.ts": "quirk P58's relies text names the file",
   "server/harness/pi/golden/faux/record.ts": "the golden pi recorder's throwaway runtime path; a test fixture inside the adapter",
   "server/project-services/tour-target.ts": "checks a tour target's agent dir holds no credential files; reads no key",
   "server/testing/hermetic-server.ts": "the hermetic test server writes a stand-in auth.json before any server starts; reads nothing",

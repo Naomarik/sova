@@ -159,7 +159,7 @@ const SHOW_ONLY: Record<string, { shows: Id[]; why: string }> = {
  */
 const ALL = () => SETTINGS.map((d) => d.id as Id);
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
-  webInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  webInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL()),
   readWebSettings: () => [],
   reviewInForce: () => ["alignment.review"],
   antigravityOn: () => ["experimental.antigravity"],
@@ -233,6 +233,9 @@ describe("the web store has one read point", () => {
     assert.deepEqual(r("if (antigravityOn()) x();"), ["experimental.antigravity"]);
     assert.deepEqual(r("const on = chatHomesOn() && antigravityOn();"), ["experimental.antigravity", "general.chat-homes"]);
     assert.deepEqual(r('const v = webInForce()["general.chat-homes"].value;'), ["general.chat-homes"]);
+    assert.deepEqual(r('const { "general.chat-homes": homes = false } = webInForce();'), ["general.chat-homes"], "a destructuring with a quoted id and a default reads that setting");
+    assert.deepEqual(r('const { "general.chat-homes": homes } = webInForce();'), ["general.chat-homes"], "a destructuring with a quoted id reads that setting");
+    assert.deepEqual(r("const a = webInForce; const b = webInForce();"), ALL().sort(), "an alias made in the module beside a real call reads the whole answer");
     assert.deepEqual(r("const all = webInForce();"), ALL().sort());
     assert.deepEqual(r("const r = reviewInForce().value;"), ["alignment.review"]);
     assert.deepEqual(readsThrough("if (homes()) x();", READERS, ["chatHomesOn"]), ["general.chat-homes"], "renamed on import (homes): its setting");

@@ -51,8 +51,6 @@ export const failed = (a: Extract<RouteAnswer<unknown>, { ok: false }>): SaveOut
 const which = (id?: string) => (id ? `?sender=${encodeURIComponent(id)}` : "");
 const isoNow = () => new Date().toISOString();
 
-/** A page-only button's stand-in declaration until Kit's local button: id, label and nothing of another action's. */
-const localDecl = (id: string, label: string): Action => ({ id, label, kind: "action", save: "action", words: [], effects: [] }) as unknown as Action;
 /** A step of a declared action (its parity part): the action's own declaration with the part's id and words, no question. */
 const partDecl = (base: keyof typeof OUTREACH, id: string, label: string): Action =>
   ({ ...(OUTREACH[base] as Action), id, label, confirm: undefined, confirmBy: undefined } as unknown as Action);
@@ -98,6 +96,12 @@ export function closeOutreach(): void {
   clearNumberVisit();
 }
 
+/** A view-only local button (drawn as a raw `<button data-local>` in the screen, Kit item 88): no declaration. */
+export interface LocalButton {
+  disabled(): string | null;
+  press(): void | Promise<void>;
+}
+
 export interface OutreachScreen {
   staged: FormBinding<any>;
   paused?: FormBinding<any>;
@@ -115,9 +119,12 @@ export interface OutreachScreen {
   problemText(): string | null;
   problemMark(): string | undefined;
   defaultRemoved(): boolean;
-  manageAction(id: string): ActionBinding;
-  removeUnsavedAction(id: string): ActionBinding;
-  removeStagedAction(id: string): ActionBinding;
+  manageButton(id: string): LocalButton;
+  removeUnsavedButton(id: string): LocalButton;
+  removeStagedButton(id: string): LocalButton;
+  addOpenButton: LocalButton;
+  stageAddButton: LocalButton;
+  cancelAddButton: LocalButton;
   actions: Record<string, ActionBinding>;
   senderActionErrors(): boolean;
   linkActionErrors(): boolean;
@@ -217,61 +224,58 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
       disabled: () => waits() ?? opts.disabled?.() ?? null,
     });
   const idle = (): string | null => (anyRunning() ? "" : null);
+  const local = (run: () => void | Promise<void>, disabled: () => string | null = () => null): LocalButton => ({
+    disabled: () => waits() ?? disabled(),
+    press: () => run(),
+  });
 
   const postSender = (tr: Transport, op: "reconnect" | "pause" | "start", body: Record<string, unknown> = {}) => {
     const id = selected() ?? undefined;
     return route<OutreachInfo>(tr, `/api/outreach/sender/${op}`, { method: "POST", body: { ...body, ...(id ? { sender: id } : {}) } });
   };
 
-  // ---- the staged draft's own buttons (no request: they change the form's draft or open a panel) ----
+  // ---- the staged draft's own local buttons (no request: they change the form's draft or open a panel) ----
 
-  const manageAction = (id: string): ActionBinding =>
-    make(localDecl("outreach.sender#manage", "Manage"), async () => {
+  const manageButton = (id: string): LocalButton =>
+    local(async () => {
       setManaged(id);
       clearVisit();
-      const ok = await readInfo(id);
-      return ok ? done : { status: "failed", message: "The sender's state couldn't be read.", partial: false };
+      await readInfo(id);
     });
 
-  const removeUnsavedAction = (id: string): ActionBinding =>
-    make(localDecl("outreach.numbers#remove-unsaved", "Remove Number"), async () => {
+  const removeUnsavedButton = (id: string): LocalButton =>
+    local(() => {
       const name = id.slice("local:".length);
       pickField("outreach.numbers", draftNumbers().filter((n) => n.id !== name));
       const labels = { ...draftLabels() };
       delete labels[id];
       pickField("outreach.labels", labels);
       if (managed() === id) setManaged(draftSender() === "off" ? "local" : routeEntryId(draftSender()) ?? "local");
-      return done;
     });
 
-  const addOpenAction = make(localDecl("outreach.numbers#add", "Add a Number"), async () => {
+  const addOpenButton: LocalButton = local(() => {
     setAdding(true);
-    return done;
   });
-  const cancelAddAction = make(localDecl("outreach.numbers#cancel", "Cancel"), async () => {
+  const cancelAddButton: LocalButton = local(() => {
     setAdding(false);
-    return done;
   });
-  const stageAddAction = make(
-    localDecl("outreach.numbers#stage", "Add Number"),
-    async () => {
+  const stageAddButton: LocalButton = local(
+    () => {
       const rawName = newNamePart().text();
       const rawSocket = newSocketPart().text();
-      if (newNumberProblem(rawName, rawSocket) !== null) return { status: "skipped", why: "invalid" };
+      if (newNumberProblem(rawName, rawSocket) !== null) return;
       const name = rawName.trim();
       const socket = rawSocket.trim();
       pickField("outreach.numbers", [...draftNumbers(), { id: name, socket }]);
       setAdding(false);
       newNamePart().input("");
       newSocketPart().input("");
-      return done;
     },
-    { disabled: () => (newNumberProblem(newNamePart().text(), newSocketPart().text()) !== null ? "" : null) },
+    () => (newNumberProblem(newNamePart().text(), newSocketPart().text()) !== null ? "" : null),
   );
 
-  const removeStagedAction = (id: string): ActionBinding =>
-    make(
-      localDecl("outreach.numbers#remove", "Remove Number"),
+  const removeStagedButton = (id: string): LocalButton =>
+    local(
       async () => {
         const name = id.slice("local:".length);
         pickField("outreach.numbers", draftNumbers().filter((n) => n.id !== name));
@@ -284,9 +288,8 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
           clearVisit();
           await readInfo(next);
         }
-        return done;
       },
-      { disabled: () => (routeEntryId(draftSender()) === id ? "" : null) },
+      () => (routeEntryId(draftSender()) === id ? "" : null),
     );
 
   // ---- the sender's own controls (each answers the page's info about it afresh) ----
@@ -509,9 +512,6 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     "outreach.unlink#open": unlinkOpenAction,
     "outreach.unlink": unlinkAction,
     "outreach.unlink#cancel": unlinkCancelAction,
-    "outreach.numbers#add": addOpenAction,
-    "outreach.numbers#stage": stageAddAction,
-    "outreach.numbers#cancel": cancelAddAction,
   };
   all = actions;
 
@@ -568,9 +568,12 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     problemText,
     problemMark,
     defaultRemoved,
-    manageAction,
-    removeUnsavedAction,
-    removeStagedAction,
+    manageButton,
+    removeUnsavedButton,
+    removeStagedButton,
+    addOpenButton,
+    stageAddButton,
+    cancelAddButton,
     actions,
     senderActionErrors,
     linkActionErrors,

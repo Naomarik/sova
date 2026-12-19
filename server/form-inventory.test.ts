@@ -241,7 +241,14 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: "src/components/OutreachSettings.tsx", name: "Manage", why: "selects a sender to inspect; changes only the page, never the draft (OUT-012)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Remove Unsaved Number", why: "drops an unsaved added number from the draft; changes only the draft (OUT-013)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Add a Number", why: "opens the inline add form; changes only the page (OUT-017)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Add Number", why: "stages a valid name and socket into the numbers draft; changes only the draft (OUT-021)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Cancel", why: "closes the add form; sends and stages nothing (OUT-022)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Remove Number", why: "stages an added number's removal in the draft; changes only the draft (OUT-029)" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,

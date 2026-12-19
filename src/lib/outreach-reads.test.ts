@@ -187,7 +187,7 @@ test("the link read happens once per real managed-number change", async () => {
   const { dispose, sc, handle } = await mounted(w);
   assert.equal(w.calls.filter((c) => c.startsWith("GET /api/outreach/sender/link")).length, 1);
   const before = w.calls.length;
-  await sc.manageAction("local:office").press(() => Promise.resolve(true));
+  await sc.manageButton("local:office").press();
   await handle.watchSelected(outreachInfo()?.selected ?? null);
   await tick();
   const added = w.calls.slice(before);

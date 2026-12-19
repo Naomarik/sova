@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OutreachFile, OutreachInfo, SenderEntry, SenderLinkView, SenderStatus } from "../../shared/outreach";
-import type { Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, Transport } from "../../shared/settings-kit";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
@@ -140,16 +140,17 @@ async function opened(opts: WorldOpts = {}, screenOpts: { withPaused?: boolean }
   return { w, staged, paused, sc };
 }
 
-type Ask = (q: string, opts: readonly unknown[]) => Promise<boolean>;
+type Ask = (q: ConfirmQuestion, opts: readonly ConfirmOptionAsk[]) => Promise<ConfirmAnswer>;
+const qtext = (q: ConfirmQuestion): string => (typeof q === "string" ? q : q.join("\n"));
 const asker = () => {
   const asked: string[] = [];
   const ask: Ask = async (q) => {
-    asked.push(q);
+    asked.push(qtext(q));
     return true;
   };
   return { ask, asked };
 };
-const press = (a: { press(ask: Ask): Promise<unknown> }, ask: Ask = asker().ask) => a.press(ask);
+const press = (a: ActionBinding, ask: Ask = asker().ask) => a.press(ask);
 const partOf = <P,>(form: { part(id: never, spec: never): unknown }, id: string, spec: unknown) => form.part(id as never, spec as never) as unknown as { input(v: string): void; pick(v: unknown): void; text(): string; value(): P };
 const pick = (form: { field(id: never): unknown }, id: string, v: unknown) => (form.field(id as never) as { pick(x: unknown): void }).pick(v);
 
@@ -372,7 +373,7 @@ test("Manage another number clears the unlink warning, typed word, phone box, li
     assert.equal(confirmBlockedSignal(), false, `blocked question closed: ${why}`);
   };
   await dirtyState();
-  await press(sc.manageAction("local:office"));
+  await sc.manageButton("local:office").press();
   assert.equal(managedSignal(), "local:office");
   assert.equal(outreachInfo()?.selected, "local:office");
   assertClear("after Manage another number");
@@ -389,44 +390,43 @@ test("Manage another number clears the unlink warning, typed word, phone box, li
 
 test("the local draft buttons: Add a Number, Add Number (both fields valid), Cancel and Remove Number", async () => {
   const { sc, staged } = await opened({ selected: "local", sender: OPEN, senders: [LOCAL] });
-  await press(sc.actions["outreach.numbers#add"]!);
+  await sc.addOpenButton.press();
   assert.equal(adding(), true);
   const name = partOf(staged, "outreach.numbers", NEW_NAME);
   const socket = partOf(staged, "outreach.numbers", NEW_SOCKET);
   name.input("Sales!");
   socket.input("relative.sock");
-  assert.notEqual(sc.actions["outreach.numbers#stage"]!.disabled(), null, "invalid fields keep Add Number off");
-  const bad = await press(sc.actions["outreach.numbers#stage"]!);
-  assert.equal((bad as { status: string }).status, "skipped");
+  assert.notEqual(sc.stageAddButton.disabled(), null, "invalid fields keep Add Number off");
+  await sc.stageAddButton.press();
   assert.deepEqual(staged.field("outreach.numbers" as never).value(), [], "nothing staged while invalid");
   name.input("sales");
   socket.input("/srv/wa/sales.sock");
-  assert.equal(sc.actions["outreach.numbers#stage"]!.disabled(), null);
-  await press(sc.actions["outreach.numbers#stage"]!);
+  assert.equal(sc.stageAddButton.disabled(), null);
+  await sc.stageAddButton.press();
   assert.equal(adding(), false);
   assert.deepEqual(staged.field("outreach.numbers" as never).value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
   assert.equal(name.text(), "");
   assert.equal(socket.text(), "");
   // Cancel leaves the form and stages nothing.
-  await press(sc.actions["outreach.numbers#add"]!);
+  await sc.addOpenButton.press();
   name.input("temp");
   socket.input("/srv/wa/temp.sock");
-  await press(sc.actions["outreach.numbers#cancel"]!);
+  await sc.cancelAddButton.press();
   assert.equal(adding(), false);
   assert.deepEqual(staged.field("outreach.numbers" as never).value(), [{ id: "sales", socket: "/srv/wa/sales.sock" }]);
   // Remove Number drops the unsaved number from the draft.
-  await press(sc.removeUnsavedAction("local:sales"));
+  await sc.removeUnsavedButton("local:sales").press();
   assert.deepEqual(staged.field("outreach.numbers" as never).value(), []);
 });
 
 test("Remove Number on an added number is off while it is the default and stages the removal otherwise", async () => {
   const { sc, staged, w } = await opened({ selected: "local:office", sender: OPEN, senders: [LOCAL, OFFICE], file: { sender: { number: { id: "office" } }, numbers: [{ id: "office", socket: "/srv/wa/office/sender.sock" }] } });
-  await press(sc.manageAction("local:office"));
-  assert.notEqual(sc.removeStagedAction("local:office").disabled(), null, "the default can't be removed");
+  await sc.manageButton("local:office").press();
+  assert.notEqual(sc.removeStagedButton("local:office").disabled(), null, "the default can't be removed");
   pick(staged, "outreach.sender", { local: {} });
-  assert.equal(sc.removeStagedAction("local:office").disabled(), null);
+  assert.equal(sc.removeStagedButton("local:office").disabled(), null);
   const before = w.calls.length;
-  await press(sc.removeStagedAction("local:office"));
+  await sc.removeStagedButton("local:office").press();
   assert.deepEqual(staged.field("outreach.numbers" as never).value(), []);
   assert.ok(w.calls.length > before, "the screen reads the next number's state after removing the managed one");
 });

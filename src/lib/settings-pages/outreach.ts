@@ -8,9 +8,9 @@ import type { Page } from "../../../shared/settings-kit";
  * paths and the notes). Labels and rules are the declarations' (shared/settings/outreach.ts); every hint and warning
  * is today's wording (the old src/components/OutreachSettings.tsx).
  *
- * Held over from the old screen for the brief's gap: the default sender radios over the composite `outreach.sender`
- * wait on Kit item 47 (a choice over a composite), so the roster's default choice is drawn read-only here and listed
- * as a gap (the brief's ruling). No model picker, no G2 list row, no G4 held edit: the screen is gate G3.
+ * The manage card draws its declared actions itself (its own control rows and the linking/unlinking flows), so the
+ * editor item declares them (Kit item 99): each action's mark is checked inside the editor's region, and the find box
+ * lists them under this section. No model picker, no G2 list row, no G4 held edit: the screen is gate G3.
  */
 export const PAGE = {
   screen: "outreach",
@@ -24,16 +24,11 @@ export const PAGE = {
     {
       id: "manage",
       items: [
-        { editor: "manage", settings: ["outreach.labels"] },
-        // The manage card draws these buttons itself (its own control rows and the linking/unlinking flows); the page
-        // places their declared actions in this section so the find box opens a hit on one here. The page's own rows
-        // for them are hidden (OUTREACH_ACTIONS).
-        { button: "outreach.reconnect" },
-        { button: "outreach.pause-sender" },
-        { button: "outreach.start-sender" },
-        { button: "outreach.check" },
-        { button: "outreach.link-phone" },
-        { button: "outreach.unlink" },
+        {
+          editor: "manage",
+          settings: ["outreach.labels"],
+          actions: ["outreach.reconnect", "outreach.pause-sender", "outreach.start-sender", "outreach.check", "outreach.link-phone", "outreach.unlink"],
+        },
       ],
     },
     {

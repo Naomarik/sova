@@ -2,9 +2,7 @@ import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX }
 import { problemOf } from "../../shared/form-rules";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
-import type { Action } from "../../shared/settings/declare";
 import type { ActionBinding, EditorProps, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
-import { OUTREACH } from "../../shared/settings/outreach";
 import { encodeQr } from "../lib/qr";
 import { stampTime } from "../lib/format";
 import { outreachInfo } from "../lib/outreach";
@@ -34,9 +32,8 @@ import {
   unlinkConfirming,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM, peerPart } from "../lib/outreach-parts";
-import { createOutreachLive, createOutreachScreen, done, offWhen, type OutreachScreen } from "../lib/outreach-screen";
+import { createOutreachLive, createOutreachScreen, offWhen, type OutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
-import { createAction } from "../lib/settings-kit/actions";
 import { PageView, type FormWords } from "./form/page";
 import { CompositeChoice, type CompositeOption } from "./form/composite-choice";
 import { ButtonRow, ChoiceRow, SwitchRow, TextRow } from "./form/rows";
@@ -347,10 +344,29 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                           </span>
                         </div>
                         <Show when={!e.unsaved && e.id !== sc.selected()}>
-                          <ButtonRow action={sc.manageAction(e.id)} />
+                          <button
+                            type="button"
+                            class="button"
+                            data-local="Manage"
+                            data-item="outreach.sender#manage"
+                            aria-label={`Manage ${sc.labelFor(e.id)}`}
+                            disabled={sc.manageButton(e.id).disabled() !== null}
+                            onClick={() => void sc.manageButton(e.id).press()}
+                          >
+                            Manage
+                          </button>
                         </Show>
                         <Show when={e.unsaved}>
-                          <ButtonRow action={sc.removeUnsavedAction(e.id)} />
+                          <button
+                            type="button"
+                            class="button button-destructive"
+                            data-local="Remove Unsaved Number"
+                            data-item="outreach.numbers#remove-unsaved"
+                            disabled={sc.removeUnsavedButton(e.id).disabled() !== null}
+                            onClick={() => void sc.removeUnsavedButton(e.id).press()}
+                          >
+                            Remove Number
+                          </button>
                         </Show>
                         <Show when={e.id === "local" && isLocalRoute(sc.draftSender())}>
                           <TextRow field={partOf("outreach.sender", SENDER_SOCKET)} copy={{ placeholder: "Default: the sender's own (sova/whatsapp/sender.sock)" }} />
@@ -375,7 +391,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                 when={adding()}
                 fallback={
                   <div class="button-row">
-                    <ButtonRow action={sc.actions["outreach.numbers#add"]!} />
+                    <button
+                      type="button"
+                      class="button"
+                      data-local="Add a Number"
+                      data-item="outreach.numbers#add"
+                      disabled={sc.addOpenButton.disabled() !== null}
+                      onClick={() => void sc.addOpenButton.press()}
+                    >
+                      Add a Number
+                    </button>
                   </div>
                 }
               >
@@ -389,8 +414,26 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   <TextRow field={partOf("outreach.numbers", NEW_SOCKET)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
                   <Show when={socketIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
                   <div class="button-row">
-                    <ButtonRow action={sc.actions["outreach.numbers#stage"]!} />
-                    <ButtonRow action={sc.actions["outreach.numbers#cancel"]!} />
+                    <button
+                      type="button"
+                      class="button"
+                      data-local="Add Number"
+                      data-item="outreach.numbers#stage"
+                      disabled={sc.stageAddButton.disabled() !== null}
+                      onClick={() => void sc.stageAddButton.press()}
+                    >
+                      Add Number
+                    </button>
+                    <button
+                      type="button"
+                      class="button"
+                      data-local="Cancel"
+                      data-item="outreach.numbers#cancel"
+                      disabled={sc.cancelAddButton.disabled() !== null}
+                      onClick={() => void sc.cancelAddButton.press()}
+                    >
+                      Cancel
+                    </button>
                   </div>
                 </div>
               </Show>
@@ -422,7 +465,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     />
                     <Show when={id.startsWith("local:")}>
                       <div class="outreach-control">
-                        <ButtonRow action={sc.removeStagedAction(id)} />
+                        <button
+                          type="button"
+                          class="button button-destructive"
+                          data-local="Remove Number"
+                          data-item="outreach.numbers#remove"
+                          disabled={sc.removeStagedButton(id).disabled() !== null}
+                          onClick={() => void sc.removeStagedButton(id).press()}
+                        >
+                          Remove Number
+                        </button>
                         <Show
                           when={routeEntryId(sc.draftSender()) === id}
                           fallback={<span class="field-hint">Takes it off this list when you save. Its sender and its linked phone stay as they are.</span>}
@@ -534,18 +586,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   return screen;
 }
 
-/** The page's own rows for the six declared actions: hidden, because the manage card draws each button itself. */
-const hiddenAction = (id: keyof typeof OUTREACH): ActionBinding =>
-  createAction(OUTREACH[id] as Action, async () => done, pageTransport, solidCells, { hidden: () => true });
-export const OUTREACH_ACTIONS: Readonly<Record<string, ActionBinding>> = {
-  "outreach.reconnect": hiddenAction("outreach.reconnect"),
-  "outreach.pause-sender": hiddenAction("outreach.pause-sender"),
-  "outreach.start-sender": hiddenAction("outreach.start-sender"),
-  "outreach.check": hiddenAction("outreach.check"),
-  "outreach.link-phone": hiddenAction("outreach.link-phone"),
-  "outreach.unlink": hiddenAction("outreach.unlink"),
-};
-
 /** Each form's screen parts, by its form: an editor finds its form's parts here. */
 const SCREENS = new WeakMap<object, ReturnType<typeof screenOver>>();
 const screenOf = (f: { form: unknown }) => {
@@ -555,6 +595,8 @@ const screenOf = (f: { form: unknown }) => {
 
 const ACCEPT_EDITOR = "accept-from";
 const SCREEN = screenOver([outreachForm, outreachPausedForm]);
+/** The screen's declared actions: PageView gets them so a visit's end clears an open confirm or error (Kit 92/110). */
+export const OUTREACH_ACTIONS: Readonly<Record<string, ActionBinding>> = SCREEN.source.actions;
 /** Outreach's own parts that save nothing, by the page's view names. */
 export const OUTREACH_VIEWS = SCREEN.views;
 /** Outreach's bespoke editors, by the page's editor names: each over the form its fields come from. */

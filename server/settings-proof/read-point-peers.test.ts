@@ -132,7 +132,7 @@ describe("peers' read point says what is stored, what is in force and why", () =
       assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "all", why: "default", stored: undefined });
       const before = readFileSync(peersFile(), "utf8");
       process.env.SOVA_SYNC_LOGIN_KINDS = "api-keys";
-      assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "api-keys", why: "overridden", stored: undefined, from: "SOVA_SYNC_LOGIN_KINDS on this host" });
+      assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "api-keys", why: "overridden", stored: undefined, from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." });
       assert.equal(meshSettingsRead().loginKinds, "api-keys");
       assert.equal(meshSettingsRead().loginKindsPinned, true);
       assert.equal(readFileSync(peersFile(), "utf8"), before, "the pin never writes the stored value");
@@ -143,7 +143,7 @@ describe("peers' read point says what is stored, what is in force and why", () =
       assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "all", why: "default", stored: undefined });
       writeFileSync(peersFile(), JSON.stringify({ ...baseDoc(), loginKinds: "api-keys" }));
       process.env.SOVA_SYNC_LOGIN_KINDS = "all";
-      assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "all", why: "overridden", stored: "api-keys", from: "SOVA_SYNC_LOGIN_KINDS on this host" });
+      assert.deepEqual(meshInForce()["mesh.subscriptions"], { value: "all", why: "overridden", stored: "api-keys", from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." });
     } finally {
       if (prior === undefined) delete process.env.SOVA_SYNC_LOGIN_KINDS;
       else process.env.SOVA_SYNC_LOGIN_KINDS = prior;

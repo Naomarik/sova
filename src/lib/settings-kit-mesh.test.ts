@@ -49,7 +49,7 @@ function infoOf(s: Stored): MeshRead {
     "mesh.sync-extensions": { value: sync.extensions, why: "stored", stored: sync.extensions },
     "mesh.sync-logins": { value: sync.logins, why: "stored", stored: sync.logins },
     "mesh.subscriptions": s.pinned
-      ? { value: "api-keys", why: "overridden", stored: loginKinds === "api-keys" ? "api-keys" : undefined, from: "SOVA_SYNC_LOGIN_KINDS on this host" }
+      ? { value: "api-keys", why: "overridden", stored: loginKinds === "api-keys" ? "api-keys" : undefined, from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." }
       : { value: loginKinds, why: loginKinds === "api-keys" ? "stored" : "default", stored: loginKinds === "api-keys" ? "api-keys" : undefined },
     "mesh.front-door": frontDoor === null ? { value: null, why: "default", stored: undefined } : { value: frontDoor, why: "stored", stored: frontDoor },
   };
@@ -145,24 +145,25 @@ test("SOVA_SYNC_LOGIN_KINDS pins the subscriptions row: it shows the pinned valu
   assert.equal(f.value(), "api-keys", "the row shows the value in force");
   assert.equal(f.saved(), "api-keys");
   assert.equal(f.inForce()?.why, "overridden");
-  assert.equal(f.inForce()?.from, "SOVA_SYNC_LOGIN_KINDS on this host");
+  assert.equal(f.inForce()?.from, "Set by SOVA_SYNC_LOGIN_KINDS on this host.");
+  assert.equal(f.disabled(), "Set by SOVA_SYNC_LOGIN_KINDS on this host.", "the row is read-only, with the reason");
   assert.ok(!form.dirty(), "the stored value was not counted as edited");
   form.field("mesh.host-name").input("desk");
   await form.save();
   assert.deepEqual(s.puts, [{ hostLabel: "desk" }], "no loginKinds sent: the stored value stays");
 });
 
-test("a refusal keeps the edits in the server's words; the pinned host refuses a changed subscription", async () => {
-  const { s, form } = await loaded({ loginKinds: "all", pinned: true });
-  // A pinned host that is handed another value refuses it in the server's own words.
-  s.fail = { status: 409, error: "loginKinds is pinned by SOVA_SYNC_LOGIN_KINDS on this host" };
-  form.field("mesh.subscriptions").pick("all");
+test("a refusal keeps the edits in the server's words", async () => {
+  const { s, form } = await loaded();
+  s.fail = { status: 409, error: "peers.json couldn't be written" };
+  form.field("mesh.host-name").input("desk");
   const out = await form.save();
   assert.deepEqual(out, { status: "refused", message: s.fail.error, partial: false, http: 409 });
   assert.deepEqual(form.error(), { message: s.fail.error, partial: false });
   assert.ok(form.dirty(), "the edit waits");
   s.fail = null;
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(s.puts, [{ hostLabel: "desk" }, { hostLabel: "desk" }], "the failed try and the retry each sent the one field");
 });
 
 test("a blank name and a bad front door are the fields' own problems and Save waits", async () => {
@@ -239,9 +240,15 @@ test("the subscriptions row draws On/Off (all / api-keys) with today's state lin
       "Only API keys come and go. Sign-ins already here stay, but nothing refreshes or shares them, so a copy from another host can go stale.",
     ],
   ]);
-  assert.match(out, /data-item="mesh.subscriptions#pinned"[^>]*><\/span>/, "the pinned line's box is there, empty while not pinned");
-  const { form: pinned } = await loaded({ pinned: true });
-  assert.equal(pinned.field("mesh.subscriptions").inForce()?.why, "overridden");
+  // The kit's own pinned row: its reason line under #pinned, while our placeholder stays empty and never repeats it.
+  const { form: pinnedForm } = await loaded({ pinned: true });
+  assert.equal(pinnedForm.field("mesh.subscriptions").inForce()?.why, "overridden");
+  const pinned = render(pinnedForm);
+  const row = /<fieldset[^>]*data-item="mesh\.subscriptions"[^>]*>[\s\S]*?<\/fieldset>/.exec(pinned)?.[0] ?? "";
+  assert.equal((row.match(/<input[^>]*type="radio"[^>]*disabled/g) ?? []).length, 2, "both options wait while pinned");
+  assert.match(row, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force is checked");
+  assert.match(row, /<span[^>]*class="field-hint row-why"[^>]*data-item="mesh\.subscriptions#pinned">Set by SOVA_SYNC_LOGIN_KINDS on this host\.<\/span>/);
+  assert.equal((pinned.match(/Set by SOVA_SYNC_LOGIN_KINDS on this host\./g) ?? []).length, 1, "the reason is said once");
 });
 
 test("a failed read shows the screen's own words", async () => {

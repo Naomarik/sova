@@ -11,7 +11,11 @@ export const MESH_WORDS: FormWords = {
   saveUnchanged: "Your saved settings are unchanged.",
 };
 
-/** "Sync subscriptions to this host" pinned by SOVA_SYNC_LOGIN_KINDS: the why line, drawn by the page's pinned view. */
+/**
+ * "Sync subscriptions to this host" pinned by SOVA_SYNC_LOGIN_KINDS. When the field's read point says it is
+ * overridden, the kit's own row draws the reason line under `<id>#pinned`; this placeholder only keeps the mark
+ * there while not pinned (and for R1's fake forms), never saying the sentence twice.
+ */
 const PinnedNote = (props: { pinned: boolean }) => (
   <span class="field-hint" data-item="mesh.subscriptions#pinned">
     {props.pinned ? "Set by SOVA_SYNC_LOGIN_KINDS on this host." : ""}
@@ -20,7 +24,7 @@ const PinnedNote = (props: { pinned: boolean }) => (
 
 /** Mesh's own parts that save nothing, by the page's view names. */
 export const MESH_VIEWS = {
-  pinned: () => <PinnedNote pinned={meshSubscriptionsPinned()} />,
+  pinned: () => (meshSubscriptionsPinned() ? null : <PinnedNote pinned={false} />),
 };
 
 /**

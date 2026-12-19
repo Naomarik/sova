@@ -398,7 +398,7 @@ export function meshInForce(file: string | null = peersFile()): MeshInForce {
   const c = config();
   const inherited = { value: c?.self.id ?? defaultSelfId(), from: "this host's id, else this computer's host name" };
   const pin = loginKindsPin();
-  const override = pin ? { value: pin, from: "SOVA_SYNC_LOGIN_KINDS on this host" } : undefined;
+  const override = pin ? { value: pin, from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." } : undefined;
   return {
     "mesh.host-name": inForce(MESH["mesh.host-name"], { doc, parse: parse((x) => x.self.label), inherited }),
     "mesh.sync-settings": inForce(MESH["mesh.sync-settings"], { doc, parse: parse((x) => x.sync.settings) }),

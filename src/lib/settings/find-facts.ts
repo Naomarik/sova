@@ -2,10 +2,12 @@
  * Read the facts the declarations' conditions name (find-world.ts `conditionsNamed`), each from the route its own
  * screen reads it from: Team briefing's switch (GET /api/settings), whether this computer can limit the agents' CPU
  * (GET /api/settings/agent-cpu), and whether the Jev key can be changed here, i.e. doesn't come from SOVA_JEV_KEY
- * (GET /api/settings/decisions, its key's source). A fact whose read fails stays unknown, so what it guards is left out.
+ * (GET /api/settings/decisions, its key's source), and where links open (Public links' route, GET /api/public-links: a
+ * section's visibility). A fact whose read fails stays unknown, so what it guards is left out.
  * No DOM, no Solid.
  */
 import { getAgentCpu, getDecisionSettings, getWebSettings } from "../api";
+import { getPublicLinks } from "../public-links";
 import type { SettingsFacts } from "./find-world";
 
 /** One reader per fact a condition names: a setting's value, or whether a computer's condition holds. */
@@ -13,7 +15,10 @@ export const FACT_READERS: {
   readonly values: Readonly<Record<string, () => Promise<unknown>>>;
   readonly holds: Readonly<Record<string, () => Promise<boolean>>>;
 } = {
-  values: { "experimental.team-briefing": async () => (await getWebSettings()).teamBriefing.on },
+  values: {
+    "experimental.team-briefing": async () => (await getWebSettings()).teamBriefing.on,
+    "public-links.route": async () => (await getPublicLinks()).file.route,
+  },
   holds: {
     "agent-cpu": async () => (await getAgentCpu()).available,
     "jev-key-not-from-env": async () => (await getDecisionSettings()).key.source !== "env",

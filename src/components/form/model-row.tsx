@@ -17,7 +17,9 @@
  * options list couldn't be read and the value isn't none; `refused` is the row's line under `<id>#refused` (role
  * alert) when a refused save names this setting (`SaveFailure.setting`). While a drawn row says the refusal, the
  * page's save-failed banner keeps its title alone (page.tsx `rowSaysRefusal`). Typed ModelRow props (`ModelRowProps`):
- * `startChoosing` opens the picker from outside, `optionsFailed`/`retryOptions` supply the list's failure and retry.
+ * `startChoosing` opens the picker from outside, `optionsFailed`/`retryOptions` supply the list's failure and retry
+ * (on a page, PageView hands each model row the screen's live offer read, item 107: its `failed()` and its `retry`,
+ * and the banner's Check Again calls `checkAgain(retryOptions)`, once per press).
  *
  * The row holds no copy of the value: it reads field.value(), field.problem(), field.disabled(),
  * field.dirty() and field.shown(), and writes only through field.pick. The catalogue is read from
@@ -39,6 +41,7 @@ import { pickWithModel } from "../../lib/model-pick";
 import { Banner } from "../ui";
 import { Select } from "./index";
 import {
+  checkAgain,
   delegateBackends,
   delegateOptions,
   ensureDelegateCatalog,
@@ -46,7 +49,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -114,7 +117,8 @@ export interface ModelRowProps<T> extends RowProps<T> {
   /**
    * The options list couldn't be read (the screen's own read failed): with `copy.unchecked`, the row draws the warn
    * banner under `<id>#options-unchecked`, only while the value isn't none. Left out, the worker picker's live read
-   * error counts (the page's own read).
+   * error counts (the page's own read). On a page, PageView passes the screen's offer read's `failed()` here (item
+   * 107).
    */
   optionsFailed?: boolean;
   /** The `unchecked` banner's retry button: reads the options list again; left out, the row re-reads its catalogue. */
@@ -412,7 +416,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
   const uncheckedNow = () => (optionsFailed() && on() ? unchecked() : undefined);
   const retryOptions = () => {
-    if (props.retryOptions) return props.retryOptions();
+    if (props.retryOptions) return checkAgain(props.retryOptions);
     if (picker === "worker") {
       if (live) void live[1].refetch();
       else ensureDelegateCatalog();
@@ -508,20 +512,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         after={
           <>
             <Show when={uncheckedNow()}>
-              {(u) => (
-                <div data-item={`${id}#options-unchecked`}>
-                  <Banner
-                    tone="warn"
-                    title={u().title}
-                    body={u().body}
-                    action={
-                      <button type="button" class="button button-sm" aria-describedby={readingId(field) || undefined} disabled={off()} onClick={retryOptions}>
-                        {u().retry}
-                      </button>
-                    }
-                  />
-                </div>
-              )}
+              {(u) => <UncheckedBanner id={id} copy={u()} failed retry={retryOptions} disabled={off()} describedBy={readingId(field) || undefined} />}
             </Show>
             <Show when={refusal()}>
               {(text) => (

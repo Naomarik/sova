@@ -1,7 +1,7 @@
 {
-  "src/lib/settings-forms/accounts.ts:../accounts-write": "src/lib/accounts-user-action.test.ts",
-  "src/lib/accounts-slice-claude.ts:./accounts-claude-actions": "src/lib/accounts-user-action.test.ts",
-  "src/lib/accounts-slice-keys.ts:./accounts-key-actions": "src/lib/accounts-user-action.test.ts",
-  "src/lib/accounts-lazy.tsx:./accounts-claude-flow": "src/lib/accounts-user-action.test.ts",
-  "src/lib/accounts-lazy.tsx:./accounts-rename-box": "src/lib/accounts-user-action.test.ts"
+  "src/lib/settings-forms/accounts.ts:../accounts-write": { "test": "src/lib/accounts-user-action.test.ts", "addresses": [] },
+  "src/lib/accounts-slice-claude.ts:./accounts-claude-actions": { "test": "src/lib/accounts-user-action.test.ts", "addresses": [] },
+  "src/lib/accounts-slice-keys.ts:./accounts-key-actions": { "test": "src/lib/accounts-user-action.test.ts", "addresses": [] },
+  "src/lib/accounts-lazy.tsx:./accounts-claude-flow": { "test": "src/lib/accounts-user-action.test.ts", "addresses": [] },
+  "src/lib/accounts-lazy.tsx:./accounts-rename-box": { "test": "src/lib/accounts-user-action.test.ts", "addresses": [] }
 }

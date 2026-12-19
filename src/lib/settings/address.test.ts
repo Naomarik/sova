@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SCREENS, type Screen } from "../../../shared/settings/declare";
 import { PAGES } from "../settings-pages";
-import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, type SectionEntry, type SectionsOf } from "./address";
+import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, screenQualifiedAddresses, type SectionEntry, type SectionsOf } from "./address";
 import { sectionsOfPages } from "./page-sections";
 
 const ACCOUNTS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "fireworks", "other"] as const;
@@ -238,4 +238,25 @@ test("anything that is not a Settings address names nothing", () => {
     assert.equal(parse(bad), null, bad);
     assert.equal(resolve(bad, () => []), null, bad);
   }
+});
+
+test("screenQualifiedAddresses lists every account provider tab and the merge-queue project form, each parsed by the router itself", () => {
+  const list = screenQualifiedAddresses(opts);
+  const accounts = list.filter((a) => a.kind === "account");
+  assert.deepEqual(accounts.map((a) => a.form), ACCOUNTS.map((p) => `#/settings/accounts/${p}`));
+  assert.deepEqual(accounts.map((a) => a.id), [...ACCOUNTS]);
+  for (const a of accounts) {
+    assert.equal(a.screen, "accounts");
+    assert.equal(a.pattern, false);
+    assert.deepEqual(parse(a.example), { screen: "accounts", section: null, account: a.id });
+  }
+  const project = list.filter((a) => a.kind === "project");
+  assert.equal(project.length, 1);
+  assert.equal(project[0]!.screen, "merge-queue");
+  assert.equal(project[0]!.form, "#/settings/merge-queue/<prj_…>");
+  assert.equal(project[0]!.pattern, true);
+  assert.deepEqual(parse(project[0]!.example), { screen: "merge-queue", section: null, project: "prj_0" });
+  assert.equal(parse(project[0]!.form), null, "the project form names the route; its example is the concrete hash the parser opens");
+  // An empty provider list still lists the project form and no account tab: the list follows the caller's opts.
+  assert.deepEqual(screenQualifiedAddresses({ accounts: [] }).map((a) => [a.kind, a.form]), [["project", "#/settings/merge-queue/<prj_…>"]]);
 });

@@ -10,9 +10,4 @@ await r1Render("mesh", {
   words: "MESH_WORDS",
   views: "MESH_VIEWS",
   states: "MESH_STATES",
-  unquoted: {
-    "MSH-016": {
-      "https://sova.tail1234.ts.net": "the front-door box's placeholder attribute (Kit's TextField), asserted by settings-kit-mesh",
-    },
-  },
 });

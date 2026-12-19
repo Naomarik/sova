@@ -19,7 +19,7 @@ export function experimentalViews(form: FormBinding<any>): Readonly<Record<strin
     "antigravity-account": () => (
       <Show when={form.field("experimental.antigravity").saved() === true}>
         <div class="cluster">
-          <button type="button" class="button button-ghost" onClick={() => openAntigravityAccount()}>
+          <button type="button" class="button button-ghost" data-local="Antigravity Account" onClick={() => openAntigravityAccount()}>
             Antigravity Account
           </button>
         </div>

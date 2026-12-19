@@ -328,7 +328,7 @@ test("Antigravity Account shows inside Features by the saved value, never by the
     stored = true;
     await experimentalForm.load();
     const on = render(experimentalForm);
-    assert.match(on, /<div class="cluster"><button type="button" class="button button-ghost">Antigravity Account<\/button><\/div>/, "shown once saved on, inside Features");
+    assert.match(on, /<div class="cluster"><button type="button" class="button button-ghost" data-local="Antigravity Account">Antigravity Account<\/button><\/div>/, "shown once saved on, inside Features");
     assert.ok(on.indexOf("Antigravity Account") > on.indexOf("experimental.antigravity") && on.indexOf("Antigravity Account") < on.indexOf("Team briefing"), "under the Antigravity switch");
   } finally {
     experimentalForm.reset();

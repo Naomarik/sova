@@ -370,19 +370,19 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
     patchRowUi(key(), { log: a.body.lines.map((l) => l.text), error: null });
   };
 
-  const buttonClass = (name: string) => `button button-sm${emphasised(r().state) === name ? " button-primary" : ""}${name === "remove" ? " button-destructive" : ""}`;
+  const buttonClass = (name: string) => `button button-sm${emphasised(r().state) === name && name !== "remove" ? " button-primary" : ""}${name === "remove" ? " button-destructive" : ""}`;
   const busy = () => reading() || ui().busy === true;
 
   return (
-    <article class="ext-card" data-item="extensions.installed#row" aria-label={r().title}>
-      <div class="ext-card-top">
-        <div class="ext-card-id">
-          <p class="ext-card-name">
+    <article class="exts-card" data-item="extensions.installed#row" aria-label={r().title}>
+      <div class="exts-card-top">
+        <div class="exts-card-id">
+          <p class="exts-card-name">
             <span>{r().title}</span>
             <StateChip state={r().state} />
           </p>
           <Show when={r().folder}>
-            <p class="ext-card-path">
+            <p class="exts-card-path">
               <span class="text-mono">{folder()}</span>
               <CopyButton label="Copy Path" text={() => r().folder ?? ""} onCopy={(t) => copyText(t, "Path copied.")} />
             </p>
@@ -390,17 +390,17 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
         </div>
       </div>
       <Show when={r().line}>
-        <p class={r().state === "not-usable" || r().state === "stopped" || r().state === "folder-not-found" ? "field-error ext-card-status" : "field-hint ext-card-status"} data-item="extensions.installed#status">
+        <p class={r().state === "not-usable" || r().state === "stopped" || r().state === "folder-not-found" ? "field-error exts-card-status" : "field-hint exts-card-status"} data-item="extensions.installed#status">
           {r().line}
         </p>
       </Show>
       <Show when={r().on !== undefined && !props.through}>
-        <div class="ext-card-switch" data-item="extensions.installed">
+        <div class="exts-card-switch" data-item="extensions.installed">
           <SwitchRow field={props.form.part("extensions.installed", onPart(r()))} />
         </div>
       </Show>
       <Show when={r().linkTrust !== undefined && !props.through}>
-        <div class="ext-card-switch" data-item="extensions.link-trust">
+        <div class="exts-card-switch" data-item="extensions.link-trust">
           <SwitchRow
             field={props.form.part("extensions.link-trust", trustPart(r()))}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
@@ -408,7 +408,7 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
         </div>
       </Show>
       <Show when={!props.through && rowActions(r().state, r()).length}>
-        <div class="ext-actions item-bar">
+        <div class="exts-actions item-bar">
           <For each={rowActions(r().state, r())}>
             {(a) => (
               <>
@@ -460,7 +460,7 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
         </div>
       </Show>
       <Show when={!props.through && ui().confirm}>
-        <div class="confirm ext-confirm" role="group" aria-label={`Remove ${r().title}`}>
+        <div class="confirm exts-confirm" role="group" aria-label={`Remove ${r().title}`}>
           <p class="mcp-line" data-item="extensions.remove#confirm">
             {removeQuestion(r().title)}
           </p>
@@ -475,9 +475,9 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
         </div>
       </Show>
       <Show when={ui().log !== null && ui().log !== undefined}>
-        <div class="ext-log-box">
+        <div class="exts-log-box">
           <Show when={ui().log!.length} fallback={<p class="field-hint" data-item="extensions.installed#log-empty">Nothing in its log yet.</p>}>
-            <pre class="ext-log text-mono" tabindex="0" aria-label={`Log for ${r().title}`}>
+            <pre class="exts-log text-mono" tabindex="0" aria-label={`Log for ${r().title}`}>
               {ui().log!.join("\n")}
             </pre>
           </Show>
@@ -485,7 +485,7 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
       </Show>
       <Show when={ui().error}>
         {(message) => (
-          <p class="field-error ext-card-status" role="alert" data-item="extensions.installed#action-failed">
+          <p class="field-error exts-card-status" role="alert" data-item="extensions.installed#action-failed">
             {sentence(message())}
           </p>
         )}
@@ -502,7 +502,7 @@ function FolderStep() {
   const ready = () => inspect()?.state === "ok";
   return (
     <section
-      class="ext-flow ext-folder-flow"
+      class="exts-flow exts-folder-flow"
       role="group"
       aria-label={EXT_PICK_TITLE}
       tabindex="-1"
@@ -604,7 +604,7 @@ function ReviewStep() {
   const busy = () => (at().mode === "install" ? installAction : at().mode === "approve" ? approveAction : folderAction).running();
   return (
     <section
-      class="ext-flow ext-review"
+      class="exts-flow exts-review"
       role="group"
       aria-label={heading()}
       tabindex="-1"
@@ -629,7 +629,7 @@ function ReviewStep() {
         <Show when={r().description}>
           <p class="mcp-line">{r().description}</p>
         </Show>
-        <dl class="ext-review">
+        <dl class="exts-review">
           <Show when={r().folder}>
             {(f) => (
               <AskRow part="folder" term="Folder">
@@ -676,7 +676,7 @@ function ReviewStep() {
           </Show>
           <Show when={places().length}>
             <AskRow part="places" term="Places">
-              <For each={places()}>{(l) => <span class="ext-place-line">{l}</span>}</For>
+              <For each={places()}>{(l) => <span class="exts-place-line">{l}</span>}</For>
             </AskRow>
           </Show>
           <Show when={a().readsChats}>
@@ -698,7 +698,7 @@ function ReviewStep() {
           </Show>
           <Show when={r().leftOut.length}>
             <AskRow part="left-out" term="Left out">
-              <For each={r().leftOut}>{(l) => <span class="ext-left-out">{l}</span>}</For>
+              <For each={r().leftOut}>{(l) => <span class="exts-left-out">{l}</span>}</For>
             </AskRow>
           </Show>
         </dl>
@@ -732,9 +732,9 @@ function ReviewStep() {
 function AddView() {
   const add = () => extensionsAdd();
   return (
-    <div class="ext-add">
+    <div class="exts-add">
       <Show when={add().step === "closed"}>
-        <div class="ext-add-head">
+        <div class="exts-add-head">
           <ButtonRow action={addStart} />
         </div>
       </Show>
@@ -752,7 +752,7 @@ function AddView() {
 function InstalledTop() {
   const info = () => extensionsAnswer();
   return (
-    <div class="ext-installed-top stack-2">
+    <div class="exts-installed-top stack-2">
       <Show when={extensionsRowError()}>
         {(reason) => (
           <div data-item="extensions.add#review-failed">
@@ -788,11 +788,11 @@ function OtherComputers() {
     <Show when={others().length}>
       <div data-item="extensions.installed#other-computers">
         <h3 class="sec-title">On Other Computers</h3>
-        <ul class="ext-others">
+        <ul class="exts-others">
           <For each={others()}>
             {(o) => (
-              <li class="ext-other">
-                <span class="ext-card-name">{o.title}</span>
+              <li class="exts-other">
+                <span class="exts-card-name">{o.title}</span>
                 <Show when={o.from}>
                   <span class="field-hint">From {o.from}</span>
                 </Show>
@@ -815,12 +815,12 @@ function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.lin
   const homeOf = () => info()?.home ?? home();
   return (
     <Show when={info()}>
-      <div class="ext-installed">
+      <div class="exts-installed">
         <Show when={rows().length}>
-          <p class="ext-count" role="status">
+          <p class="exts-count" role="status">
             {countLine(rows())}
           </p>
-          <div class="ext-cards">
+          <div class="exts-cards">
             <For each={rows()}>{(row) => <Card row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
           </div>
         </Show>

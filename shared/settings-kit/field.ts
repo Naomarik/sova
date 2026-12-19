@@ -75,14 +75,15 @@ export interface SaveFailure {
 }
 
 /**
- * A form made from a `FormSpec` over one transport. For a staged form, `save` is the save "with the footer": it
- * reads afresh, rebases, writes, and joins the footer's registry and the close-hold. For an immediate form, each
- * field's change saves at once through the same function, while what was typed is valid. `own-confirm` waits for its
- * screen's own confirm (gate G4).
+ * What anyone outside a form reads of it, whatever settings it holds: the footer, the close-hold, a field's row.
+ * Not generic, so every form fits it.
  */
-export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> {
-  readonly spec: FormSpec<Ids>;
-  field<I extends Ids>(id: I): FieldBinding<ValueOf<I>>;
+export interface FormStatus {
+  readonly screen: Screen;
+  /** Its name in the footer and the close-hold. */
+  readonly label: string;
+  /** How it saves (its spec's `save`). */
+  readonly saves: FormSave;
   /** Read (or read again) through the spec: seeds a clean form, rebases a dirty one. */
   load(): Promise<void>;
   loaded(): boolean;
@@ -102,13 +103,24 @@ export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> {
 }
 
 /**
+ * A form made from a `FormSpec` over one transport. For a staged form, `save` is the save "with the footer": it
+ * reads afresh, rebases, writes, and joins the footer's registry and the close-hold. For an immediate form, each
+ * field's change saves at once through the same function, while what was typed is valid. `own-confirm` waits for its
+ * screen's own confirm (gate G4).
+ */
+export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> extends FormStatus {
+  readonly spec: FormSpec<Ids>;
+  field<I extends Ids>(id: I): FieldBinding<ValueOf<I>>;
+}
+
+/**
  * One setting's field in a form. The declaration (`decl`) is the row's handle: its label, kind, rule, choices,
  * default, store and followers. A row reads everything else from here, and changes the value only through
  * `input` (a box: what was typed, kept as typed) or `pick` (a switch, a choice, a picker).
  */
 export interface FieldBinding<T> {
   readonly decl: Setting<T>;
-  readonly form: FormBinding;
+  readonly form: FormStatus;
   /** What a box shows: exactly what was typed, or the draft value as text when nothing has been typed since. */
   text(): string;
   /** The draft value when it passes its rule; undefined while what was typed doesn't (see `problem`). */

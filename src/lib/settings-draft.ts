@@ -1,6 +1,7 @@
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { check, type FieldCheck, firstIssue, type Rule } from "../../shared/form-rules";
 import { SETTINGS_TABS, type SettingsTab } from "./settings-nav";
+import type { FormStatus } from "../../shared/settings-kit";
 
 /**
  * A Settings form's unsaved edits: what the server has (`saved`) and what the form shows (`draft`).
@@ -171,6 +172,29 @@ export async function saveAllDrafts(): Promise<{ saved: GatedForm[]; failed: Gat
 /** Discard Changes: every form on every tab goes back to what's saved. */
 export function discardAllDrafts(): void {
   for (const f of registry) f.discard();
+}
+
+/**
+ * A Settings kit form that saves with the footer (src/lib/settings-kit/form.ts, a staged FormSpec) joins the footer,
+ * its dot and the close-hold, as a draft store does: Save Changes runs its own save, Discard and close its own.
+ * Once per form, when the page makes it. An immediate form never joins: it has nothing to hold.
+ */
+export function joinFooter(form: FormStatus): void {
+  if (form.saves !== "staged") throw new Error(`settings: ${form.label} saves ${form.saves}, not with the footer`);
+  registry.push({
+    tab: form.screen,
+    label: form.label,
+    dirty: form.dirty,
+    problem: form.problem,
+    saving: form.saving,
+    error: form.error,
+    async save() {
+      const out = await form.save();
+      return out.status === "saved" ? "saved" : out.status === "skipped" ? "skipped" : "failed";
+    },
+    discard: form.discard,
+    reset: form.reset,
+  });
 }
 
 /** The dialog closed: every form forgets its draft, and every held edit (below) goes with it. */

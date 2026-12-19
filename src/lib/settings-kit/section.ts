@@ -1,0 +1,43 @@
+/**
+ * Whether a page's section is shown now and can be had on this computer, from its items' declarations: a section
+ * is hidden when every declared item in it is (each by its `visibleWhen`), and unavailable when every one is (each
+ * by its `available`, which the server answers). The reason is the first item's own. The frame's section addresses
+ * and the screen draw from this, never from a flag written on the page. No DOM, no Solid.
+ */
+import type { PageItem, Section } from "../../../shared/settings-kit";
+import type { Screen } from "../../../shared/settings/declare";
+import { declOf } from "../../../shared/settings/index";
+
+export interface SectionWorld {
+  /** Whether a declaration's item is shown now (a field binding's `shown()`; a fact's or a button's condition). */
+  shown(id: string): boolean;
+  /** Why this computer can't have it now (its `available` doesn't hold), or null. */
+  unavailable(id: string): string | null;
+}
+
+export interface SectionState {
+  hidden?: { because: string };
+  unavailable?: { because: string };
+}
+
+/** The declaration ids a section's items draw, in order (a group's, an editor's settings). Views and resets draw none of their own. */
+export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): string[] {
+  return items.flatMap((i): string[] => {
+    if ("row" in i) return [i.row];
+    if ("fact" in i) return [i.fact];
+    if ("button" in i) return [i.button];
+    if ("editor" in i) return [...i.settings];
+    if ("group" in i) return sectionIds(i.items);
+    return [];
+  });
+}
+
+export function sectionState<S extends Screen>(section: Section<S>, world: SectionWorld): SectionState {
+  const ids = sectionIds(section.items);
+  // A section of views alone (no declared item) is always shown.
+  if (ids.length === 0) return {};
+  if (ids.every((id) => !world.shown(id))) return { hidden: { because: declOf(ids[0]!)?.visibleWhen?.because ?? "Not shown now." } };
+  const why = ids.map((id) => world.unavailable(id));
+  if (why.every((w) => w !== null)) return { unavailable: { because: why[0]! } };
+  return {};
+}

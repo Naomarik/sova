@@ -136,6 +136,16 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     kind: "input",
   },
   {
+    file: "src/components/FolderViewer.tsx",
+    name: "Close",
+    why: "view-only: closes the read-only folder viewer (Merge Queue's review instructions and merge-thread playbooks); changes no setting, sends no write",
+  },
+  {
+    file: "src/components/FolderViewer.tsx",
+    name: "Open file",
+    why: "view-only: opens that file in the read-only reader (a read only); changes no file, setting or server state",
+  },
+  {
     file: "src/components/FolderPicker.tsx",
     name: "Filter folders",
     why: "view-only filter: narrows the folder list already loaded to the typed text; changes no setting, saves nothing, sends no write",

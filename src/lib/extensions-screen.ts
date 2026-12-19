@@ -413,7 +413,7 @@ export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
   const pressRow = async (
     key: string,
     action: ActionBinding,
-    opts: { ask?: (q: string) => Promise<boolean>; onFailure?: (message: string) => void; onLanded?: () => void } = {},
+    opts: { ask?: Parameters<ActionBinding["press"]>[0]; onFailure?: (message: string) => void; onLanded?: () => void } = {},
   ): Promise<void> => {
     if (action.running() || rowUi(key).busy) return;
     patchRow(key, { busy: true, error: null });

@@ -86,6 +86,24 @@ export const TWO_FORM_WORDS: PageViewWords<readonly [F1, F1]> = { readFailed: "C
 // @ts-expect-error a page with more than one form names readFailedPage: its one failed-read banner's title
 export const TWO_FORM_WORDS_MISSING: PageViewWords<readonly [F1, F1]> = { readFailed: "Couldn't read it." };
 
+test("item 92: ending a visit clears a form's save error and keeps its draft and Changed mark", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  s.refuse = "Couldn't save the align file";
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(form.error()?.message, "Couldn't save the align file");
+  assert.equal(form.field("alignment.visuals").dirty(), true);
+  kit.endVisit([form]);
+  assert.equal(form.error(), null, "the visit's end clears the form's save error");
+  assert.equal(form.field("alignment.visuals").value(), true, "the draft stays");
+  assert.equal(form.field("alignment.visuals").dirty(), true, "Changed stays");
+  const rendered = html(() => kit.PageView({ page: ALIGN, forms: [form], words: { readFailed: "Couldn't read it." } }));
+  assert.equal(rendered.split('data-item="frame:alignment#save-error"').length - 1, 0, "no stale save-failed banner shows");
+});
+
 test("several forms fail to read: ONE load-error banner for the page, titled by readFailedPage, with ONE Try Again that reads every failed form (item 85)", async () => {
   const a = fakeServer({ "alignment.visuals": false });
   const b = fakeServer({ "alignment.eagerness": "eager" });
@@ -111,6 +129,27 @@ test("several forms fail to read: ONE load-error banner for the page, titled by 
   assert.equal(formB.loadError(), null, "the second form read again");
   const after = html(() => kit.PageView({ page, forms: [formA, formB], words }));
   assert.equal(after.split('data-item="frame:alignment#load-error"').length - 1, 0, "the banner is gone once both read");
+});
+
+test("item 85b: with exactly ONE failed form the banner takes that form's own readFailed words; readFailedPage only when two or more failed", async () => {
+  const a = fakeServer({ "alignment.visuals": false });
+  const b = fakeServer({ "alignment.eagerness": "eager" });
+  a.s.readFails = "The align file is unreadable";
+  const formA = createForm(specOf(["alignment.visuals"], "staged", a.s), a.t, plainCells);
+  const formB = createForm(specOf(["alignment.eagerness"], "staged", b.s), b.t, plainCells);
+  await Promise.all([formA.load(), formB.load()]);
+  const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
+  const words = { readFailed: "Couldn't read the alignment settings.", readFailedPage: "Couldn't load the alignment settings." };
+  const one = html(() => kit.PageView({ page, forms: [formA, formB], words }));
+  assert.equal(one.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
+  assert.equal(banner(one, "frame:alignment#load-error")?.title, "Couldn't read the alignment settings.", "one failed form: that form's own title, never the page title");
+  assert.match(banner(one, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
+  // The second form also failing: now two failed, the page's own readFailedPage is the title.
+  b.s.readFails = "The Sova settings file is unreadable";
+  await formB.load();
+  const two = html(() => kit.PageView({ page, forms: [formA, formB], words }));
+  assert.equal(two.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
+  assert.equal(banner(two, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "two failed forms: the page's readFailedPage title");
 });
 
 test("two forms failing with the same reason: the one banner says it once", async () => {

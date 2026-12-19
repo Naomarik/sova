@@ -80,6 +80,7 @@ export interface SummariesLiveState {
   setLongCount(next: number | null): void;
   setShortening(next: number): void;
   setShortenDone(next: string | null): void;
+  setShortenError(next: string | null): void;
   longCount(): number | null;
   shortenDone(): string | null;
 }
@@ -92,6 +93,7 @@ export const summariesLiveState: SummariesLiveState = {
   setLongCount,
   setShortening,
   setShortenDone,
+  setShortenError,
   longCount: longCountNow,
   shortenDone: shortenDoneNow,
 };

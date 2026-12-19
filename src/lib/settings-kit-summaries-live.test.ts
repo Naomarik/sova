@@ -59,6 +59,7 @@ function freshState() {
   let longCount: number | null = null;
   let shortening = 0;
   let shortenDone: string | null = null;
+  let shortenError: string | null = null;
   const state: SummariesLiveState = {
     setOptionsLoading: (v) => void (optionsLoading = v),
     setOptionsError: (v) => void (optionsError = v),
@@ -66,10 +67,11 @@ function freshState() {
     setLongCount: (v) => void (longCount = v),
     setShortening: (v) => void (shortening = v),
     setShortenDone: (v) => void (shortenDone = v),
+    setShortenError: (v) => void (shortenError = v),
     longCount: () => longCount,
     shortenDone: () => shortenDone,
   };
-  return { state, seen: () => ({ optionsLoading, optionsError, options, longCount, shortening, shortenDone }) };
+  return { state, seen: () => ({ optionsLoading, optionsError, options, longCount, shortening, shortenDone, shortenError }) };
 }
 
 interface Call {
@@ -151,8 +153,8 @@ test("live factory: open reads both forms, Delegate's offer and the model policy
   assert.equal(policyReads, 1, "the model policy is read on open");
   assert.deepEqual(
     s.calls.map((c) => `${c.method} ${c.path}`).sort(),
-    ["GET /api/settings/session-titles", "GET /api/settings/summarizer"],
-    "opening reads both forms' routes",
+    ["GET /api/settings/session-titles", "GET /api/settings/summarizer", "POST /api/sessions/shorten-titles"],
+    "opening reads both forms' routes and the long-titles count",
   );
   assert.equal(live.summariesForm.loaded(), true);
   assert.equal(live.titlesForm.loaded(), true);
@@ -230,6 +232,55 @@ test("live factory: the Long titles fact counts long titles, adds the press's do
   assert.equal(seen().longCount, null, "the count stays unknown");
 });
 
+test("live factory: opening the tab clears the last visit's Shorten result, running count, failure and stale offer, and re-reads the count", async () => {
+  const { state, seen } = freshState();
+  const { s, t } = fakeServer({
+    dry: [{ path: "/a", outcome: "would-name" }, { path: "/b", outcome: "would-name" }],
+    press: [{ path: "/a", outcome: "named", title: "A" }, { path: "/b", outcome: "skipped", reason: "short" }],
+  });
+  let offerFails = false;
+  const live = createSummariesLive({
+    transport: t,
+    cells: plainCells,
+    state,
+    readDelegateOptions: async () => {
+      if (offerFails) throw new Error("The server said boom.");
+      return OPTIONS;
+    },
+  });
+  await live.open();
+  assert.equal(seen().longCount, 2);
+  assert.equal(live.longTitlesFact.text(), "2 titles are longer than 36 characters.");
+  await live.pressShorten();
+  assert.equal(seen().shortenDone, "Shortened 1 of 2 titles. 1 couldn't be shortened.", "the press left its result line");
+  assert.equal(seen().options, OPTIONS);
+
+  // Closing Settings and opening it again (a fresh mount calls open): the done line and count are gone, the count
+  // is read afresh, and a stale running count is cleared.
+  s.dry = [{ path: "/a", outcome: "would-name" }, { path: "/b", outcome: "would-name" }, { path: "/c", outcome: "would-name" }];
+  state.setShortening(3);
+  await live.open();
+  assert.equal(seen().shortenDone, null, "the done line doesn't survive the reopening");
+  assert.equal(seen().shortening, 0, "no busy count survives the reopening");
+  assert.equal(seen().shortenError, null);
+  assert.equal(seen().longCount, 3, "the count is read again");
+  assert.equal(live.longTitlesFact.text(), "3 titles are longer than 36 characters.", "the line is the new count alone, never the old done line");
+
+  // A failed press's banner is gone when the tab opens again; a stale offer is cleared before the next read fails.
+  s.pressFail = { status: 422, error: "The model couldn't answer." };
+  await live.pressShorten();
+  assert.equal(seen().shortenError, "The model couldn't answer.", "the failed press left the screen's error state");
+  offerFails = true;
+  s.dryFail = { status: 500, error: "The model couldn't answer." };
+  await live.open();
+  assert.equal(seen().shortenError, null, "the failure banner doesn't survive the reopening");
+  assert.equal(seen().shortenDone, null);
+  assert.equal(seen().options, undefined, "no stale Delegate offer survives the reopening");
+  assert.equal(seen().optionsError, true);
+  assert.equal(seen().longCount, null, "a count that can't be read leaves nothing stale behind");
+  assert.equal(live.longTitlesFact.text(), null);
+});
+
 test("live factory: pressShorten counts while it runs, posts the press once, records its done line and reloads the count; no long titles sends nothing", async () => {
   const { state, seen } = freshState();
   const { s, t } = fakeServer({
@@ -274,9 +325,32 @@ test("live factory: a refused press says the server's reason on the action and s
   s.pressFail = { status: 422, error: "The model couldn't answer." };
   await live.pressShorten();
   assert.equal(live.shortenAction.error()?.message, "The model couldn't answer.", "SUM-030's reason is the server's sentence");
+  assert.equal(seen().shortenError, "The model couldn't answer.", "the screen's error state the view reads");
   assert.equal(seen().shortening, 0);
   assert.equal(seen().shortenDone, null, "a refused press records no done line");
   assert.equal(s.calls.some((c) => c.method === "POST" && c.body && (c.body as { dryRun?: boolean }).dryRun === true), false, "a refused press reloads no count");
+});
+
+test("live factory: a press still in flight when the tab reopens writes nothing to the new mount's state", async () => {
+  const { state, seen } = freshState();
+  const { s, t } = fakeServer({ dry: [{ path: "/a", outcome: "would-name" }], press: [{ path: "/a", outcome: "named", title: "A" }] });
+  const live = createSummariesLive({ transport: t, cells: plainCells, state });
+  await live.open();
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => (release = resolve));
+  s.pressGate = { promise };
+  const press = live.pressShorten();
+  await until(() => pressCalls(s).length === 1);
+  // The tab is left (Settings closed) and opened again while the old press is still answering.
+  s.pressGate = null;
+  s.dry = [{ path: "/a", outcome: "would-name" }, { path: "/b", outcome: "would-name" }];
+  await live.open();
+  release();
+  await press;
+  assert.equal(seen().shortenDone, null, "the old press's done line never lands on the new mount");
+  assert.equal(seen().shortening, 0);
+  assert.equal(seen().longCount, 2, "the new mount's own count stands");
+  assert.equal(live.longTitlesFact.text(), "2 titles are longer than 36 characters.", "the old press did not reload its stale done line");
 });
 
 test("live factory wiring: SUMMARIES_FORM_OPTIONS locks the Summary line while its file can't be read, never Session titles", () => {

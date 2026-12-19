@@ -245,9 +245,9 @@ export function screenOver(forms: readonly FormBinding<any>[]) {
   return { views };
 }
 
-/** The Shorten failure: a named state's, else the action's own error. */
+/** The Shorten failure: a named state's, else the live press's own error state (cleared when the tab opens again). */
 function snapshotError(): string | null {
-  return shortenErrorNow() ?? shortenAction.error()?.message ?? null;
+  return shortenErrorNow();
 }
 
 const SCREEN = screenOver([summariesForm, titlesForm]);

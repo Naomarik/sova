@@ -66,6 +66,8 @@ export interface SummariesLive {
 export function createSummariesLive(deps: SummariesLiveDeps): SummariesLive {
   const state = deps.state ?? summariesLiveState;
   const { transport, cells } = deps;
+  /** The mount the live state belongs to: opening the tab again starts a new one, so a late answer writes nothing. */
+  let generation = 0;
 
   let forms: readonly FormBinding<any>[] = [];
   const summariesForm = createForm(SUMMARY_LINE_FORM, transport, cells, SUMMARIES_FORM_OPTIONS(SUMMARY_LINE_FORM, () => forms));
@@ -109,15 +111,22 @@ export function createSummariesLive(deps: SummariesLiveDeps): SummariesLive {
   /**
    * Shorten Long Titles (SUM-028, SUM-030): a one-shot outside the saved form, acting at once. A press renames this
    * host's long automatic, Overseer and older titles with the saved models; its result sets the done line and
-   * re-reads the count.
+   * re-reads the count. Its failure is the screen's own error state, cleared when the tab opens again.
    */
   const shortenAction = createAction(
     SUMMARIES["summaries.shorten-titles"],
     async (t) => {
+      const g = generation;
+      state.setShortenError(null);
       const a = await route<AutoTitleResponse>(t, "/api/sessions/shorten-titles", { method: "POST", body: {} });
-      if (!a.ok) return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
-      state.setShortenDone(shortenDoneLine(a.body.results));
-      await longTitlesFact.reload();
+      if (!a.ok) {
+        if (g === generation) state.setShortenError(a.message);
+        return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
+      }
+      if (g === generation) {
+        state.setShortenDone(shortenDoneLine(a.body.results));
+        await longTitlesFact.reload();
+      }
       return { status: "saved", notes: [] };
     },
     transport,
@@ -129,22 +138,35 @@ export function createSummariesLive(deps: SummariesLiveDeps): SummariesLive {
     if (shortenAction.running()) return;
     const n = state.longCount() ?? 0;
     if (n === 0) return;
+    const g = generation;
     state.setShortening(n);
     try {
       await shortenAction.press(() => Promise.resolve(true));
     } finally {
-      state.setShortening(0);
+      if (g === generation) state.setShortening(0);
     }
   };
 
-  /** What the tab reads when it opens: both forms, Delegate's offer, the model policy. */
+  /**
+   * What the tab reads when it opens, and the temporary state it clears there: when Settings is left or closed and
+   * reopened, nothing of the last visit's press, count, done line, failure or offer may still show (desk 3).
+   */
   const open = async (): Promise<void> => {
+    generation++;
     deps.reset?.();
+    state.setOptionsLoading(true);
+    state.setOptionsError(false);
+    state.setDelegateOptions(undefined);
+    state.setLongCount(null);
+    state.setShortening(0);
+    state.setShortenDone(null);
+    state.setShortenError(null);
     const policy = deps.readPolicy ?? (() => ensureModelPolicy());
     await Promise.all([
       summariesForm.load(),
       titlesForm.load(),
       loadDelegateOptions(),
+      longTitlesFact.reload(),
       Promise.resolve()
         .then(() => policy())
         .catch(() => undefined),

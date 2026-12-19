@@ -9,6 +9,7 @@ import { PARITY_FILE_SCREENS, parityFiles, readParity } from "../../shared/setti
 import { localPartsFiles } from "../../shared/settings/action-parts.test.helper";
 import { partsFiles } from "./parts.test.helper";
 import { ownerFiles, storeOwnerFiles } from "../settings-owners.test.helper";
+import { NOT_PLACES_SCREENS, notPlacesFiles, readerFiles } from "../settings-readers/registry.test.helper";
 import { readRegistry, registryFiles } from "./registry.test.helper";
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as T;
@@ -18,16 +19,21 @@ test("shared/settings/parity has one file per screen and shell/ways", () => {
 });
 
 test("shared/settings/action-parts/local has one file per screen", () => {
-  assert.deepEqual(localPartsFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
+  assert.deepEqual(localPartsFiles(), [...SCREENS].map((s) => `${s}.test.helper.ts`).sort());
 });
 
 test("server/settings-proof/parts has one file per screen", () => {
-  assert.deepEqual(partsFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
+  assert.deepEqual(partsFiles(), [...SCREENS].map((s) => `${s}.test.helper.ts`).sort());
 });
 
 test("server/settings-owners has one owner file per screen and one store file per store", () => {
-  assert.deepEqual(ownerFiles(), [...SCREENS].map((s) => `${s}.ts`).sort());
-  assert.deepEqual(storeOwnerFiles(), [...STORE_IDS].map((s) => `${s}.ts`).sort());
+  assert.deepEqual(ownerFiles(), [...SCREENS].map((s) => `${s}.test.helper.ts`).sort());
+  assert.deepEqual(storeOwnerFiles(), [...STORE_IDS].map((s) => `${s}.test.helper.ts`).sort());
+});
+
+test("server/settings-readers has one reader file per store and one not-places file per screen plus shared", () => {
+  assert.deepEqual(readerFiles(), [...STORE_IDS].map((s) => `${s}.test.helper.ts`).sort());
+  assert.deepEqual(notPlacesFiles(), [...NOT_PLACES_SCREENS].map((s) => `${s}.test.helper.ts`).sort());
 });
 
 for (const name of ["pending", "none", "restart"] as const)

@@ -18,7 +18,7 @@ export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = 
   (
     await Promise.all(
       SCREENS.map(async (screen) => {
-        const mod = (await import(pathToFileURL(join(partsDir(), `${screen}.ts`)).href)) as { PARTS?: Readonly<Record<string, readonly (readonly Context[])[]>> };
+        const mod = (await import(pathToFileURL(join(partsDir(), `${screen}.test.helper.ts`)).href)) as { PARTS?: Readonly<Record<string, readonly (readonly Context[])[]>> };
         if (!mod.PARTS) throw new Error(`server/settings-proof/parts/${screen}.ts: no PARTS export`);
         return Object.entries(mod.PARTS);
       }),

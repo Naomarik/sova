@@ -30,7 +30,7 @@ export const localPartsFiles = (): string[] => readdirSync(localPartsDir()).filt
 export const LOCAL_PARTS: Readonly<Record<string, string>> = Object.fromEntries(
   await Promise.all(
     SCREENS.map(async (screen) => {
-      const mod = (await import(pathToFileURL(join(localPartsDir(), `${screen}.ts`)).href)) as { LOCAL_PARTS?: Readonly<Record<string, string>> };
+      const mod = (await import(pathToFileURL(join(localPartsDir(), `${screen}.test.helper.ts`)).href)) as { LOCAL_PARTS?: Readonly<Record<string, string>> };
       if (!mod.LOCAL_PARTS) throw new Error(`shared/settings/action-parts/local/${screen}.ts: no LOCAL_PARTS export`);
       return Object.entries(mod.LOCAL_PARTS);
     }),

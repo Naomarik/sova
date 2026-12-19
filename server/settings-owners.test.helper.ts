@@ -11,9 +11,9 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SCREENS, STORE_IDS, type SettingId, type StoreId } from "../shared/settings";
-import type { Owner, StoreOwner } from "./settings-owners/helpers";
+import type { Owner, StoreOwner } from "./settings-owners/helpers.test.helper";
 
-export { cleanupOwners, otherValue, setAt, without, type Owner, type StoreOwner } from "./settings-owners/helpers";
+export { cleanupOwners, otherValue, setAt, without, type Owner, type StoreOwner } from "./settings-owners/helpers.test.helper";
 
 export const ownersDir = (): string => join(import.meta.dirname, "settings-owners", "owners");
 export const storesDir = (): string => join(import.meta.dirname, "settings-owners", "stores");
@@ -24,7 +24,7 @@ export const storeOwnerFiles = (): string[] => readdirSync(storesDir()).filter((
 
 const ownerModules = await Promise.all(
   SCREENS.map(async (screen) => {
-    const mod = (await import(pathToFileURL(join(ownersDir(), `${screen}.ts`)).href)) as { OWNERS?: Partial<Record<SettingId, Owner>> };
+    const mod = (await import(pathToFileURL(join(ownersDir(), `${screen}.test.helper.ts`)).href)) as { OWNERS?: Partial<Record<SettingId, Owner>> };
     if (!mod.OWNERS) throw new Error(`server/settings-owners/owners/${screen}.ts: no OWNERS export`);
     return mod.OWNERS;
   }),
@@ -34,7 +34,7 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = Object.assign({}, ...ow
 
 const storeModules = await Promise.all(
   STORE_IDS.map(async (store) => {
-    const mod = (await import(pathToFileURL(join(storesDir(), `${store}.ts`)).href)) as { STORE_OWNER?: StoreOwner };
+    const mod = (await import(pathToFileURL(join(storesDir(), `${store}.test.helper.ts`)).href)) as { STORE_OWNER?: StoreOwner };
     if (!("STORE_OWNER" in mod)) throw new Error(`server/settings-owners/stores/${store}.ts: no STORE_OWNER export`);
     return [store, mod.STORE_OWNER] as const;
   }),

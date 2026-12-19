@@ -2075,14 +2075,24 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly P
  */
 export function partLabelProblems(screen: Screen, states: readonly string[], decls: readonly Decl[] = settingsList(), bindings: readonly PageAction[] = []): string[] {
   const problems = new Set<string>();
-  const templates = new Map<string, readonly string[]>();
+  type PartInfo = { label: string; labels: readonly string[]; variants: ReadonlyMap<string, string> };
+  const templates = new Map<string, PartInfo>();
   /** The filled labels the state's own bindings give each mark (createActionPart's values, item 142). */
   const filled = new Map<string, Set<string>>();
   for (const d of decls) {
     if (!d.id.startsWith(`${screen}.`)) continue;
-    const list = (d as { parts?: readonly { key: string; label: string; variants?: readonly string[] }[] }).parts;
+    const list = (d as { parts?: readonly { key: string; label: string; variants?: readonly string[]; editVariants?: readonly { id: string; label: string }[] }[] }).parts;
     if (!list) continue;
-    for (const p of list) templates.set(`${d.id}#${p.key}`, [p.label, ...(p.variants ?? [])]);
+    for (const p of list) {
+      const labels: string[] = [];
+      const add = (t: string) => {
+        if (!labels.includes(t)) labels.push(t);
+      };
+      add(p.label);
+      for (const t of p.variants ?? []) add(t);
+      for (const v of p.editVariants ?? []) add(v.label);
+      templates.set(`${d.id}#${p.key}`, { label: p.label, labels, variants: new Map((p.editVariants ?? []).map((v) => [v.id, v.label])) });
+    }
   }
   for (const b of bindings) {
     const decl = b.decl as { id?: string; label?: string; of?: unknown };
@@ -2098,11 +2108,11 @@ export function partLabelProblems(screen: Screen, states: readonly string[], dec
     return new RegExp(`^${parts.map(escapeRe).join("[^{}]+")}$`).test(name);
   };
   for (const out of states) {
-    for (const [mark, list] of templates) {
+    for (const [mark, part] of templates) {
       for (const el of elementsOf(out, mark)) {
         const btnTag = /<button\b[^>]*>/.exec(el)?.[0];
         if (!btnTag) {
-          problems.add(`${mark}: draws no button for the declared part (${list[0]})`);
+          problems.add(`${mark}: draws no button for the declared part (${part.label})`);
           continue;
         }
         if (/\saria-busy="true"/.test(btnTag)) continue;
@@ -2110,10 +2120,21 @@ export function partLabelProblems(screen: Screen, states: readonly string[], dec
         const btn = at >= 0 ? (elementAt(el, at) ?? btnTag) : btnTag;
         const name = accessibleOf(el, btnTag, btn).name;
         const exact = filled.get(mark);
+        // Item 160: a button marked with a declared variant draws that variant's own label; an undeclared variant is red.
+        const variant = /\sdata-edit-variant="([^"]*)"/.exec(btnTag)?.[1];
+        if (variant !== undefined) {
+          const expected = part.variants.get(variant);
+          if (expected === undefined) {
+            problems.add(`${mark}: draws variant "${variant}", not a declared variant of the part`);
+            continue;
+          }
+          if (!((exact?.has(name) ?? false) || filledMatches(expected, name))) problems.add(`${mark}: named "${name}", not the declared variant "${variant}" label "${expected}"`);
+          continue;
+        }
         // Item 142: a part's label may be a template filled through 101's values (or a declared variant): the drawn name
         // must equal a filled instance of the label or a variant (the filled labels its bindings carry included).
-        const ok = (exact?.has(name) ?? false) || list.some((t) => filledMatches(t, name));
-        if (!ok) problems.add(`${mark}: named "${name}", not the declared part label "${list[0]}"${list.length > 1 ? ` (or a declared variant: ${list.slice(1).join(" / ")})` : ""}`);
+        const ok = (exact?.has(name) ?? false) || part.labels.some((t) => filledMatches(t, name));
+        if (!ok) problems.add(`${mark}: named "${name}", not the declared part label "${part.label}"${part.labels.length > 1 ? ` (or a declared variant: ${part.labels.slice(1).join(" / ")})` : ""}`);
       }
     }
   }

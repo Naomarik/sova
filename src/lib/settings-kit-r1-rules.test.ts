@@ -1080,6 +1080,24 @@ test("item 156: R1 checks a composite edit action's button words against its dec
   ]);
 });
 
+test("item 160: R1 checks a declared edit variant draws its own label, and a variant the part declares", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { settingsList } = await import("../../shared/settings/index");
+  const decls = settingsList();
+  const btn = (mark: string, label: string, variant?: string) =>
+    `<div data-editor="profile-editor"><button type="button" class="button button-sm" data-item="${mark}" data-edit-part="${mark.slice(0, mark.indexOf("#"))}"${variant !== undefined ? ` data-edit-variant="${variant}"` : ""}>${label}</button></div>`;
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Remove Fallback", "remove")], decls), []);
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "add")], decls), []);
+  // The drawn variant's label must be that variant's own label, not the other's.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "remove")], decls), [
+    'profiles.helpers#fallback: named "Add Fallback", not the declared variant "remove" label "Remove Fallback"',
+  ]);
+  // A variant id the part doesn't declare is red.
+  assert.deepEqual(partLabelProblems("profiles", [btn("profiles.helpers#fallback", "Add Fallback", "bogus")], decls), [
+    'profiles.helpers#fallback: draws variant "bogus", not a declared variant of the part',
+  ]);
+});
+
 test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
   const { confirmProblems } = await import("./settings-kit/r1.test.helper");
   const { createActionPart } = await import("./settings-kit/actions");

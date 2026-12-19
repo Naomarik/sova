@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
-import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { ActionPartSpec, EditVariantId, EditVariantSpec, OptionsFrom } from "../../shared/settings/declare";
+import type { CompositeEditButtonProps } from "../components/form/composite-edit";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -242,6 +243,28 @@ export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: 
 export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+// Item 160: each declared variant of a composite edit part has its own id, its own label and its own declared change;
+// the button's variant prop and createEditPart's option take a declared variant id ("add" | "remove").
+export const EDIT_PART_VARIANTS: ActionPartSpec = {
+  key: "fallback",
+  label: "Add Fallback",
+  edit: { stages: ["library"] },
+  editVariants: [
+    { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+    { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } },
+  ],
+};
+export const EDIT_VARIANT_SPEC: EditVariantSpec = { id: "remove", label: "Remove Fallback", edit: { stages: ["library"] } };
+export const EDIT_VARIANT_ID: EditVariantId = "remove";
+// @ts-expect-error a variant id is one of the declared ids (add, remove), never a misspelt one
+export const EDIT_VARIANT_ID_BAD: EditVariantId = "remvoe";
+// @ts-expect-error a variant's id is a declared variant id, never a misspelt one
+export const EDIT_VARIANT_BAD_ID: EditVariantSpec = { id: "remvoe", label: "Remove Fallback", edit: { stages: ["library"] } };
+// @ts-expect-error a variant carries its own declared staged change
+export const EDIT_VARIANT_NO_EDIT: EditVariantSpec = { id: "remove", label: "Remove Fallback" };
+export const EDIT_BUTTON_VARIANT: CompositeEditButtonProps["variant"] = "remove";
+// @ts-expect-error the screen passes a declared variant id: a misspelt one fails the type checker
+export const EDIT_BUTTON_VARIANT_BAD: CompositeEditButtonProps["variant"] = "remvoe";
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
 export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
 export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();

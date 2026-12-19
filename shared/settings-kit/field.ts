@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, EditVariantId, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
 import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
@@ -454,8 +454,10 @@ export interface EditPartDecl {
   readonly of: Setting<unknown>;
   /** Its visible words and accessible name, filled from the binding's plain-data values (142's rule). */
   readonly label: string;
-  /** The declaration's part spec, plain data (stages and any declared server effect). */
+  /** The declaration's part spec (or the declared variant's own), plain data (stages and any declared server effect). */
   readonly edit: EditActionSpec;
+  /** Item 160: the declared variant this binding draws (a declared variant id), when one is passed; left out, the part itself. */
+  readonly variant?: EditVariantId;
   /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
   readonly icon?: string;
   /** Its icon drawn small (16px). */

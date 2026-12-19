@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
+import type { EditPartBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
 import { clearEditEffects, createEditPart, editEffects } from "./settings-kit/composite-edit";
@@ -1014,7 +1014,15 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     parts: [
       { key: "add", label: "New Profile", edit: { stages: ["rows"] } },
       { key: "both", label: "Choose Helpers", edit: { stages: ["rows", "library"] } },
-      { key: "toggle", label: "Add Fallback", variants: ["Remove Fallback"], edit: { stages: ["library"] } },
+      {
+        key: "toggle",
+        label: "Add Fallback",
+        edit: { stages: ["library"] },
+        editVariants: [
+          { id: "add", label: "Add Fallback", edit: { stages: ["library"] } },
+          { id: "remove", label: "Remove Fallback", edit: { stages: ["library"], effect: { route: "/api/r2/toggle", body: { key: "toggle", remove: true } } } },
+        ],
+      },
       { key: "reset", label: "Reset to Defaults", edit: { stages: ["rows"], effect: { route: "/api/r2/delete", body: { key: "{key}", reset: true } } } },
       { key: "noop", label: "No Change", edit: { stages: ["rows"] } },
     ],
@@ -1023,12 +1031,15 @@ describe("R2 generator: composite edit actions (item 156)", () => {
   const stageOf = {
     add: (doc: EditDoc) => ({ ...doc, rows: [...doc.rows, { id: "new", name: "New profile" }] }),
     both: (doc: EditDoc) => ({ ...doc, rows: [...doc.rows, { id: "new", name: "New profile" }], library: { ...doc.library, new: { id: "new" } } }),
-    toggle: (doc: EditDoc) => ({ ...doc, library: doc.library.x ? (({ x: _, ...rest }) => rest)(doc.library) : { ...doc.library, x: { id: "x" } } }),
     reset: (doc: EditDoc) => ({ ...doc, rows: doc.rows.filter((r) => r.id !== "a") }),
     noop: (doc: EditDoc) => doc,
   };
+  const toggleStage = (which: string) => (doc: EditDoc) =>
+    which === "remove"
+      ? { ...doc, library: Object.fromEntries(Object.entries(doc.library).filter(([k]) => k !== "x")) }
+      : { ...doc, library: { ...doc.library, x: { id: "x" } } };
   /** The stub world plus a request log, the declared effect's route answered, and the screen's edit-part bindings. */
-  function editWorld(opts: { stage?: Partial<Record<keyof typeof stageOf, (doc: EditDoc) => EditDoc>>; sendEffects?: boolean } = {}) {
+  function editWorld(opts: { stage?: Partial<Record<string, (doc: EditDoc) => EditDoc>>; sendEffects?: boolean; omitVariant?: string } = {}) {
     const base = stubWorld([EDIT_COMP]);
     base.seedStored!(EDIT_COMP, { rows: [{ id: "a", name: "A" }], library: {} });
     const requests: { method: string; route: string; body?: unknown }[] = [];
@@ -1036,7 +1047,7 @@ describe("R2 generator: composite edit actions (item 156)", () => {
       const method = (init?.method ?? "GET").toUpperCase();
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       requests.push({ method, route: path, ...(body !== undefined ? { body } : {}) });
-      if (path.startsWith("/api/r2/delete")) return Response.json({ ok: true });
+      if (path.startsWith("/api/r2/delete") || path.startsWith("/api/r2/toggle")) return Response.json({ ok: true });
       return base.transport(path, init);
     };
     const spec: FormSpec<any> = {
@@ -1053,22 +1064,47 @@ describe("R2 generator: composite edit actions (item 156)", () => {
       makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
       editParts: (_decl, form) => {
         const field = form.field(EDIT_COMP.id as SettingOnlyId) as FieldBinding<unknown>;
-        return (EDIT_COMP.parts ?? []).map((p) =>
-          createEditPart(field, p.key, {
-            stage: (whole) => {
-              const doc = whole[EDIT_COMP.id] as EditDoc;
-              const fn = opts.stage?.[p.key as keyof typeof stageOf] ?? stageOf[p.key as keyof typeof stageOf]!;
-              const next = fn(doc);
-              return isDeepStrictEqual(next, doc) ? {} : { [EDIT_COMP.id]: next };
-            },
-            values: { key: "user:a" },
-          }),
-        );
+        const bindings: EditPartBinding[] = [];
+        const stageFn = (key: string, variant?: string): ((doc: EditDoc) => EditDoc) => {
+          if (key === "toggle") return opts.stage?.[`${key}#${variant}`] ?? toggleStage(variant ?? "add");
+          return opts.stage?.[key] ?? stageOf[key as keyof typeof stageOf]!;
+        };
+        for (const p of EDIT_COMP.parts ?? []) {
+          if (!p.edit) continue;
+          if (p.editVariants?.length) {
+            for (const v of p.editVariants) {
+              if (opts.omitVariant === `${p.key}#${v.id}`) continue;
+              bindings.push(
+                createEditPart(field, p.key, {
+                  variant: v.id,
+                  stage: (whole) => {
+                    const doc = whole[EDIT_COMP.id] as EditDoc;
+                    const next = stageFn(p.key, v.id)(doc);
+                    return isDeepStrictEqual(next, doc) ? {} : { [EDIT_COMP.id]: next };
+                  },
+                  values: { key: "user:a" },
+                }),
+              );
+            }
+          } else {
+            bindings.push(
+              createEditPart(field, p.key, {
+                stage: (whole) => {
+                  const doc = whole[EDIT_COMP.id] as EditDoc;
+                  const next = stageFn(p.key)(doc);
+                  return isDeepStrictEqual(next, doc) ? {} : { [EDIT_COMP.id]: next };
+                },
+                values: { key: "user:a" },
+              }),
+            );
+          }
+        }
+        return bindings;
       },
     };
     return { world, spec, requests, base };
   }
-  test("each declared edit part stages only its declared change (nothing else changes), an effect runs at save only, and a press staging nothing sends nothing", async () => {
+  test("each declared edit part and each of its variants stages only its own declared change (nothing else changes), an effect runs at save only, and a press staging nothing sends nothing", async () => {
     clearEditEffects();
     const { world, spec, requests } = editWorld();
     await R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, spec, world);
@@ -1076,16 +1112,37 @@ describe("R2 generator: composite edit actions (item 156)", () => {
     assert.equal(deletes.length, 1, "the reset part's declared effect ran once, at its save");
     assert.equal(deletes[0]!.method, "POST");
     assert.deepEqual(deletes[0]!.body, { key: "user:a", reset: true });
+    const toggles = requests.filter((r) => r.route === "/api/r2/toggle");
+    assert.equal(toggles.length, 1, "the remove variant's declared effect ran once, at its save");
+    assert.equal(toggles[0]!.method, "POST");
+    assert.deepEqual(toggles[0]!.body, { key: "toggle", remove: true });
     assert.deepEqual(await world.readOwner(EDIT_COMP.id as SettingOnlyId), {
       rows: [{ id: "new", name: "New profile" }, { id: "new", name: "New profile" }],
-      library: { x: { id: "x" }, new: { id: "new" } },
+      library: { new: { id: "new" } },
     });
+    // Item 160: every declared variant needs its own binding and is checked against its own declaration.
+    clearEditEffects();
+    const omitted = editWorld({ omitVariant: "toggle#remove" });
+    await assert.rejects(
+      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, omitted.spec, omitted.world),
+      /organizations\.r2-edit#toggle#remove: the world's editParts has no binding for the declared edit part variant/,
+    );
+    clearEditEffects();
+    const badVariant = editWorld({ stage: { "toggle#remove": (doc) => ({ ...doc, rows: [...doc.rows, { id: "z", name: "Z" }] }) } });
+    await assert.rejects(
+      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, badVariant.spec, badVariant.world),
+      /organizations\.r2-edit#toggle#remove: its press changed "rows", which its declaration doesn't declare \(stages: library\)/,
+    );
+    clearEditEffects();
     // The check is red when a part stages a key its declaration doesn't name (all other parts unchanged).
     const undeclared = editWorld({ stage: { add: (doc) => ({ ...stageOf.add(doc), library: { ...doc.library, extra: { id: "extra" } } }) } });
     await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, undeclared.spec, undeclared.world), /#add: its press changed "library", which its declaration doesn't declare \(stages: rows\)/);
     // Red when the save doesn't send the declared effect, and when a press sends a request before Save.
     const silent = editWorld({ sendEffects: false });
-    await assert.rejects(R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, silent.spec, silent.world), /#reset: its declared effect POST \/api\/r2\/delete was sent 0 times at save \(expected once\)/);
+    await assert.rejects(
+      R2_CHECKS.find((c) => c.key === "edits")!.run(EDIT_COMP, silent.spec, silent.world),
+      /#toggle#remove: its declared effect POST \/api\/r2\/toggle was sent 0 times at save \(expected once\)/,
+    );
     clearEditEffects();
     const pressSends = editWorld();
     const origMake = pressSends.world.makeForm;

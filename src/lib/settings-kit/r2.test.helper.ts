@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { check } from "../../../shared/form-rules";
-import { conditionValue, isFact, oldKeyPath, variantOf, type Screen, type Setting } from "../../../shared/settings/declare";
+import { conditionValue, isFact, oldKeyPath, variantOf, type ActionPartSpec, type Screen, type Setting } from "../../../shared/settings/declare";
 import { declOf, isSetting, screenOf, settingsList, STORES } from "../../../shared/settings/index";
 import type { EditPartBinding, FieldBinding, FormBinding, FormSpec, Page, PageItem, PartBinding, PartSpec, SaveOutcome, SettingOnlyId, Transport } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages/index";
@@ -1236,10 +1236,20 @@ export const R2_CHECKS: readonly R2Check[] = [
   },
   {
     key: "edits",
-    title: (id) => `${id}: each declared edit part stages only its declared change, and a declared effect runs at save`,
+    title: (id) => `${id}: each declared edit part and each of its declared variants stages only its declared change, and a declared effect runs at save`,
     applies: (decl) => (decl.parts ?? []).some((p) => p.edit !== undefined),
     async run(decl, spec, world) {
       const parts = (decl.parts ?? []).filter((p) => p.edit !== undefined);
+      type Change = { mark: string; partMark: string; variant?: string; edit: NonNullable<ActionPartSpec["edit"]> };
+      const changes: Change[] = [];
+      for (const p of parts) {
+        const partMark = `${decl.id}#${p.key}`;
+        if (p.editVariants?.length) {
+          for (const v of p.editVariants) changes.push({ mark: `${partMark}#${v.id}`, partMark, variant: v.id, edit: v.edit });
+        } else {
+          changes.push({ mark: partMark, partMark, edit: p.edit! });
+        }
+      }
       assert.ok(world.editParts, `${decl.id}: its declared edit parts need the world's editParts bindings (createEditPart over the form's fields)`);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
@@ -1249,10 +1259,9 @@ export const R2_CHECKS: readonly R2Check[] = [
         const f = declOfForm(decl, form, rowKey);
         const bindings = world.editParts!(decl, form);
         const ids = spec.settings as readonly SettingOnlyId[];
-        for (const p of parts) {
-          const mark = `${decl.id}#${p.key}`;
-          const binding = bindings.find((b) => b.decl.id === mark);
-          assert.ok(binding, `${mark}: the world's editParts has no binding for the declared edit part`);
+        for (const { mark, partMark, variant, edit } of changes) {
+          const binding = bindings.find((b) => b.decl.id === partMark && (variant === undefined ? b.decl.variant === undefined : b.decl.variant === variant));
+          assert.ok(binding, variant === undefined ? `${mark}: the world's editParts has no binding for the declared edit part` : `${mark}: the world's editParts has no binding for the declared edit part variant`);
           const before = f.value();
           const othersBefore = Object.fromEntries(ids.filter((sid) => sid !== decl.id).map((sid) => [sid, form.field(sid).value()]));
           const n0 = world.requests?.length ?? 0;
@@ -1266,11 +1275,11 @@ export const R2_CHECKS: readonly R2Check[] = [
           const changed = changedKeys(before, after);
           if (changed.length === 0) continue;
           for (const k of changed) {
-            assert.ok(p.edit!.stages.includes(k) || p.edit!.stages.includes("*"), `${mark}: its press changed "${k}", which its declaration doesn't declare (stages: ${p.edit!.stages.join(", ")})`);
+            assert.ok(edit.stages.includes(k) || edit.stages.includes("*"), `${mark}: its press changed "${k}", which its declaration doesn't declare (stages: ${edit.stages.join(", ")})`);
           }
           const out = await sendForm(form);
           assert.equal(out.status, "saved", `${mark}: saving its staged change answered ${shown(out)}`);
-          const effect = p.edit!.effect;
+          const effect = edit.effect;
           if (!effect) continue;
           assert.ok(world.requests, `${mark}: its declared effect needs the world's request log (requests)`);
           const method = effect.method ?? "POST";

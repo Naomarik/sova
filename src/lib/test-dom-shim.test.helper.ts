@@ -11,7 +11,9 @@
  * - The focus order is only what the test fires: `mouseClick` fires the real order — `pointerdown`, then `focus()`
  *   (which bubbles `focusout` on the old node with relatedTarget new, sets `activeElement`, then bubbles `focusin` on
  *   the new node with relatedTarget old), then pointerup and `click` — and respects a cancelled `pointerdown` (no
- *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. It does NOT dispatch
+ *   focus move). A programmatic `node.focus()` fires the same focusout/focusin pair. `tabTo` models the browser's Tab
+ *   order: the Tab keydown (through the test's press callback), then a microtask checkpoint, then the focus move
+ *   (unless the keydown was cancelled). It does NOT dispatch
  *   `mousedown`/`mouseup`/`focus`/`blur` events (only pointerdown/pointerup/click and focusout/focusin), clicks a
  *   disabled node if `click` is called on it (a browser would not), and focuses any element that is not `disabled` —
  *   it does not enforce native focusability or tab order (the screen's own checks are what tests pin). No capture
@@ -210,6 +212,8 @@ export interface TestEvent {
   code?: string;
   defaultPrevented?: boolean;
   stopPropagation?(): void;
+  stopImmediatePropagation?(): void;
+  immediateStopped?: boolean;
   preventDefault?(): void;
   [k: string]: unknown;
 }
@@ -249,6 +253,37 @@ export function mouseClick(doc: TestDom, node: DomNode): void {
   if (root && !contains(root, node)) return; // removed by the focus change: a real browser never clicks it
   fireBubble(node, handlerNames("onPointerUp"), { type: "pointerup", pointerId: 1, button: 0 });
   fireBubble(node, handlerNames("onClick"), { type: "click", button: 0 });
+}
+
+/**
+ * The browser's Tab order: fires its Tab keydown through `press` (so a test can deliver the event to window
+ * listeners), waits a microtask checkpoint (Chrome runs microtasks queued by the keydown handler before the default
+ * Tab focus move), then moves focus to `target` unless the keydown was cancelled. Answers whether focus moved.
+ */
+export async function tabTo(doc: TestDom, target: DomNode, press?: (ev: TestEvent) => void): Promise<boolean> {
+  let prevented = false;
+  const ev: TestEvent = {
+    type: "keydown",
+    key: "Tab",
+    code: "Tab",
+    target: doc.activeElement,
+    relatedTarget: null,
+    defaultPrevented: false,
+    immediateStopped: false,
+    preventDefault() {
+      prevented = true;
+      ev.defaultPrevented = true;
+    },
+    stopPropagation() {},
+    stopImmediatePropagation() {
+      ev.immediateStopped = true;
+    },
+  };
+  press?.(ev);
+  await new Promise<void>((r) => queueMicrotask(r));
+  if (prevented) return false;
+  target.focus?.();
+  return doc.activeElement === target;
 }
 
 /** Fires a click without pointer/focus events (programmatic activation: Enter on a focused button). */
@@ -311,9 +346,16 @@ export function createUniversalCompiler(rootDir: string): { out: string; shimUrl
   const stub = join(OUT, "empty.mjs");
   writeFileSync(stub, "export default {};\n");
   const stubUrl = pathToFileURL(stub).href;
-  const universalUrl = import.meta.resolve("solid-js/universal");
-  const webUrl = import.meta.resolve("solid-js/web");
-  const solidUrl = import.meta.resolve("solid-js");
+  // Under Node/Bun's "node" condition these resolve to the server builds; the universal renderer needs the
+  // client builds for effects and signals to react.
+  const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+  const webUrl = new URL("./web.js", import.meta.resolve("solid-js/web")).href;
+  const universalSrc = readFileSync(new URL("./universal.js", import.meta.resolve("solid-js/universal")), "utf8").replace(
+    /from ['"]solid-js['"]/g,
+    `from ${JSON.stringify(solidUrl)}`,
+  );
+  const universalUrl = pathToFileURL(join(OUT, "universal-client.mjs")).href;
+  writeFileSync(join(OUT, "universal-client.mjs"), universalSrc);
   const shim = join(OUT, "universal-shim.mjs");
   writeFileSync(
     shim,
@@ -443,6 +485,8 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
     const locate = (spec: string, from: string): string => {
       if (spec.endsWith(".css")) return stubUrl;
       if (spec === "solid-js/web") return shimUrl;
+      if (spec === "solid-js") return solidUrl;
+      if (spec === "solid-js/store") return new URL("./store.js", import.meta.resolve("solid-js/store")).href;
       if (!spec.startsWith(".")) return import.meta.resolve(spec);
       const base = join(dirname(from), spec);
       const found = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());

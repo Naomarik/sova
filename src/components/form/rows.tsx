@@ -36,7 +36,7 @@ import type {
   UncheckedCopy,
 } from "../../../shared/settings-kit";
 import type { ConfirmGate } from "../../../shared/settings/declare";
-import { actionLook, fillConfirmName } from "../../lib/settings-kit/action-state";
+import { actionLook, fillConfirmName, sentence } from "../../lib/settings-kit/action-state";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 import { Banner, Icon } from "../ui";
@@ -46,7 +46,7 @@ import type { IconName } from "../../lib/icon-names";
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
 /** The copy of a page's row, loosely, for the shared parts (hint, hints by state and notes, the row's title). */
-export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; byState?: { readonly [K in string]?: string } };
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; hideLabel?: true; byState?: { readonly [K in string]?: string } };
 
 /**
  * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
@@ -227,8 +227,6 @@ export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; 
   );
 }
 
-/** A reason as one sentence. */
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 /**
  * An immediate field's own save (`FieldBinding.atOnce`), drawn only on an immediate form's row: why its change didn't
@@ -433,6 +431,8 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     label,
     labelExtra,
     hint,
+    // Item 75: a text box whose label is read aloud only (the section heading or editor row already says it).
+    hideLabel: copy?.hideLabel,
     // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
     // placeholder; else the page's placeholder. A secret's is always the page's.
     get placeholder() {

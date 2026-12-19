@@ -108,6 +108,11 @@ export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: 
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+// Item 75 (change 57): a text box whose label is read aloud, not drawn (RowCopy.hideLabel, plain data, only true).
+export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read before every decision." };
+// @ts-expect-error hideLabel is only true
+const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
+void TEXT_HIDE_LABEL_FALSE;
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are

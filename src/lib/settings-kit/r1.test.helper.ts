@@ -27,7 +27,7 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, FactBinding, FactDrawer, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, ButtonItemDrawer, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
@@ -141,6 +141,8 @@ export interface R1Bindings {
   views?: Record<string, (ctx?: unknown) => unknown>;
   /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
   probe?: (id: string) => unknown;
+  /** Folds this state draws open (item 68): a folded section's id, or `<section id>/<index>` for a folded group. */
+  folds?: readonly string[];
 }
 
 /**
@@ -189,7 +191,8 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer };
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+    openFolds?: readonly string[];
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
     actions?: Record<string, PageAction>;
@@ -208,7 +211,7 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -490,7 +493,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.fact), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, fact })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, fact, fold, reset, group, button })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
@@ -760,6 +763,7 @@ export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unkn
           actions: { ...actions, ...b.actions },
           ...(offer ? { offer } : {}),
           ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+          ...(b.folds ? { openFolds: b.folds } : {}),
         }),
       );
     draw();
@@ -1250,6 +1254,7 @@ export async function drawNamedStates(
         actions: all,
         ...(offer ? { offer } : {}),
         ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+        ...(b.folds ? { openFolds: b.folds } : {}),
       }),
     );
     // The buttons this state has running: the only things it may draw busy.
@@ -1789,6 +1794,31 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
     const name = rowNameOf(r.el, out);
     return name === r.t.binding.decl.label ? [] : [`${r.t.mark} is named "${name}", not "${r.t.binding.decl.label}"`];
   });
+}
+
+/**
+ * Item 75: a text row whose copy says `hideLabel` draws its label for screen readers only (visually hidden), never a
+ * visible `.field-label`; its accessible name stays the declaration's label (rowNameProblems checks that). A text row
+ * without `hideLabel` draws its label visibly, never hidden. Each problem is one line.
+ */
+export function hideLabelProblems(out: string, page: Page<Screen>): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const d = declOf(it.row as string);
+    if (!d || !isSetting(d) || d.kind !== "text") continue;
+    const hide = (it as { copy?: { hideLabel?: unknown } }).copy?.hideLabel === true;
+    for (const el of elementsOf(out, it.row as string)) {
+      const labels = [...el.matchAll(/<label\b[^>]*>/g)].map((m) => m[0]);
+      const visuallyHidden = labels.some((l) => /\bvisually-hidden\b/.test(l));
+      const visible = labels.some((l) => !/\bvisually-hidden\b/.test(l));
+      if (hide) {
+        if (visible) problems.push(`${it.row}: a hideLabel text row draws a visible label`);
+        if (!visuallyHidden) problems.push(`${it.row}: a hideLabel text row keeps no visually-hidden label for its name`);
+      } else if (visuallyHidden) problems.push(`${it.row}: a text row without hideLabel draws its label visually hidden`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -2449,6 +2479,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
     fail(misnamed, `${screen}: rows whose name isn't their label`);
+    // Item 75: a hideLabel text row draws its label visually hidden and keeps its name; a visible label is red.
+    fail(
+      [...hideLabelProblems(ready, page as Page<Screen>), ...named.flatMap((n) => hideLabelProblems(n.out, page as Page<Screen>).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: text rows whose label is shown or hidden wrongly`,
+    );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.
     fail(

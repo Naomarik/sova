@@ -4,7 +4,9 @@
 import type { FormBinding, FormRead, FormSpec, FormStatus, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "./form";
 
+import { TEST_BUTTON_DRAWER } from "./r1-kit-drawers.test.helper";
 export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
+export const OPTION_ROW_DRAWERS = { button: TEST_BUTTON_DRAWER };
 
 /** A screen saying every banner sentence its own way (page.tsx FormWords), for R1's banner check. */
 export const OWN_WORDS = {

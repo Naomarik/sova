@@ -18,6 +18,7 @@
  */
 import type { Rule } from "../form-rules";
 import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -719,6 +720,13 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
+   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
+   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
+   * but a text row (rule test).
+   */
+  hideLabel?: true;
+  /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
    * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
@@ -868,6 +876,86 @@ export interface FactRowProps {
  * (Themes, Organizations, Summaries, Overseer); PageView throws `PageView needs rowDrawers.fact for <id>` without it.
  */
 export type FactDrawer = (props: FactRowProps) => unknown;
+
+/**
+ * What PageView hands a screen's fold drawer (item 68): the folded section or group, the page as drawn (its forms,
+ * views, openFolds) and a callback that renders the folded items. The screen's own module supplies FOLD_DRAWER
+ * (src/components/form/fold.tsx) as PageView's `rowDrawers.fold`; PageView throws `PageView needs rowDrawers.fold for
+ * <id>` (the section id, or `<section id>/<index>` for a folded group) when a page folds without it.
+ */
+export interface FoldView {
+  page: { screen: Screen };
+  forms: readonly FormBinding<any>[];
+  views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>;
+  openFolds?: readonly string[];
+}
+export interface FoldDrawerProps {
+  /** The page as drawn. */
+  view: FoldView;
+  /** The fold's key: the section id for a folded section, `<section id>/<index>` for a folded group. */
+  id: string;
+  /** The section the fold sits in (same as id for a folded section): a section ask or find pick opens it. */
+  sectionId: string;
+  kind: "section" | "group";
+  fold: FoldSpec<any>;
+  /** A folded section's declaration (title, suffix view, hint, items). */
+  section?: Section<any>;
+  /** A folded group's legend words, hint and items. */
+  group?: { legend: string; hint?: string; items: readonly unknown[] };
+  /** The section's or group's derived where words. */
+  where?: string;
+  /** The first section's reading line node (PageView's ReadLine). */
+  head?: () => unknown;
+  /** Renders the folded items (nested groups included) under the path prefix. */
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+  prefix: string;
+}
+/** A component drawing a folded section or group (item 68): FOLD_DRAWER from src/components/form/fold.tsx. */
+export type FoldDrawer = (props: FoldDrawerProps) => unknown;
+
+/** What PageView hands a screen's button-item drawer (item 147 trim, item 151's pattern): a page `button` item. The
+ * screen's own module supplies BUTTON_ITEM_DRAWER (src/components/form/button-item.tsx) as PageView's
+ * `rowDrawers.button`; PageView throws `PageView needs rowDrawers.button for <id>` without it. */
+export interface ButtonItemDrawerProps {
+  action: ButtonBinding;
+  hint?: string;
+}
+export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,
+ * optional fold and items) and the page as drawn. The screen's own module supplies GROUP_DRAWER
+ * (src/components/form/group.tsx) as PageView's `rowDrawers.group`; PageView throws `PageView needs
+ * rowDrawers.group for <path>` without it.
+ */
+export interface GroupDrawerProps {
+  view: FoldView;
+  /** The group's legend words, or the switch whose own row heads it. */
+  group: string | { switch: string };
+  copy?: RowCopy<any>;
+  hint?: string;
+  fold?: FoldSpec<any>;
+  items?: readonly unknown[];
+  sectionId: string;
+  /** The group's path key (item 68: its fold id prefix). */
+  path: string;
+  where?: string;
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+}
+export type GroupDrawer = (props: GroupDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's reset-item drawer (item 68 trim, item 151's pattern): a page `reset` item's staged
+ * defaults button. The screen's own module supplies RESET_ITEM_DRAWER (src/components/form/reset-button.tsx) as
+ * PageView's `rowDrawers.reset`; PageView throws `PageView needs rowDrawers.reset for <item>` without it.
+ */
+export interface ResetDrawerProps {
+  screen: Screen;
+  label: string;
+  part?: string;
+  fields: readonly FieldBinding<unknown>[];
+}
+export type ResetDrawer = (props: ResetDrawerProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;

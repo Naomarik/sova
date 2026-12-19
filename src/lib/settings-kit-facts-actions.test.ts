@@ -14,8 +14,8 @@ import { createFact } from "./settings-kit/facts";
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
-const { PageView, endVisit, FACT_ROW_DRAWER } = await importSsr(new URL("./settings-kit/page-rows.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-const FACT_DRAWER = { fact: FACT_ROW_DRAWER };
+const { PageView, endVisit, FACT_ROW_DRAWER, BUTTON_ITEM_DRAWER } = await importSsr(new URL("./settings-kit/page-rows.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const FACT_DRAWER = { fact: FACT_ROW_DRAWER, button: BUTTON_ITEM_DRAWER };
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -444,7 +444,7 @@ test("item 11: a fact's or button's visibleWhen is transitive: it is hidden whil
   const bound = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const probePage: Page<"general"> = { screen: "general", sections: [{ id: "probe", items: [{ button: "general.probe-transitive" as never }] }] };
   const draw = (f: typeof form) =>
-    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never }));
+    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never, rowDrawers: FACT_DRAWER }));
   assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
   form.field("experimental.team-briefing").pick(true);
   assert.match(draw(form), /data-item="general\.probe-transitive"/);
@@ -494,7 +494,7 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   assert.ok(screen.actions?.["general.check-now"], "the actions export isn't loaded");
   await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
-  const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
+  const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions, rowDrawers: FACT_DRAWER }));
   assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/);
 });
 

@@ -17,10 +17,11 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).
-const { PageView, tryAgain, words, views } = await loadR1Screen("alignment", {
+const { PageView, tryAgain, words, views, rowDrawers } = await loadR1Screen("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
   words: "ALIGNMENT_WORDS",
   views: "ALIGNMENT_VIEWS",
+  rowDrawers: "ALIGNMENT_ROW_DRAWERS",
 });
 
 type AlignFile = AlignSettingsInfo["settings"];
@@ -100,7 +101,7 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it (its own words and views), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views }));
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views, rowDrawers }));
 
 test("the sections are the brief's, in order, and every hint is today's, timing sentences included", async () => {
   const { form } = await loaded();

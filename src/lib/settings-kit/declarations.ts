@@ -10,7 +10,13 @@ const known = new Map<string, Decl>();
 
 /** Hand the kit a screen's declarations (its shared/settings/<screen>.ts export). Once per module, at load. */
 export function knowDeclarations(decls: Readonly<Record<string, Decl>>): void {
-  for (const [id, d] of Object.entries(decls)) known.set(id, d);
+  for (const [id, d] of Object.entries(decls)) {
+    const had = known.get(id);
+    // The same declaration again (a test helper and a forms file both handing it over) is fine; another one under
+    // the same id would silently change what every form of that setting draws and checks.
+    if (had && had !== d) throw new Error(`settings kit: ${id} was handed over already as another declaration (${had.kind} "${had.label}", now ${d.kind} "${d.label}")`);
+    known.set(id, d);
+  }
 }
 
 /** A declaration the kit has been handed, or undefined. */

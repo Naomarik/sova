@@ -11,6 +11,8 @@ import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOu
 import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
+// The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
+import "./settings-kit/all-declarations.test.helper";
 
 const followers = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
 

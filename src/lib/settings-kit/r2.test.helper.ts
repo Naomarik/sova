@@ -29,7 +29,6 @@ import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
 import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
-import "./all-declarations.test.helper";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
 export interface R2Edge {

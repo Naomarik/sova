@@ -73,3 +73,13 @@ test("a hand-off's names are files, and its builder is an exported function", as
 test("the hand-off kinds are the five separate processes, in order", () => {
   assert.deepEqual([...HANDOFF_KINDS], ["chat", "worker", "team-member", "claude-code", "overseer"]);
 });
+
+test("the declarations registry takes a declaration again, and refuses another one under the same id", async () => {
+  const { knowDeclarations, knownDeclaration } = await import("./settings-kit/declarations");
+  const style = SETTINGS["alignment.style"];
+  knowDeclarations({ "alignment.style": style });
+  assert.equal(knownDeclaration("alignment.style"), style, "the same declaration again is fine");
+  const imposter = { ...style, kind: "switch" } as never;
+  assert.throws(() => knowDeclarations({ "alignment.style": imposter }), /alignment\.style was handed over already as another declaration/);
+  assert.equal(knownDeclaration("alignment.style"), style, "the first stays");
+});

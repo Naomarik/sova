@@ -8,22 +8,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Page, PageItem } from "../../shared/settings-kit";
 import { SCREENS, type Screen } from "../../shared/settings/declare";
-import { FORMS, FORM_TO_COME } from "./settings-forms/index";
-import { PAGES } from "./settings-pages/index";
-
-/** Whether a page draws at least one item: a FORM_TO_COME editor doesn't count until its form comes. */
-export function pageDrawsItem(page: Page<Screen>): boolean {
-  const walk = (items: readonly PageItem<Screen>[]): boolean =>
-    items.some((i) => {
-      if ("group" in i) return i.items.length === 0 || walk(i.items);
-      if ("editor" in i) return !i.settings.every((id) => Object.hasOwn(FORM_TO_COME, id));
-      return true;
-    });
-  return page.sections.some((s) => walk(s.items));
-}
-
-/** The screens rebuilt: those whose page draws an item. */
-const rebuiltScreens = (): Screen[] => SCREENS.filter((s) => pageDrawsItem(PAGES[s] as unknown as Page<Screen>));
+import { FORMS } from "./settings-forms/index";
+import { rebuiltScreens } from "./settings-kit/rebuilt.test.helper";
 
 /** Screens with an R1 render test, by the file that calls r1Render. */
 function renderedScreens(): Map<string, string> {

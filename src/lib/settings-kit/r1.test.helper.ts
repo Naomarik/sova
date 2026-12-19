@@ -1422,11 +1422,11 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
 }
 
 /**
- * Item 120: a part-pick button — a `<button>` marked `<setting id>#<part>` inside an editor's drawn region for a
- * setting the editor item declares — is named by the plain-data words the page gives for that part: the editor
- * item's `copy[part]` (a string). Checked in every render state (the read state and the named states), so a button a
- * state draws only is checked there; its accessible name must equal those words, never a screen literal. Each
- * problem is one line.
+ * Item 120: a part-pick button (`data-part-pick`, PartPickButton) — a `<button>` carrying data-part-pick and marked
+ * `<setting id>#<part>` inside an editor's drawn region for a setting the editor item declares — is named by the
+ * plain-data words the page gives for that part: the editor item's `copy[part]` (a string). Checked in every render
+ * state (the read state and the named states), so a button a state draws only is checked there; its accessible name
+ * must equal those words, never a screen literal. Each problem is one line.
  */
 export function partPickProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
   const problems = new Set<string>();
@@ -1438,6 +1438,7 @@ export function partPickProblems(screen: Screen, page: Page<Screen>, states: rea
       for (const region of elementsByAttribute(out, "data-editor", it.editor)) {
         for (const m of region.matchAll(/<button\b[^>]*>/g)) {
           const tag = m[0];
+          if (!/\sdata-part-pick=/.test(tag)) continue;
           const mark = /\sdata-item="([^"]*)"/.exec(tag)?.[1];
           if (!mark || !mark.includes("#") || !mark.startsWith(`${screen}.`)) continue;
           const hash = mark.indexOf("#");

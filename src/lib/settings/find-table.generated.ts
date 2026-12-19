@@ -277,5 +277,5 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "public-links": [],
   "outreach": [],
   "voice": [],
-  "experimental": [],
+  "experimental": [["features","Features",1,["experimental.antigravity","experimental.team-briefing","experimental.briefing-mode","experimental.plan-to-workers"]]],
 };

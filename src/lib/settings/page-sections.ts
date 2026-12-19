@@ -9,7 +9,7 @@ import type { Page, PageItem, Pages } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { sectionIds, sectionState, type SectionState, type SectionWorld } from "../settings-kit/section";
 import type { SectionEntry, SectionsOf } from "./address";
-import type { SearchSection, SectionsOf as SearchSectionsOf } from "./search";
+import { searchSectionOf, type FindSectionRow, type SectionsOf as SearchSectionsOf } from "./find-core";
 import { FORM_TO_COME } from "./form-to-come";
 import { kitDraws } from "./kit-drawn";
 import { settingsWorld, type SettingsFacts } from "./find-world";
@@ -52,20 +52,18 @@ export function pageSections<S extends Screen>(page: Page<S>, world: SectionWorl
   ]);
 }
 
+/** A page's sections as search reads them (find-core's FindSectionRow): on a screen the kit doesn't draw yet, only its
+    placeholders, which place no setting. The generated find table holds exactly these rows. */
+export function findSectionRows<S extends Screen>(page: Page<S>, drawn: (screen: Screen) => boolean = kitDraws): FindSectionRow[] {
+  const kit = drawn(page.screen);
+  return page.sections.filter((section) => kit || drawsNothing(section.items)).map((section): FindSectionRow => [section.id, section.title ?? "", kit ? 1 : 0, sectionIds(section.items)]);
+}
+
 /** The find box's sections over every page: each section's heading, the declarations it shows, and its state now. */
 export const searchSectionsOfPages =
   (pages: Pages, world: SectionWorld = EVERY_ITEM_SHOWN, drawn: (screen: Screen) => boolean = kitDraws): SearchSectionsOf =>
-  (screen) => {
-    const kit = drawn(screen);
-    return (pages[screen] as Page<Screen>).sections
-      .filter((section) => kit || drawsNothing(section.items))
-      .map((section): SearchSection => {
-        const state = sectionState(section, world);
-        // A hand-drawn screen's placeholder places no setting: where a setting sits there is its panel's own business.
-        const items = kit ? sectionIds(section.items) : [];
-        return { id: section.id, ...(section.title ? { title: section.title } : {}), items, ...(state.hidden ? { hidden: true } : {}), ...(state.unavailable ? { unavailable: true } : {}) };
-      });
-  };
+  (screen) =>
+    findSectionRows(pages[screen] as Page<Screen>, drawn).map((row) => searchSectionOf(row, world));
 
 /** The sections lookup the address resolver takes, over every page. */
 export const sectionsOfPages =

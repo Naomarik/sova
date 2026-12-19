@@ -8,7 +8,9 @@
 // cached anywhere on those paths fails at the second save or the hand edit. Then what is stored and why (the old key,
 // another version, no JSON), and a scan over every form of import: only the owner opens the file (each other module
 // that names it, with why), only the row's GET calls the whole store's read, and every caller of the read point, or of
-// the chat homes place that hands the switch on, is a place a declaration names or show-only. This replaces the
+// the chat homes place that hands the switch on, is a place a declaration names or show-only, and each setting a
+// caller reads through the read point (each reader it calls, by the setting that reader answers;
+// read-point-picks.test.helper.ts) is one it is a place of, or one it only shows. This replaces the
 // store's rows in server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
@@ -21,6 +23,7 @@ import { antigravityOn, chatHomesOn, readWebSettings, reviewInForce, webInForce,
 import { newChatPlacer } from "../chat-homes/place";
 import { importsOf } from "./imports.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond, setAt, still } from "./read-point.test.helper";
+import { readsThrough, usesOf, type Use } from "./read-point-picks.test.helper";
 
 type Id = keyof WebInForce;
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "web");
@@ -109,9 +112,22 @@ const OPENS_FILE: Record<string, string> = {
   "server/sova-settings.ts": "the Create chat card's Worker priority reads and merges workerNice, an undeclared key of this file (reported)",
   "server/voice/install.ts": "names <state root>/voice/settings.json, the voice store's own file, not this one",
 };
-/** Callers that only show or save the settings, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the switch as the screen does",
+/** Callers that only show or save the settings, the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: Id[]; why: string }> = {
+  "server/sova-settings.ts": { shows: ["alignment.review"], why: "a Create chat's settings card reads and writes the switch as the screen does" },
+};
+/**
+ * Each function of the read point and the settings one use of its answer reads (read-point-picks.test.helper.ts
+ * usesOf): webInForce by id (whole, every setting); each setting's own reader its setting, whatever it takes off the
+ * answer. readWebSettings is the row's GET, held to its one call there by its own test below.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  webInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  readWebSettings: () => [],
+  reviewInForce: () => ["alignment.review"],
+  antigravityOn: () => ["experimental.antigravity"],
+  chatHomesOn: () => ["general.chat-homes"],
 };
 /** A module that hands one switch on through readers of its own, the setting, and the readers. */
 const RELAYS = [{ module: "server/chat-homes/place", setting: "general.chat-homes", names: ["newChatPlace", "createNewChatFile", "newChatPlacer"] }] as const;
@@ -154,6 +170,30 @@ describe("the web store has one read point", () => {
       assert.deepEqual(relayed.filter((m) => !places.has(m)), [], `a module that makes a chat through ${r.module} follows ${r.setting}: add it to its places`);
       assert.ok(relayed.length >= 3, `the scan finds the relay's callers: ${relayed.join(", ")}`);
     }
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const callers = importersOf(sources, "server/web-settings", READ_POINT).filter((m) => m !== OWNER);
+    const stray = callers.flatMap((m) => {
+      const src = sources.find((f) => f.path === m)!;
+      return readsThrough(src.text, READERS, src.found.filter((i) => i.from === "server/web-settings").flatMap((i) => i.names))
+        .filter((id) => !SHOW_ONLY[m]?.shows.includes(id) && !placesOfId(id).has(m))
+        .map((id) => `${m}: ${id}`);
+    });
+    assert.deepEqual(stray, [], "a module that reads a setting of this file is one of that setting's places (or shows it, SHOW_ONLY)");
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => text.includes(n)));
+    assert.deepEqual(r("if (antigravityOn()) x();"), ["experimental.antigravity"]);
+    assert.deepEqual(r("const on = chatHomesOn() && antigravityOn();"), ["experimental.antigravity", "general.chat-homes"]);
+    assert.deepEqual(r('const v = webInForce()["general.chat-homes"].value;'), ["general.chat-homes"]);
+    assert.deepEqual(r("const all = webInForce();"), ALL().sort());
+    assert.deepEqual(r("const r = reviewInForce().value;"), ["alignment.review"]);
+    assert.deepEqual(readsThrough("if (homes()) x();", READERS, ["chatHomesOn"]), ["general.chat-homes"], "renamed on import (homes): its setting");
+    assert.deepEqual(usesOf("x.chatHomesOn()", "chatHomesOn"), [], "another object's method is not the owner's");
   });
 
   test("the scan reads a destructured dynamic import as taking the whole module", () => {

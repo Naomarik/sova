@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FormBinding, FormRead, FormSpec, Page, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
+import type { View } from "../components/form/page";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { readRoute, route } from "./settings-kit/http";
@@ -63,6 +64,20 @@ async function staged() {
   await form.load();
   return { s, form };
 }
+
+test("a view gets the page's context: its forms, and whether it is reading them now (item 22)", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "own", title: "Own", items: [{ view: "probe", parts: ["frame:alignment#probe"] }] }] };
+  const probe: View = (ctx) => `${ctx.forms.length} ${ctx.reading() ? "reading" : "read"} ${ctx.forms[0]!.screen}`;
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." }, views: { probe } }));
+  assert.equal(draw().includes("1 reading alignment"), true, `a view sees the forms and that they are reading now: ${draw()}`);
+  await form.load();
+  assert.equal(draw().includes("1 read alignment"), true, `once read, its context says so: ${draw()}`);
+  // A view written with no parameters still fits (fewer parameters are assignable).
+  const plain: View = () => "own line";
+  assert.match(html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." }, views: { probe: plain } })), /own line/);
+});
 
 test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });

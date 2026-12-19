@@ -54,5 +54,6 @@ test('topic-outline extension loads and registers command, shortcut, and events'
 });
 
 await jiti.import(fileURLToPath(new URL('./outline.test.ts', import.meta.url)));
+await jiti.import(fileURLToPath(new URL('./config.test.ts', import.meta.url)));
 await jiti.import(fileURLToPath(new URL('./policy-gate.test.ts', import.meta.url)));
 await jiti.import(fileURLToPath(new URL('./claude-cli.test.ts', import.meta.url)));

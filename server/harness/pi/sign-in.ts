@@ -176,10 +176,10 @@ export const piAuthPath = (agentDir: string = agentRoot()): string => join(agent
 
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The settings file read afresh: parsed JSON, or undefined when it is missing or not JSON. */
+/** The settings file read afresh: parsed JSON, or undefined when it is missing or not JSON. A leading byte-order mark is stripped before parsing, as pi does. */
 function authDocument(file: string): unknown {
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    return JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch {
     return undefined;
   }
@@ -224,22 +224,25 @@ export function authInForce(file: string = piAuthPath()): ApiKeysInForce {
   };
 }
 
-export interface ApiKeyOptions {
-  file?: string;
-  env?: NodeJS.ProcessEnv;
-  /** The key written in models.json for this provider, as written, when the caller reads it there (a `!command` text is kept as written, never run). */
-  modelsApiKey?: string;
-}
+export type ApiKeyOptions = { file?: string; env?: NodeJS.ProcessEnv } & (
+  | { modelsApiKey?: undefined; modelsFrom?: undefined }
+  | {
+      /** The key the caller read for this provider in its models file, as written (a `!command` text is kept as written, never run). */
+      modelsApiKey: string;
+      /** What the caller calls that models file; it is the answer's `from` when its key serves. */
+      modelsFrom: string;
+    }
+);
 
 /**
  * The same read point narrowed to one provider: its API key in force — the one saved in `auth.json` (why "stored",
  * a `!command` key's text included), else the provider's environment variable (why "inherited", from its name; every
- * provider whose variable that is is in ENV_KEYS), else `modelsApiKey` when the caller read one from models.json (why
- * "inherited", from "models.json"), else the default, {}. Another kind of sign-in kept for the provider (oauth) is no
- * API key and nothing wider serves it. Read afresh at every call.
+ * provider whose variable that is is in ENV_KEYS), else `modelsApiKey` when the caller read one from its models file
+ * (why "inherited", from the caller's `modelsFrom`), else the default, {}. Another kind of sign-in kept for the provider
+ * (oauth) is no API key and nothing wider serves it. Read afresh at every call.
  */
 export function apiKeyInForce(provider: string, opts: ApiKeyOptions = {}): ApiKeysInForce {
-  const { file = piAuthPath(), env = process.env, modelsApiKey } = opts;
+  const { file = piAuthPath(), env = process.env, modelsApiKey, modelsFrom } = opts;
   const map = authInForce(file)["accounts.api-keys"].stored;
   const stored = map === undefined ? undefined : Object.hasOwn(map, provider) ? { [provider]: map[provider]! } : {};
   const answer = (value: Record<string, unknown>, why: "stored" | "inherited" | "default", from?: string): ApiKeysInForce => ({
@@ -250,7 +253,7 @@ export function apiKeyInForce(provider: string, opts: ApiKeyOptions = {}): ApiKe
   const envName = ENV_KEYS[provider];
   const envValue = envName ? env[envName] : undefined;
   if (typeof envValue === "string" && envValue !== "") return answer({ [provider]: envValue }, "inherited", envName);
-  if (typeof modelsApiKey === "string" && modelsApiKey !== "") return answer({ [provider]: modelsApiKey }, "inherited", "models.json");
+  if (typeof modelsApiKey === "string" && modelsApiKey !== "" && typeof modelsFrom === "string" && modelsFrom !== "") return answer({ [provider]: modelsApiKey }, "inherited", modelsFrom);
   return answer({}, "default");
 }
 

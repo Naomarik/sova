@@ -2247,7 +2247,7 @@ describe("pi contract", () => {
     assert.deepEqual(Object.keys(file()).sort(), ["deepseek", "ollama-cloud", "openrouter"], "logout removes only its entry");
   });
 
-  test("P58 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map", async () => {
+  test("P59 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map", async () => {
     const authPath = join(dir, "p58-auth.json");
     const { AuthStorage } = await import(pathToFileURL(join(pi.dir, "dist", "core", "auth-storage.js")).href);
     const storage = AuthStorage.create(authPath);
@@ -2267,6 +2267,12 @@ describe("pi contract", () => {
     assert.equal(facts?.openai?.email, "p58@example.com");
     assert.equal(facts?.openai?.expiresAt, 1_234_567_890);
     assert.deepEqual(facts?.apiKeys, ["deepseek"]);
+    // A leading byte-order mark: pi strips it before parsing, and so does Sova's owner.
+    writeFileSync(authPath, `\uFEFF${readFileSync(authPath, "utf8")}`);
+    assert.deepEqual(pi.agent.readStoredCredential("deepseek", authPath), { type: "api_key", key: "p58-literal-key" }, "pi reads a file that starts with a byte-order mark");
+    assert.deepEqual(authInForce(authPath)["accounts.api-keys"].stored, { deepseek: "p58-literal-key" }, "Sova's owner strips a byte-order mark as pi does");
+    assert.equal(piAuthFacts(authPath)?.openai?.email, "p58@example.com", "the sign-in's facts read the same with a byte-order mark");
+    assert.equal(apiKeyInForce("deepseek", { file: authPath, env: {} })["accounts.api-keys"].why, "stored", "the key map reads the same with a byte-order mark");
   });
 
   test("T1 scripted-model: the members the test double replaces exist, and it runs a turn", async () => {

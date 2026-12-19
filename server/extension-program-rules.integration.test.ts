@@ -106,6 +106,24 @@ for (const driver of DRIVERS) {
     assert.ok(!up(await state(`dropapprove-${driver}`)), "the approve stopped it");
   });
 
+  test(`approving an extension that is off does not start its program, on ${driver}`, { timeout: 60_000, skip: driver === "systemd" && !hasSystemd ? "no systemd user manager" : false }, async () => {
+    use(driver);
+    const id = `offapprove-${driver}`;
+    const d = folder(id, "program");
+    await install(d);
+    await until("started", async () => up(await state(id)));
+    await loader.turnOff(id);
+    await until("turned off", async () => !up(await state(id)));
+    assert.equal(ext.listedExtension(id)?.raw.off, true, "the extension is off");
+    // The folder changes, so it needs approval again; it stays off through the approval.
+    writeFileSync(join(d, "s.mjs"), `${PROGRAM}// changed\n`);
+    const r = await loader.reviewEntry(id);
+    assert.ok(r.ok, JSON.stringify(r));
+    await loader.approveExtension(id, r.review.version);
+    assert.equal(await state(id).then(up), false, "approving an extension that is off did not start its program");
+    assert.equal(ext.listedExtension(id)?.raw.off, true, "it stays off");
+  });
+
   test(`choosing a folder with no program stops the old one, on ${driver}`, { timeout: 60_000, skip: driver === "systemd" && !hasSystemd ? "no systemd user manager" : false }, async () => {
     use(driver);
     const d = folder(`dropchoose-${driver}`, "program");

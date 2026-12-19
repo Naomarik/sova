@@ -517,6 +517,11 @@ export interface ModelWords {
   chooseEffort?: string;
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
+  /**
+   * After a model the global model policy turned off, under `offer: "background"` (" — turned off", item 61): still
+   * choosable. Unlike `offForSubagents` (Delegate's subagent switch), a background job obeys only the global policy.
+   */
+  turnedOff?: string;
   /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
   notVerified?: string;
   /** After a stored model the backend no longer offers (" — not offered"). */
@@ -702,9 +707,23 @@ export type RowCopy<T> = {
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A worker picker without the Effort select (item 61, Summaries' summary line SUM-010): Backend and Model only, its
+   * pick `{ backend, model }` with no effort key, and a backend change picks `{ backend, model: "" }` at once (the
+   * model blanks and Save waits). Left out, Backend, Model and Effort. Plain data; refused on any other row (rule test).
+   */
+  effort?: false;
+  /**
+   * A worker picker's offer mode (item 61): `"delegate"` (left out) keeps Delegate's options and subagent marks as
+   * today; `"background"` lists the models a background job may run on (Antigravity's left out), marked " — turned
+   * off" by the global model policy only, never Delegate's subagent denial (SUM-032), and needs the screen's `words`
+   * (turnedOff, notVerified, notOffered, choose, checking). Plain data; refused on any other row (rule test).
+   */
+  offer?: "delegate" | "background";
+  /**
    * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
    * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
-   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   * (today's Delegate words and the model list's). Required with `offer: "background"` (item 61). Plain data; ignored
+   * on other rows.
    */
   words?: ModelWords;
   /**

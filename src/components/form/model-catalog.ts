@@ -15,7 +15,8 @@ import type { DelegateBackendId, DelegateOptions, ModelInfo } from "../../../sha
 import type { OfferRead } from "../../../shared/settings-kit";
 export type { OfferRead };
 import { getDelegateSettings } from "../../lib/api";
-import { ensureModelPolicy, usableModels } from "../../lib/model-policy";
+import { ensureModelPolicy, modelPolicy, usableModels } from "../../lib/model-policy";
+export { ensureModelPolicy, modelPolicy };
 import { listNames } from "../../lib/model-names";
 import { ensureModels, modelList } from "../../lib/models";
 

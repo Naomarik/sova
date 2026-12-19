@@ -200,6 +200,29 @@ test('item 144: outsideOrder may only be "numeric", and only on a select choice 
   assert.deepEqual(bad, []);
 });
 
+test("item 61: effort: false and offer belong only to a worker model row, and a background offer gives the screen's words", () => {
+  const WORD_KEYS = ["turnedOff", "notVerified", "notOffered", "choose", "checking"] as const;
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as RowCopy<unknown> | undefined;
+      if (!copy) continue;
+      const d = settingOf(i.row);
+      const worker = d.kind === "model" && copy.picker === "worker";
+      if (copy.effort !== undefined && (copy.effort !== false || !worker)) bad.push(`${s}: ${i.row} asks for effort: ${JSON.stringify(copy.effort)} but it is not a worker model row`);
+      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
+      if (copy.offer === "background") {
+        for (const k of WORD_KEYS) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is a background offer with no words.${k}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
   const bad: string[] = [];
   const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>

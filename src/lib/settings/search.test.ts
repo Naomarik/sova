@@ -2,7 +2,7 @@
 // written out as literals here (independent of the module's rule), so a wrong rule cannot pass itself.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SCREENS, isSetting } from "../../../shared/settings/declare";
+import { SCREENS, isSetting, setting } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES } from "./pages";
 import { FIND_LABEL, buildIndex, entryOf, normalizeWords, pageForHit, searchSettings, screenEntry, type SearchSection } from "./search";
@@ -148,6 +148,41 @@ test("a hit names its screen, its section's name and the declaration; sections a
   // Unwired (no sections lookup): declarations carry no section.
   assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.section, undefined);
   assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.sectionTitle, undefined);
+});
+
+test("a declaration with a searchLabel shows it as the hit label, and its plain label is still findable", () => {
+  // A fixture declaration with the optional searchLabel (cast: the field reaches declare.ts after the foundation merge).
+  const fixture = setting<boolean>({
+    id: "decisions.fixture-label",
+    kind: "switch",
+    label: "Plain fixture label",
+    searchLabel: "Fixture search label",
+    words: ["fixture words"],
+    default: false,
+    store: "decisions",
+    key: "x",
+    save: "staged",
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  } as never);
+  const opts = { declarations: [fixture] };
+  const entry = entryOf(fixture.id, opts);
+  assert.ok(entry, "the fixture declaration is listed");
+  assert.equal(entry.label, "Fixture search label", "the hit shows the search label");
+  assert.equal(searchSettings("Fixture search label", opts)[0]?.id, fixture.id, "found by its search label");
+  assert.ok(searchSettings("Plain fixture label", opts).some((h) => h.id === fixture.id), "and by its plain label too");
+  assert.ok(searchSettings("fixture words", opts).some((h) => h.id === fixture.id), "and by its words");
+  // Without a searchLabel the hit shows the plain label.
+  const plain = setting<boolean>({
+    id: "decisions.plain-label",
+    kind: "switch",
+    label: "A plain label",
+    default: false,
+    store: "decisions",
+    key: "y",
+    save: "staged",
+    followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
+  });
+  assert.equal(entryOf(plain.id, { declarations: [plain] })?.label, "A plain label");
 });
 
 test("\"Organizations\" finds the organizations screen, titled Hand-off defaults", () => {

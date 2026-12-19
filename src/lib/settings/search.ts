@@ -1,6 +1,6 @@
 /**
  * "Find a setting": the search index, built only from the page list (screen titles and screen aliases),
- * the declarations' static words (`label`, `words`, `aliases`; settings, buttons and facts) and the
+ * the declarations' static words (`label`, `searchLabel`, `words`, `aliases`; settings, buttons and facts) and the
  * screens' sections (from Kit's screen pages, injected). No runtime value is ever indexed, so no named
  * server, login, model, profile or project can appear in a hit.
  *
@@ -43,6 +43,8 @@ export type VisibilityOf = (id: string) => DeclVisibility;
 export interface SearchOptions {
   readonly sections?: SectionsOf;
   readonly visibility?: VisibilityOf;
+  /** The declarations to index; default `settingsList()`. Only a rule test passes a fixture here. */
+  readonly declarations?: readonly Decl[];
 }
 
 const noSections: SectionsOf = () => [];
@@ -57,15 +59,15 @@ export interface SearchEntry {
   readonly group: PageGroupId;
   /** The declaration's id; absent on a screen or section destination. */
   readonly id?: string;
-  /** What the row reads: the screen's title, the section's title, or the declaration's label. */
+  /** What the row reads: the screen's title, the section's title, or the declaration's search label (`searchLabel`, else its `label`). */
   readonly label: string;
   /** The section's address id, when the hit is a section or a declaration a section places. */
   readonly section?: string;
   /** The section's heading, so a hit can show which part of the screen it opens. */
   readonly sectionTitle?: string;
-  /** Lowercase words, punctuation as spaces: the declaration's label, words and aliases; the screen's title and aliases; the section's title and id. */
+  /** Lowercase words, punctuation as spaces: the declaration's label and searchLabel, words and aliases; the screen's title and aliases; the section's title and id. */
   readonly text: string;
-  /** The entry's own names, normalized: the screen's title and old names, the section's title, or the declaration's label and old names. */
+  /** The entry's own names, normalized: the screen's title and old names, the section's title, or the declaration's label, searchLabel and old names. */
   readonly names: readonly string[];
 }
 
@@ -83,14 +85,24 @@ const tokensOf = (parts: readonly (string | undefined)[]): string => normalizeWo
 const namesOf = (parts: readonly (string | undefined)[]): readonly string[] =>
   parts.filter((p): p is string => !!p && !!normalizeWords(p)).map((p) => normalizeWords(p));
 
+/**
+ * A declaration's search label: `searchLabel` when declared (the words a hit shows and is found by), else
+ * its `label`. The plain `label` stays findable beside it.
+ * TODO: drop the cast once the foundation merge adds `searchLabel` to declare.ts.
+ */
+const searchLabelOf = (d: Decl): string => (d as { searchLabel?: string }).searchLabel ?? d.label;
+
+/** The labels a declaration is found by: its plain label and its search label, once each. */
+const declaredLabelsOf = (d: Decl): readonly string[] => [...new Set([d.label, searchLabelOf(d)])];
+
 /** A declaration's static search words, normalized once (declarations never change). */
 const staticWords = new Map<string, { text: string; names: readonly string[] }>();
 function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
-  let words = staticWords.get(d.id);
-  if (!words) {
-    words = { text: tokensOf([d.label, ...(d.words ?? []), ...(d.aliases ?? [])]), names: namesOf([d.label, ...(d.aliases ?? [])]) };
-    staticWords.set(d.id, words);
-  }
+  const cached = staticWords.get(d.id);
+  if (cached) return cached;
+  const labels = declaredLabelsOf(d);
+  const words = { text: tokensOf([...labels, ...(d.words ?? []), ...(d.aliases ?? [])]), names: namesOf([...labels, ...(d.aliases ?? [])]) };
+  staticWords.set(d.id, words);
   return words;
 }
 
@@ -101,7 +113,7 @@ function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
 export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions = {}): readonly SearchEntry[] {
   const sectionsOf = opts.sections ?? noSections;
   const visibilityOf = opts.visibility ?? allShown;
-  const all = settingsList();
+  const all = opts.declarations ?? settingsList();
   return pages.flatMap((page) => {
     const sections = sectionsOf(page.id);
     const screenEntry: SearchEntry = {
@@ -139,7 +151,7 @@ export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions =
           screenTitle: page.title,
           group: page.group,
           id: d.id,
-          label: d.label,
+          label: searchLabelOf(d),
           ...(section ? { section: section.id, sectionTitle: section.title } : {}),
           text: words.text,
           names: words.names,

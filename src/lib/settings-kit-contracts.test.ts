@@ -3,8 +3,9 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type EditorProps, type FieldBinding, type HandOff, type InForce, type PartOf } from "../../shared/settings-kit";
-import { SETTINGS } from "../../shared/settings/index";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import type { WorkerChoice } from "../../shared/protocol";
+import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
@@ -38,15 +39,38 @@ export const REFUSED: HandOff[] = [
 export const NOT_JSON: HandOff<{ at: Date }> = { ...ok, build: async () => ({ at: new Date() }) };
 
 // @ts-expect-error a field binding is made by a form, never by hand
-export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
+export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
 // A field's read point is its own setting's: a switch's says a boolean.
 export const inForceOfSwitch = (f: FieldBinding<boolean>): InForce<boolean> | undefined => f.inForce();
 // @ts-expect-error and not another type's
 export const inForceWrong = (f: FieldBinding<boolean>): InForce<string> | undefined => f.inForce();
-// A page's parity mark (PartOf, page.ts): a frame part, a part of one of the screen's declarations, or one of the
-// screen's declared actions by its bare id (a page-only button the kit draws, such as Alignment's reset: R1's parity
-// item for it names the declaration's own id). The one contract change since G0 froze (d3af56de5).
-export const PARTS: PartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// An immediate field's own save (AtOnce, field.ts; change 2 since the freeze): saving, saved with the server's notes,
+// or failed with the server's reason; never a failure without its reason, a saved state without its notes.
+export const AT_ONCE: AtOnce[] = [{ state: "saving" }, { state: "saved", notes: [] }, { state: "failed", failure: { message: "Refused.", partial: false } }];
+// @ts-expect-error a failed save carries the server's reason
+export const AT_ONCE_NO_REASON: AtOnce = { state: "failed" };
+// @ts-expect-error a landed save carries its notes (none is [])
+export const AT_ONCE_NO_NOTES: AtOnce = { state: "saved" };
+// @ts-expect-error no other state
+export const AT_ONCE_OTHER: AtOnce = { state: "queued" };
+export const atOnceOf = (f: FieldBinding<boolean>): AtOnce | null => f.atOnce();
+// What a form's last landed save said (FormStatus.said, field.ts; change 3 since the freeze): the server's notes, none
+// as [], or null when there is nothing to say; never one sentence, never undefined.
+export const saidOf = (f: FormStatus): readonly string[] | null => f.said();
+// @ts-expect-error a list of notes, never one sentence
+export const saidOne = (f: FormStatus): string | null => f.said();
+// @ts-expect-error null when nothing landed, never undefined
+export const saidUndefined = (f: FormStatus): readonly string[] | undefined => f.said();
+// A page's parity mark (PartOf, page.ts): a frame part or a part of one of the screen's declarations. Change 5 since
+// the freeze narrowed PartOf: a declared action's bare id is a reset's part only (ResetPartOf, e.g. Alignment's
+// `alignment.reset`), never a view's part.
+export const PARTS: PartOf<"alignment">[] = ["frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error an action's bare id is a reset's part only, never a view's or another mark's (change 5)
+export const PART_ACTION: PartOf<"alignment"> = "alignment.reset";
+// A reset's part may be one of the screen's declared actions by its own id, or a part as above.
+export const RESET_PARTS: ResetPartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error another screen's action is no reset part
+export const RESET_OTHER_SCREEN: ResetPartOf<"alignment"> = "general.check-now";
 // @ts-expect-error a setting is marked by a part, never by its bare id (the bare id is the row's own mark)
 export const PART_SETTING: PartOf<"alignment"> = "alignment.eagerness";
 // @ts-expect-error another screen's action
@@ -55,6 +79,24 @@ export const PART_OTHER_SCREEN: PartOf<"alignment"> = "general.check-now";
 export const PART_UNDECLARED: PartOf<"alignment"> = "alignment.nope";
 // @ts-expect-error a fact by its bare id (a fact's row carries it already)
 export const PART_FACT: PartOf<"memory"> = "memory.how-it-works";
+
+// Change 4 since the freeze. A part of a composite (PartBinding, field.ts) is made by its form alone (form.part), as a
+// field is; its handle is never a declaration, so a part can't pass for a declared setting.
+// @ts-expect-error a part binding is made by a form, never by hand
+export const HAND_MADE_PART: PartBinding<number> = { decl: { id: "public-links.gateway#port", label: "Local port", kind: "number", of: SETTINGS["public-links.gateway"] }, form: null as never, text: () => "", value: () => 1, saved: () => 1, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {} };
+export const partOf = (f: FormBinding<"public-links.gateway">): PartBinding<number> => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number" });
+// @ts-expect-error a part's handle is no declared setting
+export const partAsSetting = (p: PartBinding<number>): Setting<number> => p.decl;
+// @ts-expect-error a part's spec reads its own composite's value
+export const partWrongWhole = (f: FormBinding<"public-links.gateway">) => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// A row takes a field or a part.
+export const rowOverPart = (p: PartBinding<number>): RowProps<number> => ({ field: p });
+// A model row's None (RowCopy.none): words only, and only on a setting that may hold none.
+export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } }, unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" }, refused: "Your saved fallback model is unchanged." };
+// @ts-expect-error a setting that can't hold none has no None
+export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
+// @ts-expect-error None is words, never a function that makes a value
+export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [

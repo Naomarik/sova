@@ -7,7 +7,7 @@
  * views it has. Every label, rule, choice, default, store and save kind is the declaration's. A page names only
  * its own screen's declarations (the types hold it), so a row can't be drawn from anywhere else.
  *
- * Rendered, every element a page item draws carries its parity target (shared/settings/parity.json `to`), as
+ * Rendered, every element a page item draws carries its parity target (shared/settings/parity/<screen>.json `to`), as
  * `data-item="<id>"` or `data-item="<id>#<part>"`, and the frame's parts carry `data-item="frame:<screen>#<part>"`.
  * Rule R1's check finds each parity item of the screen by that mark in the string render.
  *
@@ -37,10 +37,13 @@ type IdsOfKind<S extends Screen, K extends "action" | "fact"> = { [I in OwnIds<S
 export const ROW_KINDS = ["switch", "choice", "number", "text", "list", "model"] as const;
 
 /**
- * A parity target inside the screen: a frame part (`frame:<screen>#<part>`), a part of one of its declarations, or one
- * of its declared actions by its own id (a page-only button the kit draws, such as a reset).
+ * A parity target inside the screen: a frame part (`frame:<screen>#<part>`) or a part of one of its declarations
+ * (`<id>#<part>`). A view's parts are these only; a declared action's bare id is a reset's part (change 5,
+ * `ResetPartOf`).
  */
-export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}` | IdsOfKind<S, "action">;
+export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}`;
+/** A reset's part: as `PartOf`, or one of the screen's declared actions by its own id (Alignment's reset). */
+export type ResetPartOf<S extends Screen> = PartOf<S> | IdsOfKind<S, "action">;
 
 /**
  * Addresses a way in may open at, inside an item: a link, a search hit or an opener brings that item, or the part of
@@ -71,7 +74,7 @@ export type PageItem<S extends Screen> =
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
-  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: PartOf<S> }
+  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**
    * A part of the screen's own that changes nothing (a sample, a list of what elsewhere overrides these, with
    * links), drawn by the screen's component under the parity parts it names.

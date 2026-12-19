@@ -155,7 +155,22 @@ export interface Condition {
   setting: string;
   equals: unknown;
   because: string;
+  /**
+   * Compare the value's variant, not the whole value (`variantOf`): for a composite whose values carry data
+   * ({ via: { nodeId } } is "via"), so a row shows for every value of one kind.
+   */
+  variant?: true;
 }
+
+/** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
+export const variantOf = (v: unknown): unknown => {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+  const keys = Object.keys(v);
+  return keys.length === 1 ? keys[0] : v;
+};
+
+/** What a condition compares with its `equals`: the value, or its variant. */
+export const conditionValue = (c: Condition, v: unknown): unknown => (c.variant ? variantOf(v) : v);
 /**
  * A condition of this computer the server answers (the platform, an installed service, a pinned
  * environment variable): its id, and the row's reason when it doesn't hold.
@@ -236,6 +251,12 @@ interface SettingSpec<T> extends Common {
    * force" for these.
    */
   resolves?: Readonly<Partial<Record<"overridden" | "inherited", string>>>;
+  /**
+   * Its override (`resolves.overridden`) is this host's environment: while its read point says `overridden`, its row is
+   * read-only, shows the value in force, and says why in the read point's own words (`from`). Opt-in: an override that
+   * is another place's choice (a profile's own model, this computer's over the project's) leaves the row editable.
+   */
+  pinnedWhenOverridden?: true;
   save: "staged" | "immediate" | "own-confirm";
   /** It asks first, in these words, before a change that undoes work (turning a project's queue off with branches in line). */
   confirm?: string;
@@ -303,6 +324,7 @@ function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
   if (!(SCREENS as readonly string[]).includes(c.id.slice(0, c.id.indexOf(".")))) throw new Error(`settings: "${c.id}" names no screen`);
   if (!c.label.trim()) throw new Error(`settings: ${c.id} has no label`);
+  if (c.searchLabel !== undefined && !c.searchLabel.trim()) throw new Error(`settings: ${c.id} has a blank searchLabel`);
 }
 function followersOk(id: string, list: readonly Follower[] | undefined): void {
   // The type already wants one; this holds a cast or a spread of an empty list to it too.
@@ -337,6 +359,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   const projectFile = (STORES[spec.store] as Store).place === "project-file";
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
+  if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;

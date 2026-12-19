@@ -48,19 +48,27 @@ async function review(env: ProofEnv, body: { folder: string; id?: string } | { i
   return r.review;
 }
 /**
- * The screen's step before a press: it asks the question src/lib/extensions-settings.ts builds (the dialog shows exactly
- * that), and presses only on yes.
+ * The screen's step before a press: it asks the question shared/extension-questions.ts builds (the dialog shows exactly
+ * that; the declaration names the builder as its `confirmBy`), and presses only on yes. `built` is the builder's own
+ * output for this case, so the engine checks the words asked are the builder's, never a literal.
  */
 const asking =
-  (seam: string, question: (env: ProofEnv) => Promise<string>, press: (env: ProofEnv) => Promise<Response>) => ({
+  (
+    seam: string,
+    question: (env: ProofEnv) => Promise<string>,
+    press: (env: ProofEnv) => Promise<Response>,
+    // The declared builder's own output for the same case (confirmBy): the engine checks the words asked equal it.
+    built: (env: ProofEnv) => Promise<string>,
+  ) => ({
     seam,
     step: async (answer: boolean, env: ProofEnv) => {
       const asked = await question(env);
+      const made = await built(env);
       if (answer) await ok(await press(env), "the press after yes");
-      return { asked, sent: answer };
+      return { asked, sent: answer, built: made };
     },
   });
-const words = () => import("../../../src/lib/extensions-settings");
+const questions = () => import("../../../shared/extension-questions");
 /** Add Extension's Install and Turn On, of a folder after its Review. */
 async function install(env: ProofEnv, folder: string): Promise<Response> {
   return env.request("/api/extensions/install", json("POST", { folder, version: await reviewed(env, { folder }) }));
@@ -219,9 +227,10 @@ const ADD: ActionBinding = {
     },
   ],
   confirm: asking(
-    "src/lib/extensions-settings.ts reviewTitle (Add Extension's review asks it of the folder reviewed)",
-    async (env) => (await words()).reviewTitle("install", (await review(env, { folder: folderOf("main") })).title),
+    "shared/extension-questions.ts reviewTitle (Add Extension's review asks it of the folder reviewed)",
+    async (env) => (await questions()).reviewTitle("install", (await review(env, { folder: folderOf("main") })).title),
     (env) => install(env, folderOf("main")),
+    async (env) => (await questions()).reviewTitle("install", (await review(env, { folder: folderOf("main") })).title),
   ),
 };
 
@@ -247,9 +256,10 @@ const APPROVE: ActionBinding = {
   },
   refusals: [{ what: "an approval at a version Review didn't show", send: (env) => env.request(`/api/extensions/${ID}/approve`, json("POST", { version: "not-the-reviewed-one" })), error: /changed/i }],
   confirm: asking(
-    "src/lib/extensions-settings.ts reviewTitle (Review asks it of the entry on the list)",
-    async (env) => (await words()).reviewTitle("approve", (await review(env, { id: ID })).title),
+    "shared/extension-questions.ts reviewTitle (Review asks it of the entry on the list)",
+    async (env) => (await questions()).reviewTitle("approve", (await review(env, { id: ID })).title),
     async (env) => env.request(`/api/extensions/${ID}/approve`, json("POST", { version: await reviewed(env, { id: ID }) })),
+    async (env) => (await questions()).reviewTitle("approve", (await review(env, { id: ID })).title),
   ),
 };
 
@@ -281,12 +291,13 @@ const CHOOSE_FOLDER: ActionBinding = {
     return env.request(`/api/extensions/${ID}/folder`, json("POST", { folder: other, version: "x" }));
   }, error: `describes someone-else, not ${ID}` }],
   confirm: asking(
-    "src/lib/extensions-settings.ts reviewTitle (Choose Folder's review asks it of the new folder)",
-    async (env) => (await words()).reviewTitle("folder", (await review(env, { folder: folderOf("found-again"), id: ID })).title),
+    "shared/extension-questions.ts reviewTitle (Choose Folder's review asks it of the new folder)",
+    async (env) => (await questions()).reviewTitle("folder", (await review(env, { folder: folderOf("found-again"), id: ID })).title),
     async (env) => {
       const folder = folderOf("found-again");
       return env.request(`/api/extensions/${ID}/folder`, json("POST", { folder, version: await reviewed(env, { folder, id: ID }) }));
     },
+    async (env) => (await questions()).reviewTitle("folder", (await review(env, { folder: folderOf("found-again"), id: ID })).title),
   ),
 };
 
@@ -317,9 +328,10 @@ const REMOVE: ActionBinding = {
   },
   refusals: [{ what: "removing one that isn't on the list", send: (env) => env.request("/api/extensions/not-installed", json("DELETE", {})), error: "No such extension." }],
   confirm: asking(
-    "src/lib/extensions-settings.ts removeQuestion (Remove asks it of the row's title)",
-    async (env) => (await words()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
+    "shared/extension-questions.ts removeQuestion (Remove asks it of the row's title)",
+    async (env) => (await questions()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
     (env) => env.request(`/api/extensions/${ID}`, json("DELETE", {})),
+    async (env) => (await questions()).removeQuestion(((await (await env.request("/api/extensions/installed")).json()) as { rows: { id: string; title: string }[] }).rows.find((r) => r.id === ID)!.title),
   ),
   parts: { "confirm-button": { by: "confirm", note: "Remove in its question is the press the question ends in" } },
 };

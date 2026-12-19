@@ -16,7 +16,10 @@ import { createForm } from "./form";
 import "./all-declarations.test.helper";
 
 export interface TestState<T> {
-  /** What the read answers (stored, else its default). Default: the declaration's default. */
+  /**
+   * What the owner holds, which the read answers (a secret's read answers its default: a key is never read back).
+   * Default: the declaration's default.
+   */
   stored?: T;
   /** Typed into the box after the read. */
   typed?: string;
@@ -32,15 +35,19 @@ const noTransport: Transport = async () => {
   throw new Error("bindForTest: no transport (the test form reads and writes in memory)");
 };
 
+const ownerOf = new WeakMap<object, () => unknown>();
+/** What the owner of a test field's form holds now: what its last save wrote (a secret's too, never read back). */
+export const ownerHolds = (field: FieldBinding<any>): unknown => ownerOf.get(field.form)?.();
+
 export async function bindForTest<I extends SettingOnlyId>(
   id: I,
   state: TestState<ValueOf<I>> = {},
-  over: Partial<Record<"text" | "value" | "saved" | "inForce" | "problem" | "dirty" | "shown" | "disabled", () => unknown>> = {},
+  over: Partial<Record<"text" | "value" | "saved" | "inForce" | "problem" | "dirty" | "shown" | "disabled" | "atOnce", () => unknown>> = {},
 ): Promise<FieldBinding<ValueOf<I>>> {
   const decl = declOf(id) as Setting<ValueOf<I>> | undefined;
   if (!decl || (decl.kind as string) === "action" || (decl.kind as string) === "fact") throw new Error(`bindForTest: ${id} isn't a declared setting`);
   let stored = (Object.hasOwn(state, "stored") ? state.stored : decl.default) as ValueOf<I>;
-  const read = (): FormRead<I> => ({ values: { [id]: stored } as unknown as Values<I> });
+  const read = (): FormRead<I> => ({ values: { [id]: decl.secret === true ? decl.default : stored } as unknown as Values<I> });
   const spec: FormSpec<I> = {
     screen: id.slice(0, id.indexOf(".")) as FormSpec<I>["screen"],
     label: "Test",
@@ -54,6 +61,7 @@ export async function bindForTest<I extends SettingOnlyId>(
   };
   const outside = state.outside ?? (decl.visibleWhen || decl.enabledWhen ? () => undefined : undefined);
   const form = createForm(spec, noTransport, plainCells, outside ? { outside } : {});
+  ownerOf.set(form, () => stored);
   if (state.loaded !== false) await form.load();
   const field = form.field(id);
   if (state.typed !== undefined) field.input(state.typed);

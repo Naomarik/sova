@@ -22,6 +22,7 @@ import { LIVE_VIEWS } from "./LiveKinds";
 import { Icon } from "./ui";
 import { isModuleLoadError } from "../lib/module-load";
 import { recheckHost } from "../lib/mesh";
+import { NewerSovaBox } from "./NewerSovaBox";
 
 /**
  * The card toolkit's host for one transcript row (§chat.transcript-cards/toolkit): it draws the
@@ -98,22 +99,7 @@ export function CardFailure(props: { error: unknown; reload: () => void }) {
   return <NewerSovaBox />;
 }
 
-/** A card whose code file this page's build can't load: only the newer page draws it. */
-export function NewerSovaBox() {
-  return (
-    <div class="banner banner-error card-error" role="status">
-      <Icon name="alert-circle" class="banner-icon" />
-      <div class="banner-main">
-        <p class="banner-title">This card needs the newer Sova. Reload the page to draw it.</p>
-      </div>
-      <div class="banner-action">
-        <button type="button" class="button button-sm" onClick={() => location.reload()}>
-          Reload Page
-        </button>
-      </div>
-    </div>
-  );
-}
+export { NewerSovaBox };
 
 /** A card's error box: what went wrong, in the error colour, and Reload (§chat.transcript-cards/toolkit). */
 export function CardErrorBox(props: { why: string; reload: () => void; /** What couldn't be drawn: a card (the default) or a drawing. */ noun?: "card" | "drawing" }) {

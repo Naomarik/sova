@@ -96,11 +96,14 @@ export function agentDir(env: NodeJS.ProcessEnv = process.env): string {
  * server's own dir, never the user's). Project-local .pi/topic-outline.json applies only when the
  * project is trusted.
  */
+/** The file of one agent or project dir: `topic-outline.json`, the store Settings writes only `summarizers` to. */
+export const topicOutlinePath = (dir: string = agentDir()): string => join(dir, "topic-outline.json");
+
 export function loadConfig(cwd: string, projectTrusted: boolean, configDir?: string): OutlineConfig {
   const globalDir = configDir ?? agentDir();
   let config = merge(readJson(topicOutlinePath(globalDir)), defaultConfig());
   if (projectTrusted && cwd) {
-    config = merge(readJson(join(cwd, ".pi", "topic-outline.json")), config);
+    config = merge(readJson(topicOutlinePath(join(cwd, ".pi"))), config);
   }
   return config;
 }
@@ -132,9 +135,6 @@ export interface SummarizerSettings {
 
 /** Settings → Summaries' Summary line this file keeps, by its id in Sova's declarations. */
 export type LineModelsInForce = { "summaries.line-models": FileSettingInForce<SummarizerSettings> };
-
-/** `<configDir>/topic-outline.json`: the agent dir's file (or a test's own dir). */
-export const topicOutlinePath = (configDir: string = agentDir()): string => join(configDir, "topic-outline.json");
 
 /** The two choices a chain runs: its first kept entry, and its second or none. */
 export function lineModelsOfChain(chain: readonly SummarizerSpec[]): SummarizerSettings {

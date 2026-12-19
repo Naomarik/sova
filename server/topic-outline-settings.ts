@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { backgroundJobRefusal } from "../shared/antigravity";
 import { agentRoot } from "./state-root";
 import { canonicalClaudeId } from "../pi-config/extensions/claude-code/catalog.ts";
@@ -8,6 +8,7 @@ import {
   readOutlineSummarizers,
   saveSummarizerChain,
   summarizerChain,
+  topicOutlinePath,
 } from "../pi-config/extensions/topic-outline/config.ts";
 import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, SummarizerSettingsInfo } from "../shared/protocol";
 
@@ -24,7 +25,7 @@ import type { SummarizerBackend, SummarizerChoice, SummarizerSettings, Summarize
  * adapter over that owner: the row's GET and PUT, the summary line's chain entries for the merge
  * queue, and the strict body check of a PUT. No file is opened here.
  */
-export const topicOutlineFile = () => join(agentRoot(), "topic-outline.json");
+export const topicOutlineFile = () => topicOutlinePath(agentRoot());
 
 const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 const BACKENDS: readonly SummarizerBackend[] = ["claude-code", "pi"];

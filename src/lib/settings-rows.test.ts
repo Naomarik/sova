@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
-import type { FormSpec, Transport } from "../../shared/settings-kit";
+import type { ConfirmAnswer, FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
@@ -602,6 +602,9 @@ describe("button row", () => {
     running: over.running ?? (() => false),
     error: over.error ?? (() => null),
     disabled: over.disabled ?? (() => null),
+    asking: over.asking ?? (() => null),
+    typed: over.typed ?? (() => ""),
+    input: () => {},
   });
 
   test("default: the declared label on a button with its parity mark, and its hint", async () => {
@@ -819,5 +822,67 @@ describe("rows draw no copy of their own", () => {
     const b = await bindForTest("mesh.host-name", { stored: "nebula" });
     assert.equal(attr(html(() => rows.TextRow({ field: a })), "input", "value"), "atlas");
     assert.equal(attr(html(() => rows.TextRow({ field: b })), "input", "value"), "nebula");
+  });
+});
+
+describe("confirms (item 65, 101, 110)", () => {
+  const noTransport: Transport = async () => {
+    throw new Error("no transport");
+  };
+  const probe = (spec: {
+    id: string;
+    label: string;
+    confirm?: string;
+    confirmBy?: { module: string; name: string };
+    confirmGate?: { label: string; word: string; field: string };
+    confirmOptions?: { key: string; label: string; default?: boolean }[];
+  }) => declareAction({ ...spec, effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }] });
+
+  test("item 65: an open confirm draws every question line inside its group (default parts #confirm/#now/#cancel, or confirmCopy.parts), its own button words, and a confirmAction as its own ButtonRow labelled from its declaration", async () => {
+    const decl = probe({ id: "general.probe-confirm-lines", label: "Restart Sova", confirm: "ignored", confirmBy: { module: "src/lib/restart.ts", name: "restartConfirmText" } });
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line.", "Second line."] });
+    const confirmAction = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    // A named state opens the confirm on the binding: press with an ask that waits.
+    void action.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const plain = html(() => rows.ButtonRow({ action }));
+    assert.match(plain, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm">/);
+    assert.ok(plain.includes("<p>First line.</p><p>Second line.</p>"), "every line of the question is drawn inside the group");
+    assert.match(plain, /data-item="general\.probe-confirm-lines#now"[^>]*>Restart Sova<\/button>/);
+    assert.match(plain, /data-item="general\.probe-confirm-lines#cancel"[^>]*>Cancel<\/button>/);
+    assert.doesNotMatch(plain, /check-now/);
+    // confirmCopy: own button words and part names; confirmAction as its own ButtonRow inside the group.
+    const out = html(() =>
+      rows.ButtonRow({ action, confirmCopy: { confirm: "Restart Now", cancel: "Dismiss", parts: { question: "confirm-back", yes: "back-now" } }, confirmAction }),
+    );
+    assert.match(out, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm-back">/);
+    assert.match(out, /data-item="general\.probe-confirm-lines#back-now"[^>]*>Restart Now<\/button>/);
+    assert.match(out, /data-item="general\.probe-confirm-lines#cancel"[^>]*>Dismiss<\/button>/);
+    assert.match(out, /data-item="general\.check-now"[^>]*>Check Now<\/button>/, "the confirmAction is drawn as its own ButtonRow labelled from its declaration");
+    assert.equal([...out.matchAll(/<button\b/g)].length, 4, "trigger, yes, cancel and the confirmAction's own button");
+    // Closed before any press: no confirm is drawn.
+    const closed = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line."] });
+    assert.doesNotMatch(html(() => rows.ButtonRow({ action: closed })), /class="confirm"/);
+  });
+
+  test("item 110: a gated confirm draws one labelled input marked <id>#input; the confirm button is off until the box is exactly the word (case-sensitive, untrimmed)", async () => {
+    const decl = probe({ id: "general.probe-gate", label: "Unlink Number", confirm: "Unlinking logs this device out.", confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" } });
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    void action.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const yesOf = (out: string) => /<button\b[^>]*data-item="general\.probe-gate#now"[^>]*>/.exec(out)?.[0] ?? "";
+    let out = html(() => rows.ButtonRow({ action }));
+    assert.match(out, /<div data-item="general\.probe-gate#input">/);
+    assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<label[^>]*>Type UNLINK to confirm<\/label>/);
+    assert.match(out, /<div data-item="general\.probe-gate#input">[\s\S]*?<input\b/);
+    assert.match(yesOf(out), /\sdisabled/, "empty: the confirm button is off");
+    for (const wrong of ["unlink", "UNLINK ", " UNLINK", "UNLINK!"]) {
+      action.input(wrong);
+      out = html(() => rows.ButtonRow({ action }));
+      assert.match(yesOf(out), /\sdisabled/, `"${wrong}" must keep the confirm button off`);
+      assert.ok(out.includes(`value="${wrong}"`), `the box keeps what was typed: ${wrong}`);
+    }
+    action.input("UNLINK");
+    out = html(() => rows.ButtonRow({ action }));
+    assert.doesNotMatch(yesOf(out), /\sdisabled/, "the exact word turns the confirm button on");
+    assert.match(out, /data-item="general\.probe-gate#cancel"[^>]*>Cancel<\/button>/);
   });
 });

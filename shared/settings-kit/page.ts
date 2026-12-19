@@ -24,7 +24,7 @@
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
 import type { SettingIdsOf, ValueOf } from "./read-point";
-import type { IsChoice, RowCopy } from "./field";
+import type { EditorCopy, IsChoice, RowCopy } from "./field";
 
 type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
@@ -68,18 +68,24 @@ export type PageItem<S extends Screen> =
   | { button: IdsOfKind<S, "action">; hint?: string }
   /**
    * A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings
-   * (field.ts `EditorProps`), with the page's words for it by part.
+   * (field.ts `EditorProps`), with the page's words for it by part. `actions`: the declared buttons whose marks
+   * the editor draws inside it, and `facts`: the declared read-only facts whose marks it draws (each counted for its
+   * section, and R1 checks each declared action's or fact's mark is drawn inside the editor, and that no other
+   * action's or fact's mark is).
    */
-  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>> } & Addressed)
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
   | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**
    * A part of the screen's own that changes nothing (a sample, a list of what elsewhere overrides these, with
-   * links), drawn by the screen's component under the parity parts it names.
+   * links), drawn by the screen's component under the parity parts it names. `facts`: the declared read-only facts
+   * whose marks the view draws, and `actions`: the declared buttons whose marks it draws (each counted for its
+   * section, and R1 checks each is drawn inside the view's parts, and that no other fact's or action's mark is,
+   * unless the view's parts already name it).
    */
-  | ({ view: string; parts: readonly PartOf<S>[] } & Addressed);
+  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[]; actions?: readonly IdsOfKind<S, "action">[] } & Addressed);
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the
@@ -89,6 +95,13 @@ export type PageItem<S extends Screen> =
 export interface Section<S extends Screen> {
   id: string;
   title?: string;
+  /**
+   * A live suffix drawn after the title inside the same heading (" · 4"): the name of one of the screen's views
+   * (PageViewProps.views), which returns what follows the title and follows the screen's live data. The heading keeps
+   * its id (`settings-<screen>-<id>-title`) and its mark `frame:<screen>#section-<id>`; the suffix is no item and has
+   * no mark or parts of its own. Not drawn without a title.
+   */
+  suffix?: string;
   hint?: string;
   items: readonly PageItem<S>[];
 }

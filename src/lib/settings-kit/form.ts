@@ -146,6 +146,12 @@ const typedOfField = new WeakMap<object, () => string | undefined>();
 /** What was typed into this binding's box, or undefined when nothing was (or the binding isn't the form's own). */
 export const typedOf = (field: object): string | undefined => typedOfField.get(field)?.();
 
+/** Kit-internal (item 92): clears a form's last save error and its failed at-once states; the draft stays. */
+const ERROR_CLEARERS = new WeakMap<object, () => void>();
+export function clearFormSaveError(form: object): void {
+  ERROR_CLEARERS.get(form)?.();
+}
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
@@ -274,6 +280,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     }
     if (gen !== generation) return;
     loadError.set(null);
+    // A successful read clears any prior save error and its derived warnings (item 92); the draft and its Changed
+    // marks stay, so Save is still offered for unsaved edits.
+    ERROR_CLEARERS.get(form)?.();
     u(() => settle(fresh, readValues(), {}));
   }
 
@@ -386,15 +395,16 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
         } else if (out.status === "refused" || out.status === "failed") {
           const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
-          // Back to the saved value: each carried field nobody changed since (a field that landed in part already is).
+          // Back to the saved value: each picked carried field nobody changed since (a field that landed in part already
+          // is). What was typed into a box stays, draft and text together, so what a retry sends is the kept text (item
+          // 86); a landed save or a discard clears it. A pick has no typed text, so it goes back alone (change 2).
           u(() => {
             const r = readValues();
             if (r === null || draft.get() === null) return;
-            const back = carried.filter(untouched);
+            const t = typed.get();
+            const typedHere = (id: string) => Object.keys(t).some((k) => typedFor(k, id));
+            const back = carried.filter((id) => untouched(id) && !typedHere(id));
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
-            const t = { ...typed.get() };
-            for (const k of Object.keys(t)) if (back.some((id) => typedFor(k, id))) delete t[k];
-            typed.set(t);
           });
           mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
         }
@@ -594,6 +604,17 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       atOnce.set({});
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+  ERROR_CLEARERS.set(form, () => {
+    error.set(null);
+    const now = atOnce.get();
+    const next: Record<string, AtOnce> = {};
+    let dropped = false;
+    for (const [id, state] of Object.entries(now)) {
+      if (state.state === "failed") dropped = true;
+      else next[id] = state;
+    }
+    if (dropped) atOnce.set(next);
+  });
   if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });
   return form;
 }

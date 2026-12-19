@@ -14,11 +14,17 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
-/** Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging do. */
-export const PER_FORM_WORDS = (form: FormStatus) =>
-  form.label === "Review"
-    ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged." }
-    : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." };
+/**
+ * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
+ * do; the page with two forms also names its one failed-read banner title (`readFailedPage`).
+ */
+export const PER_FORM_WORDS = Object.assign(
+  (form: FormStatus) =>
+    form.label === "Review"
+      ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged." }
+      : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." },
+  { readFailedPage: "Couldn't read the alignment settings." },
+);
 
 export const OPTIONS_LOCKED = "The align file is being saved: wait for it.";
 

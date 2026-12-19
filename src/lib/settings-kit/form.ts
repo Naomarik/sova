@@ -80,6 +80,15 @@ export function listProblem(decl: Setting<unknown>, value: unknown): string | nu
   return r.ok ? null : r.message;
 }
 
+/**
+ * A form's problem, said as the form's: "{label}: {sentence}", or the sentence alone when it already starts with the
+ * label as a word ("Folders must…" under Folders, never "Folders: Folders must…").
+ */
+export function labelled(label: string, sentence: string): string {
+  const named = sentence.startsWith(label) && !/[\p{L}\p{N}]/u.test(sentence.charAt(label.length));
+  return named ? sentence : `${label}: ${sentence}`;
+}
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = knownDeclaration(id);
   if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
@@ -139,12 +148,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       if (!holds(decls.get(id)!.visibleWhen)) continue;
       const p = problemOf(id);
-      if (p) return `${spec.label}: ${p}`;
+      if (p) return labelled(spec.label, p);
     }
     // Across fields, once each passes its own rule: over the draft as it would be saved.
     if (!spec.check || draft.get() === null) return null;
     const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
-    return across ? `${spec.label}: ${across}` : null;
+    return across ? labelled(spec.label, across) : null;
   };
   const dirty = (): boolean => ids.some(fieldDirty);
 

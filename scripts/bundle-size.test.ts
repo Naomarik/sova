@@ -232,7 +232,7 @@ test("a user-action import that is not registered is red and names the generated
   const root = userActionFixture({ registry: null });
   await assert.rejects(
     measureSettings(root, root),
-    /user-action import "src\/components\/Screen\.tsx:\.\/Action" is not registered: add "src\/components\/Screen\.tsx:\.\/Action": \{ "screen": "<settings screen>", "addresses": \[\], "click": \{ "mark": "<data-item mark>" \} or \{ "text": "<visible label>" \} \}/,
+    /user-action import "src\/components\/Screen\.tsx:\.\/Action" is not registered: add "src\/components\/Screen\.tsx:\.\/Action": \{ "screen": "<settings screen>", "world": "src\/lib\/<screen>-r1\.test\.helper\.ts", "addresses": \[\], "click": \{ "mark": "<data-item mark>" \} or \{ "text": "<visible label>" \} \}/,
   );
 });
 
@@ -388,6 +388,7 @@ function addressFixture(opts: {
         `export const PAGES = {\n  alignment: {\n    screen: "alignment",\n    sections: [\n      { id: "choices", title: "Choices", items: [] },\n      { id: "review", title: "Review", items: [{ editor: "e", settings: [], addresses: ["spec"] }] },\n    ],\n  },\n};\n`,
     );
   }
+  writeFileSync(join(root, "src", "lib", "alignment-world.test.helper.ts"), 'export const WORLD = { fetch: async () => Response.json({}) };\n');
   if (opts.registry !== null) writeFileSync(join(root, "scripts", "user-action-imports.json"), JSON.stringify(opts.registry ?? {}));
   return root;
 }
@@ -404,7 +405,7 @@ async function writeProofs(root: string): Promise<void> {
 
 const ALIGNMENT_ADDRESSES = ["#/settings/alignment", "#/settings/alignment/section/choices", "#/settings/alignment/section/review", "#/settings/alignment/section/spec"];
 const ALIGNMENT_CLICK_ENTRY = (addresses: string[], extra: Record<string, unknown> = {}) => ({
-  "src/components/AlignmentScreen.tsx:./Action": { screen: "alignment", addresses, click: { text: "Load" }, ...extra },
+  "src/components/AlignmentScreen.tsx:./Action": { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses, click: { text: "Load" }, ...extra },
 });
 
 test("a screen's per-address costs list Kit's page sections and item addresses and the merge-queue project form", async () => {
@@ -520,7 +521,7 @@ test("VACUOUS_TEST: a comment-only or hand-edited registry test is red — the p
   // The desk's attack: old registry shape naming a comment-only test file is not the generated-proof shape.
   const old = addressFixture({ source: MARKED_SOURCE, registry: { "src/components/AlignmentScreen.tsx:./Action": { test: "src/alignment-address.test.ts", addresses: ["#/settings/alignment/section/review"] } } });
   writeFileSync(join(old, "src", "alignment-address.test.ts"), "// ./Action #/settings/alignment/section/review\n// no test here, just a comment naming both.\n");
-  await assert.rejects(measureSettings(old, old), /is not the generated-proof shape: write \{ "screen": "<settings screen>", "addresses": \[\.\.\.\], "click"/);
+  await assert.rejects(measureSettings(old, old), /is not the generated-proof shape: write \{ "screen": "<settings screen>", "world": "src\/lib\/<screen>-r1\.test\.helper\.ts", "addresses": \[\.\.\.\], "click"/);
   // A no-op test placed at the generated path is red too: its bytes are not the generated file.
   const noop = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY(["#/settings/alignment/section/review"]) });
   mkdirSync(join(noop, "src", "lib"), { recursive: true });
@@ -571,6 +572,23 @@ test("a user-action registry entry must name its screen, its addresses and exact
   await assert.rejects(measureSettings(stale, stale), /user-action registry entry "src\/components\/AlignmentScreen\.tsx:\.\/Action" no longer matches an import marked user-action/);
 });
 
+test("a screen with user-action entries and no world fixture is red naming the fix; a missing world file is red too", async () => {
+  const noWorld = addressFixture({ source: MARKED_SOURCE, registry: { "src/components/AlignmentScreen.tsx:./Action": { screen: "alignment", addresses: [], click: { text: "Load" } } } });
+  await assert.rejects(measureSettings(noWorld, noWorld), /has no world fixture: add "world": "src\/lib\/<screen>-r1\.test\.helper\.ts"/);
+  const missingWorld = addressFixture({ source: MARKED_SOURCE, registry: ALIGNMENT_CLICK_ENTRY([], { world: "src/lib/missing-world.test.helper.ts" }) });
+  await assert.rejects(measureSettings(missingWorld, missingWorld), /user-action world fixture "src\/lib\/missing-world\.test\.helper\.ts" for screen "alignment" does not exist/);
+  const twoWorlds = addressFixture({
+    source: MARKED_SOURCE,
+    registry: {
+      ...ALIGNMENT_CLICK_ENTRY([]),
+      "src/components/Action.tsx:./ActionSub": { screen: "alignment", world: "src/lib/other-world.test.helper.ts", addresses: [], click: { text: "Load" } },
+    },
+  });
+  writeFileSync(join(twoWorlds, "src", "lib", "other-world.test.helper.ts"), "export const WORLD = {};\n");
+  writeFileSync(join(twoWorlds, "src", "components", "Action.tsx"), 'export const load = () => import(/* user-action */ "./ActionSub");\n');
+  await assert.rejects(measureSettings(twoWorlds, twoWorlds), /name different world fixtures .* a screen has one world/);
+});
+
 test("EMPTY_SCREEN_CHUNKS / MISSING_SCREENS / MISSING_SCREEN_ENTRY and unlistable addresses fail closed", async () => {
   const empty = addressFixture();
   writeFileSync(join(empty, "src", "components", "settings", "screens.tsx"), "export const SCREEN_CHUNKS = {};\n");
@@ -602,7 +620,7 @@ test("EMPTY_SCREEN_CHUNKS / MISSING_SCREENS / MISSING_SCREEN_ENTRY and unlistabl
 
 test("a user-action entry registered without a screen list fails closed", async () => {
   const root = userActionFixture({
-    registry: { "src/components/Screen.tsx:./Action": { screen: "alignment", addresses: [], click: { text: "Load" } } },
+    registry: { "src/components/Screen.tsx:./Action": { screen: "alignment", world: "src/lib/screen-world.test.helper.ts", addresses: [], click: { text: "Load" } } },
   });
   await assert.rejects(measureSettings(root, root), /is registered, but the Settings screens' openable addresses could not be listed/);
 });

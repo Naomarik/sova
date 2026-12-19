@@ -28,6 +28,7 @@ test("every generated user-action proof on disk equals the text generated from s
 test("the generated proof text is deterministic and carries every listed address, entry, target and click target", () => {
   const spec: ProofSpec = {
     screen: "alignment",
+    world: "src/lib/alignment-world.test.helper.ts",
     addresses: ["#/settings/alignment", "#/settings/alignment/section/review"],
     entries: [
       { key: "src/components/b.tsx:./Two", spec: "./Two", target: "src/components/Two.tsx", addresses: [], click: { text: "Do it" } },
@@ -53,7 +54,8 @@ test("a generated proof file is built per screen from the registry in a fixture 
   write("src/components/Screen.tsx", 'const load = () => import(/* user-action */ "./Part");\nexport { load };\n');
   write("src/components/Part.tsx", "export const part = 1;\n");
   write("src/lib/settings-pages/index.ts", 'export const PAGES = { alignment: { screen: "alignment", sections: [{ id: "review", title: "Review", items: [] }] } };\n');
-  write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } } }));
+  write("src/lib/alignment-world.test.helper.ts", 'export const WORLD = { fetch: async () => Response.json({}) };\n');
+  write("scripts/user-action-imports.json", JSON.stringify({ "src/components/Screen.tsx:./Part": { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } } }));
   const { files, problems } = await buildProofFiles(root);
   assert.deepEqual(problems, []);
   const expected = [...files.keys()];
@@ -69,20 +71,21 @@ test("a generated proof file is built per screen from the registry in a fixture 
 
 test("registry entries must be the generated-proof shape: screen, addresses and exactly one of mark/text", () => {
   const key = "src/components/Screen.tsx:./Part";
-  const ok = parseUserActionEntry(key, { screen: "alignment", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } });
+  const ok = parseUserActionEntry(key, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } });
   assert.deepEqual(ok.problems, []);
-  assert.deepEqual(ok.entry, { screen: "alignment", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } });
-  assert.deepEqual(parseUserActionEntry(key, { screen: "alignment", addresses: [], click: { text: " Open " } }).entry?.click, { text: "Open" });
+  assert.deepEqual(ok.entry, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment/section/review"], click: { mark: "open" } });
+  assert.deepEqual(parseUserActionEntry(key, { screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { text: " Open " } }).entry?.click, { text: "Open" });
   for (const [raw, pattern] of [
     ["src/user-action.test.ts", /is not the generated-proof shape/],
     [{ test: "src/user-action.test.ts", addresses: [] }, /is not the generated-proof shape/],
-    [{ addresses: [], click: { text: "x" } }, /has no screen/],
-    [{ screen: "bogus", addresses: [], click: { text: "x" } }, /names screen "bogus", which is not one of the Settings screens/],
-    [{ screen: "alignment", click: { text: "x" } }, /addresses must be a list of openable address hashes/],
-    [{ screen: "alignment", addresses: ["#/settings/alignment", "#/settings/alignment"], click: { text: "x" } }, /lists an address more than once/],
-    [{ screen: "alignment", addresses: [] }, /has no click target/],
-    [{ screen: "alignment", addresses: [], click: {} }, /click must name exactly one target/],
-    [{ screen: "alignment", addresses: [], click: { mark: "m", text: "t" } }, /click must name exactly one target/],
+    [{ world: "src/lib/w.test.helper.ts", addresses: [], click: { text: "x" } }, /has no screen/],
+    [{ screen: "bogus", world: "src/lib/w.test.helper.ts", addresses: [], click: { text: "x" } }, /names screen "bogus", which is not one of the Settings screens/],
+    [{ screen: "alignment", addresses: [], click: { text: "x" } }, /has no world fixture/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", click: { text: "x" } }, /addresses must be a list of openable address hashes/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: ["#/settings/alignment", "#/settings/alignment"], click: { text: "x" } }, /lists an address more than once/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [] }, /has no click target/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: {} }, /click must name exactly one target/],
+    [{ screen: "alignment", world: "src/lib/alignment-world.test.helper.ts", addresses: [], click: { mark: "m", text: "t" } }, /click must name exactly one target/],
   ] as const) {
     const res = parseUserActionEntry(key, raw);
     assert.ok(res.problems.some((p) => pattern.test(p)), `${JSON.stringify(raw)}: ${res.problems.join("; ")}`);

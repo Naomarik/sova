@@ -57,6 +57,16 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
       return { files, problems };
     }
     for (const [screen, list] of [...byScreen.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+      const worlds = [...new Set(list.map((i) => i.entry.world))];
+      if (worlds.length !== 1) {
+        problems.push(`user-action entries for screen ${screen} name different world fixtures (${worlds.sort().join(", ")}): a screen has one world in ${USER_ACTION_IMPORTS_FILE}`);
+        continue;
+      }
+      const world = worlds[0]!;
+      if (!existsSync(join(sourceRoot, world))) {
+        problems.push(`user-action world fixture "${world}" for screen ${screen} does not exist: add the screen's test helper exporting WORLD (its fetch stub data) beside its R1 helper, or fix "world" in ${USER_ACTION_IMPORTS_FILE}`);
+        continue;
+      }
       const addresses = (addressesByScreen.get(screen) ?? []).map((a) => a.address);
       for (const item of list) {
         for (const addr of item.entry.addresses) {
@@ -66,7 +76,7 @@ export async function buildProofFiles(sourceRoot = process.cwd()): Promise<{ fil
         }
       }
       const entries: ProofEntry[] = list.map((i) => ({ key: i.key, spec: i.spec, target: i.target, addresses: i.entry.addresses, click: i.entry.click }));
-      files.set(generatedProofPath(screen), proofFileText({ screen, addresses, entries }));
+      files.set(generatedProofPath(screen), proofFileText({ screen, world, addresses, entries }));
     }
   }
   return { files, problems };

@@ -225,7 +225,7 @@ interface ChunkCompiler {
   shimUrl: string;
   entryFile: string;
   modules: Map<string, CompiledModule>;
-  instantiate(): { dir: string; entryUrl: string; dispose(): void };
+  instantiate(): { dir: string; entryUrl: string; ensure(key: string): string; dispose(): void };
   dispose(): void;
 }
 
@@ -235,7 +235,6 @@ function shimDir(): { out: string; shimUrl: string } {
   const OUT = mkdtempSync(join(tmpdir(), "sova-ua-shim-"));
   process.on("exit", () => rmSync(OUT, { recursive: true, force: true }));
   const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
-  const webUrl = new URL("./web.js", import.meta.resolve("solid-js/web")).href;
   const universalSrc = readFileSync(new URL("./universal.js", import.meta.resolve("solid-js/universal")), "utf8").replace(
     /from ['"]solid-js['"]/g,
     `from ${JSON.stringify(solidUrl)}`,
@@ -246,8 +245,7 @@ function shimDir(): { out: string; shimUrl: string } {
   writeFileSync(
     shim,
     `import { createRenderer } from ${JSON.stringify(universalUrl)};
-import { createMemo, untrack } from ${JSON.stringify(solidUrl)};
-import * as web from ${JSON.stringify(webUrl)};
+import { createMemo, untrack, Show as SShow, For as SFor, Switch as SSwitch, Match as SMatch, Index as SIndex } from ${JSON.stringify(solidUrl)};
 const g = globalThis;
 const contains = (root, node) => { for (let c = node; c; c = c.parent) if (c === root) return true; return false; };
 const walk = (n, f) => { f(n); for (const c of n.children ?? []) walk(c, f); };
@@ -317,7 +315,7 @@ const renderer = createRenderer({
   },
 });
 export const { render, insert, spread, createElement, createTextNode, insertNode, setProp, mergeProps, effect, memo, createComponent, use } = renderer;
-export const Show = web.Show, For = web.For, Switch = web.Switch, Match = web.Match, Index = web.Index;
+export const Show = SShow, For = SFor, Switch = SSwitch, Match = SMatch, Index = SIndex;
 export const Dynamic = (props) => {
   const component = createMemo(() => props.component);
   return createMemo(() => {
@@ -341,9 +339,10 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
   return sharedShim;
 }
 
-/** Compiles an entry graph (entry bridge source + every relative module it reaches) once; each `instantiate()` writes
-    the compiled modules into a fresh temp dir so module state resets per mount. Dynamic imports call the test-only
-    loader hook `globalThis.__sovaLoadChunk(key, url)` with the target's source path relative to the source root. */
+/** Compiles an entry bridge's static graph once and writes it into one temp context; relative dynamic imports are
+    compiled lazily on first load through `ensure(key)` and call the test-only loader hook
+    `globalThis.__sovaLoadChunk(key, fromUrl, directUrl)`. The screen's graph is therefore compiled once per run and
+    reused across all addresses. */
 function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot: string): ChunkCompiler {
   const { out: SHIM_OUT, shimUrl } = shimDir();
   const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
@@ -351,17 +350,28 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
   const stub = join(SHIM_OUT, "empty.mjs");
   if (!existsSync(stub)) writeFileSync(stub, "export default {};\n");
   const stubUrl = pathToFileURL(stub).href;
+  const sharedShimBase = pathToFileURL(SHIM_OUT).href;
   const modules = new Map<string, CompiledModule>();
   const byFile = new Map<string, number>();
+  const pendingByKey = new Map<string, string>();
   let nextId = 0;
+  let activeDir: string | null = null;
+  let written = new Set<number>();
   const keyOf = (file: string): string => relative(sourceRoot, file).split("\\").join("/");
+  const writeModule = (m: CompiledModule) => {
+    if (!activeDir || written.has(m.id)) return;
+    writeFileSync(join(activeDir, `${m.id}.mjs`), m.code);
+    written.add(m.id);
+  };
 
-  const locate = (spec: string, from: string): { id?: number; url?: string; key: string; dynamic: boolean } => {
-    if (spec.endsWith(".css")) return { url: stubUrl, key: spec, dynamic: false };
-    if (spec === "solid-js/web") return { url: shimUrl, key: spec, dynamic: false };
-    if (spec === "solid-js") return { url: solidUrl, key: spec, dynamic: false };
-    if (spec === "solid-js/store") return { url: storeUrl, key: spec, dynamic: false };
-    if (!spec.startsWith(".") && !spec.startsWith("/") && !spec.startsWith("file://")) return { url: import.meta.resolve(spec), key: spec, dynamic: false };
+  const locate = (spec: string, from: string, dynamic: boolean): { id?: number; url?: string; key: string } => {
+    if (spec.endsWith(".css")) return { url: stubUrl, key: spec };
+    // The universal shim, the client Solid builds and the compiler itself are shared modules, never copied into a context.
+    if (spec.startsWith(sharedShimBase) || spec === solidUrl || spec === storeUrl) return { url: spec, key: spec };
+    if (spec === "solid-js/web") return { url: shimUrl, key: spec };
+    if (spec === "solid-js") return { url: solidUrl, key: spec };
+    if (spec === "solid-js/store") return { url: storeUrl, key: spec };
+    if (!spec.startsWith(".") && !spec.startsWith("/") && !spec.startsWith("file://")) return { url: import.meta.resolve(spec), key: spec };
     let target: string | null = null;
     if (spec.startsWith("file://")) target = fileURLToPath(spec);
     else {
@@ -369,8 +379,12 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
       target = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile()) ?? null;
     }
     if (!target) throw new Error(`user-action proof: ${spec} from ${from} not found`);
-    const id = compileFile(target);
-    return { id, key: keyOf(target), dynamic: false };
+    const key = keyOf(target);
+    if (dynamic) {
+      pendingByKey.set(key, target);
+      return { key };
+    }
+    return { id: compileFile(target), key };
   };
 
   const compileSource = (file: string, src: string): string => {
@@ -393,35 +407,53 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
     } catch (err) {
       throw new Error(`user-action proof: could not compile ${file}: ${err instanceof Error ? err.message : String(err)}`);
     }
-    // Resolve every specifier first (recursively compiling modules), then rewrite to relative compiled files or URLs.
-    const rewritten = raw.replace(SPECIFIER, (match, head: string, quote: string, spec: string) => {
+    const rewritten = raw.replace(new RegExp(SPECIFIER.source, "g"), (match, head: string, quote: string, spec: string) => {
       const isDynamic = /^import\s*\(/.test(head);
-      const target = locate(spec, file);
+      const target = locate(spec, file, isDynamic);
       if (isDynamic) {
-        const urlExpr = target.id !== undefined ? `new URL(${JSON.stringify(`./${target.id}.mjs`)}, import.meta.url).href` : JSON.stringify(target.url!);
-        return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, ${urlExpr}`;
+        if (target.id !== undefined) {
+          const urlExpr = `new URL(${JSON.stringify(`./${target.id}.mjs`)}, import.meta.url).href`;
+          return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, ${urlExpr}, null`;
+        }
+        if (target.url!) return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, null, ${JSON.stringify(target.url)}`;
+        return `globalThis.__sovaLoadChunk(${JSON.stringify(target.key)}, import.meta.url, null`;
       }
       if (target.id !== undefined) return `${head}${quote}${`./${target.id}.mjs`}${quote}`;
       return `${head}${quote}${target.url!}${quote}`;
     });
-    const compiled = modules.get(file);
-    if (!compiled) modules.set(file, { id, code: rewritten });
-    else compiled.code = rewritten;
+    const compiled: CompiledModule = { id, code: rewritten };
+    modules.set(file, compiled);
+    writeModule(compiled);
     return id;
   };
 
-  const entryId = compileFile(entryPath, entrySource);
-  void entryId;
+  compileFile(entryPath, entrySource);
   return {
     shimUrl,
     entryFile: entryPath,
     modules,
     instantiate() {
       const dir = mkdtempSync(join(tmpdir(), "sova-ua-mount-"));
-      for (const m of modules.values()) writeFileSync(join(dir, `${m.id}.mjs`), m.code);
+      activeDir = dir;
+      written = new Set<number>();
+      for (const m of modules.values()) writeModule(m);
       writeFileSync(join(dir, "empty.mjs"), "export default {};\n");
       const entryUrl = pathToFileURL(join(dir, `${byFile.get(entryPath)!}.mjs`)).href;
-      return { dir, entryUrl, dispose: () => rmSync(dir, { recursive: true, force: true }) };
+      return {
+        dir,
+        entryUrl,
+        ensure(key: string): string {
+          const target = pendingByKey.get(key);
+          if (!target) throw new Error(`user-action proof: no dynamic target for "${key}" (was it compiled?)`);
+          const id = compileFile(target);
+          if (!activeDir) throw new Error("user-action proof: context disposed");
+          return pathToFileURL(join(activeDir, `${id}.mjs`)).href;
+        },
+        dispose: () => {
+          rmSync(dir, { recursive: true, force: true });
+          activeDir = null;
+        },
+      };
     },
     dispose() {},
   };
@@ -430,7 +462,9 @@ function createChunkCompiler(entrySource: string, entryPath: string, sourceRoot:
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 const micro = () => new Promise<void>((r) => queueMicrotask(r));
 async function settle(): Promise<void> {
-  for (let i = 0; i < 8; i++) await micro();
+  for (let i = 0; i < 4; i++) await micro();
+  await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+  for (let i = 0; i < 4; i++) await micro();
 }
 
 function openAddress(nav: Record<string, (...a: unknown[]) => unknown>, screen: string, address: string): void {
@@ -462,7 +496,10 @@ function openAddress(nav: Record<string, (...a: unknown[]) => unknown>, screen: 
 }
 
 /** Runs the proof: mounts the screen at every address in `spec.addresses`, then clicks each entry's declared target
-    and checks its chunk loads. `entry` overrides the repo's screens.tsx bridge for unit tests. */
+    and checks its chunk loads. The screen graph is compiled and imported ONCE per run; each mount gets a fresh DOM root,
+    a cleared loader record, reset navigation signals and the world fixture's reset (if it exports one). The world
+    fixture (spec.world, repo-relative) exports WORLD: its fetch stub, optional reset and optional setup. `entry`
+    overrides the repo's screens.tsx bridge for unit tests. */
 export async function proveUserActions(
   spec: ProofSpec,
   opts: { sourceRoot?: string; entry?: { source: string; path: string } } = {},
@@ -474,10 +511,17 @@ export async function proveUserActions(
     opts.entry?.source ??
     `export * as nav from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/lib/settings-nav.ts")).href)};\nexport * as screens from ${JSON.stringify(pathToFileURL(join(sourceRoot, "src/components/settings/screens.tsx")).href)};\n`;
   const compiler = createChunkCompiler(bridgeSource, opts.entry ? opts.entry.path : bridgePath, sourceRoot);
+  const worldPath = join(sourceRoot, spec.world);
+  const worldMod = (await import(pathToFileURL(worldPath).href)) as {
+    WORLD?: { fetch?: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> };
+    default?: { fetch?: (input: unknown, init?: unknown) => Promise<Response> | Response; reset?: () => void | Promise<void>; setup?: () => void | Promise<void> };
+  };
+  const world = worldMod.WORLD ?? worldMod.default ?? {};
   const doc = createTestDom();
   const g = globalThis as Record<string, unknown>;
   const priorDocument = g.document;
   const priorHook = g.__sovaLoadChunk;
+  const priorFetch = g.fetch;
   g.document = doc;
   const stubs: (() => void)[] = [];
   if (!g.localStorage) {
@@ -485,135 +529,123 @@ export async function proveUserActions(
     g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, String(v)), removeItem: (k: string) => void store.delete(k) };
     stubs.push(() => delete g.localStorage);
   }
-  const priorFetch = g.fetch;
-  g.fetch = (async (input: unknown) => {
-    const url = String(input);
-    if (url.includes("/api/")) return Response.json({});
-    return Response.json({});
-  }) as typeof fetch;
+  const fetchWorld = world.fetch ?? (async () => Response.json({}));
+  g.fetch = (async (input: unknown, init?: unknown) => await fetchWorld(input, init)) as typeof fetch;
   stubs.push(() => { g.fetch = priorFetch; });
+  let recorded = new Set<string>();
+  let activeEnsure: ((key: string) => string) | null = null;
+  g.__sovaLoadChunk = (key: string, modUrl: string | null, directUrl: string | null) => {
+    recorded.add(key);
+    if (directUrl) return import(directUrl);
+    if (!activeEnsure) throw new Error(`user-action proof: loader hook called for "${key}" outside a context`);
+    return import(activeEnsure(key));
+  };
   const failures: string[] = [];
+  let disposeMount: (() => void) | undefined;
+  const unmount = async () => {
+    disposeMount?.();
+    disposeMount = undefined;
+    await settle();
+  };
   try {
-    const entries = spec.entries;
-    const addresses = [...spec.addresses];
-    for (const address of addresses) {
-      const context = compiler.instantiate();
-      const recorded = new Set<string>();
-      g.__sovaLoadChunk = (key: string, url: string) => {
-        recorded.add(key);
-        return import(url);
+    const context = compiler.instantiate();
+    activeEnsure = context.ensure;
+    try {
+      const mod = (await import(context.entryUrl)) as {
+        nav?: Record<string, (...a: unknown[]) => unknown>;
+        screens?: { screenChunks?: { load(screen: string): Promise<{ view(ctx: unknown): unknown }> } };
+        mount?: (screen: string, address: string) => unknown;
       };
-      try {
-        const mod = (await import(context.entryUrl)) as {
-          nav?: Record<string, (...a: unknown[]) => unknown>;
-          screens?: { screenChunks?: { load(screen: string): Promise<{ view(ctx: unknown): unknown }> }; SCREEN_CHUNKS?: Record<string, () => Promise<unknown>> };
-        };
-        const nav = mod.nav ?? {};
-        const screens = mod.screens ?? {};
+      const shim = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
+      for (const entry of spec.entries) {
+        if (recorded.has(entry.target)) {
+          failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded at module load when the screen's graph was imported: a marked import at module scope must not run until its click or a listed address`);
+        }
+      }
+      const nav = mod.nav ?? {};
+      const screens = mod.screens ?? {};
+      await world.setup?.();
+      const mount = async (address: string): Promise<DomNode> => {
+        await unmount();
+        recorded = new Set<string>();
+        await world.reset?.();
         const root = makeNode(doc, "root");
         doc.setRoot(root);
         doc.activeElement = null;
         openAddress(nav, spec.screen, address);
-        let dispose: (() => void) | undefined;
         if (screens.screenChunks?.load) {
           const chunk = await screens.screenChunks.load(spec.screen);
-          const { render } = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
-          dispose = render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+          disposeMount = shim.render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
+        } else if (typeof mod.mount === "function") {
+          disposeMount = shim.render(() => mod.mount!(spec.screen, address), root);
         } else {
-          // A fixture bridge may export `mount(screen, address)` returning the view.
-          const mount = (mod as { mount?: (screen: string, address: string) => unknown }).mount;
-          if (typeof mount !== "function") throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
-          const { render } = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
-          dispose = render(() => mount(spec.screen, address), root);
+          throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
         }
         await settle();
-        for (const entry of entries) {
-          if (recorded.has(entry.target) && !entry.addresses.includes(address)) {
-            failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded when mounted at ${address}, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`);
-          }
-        }
-        dispose?.();
-        await settle();
-      } catch (err) {
-        failures.push(`mounting ${spec.screen} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`);
-      } finally {
-        context.dispose();
-      }
-    }
-    // Click proof per entry, on a fresh mount of the screen's plain address (falling back to a listed address when the
-    // declared target is drawn only there).
-    const plain = `#/settings/${spec.screen}`;
-    for (const entry of entries) {
-      const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];
-      let proved = false;
-      let lastDetail = "";
-      for (const address of candidates) {
-        const context = compiler.instantiate();
-        const recorded = new Set<string>();
-        g.__sovaLoadChunk = (key: string, url: string) => {
-          recorded.add(key);
-          return import(url);
-        };
+        return root;
+      };
+      // Address pass: at every openable address, no user-action chunk may load unless its entry lists that address.
+      for (const address of spec.addresses) {
         try {
-          const mod = (await import(context.entryUrl)) as {
-            nav?: Record<string, (...a: unknown[]) => unknown>;
-            screens?: { screenChunks?: { load(screen: string): Promise<{ view(ctx: unknown): unknown }> } };
-            mount?: (screen: string, address: string) => unknown;
-          };
-          const nav = mod.nav ?? {};
-          const root = makeNode(doc, "root");
-          doc.setRoot(root);
-          doc.activeElement = null;
-          openAddress(nav, spec.screen, address);
-          const { render } = (await import(compiler.shimUrl)) as { render: (code: () => unknown, node: DomNode) => () => void };
-          let dispose: (() => void) | undefined;
-          if (mod.screens?.screenChunks?.load) {
-            const chunk = await mod.screens.screenChunks.load(spec.screen);
-            dispose = render(() => chunk.view({ cwd: null, chatPath: null, openGeneralServer() {} }), root);
-          } else if (mod.mount) {
-            dispose = render(() => mod.mount!(spec.screen, address), root);
-          } else throw new Error(`the entry module exports neither screens.screenChunks nor mount`);
-          await settle();
-          if (recorded.has(entry.target)) {
-            lastDetail = `it already loaded at ${address} before any click`;
-            dispose();
-            await settle();
-            continue;
+          await mount(address);
+          for (const entry of spec.entries) {
+            if (recorded.has(entry.target) && !entry.addresses.includes(address)) {
+              failures.push(`user-action chunk "${entry.key}" (${entry.target}) loaded when mounted at ${address}, which is not in its addresses list (${entry.addresses.length ? entry.addresses.join(", ") : "[]: only its click may load it"})`);
+            }
           }
-          const target = clickTargetOf(root, entry.click);
-          if (!target) {
-            lastDetail = `declared click target ${JSON.stringify(entry.click)} was not found when mounted at ${address}`;
-            dispose();
-            await settle();
-            continue;
-          }
-          mouseClick(doc, target);
-          let loaded = false;
-          for (let i = 0; i < 200; i++) {
+        } catch (err) {
+          failures.push(`mounting ${spec.screen} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      await unmount();
+      // Click proof per entry, on a fresh mount of the screen's plain address (falling back to a listed address when
+      // the declared target is drawn only there).
+      const plain = `#/settings/${spec.screen}`;
+      for (const entry of spec.entries) {
+        const candidates = [plain, ...entry.addresses.filter((a) => a !== plain)];
+        let proved = false;
+        let lastDetail = "";
+        for (const address of candidates) {
+          try {
+            const root = await mount(address);
             if (recorded.has(entry.target)) {
-              loaded = true;
+              lastDetail = `it already loaded at ${address} before any click`;
+              continue;
+            }
+            const target = clickTargetOf(root, entry.click);
+            if (!target) {
+              lastDetail = `declared click target ${JSON.stringify(entry.click)} was not found when mounted at ${address}`;
+              continue;
+            }
+            mouseClick(doc, target);
+            let loaded = false;
+            for (let i = 0; i < 200; i++) {
+              if (recorded.has(entry.target)) {
+                loaded = true;
+                break;
+              }
+              await micro();
+              if (i % 20 === 19) await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+            }
+            if (loaded) {
+              proved = true;
               break;
             }
-            await micro();
-            if (i % 20 === 19) await new Promise<void>((r) => (typeof setImmediate === "function" ? setImmediate(r) : setTimeout(r, 0)));
+            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} did not load ${entry.target}`;
+          } catch (err) {
+            lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`;
           }
-          dispose();
-          await settle();
-          if (loaded) {
-            proved = true;
-            break;
-          }
-          lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} did not load ${entry.target}`;
-        } catch (err) {
-          lastDetail = `clicking ${JSON.stringify(entry.click)} at ${address} failed: ${err instanceof Error ? err.message : String(err)}`;
-        } finally {
-          context.dispose();
         }
+        if (!proved) failures.push(`user-action import "${entry.key}": ${lastDetail}`);
       }
-      if (!proved) failures.push(`user-action import "${entry.key}": ${lastDetail}`);
+      await unmount();
+    } finally {
+      activeEnsure = null;
+      context.dispose();
     }
     if (failures.length) throw new Error(`user-action proof for ${spec.screen} failed:\n- ${failures.join("\n- ")}`);
   } finally {
+    disposeMount?.();
     g.document = priorDocument;
     g.__sovaLoadChunk = priorHook;
     for (const undo of stubs.splice(0).reverse()) undo();

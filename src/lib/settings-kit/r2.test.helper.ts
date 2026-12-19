@@ -158,10 +158,107 @@ function textEdges(decl: Setting<any>): R2Edge[] {
   return ordered(edges, decl.default);
 }
 
+/** A model setting's value shape (RowCopy.picker): a worker tuple, a model pick, or a model ref. */
+type ModelShape = "worker" | "pick" | "ref";
+
+/** Valid picks for each model shape (models the routes accept: Claude's canonical ids, a plain pi ref, a provider/model pick). */
+const WORKER_SAMPLES: Record<string, unknown>[] = [
+  { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" },
+  { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" },
+  { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" },
+];
+const PICK_SAMPLES: Record<string, unknown>[] = [{ model: "zai/glm-5.3", thinking: "high" }, { model: "openai/gpt-5.2" }];
+const REF_SAMPLES: unknown[] = ["zai/glm-5.3", "openai/gpt-5.2"];
+/** Picks each route refuses (a bad effort, a model with no provider prefix, a bad thinking level, not a model at all). */
+const MODEL_BAD: Readonly<Record<ModelShape, unknown[]>> = {
+  worker: [{ backend: "claude-code", model: "claude-haiku-5-5", effort: "nope" }, { backend: "pi", model: "no-slash", effort: "off" }, "not a model"],
+  pick: [{ model: "no-slash" }, { model: "openai/gpt-5.2", thinking: "nope" }, "not a model"],
+  ref: ["no-slash", 7],
+};
+
+/**
+ * Model settings whose value shape no declaration carries (a null default with the parser on the owner's side): the
+ * shape their row draws (RowCopy.picker). A model setting neither here, nor given by its default, nor accepted by its
+ * declaration's own parse, fails generation by name until it is given its samples.
+ */
+const MODEL_SHAPES: Readonly<Record<string, ModelShape>> = {
+  "decisions.fallback": "worker",
+  "memory.fallback": "worker",
+  "overseer.model": "ref",
+  "merge-queue.review-model": "pick",
+  "merge-queue.thread-model": "pick",
+};
+
+function modelShape(decl: Setting<any>): ModelShape {
+  const d = decl.default as unknown;
+  if (typeof d === "string") return "ref";
+  if (d && typeof d === "object") {
+    if ("backend" in (d as object)) return "worker";
+    if ("model" in (d as object)) return "pick";
+  }
+  if (decl.parse) {
+    const probes: readonly (readonly [ModelShape, unknown])[] = [
+      ["worker", WORKER_SAMPLES[0]],
+      ["pick", PICK_SAMPLES[1]],
+      ["ref", REF_SAMPLES[0]],
+    ];
+    for (const [shape, sample] of probes) {
+      const out = decl.parse(sample, undefined);
+      if (out !== undefined && out !== null && isDeepStrictEqual(out, sample)) return shape;
+    }
+  }
+  const named = MODEL_SHAPES[decl.id];
+  if (named) return named;
+  throw new Error(`r2: ${decl.id}: no sample shape for its model value (its declaration has no default or parse that names one, and MODEL_SHAPES doesn't name it)`);
+}
+
+/** A list is picked whole (never typed); its rule checks its items one per line (`form.ts listProblem`). */
+function listEdges(decl: Setting<any>): R2Edge[] {
+  const rule = decl.rule;
+  // Canonical clean candidates (trimmed, no trailing slash, no blanks): what the owners keep as picked. A list with
+  // no rule has no way to tell a valid item from its owner's own shape, so only its default is an edge.
+  const candidates: string[][] = rule ? [[], ["/srv/x"], ["/srv/x", "/var/y"], ["~/work/client"], ["~"], ["docs"], ["relative/path"], ["/srv/x", "relative/path"]] : [[]];
+  if (rule) candidates.push(Array.from({ length: 101 }, (_, i) => `/srv/${i}`));
+  const seen = new Set<string>();
+  const edges: R2Edge[] = [];
+  for (const value of candidates) {
+    const key = JSON.stringify(value);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const why = `picked [${value.join(", ")}]`;
+    const verdict = rule ? check(rule, value.join("\n")) : null;
+    if (!verdict || verdict.ok) edges.push({ pick: value, valid: true, value, why });
+    else edges.push({ pick: value, valid: false, probe: value, why, message: verdict.message });
+  }
+  if (!edges.some((e) => e.valid)) throw new Error(`r2: ${decl.id}: no valid edge from its rule (add a sample)`);
+  return ordered(edges, decl.default);
+}
+
+/** Valid picks of a model's shape (its default and null the default when it may hold none), then picks the route refuses. */
+function modelEdges(decl: Setting<any>): R2Edge[] {
+  const shape = modelShape(decl);
+  const valid: unknown[] = [decl.default === null ? null : decl.default, ...(shape === "worker" ? WORKER_SAMPLES : shape === "pick" ? PICK_SAMPLES : REF_SAMPLES)];
+  const seen = new Set<string>();
+  const edges: R2Edge[] = [];
+  const add = (value: unknown, ok: boolean) => {
+    const key = JSON.stringify(value);
+    if (seen.has(key)) return;
+    seen.add(key);
+    const why = `picked ${shown(value)}`;
+    edges.push(ok ? { pick: value, valid: true, value, why } : { pick: value, valid: false, probe: value, why });
+  };
+  for (const value of valid) add(value, true);
+  for (const value of MODEL_BAD[shape]) add(value, false);
+  if (!edges.some((e) => e.valid)) throw new Error(`r2: ${decl.id}: no valid edge for its model shape`);
+  return ordered(edges, decl.default);
+}
+
 /**
  * The edges generated from one declaration: both switch states; every choice plus values outside it; a number's
  * limits, half-typed text, blank when optional and one past each end; a text's length edges or its custom rule's
- * probes. Every edge is classified by the declaration's own rule, never by a second copy of its limits.
+ * probes; a list's clean paths classified by its rule; a model's shape samples (default, null, valid picks and picks
+ * the routes refuse). Every edge is classified by the declaration's own rule, default, parse or shape, never by a
+ * second copy of its limits.
  */
 export function r2Edges(decl: Setting<any>): R2Edge[] {
   switch (decl.kind) {
@@ -180,8 +277,12 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
       return numberEdges(decl);
     case "text":
       return textEdges(decl);
+    case "list":
+      return listEdges(decl);
+    case "model":
+      return modelEdges(decl);
     default:
-      throw new Error(`r2: ${decl.id}: no generated edges for kind "${decl.kind}" (composite editors are hand-written; list/model rows arrive at G2)`);
+      throw new Error(`r2: ${decl.id}: no generated edges for kind "${decl.kind}" (composite editors are hand-written)`);
   }
 }
 
@@ -195,7 +296,6 @@ export function r2Exception(decl: Setting<any>): string | null {
   if (decl.kind === "composite") return "composite editor: hand-written over its field bindings (G3)";
   if (decl.setElsewhere) return `set elsewhere (${decl.setElsewhere.where}): no row on this screen`;
   if (decl.dependsOn) return `depends on another value (${decl.dependsOn}): hand-written edges`;
-  if (decl.kind === "list" || decl.kind === "model") return `${decl.kind}: G2 row; generated with the row's samples at G2`;
   const store = STORES[decl.store];
   if (store.place === "project-file" || store.place === "per-project") return `store ${decl.store} (${store.place}): needs a scratch project`;
   return null;
@@ -284,7 +384,7 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     const nf = form.field(nid) as FieldBinding<any>;
     const n = nf.decl as Setting<any>;
     // A secret is never read back, so it has no edges to seed (a key with no rule has none at all).
-    if (n.secret || n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
+    if (n.secret || n.kind === "composite") continue;
     if (!nf.shown() || nf.disabled() !== null) continue;
     const keep = keeps.get(nid) ?? [];
     const edge = r2Edges(n).find(
@@ -376,13 +476,15 @@ export const R2_CHECKS: readonly R2Check[] = [
           if (edge.input === undefined && edge.pick === undefined) continue; // server-only malformed value: refusal check
           applyEdge(f, edge);
           if (decl.rule) {
-            const shared = check(decl.rule, edge.input ?? edge.pick);
+            // A list's rule is over its items one per line (form.ts listProblem); a box's is over its raw text.
+            const shared = check(decl.rule, decl.kind === "list" ? (edge.pick as string[]).join("\n") : edge.input ?? edge.pick);
             if (shared.ok) {
               assert.equal(f.problem(), null, `${decl.id}: the field refuses ${edge.why}, which the shared rule takes: ${f.problem()}`);
               assert.deepEqual(f.value(), edge.value, `${decl.id}: the field's parsed value for ${edge.why} is not the shared rule's`);
             } else {
               assert.equal(f.problem(), shared.message, `${decl.id}: the field's problem for ${edge.why} is not the shared rule's own words`);
-              assert.equal(f.value(), undefined, `${decl.id}: the field parses ${edge.why} while its rule refuses it`);
+              if (decl.kind === "list") assert.deepEqual(f.value(), edge.pick, `${decl.id}: a picked list stays in the draft while its rule refuses it`);
+              else assert.equal(f.value(), undefined, `${decl.id}: the field parses ${edge.why} while its rule refuses it`);
             }
           } else if (edge.valid) {
             assert.equal(f.problem(), null, `${decl.id}: the field refuses ${edge.why}: ${f.problem()}`);

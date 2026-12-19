@@ -126,6 +126,16 @@ export const PROFILES = screen("profiles", {
       // written to match): its Visuals are taken at the chat's first build and kept, its Eagerness and style read at each turn.
       { context: "new-chats", when: "next-new-chat", note: "the Visuals a new chat with no helper pick starts with, from the default helper profile (subagent-profiles-default.json, written to match)", by: ["server/align-settings.ts"] },
       { context: "open-chats", when: "next-message", note: "the Eagerness and writing style a chat with no helper pick runs each turn with, from the default helper profile", by: ["server/modes/engine.ts"] },
+      // The helpers of a chat with no helper pick, and of a playbook run, come from the default helper profile too
+      // (pi-config/extensions/subagents/subagent-profiles.ts resolveSubagents over subagent-profiles-default.json).
+      // The subagents extension resolves it afresh at each team action (team_create, team_add, a successor): the
+      // coordinator's and monitor's models from its team roles, each member's from its routes by kind of work.
+      { context: "teams", when: "next-worker", note: "a team a chat with no helper pick creates or adds to: the coordinator's and monitor's models from the default helper profile's team roles, each member's from its routes by kind of work", by: ["pi-config/extensions/subagents/index.ts"] },
+      // The mode engine re-reads it when the chat next starts a turn (agentStart), and tells the chat Delegate's routes.
+      { context: "workers", when: "next-message", note: "the routes a chat with no helper pick is told to start each kind of worker on, from the default helper profile", by: ["server/modes/engine.ts"] },
+      // A playbook run's card resolves the default helper profile alone (never the accounts' built-in) when its run starts.
+      { context: "workers", when: "next-session", note: "a playbook run started after: its helpers' models by kind of work, from the default helper profile", by: ["server/playbook-runs/env.ts"] },
+      { context: "teams", when: "next-session", note: "a playbook run started after: its teams' coordinator and monitor models, from the default helper profile", by: ["server/playbook-runs/env.ts"] },
       // Each start path of a project's coding sessions on its own: the default's modes once missed one (al_1's history).
       { context: "project-sessions", when: "next-session", note: "a coding session the project overseer starts, and the mode its project page says they start in", by: ["server/project-overseer.ts", "server/project-coding-mode.ts", "server/coding-default-profile.ts"] },
       // A verb playbook run takes the default's modes, with align, when it starts, and pins them in its build; a carry-on

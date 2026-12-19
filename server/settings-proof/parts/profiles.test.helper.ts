@@ -13,7 +13,9 @@ export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = 
     [
       "merge-queue",
       "gathering-sessions",
-      "open-chats"
+      "open-chats",
+      "teams",
+      "workers"
     ]
   ],
   "profiles.helpers": [

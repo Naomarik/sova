@@ -1,6 +1,10 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { FIND_LABEL, searchSettings, type SearchEntry } from "../lib/settings/search";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
+import { readSettingsFacts } from "../lib/settings/find-facts";
+import { settingsWorld, type SettingsFacts } from "../lib/settings/find-world";
+import { searchSectionsOfPages } from "../lib/settings/page-sections";
+import { PAGES as KIT_PAGES } from "../lib/settings-pages";
 import type { SettingsTab } from "../lib/settings-nav";
 import { SearchField } from "./form";
 import { Icon } from "./ui";
@@ -19,11 +23,10 @@ interface FindOption {
 
 const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAGES_BY_ID[screen].group)!.label;
 
-/** A search hit as a row: a screen reads its group, a setting the screen (and section) it is on. */
+/** A search hit as a row: a screen reads its group; a section or a setting, the screen (and section) it is on. */
 function hitOption(hit: SearchEntry, i: number): FindOption {
   const page = PAGES_BY_ID[hit.screen];
-  // The section's own title, once hits carry one (Kit's pages); none today.
-  const section: string | undefined = undefined;
+  const section = hit.kind === "section" ? undefined : hit.sectionTitle;
   return {
     key: `settings-find-hit-${i}`,
     label: hit.label,
@@ -53,7 +56,13 @@ export function SettingsFind(props: {
   let trigger!: HTMLButtonElement;
   let box!: HTMLDivElement;
 
-  const hits = createMemo(() => searchSettings(query()).map(hitOption));
+  /** What the server says now of the facts the declarations' conditions name; none known until the box first opens. */
+  const [facts, setFacts] = createSignal<SettingsFacts>({ values: {}, holds: {} });
+  const lookups = createMemo(() => {
+    const { visibility, world } = settingsWorld(facts());
+    return { visibility, sections: searchSectionsOfPages(KIT_PAGES, world) };
+  });
+  const hits = createMemo(() => searchSettings(query(), lookups()).map(hitOption));
   /** The empty list: every screen, in its group. */
   const groups = createMemo(() =>
     PAGE_GROUPS.map((g) => ({
@@ -83,6 +92,7 @@ export function SettingsFind(props: {
     setQuery("");
     setActive(-1);
     setOpen(true);
+    void readSettingsFacts().then(setFacts);
     document.getElementById("settings-find-q")?.focus();
   };
   const hide = (refocus: boolean) => {

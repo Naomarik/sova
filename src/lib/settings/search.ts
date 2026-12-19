@@ -22,10 +22,14 @@ export const FIND_LABEL = `Find a setting · all ${PAGES.length}`;
 export interface SearchSection {
   /** The section's address id: `#/settings/<screen>/section/<id>`. */
   readonly id: string;
-  /** Its heading on the screen. */
-  readonly title: string;
+  /** Its heading on the screen; a screen's opening section has none, and is no destination of its own. */
+  readonly title?: string;
   /** The declaration ids it shows, in order. */
   readonly items: readonly string[];
+  /** Hidden now (every item in it is), as Kit's sectionState says: not a destination while so. */
+  readonly hidden?: boolean;
+  /** Not on this computer (every item in it isn't), as Kit's sectionState says: not a destination while so. */
+  readonly unavailable?: boolean;
 }
 
 /** One screen's sections, in page order: the screen pages' lookup, injected. Default: none. */
@@ -124,17 +128,24 @@ export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions =
       text: tokensOf([page.title, ...(page.aliases ?? [])]),
       names: namesOf([page.title, ...(page.aliases ?? [])]),
     };
-    const sectionEntries: SearchEntry[] = sections.map((section) => ({
-      kind: "section",
-      screen: page.id,
-      screenTitle: page.title,
-      group: page.group,
-      label: section.title,
-      section: section.id,
-      sectionTitle: section.title,
-      text: tokensOf([section.title, section.id.replace(/-/g, " ")]),
-      names: namesOf([section.title]),
-    }));
+    // A section is a destination while it has a heading and is shown and available here.
+    const sectionEntries: SearchEntry[] = sections.flatMap((section): SearchEntry[] =>
+      section.title && !section.hidden && !section.unavailable
+        ? [
+            {
+              kind: "section",
+              screen: page.id,
+              screenTitle: page.title,
+              group: page.group,
+              label: section.title,
+              section: section.id,
+              sectionTitle: section.title,
+              text: tokensOf([section.title, section.id.replace(/-/g, " ")]),
+              names: namesOf([section.title]),
+            },
+          ]
+        : [],
+    );
     const own = all.filter((d) => d.id.startsWith(`${page.id}.`)).flatMap((d): SearchEntry[] => {
       if (d.secret) return [];
       // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
@@ -153,7 +164,7 @@ export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions =
           group: page.group,
           id: d.id,
           label: searchLabelOf(d),
-          ...(section ? { section: section.id, sectionTitle: section.title } : {}),
+          ...(section ? { section: section.id, ...(section.title ? { sectionTitle: section.title } : {}) } : {}),
           text: words.text,
           names: words.names,
         },

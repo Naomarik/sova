@@ -50,7 +50,7 @@ test("with no lookup and no screen placing them, only the unconditional declarat
   assert.deepEqual(all.filter((d) => d.secret).map((d) => d.id).sort(), SECRET_IDS);
   assert.deepEqual(all.filter((d) => isSetting(d) && d.setElsewhere).map((d) => d.id).sort(), SET_ELSEWHERE_IDS);
   // No lookup: conditional declarations are left out; every unconditional one is listed.
-  assert.deepEqual(CONDITIONAL_IDS, ["experimental.briefing-mode", "general.agent-cpu"]);
+  assert.deepEqual(all.filter((d) => !d.secret && (d.visibleWhen || d.available)).map((d) => d.id).sort(), ["experimental.briefing-mode", "general.agent-cpu"]);
   assert.deepEqual(buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort(), UNCONDITIONAL_IDS);
   // A lookup saying shown and available includes them; then every non-secret, non-set-elsewhere declaration is listed.
   assert.deepEqual(buildIndex(PAGES, { visibility: ALL_SHOWN }).flatMap((e) => (e.id ? [e.id] : [])).sort(), LISTED_IDS);
@@ -161,6 +161,18 @@ test("a hit names its screen, its section's name and the declaration; sections a
   // Unwired (no sections lookup): declarations carry no section.
   assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.section, undefined);
   assert.equal(searchSettings("Eagerness").find((h) => h.id === "alignment.eagerness")!.sectionTitle, undefined);
+});
+
+test("a section is a destination only while it has a heading and is shown and available; untitled, it still places its rows", () => {
+  const destinations = (sections: readonly SearchSection[]) =>
+    buildIndex(PAGES, { sections: sectionsOn("overseer", sections) }).filter((e) => e.kind === "section").map((e) => e.section);
+  assert.deepEqual(destinations([{ id: "overseer-limits", title: "Limits", items: [] }]), ["overseer-limits"]);
+  assert.deepEqual(destinations([{ id: "overseer-limits", title: "Limits", items: [], hidden: true }]), [], "hidden");
+  assert.deepEqual(destinations([{ id: "overseer-limits", title: "Limits", items: [], unavailable: true }]), [], "unavailable");
+  assert.deepEqual(destinations([{ id: "overseer-limits", items: [] }]), [], "a screen's opening section has no heading");
+  // Untitled, a section still places a row set elsewhere, which then names its section but no section title.
+  const placed = entryOf("overseer.memory", { sections: sectionsOn("overseer", [{ id: "top", items: ["overseer.memory"] }]) })!;
+  assert.deepEqual([placed.section, placed.sectionTitle], ["top", undefined]);
 });
 
 test("a declaration with a searchLabel shows it as the hit label, and its plain label is still findable", () => {

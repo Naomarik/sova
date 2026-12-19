@@ -6,7 +6,7 @@ import type { Page } from "../../../shared/settings-kit";
 import { SCREENS } from "../../../shared/settings/declare";
 import { PAGES } from "../settings-pages";
 import { resolveSettingsAddress } from "./address";
-import { EVERY_ITEM_SHOWN, pageSections, sectionsOfPages } from "./page-sections";
+import { EVERY_ITEM_SHOWN, pageSections, searchSectionsOfPages, sectionsOfPages } from "./page-sections";
 
 const page = {
   screen: "organizations",
@@ -41,4 +41,14 @@ test("no screen's page names one address twice", () => {
     const ids = all(screen).map((s) => s.id);
     assert.equal(new Set(ids).size, ids.length, `${screen}: ${ids.join(", ")}`);
   }
+});
+
+test("the find box's sections carry each section's heading, the declarations it shows, and its state now", () => {
+  const pages = { ...PAGES, organizations: page };
+  assert.deepEqual(searchSectionsOfPages(pages)("organizations"), [
+    { id: "photos", title: "Photos", items: ["organizations.photos"] },
+    { id: "about", items: [] },
+  ]);
+  assert.deepEqual(searchSectionsOfPages(pages, { shown: () => false, unavailable: () => null })("organizations")[0], { id: "photos", title: "Photos", items: ["organizations.photos"], hidden: true });
+  assert.deepEqual(searchSectionsOfPages(pages, { shown: () => true, unavailable: () => "No." })("organizations")[0], { id: "photos", title: "Photos", items: ["organizations.photos"], unavailable: true });
 });

@@ -293,6 +293,69 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.match(after.text, /^Reset Alignment to Defaults/);
   });
 
+  test("a headingless section is a find destination: its item's pick scrolls to the section and focuses its first row", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    // Alignment's untitled `defaults` section holds the reset action. A fixture first row injected ahead of it
+    // shows the rule: an untitled section has no heading, so its first row takes focus (made focusable for the moment).
+    await open("alignment");
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    await page.evaluate(() => {
+      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .sec-body")!;
+      const probe = document.createElement("div");
+      probe.id = "headingless-first-row";
+      probe.textContent = "First row of the headingless section.";
+      body.prepend(probe);
+      document.querySelector<HTMLElement>("#settings-panel-alignment")!.scrollTop = 0;
+    });
+    const before = await panel.evaluate((p) => p.scrollTop);
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Reset Alignment to Defaults");
+    await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
+    await page.keyboard.press("Enter");
+    await until(
+      "focus is on the headingless section's first row, inside the panel",
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const row = document.getElementById("headingless-first-row");
+          if (!p || !row || document.activeElement !== row) return false;
+          const r = row.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.tagName}#${a?.id} "${(a?.textContent ?? "").trim().slice(0, 40)}"; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
+        }),
+    );
+    const after = await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+      const row = document.getElementById("headingless-first-row")!;
+      return { scrollTop: p.scrollTop, tabindex: row.getAttribute("tabindex"), focused: document.activeElement === row };
+    });
+    assert.ok(after.scrollTop > before, `the panel didn't scroll to the section (${before} -> ${after.scrollTop})`);
+    assert.equal(after.tabindex, "-1", "the first row wasn't made focusable");
+    assert.equal(after.focused, true);
+    await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
+    // The section itself is reachable by address: its link scrolls there and focuses the same first row.
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/alignment/section/defaults`);
+    await dialog().waitFor({ timeout: 30_000 });
+    const reset = page.locator('#settings-panel-alignment [data-item="alignment.reset"]');
+    await reset.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    await until(
+      "the section link focuses the headingless section's first row",
+      () => page.evaluate(() => document.activeElement === document.querySelector('#settings-panel-alignment [data-item="alignment.reset"]')),
+      10_000,
+      () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id || (document.activeElement as HTMLElement | null)?.tagName || "none"),
+    );
+  });
+
   test("the find box reads the facts it guards entries with when it opens", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
     await open("general");

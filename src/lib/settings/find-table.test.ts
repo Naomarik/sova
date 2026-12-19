@@ -145,6 +145,25 @@ test("a setting hit folds into its section hit when it is the section's only ite
   assert.deepEqual(review.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Adversarial review", "review", "alignment.review"]]);
 });
 
+test("an item hit in an untitled section carries that section's id, and the table adds no words for the untitled section", () => {
+  // A kit-drawn page with an untitled section holding one declared row: it places its row, but names no heading.
+  const pages = { ...KIT_PAGES, alignment: { screen: "alignment", sections: [{ id: "untitled-block", items: [{ row: "alignment.eagerness" }] }] } as unknown as Page<"alignment"> };
+  const table = findTable(settingsList(), pages, () => true);
+  assert.deepEqual(table.sections.alignment, [["untitled-block", "", 1, ["alignment.eagerness"]]]);
+  const find = findIn(table);
+  const hit = find("Eagerness", { values: {}, holds: {} }).find((e) => e.id === "alignment.eagerness")!;
+  assert.equal(hit.section, "untitled-block", "the item hit carries its section's id");
+  assert.equal(hit.sectionTitle, undefined, "an untitled section names no title");
+  // The untitled section contributes no words of its own: its id finds nothing, and no section hit exists for it.
+  const world = { shown: () => true, unavailable: () => null };
+  const entries = indexOver(SCREEN_PAGES, table.rows, {
+    sections: (screen) => (table.sections[screen] ?? []).map((row) => searchSectionOf(row, world)),
+    visibility: () => ({ shown: true, available: true }),
+  });
+  assert.deepEqual(entries.filter((e) => e.kind === "section" && e.section === "untitled-block"), []);
+  assert.deepEqual(find("untitled block", { values: {}, holds: {} }).filter((e) => e.screen === "alignment"), []);
+});
+
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {
   const { queries, facts } = cases();
   const everyDrawn = () => true;

@@ -7,7 +7,8 @@
 // declarations: for every ordered pair of each setting's values, save A through the extension's writer, read; save B,
 // read; rewrite the file by hand, in place, keeping its time, size and inode, read. Then the read point against the
 // shared in-force rule over the owner's strict parse, document by document, and a scan over every form of import: only
-// the owner opens the file, and only a place a declaration names, or the row's GET, calls the read point.
+// the owner opens the file, and only a place a declaration names, or the row's GET, calls the read point, and each
+// setting a caller reads through it (read-point-picks.test.helper.ts) is one it is a place of, or one it only shows.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { rmSync, writeFileSync } from "node:fs";
@@ -26,7 +27,8 @@ import {
   writeTeamBriefing,
   type TeamBriefingInForce,
 } from "../../pi-config/extensions/subagents/briefing.ts";
-import { handEdit, importersOf, pairs, productSources, reachBeyond, still } from "./read-point.test.helper";
+import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
+import { readsThrough, type Use } from "./read-point-picks.test.helper";
 
 type Id = keyof TeamBriefingInForce;
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "team-briefing");
@@ -64,10 +66,9 @@ describe("team briefing's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        still(FILE());
-        assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEdit(FILE(), (doc) => ({ ...doc, [FIELD[id]]: a }));
-        assert.deepEqual(reads(id), all(id, a), "after the hand edit");
+        const edited = handEdit(FILE(), (doc) => ({ ...doc, [FIELD[id]]: a }), () => reads(id));
+        assert.deepEqual(edited.before, all(id, b), "after the second save");
+        assert.deepEqual(edited.after, all(id, a), "after the hand edit");
         assert.deepEqual(teamBriefingInForce(agentRoot())[id], { value: a, why: "stored", stored: a });
       });
 });
@@ -130,7 +131,20 @@ const ANY = [
 const OWNER_ALLOWED: Record<string, { names: string[]; why: string }> = {
   "server/web-settings.ts": { names: ["writeTeamBriefing"], why: "the row's own PUT" },
 };
-const SHOW_ONLY: Record<string, string> = { "server/web-settings.ts": "the row's own GET (readWebSettings), which shows the file's switch and mode" };
+const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = { "server/web-settings.ts": { shows: "all", why: "the row's own GET (readWebSettings), which shows the file's switch and mode" } };
+/**
+ * Each function of the read point and the settings one use of its answer reads (read-point-picks.test.helper.ts
+ * usesOf): teamBriefingInForce by id (whole, both), readTeamBriefing by its `.value` (its state, file and errors read
+ * none), teamBriefingOf both (the mode while the switch is on), teamBriefingOn the switch, briefingMode the mode.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  teamBriefingInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL()),
+  readTeamBriefing: (u) => ("whole" in u || u.field === "value" ? ALL() : []),
+  teamBriefingOf: () => ALL(),
+  teamBriefingOn: () => ["experimental.team-briefing"],
+  briefingMode: () => ["experimental.briefing-mode"],
+};
 /** Product modules that name the file outside the owner, and why none of them reads it. */
 const NAMES_FILE: Record<string, string> = {
   "shared/settings/stores.ts": "the store's declaration",
@@ -151,5 +165,28 @@ describe("team briefing has one read point", () => {
     const callers = importersOf(sources, MODULE, READ_POINT).filter((m) => m !== OWNER);
     assert.deepEqual(callers.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows team briefing is one of its places: add it to the follower's by");
     for (const m of ["pi-config/extensions/subagents/index.ts", "pi-config/extensions/mode/prompt.ts", ...Object.keys(SHOW_ONLY)]) assert.ok(callers.includes(m), `${m} calls the read point`);
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = importersOf(sources, MODULE, READ_POINT)
+      .filter((m) => m !== OWNER && !SHOW_ONLY[m])
+      .flatMap((m) => {
+        const src = sources.find((f) => f.path === m)!;
+        return readsThrough(src.text, READERS, src.found.filter((i) => i.from === MODULE).flatMap((i) => i.names))
+          .filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
+          .map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads a team briefing setting is one of that setting's places (or shows it, SHOW_ONLY)");
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => new RegExp(`\\b${n}\\b`).test(text)));
+    assert.deepEqual(r("function build(teamBriefing = teamBriefingOn()) {}"), ["experimental.team-briefing"]);
+    assert.deepEqual(r("const briefing = teamBriefingOf(agentDir());"), ALL().sort());
+    assert.deepEqual(r("const read = readTeamBriefing(dir); return read.state;"), ALL().sort(), "kept in a variable: read whole");
+    assert.deepEqual(r("const f = readTeamBriefing(dir).file;"), []);
+    assert.deepEqual(r('const m = teamBriefingInForce(dir)["experimental.briefing-mode"].value;'), ["experimental.briefing-mode"]);
   });
 });

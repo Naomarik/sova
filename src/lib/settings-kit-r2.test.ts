@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -23,7 +23,34 @@ const TEXT = setting<string>({ id: "organizations.r2-text", kind: "text", label:
 const CUSTOM = setting<string>({ id: "organizations.r2-custom", kind: "text", label: "R2 custom", rule: { kind: "custom", label: "R2 custom", issue: (t) => (t === "ok" ? null : "Only ok is taken.") }, default: "ok", store: "baton", key: "r2Custom", save: "staged", followers });
 const CHOICE = setting<"a" | "b">({ id: "organizations.r2-choice", kind: "choice", label: "R2 choice", choices: ["a", "b"], default: "a", store: "baton", key: "r2Choice", save: "staged", followers });
 const SWITCH = setting<boolean>({ id: "organizations.r2-switch", kind: "switch", label: "R2 switch", default: false, store: "baton", key: "r2Switch", save: "staged", followers });
-const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH] as const;
+const LIST = setting<string[]>({
+  id: "organizations.r2-list",
+  kind: "list",
+  label: "R2 list",
+  rule: { kind: "custom", label: "R2 list", issue: (t) => (t.trim() === "" || t.split("\n").every((line) => line.startsWith("/")) ? null : "Use full paths.") },
+  default: [],
+  store: "baton",
+  key: "r2List",
+  save: "staged",
+  followers,
+});
+const MODEL = setting<Record<string, unknown> | null>({
+  id: "organizations.r2-model",
+  kind: "model",
+  label: "R2 model",
+  default: null,
+  parse: (raw) => {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const r = raw as { model?: unknown; thinking?: unknown };
+    if (typeof r.model !== "string" || !/^[^\s/]+\/\S+$/.test(r.model)) return undefined;
+    return { model: r.model, ...(typeof r.thinking === "string" ? { thinking: r.thinking } : {}) } as Record<string, unknown>;
+  },
+  store: "baton",
+  key: "r2Model",
+  save: "staged",
+  followers,
+});
+const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH, LIST, MODEL] as const;
 /** A secret with no rule (Public links' connector token): never read back, so it has no edges. */
 const SECRET = setting<string>({ id: "organizations.r2-secret", kind: "text", label: "R2 secret", secret: true, default: "", store: "baton", key: "r2Secret", save: "staged", followers });
 
@@ -38,6 +65,8 @@ interface Breaks {
   refusalOtherWords?: boolean;
   /** The write drops every key it didn't change back to its default (a whole-file write that omits untouched keys). */
   resetNeighbours?: boolean;
+  /** The missing case leaves the store's older file in place (missing would read the inherited value). */
+  legacyKeptOnRemove?: boolean;
 }
 
 const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be one of ${(decl.choices ?? []).map(String).join(", ")}.`;
@@ -48,6 +77,20 @@ function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): stri
   if (value === null && decl.default === null) return null;
   if (decl.kind === "switch") return typeof value === "boolean" ? null : `${decl.label} must be on or off.`;
   if (decl.kind === "choice") return (decl.choices ?? []).some((c) => Object.is(c, value)) ? null : choiceSentence(decl);
+  if (decl.kind === "list") {
+    if (!Array.isArray(value) || value.some((x) => typeof x !== "string")) return "Expected a list of strings.";
+    if (!decl.rule) return null;
+    const c = check(decl.rule, (value as string[]).join("\n"));
+    return c.ok ? null : c.message;
+  }
+  if (decl.kind === "model") {
+    if (value === null) return null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return `Expected { model: "provider/model" } or null.`;
+    const v = value as { model?: unknown; thinking?: unknown };
+    if (typeof v.model !== "string" || !/^[^\s/]+\/\S+$/.test(v.model)) return "model is written as provider/model";
+    if (v.thinking !== undefined && !["off", "minimal", "low", "medium", "high", "xhigh", "max"].includes(String(v.thinking))) return "thinking is not a level";
+    return null;
+  }
   const rule = decl.rule;
   if (!rule) return null;
   if (rule.kind === "whole") {
@@ -61,7 +104,7 @@ function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): stri
 }
 
 /** An in-memory world: the stub form over the interfaces, and a stub server behind the Transport. */
-function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World {
+function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?: { value: unknown; ignoreInherited?: boolean }): R2World {
   const byId = new Map<string, Setting<any>>(decls.map((d) => [d.id, d]));
   const lookup = (id: string): Setting<any> => {
     const d = byId.get(id) ?? (declOf(id) as Setting<any> | undefined);
@@ -69,7 +112,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
     return d;
   };
   const store = new Map<string, unknown>();
-  const values = (): Record<string, unknown> => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : d.default]));
+  // A store with an older file starts with it present, so the missing case really removes it.
+  let legacyOn = legacy !== undefined;
+  const values = (): Record<string, unknown> => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : legacyOn && legacy ? legacy.value : d.default]));
 
   const transport: Transport = async (_path, init) => {
     const method = init?.method ?? "GET";
@@ -135,6 +180,13 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
           if (state.raw !== null && rule) {
             const c = check(fieldRule!, state.raw);
             return c.ok ? null : c.message;
+          }
+          if (decl.kind === "list" && rule) {
+            const v = state.picked ? state.pickValue : saved[id];
+            if (Array.isArray(v)) {
+              const c = check(fieldRule!, (v as string[]).join("\n"));
+              return c.ok ? null : c.message;
+            }
           }
           return null;
         },
@@ -262,10 +314,19 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
     transport,
     readOwner: (id) => {
       const d = lookup(id);
-      return store.has(id) ? store.get(id) : d.default;
+      if (store.has(id)) return store.get(id);
+      if (legacyOn && legacy) return legacy.value;
+      return d.default;
     },
     remove: (id) => {
       store.delete(id);
+      if (legacy && !breaks.legacyKeptOnRemove) legacyOn = false;
+    },
+    legacyOf: (decl) => (legacy ? { file: "legacy.json", doc: legacy.value } : null),
+    seedLegacy: async (decl) => {
+      store.delete(decl.id);
+      legacyOn = true;
+      return legacy!.ignoreInherited ? decl.default : legacy!.value;
     },
   };
 }
@@ -293,7 +354,7 @@ async function runChecks(decl: Setting<any>, world: R2World): Promise<string[]> 
   const spec = stubSpec([decl], screenOf(decl.id), `R2 ${decl.label}`);
   const failed: string[] = [];
   for (const c of R2_CHECKS) {
-    if (!c.applies(decl)) continue;
+    if (!r2Applies(c, decl, world)) continue;
     try {
       await c.run(decl, spec, world);
     } catch {
@@ -377,9 +438,61 @@ describe("R2 generator: edges from the declaration", () => {
     for (const e of outside) assert.equal(e.pick, undefined, "an outside choice is never fed through pick");
     assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [true, false], "both states, the default last so both really save");
   });
-  test("an unsupported kind is refused at generation (composite is hand-written; list/model wait for G2)", () => {
+  test("an unsupported kind is refused at generation (composite is hand-written)", () => {
     assert.throws(() => r2Edges(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })), /no generated edges for kind "composite"/);
     assert.match(r2Exception(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })) ?? "", /composite editor/);
+  });
+  test("legacy fallback (item 105): missing removes the store's older file too; with it present and the store's file missing the owner and form read the inherited value", async () => {
+    const inherited = ["/legacy/x"];
+    // The world starts with the older file present: the missing case only reads the default if it removes that file.
+    const sound = stubWorld([LIST], {}, { value: inherited });
+    assert.deepEqual(await runChecks(LIST, sound), [], "all checks pass on a sound legacy world");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, sound), true);
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, stubWorld([LIST])), false, "a store with no older file has no legacy case");
+    // Red: the missing case leaves the older file, so the owner reads the inherited value, not the default.
+    const kept = await runChecks(LIST, stubWorld([LIST], { legacyKeptOnRemove: true }, { value: inherited }));
+    assert.ok(kept.includes(title("missing", LIST)), `expected the missing check red when the older file stays; failed: ${kept.join("; ")}`);
+    // Red: the legacy case reads the default instead of the inherited value.
+    const wrong = await runChecks(LIST, stubWorld([LIST], {}, { value: inherited, ignoreInherited: true }));
+    assert.ok(wrong.includes(title("legacy", LIST)), `expected the legacy check red when the inherited value is wrong; failed: ${wrong.join("; ")}`);
+  });
+  test("list and model edges from the declarations: decisions.exclusions classified by its rule, decisions.fallback worker samples with null (the default) last; neither is exempt", () => {
+    const exclusions = declOf("decisions.exclusions") as Setting<any>;
+    const le = r2Edges(exclusions);
+    assert.ok(le.some((e) => e.valid && isDeepStrictEqual(e.value, ["/srv/x"]) && e.pick !== undefined), "a valid picked list");
+    assert.ok(le.some((e) => e.valid && isDeepStrictEqual(e.value, ["/srv/x", "/var/y"])));
+    assert.ok(le.some((e) => !e.valid && e.message === `"docs" isn't a full path. Start it with / or ~/.`), "classified by EXCLUSIONS_RULE");
+    assert.ok(le.some((e) => !e.valid && e.message === "That's 101 folders. Use at most 100."));
+    assert.equal(r2Exception(exclusions), null, "a list row is no longer exempt");
+    const fallback = declOf("decisions.fallback") as Setting<any>;
+    const me = r2Edges(fallback);
+    const valid = me.filter((e) => e.valid);
+    assert.ok(valid.some((e) => isDeepStrictEqual(e.value, { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" })), "a valid worker pick first");
+    assert.equal(valid.at(-1)?.value, null, "the default (none) last so every other edge really writes");
+    assert.ok(me.some((e) => !e.valid && isDeepStrictEqual(e.pick, { backend: "claude-code", model: "claude-haiku-5-5", effort: "nope" })), "a pick the server refuses");
+    assert.equal(r2Exception(fallback), null, "a model row is no longer exempt");
+    // A model whose shape nothing names fails generation by name.
+    const unknown = setting<unknown>({ id: "organizations.r2-unknown-model", kind: "model", label: "Unknown", default: null, store: "baton", key: "r2Unknown", save: "staged", followers });
+    assert.throws(() => r2Edges(unknown), /organizations\.r2-unknown-model: no sample shape for its model value/);
+  });
+  test("model samples draw from the R2 world's own offered pi models: the stub offers every ref its worker, pick and ref samples use", () => {
+    const json = r2PiModelsJson();
+    const offered = Object.entries(json.providers).flatMap(([provider, p]) => (p as { models: { id: string }[] }).models.map((m) => `${provider}/${m.id}`));
+    for (const ref of R2_PI_MODEL_REFS) assert.ok(offered.includes(ref), `the stub offers ${ref}`);
+    const fallback = declOf("decisions.fallback") as Setting<any>;
+    const piValid = r2Edges(fallback).filter((e) => e.valid && e.value !== null && typeof e.value === "object" && (e.value as { backend?: string }).backend === "pi");
+    assert.ok(piValid.length > 0, "decisions.fallback has a pi worker sample");
+    for (const e of piValid) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes((e.value as { model: string }).model), `${(e.value as { model: string }).model} is a stub ref`);
+    const picks = r2Edges(declOf("merge-queue.review-model") as Setting<any>)
+      .filter((e) => e.valid && e.pick !== null && typeof e.pick === "object" && "model" in (e.pick as object))
+      .map((e) => (e.pick as { model: string }).model);
+    assert.ok(picks.length > 0, "merge-queue.review-model has pick samples");
+    for (const ref of picks) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes(ref), `pick sample ${ref} is a stub ref`);
+    const refs = r2Edges(declOf("overseer.model") as Setting<any>)
+      .filter((e) => e.valid && typeof e.pick === "string")
+      .map((e) => e.pick as string);
+    assert.ok(refs.length > 0, "overseer.model has ref samples");
+    for (const ref of refs) assert.ok((R2_PI_MODEL_REFS as readonly string[]).includes(ref), `ref sample ${ref} is a stub ref`);
   });
 });
 
@@ -392,7 +505,7 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       assert.deepEqual(failed, [], `${decl.id}: checks failed on a sound stub: ${failed.join("; ")}`);
     });
   }
-  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
+  test("all nine synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
     for (const decl of SYNTHETIC) {
       const keys = R2_CHECKS.filter((c) => c.applies(decl)).map((c) => c.key);
       assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid"), decl.id);
@@ -401,6 +514,28 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       else assert.ok(!keys.includes("raw"), decl.id);
     }
   });
+});
+
+test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prepares it through the world's fact answer", async () => {
+  const FACTED = setting<boolean>({
+    id: "organizations.r2-facted",
+    kind: "switch",
+    label: "R2 facted",
+    default: false,
+    visibleWhen: { setting: "mesh.on", equals: true, because: "Turn on the mesh first." },
+    store: "baton",
+    key: "r2Facted",
+    save: "staged",
+    followers,
+  });
+  const seen: [string, unknown][] = [];
+  const world = stubWorld([FACTED]);
+  world.setFact = (id, value) => {
+    seen.push([id, value]);
+  };
+  const failed = await runChecks(FACTED, world);
+  assert.deepEqual(failed, [], `checks failed on a fact-conditioned setting: ${failed.join("; ")}`);
+  assert.deepEqual(seen[0], ["mesh.on", true], "the fact answer is set to the condition's equals before the edges are driven");
 });
 
 describe("R2 generator: each planned break turns its named test red", () => {
@@ -460,7 +595,7 @@ describe("R2 generator: each planned break turns its named test red", () => {
     const spec = stubSpec(pair, "mesh", "Mesh");
     const failed: string[] = [];
     for (const c of R2_CHECKS) {
-      if (!c.applies(door)) continue;
+      if (!r2Applies(c, door, real)) continue;
       try {
         await c.run(door, spec, real);
       } catch (err) {
@@ -481,6 +616,34 @@ describe("R2 generator: each planned break turns its named test red", () => {
     await R2_CHECKS.find((c) => c.key === "valid")!.run(hostName, spec, seen);
     assert.ok(writes.length > 0 && !writes.includes(""), `the front door was written as ${JSON.stringify(writes)}`);
   });
+  test("variant condition (item 40b): prepareConditions picks a value of the condition's kind through pick (the owner's sample via the world, else { kind: {} }), and the refusal probe carries it", async () => {
+    const routeDecl = declOf("public-links.route") as Setting<any>;
+    const portDecl = declOf("public-links.ingress-port") as Setting<any>;
+    assert.equal(portDecl.visibleWhen?.setting, "public-links.route");
+    assert.equal(portDecl.visibleWhen?.variant, true);
+    const spec = stubSpec([routeDecl, portDecl], "public-links", "Public links");
+    const withVariant = (variantValue?: R2World["variantValue"]) => {
+      const base = stubWorld([routeDecl, portDecl]);
+      const writes: Record<string, unknown>[] = [];
+      const transport: Transport = async (path, init) => {
+        if (init?.method && init.method !== "GET") writes.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return base.transport(path, init);
+      };
+      const makeForm: R2World["makeForm"] = (sp) => createForm(sp as never, transport, plainCells) as FormBinding<any> as never;
+      return { world: { ...base, transport, makeForm, ...(variantValue ? { variantValue } : {}) } as R2World, writes };
+    };
+    // Every applicable check passes over the real field model, both with the owner's sample and with the bare fallback.
+    const sample = withVariant((id, equals) => (id === "public-links.route" && equals === "via" ? { via: { nodeId: "n1" } } : undefined));
+    for (const c of R2_CHECKS) if (r2Applies(c, portDecl, sample.world)) await c.run(portDecl, spec, sample.world);
+    assert.ok(sample.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: { nodeId: "n1" } })), "the condition was picked through pick to a via value");
+    const bare = withVariant();
+    for (const c of R2_CHECKS) if (r2Applies(c, portDecl, bare.world)) await c.run(portDecl, spec, bare.world);
+    assert.ok(bare.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: {} })), "no sample: the bare { kind: {} } value");
+    // The refusal probe is the page's write of the draft: it carries the picked variant value beside the refused port.
+    const refusal = withVariant((id, equals) => (id === "public-links.route" && equals === "via" ? { via: { nodeId: "n1" } } : undefined));
+    await R2_CHECKS.find((c) => c.key === "refusal")!.run(portDecl, spec, refusal.world);
+    assert.ok(refusal.writes.some((w) => isDeepStrictEqual(w["public-links.route"], { via: { nodeId: "n1" } }) && typeof w["public-links.ingress-port"] === "string"), "the refused probe sent the via route with the bad port");
+  });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);
   });
@@ -488,13 +651,57 @@ describe("R2 generator: each planned break turns its named test red", () => {
 
 // The pilot screen's suite over the stub world: the real Alignment declarations, drawn page and checks, no app.
 const ALIGNMENT = ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"].map((id) => declOf(id) as Setting<any>);
+test("per-row store (mcp-servers.new-chats): generated for a seeded row through the record keyed by row, and a write that writes every row turns the second-row case red", async () => {
+  const decl = declOf("mcp-servers.new-chats") as Setting<any>;
+  assert.equal(isPerRowStore(decl), true, "mcp-rows names a <row key> in its file");
+  assert.equal(r2Exception(decl), null, "a per-row store setting is not exempt");
+  const build = (writeEveryRow: boolean) => {
+    const rows = new Map<string, boolean>();
+    const spec: FormSpec<"mcp-servers.new-chats"> = {
+      screen: "mcp-servers",
+      label: "MCP rows",
+      save: "immediate",
+      settings: ["mcp-servers.new-chats"],
+      read: async () => ({ values: { "mcp-servers.new-chats": Object.fromEntries(rows) as unknown as boolean } }),
+      write: async (_t, next) => {
+        const rec = ((next["mcp-servers.new-chats"] as unknown as Record<string, boolean> | undefined) ?? {}) as Record<string, boolean>;
+        for (const [k, v] of Object.entries(rec)) rows.set(k, v);
+        if (writeEveryRow) {
+          // The break: a save that writes every row of the store with the saved row's value.
+          const value = Object.values(rec)[0]!;
+          for (const k of rows.keys()) rows.set(k, value);
+        }
+        return { ok: true, read: { values: { "mcp-servers.new-chats": Object.fromEntries(rows) as unknown as boolean } } };
+      },
+    };
+    const world: R2World = {
+      makeForm: (sp) => createForm(sp as never, async () => Response.json({}), plainCells),
+      transport: async () => Response.json({}),
+      readOwner: (_id, rowKey) => (rowKey !== undefined && rows.has(rowKey) ? rows.get(rowKey) : decl.default),
+      remove: (_id, rowKey) => {
+        if (rowKey !== undefined) rows.delete(rowKey);
+      },
+      seedRow: (_d, rowKey, value) => {
+        rows.set(rowKey, value as boolean);
+      },
+    };
+    return { spec, world };
+  };
+  const sound = build(false);
+  for (const c of R2_CHECKS.filter((c) => r2Applies(c, decl, sound.world))) await c.run(decl, sound.spec, sound.world);
+  const bad = build(true);
+  const otherRow = R2_CHECKS.find((c) => c.key === "other-row")!;
+  assert.equal(otherRow.title(decl.id as never), "mcp-servers.new-chats: saving one row of its store leaves a second row untouched");
+  await assert.rejects(otherRow.run(decl, bad.spec, bad.world), /changed the second row r2-second-row/, "a write that writes every row is red");
+});
+
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
 
 describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {
   test("a ruleless secret beside a setting is left unseeded, never thrown on: the setting's checks still pass", async () => {
     const world = stubWorld([TEXT, SECRET]);
     const spec = stubSpec([TEXT, SECRET], "organizations", "R2 with a secret");
-    for (const c of R2_CHECKS) if (c.applies(TEXT)) await c.run(TEXT, spec, world);
+    for (const c of R2_CHECKS) if (r2Applies(c, TEXT, world)) await c.run(TEXT, spec, world);
     assert.equal(await world.readOwner(SECRET.id as SettingOnlyId), "", "the secret was written");
   });
 });

@@ -7,14 +7,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Page } from "../../../shared/settings-kit";
-import { searchLabelOf, type Decl, type Screen } from "../../../shared/settings/declare";
+import { fact, searchLabelOf, setting, type Decl, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
-import { sectionIds } from "../settings-kit/section";
+import { sectionIds, sectionShape } from "../settings-kit/section";
 import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
-import { findTable, renderFindTable } from "./find-table-source";
+import { findTable, placedFacts, renderFindTable } from "./find-table-source";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
 import { drawsNothing, searchSectionsOfPages } from "./page-sections";
@@ -35,10 +35,14 @@ test("the table holds every word, name, condition and section a person can find,
   const rows = new Map(FIND_ROWS.map((r) => [r[0], r]));
   const problems: string[] = [];
   const wordsIn = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
+  // Item 134: a condition-only fact (named by some visibleWhen, like MSH-012's mesh.on, and drawn nowhere) has no
+  // row and no section; a fact both drawn and used as a condition keeps its row.
+  const conditionFacts = new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])));
+  const placed = placedFacts(KIT_PAGES);
   for (const d of decls) {
     const row = rows.get(d.id);
-    if (d.secret) {
-      if (row) problems.push(`${d.id}: a secret declaration has a row`);
+    if (d.secret || (d.kind === "fact" && conditionFacts.has(d.id) && !placed.has(d.id))) {
+      if (row) problems.push(`${d.id}: a ${d.secret ? "secret" : "condition-only fact"} declaration has a row`);
       continue;
     }
     if (!row) {
@@ -68,7 +72,11 @@ test("the table holds every word, name, condition and section a person can find,
   // Every section of every page the find box counts, with its heading and the ids it holds.
   for (const [screen, page] of Object.entries(KIT_PAGES) as [Screen, Page<Screen>][]) {
     const kit = kitDraws(screen);
-    const want = page.sections.filter((s) => kit || drawsNothing(s.items)).map((s) => [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items)]);
+    const want = page.sections.filter((s) => kit || drawsNothing(s.items)).map((s) => {
+      const shape = sectionShape(s);
+      const guarded = shape.when !== undefined || shape.items.some((it) => it.when !== undefined);
+      return guarded ? [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items), shape] : [s.id, s.title ?? "", kit ? 1 : 0, sectionIds(s.items)];
+    });
     assert.deepEqual(FIND_SECTIONS[screen], want, `${screen}: its sections`);
   }
   assert.deepEqual(problems, []);
@@ -98,6 +106,39 @@ function cases(): { queries: string[]; facts: SettingsFacts[] } {
 
 const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string; item?: string }) =>
   [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle, e.item ?? ""].join("|");
+
+test("item 115: the find box hides a section whose page condition fails, and the unconditioned rows inside it", () => {
+  const fixture = {
+    ...KIT_PAGES,
+    "public-links": {
+      screen: "public-links",
+      sections: [
+        {
+          id: "through",
+          title: "Through another computer",
+          when: { setting: "public-links.route", equals: "via", variant: true },
+          items: [{ view: "through", parts: [], actions: ["public-links.resync"] }],
+        },
+        {
+          id: "free",
+          title: "Cloudflare Free",
+          when: { setting: "public-links.route", in: ["quick", "account"] },
+          items: [{ view: "tunnel", parts: [], actions: ["public-links.turn-on"] }],
+        },
+      ],
+    },
+  } as never;
+  const table = findTable(settingsList(), fixture, () => true);
+  const found = (route: unknown, q: string) => findIn(table)(q, { values: { "public-links.route": route }, holds: {} });
+  const via = found({ via: { nodeId: "n" } }, "Resync");
+  assert.ok(via.some((e) => e.kind === "section" && e.section === "through" && e.item === "public-links.resync"), `on via the through section and its action are found: ${JSON.stringify(via)}`);
+  const quick = found("quick", "Resync");
+  assert.ok(!quick.some((e) => e.section === "through" || e.id === "public-links.resync"), `on quick the hidden section's unconditioned action is not found: ${JSON.stringify(quick)}`);
+  const freeQuick = found("quick", "Cloudflare Free");
+  assert.ok(freeQuick.some((e) => e.kind === "section" && e.section === "free"), "Cloudflare Free's heading is found on quick");
+  assert.ok(!found({ via: { nodeId: "n" } }, "Cloudflare Free").some((e) => e.kind === "section" && e.section === "free"), "and not on via");
+  assert.ok(!found({ via: { nodeId: "n" } }, "Turn On").some((e) => e.id === "public-links.turn-on" || e.section === "free"), "Turn On is in the hidden free section on via");
+});
 
 test("every find entry on a kit-drawn screen carries the section its page places it in", () => {
   const table = findTable(settingsList(), KIT_PAGES, kitDraws);
@@ -165,4 +206,26 @@ test("the find box over the table answers as search over the declarations and Ki
     }
     assert.deepEqual(differ.slice(0, 5), [], `${name}: ${differ.length} of ${queries.length * facts.length} answers differ`);
   }
+});
+
+test("item 134: a condition-only fact (named by a visibleWhen) has no find row and needs no section", () => {
+  const condFact = fact({ id: "organizations.r2-cond-fact", label: "R2 condition fact", words: ["r2 condition"], source: "probe" });
+  const guarded = setting<boolean>({
+    id: "organizations.r2-guarded",
+    kind: "switch",
+    label: "R2 guarded",
+    default: false,
+    visibleWhen: { setting: "organizations.r2-cond-fact", equals: true, because: "Only when the condition holds." },
+    store: "baton",
+    key: "r2Guarded",
+    save: "staged",
+    followers: [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }],
+  });
+  const rows = findTable([condFact, guarded] as never, {} as never, () => true).rows;
+  assert.ok(!rows.some((r) => r[0] === "organizations.r2-cond-fact"), "the condition-only fact has no find row");
+  assert.ok(rows.some((r) => r[0] === "organizations.r2-guarded"), "its dependents keep their find rows");
+  // Narrowing: a fact both drawn (placed by its page) and used as a condition keeps its find row.
+  const pageWithFact = { screen: "organizations", sections: [{ id: "s", title: "S", items: [{ fact: "organizations.r2-cond-fact" }] }] };
+  const kept = findTable([condFact, guarded] as never, { organizations: pageWithFact } as never, () => true).rows;
+  assert.ok(kept.some((r) => r[0] === "organizations.r2-cond-fact"), "a drawn fact used as a condition keeps its find row");
 });

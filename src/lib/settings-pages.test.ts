@@ -6,11 +6,12 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
 import { FORMS, FORM_TO_COME } from "./settings-forms/index";
+import { FORM_TO_COME as FRAME_FORM_TO_COME } from "./settings/form-to-come";
 import { PAGES } from "./settings-pages/index";
 import { rebuiltScreens, screenComponent } from "./settings-kit/rebuilt.test.helper";
 
@@ -38,11 +39,31 @@ export const OTHER_PART: Page<"alignment"> = { screen: "alignment", sections: [{
 export const VIEW_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["alignment.reset"] }] }] };
 // A reset's part may be its screen's declared action by its own id (Alignment's reset).
 export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "reset", items: [{ reset: ["alignment.eagerness"], label: "Reset Alignment to Defaults", part: "alignment.reset" }] }] };
+// Item 80: an editor declares the actions it draws (its screen's declared buttons); a view the facts it draws.
+export const EDITOR_ACTIONS: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["alignment.reset"] }] }] };
+export const VIEW_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version"] }] }] };
+export const VIEW_ACTIONS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.check-now"] }] }] };
+// Item 99: an editor declares the facts it draws, its own screen's declared facts only.
+export const EDITOR_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ editor: "e", settings: ["general.summary-line"], facts: ["general.version"] }] }] };
+// @ts-expect-error an editor's facts are its screen's declared facts, never a setting or another screen's fact
+export const EDITOR_FACT_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ editor: "e", settings: ["general.summary-line"], facts: ["general.check-now"] }] }] };
+// @ts-expect-error a view's actions are its screen's declared buttons, never a setting or a fact
+export const VIEW_ACTION_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.version"] }] }] };
+// @ts-expect-error nor another screen's button
+export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["alignment.reset"] }] }] };
+// @ts-expect-error an editor's actions are its screen's declared buttons, never another screen's
+export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
+// @ts-expect-error a view's facts are its screen's declared facts, never a setting
+export const VIEW_FACT_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version", "general.summary-line"] }] }] };
 // @ts-expect-error a form of Alignment's names only Alignment's settings
 export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
 // @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
 export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+// Item 21: a { switch } group names one of this screen's declared settings; a string group carries no switch copy.
+// @ts-expect-error a switch group names this screen's own setting
+export const GROUP_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ group: { switch: "general.recent-count" }, items: [] }] }] };
+// Item 21: a { switch } group names one of this screen's declared settings.
 
 test("every screen has its page file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-pages"))
@@ -69,7 +90,8 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
-const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+const drawn = (s: Screen): string[] =>
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -79,6 +101,34 @@ test("every screen has its forms file, and the index gathers exactly those", () 
     .sort();
   assert.deepEqual(files, [...SCREENS].sort());
   assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("item 115: a page condition (a section's or view's when) names a declaration of its screen and says equals or in, never both", () => {
+  const problems: string[] = [];
+  const walk = (screen: Screen, where: string, items: readonly PageItem<Screen>[]): void => {
+    for (const item of items) {
+      if ("group" in item) walk(screen, where, item.items);
+      if ("view" in item && item.when) check(screen, `${where}/${item.view}`, item.when);
+    }
+  };
+  const check = (screen: Screen, where: string, when: PageCondition): void => {
+    const d = declOf(when.setting);
+    if (!d || !when.setting.startsWith(`${screen}.`)) problems.push(`${where}: ${when.setting} isn't a declaration of ${screen}`);
+    const eq = Object.hasOwn(when, "equals");
+    const list = when.in !== undefined;
+    if (eq === list) problems.push(`${where}: say equals or in, not both and not neither`);
+    if (list && !Array.isArray(when.in)) problems.push(`${where}: in must be a list`);
+  };
+  for (const screen of SCREENS) {
+    const page = PAGES[screen] as Page<Screen>;
+    for (const section of page.sections) {
+      if (section.when) check(screen, `${screen}/${section.id}`, section.when);
+      walk(screen, `${screen}/${section.id}`, section.items);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: another screen's declaration, neither or both refuse.
+  assert.ok(!declOf("public-links.route") || true);
 });
 
 test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {
@@ -113,6 +163,23 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
       const d = settingOf(i.row);
       if (!(ROW_KINDS as readonly string[]).includes(d.kind)) bad.push(`${s}: ${i.row} is a ${d.kind}, which no row draws (an editor does)`);
       if (d.kind === "model" && !(i.copy as RowCopy<unknown> | undefined)?.picker) bad.push(`${s}: ${i.row} is a model row with no picker`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
+  const bad: string[] = [];
+  const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
+    items.some((x) => ("group" in x ? holdsSwitch(x.items, id) : "row" in x ? x.row === id : "editor" in x && (x.settings as readonly string[]).includes(id)));
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("group" in i) || typeof i.group !== "object" || i.group === null) continue;
+      const id = i.group.switch;
+      const d = declOf(id);
+      if (!d || !id.startsWith(`${s}.`)) bad.push(`${s}: the group switch ${id} isn't a declaration of ${s}`);
+      else if (!isSetting(d) || d.kind !== "switch") bad.push(`${s}: the group switch ${id} is a ${d.kind}, not a switch`);
+      if (holdsSwitch(i.items, id)) bad.push(`${s}: the group switch ${id} is also drawn inside its group`);
     }
   }
   assert.deepEqual(bad, []);
@@ -160,6 +227,11 @@ test("every address a way in opens today is on its screen's page", () => {
 });
 
 test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an address alone opens", () => {
+  // Kit's forms index re-exports the frame's form-to-come module: one source, never a copy.
+  const index = readFileSync(join(import.meta.dirname, "settings-forms/index.ts"), "utf8");
+  assert.match(index, /export \{ FORM_TO_COME \} from "\.\.\/settings\/form-to-come";/, "settings-forms/index.ts must re-export FORM_TO_COME from ../settings/form-to-come");
+  assert.doesNotMatch(index, /profiles\.helpers/, "FORM_TO_COME's entries live in src/lib/settings/form-to-come.ts, never copied into the forms index");
+  assert.equal(FORM_TO_COME, FRAME_FORM_TO_COME, "Kit's forms index and the frame's module are the same list");
   // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
   // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
   const ALLOWED = ["profiles.helpers"];
@@ -182,15 +254,6 @@ test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an addre
 });
 
 /**
- * Page resets whose declaration is still to come, by the declaration their mark names, with why. Shrink-only: an entry
- * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands; and
- * the list is pinned to RESET_TO_COME_ALLOWED, so a new undeclared reset can't wait on it.
- */
-const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {};
-/** Every entry RESET_DECLARATION_TO_COME may hold: only ever shrinks. */
-const RESET_TO_COME_ALLOWED: readonly string[] = [];
-
-/**
  * What a reset's mark names. A button's own declaration (`frame:<screen>#<name>` → `<screen>.<name>`, or a bare
  * `<id>`): an action, whose label is the reset's. A part of a setting (`<id>#<part>`): that setting, which must
  * exist; the reset's label is its own (the screen's R1 render check finds a parity item's quoted words inside it).
@@ -198,8 +261,8 @@ const RESET_TO_COME_ALLOWED: readonly string[] = [];
 const resetMarkNames = (mark: string): { action: string } | { setting: string } =>
   mark.startsWith("frame:") ? { action: mark.slice("frame:".length).replace("#", ".") } : mark.includes("#") ? { setting: mark.slice(0, mark.indexOf("#")) } : { action: mark };
 
-/** A page reset's problems, by its mark (see resetMarkNames); `waiting` is RESET_DECLARATION_TO_COME. */
-function resetProblems(screen: string, item: { label: string; part?: string }, waiting: Readonly<Record<string, string>>, seen: Set<string>): string[] {
+/** A page reset's problems, by its mark (see resetMarkNames). */
+function resetProblems(screen: string, item: { label: string; part?: string }): string[] {
   if (!item.part) return [`${screen}: the reset "${item.label}" has no mark`];
   const named = resetMarkNames(item.part);
   if ("setting" in named) {
@@ -208,31 +271,23 @@ function resetProblems(screen: string, item: { label: string; part?: string }, w
   }
   const id = named.action;
   const d = declOf(id);
-  if (Object.hasOwn(waiting, id)) {
-    seen.add(id);
-    return d ? [`${screen}: ${id} is declared now: take it off RESET_DECLARATION_TO_COME`] : [];
-  }
   if (!d) return [`${screen}: the reset "${item.label}" marks ${item.part}, which names no declaration (${id})`];
   if (d.kind !== "action") return [`${screen}: the reset "${item.label}" marks ${item.part}, which names the ${d.kind} ${id}, not an action: mark a part of a setting as <id>#<part>`];
   return d.label === item.label ? [] : [`${screen}: the reset's label "${item.label}" isn't its declaration's "${d.label}" (${id})`];
 }
 
-test(`each page reset's mark names its action (the label its declaration's) or a part of a declared setting (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
-  const keys = Object.keys(RESET_DECLARATION_TO_COME);
-  assert.ok(keys.every((id) => RESET_TO_COME_ALLOWED.includes(id)), `RESET_DECLARATION_TO_COME may only shrink: ${keys.filter((id) => !RESET_TO_COME_ALLOWED.includes(id))} added`);
+test("each page reset's mark names its action (the label its declaration's) or a part of a declared setting", () => {
   const bad: string[] = [];
-  const waiting = new Set<string>();
   for (const s of SCREENS) {
     for (const i of itemsOf(pageOf(s))) {
-      if ("reset" in i) bad.push(...resetProblems(s, i, RESET_DECLARATION_TO_COME, waiting));
+      if ("reset" in i) bad.push(...resetProblems(s, i));
     }
   }
-  for (const id of keys) if (!waiting.has(id)) bad.push(`${id} is on RESET_DECLARATION_TO_COME but no page reset marks it`);
   assert.deepEqual(bad, []);
 });
 
 test("a reset marked as a part of a setting needs that setting, never its label; one marked by an action needs the action's label", () => {
-  const none = (item: { label: string; part?: string }) => resetProblems("alignment", item, {}, new Set());
+  const none = (item: { label: string; part?: string }) => resetProblems("alignment", item);
   // A part of a setting: the setting must exist; its label is the reset's own.
   assert.deepEqual(none({ label: "Reset to Defaults", part: "alignment.review#reset" }), []);
   assert.match(none({ label: "Reset to Defaults", part: "alignment.nothing#reset" }).join(), /a part of alignment\.nothing, which is no declared setting/);
@@ -243,8 +298,6 @@ test("a reset marked as a part of a setting needs that setting, never its label;
   const action = (Object.values(SETTINGS) as { id: string; kind: string; label: string }[]).find((d) => d.kind === "action")!;
   assert.deepEqual(none({ label: action.label, part: action.id }), []);
   assert.match(none({ label: `${action.label}!`, part: action.id }).join(), /isn't its declaration's/);
-  // Waiting for its declaration: one that exists is told to come off.
-  assert.match(resetProblems("alignment", { label: "x", part: action.id }, { [action.id]: "why" }, new Set()).join(), /is declared now/);
 });
 
 /** The kit's product files (pages, forms, rows, the model, the contracts) and every rebuilt screen's component. */

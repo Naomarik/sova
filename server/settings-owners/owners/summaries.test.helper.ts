@@ -1,5 +1,6 @@
 // The owners' readers for this screen's settings.
-import { WORKERS, choiceOf, normalizeSessionTitleSettings, readSummarizerSettings, sameChoice, titles, viaFile, workerOf } from "../helpers.test.helper";
+import { parseLineModels } from "../../../pi-config/extensions/topic-outline/config.ts";
+import { WORKERS, choiceOf, normalizeSessionTitleSettings, sameChoice, titles, workerOf } from "../helpers.test.helper";
 import type { Owner, SettingId } from "../helpers.test.helper";
 
 export const OWNERS: Partial<Record<SettingId, Owner>> = {
@@ -12,11 +13,9 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       [{ backend: "x", model: "y" }, { backend: "pi", model: "" }],
       [],
     ],
-    // The chain the extension keeps (an entry it can't run skipped), or nothing when it keeps none.
-    parse: (raw) => {
-      const info = viaFile(readSummarizerSettings)({ summarizers: raw });
-      return info.usingDefaults ? undefined : info.settings;
-    },
+    // The chain the extension keeps (an entry it can't run skipped), or nothing when it keeps none; each kept
+    // entry's timeoutMs and maxBudgetUsd are members of it (item 76), the owner's parse.
+    parse: (raw) => parseLineModels(raw),
   },
   "summaries.titles-on": titles((s) => s.enabled),
   "summaries.titles-interval": titles((s) => s.intervalMinutes),

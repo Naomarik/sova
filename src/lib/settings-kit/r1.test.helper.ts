@@ -4,10 +4,13 @@
  * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
  * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
  *
- * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options? })`;
- * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms.
- * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
- * content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only itself).
+ * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options?, states?, helper? })`;
+ * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms. A screen's R1
+ * named states (`states`) and fixture views live in a test helper module beside the component, named by `helper` (or
+ * as `component`, the helper re-exporting the screen), never in the component's chunk.
+ * The component module (and helper) and PageView are compiled together for Solid's SSR build by one import graph,
+ * cached by file content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only
+ * itself).
  *
  * The forms are the screen's real FormSpecs over an in-memory read of the declarations' defaults (and a write that
  * fails on demand): the render check is about the marks the page draws, not the routes (rule R2's generated suite
@@ -20,8 +23,8 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { Screen } from "../../../shared/settings/declare";
-import { declOf, isSetting } from "../../../shared/settings/index";
+import { conditionValue, type Screen } from "../../../shared/settings/declare";
+import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
@@ -29,8 +32,10 @@ import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
+import { clearActionConfirms } from "./actions";
 import { plainCells } from "./cells";
 import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
+import type { OfferRead } from "../../components/form/model-catalog";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CACHE_DIR = join(ROOT, ".cache", "settings-kit-ssr");
@@ -38,8 +43,18 @@ const PAGE_TSX = fileURLToPath(new URL("../../components/form/page.tsx", import.
 
 /** What a screen's test hands the render check: where its words, views and editors come from. */
 export interface R1Parts {
-  /** The screen's component module (a .tsx URL) exporting its words, views and editors. */
+  /**
+   * The screen's component module (a .tsx URL) exporting its words, views and editors, or the screen's R1 test helper
+   * module when that re-exports them and holds the R1 fixtures (the same module `helper` names).
+   */
   component: URL;
+  /**
+   * The screen's R1 helper module (a test-side `*.test.helper.tsx` beside the component, e.g.
+   * `src/lib/<screen>-r1.test.helper.tsx` or `src/components/<Screen>.r1.test.helper.tsx`): it holds the screen's R1
+   * named states (`states`) and any fixture views/editors/facts/actions/options, so none of them sit in the component's
+   * chunk. The loader reads a named export from this module first and falls back to `component`.
+   */
+  helper?: URL;
   /** The export name of its `{ readFailed }` words. */
   words: string;
   /** The export name of its views by page view name (PageView's `views`), when its page names a view. */
@@ -56,13 +71,27 @@ export interface R1Parts {
    */
   options?: string;
   /**
+   * The export name of its live offer read (page.tsx `OfferRead`: `{ failed, retry }`), when its page draws model rows
+   * (or editors with an options-unchecked banner) whose "couldn't check" state follows it (item 107): R1 passes it to
+   * PageView, so a named state drives it through the screen's own override (its `failed()` turns true and `retry()`
+   * reads again), exactly as its page does.
+   */
+  offer?: string;
+  /**
+   * The export name of the screen's probe answers (item 115): a function `(id: string) => unknown` for a page-level
+   * condition naming a probe fact (PageView's `probe`), e.g. `voice.status` -> "ready". Passed to PageView in every
+   * render; a named state may override it (R1Bindings.probe). Required when a page's section or view has such a `when`.
+   */
+  probe?: string;
+  /**
    * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
    * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
    */
   unquoted?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
    * The export name of the screen's own named states (`R1States`), when it shows parity items the kit's states don't
-   * reach: a service off, checking, running; a part a fact or an action shows only after it ran.
+   * reach: a service off, checking, running; a part a fact or an action shows only after it ran. Exported from the
+   * screen's R1 helper module (`helper`, or a helper named as `component`), never from its component.
    */
   states?: string;
   /**
@@ -92,6 +121,8 @@ export interface R1Bindings {
   facts?: Record<string, FactBinding>;
   actions?: Record<string, ActionBinding>;
   views?: Record<string, (ctx?: unknown) => unknown>;
+  /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
+  probe?: (id: string) => unknown;
 }
 
 /**
@@ -120,13 +151,17 @@ export interface R1Words {
   readUnchanged?: string;
   saveFailed?: string;
   saveUnchanged?: string;
+  savePartial?: string;
 }
 
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
-export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+export type R1Sentences = Required<Omit<R1Words, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
-/** A page's words (page.tsx PageWords): the screen's, or each form's own. */
-export type R1PageWords = R1Words | ((form: FormStatus) => R1Words);
+/** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
+export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
+
+/** The page's own failed-read title, when its words name one (page.tsx readFailedPageOf). */
+const r1ReadFailedPage = (words: R1PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
@@ -138,6 +173,8 @@ export interface R1Screen {
     editors?: Record<string, unknown>;
     facts?: Record<string, FactBinding>;
     actions?: Record<string, ActionBinding>;
+    offer?: OfferRead;
+    probe?: (id: string) => unknown;
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
@@ -152,6 +189,8 @@ export interface R1Screen {
   facts?: Record<string, FactBinding>;
   actions?: Record<string, ActionBinding>;
   options?: ScreenFormOptions;
+  offer?: OfferRead;
+  probe?: (id: string) => unknown;
   states?: R1States;
 }
 
@@ -376,36 +415,78 @@ export function compileSsr(entry: string): string {
   return compileCached(entry);
 }
 
+/** A test-side module: `*.test.helper.ts(x)` (never the screen's component). */
+const HELPER_FILE = /\.test\.helper\.[cm]?[jt]sx?$/;
+
 /**
- * Loads PageView and the screen's component exports from one compiled SSR graph (cached on disk by content).
- * The screen's test can use `PageView` with its own forms for its other page checks.
+ * Loads PageView and the screen's exports from one compiled SSR graph (cached on disk by content). The screen's test
+ * can use `PageView` with its own forms for its other page checks. The screen's R1 helper module (`helper`, or a
+ * helper named as `component`) supplies its named states and fixture views; a named export is read from it first.
  */
 export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Screen> {
   const component = fileURLToPath(parts.component);
-  // One entry per screen and component, so two tests loading the same screen from different modules never share one.
-  const entry = join(CACHE_DIR, `entry-${screen}-${createHash("sha1").update(component).digest("hex").slice(0, 8)}.tsx`);
+  const helper = parts.helper ? fileURLToPath(parts.helper) : null;
+  if (helper !== null)
+    assert.match(
+      helper,
+      HELPER_FILE,
+      `r1: ${screen}: R1Parts.helper must name a test helper module (a *.test.helper.tsx file beside the component), never a component: a screen's R1 named states and fixture views never sit in its chunk`,
+    );
+  // One entry per screen and its modules, so two tests loading the same screen from different modules never share one.
+  const entry = join(CACHE_DIR, `entry-${screen}-${createHash("sha1").update(`${component}\n${helper ?? ""}`).digest("hex").slice(0, 8)}.tsx`);
   mkdirSync(CACHE_DIR, { recursive: true });
   const rel = (p: string): string => {
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(
+    entry,
+    `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
+  );
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences; screen: Record<string, unknown> };
-  const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
-  assert.ok(words && (typeof words === "function" || typeof words.readFailed === "string"), `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed }, or one per form)`);
-  const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
-  const editors = parts.editors ? (mod.screen[parts.editors] as R1Screen["editors"]) : undefined;
-  assert.ok(!parts.views || views, `r1: ${screen}: ${parts.component.href} exports no views "${parts.views}"`);
-  assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
-  const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
-  assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
-  const actions = parts.actions ? (mod.screen[parts.actions] as R1Screen["actions"]) : undefined;
-  assert.ok(!parts.actions || actions, `r1: ${screen}: ${parts.component.href} exports no actions "${parts.actions}"`);
-  const options = parts.options ? (mod.screen[parts.options] as R1Screen["options"]) : undefined;
-  assert.ok(!parts.options || typeof options === "function", `r1: ${screen}: ${parts.component.href} exports no form options "${parts.options}" (ScreenFormOptions)`);
-  const states = parts.states ? (mod.screen[parts.states] as R1States | undefined) : undefined;
-  assert.ok(!parts.states || states, `r1: ${screen}: ${parts.component.href} exports no states "${parts.states}"`);
+  const mod = (await import(pathToFileURL(out).href)) as {
+    PageView: R1Screen["PageView"];
+    tryAgain: R1Screen["tryAgain"];
+    formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences;
+    screen: Record<string, unknown>;
+    helper?: Record<string, unknown>;
+  };
+  /** The export `name`'s value and where it came from: the helper's when it names it, else the component's. */
+  const from = (name: string): { value: unknown; where: string } =>
+    mod.helper && name in mod.helper ? { value: mod.helper[name], where: parts.helper!.href } : { value: mod.screen[name], where: parts.component.href };
+  const wordsRead = from(parts.words);
+  const words = wordsRead.value as R1Screen["words"] | undefined;
+  assert.ok(words && (typeof words === "function" || typeof words.readFailed === "string"), `r1: ${screen}: ${wordsRead.where} exports no words "${parts.words}" ({ readFailed }, or one per form)`);
+  const viewsRead = parts.views ? from(parts.views) : null;
+  const views = viewsRead?.value as R1Screen["views"] | undefined;
+  if (parts.views) assert.ok(views, `r1: ${screen}: ${viewsRead!.where} exports no views "${parts.views}"`);
+  const editorsRead = parts.editors ? from(parts.editors) : null;
+  const editors = editorsRead?.value as R1Screen["editors"] | undefined;
+  if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
+  const factsRead = parts.facts ? from(parts.facts) : null;
+  const facts = factsRead?.value as R1Screen["facts"] | undefined;
+  if (parts.facts) assert.ok(facts, `r1: ${screen}: ${factsRead!.where} exports no facts "${parts.facts}"`);
+  const actionsRead = parts.actions ? from(parts.actions) : null;
+  const actions = actionsRead?.value as R1Screen["actions"] | undefined;
+  if (parts.actions) assert.ok(actions, `r1: ${screen}: ${actionsRead!.where} exports no actions "${parts.actions}"`);
+  const optionsRead = parts.options ? from(parts.options) : null;
+  const options = optionsRead?.value as R1Screen["options"] | undefined;
+  if (parts.options) assert.ok(typeof options === "function", `r1: ${screen}: ${optionsRead!.where} exports no form options "${parts.options}" (ScreenFormOptions)`);
+  const offerRead = parts.offer ? from(parts.offer) : null;
+  const offer = offerRead?.value as OfferRead | undefined;
+  if (parts.offer) assert.ok(offer && typeof offer.failed === "function", `r1: ${screen}: ${offerRead!.where} exports no offer read "${parts.offer}" ({ failed, retry? })`);
+  const probeRead = parts.probe ? from(parts.probe) : null;
+  const probe = probeRead?.value as ((id: string) => unknown) | undefined;
+  if (parts.probe) assert.ok(typeof probe === "function", `r1: ${screen}: ${probeRead!.where} exports no probe "${parts.probe}" ((id) => value)`);
+  const statesRead = parts.states ? from(parts.states) : null;
+  const states = statesRead?.value as R1States | undefined;
+  if (parts.states) assert.ok(states, `r1: ${screen}: ${statesRead!.where} exports no states "${parts.states}"`);
+  if (statesRead)
+    assert.match(
+      statesRead.where === parts.component.href ? component : helper!,
+      HELPER_FILE,
+      `r1: ${screen}: ${statesRead.where} exports the R1 named states "${parts.states}": a screen's component exports no R1States; move them to a test helper beside it (e.g. <Screen>.r1.test.helper.tsx) and name it in R1Parts.helper`,
+    );
   return {
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
@@ -416,6 +497,8 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     ...(facts ? { facts } : {}),
     ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
+    ...(offer ? { offer } : {}),
+    ...(probe ? { probe } : {}),
     ...(states ? { states } : {}),
   };
 }
@@ -550,6 +633,10 @@ function showConditionalRows(forms: readonly FormBinding<any>[]): void {
         const target = fields.get(c.setting);
         const cond = declOf(c.setting);
         if (!target || !cond || !isSetting(cond)) continue;
+        // A condition on a composite (public-links.route: "account", "self", or a variant { via }) is a choice among
+        // routes: left as read here, so the read state stays the screen's default, and the screen's named states show
+        // the other routes' rows (their marks, headings and declared draws are checked across all the states).
+        if (c.variant || (cond.kind !== "switch" && cond.kind !== "choice" && cond.kind !== "text" && cond.kind !== "number")) continue;
         if (typeof c.equals === "boolean" || cond.kind === "choice") target.pick(c.equals as never);
         else target.input(String(c.equals));
       }
@@ -615,12 +702,25 @@ export const primerOver =
  * page drawn with that state's bindings; without one, the forms as read.
  */
 export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unknown) => string, primeFrom?: string): Primer {
-  const { PageView, words, views, editors, facts, actions, states } = loaded;
+  const { PageView, words, views, editors, facts, actions, offer, probe, states } = loaded;
   const state = primeFrom === undefined ? undefined : states?.[primeFrom];
   if (primeFrom !== undefined) assert.ok(state, `r1: R1Parts.primeFrom names "${primeFrom}", which isn't one of the screen's named states (R1Parts.states)`);
   return async (forms) => {
     const b: R1Bindings = state ? await state.enter({ forms }) : {};
-    const draw = () => html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions } }));
+    const draw = () =>
+      html(() =>
+        PageView({
+          page,
+          forms,
+          words,
+          views: b.views ?? views,
+          editors,
+          facts: { ...facts, ...b.facts },
+          actions: { ...actions, ...b.actions },
+          ...(offer ? { offer } : {}),
+          ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+        }),
+      );
     draw();
     return draw;
   };
@@ -644,12 +744,17 @@ export function noEditMessage(screen: string, what: string, forms: readonly Form
  * bound. Answers the edited binding's id (`<id>`, or a part's `<id>#<key>`), or null when nothing drawn can be changed.
  */
 export function makeDirty(forms: readonly FormBinding<any>[]): string | null {
-  for (const form of forms) {
-    for (const b of editablesOf(form)) {
-      for (const edit of editsOf(b)) {
-        edit();
-        if (form.dirty() && b.problem() === null && form.problem() === null) return b.decl.id;
-        form.discard();
+  // A shown row first (a changed row must be drawn to check its name), else a hidden one (a form whose rows are
+  // hidden in the read state, e.g. behind a route's visibleWhen, still has its save-failed state checked).
+  for (const shownOnly of [true, false]) {
+    for (const form of forms) {
+      for (const b of editablesOf(form)) {
+        if (b.shown() !== shownOnly) continue;
+        for (const edit of editsOf(b)) {
+          edit();
+          if (form.dirty() && b.problem() === null && form.problem() === null) return b.decl.id;
+          form.discard();
+        }
       }
     }
   }
@@ -727,6 +832,17 @@ function elementAt(out: string, start: number): string | null {
 export function elementsOf(out: string, mark: string): string[] {
   const found: string[] = [];
   const needle = `data-item="${mark}"`;
+  for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+    const el = elementAt(out, out.lastIndexOf("<", at));
+    if (el !== null) found.push(el);
+  }
+  return found;
+}
+
+/** Every element carrying `attr="value"`, whole (its tag through its matching close), in a string render. */
+export function elementsByAttribute(out: string, attr: string, value: string): string[] {
+  const found: string[] = [];
+  const needle = ` ${attr}="${value}"`;
   for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
     const el = elementAt(out, out.lastIndexOf("<", at));
     if (el !== null) found.push(el);
@@ -854,8 +970,27 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
  * when the mark it belongs to may no longer be drawn). A quoted word found in none of them is unsaid.
  */
 export function textsOfMark(to: string, own: string, named: readonly string[], spoken: readonly string[] = []): string[] {
-  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)])), ...spoken.filter(Boolean)];
+  return [...[own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el), ...titlesOf(el)])), ...spoken.filter(Boolean)];
 }
+
+/**
+ * The title attributes of a marked element and of every element inside it (item 95): words a browser shows on hover.
+ * Entities are read as their characters and tags stay text, so a "<provider>" placeholder in a title still matches.
+ */
+export function titlesOf(el: string): string[] {
+  return [...el.matchAll(/\stitle="([^"]*)"/g)].map((m) => attrTextOf(m[1]!)).filter(Boolean);
+}
+
+/** An attribute's words as a browser reads them: entities decoded, whitespace collapsed, tags never stripped. */
+const attrTextOf = (s: string): string =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
 
 /** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
 export function placeholdersOf(el: string): string[] {
@@ -982,18 +1117,25 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[]> {
-  const { PageView, words, views, editors, facts, actions, options, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[] = [];
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[]> {
+  const { PageView, words, views, editors, facts, actions, options, offer, probe, states } = loaded;
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ActionBinding[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
   };
+  // A named state opens a confirm by calling its binding's press with an ask that waits (item 65): each state starts
+  // with no confirm open on the actions seen so far, as a fresh visit does.
+  const seenActions: ActionBinding[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
+    // Desk 2 (c) / item 111: one tick before the state sets itself up, so the previous render's deferred SSR cleanup
+    // (cleanNode: a view's or row's onCleanup) has run first and can't wipe what this state prepares (an action error).
+    await new Promise((r) => setTimeout(r, 0));
+    clearActionConfirms(seenActions);
     const b = await state.enter({ forms });
     // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
     // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.
@@ -1001,10 +1143,23 @@ export async function drawNamedStates(
     const spoken = announcement();
     clearSpoken();
     const all = { ...actions, ...b.actions };
-    const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all }));
+    for (const a of Object.values(b.actions ?? {})) seenActions.push(a);
+    const out = html(() =>
+      PageView({
+        page,
+        forms,
+        words,
+        views: b.views ?? views,
+        editors,
+        facts: { ...facts, ...b.facts },
+        actions: all,
+        ...(offer ? { offer } : {}),
+        ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+      }),
+    );
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken, forms });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all) });
   }
   return named;
 }
@@ -1015,19 +1170,98 @@ export async function drawNamedStates(
  * declared loading marks (`R1State.loading`). A row busy as if still reading is never allowed.
  */
 export function busyInState(out: string, running: ReadonlySet<string>, loading: ReadonlySet<string> = new Set()): string[] {
+  // Item 125: an action's mark sits on its ButtonRow root; a running opener button (aria-busy) inside that marked row
+  // is the state's running button (a busy button marked with the id itself also counts).
+  const runningRanges: { from: number; to: number }[] = [];
+  for (const id of running) {
+    for (const m of out.matchAll(new RegExp(`<[a-zA-Z][^>]*\\sdata-item="${escapeRe(id)}"[^>]*>`, "g"))) {
+      const el = elementAt(out, m.index!) ?? "";
+      runningRanges.push({ from: m.index!, to: m.index! + el.length });
+    }
+  }
   return [...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)]
-    .map((m) => m[0])
-    .filter((el) => {
+    .map((m) => ({ el: m[0], at: m.index! }))
+    .filter(({ el, at }) => {
       const id = /^<button\b[^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
       if (id !== undefined && running.has(id)) return false;
+      if (/^<button\b/.test(el) && runningRanges.some((r) => r.from <= at && at < r.to)) return false;
       const mark = /^<[a-zA-Z][^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
       return !(mark !== undefined && loading.has(mark));
-    });
+    })
+    .map(({ el }) => el);
 }
 
 /** A state's declared loading marks (`R1State.loading`) it doesn't draw busy: each is stale. */
 export function staleLoading(out: string, loading: readonly string[]): string[] {
   return loading.filter((mark) => !elementsOf(out, mark).some((el) => /^<[^>]*\saria-busy="true"/.test(el)));
+}
+
+/**
+ * Item 59's R1 check for a page's titled sections' live suffixes: each named suffix drawn inside its section heading's
+ * mark, after the title (a quote of "Sources · 4" matches inside it); a heading missing its title, or a suffix the
+ * screen doesn't draw or that says nothing, is a problem. `viewText` renders the named suffix view to its text, or
+ * null when the screen has no such view.
+ */
+export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const sec of page.sections) {
+    if (sec.title === undefined || sec.suffix === undefined) continue;
+    const heading = elementsOf(out, `frame:${page.screen}#section-${sec.id}`)[0];
+    if (!heading) {
+      problems.push(`${sec.id}: its heading (frame:${page.screen}#section-${sec.id}) isn't drawn`);
+      continue;
+    }
+    const headText = textOf(heading);
+    if (!headText.includes(sec.title)) problems.push(`${sec.id}: its heading doesn't say "${sec.title}"`);
+    const text = viewText(sec.suffix);
+    if (text === null) problems.push(`${sec.id}: names the view ${sec.suffix}, which the screen doesn't draw`);
+    else if (!text.trim()) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
+    else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
+  }
+  return problems;
+}
+
+/**
+ * Item 80's (and 99's) checks over a page's editors and views, from the renders of its states: an editor declares the
+ * actions (`editor.actions`) and facts (`editor.facts`) it draws, and a view the facts (`view.facts`) and actions
+ * (`view.actions`) it draws. Each declared
+ * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
+ * `parts` in some state; and an action drawn inside an editor (not a page-level button), or a fact or action drawn
+ * inside a view (not already named by its parts), is declared. Each problem is one line.
+ */
+export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<Screen>[], states: readonly string[]): string[] {
+  const problems: string[] = [];
+  const own = (kind: "action" | "fact") =>
+    settingsList()
+      .filter((d) => d.id.startsWith(`${screen}.`) && (kind === "action" ? isAction(d) : isFact(d)))
+      .map((d) => d.id);
+  const actions = own("action");
+  const facts = own("fact");
+  const draws = (out: string, mark: string) => out.includes(`data-item="${mark}"`);
+  const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
+  for (const it of flat(items)) {
+    if ("editor" in it) {
+      // The Editor host's marker element wraps everything the editor draws: R1 checks the editor's declared actions
+      // and facts against this drawn region (item 99's growth), not the union of its settings' marks.
+      const roots = (out: string) => elementsByAttribute(out, "data-editor", it.editor).join("\n");
+      const declared = (it.actions ?? []) as readonly string[];
+      for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      for (const f of declaredFacts) if (!states.some((out) => draws(roots(out), f))) problems.push(`editor ${it.editor}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && states.some((out) => draws(roots(out), f))) problems.push(`editor ${it.editor}: draws fact ${f}, which it doesn't declare (facts)`);
+    }
+    if ("view" in it) {
+      const drawn = (out: string) => (it.parts as readonly string[]).flatMap((p) => elementsOf(out, p)).join("\n");
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      for (const f of declaredFacts) if (!states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && !(it.parts as readonly string[]).includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: draws fact ${f}, which it doesn't declare (facts)`);
+      const declaredActions = (it.actions ?? []) as readonly string[];
+      for (const a of declaredActions) if (!states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declaredActions.includes(a) && !(it.parts as readonly string[]).includes(a) && states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: draws action ${a}, which it doesn't declare (actions)`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -1106,6 +1340,123 @@ export function changedRowProblems(out: string, forms: readonly FormBinding<any>
   return { checked, problems };
 }
 
+type OptionWords = { label?: string; hint?: string; part?: string };
+type ChoiceCopy = {
+  choices?: Record<string, OptionWords | undefined>;
+  none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+};
+
+/**
+ * A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
+ * description; every radio the page draws is one of these cards. A model row whose none is a switch (contract change
+ * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
+ * is no choice card for the radio count. A row drawn inside an editor (item 97) is not a page row: its cards are the
+ * `label.choice` elements inside that editor's drawn region (`data-editor="<name>"`) marked `<id>#<part>` for a
+ * setting the editor declares (a choice row's cards, a model row's copy.none cards, a composite's CompositeChoice
+ * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
+ * problem is one line.
+ */
+export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string): string[] {
+  const problems: string[] = [];
+  const cards: string[] = [];
+  const cardOf = (el: string) => {
+    const mark = /\sdata-item="([^"]*)"/.exec(el)?.[1];
+    if (!mark || !mark.includes("#")) return null;
+    return { mark, id: mark.slice(0, mark.indexOf("#")) };
+  };
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if ("editor" in it) {
+      // A row drawn inside an editor: its cards are found from the editor's declared settings, inside its region.
+      const declared = new Set<string>(it.settings as readonly string[]);
+      for (const region of elementsByAttribute(ready, "data-editor", it.editor)) {
+        for (const el of elementsByClass(region, "choice")) {
+          const card = cardOf(el);
+          if (!card || !declared.has(card.id) || !/<input\b[^>]*type="radio"/.test(el)) continue;
+          const d = declOf(card.id);
+          if (!d || !isSetting(d)) continue;
+          if (d.kind === "choice" || d.kind === "model" || d.kind === "composite") cards.push(el);
+        }
+      }
+      continue;
+    }
+    if (!("row" in it)) continue;
+    const d = declOf(it.row as string);
+    if (!d || !isSetting(d)) continue;
+    const copy = (it as { copy?: ChoiceCopy }).copy;
+    const none = copy?.none;
+    if (d.kind === "model" && none?.form === "switch") {
+      // A switch-form none draws no None / A model cards: its toggle is named by the switch's label.
+      const toggle = elementsOf(ready, `${it.row}#none`)[0];
+      if (!toggle) continue;
+      const input = /<input\b[^>]*type="checkbox"[^>]*>/.exec(toggle)?.[0] ?? "";
+      if (!input) {
+        problems.push(`${it.row}#none: draws no switch`);
+        continue;
+      }
+      const { name } = accessibleOf(ready, input, toggle);
+      if (name !== none.label) problems.push(`${it.row}#none: named "${name}", not "${none.label}"`);
+      continue;
+    }
+    // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+    const expected: [string, OptionWords | undefined][] =
+      d.kind === "choice"
+        ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
+        : d.kind === "model" && none && none.form !== "switch"
+          ? [
+              ["none", none.none],
+              ["model", none.some],
+            ]
+          : [];
+    for (const [key, words] of expected) {
+      const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
+      if (!card) continue;
+      cards.push(card);
+      const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
+      const { name, description } = accessibleOf(ready, radio, card);
+      if (name !== (words?.label ?? key)) problems.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
+      if ((words?.hint ?? "") !== description) problems.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
+    }
+  }
+  if (cards.length !== (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length) problems.push(`${screen}: a radio drawn outside a choice card the page names`);
+  return problems;
+}
+
+/**
+ * Item 120: a part-pick button — a `<button>` marked `<setting id>#<part>` inside an editor's drawn region for a
+ * setting the editor item declares — is named by the plain-data words the page gives for that part: the editor
+ * item's `copy[part]` (a string). Checked in every render state (the read state and the named states), so a button a
+ * state draws only is checked there; its accessible name must equal those words, never a screen literal. Each
+ * problem is one line.
+ */
+export function partPickProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
+  const problems = new Set<string>();
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("editor" in it)) continue;
+    const declared = new Set<string>(it.settings as readonly string[]);
+    const copy = (it as { copy?: Readonly<Record<string, unknown>> }).copy;
+    for (const out of states) {
+      for (const region of elementsByAttribute(out, "data-editor", it.editor)) {
+        for (const m of region.matchAll(/<button\b[^>]*>/g)) {
+          const tag = m[0];
+          const mark = /\sdata-item="([^"]*)"/.exec(tag)?.[1];
+          if (!mark || !mark.includes("#") || !mark.startsWith(`${screen}.`)) continue;
+          const hash = mark.indexOf("#");
+          if (!declared.has(mark.slice(0, hash))) continue;
+          const part = mark.slice(hash + 1);
+          const expected = copy?.[part];
+          if (typeof expected !== "string") {
+            problems.add(`${mark} has no plain-data label in the copy of the editor ${it.editor} (${part})`);
+            continue;
+          }
+          const name = accessibleOf(region, tag, elementAt(region, m.index!) ?? tag).name;
+          if (name !== expected) problems.add(`${mark}: named "${name}", not the plain-data label "${expected}" in the copy of the editor ${it.editor}`);
+        }
+      }
+    }
+  }
+  return [...problems];
+}
+
 /** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
 export function rowNameProblems(out: string, forms: readonly FormBinding<any>[]): string[] {
   return drawnRows(out, forms).flatMap((r) => {
@@ -1124,6 +1475,13 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
  * button) are their own screen's to check.
  */
 export function savingControlProblems(out: string, forms: readonly FormBinding<any>[], inFlight: FormBinding<any>): string[] {
+  // A declared action's ButtonRow (data-row on .row-button) belongs to no form: every control inside one is left out
+  // of the marked rows' saving ranges (item 99's growth), so an action inside an editor row is never judged by its form.
+  const actionRanges: { from: number; to: number }[] = [];
+  for (const m of out.matchAll(/<div\b[^>]*\bclass="[^"]*\brow-button\b[^"]*"[^>]*>/g)) {
+    const el = elementAt(out, m.index!) ?? "";
+    actionRanges.push({ from: m.index!, to: m.index! + el.length });
+  }
   // A setting's row, a composite's editor root and each part row its editor bound: a part's control follows the part.
   const ranges: { from: number; to: number; form: FormBinding<any>; id: string; binding: Editable }[] = [];
   for (const t of rowTargets(forms)) {
@@ -1137,7 +1495,9 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
   const problems: string[] = [];
   for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
     const at = m.index!;
-    const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    if (actionRanges.some((r) => r.from <= at && at < r.to)) continue;
+    const nativeOff = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
+    const off = nativeOff || /\saria-disabled="true"/.test(m[0]);
     const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     if (!owner) {
       const text = m[1] === "button" ? (elementAt(out, at) ?? "").replace(/<[^>]*>/g, "").trim() : "";
@@ -1145,9 +1505,15 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       continue;
     }
     if (owner.form === inFlight) {
+      // Item 119: while its own form saves, a kit control is aria-disabled (no native disabled), so keyboard focus stays.
       if (!off) problems.push(`${owner.id} (${inFlight.label}) is on while its own form saves: ${m[0]}`);
+      else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
+    // A part-pick button (item 120) or a part-save button (item 126) carries its own reason to be off (its value,
+    // the screen's `disabled`), which does not change because another form saves: only its own write's rule above
+    // applies to it.
+    if (/\sdata-part-(?:pick|save)=/.test(m[0])) continue;
     const lockedNow = owner.binding.disabled();
     if (off && lockedNow === null) problems.push(`${owner.id} (${owner.form.label}) is off while another form, ${inFlight.label}, saves: ${m[0]}`);
   }
@@ -1192,13 +1558,21 @@ export interface FormState {
    * form's failure is then said under that one's `#failed` (a part's, or its composite's on the editor root).
    */
   edited?: string;
+  /** The server's reason for the failed save (the write's own message), when there was one. */
+  reason?: string;
+  /**
+   * The setting a refusal named (`SaveFailure.setting`) whose drawn row says it itself under `<setting>#refused` (role
+   * alert): the page's save-failed banner keeps its title alone. Left out, the banner says the reason and the
+   * unchanged sentence, and no row draws a refused line.
+   */
+  refused?: { setting: string };
 }
 
 /** The page in each state whose banners R1 reads. */
 export interface BannerRenders {
   ready: string;
-  /** Every form's read failed: each form's own words. */
-  readFailed: { out: string; sentences: readonly R1Sentences[] };
+  /** Every form's read failed: each form's own words; a page with several forms names its one banner title. */
+  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
   partial: FormState;
@@ -1215,17 +1589,27 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   const banner = (html: string, part: string) => elementsOf(html, `frame:${screen}#${part}`).map(textOf);
   const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
   const need = (ok: boolean, why: string) => void (ok || out.push(why));
+  const asSentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
   const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
   // The edited one's own line: `<id>#failed`, a part's `<id>#<key>#failed`, or its composite's on the editor root.
   const editedRow = (f: FormState, what: string) => {
     if (!f.edited || !failedRow(f.out)) return;
     const marks = marksOf(f.out);
     const composite = f.edited.includes("#") ? f.edited.slice(0, f.edited.indexOf("#")) : null;
-    need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    const said = marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`));
+    need(said, `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    // Item 94: the result belongs only to the part the save wrote, never every part of the composite.
+    if (said) {
+      const allowed = new Set([`${f.edited}#failed`, ...(composite !== null ? [`${composite}#failed`] : [])]);
+      const extra = [...marks].filter((m) => m.endsWith("#failed") && !allowed.has(m));
+      need(extra.length === 0, `an immediate form's ${what} of ${f.edited} is also drawn on another row: ${extra.join(", ")}`);
+    }
   };
   const read = banner(r.readFailed.out, "load-error");
+  if (r.readFailed.sentences.length > 0) need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
+  if (r.readFailed.pageTitle !== undefined) need(says(read, r.readFailed.pageTitle), `the read-failed banner doesn't say "${r.readFailed.pageTitle}"`);
   for (const w of r.readFailed.sentences) {
-    need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
+    if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
     need(says(read, w.readUnchanged), `the read-failed banner doesn't say "${w.readUnchanged}"`);
   }
   const notes = banner(r.savedWithNotes.out, "save-notes");
@@ -1238,9 +1622,22 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(failedRow(f.out), "an immediate form's failed save shows no <id>#failed on its row");
       editedRow(f, "failed save");
       need(failed.length === 0, "an immediate form's failed save is said again in a page banner");
+    } else if (f.refused) {
+      // A drawn row says the refusal itself (under <setting>#refused, role alert): the banner keeps its title alone.
+      const line = elementsOf(f.out, `${f.refused.setting}#refused`);
+      need(line.length === 1, `the refused save's row line is drawn ${line.length} times, not once under ${f.refused.setting}#refused`);
+      need(line.some((el) => /\srole="alert"/.test(el)), `${f.refused.setting}#refused isn't role="alert"`);
+      if (f.reason) need(line.some((el) => textOf(el).includes(asSentence(f.reason!))), `the refused row doesn't say the server's reason "${f.reason}"`);
+      need(says(failed, f.sentences.saveFailed), `the refused save's banner doesn't say its title "${f.sentences.saveFailed}"`);
+      if (f.reason) need(!says(failed, asSentence(f.reason)), `the refused save's banner says the server's reason again: "${asSentence(f.reason)}"`);
+      need(!says(failed, f.sentences.saveUnchanged), `the refused save's banner says "${f.sentences.saveUnchanged}" again`);
     } else {
+      const refusedMarks = [...marksOf(f.out)].filter((m) => m.endsWith("#refused"));
+      need(refusedMarks.length === 0, `a failed save no row says draws a refused line: ${refusedMarks.join(", ")}`);
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
+      if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
+      if (f.sentences.savePartial) need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
     }
   }
   // A save that landed in part never says the saved setting is unchanged.
@@ -1249,47 +1646,110 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     need(failedRow(r.partial.out), "an immediate form's partial save shows no <id>#failed on its row");
     editedRow(r.partial, "partial save");
     need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+  } else if (r.partial.refused) {
+    const line = elementsOf(r.partial.out, `${r.partial.refused.setting}#refused`);
+    need(line.some((el) => /\srole="alert"/.test(el)), `the partial save's refused row line isn't role="alert"`);
+    need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
+    need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+    if (r.partial.sentences.savePartial) need(says(part, r.partial.sentences.savePartial), `the partial save doesn't say "${r.partial.sentences.savePartial}"`);
   }
   return out;
 }
 
 /**
- * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
- * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
- * - every parity item of the screen is found by its `data-item` mark: `frame:<screen>#loading` while reading,
- *   `#load-error` when the read failed, `#save-error` when the save failed, every other item in the read state; a
- *   `retired:` target and a frame part the frame itself draws (`frameDrawnParts`) are left out (`notInPage`);
- * - each state's own mark is drawn, the read state draws neither loading nor load-error, and the failure banners
- *   carry the screen's read-failed words and the save-failed sentence.
+ * Item 65's confirm checks over one render: for each action binding asking a confirm in it (a named state opens it on
+ * the binding), the confirm group (role="group" marked `<id>#<question part>`) must hold every line of the question,
+ * its yes button and its cancel button (marks `<id>#<part>` inside the group), and every declared action drawn inside
+ * the group (a confirmAction) must be labelled from its declaration. Each problem is one line.
  */
-export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
+export function confirmProblems(screen: Screen, out: string, actions: readonly ActionBinding[]): string[] {
+  const problems: string[] = [];
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const action of actions) {
+    const a = action.asking();
+    if (!a) continue;
+    const id = action.decl.id;
+    const group = [...out.matchAll(/<[a-zA-Z][^>]*\srole="group"[^>]*>/g)]
+      .map((m) => elementAt(out, m.index!) ?? "")
+      .find((el) => new RegExp(`\\sdata-item="${esc(id)}#[^"]*"`).test(el));
+    if (!group) {
+      problems.push(`confirm ${id}: its confirm group (role="group" marked ${id}#<part>) isn't drawn`);
+      continue;
+    }
+    const text = textOf(group);
+    const lines = typeof a.question === "string" ? [a.question] : a.question;
+    for (const line of lines) if (!text.includes(textOf(line))) problems.push(`confirm ${id}: its question line "${line}" isn't drawn inside the confirm group`);
+    const buttons = [...group.matchAll(/<button\b[^>]*>/g)].map((m) => elementAt(group, m.index!) ?? m[0]);
+    const own = buttons.filter((b) => new RegExp(`\\sdata-item="${esc(id)}#[^"]*"`).test(b));
+    if (own.length < 2) problems.push(`confirm ${id}: draws ${own.length} of its own buttons inside the confirm group (a yes button and a cancel button are expected)`);
+    // Item 125: a declared action inside the confirm (a confirmAction) is its own ButtonRow: its root carries the
+    // action's mark and its opener is labelled from the declaration.
+    const actionMarks = new Map<string, string>();
+    for (const m of group.matchAll(/<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\sdata-item="([^"]+)"[^>]*>/g)) {
+      const mark = m[2]!;
+      if (mark.startsWith(`${id}#`)) continue;
+      const base = mark.split("#")[0]!;
+      const d = declOf(base);
+      if (d && isAction(d) && !actionMarks.has(mark)) actionMarks.set(mark, elementAt(group, m.index!) ?? m[0]);
+    }
+    for (const [mark, el] of actionMarks) {
+      const b = /<button\b[^>]*>/.exec(el);
+      const btn = b ? (elementAt(el, b.index!) ?? b[0]) : "";
+      const d = declOf(mark.split("#")[0]!)!;
+      const named = textOf(btn) || /\saria-label="([^"]*)"/.exec(btn)?.[1] || "";
+      if (named !== d.label) problems.push(`confirm ${id}: the action ${mark} inside the confirm isn't labelled from its declaration ("${d.label}"): "${named}"`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Runs R1's checks for one screen and answers every failure it found, one line each. A run never stops at its first
+ * failure: a missing mark must not hide a quote, a state or the reading line. Setup a screen needs to be checked at
+ * all (a screen with no form, or no editable row for a state) still throws at once.
+ */
+export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, facts, actions, sentencesOf, options, states } = loaded;
+  const { PageView, words, views, editors, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
     renderToString(f as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts, actions }));
+  const render = (forms: readonly FormBinding<any>[]): string =>
+    html(() => PageView({ page, forms, words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
   // Every state R1 edits in is drawn in the screen's priming state, when it names one (its editors draw the rows).
   const prime = primerOf(loaded, page, html, parts.primeFrom);
   const noEdit = (what: string, forms: readonly FormBinding<any>[]) => noEditMessage(screen, what, forms, parts.primeFrom);
+  const failures: string[] = [];
+  /** Records one check's problems (each under its heading) and goes on. */
+  const fail = (problems: readonly string[], head: string): void => {
+    for (const p of problems) failures.push(`${head}: ${p}`);
+  };
+  /** Records one failed condition and goes on. */
+  const check = (ok: boolean, message: string): void => {
+    if (!ok) failures.push(message);
+  };
 
-  test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
+  {
     const items = parityItemsOf(screen);
     // Read: the forms loaded with their defaults, conditional rows shown.
     const readyForms = makeForms(screen, {}, options);
     for (const f of readyForms) await f.load();
     showConditionalRows(readyForms);
-    const drawn = marksOf(render(readyForms));
-    // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
-    // to it. An untitled section has no heading and needs none.
-    const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawn.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
-    assert.deepEqual(unmarkedSections, [], `${screen}: titled sections whose heading doesn't draw its mark`);
+    const readyOut = render(readyForms);
+    const drawn = marksOf(readyOut);
+    // Item 59: a titled section's live suffix (a view's text) is drawn inside its heading mark, after the title.
+    const suffixTextOf = (name: string): string | null => {
+      const draw = views?.[name] as ((ctx: unknown) => unknown) | undefined;
+      if (!draw) return null;
+      return textOf(html(() => draw({ forms: readyForms, reading: () => false })));
+    };
+    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf), `${screen}: titled sections' live suffix`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));
@@ -1318,7 +1778,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       const outcome = await sendOf(form);
       assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
       assert.ok(form.error() !== null, `r1: ${screen}: the failed save set no form error`);
-      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms });
+      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms, reason: form.error()!.message });
     }
     assert.ok(failedStates.length > 0, noEdit("the save-failed state", lastBare));
     const failing = failedStates[0]!.form;
@@ -1353,7 +1813,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.ok(makeDirty(notedForms), noEdit("the saved-with-notes state", notedForms));
     const noted = notedForms.find((f) => f.dirty() && f.problem() === null)!;
     const notedOut = await sendOf(noted);
-    assert.equal(notedOut.status, "saved", `r1: ${screen}: a landing write answered ${notedOut.status}`);
+    check(notedOut.status === "saved", `r1: ${screen}: a landing write answered ${notedOut.status}`);
     const savedWithNotes = drawNoted();
 
     const ready = render(readyForms);
@@ -1361,15 +1821,24 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
+    // to it, in the read render or in a named state that shows the section (a section hidden by a condition is drawn
+    // in its own route's state). An untitled section has no heading and needs none.
+    const drawnAnywhere = new Set([...drawn, ...named.flatMap((n) => [...n.marks])]);
+    const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawnAnywhere.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
+    fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
+    // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
+    const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)]);
+    fail(itemProblems, `${screen}: editors' actions and views' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
-    assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
+    fail(badStates, `${screen}: named states that don't draw what they show`);
     for (const n of named) {
       // Read, in a state of its own: nothing busy but a button the state has running, no control names the reading line.
       const loading = states![n.name]!.loading ?? [];
-      assert.deepEqual(busyInState(n.out, n.running, new Set(loading)), [], `${screen}: something aria-busy in the state ${n.name}`);
-      assert.deepEqual(staleLoading(n.out, loading), [], `${screen}: loading marks the state ${n.name} declares but doesn't draw busy`);
-      assert.ok(!new RegExp(`aria-describedby="[^"]*settings-${screen}-not-read`).test(n.out), `${screen}: a control names the reading line in the state ${n.name}`);
+      fail(busyInState(n.out, n.running, new Set(loading)), `${screen}: something aria-busy in the state ${n.name}`);
+      fail(staleLoading(n.out, loading), `${screen}: loading marks the state ${n.name} declares but doesn't draw busy`);
+      check(!new RegExp(`aria-describedby="[^"]*settings-${screen}-not-read`).test(n.out), `${screen}: a control names the reading line in the state ${n.name}`);
     }
     const where: Record<string, Set<string>> = {
       [`frame:${screen}#loading`]: reading,
@@ -1380,13 +1849,13 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // The frame's own parts are the frame's tests' to find; a part both claim would be found by neither.
     const frameDraws = frameDrawnParts();
     const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
-    assert.deepEqual(both, [], `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
+    fail(both, `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
     const proven = new Set(Object.keys(parts.provenBy ?? {}));
     const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks), proven);
-    assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
+    fail(missing, `${screen}: parity items missing their data-item mark`);
     // Behaviour-only items: each one's test is where the screen says, and none of them is drawn after all.
     const everyMark = [drawn, ...Object.values(where), ...named.map((n) => n.marks), marksOf(saving), marksOf(partial)];
-    assert.deepEqual(provenByProblems(items, parts.provenBy ?? {}, everyMark), [], `${screen}: provenBy entries that don't hold`);
+    fail(provenByProblems(items, parts.provenBy ?? {}, everyMark), `${screen}: provenBy entries that don't hold`);
     const stateMarks: Record<string, Set<string>> = {
       [`frame:${screen}#form`]: drawn,
       [`frame:${screen}#loading`]: reading,
@@ -1395,79 +1864,82 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       ...(failing.saves === "immediate" ? {} : { [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]! }),
       [`frame:${screen}#save-notes`]: where[`frame:${screen}#save-notes`]!,
     };
-    for (const [mark, set] of Object.entries(stateMarks)) assert.ok(set.has(mark), `${screen}: no ${mark} mark in its state`);
-    assert.ok(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
-    // A failed read offers Try Again on its banner (PageView's tryAgain reads the form again).
-    assert.match(
-      elementsOf(readFailed, `frame:${screen}#load-error`).join(" "),
-      /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
-      `${screen}: the read-failed banner has no Try Again`,
-    );
+    for (const [mark, set] of Object.entries(stateMarks)) check(set.has(mark), `${screen}: no ${mark} mark in its state`);
+    check(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
+    // One failed-read banner for the page, with one Try Again that reads every failed form again (item 85).
+    const readBanners = elementsOf(readFailed, `frame:${screen}#load-error`);
+    check(readBanners.length === 1, `${screen}: the read-failed state draws ${readBanners.length} load-error banners, not one`);
+    const tryAgains = (readBanners.join(" ").match(/<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/g) ?? []).length;
+    check(tryAgains === 1, `${screen}: the read-failed banner has ${tryAgains} Try Again buttons, not one`);
+    const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
+    if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
-    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions }));
-    assert.deepEqual(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), [], `${screen}: the read-failed state draws the server's text outside its banner`);
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
+    fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
     const readBanner = readFailed.indexOf(`data-item="frame:${screen}#load-error"`);
-    assert.ok(firstSection < 0 || (readBanner >= 0 && readBanner < firstSection), `${screen}: the read-failed banner is drawn below the first section`);
+    check(firstSection < 0 || (readBanner >= 0 && readBanner < firstSection), `${screen}: the read-failed banner is drawn below the first section`);
     // Every banner sentence as this screen says it (page.tsx formWordsOf: its own words, else the kit's).
-    assert.deepEqual(
+    fail(
       bannerProblems(screen, {
         ready,
-        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf) },
+        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
         saveFailed: failedStates,
-        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited },
+        partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited, ...(partForm.error()?.message ? { reason: partForm.error()!.message } : {}) },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },
       }),
-      [],
       `${screen}: banners that don't say what this screen says`,
     );
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions }))), [], `${screen}: controls on before the read`);
+    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
     const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);
-    if (inFlight.saves !== "immediate") assert.ok(whileSaving.states > 0, `r1: ${screen}: no staged form could be put in flight`);
-    assert.deepEqual(whileSaving.problems, [], `${screen}: controls wrong while a form saves`);
+    if (inFlight.saves !== "immediate") check(whileSaving.states > 0, `r1: ${screen}: no staged form could be put in flight`);
+    fail(whileSaving.problems, `${screen}: controls wrong while a form saves`);
 
     // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen
     // readers only and draws no line of its own (so it keeps its final height), and every control off then names the
     // page's line as its description, so a switch says why it is off.
     const lineId = `settings-${screen}-not-read`;
     const notRead = textOf(readingOut).split("Not read yet.").length - 1;
-    assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
-    assert.equal(textOf(elementById(readingOut, lineId) ?? ""), "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
+    check(notRead === 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
+    check(textOf(elementById(readingOut, lineId) ?? "") === "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
     // A composite's part rows (and its editor root, when marked) are its rows: R1 drives it through its parts.
-    assert.ok(drawnRows(readingOut, readingForms).length > 0, `${screen}: no row drawn while reading`);
-    assert.deepEqual(readingRowProblems(readingOut, readingForms), [], `${screen}: rows not aria-busy while reading`);
+    check(drawnRows(readingOut, readingForms).length > 0, `${screen}: no row drawn while reading`);
+    fail(readingRowProblems(readingOut, readingForms), `${screen}: rows not aria-busy while reading`);
     const undescribed = controlsOf(readingOut)
       .filter((c) => c.off && !new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`).test(c.tag))
       .map((c) => c.tag);
-    assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    fail(undescribed, `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
     // No row of any kind (a field, a button) draws a why line of its own while the page reads.
-    assert.deepEqual(elementsByClass(readingOut, "row-why"), [], `${screen}: rows draw their own why line while reading`);
+    fail(elementsByClass(readingOut, "row-why"), `${screen}: rows draw their own why line while reading`);
     // A form not read has no problem: while it reads and after its read failed, no row draws a problem line or is
     // marked invalid (a box empty only because nothing was read is never red with its rule).
     for (const [state, out] of [["reading", readingOut], ["read failed", readFailed]] as const) {
-      assert.deepEqual(unreadProblems(out), [], `${screen}: a row draws a problem, or a control is aria-invalid, when ${state}`);
+      fail(unreadProblems(out), `${screen}: a row draws a problem, or a control is aria-invalid, when ${state}`);
     }
     // Busy only while the read runs: never once read, never after a failed read (the banner says why), on any row.
     for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
-      assert.deepEqual(stillBusyRows(out, state === "read" ? readyForms : badForms), [], `${screen}: rows still aria-busy when ${state}`);
-      assert.deepEqual([...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), [], `${screen}: something still aria-busy when ${state}`);
-      assert.ok(!out.includes(`aria-describedby="${lineId}`) && !new RegExp(`aria-describedby="[^"]*\\s${escapeRe(lineId)}`).test(out), `${screen}: a control names the reading line when ${state}`);
+      fail(stillBusyRows(out, state === "read" ? readyForms : badForms), `${screen}: rows still aria-busy when ${state}`);
+      fail([...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), `${screen}: something still aria-busy when ${state}`);
+      check(!out.includes(`aria-describedby="${lineId}`) && !new RegExp(`aria-describedby="[^"]*\\s${escapeRe(lineId)}`).test(out), `${screen}: a control names the reading line when ${state}`);
     }
     // The line's box is there in every state, inside the first section's head (a row its title already takes), so
     // nothing moves when the read lands; it is empty once read.
     for (const [state, out] of [["reading", readingOut], ["read", ready], ["read failed", readFailed], ["save failed", saveFailed], ["saving", saving], ["saved in part", partial]] as const) {
-      assert.equal(out.split(`id="${lineId}"`).length - 1, 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
+      check(out.split(`id="${lineId}"`).length - 1 === 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
       const head = /<section\b[^>]*>\s*(<div class="sec-head">)/.exec(out);
-      assert.ok(head, `${screen}: the first section has no head when ${state}`);
+      if (!head) {
+        failures.push(`${screen}: the first section has no head when ${state}`);
+        continue;
+      }
       const headEl = elementAt(out, head.index + head[0].length - head[1]!.length) ?? "";
-      assert.ok(headEl.includes(`id="${lineId}"`), `${screen}: the reading line isn't in the first section's head when ${state}`);
-      if (state !== "reading") assert.equal(textOf(elementById(out, lineId) ?? ""), "", `${screen}: the reading line says something when ${state}`);
+      check(headEl.includes(`id="${lineId}"`), `${screen}: the reading line isn't in the first section's head when ${state}`);
+      if (state !== "reading") check(textOf(elementById(out, lineId) ?? "") === "", `${screen}: the reading line says something when ${state}`);
     }
 
     // A row's name is its label, changed or not: the Changed word describes the control, never names it, and the
@@ -1479,8 +1951,8 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.ok(makeDirty(changedForms), noEdit("a changed row (to check its name)", changedForms));
     const changedOut = drawChanged();
     const changedRows = changedRowProblems(changedOut, changedForms);
-    assert.deepEqual(changedRows.problems, [], `${screen}: changed rows that don't say Changed as a description of their control`);
-    assert.ok(changedRows.checked > 0, `r1: ${screen}: no changed row drawn to check its name`);
+    fail(changedRows.problems, `${screen}: changed rows that don't say Changed as a description of their control`);
+    check(changedRows.checked > 0, `r1: ${screen}: no changed row drawn to check its name`);
     // Every state's rows are named too, composite editors included: each editor the screen draws in a state is checked
     // there (Gateway and Account draw only in the states that show them, never in the read one).
     const misnamed = [
@@ -1494,35 +1966,25 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       ...rowNameProblems(savedWithNotes, notedForms).map((p) => `saved with notes: ${p}`),
       ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
-    assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
+    fail(misnamed, `${screen}: rows whose name isn't their label`);
+    // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
+    // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.
+    fail(
+      named.flatMap((n) => confirmProblems(screen, n.out, n.actions ?? []).map((p) => `state ${n.name}: ${p}`)),
+      `${screen}: confirms whose question lines, buttons or confirmAction aren't drawn as declared`,
+    );
 
     // A composite's problem across its parts (its form's check) is said on the page, under <id>#problems.
     const lines = await checkLineProblems(() => makeForms(screen, {}, options), render, prime);
-    assert.deepEqual(lines.problems, [], `${screen}: a form's check over a composite said nowhere on the page`);
+    fail(lines.problems, `${screen}: a form's check over a composite said nowhere on the page`);
 
     // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
-    // description; every radio the page draws is one of these cards.
-    const cards: string[] = [];
-    const wrong: string[] = [];
-    for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
-      if (!("row" in it)) continue;
-      const d = declOf(it.row as string);
-      if (!d || !isSetting(d) || d.kind !== "choice") continue;
-      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined> } }).copy;
-      for (const value of d.choices ?? []) {
-        const key = value === null ? "null" : String(value);
-        const words = copy?.choices?.[key];
-        const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
-        if (!card) continue;
-        cards.push(card);
-        const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
-        const { name, description } = accessibleOf(ready, radio, card);
-        if (name !== (words?.label ?? key)) wrong.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
-        if ((words?.hint ?? "") !== description) wrong.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
-      }
-    }
-    assert.equal(cards.length, (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length, `${screen}: a radio drawn outside a choice card the page names`);
-    assert.deepEqual(wrong, [], `${screen}: choice cards whose radio isn't named by its title and described by its sentence`);
+    // description; every radio the page draws is one of these cards. A model row's switch-form none checks its #none
+    // toggle's name instead.
+    fail(choiceCardProblems(screen, page, ready), `${screen}: choice cards and the radios drawn outside them`);
+    // Item 120: a part-pick button's accessible name is the plain-data label in the page editor's copy, in every state
+    // that draws it (never a screen literal).
+    fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {
@@ -1538,7 +2000,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out), announced);
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
-    assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
+    fail(unsaid, `${screen}: parity items whose quoted words aren't inside their marked element`);
     // The exemptions hold too: each names one of its item's quoted words, and one the page doesn't draw there.
     const stale: string[] = [];
     for (const [id, words] of Object.entries(parts.unquoted ?? {})) {
@@ -1557,7 +2019,25 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         else if (saysQuote(word, inside)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
       }
     }
-    assert.deepEqual(stale, [], `${screen}: unquoted entries that exempt nothing`);
+    fail(stale, `${screen}: unquoted entries that exempt nothing`);
+  }
+  return failures;
+}
+
+/**
+ * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
+ * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
+ * - every parity item of the screen is found by its `data-item` mark: `frame:<screen>#loading` while reading,
+ *   `#load-error` when the read failed, `#save-error` when the save failed, every other item in the read state; a
+ *   `retired:` target and a frame part the frame itself draws (`frameDrawnParts`) are left out (`notInPage`);
+ * - each state's own mark is drawn, the read state draws neither loading nor load-error, and the failure banners
+ *   carry the screen's read-failed words and the save-failed sentence.
+ * Every failure is reported together: a missing mark doesn't hide a quote, a state or the reading line.
+ */
+export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
+  test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
+    const failures = await r1Failures(screen, parts);
+    assert.deepEqual(failures, [], `${screen}: R1 found ${failures.length} failure(s)`);
   });
 }
 

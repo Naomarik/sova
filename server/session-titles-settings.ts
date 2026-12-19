@@ -1,10 +1,13 @@
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { CLAUDE_EFFORTS, DELEGATE_BACKENDS, parseChoice, PI_EFFORTS, sameChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
 import type { SessionTitleSettings, SessionTitleSettingsInfo, WorkerChoice } from "../shared/protocol";
 import { problemOf } from "../shared/form-rules";
 import { TITLE_RULES } from "../shared/session-title-limits";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { SUMMARIES } from "../shared/settings/summaries";
 import { stateRoot } from "./state-root";
 import { backgroundJobRefusal } from "../shared/antigravity";
 
@@ -84,27 +87,71 @@ export function normalizeSessionTitleSettings(value: unknown): SessionTitleSetti
   return out;
 }
 
-let cache: { file: string; stamp: string; value: SessionTitleSettings } | undefined;
+/** The file's document (parsed JSON), or undefined when there is none or it isn't JSON. */
+function sessionDoc(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 
-/** The stored settings, re-parsed only when the file's stat changes. */
+/** A worker choice as the tolerant read takes it: a value that doesn't parse holds nothing. */
+const choiceParse = (raw: unknown): WorkerChoice | undefined => {
+  const r = parseChoice(raw);
+  return "error" in r ? undefined : r;
+};
+/** The fallback slot: null is a stored value (none), a value that doesn't parse holds nothing. */
+const fallbackParse = (raw: unknown): WorkerChoice | null | undefined => {
+  if (raw === null) return null;
+  const r = parseChoice(raw);
+  return "error" in r ? undefined : r;
+};
+
+type Id =
+  | "summaries.titles-on"
+  | "summaries.titles-interval"
+  | "summaries.titles-quiet"
+  | "summaries.titles-primary"
+  | "summaries.titles-fallback";
+
+/** Settings → Summaries → Session titles' read point's answer: each of its five settings' value in force, what is stored and why. */
+export type SessionTitlesInForce = InForceOf<Id>;
+
+/**
+ * The one read point of Settings → Summaries → Session titles (rule R3): each of `<stateRoot>/session-titles-settings.json`'s
+ * five settings' value in force, what is stored and why, by the shared in-force rule over its declarations, read
+ * afresh at every call. A missing, unreadable or other-shaped file holds nothing (every default); each field that
+ * doesn't parse is its default; a fallback that is the primary in force is none. readSessionTitleSettings (the row's
+ * read and the title sweep) and sessionTitleSettingsInfo answer through it.
+ */
+export function sessionTitleInForce(file = sessionTitleSettingsFile()): SessionTitlesInForce {
+  const doc = sessionDoc(file);
+  const primary = inForce(SUMMARIES["summaries.titles-primary"], { doc, parse: choiceParse });
+  return {
+    "summaries.titles-on": inForce(SUMMARIES["summaries.titles-on"], { doc }),
+    "summaries.titles-interval": inForce(SUMMARIES["summaries.titles-interval"], { doc }),
+    "summaries.titles-quiet": inForce(SUMMARIES["summaries.titles-quiet"], { doc }),
+    "summaries.titles-primary": primary,
+    "summaries.titles-fallback": inForce(SUMMARIES["summaries.titles-fallback"], {
+      doc,
+      parse: fallbackParse,
+      adjust: (fb) => (fb && sameChoice(fb, primary.value) ? null : fb),
+    }),
+  };
+}
+
+/** The stored settings in their shape, through the read point; a missing or unreadable file is the defaults. */
 export function readSessionTitleSettings(file = sessionTitleSettingsFile()): SessionTitleSettings {
-  let stamp: string;
-  try {
-    const st = statSync(file);
-    stamp = `${st.mtimeMs}:${st.size}:${st.ino}`;
-  } catch {
-    cache = undefined;
-    return sessionTitleDefaults();
-  }
-  if (cache?.file === file && cache.stamp === stamp) return cache.value;
-  let value: SessionTitleSettings;
-  try {
-    value = normalizeSessionTitleSettings(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    value = sessionTitleDefaults();
-  }
-  cache = { file, stamp, value };
-  return value;
+  const p = sessionTitleInForce(file);
+  return {
+    version: 1,
+    enabled: p["summaries.titles-on"].value,
+    intervalMinutes: p["summaries.titles-interval"].value,
+    quietMinutes: p["summaries.titles-quiet"].value,
+    primary: p["summaries.titles-primary"].value,
+    fallback: p["summaries.titles-fallback"].value,
+  };
 }
 
 /** Whole and atomic (tmp + rename). */
@@ -113,7 +160,6 @@ export function writeSessionTitleSettings(settings: SessionTitleSettings, file =
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`);
   renameSync(tmp, file);
-  cache = undefined;
 }
 
 /**

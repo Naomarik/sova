@@ -267,7 +267,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [],
   "decisions": [],
-  "summaries": [],
+  "summaries": [["summary-line","Summary line",1,["summaries.line-models"]],["session-titles","Session titles",1,["summaries.titles-on","summaries.titles-interval","summaries.titles-quiet","summaries.titles-primary","summaries.titles-fallback","summaries.long-titles"]]],
   "memory": [],
   "organizations": [],
   "merge-queue": [],

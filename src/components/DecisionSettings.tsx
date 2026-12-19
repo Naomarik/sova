@@ -26,7 +26,7 @@ import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
 import { PageView, type MultiFormWords } from "./form/page";
-import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
+import { ButtonRow, readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./DecisionSettings.css";
 
@@ -293,10 +293,6 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       if (!yes) setConfirm(null);
       c.resolve(yes);
     };
-    const saveTheKey = () => {
-      if (savingKey() || saveAction().disabled() !== null) return;
-      void saveAction().press(() => Promise.resolve(true));
-    };
     return (
       <div class="stack-2" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
         <span class="visually-hidden" id="decisions-key-name">Jev key</span>
@@ -322,16 +318,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 Cancel
               </button>
             </Show>
-            <button
-              type="button"
-              class="button"
-              data-item="decisions.save-key"
-              aria-describedby={readingId(field) || undefined}
-              disabled={savingKey() || field.disabled() !== null || saveAction().disabled() !== null}
-              onClick={saveTheKey}
-            >
-              {savingKey() ? "Checking…" : "Save Key"}
-            </button>
+            <ButtonRow action={saveAction()} />
           </div>
           <p class="field-hint" data-item="decisions.jev-key#about">
             Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.

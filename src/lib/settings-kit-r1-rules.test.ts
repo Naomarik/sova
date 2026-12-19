@@ -1437,3 +1437,18 @@ test("item 150: R1's reading rules skip registered view-only local inputs too, b
   assert.equal(isLocalButton(local, REG, () => `<SearchField label="X" data-local="Other" />`), false);
   assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
 });
+
+test("item 75: R1 checks a hideLabel text row draws its label visually hidden and keeps its name; a visible label, or a hidden one without hideLabel, is red", async () => {
+  const { hideLabelProblems, rowNameOf } = await import("./settings-kit/r1.test.helper");
+  const page = (copy: unknown) => ({ screen: "overseer", sections: [{ id: "notes", items: [{ row: "overseer.notes", copy }] }] }) as never;
+  const visible = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="field-label" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
+  const hidden = '<div class="row-text" data-item="overseer.notes"><div class="field settings-field"><label class="visually-hidden" for="setting-overseer.notes">Standing notes</label><textarea id="setting-overseer.notes"></textarea></div></div>';
+  assert.deepEqual(hideLabelProblems(hidden, page({ hideLabel: true })), []);
+  assert.equal(rowNameOf(hidden, hidden), "Standing notes", "the visually hidden label still names the row");
+  assert.deepEqual(hideLabelProblems(visible, page({ hideLabel: true })), [
+    "overseer.notes: a hideLabel text row draws a visible label",
+    "overseer.notes: a hideLabel text row keeps no visually-hidden label for its name",
+  ]);
+  assert.deepEqual(hideLabelProblems(visible, page({})), []);
+  assert.deepEqual(hideLabelProblems(hidden, page({})), ["overseer.notes: a text row without hideLabel draws its label visually hidden"]);
+});

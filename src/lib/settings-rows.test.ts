@@ -534,6 +534,21 @@ describe("text row", () => {
     assert.match(out, /<span class="field-hint text-num" id="setting-overseer\.notes-count">22 \/ 8,000<\/span>/);
     assert.match(out, /data-item="overseer\.notes#applies"/);
   });
+
+  test("item 75: copy.hideLabel draws the label visually hidden, keeps the row's mark and the box's name; left out, the label shows", async () => {
+    const field = await bindForTest("overseer.notes", { stored: "Prefer small branches." });
+    const shown = html(() => rows.TextRow({ field, copy: { hint: "Read before every decision." } }));
+    assert.match(shown, /<label class="field-label" for="setting-overseer\.notes">Standing notes<\/label>/);
+    const hidden = html(() => rows.TextRow({ field, copy: { hint: "Read before every decision.", hideLabel: true } }));
+    assert.match(hidden, /<label class="visually-hidden" for="setting-overseer\.notes">Standing notes<\/label>/, "the label is read aloud, tied to the box");
+    assert.doesNotMatch(hidden, /class="[^"]*field-label/, "no visible label is drawn");
+    assert.match(hidden, /<div class="row-text" data-item="overseer\.notes"/, "the row keeps its mark");
+    assert.equal(attr(hidden, "textarea", "id"), "setting-overseer.notes", "the label names the box");
+    const short = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const shortHidden = html(() => rows.TextRow({ field: short, copy: { hideLabel: true } }));
+    assert.match(shortHidden, /<label class="visually-hidden" for="setting-mesh\.host-name">This host's name<\/label>/);
+    assert.doesNotMatch(shortHidden, /class="[^"]*field-label/);
+  });
 });
 
 describe("fact row", () => {

@@ -677,6 +677,13 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
+   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
+   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
+   * but a text row (rule test).
+   */
+  hideLabel?: true;
+  /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
    * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.

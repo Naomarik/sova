@@ -19,7 +19,7 @@ import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
-import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/action-state";
+import { clearActionConfirms, clearActionErrors, sentence } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
@@ -27,8 +27,6 @@ import { ChoiceRow, controlOff, NumberRow, ReadingScope, readLineId, rowReading,
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
-/** A reason as one sentence. */
-const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 /** The kit's own sentences on a form's banners, where a screen says none of its own (R1 finds each inside its banner). */
 export const FORM_SENTENCES = {
@@ -401,11 +399,7 @@ function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
 }
 
 /** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
-function pageDecls(view: PageViewProps<any>): Decl[] {
-  const out: Decl[] = [];
-  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) out.push(f.field(id as SettingOnlyId).decl);
-  return out;
-}
+const pageDecls = (view: PageViewProps<any>): Decl[] => view.forms.flatMap((f) => (f.spec.settings as readonly string[]).map((id) => f.field(id as SettingOnlyId).decl));
 
 /** A derived where tag as PageView draws it (item 21): omitted when it is the screen head's own place. */
 function pageWhereTag(view: PageViewProps<any>, word: WhereWord | undefined): WhereWord | undefined {

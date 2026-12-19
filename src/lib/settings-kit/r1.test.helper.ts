@@ -1797,6 +1797,31 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
 }
 
 /**
+ * Item 75: a text row whose copy says `hideLabel` draws its label for screen readers only (visually hidden), never a
+ * visible `.field-label`; its accessible name stays the declaration's label (rowNameProblems checks that). A text row
+ * without `hideLabel` draws its label visibly, never hidden. Each problem is one line.
+ */
+export function hideLabelProblems(out: string, page: Page<Screen>): string[] {
+  const problems: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const d = declOf(it.row as string);
+    if (!d || !isSetting(d) || d.kind !== "text") continue;
+    const hide = (it as { copy?: { hideLabel?: unknown } }).copy?.hideLabel === true;
+    for (const el of elementsOf(out, it.row as string)) {
+      const labels = [...el.matchAll(/<label\b[^>]*>/g)].map((m) => m[0]);
+      const visuallyHidden = labels.some((l) => /\bvisually-hidden\b/.test(l));
+      const visible = labels.some((l) => !/\bvisually-hidden\b/.test(l));
+      if (hide) {
+        if (visible) problems.push(`${it.row}: a hideLabel text row draws a visible label`);
+        if (!visuallyHidden) problems.push(`${it.row}: a hideLabel text row keeps no visually-hidden label for its name`);
+      } else if (visuallyHidden) problems.push(`${it.row}: a text row without hideLabel draws its label visually hidden`);
+    }
+  }
+  return problems;
+}
+
+/**
  * What a page draws wrong while one staged form's save runs (`inFlight`). Each offending control is one line.
  * - Every control in that form's rows (the elements marked with its settings' ids) is off.
  * - So is every page-level save button outside any form's rows (Save…, Discard…).
@@ -2454,6 +2479,11 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
     fail(misnamed, `${screen}: rows whose name isn't their label`);
+    // Item 75: a hideLabel text row draws its label visually hidden and keeps its name; a visible label is red.
+    fail(
+      [...hideLabelProblems(ready, page as Page<Screen>), ...named.flatMap((n) => hideLabelProblems(n.out, page as Page<Screen>).map((p) => `state ${n.name}: ${p}`))],
+      `${screen}: text rows whose label is shown or hidden wrongly`,
+    );
     // Item 65: every open confirm (a named state opens it on the action binding) draws its question lines and its
     // buttons inside its confirm group, and any confirmAction inside it is labelled from its declaration.
     fail(

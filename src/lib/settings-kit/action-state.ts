@@ -7,6 +7,9 @@
  */
 import type { ButtonBinding, PageAction, RowConfirmBinding } from "../../../shared/settings-kit";
 
+/** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
+export const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
 /** How a button's row draws it beyond its declaration: its words while it runs, and whether it is left out now. */
 export interface ActionLook {
   busy?: string;

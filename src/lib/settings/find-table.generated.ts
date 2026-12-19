@@ -136,7 +136,7 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["decisions.message-labels","switch","Label your messages","label your messages time spent labels",["label your messages"],0,0,0],
   ["decisions.never-send-tui","switch","Never send TUI sessions","never send tui sessions terminal privacy",["never send tui sessions"],0,0,0],
   ["decisions.exclusions","list","Folders","folders exclude excluded folders privacy",["folders"],0,0,0],
-  ["summaries.line-models","composite","Summary line","summary line summary model primary fallback branch summaries topic outline",["summary line"],0,0,0],
+  ["summaries.line-models","composite","Summary line","summary line summary model primary fallback branch summaries topic outline",["summary line"],1,0,0],
   ["summaries.titles-on","switch","Name sessions automatically","name sessions automatically session titles auto titles rename",["name sessions automatically"],0,0,0],
   ["summaries.titles-interval","number","Check every (minutes)","check every minutes session titles sweep",["check every minutes"],0,0,0],
   ["summaries.titles-quiet","number","After quiet for (minutes)","after quiet for minutes session titles idle",["after quiet for minutes"],0,0,0],

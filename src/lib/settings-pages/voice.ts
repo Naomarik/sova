@@ -65,7 +65,16 @@ export const PAGE = {
       id: "models",
       title: "Models",
       when: { setting: "voice.status", equals: "ready" },
-      items: [{ editor: "models", settings: ["voice.model"], facts: ["voice.models"], actions: ["voice.download-model", "voice.delete-model"] }],
+      items: [
+        {
+          editor: "models",
+          settings: ["voice.model"],
+          facts: ["voice.models"],
+          actions: ["voice.download-model", "voice.delete-model"],
+          // Plain-data words for the buttons marked as a setting part (Kit 120): today's words.
+          copy: { choose: "Use This Model" },
+        },
+      ],
     },
     {
       id: "this-device",

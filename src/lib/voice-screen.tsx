@@ -17,13 +17,14 @@
 import { createSignal, For, Show, type Accessor, type JSX } from "solid-js";
 import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceDeviceInfo, VoiceModelScore, VoiceModelState, VoiceStatus, VoiceStep } from "../../shared/protocol";
 import type { ActionBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
-import { VOICE } from "../../shared/settings/voice";
+import { VOICE, VOICE_MODEL_IDS } from "../../shared/settings/voice";
 import { announce } from "./ui-state";
 import { clearActionConfirms, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { Banner, Chip, Icon } from "../components/ui";
 import { ButtonRow, ChangedMark, readLineId, rowBusy } from "../components/form/rows";
+import { PartPickButton } from "../components/form/part-pick";
 import { captureSupported, startCapture, type Recorder } from "./voice/capture";
 import { voiceDeviceInfo } from "./voice/device";
 import {
@@ -276,7 +277,6 @@ export interface VoiceState {
   transcribe(wav: Uint8Array): Promise<SaveOutcome>;
   transcript(): { text: string; ms: number } | null;
   uploadClip(n: number, wav: Uint8Array): Promise<SaveOutcome>;
-  useModel(id: string): Promise<SaveOutcome>;
   downloadModel(id: string): Promise<SaveOutcome>;
   checkModelPackages(id: string): Promise<SaveOutcome>;
   cancelDownload(): Promise<SaveOutcome>;
@@ -856,12 +856,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   };
 
   // ---- models ----
-  const useModel = async (id: string): Promise<SaveOutcome> => {
-    const field = form.field("voice.model") as unknown as { pick(v: string): void };
-    field.pick(id);
-    const out = await form.save();
-    return out;
-  };
+  /** Whether the host listed a declared catalog model id (the part-pick button's typed value). */
+  const isVoiceModelId = (id: string): id is (typeof VOICE_MODEL_IDS)[number] => (VOICE_MODEL_IDS as readonly string[]).includes(id);
   const setOpModel = (op: "download" | "check" | "cancel", id: string | null): void => {
     setModelOp(op);
     setTargetModel(id);
@@ -1420,21 +1416,16 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </div>
                       </Show>
                       <Show when={m().state === "ready" && !m().active && !testing(m())}>
-                        <div data-item="voice.model#choose">
-                          <button
-                            type="button"
-                            class="button button-sm"
-                            aria-describedby={described()}
-                            disabled={off(switchBlocked())}
-                            title={switchBlocked() ?? undefined}
-                            onClick={() => void useModel(m().id)}
-                          >
-                            Use This Model
-                          </button>
-                          <Show when={switchBlocked()}>
-                            {(why) => <span class="field-hint">{why()}</span>}
-                          </Show>
-                        </div>
+                        <Show when={isVoiceModelId(m().id) ? m().id : null}>
+                          {(modelId) => (
+                            <div data-item="voice.model#choose">
+                              <PartPickButton field={field} part="choose" value={modelId()} label="Use This Model" disabled={busyNow() ? "Another action is running." : switchBlocked()} />
+                              <Show when={switchBlocked()}>
+                                {(why) => <span class="field-hint">{why()}</span>}
+                              </Show>
+                            </div>
+                          )}
+                        </Show>
                         <ButtonRow
                           action={deleteModelAction(m().id)}
                           name={`Delete Model ${modelName(m())}`}
@@ -1926,7 +1917,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     transcribe,
     transcript: lastTranscript,
     uploadClip,
-    useModel,
     downloadModel,
     checkModelPackages,
     cancelDownload,

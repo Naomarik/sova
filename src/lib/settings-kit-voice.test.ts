@@ -536,3 +536,28 @@ test("Kit 115: Find a setting hides the inactive face — Setup only while Voice
   assert.deepEqual(findSettings("Engine on this host", { values: {}, holds: {} }).filter((e) => e.screen === "voice" && e.section === "engine"), [], "unknown status: no ready-face hit");
   assert.deepEqual(findSettings("Setup", { values: {}, holds: {} }).filter((e) => e.screen === "voice" && e.section === "setup"), [], "unknown status: no Setup hit");
 });
+
+test("Kit 120: Use This Model is the kit's part-pick button (data-part-pick voice.model), marked voice.model#choose and named by the page's editor copy word", async () => {
+  const status = baseStatus();
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells, {
+    status: () => status,
+    async readStatus() {
+      return status;
+    },
+    adopt: () => {},
+    waitJob: async () => status,
+  });
+  await form.load();
+  graph.voiceScreen([form], t, plainCells, { status: () => status });
+  const out = html([form]);
+  const btn = /<button\b[^>]*data-part-pick="voice\.model"[^>]*>Use This Model<\/button>/.exec(out);
+  assert.ok(btn, "Use This Model is drawn as PartPickButton (data-part-pick=\"voice.model\")");
+  assert.ok(/\sdata-item="voice\.model#choose"/.test(btn![0]), "the parity mark voice.model#choose is on the button");
+  const editors = PAGE.sections.flatMap((s) => s.items as readonly unknown[]).filter((it): it is { editor: string; copy?: Record<string, string> } => typeof it === "object" && it !== null && "editor" in it);
+  const models = editors.find((it) => it.editor === "models");
+  assert.equal(models?.copy?.choose, "Use This Model", "the page gives the part-pick button its plain-data copy word (R1)");
+});

@@ -273,6 +273,44 @@
 .settings-modal .choice input:checked + .toggle-box::after { background: var(--color-accent); }
 .settings-modal .choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .settings-modal .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+/* Item 119: a kit control off while its own write runs is aria-disabled, not natively disabled, so focus
+   stays on it. Each looks exactly as its :disabled state does. */
+.settings-modal .input[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.settings-modal .toggle input[aria-disabled="true"] ~ .toggle-box { opacity: .42; }
+.settings-modal .toggle input[aria-disabled="true"] ~ * { cursor: default; }
+.settings-modal .select[aria-disabled="true"] { opacity: .7; }
+.settings-modal .choice:has(input[aria-disabled="true"]) { cursor: not-allowed; opacity: 0.6; }
+/* A ConfirmOptions checkbox off while its action runs is aria-disabled too. Both off states share one
+   drawn box in the native disabled checkbox's colours, so :disabled and aria-disabled look the same. */
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin: 3px 3px 3px 4px;
+  border: 1px solid color-mix(in srgb, GrayText 56%, Field);
+  border-radius: 3px;
+  background: Field;
+  opacity: 1;
+  cursor: default;
+}
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked {
+  background: color-mix(in srgb, GrayText 84%, Field);
+  border-color: color-mix(in srgb, GrayText 84%, Field);
+}
+.settings-modal .confirm-option input[type="checkbox"]:is(:disabled, [aria-disabled="true"]):checked::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  width: 4px;
+  height: 7px;
+  border: solid Field;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.settings-modal .confirm-option:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; }
 .settings-modal .choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .settings-modal .choice-title { font-weight: var(--fw-medium); }
 .settings-modal .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
@@ -312,6 +350,11 @@
   .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
+  /* Every small button in the dialog is a 44px target on a phone (Decisions' proposal, adopted by the main chat):
+     Add Item, Copy Path and the rest on every screen. Profiles' role toggles are included as a bridge until
+     Profiles' rebuild draws them with kit rows; that rebuild then drops the class from this rule. */
+  .settings-modal :is(.button-sm, .profile-model-toggle) { min-height: var(--control-md); }
+  .settings-modal .confirm-option { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); cursor: pointer; }
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }

@@ -319,7 +319,9 @@
       "docs/commands.md",
       "server/extension-program-rules.integration.test.ts",
       "server/extension-link-trust.ts",
-      "server/extension-link-trust.test.ts"
+      "server/extension-link-trust.test.ts",
+      "server/extension-program.ts",
+      "server/extension-program-named.integration.test.ts"
     ],
     "agreed": {
       "by": "Omar (user)",
@@ -516,15 +518,30 @@
       "server/extension-offers.integration.test.ts",
       "docs/customization.md",
       "server/extension-views.ts",
-      "server/extension-offers-overseer.test.ts"
+      "server/extension-offers-overseer.test.ts",
+      "server/extension-labels-older-sova.test.ts"
     ],
     "authority": "accepted",
     "evidence": "verified",
     "agreed": {
-      "by": "Omar (user)",
-      "at": "2026-10-28T13:24Z",
-      "source": "pi-session:01a18245-0e17-7289-9604-86d2cebcb150#f4852ec2"
-    }
+      "by": "user",
+      "at": "2026-12-18T12:46Z",
+      "source": "pi-session:01a284b5-1bdc-7612-ad75-7ad65fc5b09d#2ae280f9"
+    },
+    "decisions": [
+      {
+        "id": "dec_e23e0c95-f70a-4b49-b74a-4601b1f8c6bf",
+        "ask": "Should an extension that shows labels keep working on a computer whose Sova hasn't been updated yet?",
+        "at": "2026-12-18T10:36:14.416Z",
+        "recordedBy": "agent",
+        "basis": "accepted-recommendation",
+        "recordedByModel": "claude-opus-5-5",
+        "recommendation": "Keeps working, shows nothing extra",
+        "rationale": "It is the only way a Sova without the feature shows nothing extra instead of losing the extension, and it is how every other place an extension adds to already works.",
+        "chosenOption": "Keeps working, shows nothing extra",
+        "statement": "Keeps working, shows nothing extra"
+      }
+    ]
   },
   "§app.extensions/page": {
     "kind": "behavior",
@@ -590,13 +607,30 @@
       "server/extension-loader.integration.test.ts",
       "docs/customization.md",
       "server/extension-program-rules.integration.test.ts",
-      "server/extension-reads-chats.test.ts"
+      "server/extension-reads-chats.test.ts",
+      "server/extension-loader.ts",
+      "server/extension-program.test.ts",
+      "server/extension-program-named.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
       "at": "2026-11-24T11:20Z",
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_550f5773-eb44-4d18-b296-f6cd2a9550d8",
+        "ask": "On a server that runs extensions from its own list, should replacing an extension's files inside the same folder also restart its program?",
+        "chosenOption": "Only a new folder or command",
+        "recommendation": "Only a new folder or command",
+        "rationale": "It fixes the reported case without ever restarting a program on half-copied files, and a server that updates in place has a one-press way to pick the update up.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-18T18:35:56.541Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Only a new folder or command"
+      }
+    ]
   },
   "§app.extensions/reads-chats": {
     "kind": "behavior",
@@ -777,6 +811,53 @@
       "by": "user",
       "at": "2026-11-18T22:28Z",
       "source": "pi-session:ef5674c8-a3ed-4137-8353-bc5db57a35a1#44aed81b"
+    }
+  },
+  "§app.extensions/shown-labels": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/offers",
+      "§app.extensions/row-chips",
+      "§app.extensions/list-top-filter",
+      "§app.session-list/content-rules",
+      "§mesh.remote-sessions/head-host"
+    ],
+    "authority": "accepted",
+    "code": [
+      "shared/extension-offers.ts",
+      "docs/customization.md",
+      "src/lib/label-show.ts",
+      "src/lib/label-show-page.ts",
+      "src/components/ShownLabels.tsx",
+      "src/lib/labels-ask.ts",
+      "shared/protocol.ts",
+      "src/components/Sidebar.tsx",
+      "src/components/SessionBoardRow.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/ExtensionView.tsx",
+      "src/lib/extensions-settings.ts",
+      "src/extensions.css",
+      "src/App.tsx",
+      "src/lib/row-card.ts",
+      "src/lib/label-show-row.test.ts",
+      "server/extension-labels-older-sova.test.ts",
+      "src/lib/label-show.test.ts",
+      "src/lib/label-show-page.browser.test.ts",
+      "src/lib/list-place-rule.test.ts",
+      "src/lib/labels-ask.test.ts",
+      "server/mesh/labels-two-copies.integration.test.ts",
+      "server/extension-offers.test.ts",
+      "src/lib/label-show-project-row.test.ts",
+      "src/components/ProjectSessionsTab.tsx",
+      "src/app.css",
+      "src/components/SessionList.tsx",
+      "src/lib/agents-board.ts",
+      "server/shown-labels-browser.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-18T12:46Z",
+      "source": "pi-session:01a284b5-1bdc-7612-ad75-7ad65fc5b09d#2ae280f9"
     }
   },
   "§app.extensions/trust": {

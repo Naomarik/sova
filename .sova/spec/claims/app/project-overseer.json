@@ -158,7 +158,9 @@
       "src/lib/project-sessions.ts",
       "src/lib/project-sessions.test.ts",
       "server/merge-queue/queue.ts",
-      "server/merge-queue/queue.test.ts"
+      "server/merge-queue/queue.test.ts",
+      "server/session-labels.ts",
+      "server/session-labels.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
@@ -756,7 +758,9 @@
       "src/lib/row-context.ts",
       "src/lib/session-row-actions.ts",
       "src/components/SessionRowMenu.tsx",
-      "src/lib/agents-board.ts"
+      "src/lib/agents-board.ts",
+      "src/lib/label-show-project-row.test.ts",
+      "src/lib/label-show-page.ts"
     ],
     "agreed": {
       "by": "user",

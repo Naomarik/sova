@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import type { UpdatesState } from "../../shared/protocol";
+import { settingsLabel, settingsNeedsLook, setUpdatesState } from "./updates";
 import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, settingsAddressFromHash, settingsHashNamesSection, settingsNotice, openSettingsAddress, settingsSections, loadSettingsSections, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsSectionAsk, showSettingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
 
 test("Configure Spec opens Profiles at the Spec writer's row, and a plain open asks for none", () => {
@@ -193,6 +195,39 @@ test("each openSettings asks an open dialog for its tab afresh, even the tab it 
   assert.notEqual(settingsTabRequest(), first, "a second ask for the same tab is a new request, so the dialog moves back to it");
   closeSettings();
   assert.equal(settingsTabRequest(), null);
+});
+
+test("the sidebar gear's name and dot follow the same one answer as settingsName, and the gear draws them", () => {
+  const available: UpdatesState = {
+    settings: { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false },
+    running: { head: "abc1234", startedHead: "abc1234", version: "v0.1.0", baseVersion: null, pastBase: null, branch: "master", kind: "developer", canUpgrade: true, whyNot: null },
+    lastCheck: null,
+    checking: false,
+    checksOff: false,
+    nextCheckAt: null,
+    job: null,
+    available: true,
+    autoRefusal: null,
+  };
+  try {
+    setUpdatesState({ ...available, available: false });
+    assert.equal(settingsLabel(), "Settings", "the gear's accessible name with no update");
+    assert.equal(settingsNeedsLook(), false, "no dot on the gear with no update");
+    setUpdatesState(available);
+    assert.equal(settingsLabel(), "Settings · update available", "the gear's accessible name carries the reason");
+    assert.equal(settingsNeedsLook(), true, "the gear's dot follows the same answer");
+  } finally {
+    setUpdatesState(null as never);
+  }
+  // The gear in the sidebar is drawn from those same two: its label/tooltip and its dot under <Show when={settingsNeedsLook()}>.
+  const src = readFileSync(new URL("../components/Sidebar.tsx", import.meta.url), "utf8");
+  const gears = [...src.matchAll(/<button[^>]*onClick=\{\(\) => props\.onOpenSettings\(\)\}[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+  assert.equal(gears.length, 2, "the sidebar draws its Settings gear twice: the foot's and the spine's");
+  for (const gear of gears) {
+    assert.match(gear, /title=\{withKey\(settingsLabel\(\), "settings\.open"\)\}/, "the gear's tooltip is its name");
+    assert.match(gear, /aria-label=\{settingsLabel\(\)\}/, "the gear's accessible name is its name");
+    assert.match(gear, /<Show when=\{settingsNeedsLook\(\)\}>\s*<span class="update-dot" aria-hidden="true" \/>\s*<\/Show>/, "the gear carries the dot under the one answer");
+  }
 });
 
 test("the dialog spells no screen's name: its rail and titles take each from the page list, which reads SETTINGS_TAB_LABEL", () => {

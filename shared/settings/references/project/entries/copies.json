@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "order": 16,
+      "id": "copies",
+      "index": {
+        "placed": "- copies: Copy limit (Sova-kept). Grant: Raised (a reset to the file's value counts when that is higher).",
+        "standalone": "- copies: Copy limit (Sova-kept). Grant: Raised (a reset to the file's value counts when that is higher)."
+      },
+      "reference": "Copy limit (copies): How many of the project's copies may run at once on this machine (only running copies count; the main checkout's and conformance's never do). Kept by Sova for this machine; until it is set, the project's file's value applies. Lowering it stops nothing: new starts wait until fewer run.\nWhere: kept by Sova. Changed at: the Running Copies tab (Change).\nPropose: {setting: \"copies\", limit: <1–16> | null}\nNeeds the operator's approval: Raised (a reset to the file's value counts when that is higher).\nKeys:\n- limit: how many of the project's copies may run at once on this machine, 1–16; null removes this machine's value, so the main checkout's .sova/project.json (its slots {cap}, default 4) applies",
+      "create": "Copy limit (copies): How many of the project's copies may run at once on this machine (only running copies count; the main checkout's and conformance's never do). Kept by Sova for this machine; until it is set, the project's file's value applies. Lowering it stops nothing: new starts wait until fewer run.\nWhere: kept by Sova. Changed at: the Running Copies tab (Change).\nPropose: {setting: \"copies\", limit: <1–16> | null}\nNeeds the operator's approval: Raised (a reset to the file's value counts when that is higher).\nKeys:\n- limit: how many of the project's copies may run at once on this machine, 1–16; null removes this machine's value, so the main checkout's .sova/project.json (its slots {cap}, default 4) applies",
+      "entry": {
+        "label": "Copy limit",
+        "where": "sova",
+        "summary": "How many of the project's copies may run at once on this machine (only running copies count; the main checkout's and conformance's never do). Kept by Sova for this machine; until it is set, the project's file's value applies. Lowering it stops nothing: new starts wait until fewer run.",
+        "edit": "{setting: \"copies\", limit: <1–16> | null}",
+        "grant": "Raised (a reset to the file's value counts when that is higher).",
+        "keys": {
+          "limit": "how many of the project's copies may run at once on this machine, 1–16; null removes this machine's value, so the main checkout's .sova/project.json (its slots {cap}, default 4) applies"
+        },
+        "changedAt": "the Running Copies tab (Change)"
+      }
+    }
+  ]
+}

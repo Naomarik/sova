@@ -49,7 +49,14 @@ function openTab() {
       for (const w of waiting) if (ids.now.includes(w.id)) w.done();
     });
   });
-  const lists = (id: string) => (ids.now.includes(id) ? Promise.resolve() : new Promise<void>((done) => waiting.push({ id, done })));
+  // A wait that fails fast: if the page never re-reads its rows, the test must not sit out the runner's timeout.
+  const lists = (id: string) =>
+    ids.now.includes(id)
+      ? Promise.resolve()
+      : new Promise<void>((done, fail) => {
+          const timer = setTimeout(() => fail(new Error(`the tab's rows never listed ${id}: the change was not read again`)), 1000);
+          waiting.push({ id, done: () => (clearTimeout(timer), done()) });
+        });
   return { states, ids, lists };
 }
 
@@ -112,7 +119,10 @@ test("a re-read that fails leaves the rows as they are", async () => {
   s.catalog = { data: { models: [{ id: NEW }] }, lastKnown: false };
   const failed = s.optionReads + 1;
   await loadClaudeCatalog();
-  while (s.optionReads < failed) await new Promise((r) => setTimeout(r, 1));
+  // Bounded: a read that never comes fails here at once instead of waiting out the runner's timeout.
+  const deadline = Date.now() + 1000;
+  while (s.optionReads < failed && Date.now() < deadline) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(s.optionReads >= failed, "the failed re-read was asked for");
   await new Promise((r) => setTimeout(r, 5));
 
   assert.deepEqual(tab.ids.now, ["claude-opus-5-5"]);

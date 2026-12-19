@@ -1,0 +1,12 @@
+{
+  "pending": [
+    "voice.setup",
+    "voice.cancel-setup",
+    "voice.repair",
+    "voice.uninstall",
+    "voice.download-model",
+    "voice.model × voice × server/voice/install.ts",
+    "voice.device-settings × voice × opened",
+    "voice.find-best#stop"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "entries": [
+    {
+      "order": 21,
+      "id": "merge-queue",
+      "index": {
+        "placed": "- merge-queue: Merge queue (.sova/project.json (its merge section)).",
+        "standalone": "- merge-queue: Merge queue (.sova/project.json (its merge section))."
+      },
+      "reference": "Merge queue (merge-queue): How the project's branches land: the target, push, the checks, the install, the review kit, and the review's and merge thread's models (kept on this computer). The queue uses the values on the target, never the folder's.\nWhere: the file .sova/project.json (its merge section) (lands as a commit when the operator applies the card). Changed at: Settings → Merge Queue (Queue Settings on the Merge Queue tab).\nPropose: none: refused here. How it lands, one commit per branch, push, deleting branches, the scan, each check's time limit, rerun and optional, reusing passes and review on or off are saved in Settings → Merge Queue at the operator's confirm, and the review's and merge thread's models there on this computer; everything else changes in a branch that lands through the queue (as part of services' file).\nNeeds the operator's approval: never\nKeys:\n- merge.target: the branch the queue lands into (absent: the main checkout's)\n- merge.push: push after each landing (absent: push when origin exists); changed in Settings → Merge Queue\n- merge.checks: the checks every landing runs, or \"none\"\n- merge.install: the offline install the merge copy runs when its inputs change\n- merge.review: the review kit's folder (absent: no review); turned on or off in Settings → Merge Queue\n- merge.land: how a branch lands: local, github-pr, gitlab-mr or push-branch (absent: local); changed in Settings → Merge Queue\n- merge.request: the request skill folder that drafts a pull or merge request's text\n- merge.reuse: reuse passes from identical code; changed in Settings → Merge Queue\n- merge.deleteBranches: delete branches when cleaning up; changed in Settings → Merge Queue\n- merge.rules: rules\n- merge.remote: remote\n- merge.squash: one commit per branch; changed in Settings → Merge Queue\n- merge.reviewFixes: reviewFixes\n- merge.scan: scan for private names and secrets; changed in Settings → Merge Queue\n- merge.regenerate: regenerate\n- merge.checks[].id: a check's id\n- merge.checks[].label: a check's label\n- merge.checks[].run: a check's run\n- merge.checks[].timeout: a check's timeout; changed in Settings → Merge Queue\n- merge.checks[].rerun: a check's rerun; changed in Settings → Merge Queue\n- merge.checks[].requires: a check's requires\n- merge.checks[].optional: a check's optional; changed in Settings → Merge Queue\n- merge.checks[].needsSelect: a check's needsSelect\n- merge.checks[].perSelector: a check's perSelector\n- merge.checks[].cwd: a check's cwd\n- merge.checks[].env: a check's env\n- merge.checks[].report: a check's report\n- merge.checks[].rerunTest: a check's rerunTest\n- merge.checks[].leakScan: a check's leakScan\n- models.review: the review's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue\n- models.thread: the merge thread's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue",
+      "create": "Merge queue (merge-queue): How the project's branches land: the target, push, the checks, the install, the review kit, and the review's and merge thread's models (kept on this computer). The queue uses the values on the target, never the folder's.\nWhere: the file .sova/project.json (its merge section) (lands as a commit when the operator applies the card). Changed at: Settings → Merge Queue (Queue Settings on the Merge Queue tab).\nPropose: {setting: \"merge-queue\", changes?: {push?, review?, checks?: {<id>: {timeoutSec?, rerun?, optional?}}}, models?: {review?: {model, thinking?} | null, thread?: …}} on a card of its own. Check commands, the install step, the target and the kits go by Land; first setup stays the person's, on the Merge Queue tab.\nNeeds the operator's approval: never\nKeys:\n- merge.target: the branch the queue lands into (absent: the main checkout's)\n- merge.push: push after each landing (absent: push when origin exists); changed in Settings → Merge Queue\n- merge.checks: the checks every landing runs, or \"none\"\n- merge.install: the offline install the merge copy runs when its inputs change\n- merge.review: the review kit's folder (absent: no review); turned on or off in Settings → Merge Queue\n- merge.land: how a branch lands: local, github-pr, gitlab-mr or push-branch (absent: local); changed in Settings → Merge Queue\n- merge.request: the request skill folder that drafts a pull or merge request's text\n- merge.reuse: reuse passes from identical code; changed in Settings → Merge Queue\n- merge.deleteBranches: delete branches when cleaning up; changed in Settings → Merge Queue\n- merge.rules: rules\n- merge.remote: remote\n- merge.squash: one commit per branch; changed in Settings → Merge Queue\n- merge.reviewFixes: reviewFixes\n- merge.scan: scan for private names and secrets; changed in Settings → Merge Queue\n- merge.regenerate: regenerate\n- merge.checks[].id: a check's id\n- merge.checks[].label: a check's label\n- merge.checks[].run: a check's run\n- merge.checks[].timeout: a check's timeout; changed in Settings → Merge Queue\n- merge.checks[].rerun: a check's rerun; changed in Settings → Merge Queue\n- merge.checks[].requires: a check's requires\n- merge.checks[].optional: a check's optional; changed in Settings → Merge Queue\n- merge.checks[].needsSelect: a check's needsSelect\n- merge.checks[].perSelector: a check's perSelector\n- merge.checks[].cwd: a check's cwd\n- merge.checks[].env: a check's env\n- merge.checks[].report: a check's report\n- merge.checks[].rerunTest: a check's rerunTest\n- merge.checks[].leakScan: a check's leakScan\n- models.review: the review's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue\n- models.thread: the merge thread's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue",
+      "entry": {
+        "label": "Merge queue",
+        "where": "file",
+        "file": ".sova/project.json (its merge section)",
+        "summary": "How the project's branches land: the target, push, the checks, the install, the review kit, and the review's and merge thread's models (kept on this computer). The queue uses the values on the target, never the folder's.",
+        "edit": "none: refused here. How it lands, one commit per branch, push, deleting branches, the scan, each check's time limit, rerun and optional, reusing passes and review on or off are saved in Settings → Merge Queue at the operator's confirm, and the review's and merge thread's models there on this computer; everything else changes in a branch that lands through the queue (as part of services' file).",
+        "grant": null,
+        "keys": {
+          "merge.target": "the branch the queue lands into (absent: the main checkout's)",
+          "merge.push": "push after each landing (absent: push when origin exists); changed in Settings → Merge Queue",
+          "merge.checks": "the checks every landing runs, or \"none\"",
+          "merge.install": "the offline install the merge copy runs when its inputs change",
+          "merge.review": "the review kit's folder (absent: no review); turned on or off in Settings → Merge Queue",
+          "merge.land": "how a branch lands: local, github-pr, gitlab-mr or push-branch (absent: local); changed in Settings → Merge Queue",
+          "merge.request": "the request skill folder that drafts a pull or merge request's text",
+          "merge.reuse": "reuse passes from identical code; changed in Settings → Merge Queue",
+          "merge.deleteBranches": "delete branches when cleaning up; changed in Settings → Merge Queue",
+          "merge.rules": "rules",
+          "merge.remote": "remote",
+          "merge.squash": "one commit per branch; changed in Settings → Merge Queue",
+          "merge.reviewFixes": "reviewFixes",
+          "merge.scan": "scan for private names and secrets; changed in Settings → Merge Queue",
+          "merge.regenerate": "regenerate",
+          "merge.checks[].id": "a check's id",
+          "merge.checks[].label": "a check's label",
+          "merge.checks[].run": "a check's run",
+          "merge.checks[].timeout": "a check's timeout; changed in Settings → Merge Queue",
+          "merge.checks[].rerun": "a check's rerun; changed in Settings → Merge Queue",
+          "merge.checks[].requires": "a check's requires",
+          "merge.checks[].optional": "a check's optional; changed in Settings → Merge Queue",
+          "merge.checks[].needsSelect": "a check's needsSelect",
+          "merge.checks[].perSelector": "a check's perSelector",
+          "merge.checks[].cwd": "a check's cwd",
+          "merge.checks[].env": "a check's env",
+          "merge.checks[].report": "a check's report",
+          "merge.checks[].rerunTest": "a check's rerunTest",
+          "merge.checks[].leakScan": "a check's leakScan",
+          "models.review": "the review's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue",
+          "models.thread": "the merge thread's model and effort, kept on this computer (absent: Same as new chats); changed in Settings → Merge Queue"
+        },
+        "changedAt": "Settings → Merge Queue (Queue Settings on the Merge Queue tab)"
+      }
+    }
+  ]
+}

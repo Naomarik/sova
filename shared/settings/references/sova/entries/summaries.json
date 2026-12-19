@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "order": 15,
+      "id": "summaries.model",
+      "index": "- summaries.model: Summary line's model.",
+      "reference": "Summary line's model (summaries.model): Which model writes the sidebar summary, and its fallback.\nWhere: ~a/topic-outline.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Summaries.\nPropose: {setting: \"sova\", id: \"summaries.model\", value: {primary: {backend, model}, fallback: {backend, model} | null}}\nNeeds the person's approval: never\nShows: chats started after.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Summary line's model",
+        "file": "~a/topic-outline.json",
+        "summary": "Which model writes the sidebar summary, and its fallback.",
+        "value": "{primary: {backend, model}, fallback: {backend, model} | null}",
+        "grant": null,
+        "sync": null,
+        "live": "chats started after",
+        "screen": "Settings → Summaries"
+      }
+    },
+    {
+      "order": 16,
+      "id": "summaries.limits",
+      "index": "- summaries.limits: Summary time and budget limits.",
+      "reference": "Summary time and budget limits (summaries.limits): Each summarizer's timeout and spending limit, in the order of the chain.\nWhere: ~a/topic-outline.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"summaries.limits\", value: [{timeoutMs?, maxBudgetUsd?}, …], one per summarizer}\nNeeds the person's approval: never\nShows: chats started after.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Summary time and budget limits",
+        "file": "~a/topic-outline.json",
+        "summary": "Each summarizer's timeout and spending limit, in the order of the chain.",
+        "value": "[{timeoutMs?, maxBudgetUsd?}, …], one per summarizer",
+        "grant": null,
+        "sync": null,
+        "live": "chats started after",
+        "screen": null
+      }
+    },
+    {
+      "order": 17,
+      "id": "summaries.titles",
+      "index": "- summaries.titles: Session titles.",
+      "reference": "Session titles (summaries.titles): Whether Sova names sessions, how often, and with which model.\nWhere: ~s/session-titles-settings.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Summaries.\nPropose: {setting: \"sova\", id: \"summaries.titles\", value: {version: 1, enabled, intervalMinutes, quietMinutes, primary, fallback}}\nNeeds the person's approval: never\nShows: the sweep's next run.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Session titles",
+        "file": "~s/session-titles-settings.json",
+        "summary": "Whether Sova names sessions, how often, and with which model.",
+        "value": "{version: 1, enabled, intervalMinutes, quietMinutes, primary, fallback}",
+        "grant": null,
+        "sync": null,
+        "live": "the sweep's next run",
+        "screen": "Settings → Summaries"
+      }
+    }
+  ]
+}

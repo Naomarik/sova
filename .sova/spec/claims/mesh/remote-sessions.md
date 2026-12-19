@@ -156,6 +156,11 @@ A peer session's head starts its meta line with the host, `<peer> · <folder> ·
 §mesh.remote-sessions/head-host-state says), titled "This session lives on <peer>". When the line is too narrow (a 390px phone), the folder gives way first:
 the host keeps its whole name unless that name alone is longer than half the line.
 
+Labels an extension on this computer shows on sessions (§app.extensions/shown-labels) take a line of
+their own under that meta line, never a place on it, so the host and the folder stay where they are:
+each value after its name, one line, cut with an ellipsis on a narrow screen, the whole text on hover.
+The same line shows for a local session and a peer's; a session that carries none has no such line.
+
 ## §mesh.remote-sessions/head-host-state — The head's host carries its live state
 
 A peer session's host, in the single-session head and in a workspace pane's head, is a small dot

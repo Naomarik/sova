@@ -2,18 +2,17 @@
 // shared/settings-reference.ts for a project's overseer and Create chat) as views of Settings' declarations: what they
 // carry is declared, of one store, never secret and never a screen-only setting; a Sova-wide entry's file and sync are
 // its store's; a whole store's entry carries every setting of it; and every word a chat reads is today's
-// (references.snapshot.json, written from the references before they became views: no new setting, secret or command
+// (shared/settings/references/, written from the references before they became views: no new setting, secret or command
 // reaches a chat by the rebuild).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { SETTINGS_TAB_LABEL, type SettingsTab } from "../../src/lib/settings-nav";
 import { CLAUDE_LOGIN_REFERENCE, SETTING_IDS, SETTINGS_REFERENCE, referenceText, settingsIndex } from "../settings-reference";
 import { SCREEN_ONLY_SETTINGS, SOVA_SETTING_IDS, SOVA_SETTINGS, sovaReferenceText, sovaSettingsIndex } from "../sova-settings-reference";
 import { STORES, declOf, isSetting, screenOf, settingsList, type Setting, type StoreId } from "./index";
+import { readReferencesSnapshot } from "./references-files.test.helper";
 
-const snapshot = JSON.parse(readFileSync(join(import.meta.dirname, "references.snapshot.json"), "utf8"));
+const snapshot = readReferencesSnapshot();
 const setting = (id: string): Setting => {
   const d = declOf(id);
   assert.ok(d && isSetting(d), `${id} isn't a declared setting`);

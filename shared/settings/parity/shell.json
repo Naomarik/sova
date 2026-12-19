@@ -1,0 +1,137 @@
+{
+  "screen": "shell",
+  "prefix": "SHL",
+  "items": {
+    "SHL-001": {
+      "kind": "state",
+      "text": "One modal height for every tab, capped at 880px with viewport margins; up to 1120px wide on wide desktop, never grows to fit panel — saves: n/a; kept: browser; src/app.css:695",
+      "to": "frame:shell#layout"
+    },
+    "SHL-002": {
+      "kind": "state",
+      "text": "Folded at 767px and below: 85% viewport sheet, single-line horizontally scrolling tab strip, long panel scrolls within frame — saves: n/a; kept: browser; src/app.css:734",
+      "to": "frame:shell#layout"
+    },
+    "SHL-003": {
+      "kind": "fact",
+      "text": "“Settings” header and “Settings sections” navigation, active tab identified, desktop side rail; common footer outside scrolling panel — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:237",
+      "to": "frame:shell#heading"
+    },
+    "SHL-004": {
+      "kind": "control",
+      "text": "Icon and label tabs in order: General, Models, Accounts, MCP Servers, Search, Extensions, Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Keyboard, Mesh, Public links, Outreach, Voice, Experimental — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:119",
+      "to": "frame:shell#scope"
+    },
+    "SHL-005": {
+      "kind": "state",
+      "text": "An update draws attention on the gear, General tab and Updates heading with accessible reason; no alert when unavailable — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:245",
+      "to": "frame:shell#rail"
+    },
+    "SHL-006": {
+      "kind": "keyboard",
+      "text": "Up/Down selects and focuses previous/next tab with wrapping; Tab uses active tab stop, focus confined to dialog — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:254",
+      "to": "frame:shell#rail"
+    },
+    "SHL-007": {
+      "kind": "state",
+      "text": "Opening Settings again while open retargets the dialog, even if asking for original tab — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:163",
+      "to": "frame:shell#way-in"
+    },
+    "SHL-008": {
+      "kind": "state",
+      "text": "Mount only active panel; load and poll while shown. Device and account reads, provider discovery and theme polling are deferred until opened — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:283",
+      "to": "frame:shell#loading"
+    },
+    "SHL-009": {
+      "kind": "state",
+      "text": "Navigating keeps drafts, errors and held project edits. Closing forgets tab requests, drafts, profile, chat, provider and section context — saves: n/a; kept: browser; src/lib/settings-nav.ts:126",
+      "to": "frame:shell#form"
+    },
+    "SHL-010": {
+      "kind": "state",
+      "text": "Clean forms: status and “Close” only. Staged changes anywhere bring “Save Changes” and “Cancel” to every tab — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:437",
+      "to": "frame:shell#footer"
+    },
+    "SHL-011": {
+      "kind": "button",
+      "text": "“Save Changes” writes all dirty forms concurrently including hidden tabs, never immediate actions, unchanged forms or held queue edits — saves: footer; kept: each form’s destination; src/lib/settings-draft.ts:161",
+      "to": "frame:shell#footer"
+    },
+    "SHL-012": {
+      "kind": "state",
+      "text": "“Saving…” disables Save, no duplicate write even across close/reopen; stale completion cannot repopulate a closed draft — saves: n/a; kept: browser; src/lib/settings-draft.ts:221",
+      "to": "frame:shell#footer"
+    },
+    "SHL-013": {
+      "kind": "state",
+      "text": "Status priority: saving, first invalid dirty form’s reason, failed forms with successes, “Unsaved:” and names in rail order, last “Saved” result or blank — saves: n/a; kept: browser; src/lib/settings-draft.ts:206",
+      "to": "frame:shell#footer"
+    },
+    "SHL-014": {
+      "kind": "warning",
+      "text": "Save waits for every changed form to be valid. Invalid clean forms don’t block other edits — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:437",
+      "to": "frame:shell#field-problems"
+    },
+    "SHL-015": {
+      "kind": "warning",
+      "text": "Failed form keeps draft and error, successful forms stay saved. Stay on failed visible tab or open first failed tab, scroll to error and announce result — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:199",
+      "to": "frame:shell#save-error"
+    },
+    "SHL-016": {
+      "kind": "button",
+      "text": "“Cancel” discards drafts and closes immediately without confirmation; cannot undo already-applied changes — saves: action; kept: browser; src/components/SettingsDialog.tsx:445",
+      "to": "frame:shell#footer"
+    },
+    "SHL-017": {
+      "kind": "button",
+      "text": "“Close” when no footer edits; held queue edits can still stop close — saves: action; kept: browser; src/components/SettingsDialog.tsx:445",
+      "to": "frame:shell#close"
+    },
+    "SHL-018": {
+      "kind": "keyboard",
+      "text": "Escape or clicking scrim requests close; close immediately if clean, otherwise stay on dirty tab or select first with edits — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:172",
+      "to": "frame:shell#close"
+    },
+    "SHL-019": {
+      "kind": "confirm",
+      "text": "“Your {forms} changes aren't saved.” “Save them, or discard them and close.” Queue-only: “Save them on their tab, or discard them and close.” — saves: n/a; kept: browser; src/components/SettingsDialog.tsx:414",
+      "to": "frame:shell#close"
+    },
+    "SHL-020": {
+      "kind": "button",
+      "text": "“Keep Editing” drops close request, retains edits — saves: action; kept: browser; src/components/SettingsDialog.tsx:419",
+      "to": "frame:shell#close"
+    },
+    "SHL-021": {
+      "kind": "button",
+      "text": "“Discard and Close” forgets staged changes including held queue changes — saves: action; kept: browser; src/components/SettingsDialog.tsx:422",
+      "to": "frame:shell#close"
+    },
+    "SHL-022": {
+      "kind": "state",
+      "text": "Every field keeps focus, its element and all typed characters, including during background refresh — saves: n/a; kept: browser; server/settings-browser.integration.test.ts:339",
+      "to": "frame:shell#form"
+    },
+    "SHL-023": {
+      "kind": "state",
+      "text": "First load clean; valid edit marks changed; success reopens clean at saved values — saves: n/a; kept: browser; src/lib/settings-forms-roundtrip.test.ts:488",
+      "to": "frame:shell#form"
+    },
+    "SHL-024": {
+      "kind": "state",
+      "text": "Number fields preserve raw invalid text including blank, letters and partial “1.”; one red sentence in the same words as server; correct value or group reset clears it. General’s Recent count repairs on blur instead — saves: n/a; kept: browser; src/lib/settings-forms-roundtrip.test.ts:605",
+      "to": "frame:shell#field-problems"
+    },
+    "SHL-025": {
+      "kind": "state",
+      "text": "Reset one group over an invalid edit returns that group alone to savable defaults; no write until Save Changes — saves: footer; kept: browser; src/lib/settings-forms-roundtrip.test.ts:529",
+      "to": "frame:shell#form"
+    },
+    "SHL-026": {
+      "kind": "state",
+      "text": "Rereading after failed save keeps user edits and updates untouched values; closing prevents late response from restoring draft — saves: n/a; kept: browser; src/lib/settings-save-all.test.ts:180",
+      "to": "frame:shell#save-error"
+    }
+  },
+  "dropped": {}
+}

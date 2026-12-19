@@ -1,0 +1,19 @@
+{
+  "pending": [
+    "merge-queue.on × merge-queue × server/project-services/release-wire.ts",
+    "merge-queue.squash × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.scan × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.land",
+    "merge-queue.push × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.push × merge-queue × server/merge-queue/release-git.ts",
+    "merge-queue.delete-branches × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.checks",
+    "merge-queue.reuse × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.review × merge-queue × server/merge-queue/settings-routes.ts",
+    "merge-queue.save-project#when-it-finishes",
+    "merge-queue.save-project#open-pr",
+    "merge-queue.save-project#open-mr",
+    "merge-queue.save-project#push-branch",
+    "merge-queue.save-project#cancel-waiting"
+  ]
+}

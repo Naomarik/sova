@@ -14,8 +14,13 @@
  *     come out differently, or a place that ignores the setting would pass. With the save cycle (rule 4: each value, then
  *     the first again), every place, a next-pass one too, so meets a pair of consecutive saves expected to differ.
  *  3. Missing means the default: with the key gone from its store, every place acts as for `default`.
- *  4. Each value, saved through the screen's own route and read back from storage, makes every place act
- *     as `expect(value)` says. Consecutive values differ, so a place that keeps the earlier one fails.
+ *  4. Each value, saved through the screen's own route, makes every place act as `expect(value)` says.
+ *     Consecutive values differ, so a place that keeps the earlier one fails.
+ *  4b. Storage: after each accepted save the store is re-read from its file through its owner
+ *     (server/settings-owners.test.helper.ts STORE_OWNERS, OWNERS), and the value read must equal the value saved;
+ *     a neighbour of the same store (another declared key) is seeded first and must read the same after every save.
+ *     After a refused save or a declined confirmation, the store's bytes must equal what they were before it. The
+ *     settings read back otherwise are listed, with why, in READ_BACK_EXCEPTIONS below; secrets have no owner adapter.
  *  5. Takes effect when it says: through a handle taken before the save (an `opened` session, chat or
  *     run), a place whose moment names a new thing ("new chats only") still acts on the earlier value,
  *     and any other place already acts on the new one (a value cached at start fails).
@@ -25,13 +30,16 @@
  * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
  * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
  */
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Action, Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
 import { check, type Rule } from "../../shared/form-rules";
-import { STORES } from "../../shared/settings/stores";
+import { STORES, type StoreId } from "../../shared/settings/stores";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
+import { readRegistry } from "./registry.test.helper";
 
 /** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
 export interface ProofEnv {
@@ -62,8 +70,8 @@ export interface PlaceProof<T, O = unknown> {
    * long-lived runtime), and what that handle does after the save: proven to keep the earlier value where
    * the moment names a new thing, and to follow the new one everywhere else (a value cached at start
    * fails). Required: a place with no thing that outlives a save says so, `{none: why}` (each listed in
-   * settings-proof/none.json, reviewed); one whose thing does outlive it but isn't driven yet waits as
-   * `{pending: why}`, counted in settings-proof/pending.json as "<id> × <context> × opened".
+   * settings-proof/none/<screen>.json, reviewed); one whose thing does outlive it but isn't driven yet waits as
+   * `{pending: why}`, counted in settings-proof/pending/<screen>.json as "<id> × <context> × opened".
    */
   opened: { take(env: ProofEnv): Promise<unknown>; observe(handle: unknown, env: ProofEnv): Promise<O> } | { none: string } | { pending: string };
   /**
@@ -93,7 +101,7 @@ export interface SettingBinding<T = any> {
   /** Values to try beyond (or instead of, for text, lists, models and editors) the generated edges. */
   values?: readonly T[];
   /** Values the route must refuse, each with the refusal's words. */
-  malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response> }[];
+  malformed?: readonly { body: unknown; error: string | RegExp; send(body: unknown, env: ProofEnv): Promise<Response>; arrange?(env: ProofEnv): Promise<void> | void }[];
   /**
    * Values of the declaration's own (a choice) that the save refuses in this proof's world, by a rule of the setting's
    * (`why`): How it lands refuses a request strategy the project's origin can't serve, and one origin never serves both.
@@ -171,7 +179,7 @@ export const provenElsewhere = (id: string, b: SettingBinding | ActionBinding): 
   Object.entries(b.places).flatMap(([c, p]) => provenInOf(p as PlaceEntry<unknown>).map((q) => ({ id, context: c, by: q.by, file: q.provenIn })));
 const pendsOf = (p: PlaceEntry<unknown> | undefined): readonly Pending[] => entriesOf(p).filter(isPendingEntry);
 /**
- * The followers of a binding still waiting for their proof, counted by settings-proof/pending.json: a whole
+ * The followers of a binding still waiting for their proof, counted by settings-proof/pending/<screen>.json: a whole
  * context as "<id> × <context>", one follower of it as "<id> × <context> × <module>".
  */
 export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
@@ -181,7 +189,7 @@ export const pendingPlaces = (id: string, b: SettingBinding | ActionBinding): st
   ]).concat(b.confirm && isPendingEntry(b.confirm) ? [`${id} × confirm`] : [], partsOf(b).filter(([, p]) => isPendingEntry(p)).map(([part]) => `${id}#${part}`));
 /** A binding's parts (a setting's buttons, or an action's steps), as [part, its proof]. */
 export const partsOf = (b: SettingBinding | ActionBinding): [string, PartProof | StepProof | Pending][] => Object.entries(b.parts ?? {});
-/** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none.json). */
+/** The places of a binding with nothing that outlives a save, as "<id> × <context>: <why>" (listed in settings-proof/none/<screen>.json). */
 export const nonePlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => ("opened" in q && "none" in q.opened ? [`${id} × ${c}: ${q.opened.none}`] : [])));
 
@@ -219,7 +227,7 @@ export interface ActionBinding {
   refusals?: readonly { what: string; send(env: ProofEnv): Promise<Response>; error: string | RegExp }[];
   /**
    * Its confirmation, required exactly when the declaration says it asks first (`confirm`): proven where the screen
-   * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending.json.
+   * asks (a step of src/lib its page uses), or pending, counted as "<id> × confirm" in settings-proof/pending/<screen>.json.
    */
   confirm?: ConfirmProof | Pending;
   /**
@@ -251,7 +259,7 @@ export const isPending = (b: Bound | undefined): b is Pending => !!b && "pending
  * A way the link between a save and a place breaks, applied after each completed save and before the
  * places act. Each rewrites the setting's stored value the way such a bug would leave what a place reads.
  */
-export type MutantKind = "disconnected" | "constant" | "wrong-polarity" | "wrong-scope" | "cached-at-start";
+export type MutantKind = "disconnected" | "constant" | "wrong-polarity" | "wrong-scope" | "cached-at-start" | "writes-nothing";
 export interface Mutant {
   kind: MutantKind;
   /** For wrong-scope: another declaration in the same store, which takes the value instead. */
@@ -393,6 +401,141 @@ const later = (f: Follower): boolean => KEEPS_EARLIER.has(f.when);
 const STEPPED: ReadonlySet<Moment> = new Set<Moment>(["next-pass", "next-step"]);
 
 /**
+ * Settings whose saved value isn't read back from their store as saved (rule 4b), each with why: the one short list of
+ * exceptions. A secret has no owner adapter and is never read back. Every other setting that fails the read-back is a
+ * finding: a save that answered yes and kept something else.
+ */
+export const READ_BACK_EXCEPTIONS: Readonly<Record<string, string>> = {
+  // The binding's value is what the screen sends, and the store keeps another shape of it.
+  "accounts.pool-keeper": "the screen sends \"this host\"; the pool keeps the host's own id",
+  "accounts.pool-logins": "each field is kept stamped with when and by which host it was set",
+  "extensions.link-trust": "the screen sends on; the store keeps the approval and when it was given",
+  "mcp-servers.servers": "the screen sends one command line; the list keeps the program and its arguments apart",
+  "mcp-servers.tools": "the tools switched off are a set, kept in the order they were switched off",
+  "outreach.numbers": "the screen sends a number's name; the store keeps its sender's socket",
+  "outreach.org-senders": "the binding names the proof's organization by a placeholder; the store keeps its id",
+  "profiles.helpers": "the screen sends each route as a model and effort; the library keeps primary and fallback records",
+  "voice.device-settings": "the binding writes each device's choice as one line; the store keeps it per model with its source",
+  // A declined confirmation whose step arranges its own case first (a branch put in line with the queue on) changes
+  // the store before the question; what it must not do after the answer, its places show.
+  "merge-queue.on declined": "its confirmation step turns the queue on and puts a branch in line before it asks",
+};
+
+/** The owners' adapters, loaded once on first use (they read Sova's state dirs, fixed when the test file made them). */
+let ownersModule: Promise<typeof import("../settings-owners.test.helper")> | undefined;
+const owners = () => (ownersModule ??= import("../settings-owners.test.helper"));
+
+/**
+ * Files an owner adapter writes beside its store's own while it reads (the older helper settings the policy falls back
+ * to, a row file of its own under mcp/): put back as they were after a read-back, so reading changes nothing a place sees.
+ */
+const touchedByOwners = (f: StoreFiles): string[] => [
+  join(f.agentDir, "subagents", "settings.json"),
+  join(f.stateDir, "mcp", `${createHash("sha256").update("computer\0owners-row").digest("hex").slice(0, 32)}.json`),
+];
+
+/**
+ * The setting's value as its owner reads its store's file now (store-io's reading of the file, handed to
+ * STORE_OWNERS[store].read, then OWNERS[id].pick), the world left as it was; or why it can't be read back.
+ */
+async function ownerReads(id: string, store: StoreId, env: ProofEnv): Promise<{ value: unknown } | { cannot: string }> {
+  const o = await owners();
+  const so = o.STORE_OWNERS[store];
+  const ow = (o.OWNERS as Record<string, { pick: (s: unknown) => unknown } | undefined>)[id];
+  if (!so || !ow) return { cannot: `${id}: no owner adapter reads ${store} back (server/settings-owners.test.helper.ts)` };
+  const kept = snapshotFile(env.files, store);
+  const side = touchedByOwners(env.files).map((p) => [p, existsSync(p) ? readFileSync(p) : null] as const);
+  try {
+    const doc = readKey(env.files, store, "");
+    return { value: ow.pick(so.read(doc.found ? doc.value : undefined)) };
+  } catch (e) {
+    return { cannot: `${id}: its owner threw reading ${store} back: ${(e as Error).message}` };
+  } finally {
+    if (snapshotFile(env.files, store) !== kept) restoreFile(env.files, store, kept);
+    for (const [p, bytes] of side) {
+      if (bytes === null) rmSync(p, { force: true });
+      else if (!existsSync(p) || !readFileSync(p).equals(bytes)) {
+        mkdirSync(dirname(p), { recursive: true });
+        writeFileSync(p, bytes);
+      }
+    }
+  }
+}
+
+/** Whether two dotted keys are one, or one holds the other. */
+const overlaps = (a: string, b: string): boolean => a === "" || b === "" || a === b || a.startsWith(`${b}.`) || b.startsWith(`${a}.`);
+/**
+ * The neighbours a save of `decl` may not touch (rule 4b): other declared settings kept in the same store at a key of
+ * their own (neither holds the other), not secrets, not one it depends on or that depends on it, read back by an owner
+ * adapter. Never in a project's file, where a hand edit outside a commit refuses every save.
+ */
+async function neighboursOf(decl: Setting<any>): Promise<Setting<any>[]> {
+  if (STORES[decl.store].file.startsWith("<project>/")) return [];
+  const { SETTINGS } = await import("../../shared/settings");
+  const o = await owners();
+  const keysOf = (s: Setting<any>) => [s.key, ...(s.oldKeys ?? []).map((k) => (typeof k === "string" ? k : k.key))];
+  const mine = keysOf(decl);
+  return (Object.values(SETTINGS) as Decl[])
+    .filter(isSetting)
+    .filter((s) => s.id !== decl.id && s.store === decl.store && !s.secret && !keysOf(s).some((k) => mine.some((m) => overlaps(m, k))) && s.id !== decl.dependsOn && s.dependsOn !== decl.id && !!(o.OWNERS as Record<string, unknown>)[s.id]) as Setting<any>[];
+}
+
+/**
+ * The neighbour check (rule 4b), last, so what it seeds decides no place: one neighbour is given a value that isn't its
+ * default (or kept as its binding's prepare left it), the setting saved once more through its screen, and the neighbour
+ * must then read the same through its owner. A neighbour whose value makes the save refuse (a whole document checked:
+ * a model the world doesn't have) is put back and the next one tried; with none to try, nothing is checked.
+ */
+async function neighbourKept(decl: Setting<any>, binding: SettingBinding, values: readonly unknown[], env: ProofEnv): Promise<string[]> {
+  const o = await owners();
+  const now = await ownerReads(decl.id, decl.store, env);
+  if (!("value" in now)) return [];
+  // A value to save that isn't the one stored now, so the save writes.
+  const v = values.find((x) => !isDeepStrictEqual(x, now.value));
+  if (v === undefined) return [];
+  for (const n of await neighboursOf(decl)) {
+    const bytes = snapshotFile(env.files, decl.store);
+    if (!readKey(env.files, n.store, n.key).found) {
+      let seed: unknown;
+      try {
+        seed = o.otherValue(n, (o.OWNERS as Record<string, Parameters<typeof o.otherValue>[1]>)[n.id]!);
+      } catch {
+        continue;
+      }
+      if (seed === undefined) continue;
+      writeKey(env.files, n.store, n.key, seed);
+    }
+    const held = await ownerReads(n.id, n.store, env);
+    const res = "value" in held ? await binding.save(v, env) : null;
+    if (!res?.ok) {
+      restoreFile(env.files, decl.store, bytes);
+      continue;
+    }
+    const after = await ownerReads(n.id, n.store, env);
+    const there = readKey(env.files, n.store, n.key).found;
+    const heldValue = (held as { value: unknown }).value;
+    if (!there || !("value" in after) || !isDeepStrictEqual(after.value, heldValue))
+      return [`${decl.id}: saving ${show(v)} changed ${n.id}, kept beside it in ${decl.store}: it held ${show(heldValue)}, and ${!there ? "its key is gone" : `reads ${"value" in after ? show(after.value) : after.cannot}`}`];
+    return [];
+  }
+  return [];
+}
+
+/**
+ * Whether what the owner reads back holds what was saved: the same, or for a record the screen sends part of (a login's
+ * name and switch, where the owner keeps when it was added beside them), every field sent, as sent, in the same order.
+ */
+function holdsSaved(read: unknown, saved: unknown): boolean {
+  if (isDeepStrictEqual(read, saved)) return true;
+  if (Array.isArray(saved)) return Array.isArray(read) && read.length === saved.length && saved.every((x, i) => holdsSaved(read[i], x));
+  if (saved && typeof saved === "object") {
+    if (!read || typeof read !== "object" || Array.isArray(read)) return false;
+    return Object.entries(saved).every(([k, x]) => k in read && holdsSaved((read as Record<string, unknown>)[k], x));
+  }
+  return false;
+}
+
+/**
  * Prove one setting. Returns the failures, each a sentence naming the setting, the place and the value;
  * none means proven. Never throws for a failure of the setting itself (a thrown place is a failure too).
  */
@@ -466,6 +609,27 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   for (const c of ctxs) await act(c, decl.default, "with nothing stored", true);
   if (binding.missing) await binding.prepare?.(env);
 
+  // Storage (rule 4b): what each accepted save leaves in the store, read back through its owner. A test's own
+  // declaration (not in shared/settings) is read back only where an adapter reads it.
+  const { SETTINGS } = await import("../../shared/settings");
+  const readsBack = !decl.secret && !(id in READ_BACK_EXCEPTIONS) && (id in SETTINGS || !!(await owners()).OWNERS[id as keyof Awaited<ReturnType<typeof owners>>["OWNERS"]]);
+  let cannotReadBack = false;
+  /** After a save that answered yes: the value read back must be the one saved. */
+  const readBack = async (v: unknown): Promise<void> => {
+    if (!readsBack || cannotReadBack) return;
+    const r = await ownerReads(id, decl.store, env);
+    if ("cannot" in r) {
+      cannotReadBack = true;
+      fails.push(r.cannot);
+      return;
+    }
+    if (!holdsSaved(r.value, v)) fails.push(`${id}: saving ${show(v)} was answered yes, and ${decl.store} read back through its owner holds ${show(r.value)}`);
+  };
+  /** After a save that was refused, or a confirmation declined: the store's bytes as they were. */
+  const untouched = (bytes: string | null, what: string): void => {
+    if (snapshotFile(env.files, decl.store) !== bytes) fails.push(`${id}: ${what} changed ${decl.store}'s file; a refused or declined save must leave it byte for byte`);
+  };
+
   let prev: unknown = decl.default;
   // The opened paths offered a handle before some save, and those that took one (NOTHING_OPEN takes none).
   const offered = new Set<PlaceProof<unknown, unknown>>();
@@ -491,7 +655,11 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
       }
     const before = snapshotFile(env.files, decl.store);
     const sent: string[] = [];
-    const res = await binding.save(v, { ...env, request: (path, init) => (sent.push(`${(init?.method ?? "GET").toUpperCase()} ${path.split("?")[0]}`), env.request(path, init)) });
+    // The writes-nothing mutant: the save answers yes and keeps nothing.
+    const res =
+      mutant?.kind === "writes-nothing"
+        ? new Response("{}", { status: 200 })
+        : await binding.save(v, { ...env, request: (path, init) => (sent.push(`${(init?.method ?? "GET").toUpperCase()} ${path.split("?")[0]}`), env.request(path, init)) });
     // A value another part saves (Clear Override's) goes through that button's own route, not the save's.
     const anotherButtons = partsOf(binding).some(([, p]) => !isPendingEntry(p) && p.by === "value" && isDeepStrictEqual(p.value, v));
     for (const [part, p] of partsOf(binding)) if (!isPendingEntry(p) && p.by === "save" && !anotherButtons && !sent.includes(p.route)) fails.push(`${id}#${part}: proven as its save, and saving ${show(v)} sent ${sent.length ? sent.join(", ") : "nothing"}, not ${p.route}`);
@@ -501,7 +669,8 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
       fails.push(`${id}: saving ${show(v)} was refused (${res.status}: ${await res.text().catch(() => "")})`);
       continue;
     }
-    if (mutant && mutant.kind !== "cached-at-start") applyMutant(mutant, decl, env, { before, value: v, other: prev });
+    await readBack(v);
+    if (mutant && mutant.kind !== "cached-at-start" && mutant.kind !== "writes-nothing") applyMutant(mutant, decl, env, { before, value: v, other: prev });
     for (const c of ctxs) await act(c, v, `after saving ${show(v)}`, false, { value: prev });
     for (const { c, p, h, keeps, ...m } of handles) {
       const o = p.opened as Exclude<PlaceProof<unknown>["opened"], { none: string } | { pending: string }>;
@@ -517,34 +686,54 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
   // A setting kept in the browser is saved by the page's own call with what its control offers: nothing between them
   // refuses, so the generated values aren't sent (a binding's own `malformed` still is).
   for (const m of STORES[decl.store].place === "browser" ? [] : malformedOf(decl)) {
+    const bytes = snapshotFile(env.files, decl.store);
     const res = await binding.save(m.raw, env);
     const text = await res.text().catch(() => "");
     if (res.ok) fails.push(`${id}: ${show(m.raw)} was accepted; it must be refused`);
     else if (m.words && !text.includes(m.words)) fails.push(`${id}: ${show(m.raw)} was refused in other words than its rule's (${m.words}): ${text}`);
+    if (!res.ok) untouched(bytes, `refusing ${show(m.raw)}`);
     for (const c of ctxs) await act(c, prev, `after refusing ${show(m.raw)}`);
   }
   for (const m of binding.malformed ?? []) {
+    // What the refusal needs in place first (a login to rename) is made before the store's bytes are taken.
+    await m.arrange?.(env);
+    const bytes = snapshotFile(env.files, decl.store);
     const res = await m.send(m.body, env);
     const text = await res.text().catch(() => "");
     if (res.ok) fails.push(`${id}: ${show(m.body)} was accepted; it must be refused`);
     else if (typeof m.error === "string" ? !text.includes(m.error) : !m.error.test(text)) fails.push(`${id}: ${show(m.body)} was refused in other words: ${text}`);
+    if (!res.ok) untouched(bytes, `refusing ${show(m.body)}`);
     for (const c of ctxs) await act(c, prev, `after refusing ${show(m.body)}`);
   }
   for (const r of binding.refusedHere ?? []) {
+    const bytes = snapshotFile(env.files, decl.store);
     const res = await binding.save(r.value, env);
     const text = await res.text().catch(() => "");
     if (res.ok) fails.push(`${id}: ${show(r.value)} was accepted here; it is listed as refused (${r.why})`);
     else if (typeof r.error === "string" ? !text.includes(r.error) : !r.error.test(text)) fails.push(`${id}: ${show(r.value)} was refused in other words: ${text}`);
+    if (!res.ok) untouched(bytes, `refusing ${show(r.value)}`);
     for (const c of ctxs) await act(c, prev, `after refusing ${show(r.value)}`);
   }
   // Its confirmation, last: an accepted one saves.
   const asks = confirmBound(decl, binding.confirm);
   if (asks) fails.push(asks);
-  else if (binding.confirm && !isPendingEntry(binding.confirm))
+  else if (binding.confirm && !isPendingEntry(binding.confirm)) {
+    // A declined confirmation leaves the store's bytes as they were.
+    const declinedKeeps =
+      (st: ConfirmStep): ConfirmStep =>
+      async (answer, e) => {
+        const watch = !answer && !(`${id} declined` in READ_BACK_EXCEPTIONS);
+        const bytes = watch ? snapshotFile(env.files, decl.store) : null;
+        const out = await st(answer, e);
+        if (watch) untouched(bytes, "a declined confirmation");
+        return out;
+      };
+    const c = binding.confirm;
+    const watched: ConfirmProof = "cases" in c ? { seam: c.seam, cases: c.cases.map((k) => ({ what: k.what, step: declinedKeeps(k.step) })) } : { seam: c.seam, step: declinedKeeps(c.step) };
     fails.push(
       ...(await confirmAsked(
         decl,
-        binding.confirm,
+        watched,
         env,
         async () => {
           for (const c of ctxs) await act(c, prev, "after a declined confirmation");
@@ -553,6 +742,8 @@ export async function proveSetting(decl: Setting<any>, binding: SettingBinding, 
         async () => void (await binding.save(prev, env)),
       )),
     );
+  }
+  if (readsBack && !cannotReadBack) fails.push(...(await neighbourKept(decl, binding, values, env)));
   return fails;
 }
 
@@ -634,15 +825,15 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
 
 /**
  * The reviewed reasons a place may be restarted before it is looked at with nothing stored (PlaceProof.restart), each
- * "<id> × <context> (<module>): <why>" (settings-proof/restart.json). A binding's restart names its module as its seam's
+ * "<id> × <context> (<module>): <why>" (settings-proof/restart/<screen>.json). A binding's restart names its module as its seam's
  * first word; one proven in a test file of its own, the module that file proves (proveOnePlace refuses one not listed).
  * settings-proof/bindings.test.ts checks the list both ways.
  */
-const REVIEWED_RESTARTS: readonly string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
-/** The reviewed places with nothing that outlives a save (settings-proof/none.json): proveOnePlace refuses one not listed. */
-const REVIEWED_NONE: readonly string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
+const REVIEWED_RESTARTS: readonly string[] = readRegistry("restart", "restart");
+/** The reviewed places with nothing that outlives a save (settings-proof/none/<screen>.json): proveOnePlace refuses one not listed. */
+const REVIEWED_NONE: readonly string[] = readRegistry("none", "none");
 export const restartEntry = (id: string, context: string, by: string, why: string): string => `${id} × ${context} (${by}): ${why}`;
-/** The restarts a binding's places use, as restart.json lists them. */
+/** The restarts a binding's places use, as settings-proof/restart/<screen>.json lists them. */
 export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>
   Object.entries(b.places).flatMap(([c, p]) => pathsOf(p as PlaceEntry<unknown>).flatMap((q) => (q.restart ? [restartEntry(id, c, q.seam.split(/\s+/)[0]!, q.restart.why)] : [])));
 
@@ -652,10 +843,10 @@ export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): st
  */
 export function proveOnePlace(decl: Setting<any>, context: Context, by: string, binding: SettingBinding, proof: PlaceProof<any, any>, env: ProofEnv): Promise<string[]> {
   if (proof.restart && !REVIEWED_RESTARTS.includes(restartEntry(decl.id, context, by, proof.restart.why)))
-    return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart.json, word for word`]);
-  // A {none} here is reviewed as a binding's is (settings-proof/none.json, "<id> × <context>: <why>"), word for word.
+    return Promise.resolve([`${restartEntry(decl.id, context, by, proof.restart.why)}: a restart not reviewed: list it in settings-proof/restart/<screen>.json, word for word`]);
+  // A {none} here is reviewed as a binding's is (settings-proof/none/<screen>.json, "<id> × <context>: <why>"), word for word.
   const none = proof.opened && "none" in proof.opened ? `${decl.id} × ${context}: ${proof.opened.none}` : null;
-  if (none && !REVIEWED_NONE.includes(none)) return Promise.resolve([`${none}: a {none} not reviewed: list it in settings-proof/none.json, word for word, or drive its handle`]);
+  if (none && !REVIEWED_NONE.includes(none)) return Promise.resolve([`${none}: a {none} not reviewed: list it in settings-proof/none/<screen>.json, word for word, or drive its handle`]);
   const followers = decl.followers.filter((f) => f.context === context && f.by?.includes(by));
   if (followers.length !== 1) return Promise.resolve([`${decl.id} × ${context}: no one follower there names ${by}`]);
   const one = { ...decl, followers } as unknown as Setting<any>;

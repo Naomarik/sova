@@ -181,12 +181,11 @@ test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an addre
  * Page resets whose declaration is still to come, by the declaration their mark names, with why. Shrink-only: an entry
  * whose declaration exists fails below, so the mark is pointed at it and the label checked as soon as it lands.
  */
-const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {
-  "alignment.reset": "requested from the close-out builder (the main chat's ruling); its mark is frame:alignment#reset",
-};
+const RESET_DECLARATION_TO_COME: Readonly<Record<string, string>> = {};
 
-/** The declaration a reset's mark names: frame:<screen>#<name> → <screen>.<name>; <id>#<part> → <id>. */
-const declaredBy = (mark: string): string => (mark.startsWith("frame:") ? mark.slice("frame:".length).replace("#", ".") : mark.slice(0, mark.indexOf("#")));
+/** The declaration a reset's mark names: frame:<screen>#<name> → <screen>.<name>; <id>#<part> → <id>; a bare <id> → <id>. */
+const declaredBy = (mark: string): string =>
+  mark.startsWith("frame:") ? mark.slice("frame:".length).replace("#", ".") : mark.includes("#") ? mark.slice(0, mark.indexOf("#")) : mark;
 
 test(`each page reset's typed label is its declaration's, matched by its mark (waiting for its declaration: ${Object.keys(RESET_DECLARATION_TO_COME).join(", ") || "none"})`, () => {
   const bad: string[] = [];

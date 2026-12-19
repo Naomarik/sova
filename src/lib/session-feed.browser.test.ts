@@ -240,3 +240,38 @@ test("rows: a following list asks for rows=1, takes the rows frames, and re-read
     mock.timers.reset();
   }
 });
+
+test("a claude_models_changed frame reads the Claude catalog again, with no reload", async () => {
+  // The one line joining the server's notice (it publishes claude_models_changed) and the page's
+  // re-read (loadClaudeCatalog({ serverChanged: true })): an open page takes a Claude list change.
+  FakeSocket.all = [];
+  const realFetch = globalThis.fetch;
+  const reads: string[] = [];
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    const u = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    if (u.includes("/api/claude/catalog")) {
+      reads.push(u);
+      return Response.json({ data: { models: [] }, lastKnown: false });
+    }
+    if (u.includes("/api/settings/delegate/options")) return Response.json({ backends: [] });
+    return Response.json({});
+  }) as typeof fetch;
+  const until = async (want: number) => {
+    for (let i = 0; i < 100 && reads.length < want; i++) await new Promise((r) => setTimeout(r, 2));
+    return reads.length;
+  };
+  const dispose = solid.createRoot((dispose) => {
+    openSessionFeed(() => {});
+    return dispose;
+  });
+  try {
+    const sock = FakeSocket.all[0]!;
+    sock.open();
+    assert.equal(await until(1), 1, "opening the feed reads the catalog once");
+    sock.push({ type: "claude_models_changed" } as SessionFeedMessage);
+    assert.equal(await until(2), 2, "claude_models_changed reads the catalog again: an open page follows the change with no reload");
+  } finally {
+    dispose();
+    globalThis.fetch = realFetch;
+  }
+});

@@ -1,0 +1,30 @@
+{
+  "entries": [
+    {
+      "order": 23,
+      "id": "playbook",
+      "index": {
+        "placed": "- playbook: Playbooks (.sova/playbooks/<id>/PLAYBOOK.md). Grant: Only its schedule lines (see schedule).",
+        "standalone": "- playbook: Playbooks (.sova/playbooks/<id>/PLAYBOOK.md). Grant: Only its schedule lines (see schedule)."
+      },
+      "reference": "Playbooks (playbook): A playbook of the project's: frontmatter lines, then its instructions.\nWhere: the file .sova/playbooks/<id>/PLAYBOOK.md (lands as a commit when the operator applies the card). Changed at: the Playbooks dialog.\nPropose: {setting: \"playbook\", id: \"<id>\", text: \"---\\ntitle: …\\n---\\n…\" | null}\nNeeds the operator's approval: Only its schedule lines (see schedule).\nKeys:\n- title: its title\n- name: a skill's name (title wins)\n- description: one line\n- promptHint: the composer's hint\n- proposes: \"definition\" or \"deploy\": what its runs propose",
+      "create": "Playbooks (playbook): A playbook of the project's: frontmatter lines, then its instructions.\nWhere: the file .sova/playbooks/<id>/PLAYBOOK.md (lands as a commit when the operator applies the card). Changed at: the Playbooks dialog.\nPropose: {setting: \"playbook\", id: \"<id>\", text: \"---\\ntitle: …\\n---\\n…\" | null}\nNeeds the operator's approval: Only its schedule lines (see schedule).\nKeys:\n- title: its title\n- name: a skill's name (title wins)\n- description: one line\n- promptHint: the composer's hint\n- proposes: \"definition\" or \"deploy\": what its runs propose",
+      "entry": {
+        "label": "Playbooks",
+        "where": "file",
+        "file": ".sova/playbooks/<id>/PLAYBOOK.md",
+        "summary": "A playbook of the project's: frontmatter lines, then its instructions.",
+        "edit": "{setting: \"playbook\", id: \"<id>\", text: \"---\\ntitle: …\\n---\\n…\" | null}",
+        "grant": "Only its schedule lines (see schedule).",
+        "keys": {
+          "title": "its title",
+          "name": "a skill's name (title wins)",
+          "description": "one line",
+          "promptHint": "the composer's hint",
+          "proposes": "\"definition\" or \"deploy\": what its runs propose"
+        },
+        "changedAt": "the Playbooks dialog"
+      }
+    }
+  ]
+}

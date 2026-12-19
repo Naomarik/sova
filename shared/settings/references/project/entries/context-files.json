@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "order": 18,
+      "id": "context-files",
+      "index": {
+        "placed": "- context-files: Context Files (Sova-kept). Grant: A context file Approved, or a Disallowed one made Approved or Waiting.",
+        "standalone": "- context-files: Context Files (Sova-kept). Grant: A context file Approved, or a Disallowed one made Approved or Waiting."
+      },
+      "reference": "Context Files (context-files): Which context files (AGENTS.md, CLAUDE.md and the other names pi loads) the project's new chats load: the project's, its folders', its worktrees', those in folders above it and the user's own, each Approved, Disallowed or Waiting (no decision yet: loaded, unless Sova asks first). Kept by Sova on this computer. A chat's list is fixed at its first message.\nWhere: kept by Sova. Changed at: the Settings tab's Context Files card.\nPropose: {setting: \"context-files\", files: {<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}}\nNeeds the operator's approval: A context file Approved, or a Disallowed one made Approved or Waiting.\nKeys:\n- files: {<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}: only the files it changes, each by its key (as sova_settings get lists it: relative to the project root, or an absolute path for one above the project or the user's own). Disallowed is off in new chats; Approved is on; Waiting is on unless Sova asks first. Approving is the operator's: it goes on a card.",
+      "create": "Context Files (context-files): Which context files (AGENTS.md, CLAUDE.md and the other names pi loads) the project's new chats load: the project's, its folders', its worktrees', those in folders above it and the user's own, each Approved, Disallowed or Waiting (no decision yet: loaded, unless Sova asks first). Kept by Sova on this computer. A chat's list is fixed at its first message.\nWhere: kept by Sova. Changed at: the Settings tab's Context Files card.\nPropose: {setting: \"context-files\", files: {<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}}\nNeeds the operator's approval: A context file Approved, or a Disallowed one made Approved or Waiting.\nKeys:\n- files: {<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}: only the files it changes, each by its key (as sova_settings get lists it: relative to the project root, or an absolute path for one above the project or the user's own). Disallowed is off in new chats; Approved is on; Waiting is on unless Sova asks first. Approving is the operator's: it goes on a card.",
+      "entry": {
+        "label": "Context Files",
+        "where": "sova",
+        "summary": "Which context files (AGENTS.md, CLAUDE.md and the other names pi loads) the project's new chats load: the project's, its folders', its worktrees', those in folders above it and the user's own, each Approved, Disallowed or Waiting (no decision yet: loaded, unless Sova asks first). Kept by Sova on this computer. A chat's list is fixed at its first message.",
+        "edit": "{setting: \"context-files\", files: {<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}}",
+        "grant": "A context file Approved, or a Disallowed one made Approved or Waiting.",
+        "keys": {
+          "files": "{<context file key>: \"approved\" | \"disallowed\" | \"waiting\"}: only the files it changes, each by its key (as sova_settings get lists it: relative to the project root, or an absolute path for one above the project or the user's own). Disallowed is off in new chats; Approved is on; Waiting is on unless Sova asks first. Approving is the operator's: it goes on a card."
+        },
+        "changedAt": "the Settings tab's Context Files card"
+      }
+    }
+  ]
+}

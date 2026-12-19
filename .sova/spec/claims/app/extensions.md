@@ -6,7 +6,7 @@ any of a built UI (a folder with an `index.html`), a program that runs on this m
 adds to Sova's screens and chats. Sova shows it as a card on the landing page and as a page at
 `#/ext/<id>`, serves its UI and forwards its API and sockets from Sova's own
 origin, and knows nothing about what it does. The host is generic: no extension is named, special
-cased or shipped by Sova. The interface is `ext-contract-v1.25`; any change to it is a version bump
+cased or shipped by Sova. The interface is `ext-contract-v1.26`; any change to it is a version bump
 agreed with the extensions built on it. v1.15 added what an extension offers (§app.extensions/offers)
 and what it adds under replies (§app.commands/reply-slot). v1.16 added each backend's own key
 (§app.extensions/backend-key), a command's `menu` key (§app.extensions/session-menu), and the `row`
@@ -33,7 +33,8 @@ only: an extension that declares none of it sees no change. v1.24 added logins r
 computers (§app.extensions/login-reservations), additions only: a Sova where nobody set reservations up
 sees no change. v1.25 added the top of the session list (§app.extensions/list-top) and `slow` in the list of
 extensions (§app.extensions/list), additions only: an extension that doesn't name `list-top` sees no change
-but `slow`.
+but `slow`. v1.26 added the labels an extension shows on sessions (§app.extensions/shown-labels), additions
+only: an extension that doesn't name `labels` sees no change.
 
 An extension is a guest with a name badge. It can hear what happens, show things, ask the user with a
 card and say things to a chat, always under its own name. It can never be the user.
@@ -171,8 +172,11 @@ that said they add to it.
 - **`offers.screens`**: the places it adds to, from its `screens` list: only names Sova knows
   (today `reply`, §app.commands/reply-place; `row`, §app.extensions/row-chips; `card`,
   §app.extensions/card-status; `list`, an extension's people on the session list; `new-session`,
-  §app.extensions/new-session-tab; and `list-top`, §app.extensions/list-top), each once, the first 16 names read. An unknown name is
-  left out, so a newer extension works on an older Sova.
+  §app.extensions/new-session-tab; `list-top`, §app.extensions/list-top; and `labels`,
+  §app.extensions/shown-labels), each once, the first 16 names read. An unknown name is
+  left out, so a newer extension works on an older Sova. That is why a new place is a name here and never
+  a new key in the description file, which an older Sova refuses whole: an extension that names a place
+  this Sova doesn't know keeps working, and the place shows nothing.
 - **`offers.cards`** and **`offers.drawings`**: its valid card types and drawing kinds
   (§app.extensions/views), each as its checked declaration, by its namespaced name.
 - **Only what was declared validly.** A key with nothing valid under it is absent, and an entry with
@@ -238,6 +242,8 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   (§app.extensions/new-session-tab). One that adds to the top of the session list has `Hide at Top of Session
   List` (or `Show at Top of Session List`), and the page says when two other extensions have the place, and,
   with `Ask Again`, when its drawing there may run its actions (§app.extensions/list-top, §app.extensions/list-top-view).
+  One that shows its labels on sessions has `Hide Labels on Sessions` (or `Show Labels on Sessions`),
+  and its meta line says when Sova has muted them (§app.extensions/shown-labels).
 - **Under it, the iframe**: `src="/ext/<id>/"`, `title` = the extension's title, filling the rest of
   the pane. It is **not sandboxed**. The extension needs Sova's origin to mirror the theme and call
   Sova's API (§app.extensions/trust). An extension that is down still loads its UI; its own API
@@ -592,8 +598,11 @@ to it, and nothing on it is live until it is approved.
   entry is approved once as it stands, and the file is written even with none, so anything later waits.
 - **A named list.** Only a server started with `SOVA_EXTENSIONS_FILE` set is exempt: the entries of that file
   count as approved as they appear and never read Changed, because that server's own environment named
-  the file, and no chat sets it. They can still be turned off and removed. Every server started without
-  the variable holds to this section whole. This is what test copies use.
+  the file, and no chat sets it. They can still be turned off and removed. With no Approve to restart it,
+  a running program whose entry names a new folder or command is restarted by Sova's pass
+  (§app.extensions/program); its files replaced in the same folder restart nothing until **Restart
+  Program**. Every server started without the variable holds to this section whole. This is what test
+  copies use.
 - **Changed.** A background pass, about every 3 s, compares the code folders' sizes and times and hashes
   only when those moved; a request reads its last result, and no list read, served file, key check or
   forwarded call ever walks a folder. So within about 3 s of an edit the row reads Changed and its page
@@ -657,6 +666,22 @@ It runs as you with no sandbox, and the review says so before anything is on.
 - **Sova restarts it, not the driver.** Both drivers run it with their own restart off, so nothing can bring
   changed code back by itself. Sova's background pass restarts a failed program, at most 5 starts in
   60 s, then it stays Stopped until you press Start. It never restarts one that reads Changed.
+- **What it was started with.** Sova keeps a note of what it started each program with: its folder, its
+  command as listed, and the port, address, key file, data folder and chats folder it handed it (not the
+  inherited environment, nor where a bare program name resolved, so a new runtime alone restarts nothing).
+  At each server start and on each 3 s pass, a running program that is on and approved and whose entry no
+  longer matches its note, that has no note, or that something other than Sova started again (another
+  process than the one noted), is stopped and started again: a new folder or command in
+  a named list (§app.extensions/loader), a new address for Sova, a new chats folder. That restart counts
+  toward the 5 starts in 60 s. It never touches one that reads Changed, one you stopped, one that is off,
+  or one held for a Chats folder move (§app.chat-homes/chats-folder). Files replaced inside the same folder
+  are no new folder or command: under approvals they read Changed and Approve restarts the program; in a
+  named list, **Restart Program** picks them up. The first start of the Sova that brought the note has none
+  for programs already running, so each running program restarts once then, and after that only when
+  something differs. A program still running after that stop is not started beside it: the next pass
+  tries again. Stopping a program forgets its note. When the new command can't be found, the old program
+  still stops and the row reads Stopped with the reason; Sova doesn't look for that same entry again pass
+  after pass, and the pass after the entry changes starts it.
 - **What it is given.** It runs from the extension's folder, with the same small allow-listed environment
   and Sova's `PATH`, plus `PORT` (the port in its `api`), `SOVA_URL` (where to call Sova), `SOVA_EXTENSION_ID`,
   `SOVA_EXTENSION_KEY_FILE` (§app.extensions/backend-key), `SOVA_CHATS_DIR` for one that reads chats
@@ -673,7 +698,8 @@ It runs as you with no sandbox, and the review says so before anything is on.
 - **A Sova restart.** The program keeps running through one, and Turn Off still stops it afterwards. At each
   server start Sova brings units back to the list: an active, approved one not running is started; a Changed
   one is not; a unit whose id isn't active, or whose active entry names no program, is stopped, and the
-  3 s pass stops those too. Only a start checks the version.
+  3 s pass stops those too. Only a start checks the version, and a running program whose start note no
+  longer matches its entry is started again (above).
 - **While Sova isn't running,** nothing brings a program back, with a service manager or without one (macOS
   has none here). One that stopped, at a crash or a reboot, returns when Sova starts, not by itself at
   login. The review says so.
@@ -941,8 +967,9 @@ asking the extension nothing per session.
   filter and the search all narrow the list together: a session shows only when it passes each one.
 - **At most 16 labels a page.** One page reads at most 16 different labels: the one that names chats' owners
   first, then those of every control of the two extensions, drawn or not, so choosing a tab never reads the
-  list again. An option past that stays visible, can't be chosen, and says "Too many labels in use"; the
-  rest works. Several windows with different labels open at once don't take each other's away.
+  list again, then those extensions show on sessions (§app.extensions/shown-labels); a label read for two
+  of these counts once. An option past that stays visible, can't be chosen, and says "Too many labels in
+  use"; a shown label past it is not shown; the rest works. Several windows with different labels open at once don't take each other's away.
 - **Only good options.** An option whose `show` breaks a rule, or holds a key this Sova doesn't know, is
   left out: it would show the wrong sessions.
 
@@ -989,6 +1016,72 @@ Sova, the page and the network by the same wall.
   is off until you approve it." Losing the drawing changes no filter.
 - **It isn't kept running.** It is removed while the list is folded, the place is hidden, its `when` isn't
   met or the window is in the background, and starts again after. What lasts is its `data` and the choices.
+
+## §app.extensions/shown-labels — Labels an extension shows on sessions
+
+An extension may have Sova show a few of the labels it keeps on chats (v1.26): one extra muted line on each
+session row that carries one, and one along the bottom of the open session's head. Sova draws them itself,
+as text; the extension says only which of its own labels and where.
+
+- **Declaring and answering.** An extension names `labels` in its `screens`. Sova then asks `GET
+  /ext/<id>/api/screens/labels` through the proxy, and reads at most 64 KB of JSON within 2 s: `{"show":
+  [{key, name, on}]}`, the first 4 entries. `key` is one of its own label keys (the label key rule), never
+  another extension's; `name` is 1 to 16 plain characters (such as `Project`), never one of Sova's own
+  row words and never, case ignored, the name of one of Sova's own facts on a row's details card or in
+  the head (`Context`, `Open questions`, `Topics`, `Worktree`, `Worktrees`, `Model`, `Profile`, `Folder`,
+  `Computer`, `Last active`, `Host`); `on` names `row`, `head` or both, and a word it doesn't know is ignored (an entry naming
+  only such words shows nowhere, and is no fault). A bad entry, a second one for the same key, or one past
+  the first 4 is left out alone and quietly: it never makes the answer bad, so the good ones keep
+  showing. A `204`, `null` or an empty `show` names nothing, and is no fault.
+- **When it asks.** On the row place's lane (§app.extensions/row-chips): when the page has its session
+  list, when the set of such extensions changes, and after the list changes at most once every 10 s. It
+  never asks per row. A late, malformed or oversized answer is dropped and the last good one stays; after
+  3 such answers in a row Sova stops asking it until the page reloads.
+- **What is read.** The named labels come with the session list, for this computer's sessions and each
+  linked computer's, through the label pairs the list reads (§app.extensions/list-top-filter). This
+  browser remembers them, so the first list after a reload already has them. They come after the owner
+  label and the labels of the top of the list in the page's 16; a label past that is not shown. What each
+  extension showed is kept in this browser too: until it answers on this page, its last answer stands,
+  while it is still listed and neither hidden nor muted.
+- **This computer decides.** Only this computer's own extensions, `ok` and named in its list, choose
+  what shows. A linked computer's session shows a value only when the extension with the same id there
+  wrote that key; a linked computer never names what this screen shows.
+- **On a row.** A session that carries any label named for rows gets one more line after its facts line,
+  in every list of session rows (the sessions pane, the Agents board, a project's Sessions tab), on this
+  computer's rows and a linked computer's alike: the values only, joined by ` · `, in the facts line's
+  muted voice, one line, each value cut with its own ellipsis rather than pushing the others off: later
+  values give way first, down to a few characters each, so the first stays readable longest. Hovering
+  shows each value with its name and "From {extension title}" (on the Agents board and a project's
+  Sessions tab, where the title link covers the row, the link's hover adds it under the title), and the
+  row's accessible name says the same. Where the row's details card opens on hover, it takes the place of
+  that hover text, as of the row's other ones, and lists each value as a fact under its name, after
+  its folder and computer. A helper session with none
+  of its own shows the labels of the session that started it, at most 8 up; an archived session shows
+  its own. A session with none is exactly the row it was.
+- **Sova's absences give way.** On the Agents board and a project's Sessions tab, a row that draws the
+  labels line leaves out Sova's own "No project" and "No branch": its where line keeps the computer and
+  the folder, and its Branch cell stays empty at its usual width. A real project or branch still shows.
+  It follows the labels the row draws, so a row whose labels arrive after it was first drawn drops the
+  two words then, and a row whose labels go takes them back.
+- **In the head.** The open session's head gets one more line, its own last line across its whole width,
+  under the title, the folder line and the chips and buttons, so the chips never narrow it: each value
+  after its name (`Project web-shop · Branch fix-rounding`), one line, later items giving way first, each
+  with its own ellipsis, the whole text on hover. On a phone it starts at the head's left edge. A session
+  with none has exactly the head it had. Focus hides it with the folder line. A workspace pane's small head has no room: there the labels join its name's hover text only.
+- **Several extensions.** One extra line per row and one per head in all, never one per extension:
+  extensions in the list's order, at most 4 values on a row and 6 in a head.
+- **Only plain text.** A value is drawn as text, never markup, and does nothing when pressed. A value
+  holding an invisible or direction-changing character (a control or format character, a line or
+  paragraph separator, or any other default-ignorable one), or one that reads as one of Sova's own row
+  words (the list §app.extensions/row-chips drops), is not drawn, whichever computer it came from.
+- **The user's switch.** The extension's page has `Hide Labels on Sessions`, which becomes `Show Labels
+  on Sessions` while hidden, kept in this browser. While hidden, Sova asks it nothing and draws none of
+  its labels. While Sova has muted it, the page says "Its labels are hidden on sessions until you
+  reload: what it sent broke Sova's rules for them." The approval review says "Shows its labels on
+  sessions".
+- **Nothing without it.** With no extension naming `labels`, Sova asks nothing, reads no more labels and
+  every row and head is exactly what it was. An older Sova ignores the name and keeps the rest of the
+  extension, unless its description says it needs `1.26`.
 
 ## §app.extensions/session-menu — Entries in a session's ⋯ menu
 

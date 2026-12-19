@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "order": 22,
+      "id": "profile",
+      "index": {
+        "placed": "- profile: Session profiles (.sova/profiles/<id>.json). Grant: A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval.",
+        "standalone": "- profile: Session profiles (.sova/profiles/<id>.json). Grant: A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval."
+      },
+      "reference": "Session profiles (profile): A session profile of the project's: what its sessions can't do, what they may also do, and how they start.\nWhere: the file .sova/profiles/<id>.json (lands as a commit when the operator applies the card). Changed at: Settings → Profiles (Approve).\nPropose: {setting: \"profile\", id: \"<id>\", profile: {…the whole file…} | null}\nNeeds the operator's approval: A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval.\nKeys:\n- id: its id (the file's name)\n- label: its name (up to 60 characters)\n- icon: an icon name\n- description: one line\n- remove: capabilities its sessions lose (shell, edit, workers, web, worktrees, timers)\n- grant: powers its sessions gain (sessions.read, sessions.message, sessions.all): needs approval\n- singleton: One at a time\n- limits: its sessions' message limits\n- mode: \"normal\" or \"delegate\"\n- minorModes: exactly these minor modes (align, spec, vis)\n- model: \"provider/model\"\n- thinking: a thinking level\n- subagents: a subagent profile id, or \"off\"\n- firstMessage: the first message its sessions start with\n- overseerMayStart: the Overseer may start sessions with it: needs approval\n- playbook: retired: read and ignored\n- limits.hops: Hops\n- limits.perMessage: Sends per message you send\n- limits.perDay: Sends a day on its own\n- limits.targetsPerRun: Sessions per run\n- limits.perPair: Sends to one session per 10 min",
+      "create": "Session profiles (profile): A session profile of the project's: what its sessions can't do, what they may also do, and how they start.\nWhere: the file .sova/profiles/<id>.json (lands as a commit when the operator applies the card). Changed at: Settings → Profiles (Approve).\nPropose: {setting: \"profile\", id: \"<id>\", profile: {…the whole file…} | null}\nNeeds the operator's approval: A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval.\nKeys:\n- id: its id (the file's name)\n- label: its name (up to 60 characters)\n- icon: an icon name\n- description: one line\n- remove: capabilities its sessions lose (shell, edit, workers, web, worktrees, timers)\n- grant: powers its sessions gain (sessions.read, sessions.message, sessions.all): needs approval\n- singleton: One at a time\n- limits: its sessions' message limits\n- mode: \"normal\" or \"delegate\"\n- minorModes: exactly these minor modes (align, spec, vis)\n- model: \"provider/model\"\n- thinking: a thinking level\n- subagents: a subagent profile id, or \"off\"\n- firstMessage: the first message its sessions start with\n- overseerMayStart: the Overseer may start sessions with it: needs approval\n- playbook: retired: read and ignored\n- limits.hops: Hops\n- limits.perMessage: Sends per message you send\n- limits.perDay: Sends a day on its own\n- limits.targetsPerRun: Sessions per run\n- limits.perPair: Sends to one session per 10 min",
+      "entry": {
+        "label": "Session profiles",
+        "where": "file",
+        "file": ".sova/profiles/<id>.json",
+        "summary": "A session profile of the project's: what its sessions can't do, what they may also do, and how they start.",
+        "edit": "{setting: \"profile\", id: \"<id>\", profile: {…the whole file…} | null}",
+        "grant": "A profile that grants a session power (grant) or that the Overseer may start (overseerMayStart): its approval.",
+        "keys": {
+          "id": "its id (the file's name)",
+          "label": "its name (up to 60 characters)",
+          "icon": "an icon name",
+          "description": "one line",
+          "remove": "capabilities its sessions lose (shell, edit, workers, web, worktrees, timers)",
+          "grant": "powers its sessions gain (sessions.read, sessions.message, sessions.all): needs approval",
+          "singleton": "One at a time",
+          "limits": "its sessions' message limits",
+          "mode": "\"normal\" or \"delegate\"",
+          "minorModes": "exactly these minor modes (align, spec, vis)",
+          "model": "\"provider/model\"",
+          "thinking": "a thinking level",
+          "subagents": "a subagent profile id, or \"off\"",
+          "firstMessage": "the first message its sessions start with",
+          "overseerMayStart": "the Overseer may start sessions with it: needs approval",
+          "playbook": "retired: read and ignored",
+          "limits.hops": "Hops",
+          "limits.perMessage": "Sends per message you send",
+          "limits.perDay": "Sends a day on its own",
+          "limits.targetsPerRun": "Sessions per run",
+          "limits.perPair": "Sends to one session per 10 min"
+        },
+        "changedAt": "Settings → Profiles (Approve)"
+      }
+    }
+  ]
+}

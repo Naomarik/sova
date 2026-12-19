@@ -195,6 +195,13 @@ moves, changes or deletes it. A folder is an extension when it holds `sova-exten
   its folder for what it keeps. It must answer `GET /api/health`. Bare `node` runs under Sova's own runtime if
   this computer has no other. Sova restarts it after a crash, at most 5 starts in 60 s. If it stops while Sova
   isn't running, it comes back when Sova starts.
+- **Sova restarts a running program when what it was started with changes:** its folder, its command, or the
+  port, address, key file, data folder or chats folder Sova hands it. Sova checks at each start and every few
+  seconds, within the same 5 starts in 60 s, and never restarts one that reads Changed, one you stopped or one
+  that is off. A new runtime on `PATH` alone restarts nothing. Files replaced inside the same folder aren't a new
+  folder or command: with approvals they read Changed and **Approve** restarts it; with a list named by
+  `SOVA_EXTENSIONS_FILE`, press **Restart Program**. The first time a Sova with this check starts, each program
+  already running restarts once, since Sova has no note yet of what started it.
 - **Stopping Sova for good leaves an extension's program running; it stops when you stop it or Turn It Off.**
 - **Turn Off** stops its program and refuses its key at once, and keeps its place, data and approval. **Remove**
   does that too, forgets its approval and card trust, and closes its open cards. Your folder stays, and so does its
@@ -237,7 +244,8 @@ Everything above writes one entry in `~/.pi/agent/sova/extensions.json` (set `SO
 file). Sova reads it on every request. You can still edit it by hand, but what is added or edited outside the
 screen reads **Waiting for You** and runs nothing until you approve it. Entries already there when you first start
 this version are approved once as they stand. A server started with `SOVA_EXTENSIONS_FILE` counts its entries as
-approved, and they never read Changed: its own environment named that file, and test copies use it. An entry with a
+approved, and they never read Changed: its own environment named that file, and test copies use it. On such a
+server, point an entry at a new folder or command and its running program restarts within seconds. An entry with a
 `dist` and an `api` is the shape a hand-written one has, where you run the backend yourself:
 
 ```json
@@ -404,6 +412,8 @@ asks the person in its own dialog before anything that gives a computer more. Wi
 - Only the person answers: confirm and decline are Sova's page's own, refused to your key, and refused from
   your page (a `Referer` under `/ext/`, a frame). Don't build your own confirm button: point the person at
   Sova's dialog. `sessions` and `full` are in effect full access to the computer, and the dialog says so.
+- A link you made keeps the name it was given here: the other computer renaming itself changes nothing on this
+  one, and only a rename the person makes on this computer does. Your key can't rename it either.
 - A Sova without this answers the propose with `403` and `extensionRefused: true`.
 
 ### Speaking in a chat, and what a key can't do (extension contract v1.19)
@@ -495,8 +505,9 @@ within 2 seconds, with at most 1 MB of JSON keyed by session id (a session's `id
   dropped too.
 - One chip from your extension on a row, at most 2 on a row from every extension, first extensions
   first. Only rows of sessions on this machine show chips. (A label you set on a chat is another
-  matter: Sova draws one on any host's row, but only the owner label your own list declaration names;
-  see **The session list's people** below.)
+  matter: Sova draws one on any host's row, but only a label your own declaration names: the owner
+  label of your list declaration (**The session list's people** below) or a label you show
+  (**Labels Sova shows on sessions** below).)
 - A late, malformed or oversized answer is dropped, and your last good answer stays drawn. After 3
   bad answers in a row Sova stops asking until the page reloads. The user can hide your chips from
   your extension's page (`Hide on Session Rows`), kept apart from `Hide Under Replies`.
@@ -539,12 +550,14 @@ GET /api/sessions/labels                   → { "sessions": { "<session id>": {
 - On the session list a chat carries `labels` (`{ "<extension id>": { "<key>": "<value>" } }`) only for a
   request that names the pairs it reads: `labels=<extension id>:<key>,…` (at most 16) on `GET /api/sessions`,
   `GET /api/sessions/summary`, `GET /api/sessions/by-id/<id>`, the list's feed socket and
-  `GET /api/mesh/sessions`, which asks each linked computer for the same pairs. Only those pairs come back,
+  `GET /api/mesh/sessions`, which asks each linked computer for the same pairs (and a project's coding
+  sessions on `GET /api/projects/<id>/overseer`, this computer's labels only). Only those pairs come back,
   and a chat with none of them has no field. A request that names none, or names them wrongly, gets
   exactly the list it always got, and so does a linked computer that names none: a Sova with no
   extension sees no change from a server whose extension labels its chats. Sova's own page names a pair
-  only while an extension on it reads that label: a list declaration's owner (below), or a tab or menu at the top of
-  the session list (**The top of the session list**).
+  only while an extension on it reads that label: a list declaration's owner (below), a tab or menu at the top of
+  the session list (**The top of the session list**), or a label an extension shows on sessions
+  (**Labels Sova shows on sessions** below).
 
 **The session list's people** (extension contract v1.22). With `"screens": ["list"]`, your backend
 says who the people in the list are, and which of your labels on a chat (`POST /api/sessions/labels`)
@@ -583,7 +596,8 @@ most 64 KB of JSON:
 - Only the first extension (in the list's order) with a good answer is used: there is one person menu.
 - The owner label is on the rows only while a declaration names it: the page then asks for that
   `<ownerExt>:<ownerKey>` pair, and a linked computer's rows carry it too. A label from another
-  computer is drawn only because your declaration names its key; no other label of a chat is drawn.
+  computer is drawn only because your declaration names its key; no other label of a chat is drawn
+  but those an extension shows on sessions (below).
   The browser remembers that pair, so the next page load asks for it from its first list read on and
   your answer arriving changes nothing; once the page knows no declaration is there (your extension
   is gone, off, or answers 204), it forgets the pair. Without any extension naming `list`, Sova asks
@@ -591,6 +605,70 @@ most 64 KB of JSON:
 - A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 bad
   answers in a row Sova stops asking until the page reloads. The user can turn the people off from
   your extension's page (`Hide People in Session List`).
+
+**Labels Sova shows on sessions** (extension contract v1.26). With `"screens": ["labels"]`, Sova shows up
+to 4 of your labels on chats (**Labels on a chat** above) as one extra muted line on each session row
+that carries one, in every list of session rows, and as one extra line along the bottom of the open
+session's head. It does so on this computer's sessions and a linked computer's alike. You say only
+which of your labels and where; Sova draws them as plain text. Your description file only names the
+place:
+
+```json
+{ "version": 1, "id": "boxes", "title": "Boxes", "needsContract": "1.25",
+  "backend": { "run": ["node", "server.mjs"] }, "screens": ["labels"] }
+```
+
+Sova asks `GET /ext/<id>/api/screens/labels` through the proxy, as it asks for row chips: when the list
+is there, when your extension appears, and after the list changes at most once every 10 seconds, never
+once per row. Answer within 2 seconds, with at most 64 KB of JSON:
+
+```json
+{ "show": [
+    { "key": "project", "name": "Project", "on": ["row", "head"] },
+    { "key": "branch",  "name": "Branch",  "on": ["row", "head"] },
+    { "key": "box",     "name": "Box",     "on": ["head"] } ] }
+```
+
+- `key` is one of your own label keys (1 to 32 of `a-z 0-9 -`, starting with a letter or digit). It is
+  always your extension's: you can't show another extension's labels. `name` is 1 to 16 plain
+  characters, the label's name in the head and in hover text; one of Sova's own row words (`TUI`,
+  `Draft`, `restart pending` and the rest, as for row chips) or the name of one of Sova's own facts on
+  a row's details card or in the head (`Context`, `Open questions`, `Topics`, `Worktree`, `Worktrees`,
+  `Model`, `Profile`, `Folder`, `Computer`, `Last active`, `Host`; case ignored) is refused. `on` is `row`, `head` or both;
+  a word Sova doesn't know is ignored, so a later place can be added. At most 4 entries are read. A bad
+  entry, a second one for the same key, or one past the first 4 is left out quietly, and your good
+  entries keep showing. Answer `204` (or `null`) when you show nothing: that is no fault.
+- **On a row**, a chat carrying any label named for `row` gets one more line under its facts line: the
+  values only, joined by ` · `, in the facts' muted voice, on one line, each value cut with an ellipsis
+  when too long (`web-shop · fix-rounding`). Hovering shows each value with its name and "From
+  <title>", and a screen reader hears the same; the row's details card lists each under its name. A helper chat with none of its own shows the labels of
+  the chat that started it; an archived chat shows its own. A chat with none of your labels looks
+  exactly as before. On the Agents board and a project's Sessions tab, a row that shows your line drops
+  Sova's own "No project" and "No branch", so they never contradict your values; a real project or branch
+  still shows.
+- **In the head**, the open chat gets one more line, the head's last, across its whole width under the
+  title, folder and chips, each value after its name
+  (`Project web-shop · Branch fix-rounding · Box kim--fix-rounding`), cut with an ellipsis on a narrow
+  screen, the whole text on hover. A chat with none has the head it had. A pane of a side-by-side workspace has no room for it: there the
+  labels are added to the pane name's hover text only.
+- **With other extensions.** One extra line per row and one per head in all: extensions in the list's
+  order, at most 4 values on a row and 6 in a head. A page reads at most 16 labels, the owner label
+  and the labels of the top of the session list first; a label past that is not shown.
+- **A linked computer's chats.** This computer decides what shows: a linked computer's chat shows your
+  label only when the extension with the same id there wrote that key. Write the same keys on every
+  computer and install the same extension where you look. A linked Sova too old to send labels shows
+  nothing.
+- **Only plain text.** A value is drawn as text, never markup or a link, and does nothing when pressed. A
+  value holding an invisible or direction-changing character (a Unicode format character such as a
+  zero-width space or a bidi override), or one that reads as one of Sova's own row words, is not drawn.
+- A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 such answers
+  in a row Sova stops asking until the page reloads. The user can hide your labels from your extension's
+  page (`Hide Labels on Sessions`), and the review before approval says "Shows its labels on sessions".
+- **Older Sovas.** Keep `needsContract` at `1.25` (or lower, if the rest of your extension needs less),
+  never `1.26` for this place: a Sova before contract 26 then leaves `labels` out of your offers and runs
+  the rest of your extension, showing nothing extra. To know whether this Sova shows your labels, read
+  `server.extensionContract` from `GET /api/commands`: 26 or more has the place. Never add a new key to
+  the description file for it: a Sova that doesn't know a key refuses the whole extension.
 
 **Who started a chat and who typed each message** (extension contract v1.22). With `"records": ["senders"]`
 (the review says so under **Records**), Sova records, while your extension is on, who started each chat it

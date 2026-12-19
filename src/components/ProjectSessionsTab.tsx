@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createResource, createSignal, type JSX, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, type JSX, on, onCleanup, Show, useContext } from "solid-js";
 import type { CodingWorktree, ProjectWorktrees } from "../../shared/project-overseer";
 import type { AttentionDigest, CodingWorktreeHold, SessionSummary } from "../../shared/protocol";
 import { type AgentsAnswer, ApiError, codingWorktreeHold, getUsageSessions, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
@@ -52,6 +52,8 @@ import { RemoveAnywayListing } from "./RemoveAnywayListing";
 import type { SessionRowActions } from "../lib/session-row-actions";
 import { Icon, Placeholder } from "./ui";
 import "../project-sessions.css";
+import { LabelShowContext } from "../lib/label-show-page";
+import { RowLabels, sameLabelItems } from "./ShownLabels";
 
 /** Spend moves with every call; a minute is fresh enough for a row's spend line (the board's poll). */
 const USAGE_POLL_MS = 60_000;
@@ -91,6 +93,7 @@ export function SessionsTab(props: {
   rowActions?: SessionRowActions;
 }) {
   const po = () => props.po;
+  const labelShow = useContext(LabelShowContext);
   const wt = () => po().worktrees.data();
   const rows = createMemo(() => codingRows(po().info.data()?.coding, po().listed(), wt()?.sessions));
   const queue = createProjectQueue(() => po().projectId());
@@ -463,6 +466,9 @@ export function SessionsTab(props: {
     const landed = () => isFinished(v().facts.stages);
     const quiet = () => !v().facts.working && !landed() && isQuiet(v().facts.lastActive, now());
     const landing = createRowLand({ ready: () => (v().facts.working ? undefined : rowLand(v().branches)), ...rp.land });
+    // The labels extensions show on sessions (lib/label-show), from the page's own row of this session on any computer,
+    // else from the overseer's record of it (read with the page's label pairs).
+    const labels = createMemo(() => labelShow.rowItemsFor(row().sessionId, row().labels), [], { equals: sameLabelItems });
     return (
       <SessionRow
         class="board-row"
@@ -474,11 +480,12 @@ export function SessionsTab(props: {
               <SessionTitle title={rp.title} href={row().path ? sessionHref(row().path!) : undefined} onClick={(e) => !row().title && openUntitled(e, row().sessionId)} />
             </TitleLine>
             {rp.by}
+            <RowLabels items={labels()} />
           </>
         }
         activityTitle={quiet() ? QUIET_TITLE : undefined}
         activity={<SessionActivity rate={null} quiet={quiet()} landed={landed()} lastActive={v().facts.lastActive} createdAt={row().createdAt} now={now()} />}
-        branches={<BranchLines state={list} id={row().sessionId} branches={v().branches} now={now()} />}
+        branches={<BranchLines state={list} id={row().sessionId} branches={v().branches} now={now()} quietEmpty={labels().length > 0} />}
         actions={
           <>
             {landing.Button()}

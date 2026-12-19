@@ -156,8 +156,13 @@ test("the held form is the close-hold's, never the footer's: Save Changes doesn'
   assert.deepEqual(heldEdits().filter((h) => h.label === "Merge Queue").length, 1);
   await saveAllDrafts();
   assert.deepEqual(s.commits, [], "Save Changes never writes it");
+  held.begin();
+  assert.ok(held.confirming());
   resetAllDrafts();
   assert.ok(!form.dirty(), "closing the dialog drops it");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  assert.ok(!held.confirming(), "after the dialog's reset, a new edit finds the confirm closed");
   assert.throws(() => createForm({ ...form.spec, save: "staged" }, server("commit").t, plainCells), /saves own-confirm, but its form/, "a form saves as its settings are declared to");
   assert.equal(createHeld(form), held, "one hold per form");
 });
@@ -264,4 +269,19 @@ test("H1: the lock is checked inside the form's own save, for any caller (a stag
   assert.deepEqual(await form.save(), { status: "refused", message: "Locked for the test.", partial: false });
   assert.equal(puts, 0);
   assert.ok(form.dirty(), "the edit stays");
+});
+
+test("G1: the form's own discard and reset close its hold, so no caller can pick the wrong discard", async () => {
+  const { form, held } = make("commit");
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  held.begin();
+  form.discard();
+  form.field("merge-queue.squash").pick(true);
+  assert.ok(!held.confirming(), "after the form's discard");
+  held.begin();
+  form.reset();
+  await form.load();
+  form.field("merge-queue.squash").pick(true);
+  assert.ok(!held.confirming(), "after the form's reset and a fresh load");
 });

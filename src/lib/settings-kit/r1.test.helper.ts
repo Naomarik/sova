@@ -571,6 +571,21 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       }
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
+    // The exemptions hold too: each names one of its item's quoted words, and one the page doesn't draw there.
+    const stale: string[] = [];
+    for (const [id, words] of Object.entries(parts.unquoted ?? {})) {
+      const it = items.find(([i]) => i === id)?.[1];
+      if (!it?.to || !it.text) {
+        stale.push(`${id}: no such parity item of ${screen}`);
+        continue;
+      }
+      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
+      for (const word of Object.keys(words)) {
+        if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
+        else if (inside.includes(word)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
+      }
+    }
+    assert.deepEqual(stale, [], `${screen}: unquoted entries that exempt nothing`);
   });
 }
 

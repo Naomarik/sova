@@ -353,12 +353,15 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     save: publicSave,
     discard() {
       error.set(null);
+      // An own-confirm form's hold closes with its edits, whoever discards them (the close-hold, a screen's Cancel).
+      HELD.get(form)?.hold?.close();
       const r = u(readValues);
       if (r === null) return;
       draft.set({ ...r });
       typed.set({});
     },
     reset() {
+      HELD.get(form)?.hold?.close();
       generation++;
       read.set(null);
       draft.set(null);
@@ -375,7 +378,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
  * Each own-confirm form's real save, its lock and its cells, kept where only `createHeld` reaches them: the form's
  * public `save` sends nothing, so the write goes out only through the screen's own confirm.
  */
-const HELD = new WeakMap<object, { save: () => Promise<SaveOutcome>; locked: () => string | null; cells: Cells; hold?: Held }>();
+const HELD = new WeakMap<object, { save: () => Promise<SaveOutcome>; locked: () => string | null; cells: Cells; hold?: Held & { close(): void } }>();
 
 /** Why the confirm can't open now. */
 export type HeldWait = "not-loaded" | "clean" | "invalid" | "locked" | "busy";
@@ -421,8 +424,13 @@ export function createHeld(form: FormBinding<any>): Held {
     if (form.problem() !== null) return "invalid";
     return null;
   };
-  const hold: Held = {
+  const hold: Held & { close(): void } = {
     form,
+    /** The form's own discard and reset call it: the confirm closes and what it said goes. Not on `Held`. */
+    close() {
+      open.set(false);
+      said.set(null);
+    },
     confirming: () => open.get() && (waits() === null || form.saving()),
     waits,
     begin() {
@@ -453,9 +461,7 @@ export function createHeld(form: FormBinding<any>): Held {
     // An edit after a landed save makes what it said old news.
     said: () => (form.dirty() ? null : said.get()),
     discard() {
-      open.set(false);
-      said.set(null);
-      form.discard();
+      form.discard(); // closes this hold too
     },
   };
   entry.hold = hold;

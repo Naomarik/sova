@@ -71,6 +71,6 @@ export const PAGE = {
       title: "Connected settings",
       items: [{ view: "connected", parts: ["alignment.eagerness#profiles"] }],
     },
-    { id: "defaults", items: [{ reset: ["alignment.eagerness", "alignment.style", "alignment.visuals"], label: "Reset Alignment to Defaults" }] },
+    { id: "defaults", items: [{ reset: ["alignment.eagerness", "alignment.style", "alignment.visuals"], label: "Reset Alignment to Defaults", part: "frame:alignment#reset" }] },
   ],
 } as const satisfies Page<"alignment">;

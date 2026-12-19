@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSettingsInfo, DecisionChainStatus, DelegateOptions } from "../../shared/protocol";
-import { DECISIONS } from "../../shared/settings/decisions";
+import type { ActionBinding, FormBinding, FormSpec, SaveFailure } from "../../shared/settings-kit";import { DECISIONS } from "../../shared/settings/decisions";
 import { getDecisionOptions, getDecisionSettings } from "./api";
 import { keyAfterProbe, keyInputIssue } from "./decision-form";
 import { joinFooter } from "./settings-draft";
@@ -19,14 +19,29 @@ const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text
  * (src/lib/settings-forms/decisions.ts): the staged form over `decisions.json` (joins the footer) and the Jev key's
  * own immediate form, outside it (DEC-002). The key is never read back: the server sends only its last four.
  */
-export const decisionsForm = createForm(DECISIONS_FORM, pageTransport, solidCells);
-joinFooter(decisionsForm);
+/** A screen's options for each of its forms (after Kit's ScreenFormOptions export lands on the trunk). */
+type ScreenFormOptions = (spec: FormSpec<any>, forms: () => readonly FormBinding<any>[]) => FormOptions;
+
 /**
- * The key form's options, one value for the page and R1 alike: while the staged form saves (with the footer), the
- * key area waits too: nothing leaves half-changed.
+ * The screen's form options, one function the page and R1 both use (kit-shapes-round2 item 31): while the staged
+ * form saves (with the footer), the key area waits too: nothing leaves half-changed.
  */
-export const DECISIONS_KEY_FORM_OPTIONS: FormOptions = { locked: () => (decisionsForm.saving() ? "Saving…" : null) };
-export const decisionsKeyForm = createForm(DECISIONS_KEY_FORM, pageTransport, solidCells, DECISIONS_KEY_FORM_OPTIONS);
+export const DECISIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
+  if (spec.label !== "Jev key") return {};
+  return {
+    locked: () => {
+      const stagedForm = forms().find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
+      return stagedForm?.saving() ? "Saving…" : null;
+    },
+  };
+};
+
+/** The screen's two forms, in page order; its options function reads this list lazily (one form's save locks another). */
+let decisionForms: readonly FormBinding<any>[] = [];
+export const decisionsForm = createForm(DECISIONS_FORM, pageTransport, solidCells, DECISIONS_FORM_OPTIONS(DECISIONS_FORM, () => decisionForms));
+joinFooter(decisionsForm);
+export const decisionsKeyForm = createForm(DECISIONS_KEY_FORM, pageTransport, solidCells, DECISIONS_FORM_OPTIONS(DECISIONS_KEY_FORM, () => decisionForms));
+decisionForms = [decisionsForm, decisionsKeyForm];
 
 // ---- What the server says about the key, the chain and the model lists ----
 
@@ -66,6 +81,42 @@ export async function readDecisionOptions(): Promise<void> {
 
 export function setDecisionInfo(next: DecisionSettingsInfo | null): void {
   setInfo(next);
+}
+
+/**
+ * A named state of the screen, for rule R1's per-state render (kit-shapes-round2 item 6): plain data a state
+ * snapshot can set in place of the live signals, so the page's views and editors draw that state. Null in the page.
+ */
+export interface DecisionOverride {
+  forms?: readonly FormBinding<any>[];
+  info?: DecisionSettingsInfo | null;
+  options?: DelegateOptions | undefined;
+  optionsFailed?: boolean;
+  probe?: DecisionProbeResult | null;
+  probeError?: string | null;
+  notes?: readonly string[] | null;
+  formError?: SaveFailure | null;
+  keyEditing?: boolean;
+  keyConfirm?: string | null;
+  keyBusy?: "save" | "remove" | null;
+  keyRefusal?: string | null;
+  keyRemoveError?: string | null;
+  testBusy?: boolean;
+  testAction?: ActionBinding;
+  saveKeyAction?: ActionBinding;
+  removeKeyAction?: ActionBinding;
+}
+
+const [override, setOverride] = createSignal<DecisionOverride | null>(null);
+export { override as decisionOverride };
+export function setDecisionOverride(next: DecisionOverride | null): void {
+  setOverride(next);
+}
+
+/** An overridden value when a named state sets it, else the live one. Reactive in the page (override is null). */
+export function snapshotDecision<K extends keyof DecisionOverride>(key: K, live: DecisionOverride[K]): DecisionOverride[K] {
+  const o = override();
+  return o && Object.hasOwn(o, key) ? (o[key] as DecisionOverride[K]) : live;
 }
 
 export function clearDecisionProbe(): void {

@@ -89,7 +89,7 @@ try {
   /** The first of your profiles in Settings → Profiles' list (the library is seeded on first read). */
   const firstMine = dialog.locator('ul[aria-label="Yours"] .profiles-pick').first();
   const profileName = dialog.locator("#profile-name");
-  const neverTui =dialog.getByRole("checkbox", { name: "Never send TUI sessions" });
+  const neverTui = dialog.getByRole("switch", { name: "Never send TUI sessions" });
   /** A switch's input is drawn by its label (the box is visual only): click the label to move it. */
   const setSwitch = async (input, on) => {
     await input.waitFor({ state: "attached", timeout: 20000 });
@@ -155,7 +155,7 @@ try {
     ["Profiles", firstMine],
     ["Overseer", dialog.locator(".overseer-advanced")],
     ["Notifications", dialog.locator("#settings-push-title")],
-    ["Decisions", dialog.locator("#decisions-exclusions")],
+    ["Decisions", dialog.locator("#setting-decisions.exclusions")],
     ["Summaries", dialog.locator("#settings-summaries-title")],
     ["Memory", dialog.locator("#settings-memory-title")],
     ["Hand-off defaults", dialog.locator("#settings-orgs-title")],
@@ -198,7 +198,7 @@ try {
   const label1 = `e2e-${Date.now().toString(36)}`;
 
   await check("dirty: edits on 2 tabs; the footer names both and reads Save Changes · Cancel", async () => {
-    await openTab("Decisions", dialog.locator("#decisions-exclusions"));
+    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
     await setSwitch(neverTui, !tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(label1);
@@ -235,7 +235,7 @@ try {
   });
 
   await check("Cancel from a third tab closes at once, reverts every tab, and writes nothing", async () => {
-    await openTab("Decisions", dialog.locator("#decisions-exclusions"));
+    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(`${label1}-x`);
@@ -248,14 +248,14 @@ try {
     eq(await footButton("Save Changes").count(), 0, "Save Changes");
     await openTab("Mesh", hostInput);
     eq(await readValue(hostInput), label1, "Mesh name");
-    await openTab("Decisions", dialog.locator("#decisions-exclusions"));
+    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
     eq(await readChecked(neverTui), !tui0, "Decisions switch");
     eq(tuiOnDisk(), !tui0, "decisions file unchanged");
     eq(meshLabelOnDisk(), label1, "mesh file unchanged");
   });
 
   await check("an invalid form disables Save, and the footer names it", async () => {
-    await openTab("Decisions", dialog.locator("#decisions-exclusions"));
+    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill("  ");
@@ -278,7 +278,7 @@ try {
       route.request().method() === "PUT" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Injected failure" }) }) : route.fallback(),
     );
     const label2 = `${label1}-2`;
-    await openTab("Decisions", dialog.locator("#decisions-exclusions"));
+    await openTab("Decisions", dialog.locator("#setting-decisions.exclusions"));
     await setSwitch(neverTui, tui0);
     await openTab("Mesh", hostInput);
     await hostInput.fill(label2);

@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, onMount, Show, type JSX } from "solid-js";
-import type { DecisionKeyInfo, DecisionProbeResult, DecisionSettingsInfo } from "../../shared/protocol";
-import type { EditorProps } from "../../shared/settings-kit";
+import type { DecisionKeyInfo, DecisionProbeResult } from "../../shared/protocol";
+import type { ActionBinding, EditorProps, FormBinding, SaveFailure } from "../../shared/settings-kit";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import {
   chainLine,
@@ -15,19 +15,24 @@ import {
 import {
   clearDecisionProbe,
   decisionInfo,
+  decisionNotes,
   decisionOptions,
   decisionOptionsFailed,
-  decisionNotes,
-  decisionsForm,
-  decisionsKeyForm,
+  decisionOverride,
   decisionProbe,
   decisionProbeError,
+  DECISIONS_FORM_OPTIONS,
+  decisionsForm,
+  decisionsKeyForm,
   readDecisionInfo,
   readDecisionOptions,
   removeKeyAction,
   saveKeyAction,
+  setDecisionOverride,
+  snapshotDecision,
   testDecisionAction,
 } from "../lib/decisions-draft";
+import { DECISION_SNAPSHOTS } from "../lib/decisions-states";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
@@ -36,15 +41,27 @@ import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, TextRow } from "./form/rows";
 import { Banner, Chip, CopyButton } from "./ui";
 
-/** The words Decisions' form failures are said in. */
-export const DECISIONS_WORDS: FormWords = { readFailed: "Couldn't load the decision settings." };
+/** The words Decisions' form failures are said in (the save-failed words wait on Kit's FormWords fields). */
+export const DECISIONS_WORDS: FormWords & { readUnchanged: string; saveFailed: string; saveUnchanged: string } = {
+  readFailed: "Couldn't load the decision settings.",
+  readUnchanged: "Nothing was changed.",
+  saveFailed: "Couldn't save the decision settings.",
+  saveUnchanged: "Your saved settings are unchanged.",
+};
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
+/** The page's context as views get it (kit-shapes-round2 item 22); optional until it lands, so the page works both ways. */
+type ViewContext = { forms?: readonly FormBinding<any>[]; reading?: () => boolean };
+const stagedOf = (ctx?: ViewContext): FormBinding<any> => {
+  const forms = ctx?.forms ?? snapshotDecision("forms", undefined as readonly FormBinding<any>[] | undefined) ?? [];
+  return (forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev")) as FormBinding<any> | undefined) ?? decisionsForm;
+};
+
 /** The staged form's values as they stand (draft where edited, else saved), or null before it has read. */
-function draftNow(): DecisionDraft | null {
-  const f = decisionsForm;
+function draftNow(ctx?: ViewContext): DecisionDraft | null {
+  const f = stagedOf(ctx);
   const pick = <T,>(id: string): T | undefined => (f.field(id as never).value() ?? f.field(id as never).saved()) as T | undefined;
   const jev = pick<boolean>("decisions.jev");
   const attention = pick<boolean>("decisions.attention");
@@ -65,11 +82,13 @@ function draftNow(): DecisionDraft | null {
 }
 
 /** "Unavailable: …" while a feature switch is on and nobody can answer (DEC-036). */
-function unanswered(): string | null {
-  const i = decisionInfo();
-  const d = draftNow();
+function unanswered(ctx?: ViewContext): string | null {
+  const i = snapshotDecision("info", decisionInfo());
+  const d = draftNow(ctx);
   return i && d ? unansweredIssue(d, i.key) : null;
 }
+
+const snapshotNotes = (): readonly string[] => snapshotDecision("notes", decisionNotes()) ?? [];
 
 // ---- Views: the read-only lines the page and the editors share ----
 
@@ -79,12 +98,14 @@ const JevAbout = () => (
   </p>
 );
 
-const JevStatus = () => {
+const JevStatus = (ctx?: ViewContext) => {
   const chip = () => {
-    const i = decisionInfo();
+    const i = snapshotDecision("info", decisionInfo());
     if (!i) return null;
-    const enabled = decisionsForm.field("decisions.jev").value() ?? decisionsForm.field("decisions.jev").saved() ?? true;
-    if (saveKeyAction.running() || decisionsKeyForm.saving()) return { word: "Checking", tone: undefined, fact: "Checking the key…" };
+    const form = stagedOf(ctx);
+    const enabled = form.field("decisions.jev").value() ?? form.field("decisions.jev").saved() ?? true;
+    const busy = snapshotDecision("keyBusy", saveKeyAction.running() || decisionsKeyForm.saving() ? "save" : null);
+    if (busy === "save") return { word: "Checking", tone: undefined, fact: "Checking the key…" };
     return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
   };
   return (
@@ -106,28 +127,35 @@ const JevStatus = () => {
   );
 };
 
-const TestAction = () => <ButtonRow action={testDecisionAction} />;
+const TestAction = () => {
+  const action = () => snapshotDecision("testAction", testDecisionAction) ?? testDecisionAction;
+  return <ButtonRow action={action()} />;
+};
 
-const TestResult = () => (
-  <Show when={decisionProbe() || decisionProbeError()}>
-    <p
-      class="settings-delegate-issue"
-      classList={{
-        "settings-delegate-issue-warn": !!decisionProbe()?.fellBackFrom,
-        "settings-delegate-issue-muted": !!decisionProbe() && !decisionProbe()?.fellBackFrom,
-        "settings-delegate-issue-error": !decisionProbe(),
-      }}
-      role="status"
-      data-item="decisions.test#result"
-    >
-      {decisionProbe() ? probeLine(decisionProbe()!) : sentence(decisionProbeError()!)}
-    </p>
-  </Show>
-);
+const TestResult = () => {
+  const probe = () => snapshotDecision("probe", decisionProbe());
+  const error = () => snapshotDecision("probeError", decisionProbeError());
+  return (
+    <Show when={probe() || error()}>
+      <p
+        class="settings-delegate-issue"
+        classList={{
+          "settings-delegate-issue-warn": !!probe()?.fellBackFrom,
+          "settings-delegate-issue-muted": !!probe() && !probe()?.fellBackFrom,
+          "settings-delegate-issue-error": !probe(),
+        }}
+        role="status"
+        data-item="decisions.test#result"
+      >
+        {probe() ? probeLine(probe()!) : sentence(error()!)}
+      </p>
+    </Show>
+  );
+};
 
 const Chain = () => {
   const line = () => {
-    const i = decisionInfo();
+    const i = snapshotDecision("info", decisionInfo());
     return i ? chainLine(i.settings, i.key, i.chain) : "";
   };
   return (
@@ -137,8 +165,8 @@ const Chain = () => {
   );
 };
 
-const FeaturesUnavailable = () => (
-  <Show when={unanswered()}>
+const FeaturesUnavailable = (ctx?: ViewContext) => (
+  <Show when={unanswered(ctx)}>
     {(line) => (
       <p class="settings-delegate-issue settings-delegate-issue-warn" role="status" data-item="decisions.chain#unavailable">
         {line()}
@@ -147,10 +175,10 @@ const FeaturesUnavailable = () => (
   </Show>
 );
 
-const FeaturesNotes = () => {
-  const notes = () => decisionNotes().filter((w) => w.includes("The features stay unavailable"));
+const FeaturesNotes = (ctx?: ViewContext) => {
+  const notes = () => snapshotNotes().filter((w) => w.includes("The features stay unavailable"));
   return (
-    <Show when={notes().length > 0 && !unanswered()}>
+    <Show when={notes().length > 0 && !unanswered(ctx)}>
       <div class="settings-delegate-actions" role="status">
         <For each={notes()}>{(w) => <p class="settings-delegate-issue settings-delegate-issue-warn">{sentence(w)}</p>}</For>
       </div>
@@ -158,15 +186,16 @@ const FeaturesNotes = () => {
   );
 };
 
-const StoredIn = () => {
+const StoredIn = (ctx?: ViewContext) => {
   const path = () => {
-    const i = decisionInfo();
+    const i = snapshotDecision("info", decisionInfo());
     return i ? tildePath(i.file, home()) : "…";
   };
+  const form = () => stagedOf(ctx);
   return (
     <p class="decisions-backfill" data-item="frame:decisions#stored-in">
       Stored in <code>{path()}</code>. The key is stored separately, readable by you only.
-      <Show when={decisionsForm.loaded() && !decisionsForm.saving()}>
+      <Show when={form().loaded() && !form().saving()}>
         <CopyButton label="Copy Path" text={path} onCopy={(t) => copyText(t, "Copied the path.")} />
       </Show>
     </p>
@@ -175,36 +204,51 @@ const StoredIn = () => {
 
 // ---- G3 editors: the key area and the fallback model's row ----
 
-function errorText(err: unknown): string {
-  return (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
-}
-
 /** The secret key area (DEC-012…DEC-021), outside the staged form: its field and buttons act at once. */
 function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
   const field = props.fields["decisions.jev-key"];
-  const [editing, setEditing] = createSignal(false);
-  const [confirm, setConfirm] = createSignal<{ question: string; resolve: (yes: boolean) => void } | null>(null);
-  const key = (): DecisionKeyInfo | undefined => decisionInfo()?.key;
+  const [editing, setEditing] = createSignal(snapshotDecision("keyEditing", false) === true);
+  const firstConfirm = snapshotDecision("keyConfirm", null);
+  const [confirm, setConfirm] = createSignal<{ question: string; resolve: (yes: boolean) => void } | null>(
+    firstConfirm ? { question: firstConfirm, resolve: () => {} } : null,
+  );
+  const key = (): DecisionKeyInfo | undefined => snapshotDecision("info", decisionInfo())?.key;
   const env = () => key()?.source === "env";
   const present = () => key()?.present === true;
   const showBox = () => !env() && (!present() || editing());
-  const busy = () => saveKeyAction.running() || decisionsKeyForm.saving();
+  const saveAction = (): ActionBinding => snapshotDecision("saveKeyAction", saveKeyAction) ?? saveKeyAction;
+  const removeAction = (): ActionBinding => snapshotDecision("removeKeyAction", removeKeyAction) ?? removeKeyAction;
+  const savingKey = () => saveAction().running() || decisionsKeyForm.saving();
+  const removingKey = () => removeAction().running();
+  const busy = () => savingKey() || removingKey();
   const typedIssue = () => {
     const text = field.text();
     return text.trim() ? keyInputIssue(text) : null;
   };
-  const refusal = () => saveKeyAction.error()?.message ?? decisionsKeyForm.error()?.message ?? null;
-  const ask = (question: string) => new Promise<boolean>((resolve) => setConfirm({ question, resolve }));
-  const pressRemove = () => {
-    void removeKeyAction.press(ask).then((out) => {
-      if (out.status === "saved") setConfirm(null);
+  const refusal = () => snapshotDecision("keyRefusal", saveAction().error()?.message ?? decisionsKeyForm.error()?.message ?? null) ?? null;
+  const removeError = () => snapshotDecision("keyRemoveError", removeAction().error()?.message ?? null) ?? null;
+  const ask = (question: string) =>
+    new Promise<boolean>((resolve) => {
+      const prev = confirm();
+      if (prev) prev.resolve(false);
+      setConfirm({ question, resolve });
     });
+  const pressRemove = () => {
+    void removeAction()
+      .press(ask)
+      .then((out) => {
+        if (out.status === "saved") setConfirm(null);
+      });
   };
   const reply = (yes: boolean) => {
     const c = confirm();
     if (!c) return;
     if (!yes) setConfirm(null);
     c.resolve(yes);
+  };
+  const saveTheKey = () => {
+    if (savingKey() || saveAction().disabled() !== null) return;
+    void saveAction().press(() => Promise.resolve(true));
   };
   return (
     <div class="stack-2">
@@ -233,13 +277,22 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
               Cancel
             </button>
           </Show>
-          <ButtonRow action={saveKeyAction} />
+          <button
+            type="button"
+            class="button"
+            data-item="decisions.save-key"
+            disabled={savingKey() || field.disabled() !== null || saveAction().disabled() !== null}
+            aria-busy={savingKey() ? "true" : undefined}
+            onClick={saveTheKey}
+          >
+            {savingKey() ? "Checking…" : "Save Key"}
+          </button>
         </div>
         <p class="field-hint" data-item="decisions.jev-key#about">
           Checked with Jev before it's stored, and kept on this machine only. Sova never shows it again.
         </p>
       </Show>
-      <Show when={!showBox() && !env() && present()}>
+      <Show when={!showBox() && !env() && present() && !confirm()}>
         <div class="settings-delegate-actions">
           <button
             type="button"
@@ -257,7 +310,7 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
             type="button"
             class="button button-destructive"
             data-item="decisions.remove-key"
-            disabled={busy() || field.disabled() !== null || removeKeyAction.running()}
+            disabled={busy() || field.disabled() !== null}
             onClick={pressRemove}
           >
             Remove Key
@@ -269,17 +322,17 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
           <div class="confirm" role="group" aria-label="Remove Key?" data-item="decisions.remove-key#confirm">
             <p>{c().question}</p>
             <div class="confirm-actions">
-              <button type="button" class="button button-destructive" disabled={removeKeyAction.running()} onClick={() => reply(true)}>
-                {removeKeyAction.running() ? "Removing…" : "Remove Key"}
-              </button>
-              <button type="button" class="button button-ghost" disabled={removeKeyAction.running()} onClick={() => reply(false)}>
+              <button type="button" class="button button-ghost" disabled={removingKey()} onClick={() => reply(false)}>
                 Cancel
               </button>
+              <button type="button" class="button button-destructive" disabled={removingKey()} onClick={() => reply(true)}>
+                {removingKey() ? "Removing…" : "Remove Key"}
+              </button>
             </div>
-            <Show when={removeKeyAction.error()}>
+            <Show when={removeError()}>
               {(e) => (
                 <p class="field-error" role="alert">
-                  {e().message}
+                  {e()}
                 </p>
               )}
             </Show>
@@ -295,16 +348,19 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
 function FallbackEditor(props: EditorProps<"decisions.fallback">) {
   const field = props.fields["decisions.fallback"];
   const choice = () => field.value() ?? null;
-  const failed = decisionOptionsFailed;
-  const suggestions = () => offeredSuggestions(decisionInfo()?.suggestions ?? [], decisionOptions(), failed());
+  const info = () => snapshotDecision("info", decisionInfo());
+  const options = () => snapshotDecision("options", decisionOptions());
+  const failed = () => snapshotDecision("optionsFailed", decisionOptionsFailed());
+  const notes = () =>
+    snapshotNotes().filter((w) => w.startsWith("Fallback model: ") || (w.startsWith("Not verified") && w.endsWith("Fallback model")));
   const refused = () => {
-    const err = decisionsForm.error();
+    const err = snapshotDecision("formError", decisionsForm.error()) ?? null;
     const v = choice();
     if (!err || !v || !err.message.startsWith("Fallback model:")) return null;
     const reason = err.message.replace(/^Fallback model:\s*/, "").replace(/\.$/, "");
     return `${sentence(reason)} Your saved fallback model is unchanged.`;
   };
-  const notes = () => decisionNotes().filter((w) => w.startsWith("Fallback model: ") || (w.startsWith("Not verified") && w.endsWith("Fallback model")));
+  const suggestions = () => offeredSuggestions(info()?.suggestions ?? [], options(), failed());
   return (
     <div class="stack-2">
       <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
@@ -355,7 +411,7 @@ function FallbackEditor(props: EditorProps<"decisions.fallback">) {
                 disabled={field.disabled() !== null || sameChoice(choice(), s)}
                 onClick={() => field.pick({ ...s })}
               >
-                {suggestionLabel(s, decisionInfo()?.backends ?? [])}
+                {suggestionLabel(s, info()?.backends ?? [])}
               </button>
             )}
           </For>
@@ -369,7 +425,7 @@ const sameChoice = (a: { backend: string; model: string; effort?: string } | nul
   !a || !b ? !a && !b : a.backend === b.backend && a.model === b.model && (a.effort ?? "") === (b.effort ?? "");
 
 /** Decisions' own parts that save nothing, by the page's view names. */
-export const DECISIONS_VIEWS: Readonly<Record<string, () => JSX.Element>> = {
+export const DECISIONS_VIEWS: Readonly<Record<string, (ctx?: ViewContext) => JSX.Element>> = {
   "jev-about": JevAbout,
   "jev-status": JevStatus,
   "test-action": TestAction,
@@ -386,6 +442,43 @@ export const DECISIONS_EDITORS: Readonly<Record<string, (props: EditorProps<any>
   fallback: FallbackEditor as (props: EditorProps<any>) => JSX.Element,
 };
 
+/** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
+export { DECISIONS_FORM_OPTIONS };
+
+/** A button binding in a snapshot state: the live action's answers, with running or error overridden. */
+function snapshotAction(base: ActionBinding, over: { running?: boolean; error?: { message: string; partial: boolean }; disabled?: () => string | null }): ActionBinding {
+  return {
+    decl: base.decl,
+    press: (ask) => base.press(ask),
+    running: () => over.running ?? base.running(),
+    error: () => (over.error !== undefined ? over.error : base.error()),
+    disabled: () => (over.disabled !== undefined ? over.disabled() : base.disabled()),
+  };
+}
+
+/** The screen's named states (rule R1's per-state render): one snapshot per state a parity item shows in. */
+export const DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> }>> = Object.fromEntries(
+  Object.entries(DECISION_SNAPSHOTS).map(([name, state]) => [
+    name,
+    {
+      shows: state.shows,
+      enter(ctx: { forms: readonly FormBinding<any>[] }) {
+        const snap = { ...state.snapshot, forms: ctx.forms };
+        if (snap.testBusy) snap.testAction = snapshotAction(testDecisionAction, { running: true });
+        if (snap.keyBusy === "save") snap.saveKeyAction = snapshotAction(saveKeyAction, { running: true });
+        if (snap.keyBusy === "remove") snap.removeKeyAction = snapshotAction(removeKeyAction, { running: true });
+        const keyRefusal = snap.keyRefusal;
+        if (keyRefusal) snap.saveKeyAction = snapshotAction(saveKeyAction, { error: { message: keyRefusal, partial: false }, disabled: () => keyRefusal });
+        const keyRemoveError = snap.keyRemoveError;
+        if (keyRemoveError) snap.removeKeyAction = snapshotAction(removeKeyAction, { error: { message: keyRemoveError, partial: false }, disabled: () => keyRemoveError });
+        setDecisionOverride(snap);
+        state.edit?.(ctx.forms);
+        return {};
+      },
+    },
+  ]),
+);
+
 /**
  * Settings → Decisions (§app.decisions): who answers the small yes/no and pick-one questions behind "needs you"
  * flags, reconciled decisions and message labels, and which of those run. Drawn by the Settings kit from its page
@@ -394,6 +487,7 @@ export const DECISIONS_EDITORS: Readonly<Record<string, (props: EditorProps<any>
  */
 export function DecisionSettingsSection() {
   onMount(() => {
+    setDecisionOverride(null);
     void decisionsForm.load();
     void decisionsKeyForm.load();
     clearDecisionProbe();

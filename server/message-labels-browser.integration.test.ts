@@ -50,7 +50,7 @@ describe("message labels in a browser", { timeout: 240_000, skip: h.skip }, () =
     await page.goto(`${s.base}/#/settings/decisions`);
     const dialog = page.locator('[role="dialog"]:has(#settings-foot-status)');
     await dialog.waitFor({ timeout: 30_000 });
-    const box = dialog.getByRole("checkbox", { name: /Label your messages/ });
+    const box = dialog.getByRole("checkbox", { name: /Label your messages/ }).or(dialog.getByRole("switch", { name: /Label your messages/ }));
     await box.waitFor({ state: "attached", timeout: 15_000 });
     assert.equal(await box.isChecked(), false, "off until turned on");
     await box.evaluate((e) => (e.closest("label") as HTMLElement).click());

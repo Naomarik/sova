@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Page } from "../../../shared/settings-kit";
 import { fact, searchLabelOf, setting, type Decl, type Screen } from "../../../shared/settings/declare";
-import { settingsList } from "../../../shared/settings/index";
+import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
 import { sectionIds, sectionShape } from "../settings-kit/section";
 import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
@@ -61,8 +61,24 @@ test("the table holds every word, name, condition and section a person can find,
     }
     if (setElsewhere !== ("setElsewhere" in d && d.setElsewhere ? 1 : 0)) problems.push(`${d.id}: set-elsewhere flag wrong`);
     if (visibleWhen !== (d.visibleWhen ? 1 : 0) || available !== (d.available ? 1 : 0)) problems.push(`${d.id}: condition flags wrong`);
+    // Item 52: each declared part has a row of its own, with its label and its base declaration's kind and flags.
+    for (const p of (d as { parts?: readonly { key: string; label: string }[] }).parts ?? []) {
+      const partId = `${d.id}#${p.key}`;
+      const pr = rows.get(partId);
+      if (!pr) {
+        problems.push(`${partId}: no row`);
+        continue;
+      }
+      const [, pkind, plabel, ptext, pnames, psetElsewhere, pvisibleWhen, pavailable] = pr;
+      if (pkind !== d.kind) problems.push(`${partId}: kind ${pkind}, not ${d.kind}`);
+      if (plabel !== p.label) problems.push(`${partId}: reads "${plabel}", not "${p.label}"`);
+      if (!wordsIn(ptext, normalizeWords(p.label))) problems.push(`${partId}: "${p.label}" isn't among its words`);
+      if (!pnames.includes(normalizeWords(p.label))) problems.push(`${partId}: "${p.label}" isn't among its names`);
+      if (psetElsewhere !== setElsewhere || pvisibleWhen !== visibleWhen || pavailable !== available) problems.push(`${partId}: flags don't follow its base`);
+    }
   }
-  for (const id of rows.keys()) if (!decls.some((d) => d.id === id)) problems.push(`${id}: a row for no declaration`);
+  const partIds = new Set(decls.flatMap((d) => ((d as { parts?: readonly { key: string; label: string }[] }).parts ?? []).map((p) => `${d.id}#${p.key}`)));
+  for (const id of rows.keys()) if (!decls.some((d) => d.id === id) && !partIds.has(id)) problems.push(`${id}: a row for no declaration`);
   // Every declaration's conditions, a secret one's too (a section of secret settings is hidden by theirs).
   for (const d of decls) {
     const want = { ...(d.visibleWhen ? { visibleWhen: d.visibleWhen } : {}), ...(d.available ? { available: d.available } : {}) };
@@ -91,6 +107,7 @@ function cases(): { queries: string[]; facts: SettingsFacts[] } {
     qs.add(d.label);
     qs.add(d.label.split(" ")[0]!);
     for (const w of [...(d.words ?? []), ...(d.aliases ?? [])]) qs.add(w);
+    for (const p of (d as { parts?: readonly { key: string; label: string }[] }).parts ?? []) qs.add(p.label);
   }
   const named = conditionsNamed();
   const defaults = Object.fromEntries(decls.map((d) => [d.id, (d as { default?: unknown }).default]));
@@ -150,7 +167,9 @@ test("every find entry on a kit-drawn screen carries the section its page places
   for (const e of entries) {
     if (!kitDraws(e.screen) || !e.id) continue;
     checked++;
-    const holders = KIT_PAGES[e.screen].sections.filter((s) => sectionIds(s.items).includes(e.id!)).map((s) => s.id);
+    // Item 52: a declared part's row (`<base id>#<key>`) sits in its base declaration's section.
+    const base = e.id.includes("#") ? e.id.slice(0, e.id.indexOf("#")) : e.id;
+    const holders = KIT_PAGES[e.screen].sections.filter((s) => sectionIds(s.items).includes(base)).map((s) => s.id);
     if (holders.length === 0) problems.push(`${e.screen}: ${e.id} ("${e.label}") is in no section of its page`);
     else if (holders.length > 1) problems.push(`${e.screen}: ${e.id} is in ${holders.length} sections (${holders.join(", ")})`);
     if (!e.section) problems.push(`${e.screen}: ${e.id} ("${e.label}") carries no section`);
@@ -184,6 +203,29 @@ test("a setting hit folds into its section hit when it is the section's only ite
   // Alignment's one-row "Adversarial review" section folds the same way (its row carries that label).
   const review = searchSettings("Adversarial review", { sections: (s) => (s === "alignment" ? [{ id: "review", title: "Adversarial review", items: ["alignment.review"] }] : []), visibility: vis });
   assert.deepEqual(review.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Adversarial review", "review", "alignment.review"]]);
+});
+
+test("item 52: a declared part gets a find row of its own, placed in its base's section and hidden with its base", () => {
+  const base = { ...declOf("accounts.add-login")!, parts: [{ key: "cancel", label: "Cancel" }] } as Decl;
+  const sections = { accounts: [["sign-ins", "Sign-ins", 1, ["accounts.add-login"]]] };
+  const table = (d: Decl) => ({ ...findTable([d], {} as never, () => true), sections: sections as never });
+  // The part's own row: its label, its base's kind and flags.
+  assert.deepEqual(findTable([base], {} as never, () => true).rows.find((r) => r[0] === "accounts.add-login#cancel"), [
+    "accounts.add-login#cancel",
+    "action",
+    "Cancel",
+    "cancel",
+    ["cancel"],
+    0,
+    0,
+    0,
+  ]);
+  const hits = (d: Decl, facts: SettingsFacts) => findIn(table(d))("cancel", facts).filter((e) => e.screen === "accounts");
+  assert.deepEqual(hits(base, { values: {}, holds: {} }).map((e) => [e.kind, e.id, e.label, e.section, e.sectionTitle]), [["action", "accounts.add-login#cancel", "Cancel", "sign-ins", "Sign-ins"]]);
+  // Hidden with its base: the part takes its base's visibleWhen.
+  const guarded = { ...base, visibleWhen: { setting: "accounts.openai", equals: "signed-in", because: "Not signed in." } } as Decl;
+  assert.deepEqual(hits(guarded, { values: {}, holds: {} }), []);
+  assert.equal(hits(guarded, { values: { "accounts.openai": "signed-in" }, holds: {} }).length, 1);
 });
 
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {

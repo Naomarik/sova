@@ -10,7 +10,7 @@ import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { ConfirmAnswer, FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
-import { createAction } from "./settings-kit/actions";
+import { createAction, createActionPart } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 
@@ -1262,5 +1262,52 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const declared = html(() => rows.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(declared, "button"));
     assert.equal(attr(declared, "button", "aria-disabled"), undefined);
+  });
+});
+
+describe("part action row (item 52)", () => {
+  const withParts = declareAction({
+    id: "general.check-now",
+    label: "Check Now",
+    effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }],
+    parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again", confirm: "Try again?" }],
+  });
+  const noTransport: Transport = async () => Response.json({});
+
+  test("ButtonRow over an ActionPartBinding: the part's mark <action id>#<key>, its declared label, busy word, disabled why and refusal", async () => {
+    const part = createActionPart(withParts, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), noTransport, plainCells, { busy: "Canceling…" });
+    const out = html(() => rows.ButtonRow({ action: part } as never));
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now#cancel" data-item="general\.check-now#cancel"[^>]*>/);
+    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Cancel<\/button>/);
+    assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
+    // A refused press draws the reason on the part's row, as for a declared action.
+    await part.press(async () => true);
+    assert.match(html(() => rows.ButtonRow({ action: part } as never)), /<span class="field-error" role="alert">Nothing was canceled\.<\/span>/);
+    // Disabled says why for screen readers only.
+    const off = createActionPart(withParts, "cancel", async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { disabled: () => "Already canceled." });
+    const offOut = html(() => rows.ButtonRow({ action: off } as never));
+    assert.ok(hasDisabled(offOut, "button"));
+    assert.match(offOut, /<span class="visually-hidden row-why" id="action-general\.check-now#cancel-why">Already canceled\.<\/span>/);
+    // Running: its busy word, aria-busy and aria-disabled without native disabled (item 119).
+    let release!: () => void;
+    const hung = new Promise<void>((r) => (release = r));
+    const running = createActionPart(withParts, "cancel", async () => {
+      await hung;
+      return { status: "saved", notes: [] };
+    }, noTransport, plainCells, { busy: "Canceling…" });
+    const p = running.press(async () => true);
+    const busyOut = html(() => rows.ButtonRow({ action: running } as never));
+    assert.match(busyOut, /<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>Canceling…<\/button>/);
+    assert.ok(!hasDisabled(busyOut, "button"), "no native disabled while its own press runs");
+    release();
+    await p;
+    // A part with its own question draws its inline confirm with the part's marks (<base>#<key>#confirm/#now/#cancel).
+    const retry = createActionPart(withParts, "retry", async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const confirmOut = html(() => rows.ButtonRow({ action: retry } as never));
+    assert.match(confirmOut, /<div class="confirm" role="group" aria-label="Try Again\?" data-item="general\.check-now#retry#confirm">/);
+    assert.match(confirmOut, /<p>Try again\?<\/p>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#now"[^>]*>Try Again<\/button>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#cancel"[^>]*>Cancel<\/button>/);
   });
 });

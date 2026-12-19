@@ -1,0 +1,74 @@
+/* Settings → Models (design J): the filter row and its count, provider disclosures (summary + body), the item head
+   of the open provider, and model rows. The kit rows keep their own look; this file only lays out the screen. */
+
+.models-search { display: flex; flex-direction: column; gap: var(--space-2); }
+.models-count { margin: 0; }
+
+.models-provider-group { border-bottom: var(--stroke-thin) solid var(--color-border); }
+.models-provider-group:last-child { border-bottom: 0; }
+
+.models-provider { padding: 0; border: 0; background: none; }
+details.models-provider { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); margin: var(--space-2) 0; background: var(--color-surface); }
+details.models-provider > summary { list-style: none; }
+details.models-provider > summary::-webkit-details-marker { display: none; }
+
+.models-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+.models-provider-static > .models-summary { cursor: default; padding-inline: var(--space-2); }
+.models-summary .icon { flex: none; color: var(--color-ink-muted); }
+.models-provider-name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-weight: var(--fw-semibold);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.models-sum-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-1) var(--space-2); margin-inline-start: auto; min-width: 0; text-align: right; }
+.models-account { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.disc-body { padding: 0 var(--space-3) var(--space-3) calc(16px + var(--space-2) + var(--space-2)); display: flex; flex-direction: column; gap: var(--space-2); }
+
+.models-item-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); }
+.models-item-head > .row-switch { flex: 1 1 180px; min-width: 0; }
+.models-limit-cell { display: flex; flex-direction: column; gap: 2px; flex: 0 1 180px; min-width: 120px; }
+.models-limit-cell .field-label { margin: 0; }
+.models-limit-cell .row-number { margin: 0; }
+.models-limit-cell .input { width: 100%; min-height: var(--tap-min); }
+
+.models-group-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.models-models { margin: 0; padding: 0; border-left: var(--stroke-thin) solid var(--color-border); list-style: none; }
+.models-model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+}
+.models-model-row > .row-switch { min-width: 0; }
+.models-model-name { font-size: var(--fs-body); color: var(--color-ink); overflow-wrap: anywhere; }
+.models-model-name .fireworks-kept { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }
+.models-new { display: inline-flex; align-items: center; gap: 4px; }
+.models-check-action { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.models-check-why { margin: 0; }
+.models-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
+
+@container settings-panel (min-width: 620px) {
+  .models-model-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .models-model-row > span[aria-hidden="true"] { display: none; }
+}
+
+@container settings-panel (max-width: 619px) {
+  .disc-body { padding-left: var(--space-2); }
+  .models-sum-meta { flex-basis: 100%; justify-content: flex-start; text-align: left; margin-inline-start: 0; }
+}
+
+@media (max-width: 767px) {
+  .models-item-head { flex-direction: column; }
+  .models-item-head > .row-switch, .models-limit-cell { flex: 1 1 auto; width: 100%; }
+}

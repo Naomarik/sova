@@ -10,7 +10,7 @@
     "MOD-002": {
       "kind": "state",
       "text": "Two forms share this screen: the footer names them \"Models\" (the switches) and \"Request limits\" (the At once boxes), each saved by its own write — saves: footer; kept: computer; src/lib/model-policy-draft.ts:12, src/lib/provider-limits-draft.ts:12",
-      "to": "frame:models#form"
+      "to": "frame:models#heading"
     },
     "MOD-003": {
       "kind": "warning",
@@ -50,7 +50,7 @@
     "MOD-010": {
       "kind": "warning",
       "text": "Save of the limits failed: \"Couldn't save the request limits.\" + reason + \"Your saved limits are unchanged.\" — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:1001",
-      "to": "models.request-limits#save-error"
+      "to": "frame:models#save-error"
     },
     "MOD-011": {
       "kind": "warning",
@@ -60,7 +60,7 @@
     "MOD-012": {
       "kind": "warning",
       "text": "Limits couldn't load: \"Couldn't load the request limits.\" \"The At once fields are off until they load. Nothing was changed.\", button Retry — saves: n/a; kept: n/a; src/components/SettingsDialog.tsx:1018",
-      "to": "models.request-limits#load-error"
+      "to": "frame:models#load-error"
     },
     "MOD-013": {
       "kind": "state",

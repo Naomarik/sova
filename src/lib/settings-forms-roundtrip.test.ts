@@ -86,10 +86,8 @@ const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
 const mesh = await import("./mesh-draft");
-const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
-const limits = await import("./provider-limits-draft");
 const links = { ...(await import("./public-links")), ...(await import("./public-links-draft")) };
 const push = await import("./push-draft");
 const titles = await import("./session-title-settings-draft");
@@ -197,17 +195,6 @@ const ROWS: Row[] = [
       tag: { elsewhere: "a release saves only once a check listed it from Sova's repository (server/updates tests)", with: { source: "release" }, invalid: [""] },
       autoCheck: { valid: false },
       autoUpgrade: { valid: true },
-    },
-  },
-  {
-    label: "Request limits",
-    load: async () => limits.setLimitsSaved((await api.getProviderLimits()).limits),
-    draft: () => limits.limitsDraft(),
-    setDraft: limits.setLimitsDraft,
-    fields: {
-      // Empty is "no limit" (provider-limits.ts), so it isn't an invalid edge here.
-      zai: { valid: num(7), invalid: [typed("1e"), typed("0"), typed("1.5"), num(1000)] },
-      "ollama-cloud": { valid: num(999), invalid: [typed("a5"), num(1000)] },
     },
   },
   {
@@ -432,19 +419,6 @@ const ROWS: Row[] = [
       numbers: { elsewhere: "probed", invalid: [[{ id: "Work!", socket: "/run/test/w.sock" }], [{ id: "work", socket: "relative.sock" }], [{ id: "a", socket: "/s" }, { id: "a", socket: "/t" }]] },
       labels: { elsewhere: "a label names a sender entry, and every entry is probed" },
       acceptFrom: { valid: "all" },
-    },
-  },
-  // Last: the providers it turns off would refuse the model picks of the forms above.
-  {
-    label: "Models",
-    load: async () => policy.setPolicySaved(await api.getModelPolicy()),
-    draft: () => policy.policyDraft(),
-    setDraft: policy.setPolicyDraft,
-    fields: {
-      disabledProviders: { valid: ["zai"] },
-      disabledModels: { valid: ["ollama-cloud/deepseek-v4.1-flash"] },
-      subagentDisabledProviders: { valid: ["zai"] },
-      subagentDisabledModels: { valid: ["ollama-cloud/deepseek-v4.1-flash"] },
     },
   },
 ];

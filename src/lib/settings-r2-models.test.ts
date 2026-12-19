@@ -1,0 +1,11 @@
+// Run: pnpm test -- src/lib/settings-r2-models.test.ts
+// Rule R2's per-setting suite for Settings → Models: generated from its declarations (shared/settings/models.ts) and
+// run through the screen's own two forms (src/lib/settings-forms/models.ts) over the in-process app. All five
+// settings are hand-written kinds at G3 (four lists drawn as per-item switches — Kit item 93 — and the request-limits
+// composite), so r2Suite here proves the coverage (every declaration drawn and in a form, each with its named
+// exemption); the forms' own saves, rebases and refusals are proven in src/lib/settings-kit-models.test.ts.
+// Time (R6): about 2 s fresh; about 85% is importing server/app.ts for the in-process app (testApp), as Alignment's.
+import { r2Suite } from "./settings-kit/r2.test.helper";
+import { FORMS } from "./settings-forms/index";
+
+await r2Suite("models", FORMS.models);

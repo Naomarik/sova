@@ -8,7 +8,7 @@ import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summariz
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decision-draft";
 import "./alignment-draft";
-import "./model-policy-draft";
+import "./models-draft";
 import "./overseer-draft";
 import "./profiles-draft";
 import "./summarizer-draft";
@@ -60,7 +60,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "models:Request limits", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");

@@ -339,9 +339,10 @@ function stripComments(text: string): string {
   return out;
 }
 
-/** Every raw `<button>` in a comment-stripped source: its literal data-local name (or null when it has none). */
-function rawButtonLocals(text: string): { name: string | null; line: number }[] {
-  const out: { name: string | null; line: number }[] = [];
+/** Every raw `<button>` in a comment-stripped source: its literal data-local name (or null when it has none), its
+ * line, and its static visible words when they can be read (used to name the button in a failure). */
+function rawButtonLocals(text: string): { name: string | null; line: number; words: string }[] {
+  const out: { name: string | null; line: number; words: string }[] = [];
   for (const m of text.matchAll(/<button\b/g)) {
     const start = m.index!;
     let i = start + "<button".length;
@@ -364,7 +365,10 @@ function rawButtonLocals(text: string): { name: string | null; line: number }[] 
     }
     const tag = text.slice(start, i + 1);
     const name = /\sdata-local=(?:"([^"]+)"|'([^']+)'|\{\s*["']([^"']+)["']\s*\})/.exec(tag);
-    out.push({ name: (name?.[1] ?? name?.[2] ?? name?.[3]) ?? null, line: lineOf(text, start) });
+    const close = text.indexOf("</button>", i + 1);
+    const inner = close >= 0 ? text.slice(i + 1, close) : "";
+    const words = inner.replace(/<[^>]*>/g, " ").replace(/\{[^{}]*\}/g, " ").replace(/\s+/g, " ").trim();
+    out.push({ name: (name?.[1] ?? name?.[2] ?? name?.[3]) ?? null, line: lineOf(text, start), words });
   }
   return out;
 }
@@ -376,13 +380,13 @@ function localButtonProblems(
   lookup: (file: string) => string | null = () => null,
 ): string[] {
   const problems: string[] = [];
-  const drawn = new Map<string, { name: string | null; line: number }[]>();
+  const drawn = new Map<string, { name: string | null; line: number; words: string }[]>();
   for (const { file, text } of scanned) {
     const buttons = rawButtonLocals(stripComments(text));
     drawn.set(file, buttons);
     for (const b of buttons) {
       if (b.name === null) {
-        problems.push(`${file}: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`);
+        problems.push(`${file}:${b.line}: a raw <button>${b.words ? ` "${b.words}"` : ""} has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`);
       } else if (!allowed.some((e) => e.file === file && e.name === b.name)) {
         problems.push(`${file}: local button "${b.name}" is not in LOCAL_BUTTONS`);
       }
@@ -572,7 +576,7 @@ test("item 88: LOCAL_BUTTONS is the registry of kit-drawn screens' view-only loc
   );
   // An unnamed raw button fails, and its listed name is then stale too.
   assert.deepEqual(localButtonProblems([{ file, text: `<button type="button">Copy Path</button>` }], [entry], here({ [file]: `<button type="button">Copy Path</button>` })), [
-    `${file}: a raw <button> has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`,
+    `${file}:1: a raw <button> "Copy Path" has no data-local name (give a screen-local button data-local="<name>", or draw a declared action with ButtonRow)`,
     `${file}: LOCAL_BUTTONS names "Copy Path" but no raw <button data-local="Copy Path"> is drawn (remove the entry)`,
   ]);
   // Two buttons with one listed name both pass; comments are stripped (a commented-out button is no button and satisfies no entry).

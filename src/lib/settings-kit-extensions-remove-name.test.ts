@@ -64,26 +64,37 @@ test("each card's Remove and the confirm's Remove are named Remove <title>, with
       editors: helper.makeExtensionsEditors(live.source),
     }),
   );
-  const button = (mark: string): string => {
-    const hit = [...out.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).find((tag) => tag.includes(`data-item="${mark}"`));
-    assert.ok(hit, `a ${mark} button is drawn`);
-    return hit!;
+  // Kit 125: ButtonRow's root carries the action's mark; its opener is the first <button> inside that marked root.
+  const openers = (mark: string): { tag: string; at: number }[] => {
+    const found: { tag: string; at: number }[] = [];
+    for (let at = out.indexOf(`data-item="${mark}"`); at >= 0; at = out.indexOf(`data-item="${mark}"`, at + 1)) {
+      const start = out.indexOf("<button", at);
+      if (start < 0) continue;
+      const close = out.indexOf(">", start);
+      if (close > start) found.push({ tag: out.slice(start, close + 1), at: start });
+    }
+    return found;
   };
-  const textAfter = (mark: string): string => {
-    const at = out.indexOf(`data-item="${mark}"`);
+  const opener = (mark: string): string => {
+    const hit = openers(mark)[0];
+    assert.ok(hit, `a ${mark} button is drawn`);
+    return hit.tag;
+  };
+  const textOf = (at: number): string => {
     const open = out.indexOf(">", at);
     return out.slice(open + 1, out.indexOf("</button>", open)).replace(/<[^>]*>/g, "").trim();
   };
-  const cardRemove = [...out.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]).filter((tag) => tag.includes('data-item="extensions.remove"'));
+  const cardRemove = openers("extensions.remove");
   assert.equal(cardRemove.length, 2, "one Remove per card");
   for (const [i, title] of ["Notes", "Tasks"].entries()) {
-    const tag = cardRemove[i]!;
-    assert.match(tag, new RegExp(`\\saria-label="Remove ${title}"`), `card ${title}'s Remove is named Remove ${title}`);
-    assert.equal(textAfter("extensions.remove"), "Remove", "the visible label stays Remove");
+    const hit = cardRemove[i]!;
+    assert.match(hit.tag, new RegExp(`\\saria-label="Remove ${title}"`), `card ${title}'s Remove is named Remove ${title}`);
+    assert.equal(textOf(hit.at), "Remove", "the visible label stays Remove");
   }
-  const confirm = button("extensions.remove#confirm-button");
+  const confirmAt = openers("extensions.remove#confirm-button")[0]!.at;
+  const confirm = opener("extensions.remove#confirm-button");
   assert.match(confirm, /\saria-label="Remove Notes"/, "the confirm's Remove is named Remove Notes");
-  assert.equal(textAfter("extensions.remove#confirm-button"), "Remove", "the confirm's visible label stays Remove");
+  assert.equal(textOf(confirmAt), "Remove", "the confirm's visible label stays Remove");
   live.source.replyConfirm("notes", false);
   await removing;
   live.dispose();

@@ -3,7 +3,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { McpListAsk } from "./chat";
-import { readComputerList, projectListPath } from "./config";
+import { mcpListInForce, projectListPath } from "./config";
 import { chatListOf, NO_MCP, type McpChatList } from "./list";
 
 export const real = (p: string): string => {
@@ -41,7 +41,7 @@ function projectListsFor(cwd: string): string[] {
  */
 export function nothingCouldBeOn(ask: Pick<McpListAsk, "cwd" | "sandboxOn" | "offMcp" | "onMcp">): boolean {
   if (projectListsFor(ask.cwd).some((p) => existsSync(p))) return false;
-  if (readComputerList().entries.length === 0) return true;
+  if ((mcpListInForce()["mcp-servers.servers"].value as unknown[]).length === 0) return true;
   return chatListOf({ project: null, checkout: real(ask.cwd) }, ask, ask.sandboxOn).servers.length === 0;
 }
 

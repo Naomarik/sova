@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { readTeamBriefing, writeTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
+import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import { ALIGNMENT } from "../shared/settings/alignment";
 import { EXPERIMENTAL } from "../shared/settings/experimental";
@@ -33,7 +34,7 @@ import type { BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefi
  * It lives under the agent dir, so PI_CODING_AGENT_DIR (the hermetic .agent) isolates it the
  * same way it isolates sessions and web-sessions.json.
  */
-const FILE = join(stateRoot(), "settings.json");
+const FILE = (): string => join(stateRoot(), "settings.json");
 
 
 /**
@@ -83,19 +84,37 @@ const reviewIn = (doc: unknown): InForce<boolean> => inForce(ALIGNMENT["alignmen
 const STORAGE_KEYS: readonly (keyof StorageWebSettings)[] = ["chatHomes"];
 
 /** Each setting this file keeps: its value in force, what is stored and why (the kit's read point shape). */
-export type WebInForce = InForceOf<"alignment.review" | "experimental.antigravity" | "general.chat-homes">;
+export type WebInForce = InForceOf<"alignment.review" | "experimental.antigravity" | "general.chat-homes" | "general.worker-priority">;
+
+/** The worker priority's override: SOVA_WORKER_NICE in the environment when it holds a niceness (0..19), the stored value kept. */
+const workerNiceOverride = (env: NodeJS.ProcessEnv): { value: number; from: string } | undefined => {
+  const nice = parseNice(env.SOVA_WORKER_NICE);
+  return nice === undefined ? undefined : { value: nice, from: "SOVA_WORKER_NICE" };
+};
+
+/**
+ * The document the worker priority declaration reads: its saved `workerNice` is read from an object document whatever
+ * the file's version (a version-less file the Create chat's card wrote before version 1, or another version), as
+ * readWorkerNice always read it. The shared rule requires version 1 for the store, so hand it a version-1 document
+ * holding only that key; every other setting still sees the file's own document and version.
+ */
+const workerDoc = (doc: unknown): unknown => {
+  if (!isObject(doc)) return undefined;
+  return { version: 1, ...(Object.hasOwn(doc, "workerNice") ? { workerNice: doc.workerNice } : {}) };
+};
 
 /** The settings in force over one document of this file (pure): the shared in-force rule over each declaration. */
-const webIn = (doc: unknown): WebInForce => ({
+const webIn = (doc: unknown, env: NodeJS.ProcessEnv = process.env): WebInForce => ({
   "alignment.review": reviewIn(doc),
   "experimental.antigravity": inForce(EXPERIMENTAL["experimental.antigravity"], { doc }),
   "general.chat-homes": inForce(GENERAL["general.chat-homes"], { doc }),
+  "general.worker-priority": inForce(GENERAL["general.worker-priority"], { doc: workerDoc(doc), ...(workerNiceOverride(env) ? { override: workerNiceOverride(env) } : {}) }),
 });
 
 /** This file's document as stored (parsed JSON), or undefined when it is missing or corrupt: nothing stored. */
 function webDoc(): unknown {
   try {
-    return JSON.parse(readFileSync(FILE, "utf8")) as unknown;
+    return JSON.parse(readFileSync(FILE(), "utf8")) as unknown;
   } catch {
     return undefined;
   }
@@ -107,8 +126,8 @@ function webDoc(): unknown {
  * screen's GET (readWebSettings), Adversarial review at a chat's first start, the Antigravity and Chat homes switches
  * wherever they act, all read through it; nothing else opens the file.
  */
-export function webInForce(): WebInForce {
-  return webIn(webDoc());
+export function webInForce(env: NodeJS.ProcessEnv = process.env): WebInForce {
+  return webIn(webDoc(), env);
 }
 
 /**
@@ -185,7 +204,7 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
   // Re-read so keys we do not know about, or that another writer just added, are not dropped.
   let stored: Record<string, unknown> = {};
   try {
-    const data: unknown = JSON.parse(readFileSync(FILE, "utf8"));
+    const data: unknown = JSON.parse(readFileSync(FILE(), "utf8"));
     if (isObject(data)) stored = data;
   } catch {
     stored = {}; // missing or corrupt: start from nothing rather than refusing the write
@@ -215,10 +234,10 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
     if (refused) return { error: `The team briefing setting can't be saved: ${refused.error}` };
   }
   const next = { ...stored, version: 1, experimental, alignment, storage, ...(Object.keys(seeded).length > 0 ? { seeded } : {}) };
-  mkdirSync(dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.${process.pid}.tmp`;
+  mkdirSync(dirname(FILE()), { recursive: true });
+  const tmp = `${FILE()}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);
-  renameSync(tmp, FILE);
+  renameSync(tmp, FILE());
   if (typeof alignWorkerCard === "boolean") {
     const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
     if (refusal) return { error: `${refusal.error} The rest of this save was written.`, partial: true };
@@ -239,6 +258,28 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
  */
 export function reviewInForce(): WebInForce["alignment.review"] {
   return webInForce()["alignment.review"];
+}
+
+/**
+ * Worker priority (general.worker-priority, saved by the Create chat's workers.priority card): re-reads the file, keeps
+ * every other key and the document's shape (a version-less file stays version-less and no other key starts to count;
+ * an existing version stays as it was) and writes `workerNice`, atomic via tmp + rename. The read point answers it
+ * (with SOVA_WORKER_NICE's override), reading its saved value whatever the file's version; process-priority.ts and the
+ * subagents extension read it there.
+ */
+export function writeWorkerNice(value: number): void {
+  let stored: Record<string, unknown> = {};
+  try {
+    const data: unknown = JSON.parse(readFileSync(FILE(), "utf8"));
+    if (isObject(data)) stored = data;
+  } catch {
+    stored = {};
+  }
+  const next = { ...stored, workerNice: value };
+  mkdirSync(dirname(FILE()), { recursive: true });
+  const tmp = `${FILE()}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);
+  renameSync(tmp, FILE());
 }
 
 /** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an

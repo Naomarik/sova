@@ -71,8 +71,8 @@ export const screenEntry = (screen: Screen): SearchEntry | undefined => {
   return page ? screenEntryOf(page) : undefined;
 };
 
-/** A listed declaration's entry, by id; undefined when search leaves it out under these options. */
-export const entryOf = (id: string, opts: SearchOptions = {}): SearchEntry | undefined => buildIndex(PAGES, opts).find((e) => e.id === id);
+/** A listed declaration's entry, by id (a setting folded into its section is that section's hit): undefined when search leaves it out under these options. */
+export const entryOf = (id: string, opts: SearchOptions = {}): SearchEntry | undefined => buildIndex(PAGES, opts).find((e) => e.id === id || e.item === id);
 
 /**
  * Every entry matching all of the query's words, best first (ties keep the page list's order). An empty

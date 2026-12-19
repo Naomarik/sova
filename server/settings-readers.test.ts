@@ -18,36 +18,69 @@ const ROOT = join(import.meta.dirname, "..");
  */
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
+  auth: "server/settings-proof/read-point-auth.test.ts",
   web: "server/settings-proof/read-point-web.test.ts",
   "team-briefing": "server/settings-proof/read-point-team-briefing.test.ts",
   "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
   "search-settings": "server/settings-proof/read-point-search.test.ts",
+  decisions: "server/settings-proof/read-point-decisions.test.ts",
+  "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
+  extensions: "server/settings-proof/read-point-extensions.test.ts",
+  "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
+  "claude-accounts": "server/settings-proof/read-point-claude-accounts.test.ts",
+  "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
+  "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
+  "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",
+  "mcp-rows": "server/settings-proof/read-point-mcp-rows.test.ts",
+  "provider-limits": "server/settings-proof/read-point-provider-limits.test.ts",
+  "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
+  overseer: "server/settings-proof/read-point-overseer.test.ts",
+  "overseer-notes": "server/settings-proof/read-point-overseer-notes.test.ts",
+  push: "server/settings-proof/read-point-push.test.ts",
+  "session-titles": "server/settings-proof/read-point-session-titles.test.ts",
+  "topic-outline": "server/settings-proof/read-point-topic-outline.test.ts",
+  "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     if (name === "node_modules" || name.startsWith(".")) return [];
-    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper|\.generated\.ts$/.test(name) ? [p] : []; // a generated data file (find-table.generated.ts) reads no store
+    // The one generated data file (the find box's table) reads no store: skipped by its exact path, never by a glob,
+    // so another *.generated.ts is scanned like any other source.
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper/.test(name) && p !== join(ROOT, "src", "lib", "settings", "find-table.generated.ts") ? [p] : [];
   });
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** An import's specifier written in `file`, as the repo path it names without its extension; a package's stays as written. */
 const resolved = (file: string, spec: string) => (spec.startsWith(".") ? normalize(join(dirname(file), spec)).replace(/\.tsx?$/, "") : spec);
 
-/** Each source's imports, parsed once: named or destructured (`{ a, b as c }` → a, b) and namespaces (`* as m`, `m = await import(…)`). */
+/** One source's imports: named or destructured (`{ a, b as c }` → a, b) and namespaces (`* as m`, `m = await import(…)`). */
+function parsed(path: string, text: string) {
+  const named = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g), ...text.matchAll(/\{([^{}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({
+    from: resolved(path, m[2]!),
+    names: m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!),
+  }));
+  const spaces = [...text.matchAll(/import\s*\*\s*as\s+(\w+)\s+from\s*["']([^"']+)["']/g), ...text.matchAll(/(\w+)\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({ from: resolved(path, m[2]!), ns: m[1]! }));
+  return { path, text, named, spaces };
+}
+/** Each source's imports, parsed once. */
 const sources = ["server", "src", "shared", "pi-config/extensions"]
   .flatMap((d) => files(join(ROOT, d)))
-  .map((p) => {
-    const path = relative(ROOT, p);
-    const text = readFileSync(p, "utf8");
-    const named = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g), ...text.matchAll(/\{([^{}]*)\}\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({
-      from: resolved(path, m[2]!),
-      names: m[1]!.split(",").map((s) => s.trim().split(/\s*(?:as|:)\s+/)[0]!),
-    }));
-    const spaces = [...text.matchAll(/import\s*\*\s*as\s+(\w+)\s+from\s*["']([^"']+)["']/g), ...text.matchAll(/(\w+)\s*=\s*await\s+import\(\s*["']([^"']+)["']/g)].map((m) => ({ from: resolved(path, m[2]!), ns: m[1]! }));
-    return { path, text, named, spaces };
-  });
+  .map((p) => parsed(relative(ROOT, p), readFileSync(p, "utf8")));
+/** Run `fn` with one more source in the scan (a probe of a form), or one source's text replaced. */
+function withSource(path: string, text: string, fn: () => void): void {
+  const i = sources.findIndex((s) => s.path === path);
+  const before = i >= 0 ? sources[i]! : undefined;
+  if (before) sources[i] = parsed(path, text);
+  else sources.push(parsed(path, text));
+  try {
+    fn();
+  } finally {
+    if (before) sources[i] = before;
+    else sources.pop();
+  }
+}
 
 /**
  * The modules that import one of a store's readers from its module and use it: a named or destructured
@@ -130,13 +163,16 @@ for (const store of STORE_IDS.filter((s) => (STORES[s] as Store).mirror))
   });
 
 test("the scan itself finds the readers it should", () => {
-  assert.ok(readersOf("decisions").includes("server/overseer.ts"));
+  assert.ok(readersOf("memory").includes("server/app.ts"), "a composition root reads before its exemptions are taken out");
   assert.ok(readersOf("baton").includes("server/baton.ts"));
   assert.ok(readersOf("baton").includes("server/owner-page.ts"), "a dynamic import counts");
   assert.ok(readersOf("default-profile").includes("server/projects/runtime-routes.ts"), "a dynamic import inside a function body counts");
-  assert.ok(readersOf("decisions").includes("server/reconcile.ts"), "a namespace's member counts");
-  assert.ok(readersOf("decisions").includes("server/message-labeller-wiring.ts"), "a reader handed on, not called, counts");
-  assert.ok(!readersOf("decisions").includes("server/harness/boundary-scan.ts"), "its own isExcluded isn't Decisions'");
+  const probe = "server/settings-readers-probe.ts";
+  withSource(probe, 'const m = await import("./memory/settings");\nm.loadMemorySettings();', () => assert.ok(readersOf("memory").includes(probe), "a namespace's member counts"));
+  withSource(probe, 'import { loadMemorySettings } from "./memory/settings";\nexport const deps = { settings: loadMemorySettings };', () =>
+    assert.ok(readersOf("memory").includes(probe), "a reader handed on, not called, counts"),
+  );
+  withSource(probe, "function loadMemorySettings() {}\nloadMemorySettings();", () => assert.ok(!readersOf("memory").includes(probe), "its own function of the same name isn't the store's"));
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
@@ -148,8 +184,8 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
-  assert.ok(!readersOf("decisions", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
+  assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
+  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 
@@ -165,11 +201,5 @@ test("an exempt use is one the module still has, so an exemption can't outlive t
 test("the scan itself: another use of a reader in an exempt composition root still counts", () => {
   const path = "server/app.ts";
   const f = sources.find((s) => s.path === path)!;
-  const i = sources.indexOf(f);
-  sources[i] = { ...f, text: `${f.text}\nconst x = decisionSettings();\n` };
-  try {
-    assert.ok(readersOf("decisions", true).includes(path));
-  } finally {
-    sources[i] = f;
-  }
+  withSource(path, `${f.text}\nconst x = defaultMemoryChoice();\n`, () => assert.ok(readersOf("memory", true).includes(path)));
 });

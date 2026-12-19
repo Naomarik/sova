@@ -23,7 +23,7 @@ import {
   readAlignWorkerCard,
   writeAlignWorkerCard,
 } from "../../pi-config/extensions/mode/align-worker-card.ts";
-import { handEdit, importersOf, pairs, productSources, reachBeyond, still } from "./read-point.test.helper";
+import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 const ID = "experimental.plan-to-workers";
 const SETTINGS = settingsList().filter((d): d is Setting => isSetting(d) && d.store === "align-worker-card");
@@ -48,10 +48,9 @@ describe("the plan hand-off's read point follows every write", () => {
       assert.equal(writeAlignWorkerCard(agentRoot(), a), null);
       assert.deepEqual(reads(), all(a), "after the first save");
       assert.equal(writeAlignWorkerCard(agentRoot(), b), null);
-      still(FILE());
-      assert.deepEqual(reads(), all(b), "after the second save");
-      handEdit(FILE(), (doc) => ({ ...doc, on: a }));
-      assert.deepEqual(reads(), all(a), "after the hand edit");
+      const edited = handEdit(FILE(), (doc) => ({ ...doc, on: a }), reads);
+      assert.deepEqual(edited.before, all(b), "after the second save");
+      assert.deepEqual(edited.after, all(a), "after the hand edit");
       assert.deepEqual(alignWorkerCardInForce(agentRoot())[ID], { value: a, why: "stored", stored: a });
     });
 });

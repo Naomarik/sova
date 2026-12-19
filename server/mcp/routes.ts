@@ -7,7 +7,7 @@ import { pageOnlyRefusal, type PageOnlyWords } from "../page-only";
 import { readProject } from "../projects/spaces";
 import { OrgError } from "../org-error";
 import { checkServer } from "./check";
-import { entryJson, normalizeEntry, putComputerEntry, readComputerList, removeComputerEntry, reservedName, type McpEntry } from "./config";
+import { entryJson, mcpListInForce, normalizeEntry, putComputerEntry, removeComputerEntry, reservedName, type McpEntry } from "./config";
 import { versionOf } from "./fingerprint";
 import { parseRowId, rowId, type RowRef } from "./ids";
 import { baseOf, currentEntry, refusalOf } from "./resolve";
@@ -191,7 +191,7 @@ export function registerMcpRoutes(app: Hono<any>): void {
     "/api/mcp/servers",
     page(APPROVE_ONLY, async (c) => {
       const { entry, secret } = entryOfNew(await body(c));
-      if (readComputerList().entries.some((e) => e.name === entry.name)) throw new Refusal(`There's already a server named ${entry.name}.`, 409, "exists");
+      if ((mcpListInForce()["mcp-servers.servers"].value as McpEntry[]).some((e) => e.name === entry.name)) throw new Refusal(`There's already a server named ${entry.name}.`, 409, "exists");
       return c.json(await saveApproved(entry, secret), 200, NO_STORE);
     }),
   );

@@ -127,6 +127,39 @@ test("two forms failing with the same reason: the one banner says it once", asyn
   assert.equal(body.split("The settings file is unreadable.").length - 1, 1, `one copy of a shared reason: ${body}`);
 });
 
+test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
+  const { form } = await staged();
+  const page: Page<"alignment"> = {
+    screen: "alignment",
+    sections: [
+      { id: "sources", title: "Sources", suffix: "sources-count", items: [] },
+      { id: "bare", suffix: "sources-count", items: [] },
+    ],
+  };
+  const views = { "sources-count": () => " · 4" };
+  const out = html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read it." }, views }));
+  const heading = /<h3[^>]*data-item="frame:alignment#section-sources"[^>]*>[\s\S]*?<\/h3>/.exec(out)?.[0] ?? "";
+  assert.match(heading, /id="settings-alignment-sources-title"/);
+  assert.match(heading, /Sources/);
+  assert.match(heading, / · 4/);
+  assert.equal((out.match(/id="settings-alignment-bare-title"/g) ?? []).length, 0, "no title, no heading, no suffix");
+  assert.throws(
+    () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read it." }, views: {} })),
+    /settings kit: alignment's page names the view sources-count, which the screen doesn't draw/,
+  );
+  // The suffix view gets the page's context (item 22).
+  const probePage: Page<"alignment"> = { screen: "alignment", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] };
+  const probe = html(() =>
+    kit.PageView({
+      page: probePage,
+      forms: [form],
+      words: { readFailed: "Couldn't read it." },
+      views: { "sources-count": (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => ` · ${ctx.forms.length} ${ctx.reading() ? "reading" : "read"}` },
+    }),
+  );
+  assert.match(probe, /Sources · 1 read/);
+});
+
 test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });
   s.readFails = "The settings file is unreadable";
@@ -227,4 +260,40 @@ test("no answer at all (a fetch TypeError): the banners say Sova's own sentence,
     throw new Error("the app threw");
   }, "/api/x");
   assert.deepEqual(r, { ok: false, outcome: "failed", message: "the app threw" });
+});
+
+test("a refused save a drawn row says: the row carries the reason and its words (role alert, #refused), and the page banner keeps its title alone", async () => {
+  const { t } = fakeServer({});
+  const saved = { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" } as const;
+  const reason = "Fallback model: that model is off for subagents";
+  const spec: FormSpec<"decisions.fallback"> = {
+    screen: "decisions",
+    label: "Decisions",
+    save: "staged",
+    settings: ["decisions.fallback"],
+    read: async () => ({ values: { "decisions.fallback": saved } }),
+    write: async () => ({ ok: false, outcome: "refused", message: reason, partial: false, setting: "decisions.fallback" }),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("decisions.fallback").pick(null);
+  await form.save();
+  assert.equal(form.error()?.setting, "decisions.fallback");
+  const pageWith = (copy: object): Page<"decisions"> => ({ screen: "decisions", sections: [{ id: "fallback", title: "Fallback", items: [{ row: "decisions.fallback", copy: copy as never }] }] });
+  const words = { readFailed: "Couldn't read the decision settings.", saveFailed: "Couldn't save the decision settings.", saveUnchanged: "Your saved settings are unchanged." };
+  // The row says it: "<reason sentence> <refused>" under <id>#refused with role alert; the banner keeps its title alone.
+  const withRefused = render(pageWith({ picker: "worker", refused: "Your saved fallback model is unchanged." }), form, words);
+  assert.match(
+    withRefused,
+    /<span class="field-error row-refused" role="alert" data-item="decisions\.fallback#refused">Fallback model: that model is off for subagents\. Your saved fallback model is unchanged\.<\/span>/,
+  );
+  const b = banner(withRefused, "frame:decisions#save-error");
+  assert.equal(b?.title, "Couldn't save the decision settings.");
+  assert.equal(b?.body, undefined, "the banner keeps its title alone: no reason, no unchanged sentence");
+  assert.ok(!withRefused.includes("Your saved settings are unchanged."));
+  // The same refusal on a row without the words: the row draws no refused line and the banner says the reason and the unchanged sentence.
+  const plainPage = render(pageWith({ picker: "worker" }), form, words);
+  assert.doesNotMatch(plainPage, /#refused/);
+  const full = banner(plainPage, "frame:decisions#save-error");
+  assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
 });

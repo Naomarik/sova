@@ -217,3 +217,45 @@ describe("item 146: R1 checks the grid's marks, sub-marks, disabled reasons and 
     assert.ok(gridProblems("themes", extraSub, [region(good)]).some((p) => p.includes("the declared sub-mark themes.files#never is drawn in no option body")));
   });
 });
+
+describe("item 149: the grid's keydown prevents the native radio move at every edge (THM-011)", () => {
+  // A keydown as the grid's handler gets it: the key, the focused radio's data-grid-index and preventDefault().
+  const ev = (k: string, index: number) => {
+    let prevented = 0;
+    const e = { key: k, target: { dataset: { gridIndex: String(index) } }, preventDefault: () => void prevented++ };
+    return { e, prevented: () => prevented > 0 };
+  };
+  const press = (k: string, index: number, count = 3, columns = 2) => {
+    const x = ev(k, index);
+    const to = grid.gridKeyDown(x.e, count, columns);
+    return { to, prevented: x.prevented() };
+  };
+  test("top and bottom edges: Up/Down stop (to null) AND preventDefault, so the native radio group does not move the pick", () => {
+    assert.deepEqual(press("ArrowUp", 0), { to: null, prevented: true }, "top row, first card");
+    assert.deepEqual(press("ArrowUp", 1), { to: null, prevented: true }, "top row, second card");
+    assert.deepEqual(press("ArrowDown", 2), { to: null, prevented: true }, "bottom row");
+    assert.deepEqual(press("ArrowDown", 1), { to: null, prevented: true }, "top row's right card: Down would pass the 3 options");
+    assert.deepEqual(press("ArrowDown", 0, 1), { to: null, prevented: true }, "one option: Down stays and is prevented");
+    assert.deepEqual(press("ArrowUp", 0, 1), { to: null, prevented: true }, "one option: Up stays and is prevented");
+  });
+  test("left and right ends: Left/Right wrap as 146 says and are prevented too (no native fallthrough anywhere)", () => {
+    assert.deepEqual(press("ArrowLeft", 0), { to: 2, prevented: true }, "left end wraps to the last");
+    assert.deepEqual(press("ArrowRight", 2), { to: 0, prevented: true }, "right end wraps to the first");
+    assert.deepEqual(press("ArrowLeft", 0, 1), { to: 0, prevented: true }, "one option: Left stays and is prevented");
+    assert.deepEqual(press("ArrowRight", 0, 1), { to: 0, prevented: true }, "one option: Right stays and is prevented");
+    assert.deepEqual(press("ArrowLeft", 2), { to: 1, prevented: true }, "Left steps one and prevents");
+    assert.deepEqual(press("ArrowRight", 0), { to: 1, prevented: true }, "Right steps one and prevents");
+  });
+  test("every other key is left alone: Tab and letters never preventDefault; Home/End move and prevent; no usable option still prevents arrows", () => {
+    assert.deepEqual(press("Tab", 1), { to: null, prevented: false }, "Tab moves focus natively");
+    assert.deepEqual(press("a", 1), { to: null, prevented: false }, "a letter is no grid key");
+    assert.deepEqual(press("Home", 2), { to: 0, prevented: true });
+    assert.deepEqual(press("End", 0), { to: 2, prevented: true });
+    assert.deepEqual(press("ArrowUp", 0, 0), { to: null, prevented: true }, "no usable options: Up prevented");
+    assert.deepEqual(press("ArrowLeft", 0, 0), { to: null, prevented: true }, "no usable options: Left prevented");
+    // A key event whose target is not a grid radio (no data-grid-index) is not touched.
+    let prevented = 0;
+    assert.equal(grid.gridKeyDown({ key: "ArrowUp", target: null, preventDefault: () => void prevented++ }, 3, 2), null);
+    assert.equal(prevented, 0);
+  });
+});

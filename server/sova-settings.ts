@@ -28,6 +28,7 @@ import { saveSubagentProfileDefault, saveSubagentProfiles, subagentProfilesInfo 
 import { settingsSpreadNow } from "./sync/spreads";
 import { parseTargets, targetsFile, loadTargets, writeTargets } from "./targets";
 import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writeSummarizerSettings } from "./topic-outline-settings";
+import { checkSummarizerLimits, readSummarizerLimits, writeSummarizerLimits } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
 import { reviewInForce, writeWebSettings } from "./web-settings";
@@ -296,33 +297,11 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "summaries.limits": {
     files: () => [topicOutlineFile()],
-    read() {
-      const all = readJson(topicOutlineFile());
-      const list = isObj(all) && Array.isArray(all.summarizers) ? all.summarizers : [];
-      return list.map((e) => (isObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => k === "timeoutMs" || k === "maxBudgetUsd")) : {}));
-    },
-    check(v) {
-      const all = readJson(topicOutlineFile());
-      const list = isObj(all) && Array.isArray(all.summarizers) ? all.summarizers : null;
-      if (!list) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
-      if (!Array.isArray(v) || v.length !== list.length) return `Expected ${list.length} entries, one per summarizer.`;
-      for (const e of v) {
-        if (!isObj(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
-        for (const [k, x] of Object.entries(e)) {
-          if (k !== "timeoutMs" && k !== "maxBudgetUsd") return `"${k}" isn't a limit: timeoutMs or maxBudgetUsd.`;
-          if (typeof x !== "number" || x <= 0) return `${k} is a number above 0.`;
-        }
-      }
-      return null;
-    },
+    // The per-entry timeoutMs / maxBudgetUsd are the topic-outline owner's (config.ts) until they are declared settings.
+    read: () => readSummarizerLimits(dirname(topicOutlineFile())),
+    check: (v) => checkSummarizerLimits(v, dirname(topicOutlineFile())),
     async write(v) {
-      const all = readJson(topicOutlineFile()) as { summarizers: Record<string, unknown>[] };
-      const limits = v as Record<string, unknown>[];
-      const summarizers = all.summarizers.map((e, i) => {
-        const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = e;
-        return { ...rest, ...limits[i] };
-      });
-      mergeKeys(topicOutlineFile(), { summarizers });
+      writeSummarizerLimits(v, dirname(topicOutlineFile()));
       return null;
     },
   },

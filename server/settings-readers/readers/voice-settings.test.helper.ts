@@ -1,2 +1,7 @@
-// The voice file has one read point (server/voice/settings.ts voiceSettingsInForce); its read-point test scans its readers.
-export const READER: undefined = undefined;
+// The voice file: read through its owner's readers, and the model in use through the installer's.
+import type { Reader } from "../reader.test.helper";
+
+export const READER: Reader[] = [
+    { module: "voice/settings", names: ["readSettings", "activeModelId", "updateSettings", "decodeFor"] },
+    { module: "voice/install", names: ["activeModel"] },
+  ];

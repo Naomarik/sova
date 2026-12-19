@@ -1,10 +1,25 @@
 import type { PushDevice, PushInfo, PushSettings, PushTestResult } from "../../shared/protocol";
-import type { NotificationsSnapshot } from "./notifications-screen";
+import type { PushSupport } from "./push";
 
 /**
- * Settings → Notifications' named states (rule R1): one snapshot per state a parity item shows in, so the kit's
- * render check draws the page in each and finds that state's mark. Pure, DOM- and Solid-free.
+ * Settings → Notifications' R1 fixtures (test helper only: never shipped in the app chunk): one snapshot per state a
+ * parity item shows in, so the kit's render check draws the page in each and finds that state's mark. Pure, DOM- and
+ * Solid-free.
  */
+
+/** One named state's snapshot: what the live source's injected calls answer, and any action failure or busy state. */
+export interface NotificationsSnapshot {
+  info?: PushInfo | null;
+  support?: PushSupport;
+  permission?: NotificationPermission | "unsupported";
+  thisDeviceId?: string | null;
+  testResult?: PushTestResult | null;
+  /** The action running now: its key (`enable`, `disable`, `send-test`, or `remove:<device id>`). */
+  busy?: string | null;
+  enableError?: string | null;
+  disableError?: string | null;
+  sendTestError?: string | null;
+}
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

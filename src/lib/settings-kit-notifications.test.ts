@@ -1,7 +1,8 @@
 // Run: pnpm test -- src/lib/settings-kit-notifications.test.ts
 // Settings → Notifications on the Settings kit: its one staged form over GET/PUT /api/push (the screen's own form
-// spec), the quiet-hours G3 editor over the composite's field bindings, the screen's views (this device, devices,
-// stored in) over named snapshots, and the banner words. Every parity item's mark is checked by the generated R1
+// spec), the quiet-hours G3 editor over the composite's field bindings, the screen's views over named snapshots, the
+// live screen's one DOM-free source factory (createNotificationsLive: open, actions, re-reads, Send Test, Copy Path,
+// network failures), the footer join, and the banner words. Every parity item's mark is checked by the generated R1
 // render test (src/lib/settings-kit-r1-notifications.test.ts); saving each declared setting against the real app is
 // the generated R2 suite (src/lib/settings-r2-notifications.test.ts).
 // Time (R6): 0.2-0.4 s fresh with the kit's SSR cache warm; the first run in a fresh checkout compiles the
@@ -9,20 +10,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import type { PushInfo, PushSettings } from "../../shared/protocol";
+import type { PushInfo, PushSettings, PushTestResult } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
-import { NOTIFICATIONS_SNAPSHOTS, PHONE, pushInfoFixture } from "./notifications-states";
-import { quietHoursProblem, type NotificationsViewSource } from "./notifications-screen";
+import { NOTIFICATIONS_SNAPSHOTS, PHONE, LAPTOP, pushInfoFixture } from "./notifications-states.test.helper";
+import {
+  COPY_PATH_TOAST,
+  createNotificationsLive,
+  failureMessage,
+  NO_WHY,
+  quietHoursProblem,
+  type NotificationsViewSource,
+} from "./notifications-screen";
 import { NOTIFICATIONS_FORM, QUIET_ENABLED, QUIET_END, QUIET_START } from "./settings-forms/notifications";
 import { PAGE } from "./settings-pages/notifications";
 import { compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
+import { route, UNREACHABLE } from "./settings-kit/http";
 import { setHome } from "./ui-state";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const componentUrl = new URL("../components/NotificationsSettings.tsx", import.meta.url);
+const componentUrl = new URL("../components/NotificationsSettings.r1.test.helper.tsx", import.meta.url);
 const loaded = await loadR1Screen("notifications", {
   component: componentUrl,
   words: "NOTIFICATIONS_WORDS",
@@ -32,7 +41,7 @@ const loaded = await loadR1Screen("notifications", {
 const { PageView, words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS } = loaded;
 type ScreenModule = {
   makeNotificationsViews(source: NotificationsViewSource): Readonly<Record<string, () => unknown>>;
-  snapshotSource(snapshot: import("./notifications-screen").NotificationsSnapshot): NotificationsViewSource;
+  snapshotSource(snapshot: import("./notifications-states.test.helper").NotificationsSnapshot): Promise<NotificationsViewSource>;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 
@@ -96,6 +105,32 @@ const render = (form: FormBinding<any>, source?: NotificationsViewSource) =>
       editors: NOTIFICATIONS_EDITORS,
     }),
   );
+
+/** A live factory over a fake server, recording every outside call it makes. */
+function liveOver(init: { info?: PushInfo; permission?: NotificationPermission | "unsupported"; thisDeviceId?: string | null; calls?: string[] } = {}) {
+  const calls = init.calls ?? [];
+  let info = init.info ?? pushInfoFixture({ devices: [PHONE] });
+  const transport: Transport = async (path, req) => {
+    calls.push(`${(req?.method ?? "GET").toUpperCase()} ${path}`);
+    if (path === "/api/push" && !req?.method) return Response.json(info);
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const live = createNotificationsLive({
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok",
+    permission: () => init.permission ?? "granted",
+    thisDeviceId: async () => (init.thisDeviceId === undefined ? PHONE.id : init.thisDeviceId),
+    enableDevice: async () => void calls.push("enable"),
+    disableDevice: async () => void calls.push("disable"),
+    deleteDevice: async (d) => void calls.push(`delete:${d.id}`),
+    copyText: async (text, done) => (calls.push(`copy:${text} -> ${done}`), true),
+  });
+  const reads = () => calls.filter((c) => c === "GET /api/push").length;
+  return { live, form, calls, reads, setInfo: (next: PushInfo) => (info = next) };
+}
 
 test("one staged form: reads the 11 settings from GET /api/push and saves the whole settings file in one PUT", async () => {
   const { s, form } = await loadedForm();
@@ -192,44 +227,300 @@ test("the quiet-hours editor draws the switch, From and To over the composite's 
 
 test("the views draw this browser's states, the support and permission blockers, and the device list with its result", async () => {
   const { form } = await loadedForm();
-  const view = (name: string) => textOf(render(form, screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS[name]!)));
+  const view = async (name: string) => textOf(render(form, await screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS[name]!)));
 
-  const off = view("device: off");
+  const off = await view("device: off");
   assert.match(off, /Off Not on for this device\./);
   assert.match(off, /Enable on This Device/);
   assert.match(off, /No devices yet\./);
   assert.match(off, /Send Test/);
+  assert.doesNotMatch(off, /No device is subscribed yet\./, "no reason line of its own under Send Test with no device");
 
-  const on = view("device: on");
+  const on = await view("device: on");
   assert.match(on, /On On for this device\./);
   assert.match(on, /Turn Off on This Device/);
   assert.match(on, /Pixel 9 · Chrome · this device/);
   assert.match(on, /Last delivered/);
 
-  assert.match(view("support: home screen"), /On iPhone and iPad, add Sova to your Home Screen first/);
-  assert.doesNotMatch(view("support: home screen"), /Enable on This Device/);
-  assert.match(view("support: insecure"), /This browser allows notifications only over https or on localhost\./);
-  assert.match(view("support: dev server"), /Notifications need the built app\. The development server runs no service worker\./);
-  assert.match(view("support: unsupported"), /This browser can't receive push notifications\./);
-  assert.match(view("blocked"), /Notifications are blocked for Sova in this browser's settings\. Allow them there to turn this on\./);
+  assert.match(await view("support: home screen"), /On iPhone and iPad, add Sova to your Home Screen first/);
+  assert.doesNotMatch(await view("support: home screen"), /Enable on This Device/);
+  assert.match(await view("support: insecure"), /This browser allows notifications only over https or on localhost\./);
+  assert.match(await view("support: dev server"), /Notifications need the built app\. The development server runs no service worker\./);
+  assert.match(await view("support: unsupported"), /This browser can't receive push notifications\./);
+  assert.match(await view("blocked"), /Notifications are blocked for Sova in this browser's settings\. Allow them there to turn this on\./);
 
-  const list = view("devices: list");
+  const list = await view("devices: list");
   assert.match(list, /MacBook Air · Safari/);
   assert.match(list, /Last try failed: Gone: the push service answered 410/);
   assert.equal((list.match(/\bRemove\b/g) ?? []).length, 2);
-  assert.match(view("devices: no contact"), /Save a contact address first\./);
-  assert.match(view("devices: test result"), /Sent to 1 of 2 devices\. MacBook Air · Safari: Gone\./);
-  assert.match(view("device: enable failed"), /Notifications weren't allowed\. Nothing was turned on\./);
-  assert.match(view("device: turning on"), /Turning On…/);
-  assert.match(view("device: turning off"), /Turning Off…/);
-  assert.match(view("devices: sending test"), /Sending…/);
+  assert.match(await view("devices: no contact"), /Save a contact address first\./);
+  assert.match(await view("devices: test result"), /Sent to 1 of 2 devices\. MacBook Air · Safari: Gone\./);
+  assert.match(await view("device: enable failed"), /Notifications weren't allowed\. Nothing was turned on\./);
+  assert.match(await view("device: turning on"), /Turning On…/);
+  assert.match(await view("device: turning off"), /Turning Off…/);
+  assert.match(await view("devices: sending test"), /Sending…/);
+});
+
+test("the live factory: open reads the form and browser, and closed its views show no stale data", async () => {
+  const { live, form, calls, reads } = liveOver();
+  try {
+    assert.equal(live.source.info(), null, "views draw nothing before the form has read");
+    assert.equal(live.source.thisDeviceId(), null, "and no device is known yet");
+    await live.open();
+    assert.equal(reads(), 1, "open reads the form");
+    assert.equal(live.source.info()?.devices[0]?.id, PHONE.id, "the read's answer reaches the views");
+    assert.equal(live.source.thisDeviceId(), PHONE.id, "open reads this browser's subscription");
+    form.reset(); // the Settings dialog closed
+    assert.equal(live.source.info(), null, "a closed tab draws no stale devices or settings before its next read");
+    await live.open();
+    assert.equal(live.source.info()?.devices[0]?.id, PHONE.id, "opening again reads afresh");
+    assert.ok(calls.filter((c) => c === "GET /api/push").length === 2);
+  } finally {
+    live.dispose();
+  }
+});
+
+test("Enable and Turn Off run their own browser call; Remove drops this browser's subscription or deletes another; each re-reads the form", async () => {
+  const { live, calls, reads } = liveOver({ info: pushInfoFixture({ devices: [PHONE, LAPTOP] }) });
+  try {
+    await live.open();
+    let before = reads();
+    await live.source.enable.press(async () => true);
+    assert.ok(calls.includes("enable") && !calls.includes("disable"), "Enable runs Enable on This Device");
+    assert.equal(reads(), before + 1, "a read again after Enable");
+    before = reads();
+    await live.source.disable.press(async () => true);
+    assert.equal(calls.filter((c) => c === "disable").length, 1, "Turn Off runs Turn Off on This Device");
+    assert.equal(reads(), before + 1, "a read again after Turn Off");
+    before = reads();
+    await live.source.remove(PHONE).press(async () => true);
+    assert.equal(calls.filter((c) => c === `delete:${PHONE.id}`).length, 0, "this device's own row does not delete by id alone");
+    assert.equal(calls.filter((c) => c === "disable").length, 2, "…it drops this browser's subscription too");
+    assert.equal(reads(), before + 1, "a read again after Remove");
+    before = reads();
+    await live.source.remove(LAPTOP).press(async () => true);
+    assert.ok(calls.includes(`delete:${LAPTOP.id}`), "another device is deleted by id");
+    assert.equal(calls.filter((c) => c === "disable").length, 2, "another device leaves this browser alone");
+    assert.equal(reads(), before + 1, "a read again after Remove");
+  } finally {
+    live.dispose();
+  }
+});
+
+test("while one action runs the other buttons are held", async () => {
+  let release!: () => void;
+  const holding = new Promise<void>((resolve) => (release = resolve));
+  const calls: string[] = [];
+  const info = pushInfoFixture({ devices: [PHONE, LAPTOP] });
+  const transport: Transport = async (path, init) => (path === "/api/push" && !init?.method ? Response.json(info) : new Response("no route", { status: 404 }));
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const live = createNotificationsLive({
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok",
+    permission: () => "granted",
+    thisDeviceId: async () => PHONE.id,
+    enableDevice: () => holding,
+    disableDevice: async () => {},
+    deleteDevice: async () => {},
+    copyText: async () => true,
+  });
+  try {
+    await live.open();
+    const running = live.source.enable.press(async () => true);
+    assert.equal(live.source.sendTest.disabled(), "Another action is running.", "Send Test waits while Enable runs");
+    assert.equal(live.source.disable.disabled(), "Another action is running.");
+    assert.equal(live.source.remove(LAPTOP).disabled(), "Another action is running.");
+    assert.ok(calls.length === 0);
+    release();
+    await running;
+    assert.equal(live.source.sendTest.disabled(), null);
+  } finally {
+    live.dispose();
+  }
+});
+
+test("Send Test posts to /api/push/test, keeps the server's refusal, and shows its result line", async () => {
+  const calls: string[] = [];
+  let reply: { status: number; body: unknown } = { status: 409, body: { error: "Save a contact address first. Push services refuse requests without one." } };
+  const info = pushInfoFixture({ devices: [PHONE] });
+  const transport: Transport = async (path, init) => {
+    calls.push(`${(init?.method ?? "GET").toUpperCase()} ${path}`);
+    if (path === "/api/push" && !init?.method) return Response.json(info);
+    if (path === "/api/push/test" && init?.method === "POST") return Response.json(reply.body, { status: reply.status });
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const live = createNotificationsLive({
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok",
+    permission: () => "granted",
+    thisDeviceId: async () => PHONE.id,
+    enableDevice: async () => {},
+    disableDevice: async () => {},
+    deleteDevice: async () => {},
+    copyText: async () => true,
+  });
+  try {
+    await live.open();
+    await live.source.sendTest.press(async () => true);
+    assert.equal(live.source.sendTest.error()?.message, "Save a contact address first. Push services refuse requests without one.", "the server's refusal is shown in its own words");
+    assert.ok(calls.includes("POST /api/push/test"), "Send Test posts to /api/push/test");
+    assert.equal(live.source.testResult(), null);
+    const result: PushTestResult = { results: [{ id: PHONE.id, label: PHONE.label, ok: true }] };
+    reply = { status: 200, body: result };
+    await live.source.sendTest.press(async () => true);
+    assert.equal(live.source.sendTest.error(), null);
+    assert.deepEqual(live.source.testResult(), result, "the result line's answer is kept");
+  } finally {
+    live.dispose();
+  }
+});
+
+test("Copy Path copies the path shown and toasts 'Copied the path.'", async () => {
+  const { live, calls } = liveOver();
+  try {
+    await live.source.copyPath("~/.pi/agent/sova/push.json");
+    assert.equal(COPY_PATH_TOAST, "Copied the path.");
+    assert.deepEqual(calls.filter((c) => c.startsWith("copy:")), ["copy:~/.pi/agent/sova/push.json -> Copied the path."]);
+  } finally {
+    live.dispose();
+  }
+});
+
+test("with no device Send Test is off with no reason line of its own; the empty state describes it", async () => {
+  const { live, form } = liveOver({ info: pushInfoFixture({ devices: [] }), thisDeviceId: null });
+  try {
+    await live.open();
+    assert.equal(live.source.sendTest.disabled(), NO_WHY, "the button is off with no reason of its own");
+    const out = render(form, live.source);
+    assert.match(textOf(out), /No devices yet\./);
+    assert.doesNotMatch(textOf(out), /No device is subscribed yet\./, "the empty-state line is the only place that says it");
+    const button = /<button\b[^>]*data-item="notifications\.send-test"[^>]*>/.exec(out)?.[0] ?? "";
+    assert.match(button, /\sdisabled(?:=""|\s|>|\/)/, "Send Test is off");
+  } finally {
+    live.dispose();
+  }
+});
+
+test("an edit joins the footer: gatedForms and dirtyForms hold Notifications, the footer names it, and Save Changes writes it", async () => {
+  const original = globalThis.fetch;
+  const { notificationsForm } = await import("./notifications-draft");
+  const draft = await import("./settings-draft");
+  try {
+    const base = pushInfoFixture({ devices: [PHONE] });
+    let stored: PushSettings | null = null;
+    const puts: PushSettings[] = [];
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (init?.method === "PUT") {
+        assert.equal(u, "/api/push/settings");
+        const body = JSON.parse(String(init.body)) as PushSettings;
+        puts.push(body);
+        stored = body;
+        return Response.json({ settings: body, defaults: base.defaults, file: base.file });
+      }
+      assert.equal(u, "/api/push");
+      return Response.json({ ...base, settings: stored ?? base.settings });
+    }) as typeof fetch;
+    notificationsForm.reset();
+    await notificationsForm.load();
+    assert.ok(
+      draft.gatedForms().some((f) => f.label === "Notifications" && f.tab === "notifications" && f.kit === true),
+      "Notifications joins the footer: Save Changes, the unsaved dot and the close question read gatedForms/dirtyForms",
+    );
+    assert.ok(!draft.dirtyForms().some((f) => f.label === "Notifications"));
+    notificationsForm.field("notifications.enabled").pick(false);
+    assert.deepEqual(draft.dirtyForms().map((f) => f.label), ["Notifications"], "an edit joins the footer's unsaved list");
+    assert.equal(draft.footerStatus({ saving: false, dirty: draft.dirtyForms(), problem: null, failed: [], lastSaved: [] }), "Unsaved: Notifications");
+    const saved = await draft.saveAllDrafts();
+    assert.deepEqual(saved.saved.map((f) => f.label), ["Notifications"], "Save Changes writes Notifications through its own form");
+    assert.equal(puts.length, 1);
+    assert.equal(puts[0]!.enabled, false);
+    assert.equal(draft.footerStatus({ saving: false, dirty: draft.dirtyForms(), problem: null, failed: [], lastSaved: saved.saved }), "Saved Notifications.");
+  } finally {
+    globalThis.fetch = original;
+    notificationsForm.reset();
+  }
+});
+
+test("no path shows a raw browser error: a fetch rejection says Sova's UNREACHABLE sentence, and the server's reason is kept", async () => {
+  // Device actions (Enable / Turn Off / Remove): a fetch rejection is a TypeError in each browser's own words; the
+  // server's answer (a 409, a 5xx body) or our own sentence is kept.
+  const { ApiError } = await import("./api");
+  assert.equal(failureMessage(new TypeError("Failed to fetch")), UNREACHABLE);
+  assert.equal(failureMessage(new TypeError("NetworkError when attempting to fetch resource.")), UNREACHABLE);
+  assert.equal(failureMessage(new TypeError("Load failed")), UNREACHABLE);
+  const serverReason = "Save a contact address first. Push services refuse requests without one.";
+  assert.equal(failureMessage(new ApiError(serverReason, 409)), serverReason, "the server's own refusal is kept");
+  assert.equal(failureMessage(new Error("Notifications weren't allowed. Nothing was turned on.")), "Notifications weren't allowed. Nothing was turned on.");
+
+  // A device action over the live factory: a rejected browser fetch says UNREACHABLE, never the browser's words.
+  const info = pushInfoFixture({ devices: [PHONE] });
+  const t: Transport = async (path, init) => (path === "/api/push" && !init?.method ? Response.json(info) : new Response("no route", { status: 404 }));
+  const form = createForm(NOTIFICATIONS_FORM, t, plainCells);
+  const live = createNotificationsLive({
+    form,
+    transport: t,
+    cells: plainCells,
+    support: "ok",
+    permission: () => "granted",
+    thisDeviceId: async () => PHONE.id,
+    enableDevice: async () => {
+      throw new TypeError("Failed to fetch");
+    },
+    disableDevice: async () => {},
+    deleteDevice: async () => {},
+    copyText: async () => true,
+  });
+  try {
+    await live.open();
+    await live.source.enable.press(async () => true);
+    assert.equal(live.source.enable.error()?.message, UNREACHABLE);
+    assert.doesNotMatch(live.source.enable.error()?.message ?? "", /Failed to fetch/);
+  } finally {
+    live.dispose();
+  }
+
+  // Read and save over a transport whose fetch rejects (browser fetch): the banners say UNREACHABLE, never the browser's words.
+  const rejecting: Transport = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const failedRead = createForm(NOTIFICATIONS_FORM, rejecting, plainCells);
+  await failedRead.load();
+  assert.equal(failedRead.loadError(), UNREACHABLE);
+  const readOut = render(failedRead);
+  assert.match(textOf(readOut), /Couldn't load the notification settings\. The Sova server isn't reachable\. Nothing was changed\./);
+  assert.doesNotMatch(readOut, /Failed to fetch/);
+
+  const base = fakePush();
+  const rejectingPut: Transport = async (path, init) => {
+    if (init?.method === "PUT") throw new TypeError("Failed to fetch");
+    return base.t(path, init);
+  };
+  const failedSave = createForm(NOTIFICATIONS_FORM, rejectingPut, plainCells);
+  await failedSave.load();
+  failedSave.field("notifications.enabled").pick(false);
+  assert.equal((await failedSave.save()).status, "failed");
+  assert.deepEqual(failedSave.error(), { message: UNREACHABLE, partial: false });
+  const saveOut = render(failedSave);
+  assert.match(textOf(saveOut), /Couldn't save the notification settings\. The Sova server isn't reachable\. Your saved settings are unchanged\./);
+  assert.doesNotMatch(saveOut, /Failed to fetch/);
+
+  // Send Test uses the kit's route: a rejected fetch says UNREACHABLE, an answered refusal keeps the server's reason.
+  assert.deepEqual(await route(rejecting, "/api/push/test", { method: "POST", body: {} }), { ok: false, outcome: "failed", message: UNREACHABLE });
+  const refusing: Transport = async () => Response.json({ error: serverReason }, { status: 409 });
+  assert.deepEqual(await route(refusing, "/api/push/test", { method: "POST", body: {} }), { ok: false, outcome: "refused", message: serverReason, status: 409 });
 });
 
 test("Stored in shows the file shortened to home with Copy Path, and the banners say the screen's words", async () => {
   setHome("/home/proof");
   try {
     const { s, form } = await loadedForm();
-    const views = screen.makeNotificationsViews(screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS["devices: list"]!));
+    const views = screen.makeNotificationsViews(await screen.snapshotSource(NOTIFICATIONS_SNAPSHOTS["devices: list"]!));
     const out = html(() => PageView({ page: PAGE, forms: [form], words: NOTIFICATIONS_WORDS, views, editors: NOTIFICATIONS_EDITORS }));
     assert.match(out, /data-item="frame:notifications#stored-in"/);
     assert.match(textOf(out), /Stored in ~\/\.pi\/agent\/sova\/push\.json\s*\./);

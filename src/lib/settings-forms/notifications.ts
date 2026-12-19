@@ -1,7 +1,7 @@
 import { PUSH_KINDS, type PushInfo, type PushKind, type PushSettings, type PushSettingsInfo } from "../../../shared/protocol";
 import type { FormRead, FormSpec, PartSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { NOTIFICATIONS } from "../../../shared/settings/notifications";
-import { QUIET_HOURS_DEFAULT, quietHoursProblem, type QuietHours } from "../notifications-screen";
+import { lastPushInfo, notePushInfo, QUIET_HOURS_DEFAULT, quietHoursProblem, type QuietHours } from "../notifications-screen";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { readRoute, route } from "../settings-kit/http";
 
@@ -56,23 +56,9 @@ export function pushSettingsOf(v: Values<Ids>): PushSettings {
   };
 }
 
-/** Who hears each answer of the screen's GET /api/push (a read or a save's): the screen's views follow it. */
-const answered = new Set<(info: PushInfo) => void>();
-/** Hear each answer of the screen's route: the devices, the stored contact and the file the views show. */
-export function followNotificationsAnswers(f: (info: PushInfo) => void): () => void {
-  answered.add(f);
-  return () => answered.delete(f);
-}
-/** The last answer, for a save whose follow-up read fails. */
-let lastInfo: PushInfo | null = null;
-const heard = (info: PushInfo): void => {
-  lastInfo = info;
-  for (const f of answered) f(info);
-};
-
 async function read(t: Transport): Promise<FormRead<Ids>> {
   const info = await readRoute<PushInfo>(t, PUSH);
-  heard(info);
+  notePushInfo(info);
   return { values: notificationsValuesOf(info.settings) };
 }
 
@@ -85,10 +71,10 @@ async function write(t: Transport, next: Values<Ids>, _fresh: FormRead<Ids>): Pr
   const a = await route<PushSettingsInfo>(t, PUSH_SETTINGS, { method: "PUT", body: pushSettingsOf(next) });
   if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
   const full = await route<PushInfo>(t, PUSH);
-  if (full.ok) heard(full.body);
+  if (full.ok) notePushInfo(full.body);
   else
-    heard({
-      ...(lastInfo ?? { publicKey: "", devices: [] }),
+    notePushInfo({
+      ...(lastPushInfo() ?? { publicKey: "", devices: [] }),
       settings: a.body.settings,
       defaults: a.body.defaults,
       file: a.body.file,

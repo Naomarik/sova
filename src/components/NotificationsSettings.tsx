@@ -1,28 +1,24 @@
-import { createSignal, For, onMount, Show, type JSX } from "solid-js";
-import type { PushDevice, PushTestResult } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
-import { NOTIFICATIONS } from "../../shared/settings/notifications";
+import { onCleanup, onMount, For, Show, type JSX } from "solid-js";
+import type { PushDevice } from "../../shared/protocol";
+import type { ActionBinding, EditorProps, FormBinding } from "../../shared/settings-kit";
 import { deletePushSubscription } from "../lib/api";
 import { relativeTime, tildePath } from "../lib/format";
-import { notificationsForm, pushInfo } from "../lib/notifications-draft";
+import { notificationsForm } from "../lib/notifications-draft";
 import {
   asSentence,
   BLOCKED_TEXT,
+  createNotificationsLive,
   lastTryFailed,
   quietHoursProblem,
   supportWarning,
   testSummary,
   thisDeviceWords,
-  type NotificationsSnapshot,
   type NotificationsViewSource,
 } from "../lib/notifications-screen";
-import { createAction } from "../lib/settings-kit/actions";
-import { plainCells } from "../lib/settings-kit/cells";
-import { route } from "../lib/settings-kit/http";
-import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { QUIET_ENABLED, QUIET_END, QUIET_START } from "../lib/settings-forms/notifications";
 import { PAGE } from "../lib/settings-pages/notifications";
 import { currentSubscription, deviceIdOf, disableThisDevice, enableThisDevice, notificationPermission, pushSupport } from "../lib/push";
+import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
 import { ButtonRow, rowBusy, SwitchRow, TextRow } from "./form/rows";
@@ -208,175 +204,37 @@ export function makeNotificationsViews(source: NotificationsViewSource): Readonl
   };
 }
 
-const NO_TRANSPORT: Transport = async () => {
-  throw new Error("notifications snapshot: no transport");
-};
-
-/** One snapshot action: busy (through createAction, so its busy words draw), failed, or ready. */
-function snapshotAction(
-  id: "notifications.enable-device" | "notifications.disable-device" | "notifications.remove-device" | "notifications.send-test",
-  error: string | null | undefined,
-  disabled: () => string | null,
-  busy: boolean,
-  busyWords: string,
-): ActionBinding {
-  if (busy) {
-    const a = createAction(NOTIFICATIONS[id], () => new Promise<SaveOutcome>(() => {}), NO_TRANSPORT, plainCells, { busy: busyWords, disabled });
-    void a.press(async () => true);
-    return a;
-  }
-  return {
-    decl: NOTIFICATIONS[id],
-    press: async () => ({ status: "saved", notes: [] }),
-    running: () => false,
-    error: () => (error ? { message: error, partial: false } : null),
-    disabled,
-  };
-}
-
-/** A static source for a named state (rule R1's per-state render, and the screen's own render tests). */
-export function snapshotSource(s: NotificationsSnapshot): NotificationsViewSource {
-  const info = () => s.info ?? null;
-  const busy = s.busy ?? null;
-  const other = (self: string): string | null => (busy !== null && busy !== self ? "Another action is running." : null);
-  const enable = snapshotAction("notifications.enable-device", s.enableError, () => other("enable"), busy === "enable", "Turning On…");
-  const disable = snapshotAction("notifications.disable-device", s.disableError, () => other("disable"), busy === "disable", "Turning Off…");
-  const sendTest = snapshotAction(
-    "notifications.send-test",
-    s.sendTestError,
-    () => other("send-test") ?? ((info()?.devices.length ?? 0) === 0 ? "No device is subscribed yet." : null),
-    busy === "send-test",
-    "Sending…",
-  );
-  const remove = (dev: PushDevice): ActionBinding => {
-    const self = `remove:${dev.id}`;
-    return snapshotAction(
-      "notifications.remove-device",
-      s.removeError?.id === dev.id ? s.removeError.message : null,
-      () => other(self),
-      busy === self,
-      "Removing…",
-    );
-  };
-  return {
-    info,
-    support: () => s.support ?? "ok",
-    permission: () => s.permission ?? "granted",
-    thisDeviceId: () => s.thisDeviceId ?? null,
-    testResult: () => s.testResult ?? null,
-    enable,
-    disable,
-    sendTest,
-    remove,
-    copyPath: async () => true,
-  };
-}
-
-/** Views for the R1 generator's read/reading/read-failed renders: no standing yet, so the views draw nothing yet. */
-export const NOTIFICATIONS_VIEWS = makeNotificationsViews(snapshotSource({}));
-
 /**
  * Settings → Notifications (§app.push/settings): phone notifications. Drawn by the Settings kit from its page
  * (src/lib/settings-pages/notifications.ts) over its one staged form (notifications-draft.ts) and its quiet-hours
- * editor, with the screen's own views for this device, the devices and Stored in. Read when the tab opens (the panel
- * is mounted only while its tab is): a clean form starts from what's saved, a form holding edits keeps them and
- * rebases on the read; the views follow the same read.
+ * editor, with the screen's own views for this device, the devices and Stored in. The live source (the actions, their
+ * busy states, re-reads and Copy Path) is one DOM-free factory (src/lib/notifications-screen.ts
+ * createNotificationsLive); the component hands it this browser's functions, and the tests and R1 states hand it
+ * stand-ins. Read when the tab opens (the panel is mounted only while its tab is): a clean form starts from what's
+ * saved, a form holding edits keeps them and rebases on the read; the views follow the same read.
  */
 export function NotificationsSettings() {
-  const form = notificationsForm;
-  const support = pushSupport();
-  const [permission, setPermission] = createSignal<NotificationPermission | "unsupported">(notificationPermission());
-  const [thisId, setThisId] = createSignal<string | null>(null);
-  const [testResult, setTestResult] = createSignal<PushTestResult | null>(null);
-  const [busy, setBusy] = createSignal<string | null>(null);
-
-  const readThisDevice = async () => {
-    const sub = await currentSubscription().catch(() => null);
-    setThisId(sub ? await deviceIdOf(sub.endpoint) : null);
-  };
-  const refresh = async () => {
-    setPermission(notificationPermission());
-    await readThisDevice();
-    await form.load();
-  };
-  onMount(() => {
-    void readThisDevice();
-    void form.load();
-  });
-
-  const busyWhy = (self: string): string | null => (!form.loaded() ? "Not read yet." : busy() !== null && busy() !== self ? "Another action is running." : null);
-
-  const act = (
-    id: "notifications.enable-device" | "notifications.disable-device" | "notifications.remove-device" | "notifications.send-test",
-    self: string,
-    words: string | undefined,
-    run: (t: Transport) => Promise<void>,
-    extra?: () => string | null,
-  ): ActionBinding =>
-    createAction(
-      NOTIFICATIONS[id],
-      async (t): Promise<SaveOutcome> => {
-        setBusy(self);
-        try {
-          await run(t);
-          return { status: "saved", notes: [] };
-        } catch (err) {
-          return { status: "failed", message: err instanceof Error && err.message ? err.message : String(err), partial: false };
-        } finally {
-          await refresh();
-          setBusy(null);
-        }
-      },
-      pageTransport,
-      solidCells,
-      { ...(words ? { busy: words } : {}), disabled: () => busyWhy(self) ?? extra?.() ?? null },
-    );
-
-  const enable = act("notifications.enable-device", "enable", "Turning On…", async () => {
-    await enableThisDevice();
-  });
-  const disable = act("notifications.disable-device", "disable", "Turning Off…", async () => {
-    await disableThisDevice();
-  });
-  const remove = (dev: PushDevice): ActionBinding =>
-    act("notifications.remove-device", `remove:${dev.id}`, undefined, async () => {
-      // This browser's own device: drop its subscription too, so nothing re-adds it.
-      if (dev.id === thisId()) await disableThisDevice();
-      else await deletePushSubscription({ id: dev.id });
-    });
-  const sendTest = act(
-    "notifications.send-test",
-    "send-test",
-    "Sending…",
-    async (t) => {
-      setTestResult(null);
-      const a = await route<PushTestResult>(t, "/api/push/test", { method: "POST", body: {} });
-      if (!a.ok) throw new Error(a.message);
-      setTestResult(a.body);
+  const live = createNotificationsLive({
+    form: notificationsForm,
+    transport: pageTransport,
+    cells: solidCells,
+    support: pushSupport(),
+    permission: () => notificationPermission(),
+    thisDeviceId: async () => {
+      const sub = await currentSubscription().catch(() => null);
+      return sub ? deviceIdOf(sub.endpoint) : null;
     },
-    () => ((pushInfo()?.devices.length ?? 0) === 0 ? "No device is subscribed yet." : null),
-  );
-
-  const source: NotificationsViewSource = {
-    info: () => (form.loaded() ? pushInfo() : null),
-    support: () => support,
-    permission: () => permission(),
-    thisDeviceId: () => thisId(),
-    testResult: () => testResult(),
-    enable,
-    disable,
-    sendTest,
-    remove,
-    copyPath: (text) => copyText(text, "Copied the path."),
-  };
-  const views = makeNotificationsViews(source);
-
+    enableDevice: () => enableThisDevice(),
+    disableDevice: () => disableThisDevice(),
+    deleteDevice: (dev: PushDevice) => deletePushSubscription({ id: dev.id }),
+    copyText: (text, done) => copyText(text, done),
+  });
+  onCleanup(() => live.dispose());
+  onMount(() => void live.open());
+  const views = makeNotificationsViews(live.source);
   return (
     <div class="notifications-screen">
-      <PageView page={PAGE} forms={[form]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} />
+      <PageView page={PAGE} forms={[notificationsForm]} words={NOTIFICATIONS_WORDS} views={views} editors={NOTIFICATIONS_EDITORS} />
     </div>
   );
 }
-
-export type { NotificationsSnapshot, NotificationsViewSource } from "../lib/notifications-screen";
-export { NOTIFICATIONS_STATES } from "./NotificationsSettings.states";

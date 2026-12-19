@@ -1,7 +1,5 @@
-import { createSignal } from "solid-js";
-import type { PushInfo } from "../../shared/protocol";
 import { joinFooter } from "./settings-draft";
-import { followNotificationsAnswers, NOTIFICATIONS_FORM } from "./settings-forms/notifications";
+import { NOTIFICATIONS_FORM } from "./settings-forms/notifications";
 import { createForm } from "./settings-kit/form";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 
@@ -13,8 +11,3 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
  */
 export const notificationsForm = createForm(NOTIFICATIONS_FORM, pageTransport, solidCells);
 joinFooter(notificationsForm);
-
-/** The last PushInfo the screen's route answered (its read, a save's): the devices and the stored contact the views draw. */
-const [info, setInfo] = createSignal<PushInfo | null>(null);
-export const pushInfo = info;
-followNotificationsAnswers(setInfo);

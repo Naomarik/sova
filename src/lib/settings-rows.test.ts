@@ -609,7 +609,8 @@ describe("button row", () => {
 
   test("default: the declared label on a button with its parity mark, and its hint", async () => {
     const out = html(() => rows.ButtonRow({ action: action(), hint: "Asks Sova about updates now." }));
-    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>/);
+    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Check Now<\/button>/);
     assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
     assert.doesNotMatch(out, /aria-busy/);
     assert.match(out, /Asks Sova about updates now\./);
@@ -705,7 +706,8 @@ describe("button row", () => {
     assert.match(placed, />Manage office<\/button>/);
     assert.equal(attr(placed, "button", "aria-label"), undefined, "the visible label is the name already");
     assert.doesNotMatch(placed, />Check Now<\/button>/);
-    assert.equal(attr(placed, "button", "data-item"), "general.check-now", "the declaration's mark stays");
+    assert.match(placed, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/, "the declaration's mark stays on the row root");
+    assert.equal(attr(placed, "button", "data-item"), undefined, "the opener has no part mark by default");
     // A later render reads the label again (a view hands it the current words, e.g. "Shortening <n> titles…").
     assert.match(html(() => rows.ButtonRow({ action: action(), label: "Shortening 37 titles…" })), />Shortening 37 titles…<\/button>/);
     // Label and busy words: the screen's busy word still wins while the action runs.
@@ -743,14 +745,14 @@ describe("button row", () => {
     const quiet = html(() => rows.ButtonRow({ action: action(), look: "quiet" }));
     assert.equal(attr(quiet, "button", "class"), "button button-ghost");
     // The look leaves the mark, the label and the hint as they were.
-    assert.equal(attr(destructive, "button", "data-item"), "general.check-now");
+    assert.match(destructive, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/);
     assert.match(destructive, />Check Now<\/button>/);
   });
 
   test("item 95: a button's title is plain data, drawn as the button's title attribute", async () => {
     const out = html(() => rows.ButtonRow({ action: action(), title: "Check which updates this source offers now" }));
     assert.equal(attr(out, "button", "title"), "Check which updates this source offers now");
-    assert.equal(attr(out, "button", "data-item"), "general.check-now");
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"/);
     // Its name stays its label: a tooltip is not a name.
     assert.equal(attr(out, "button", "aria-label"), undefined);
     assert.match(out, />Check Now<\/button>/);
@@ -926,7 +928,7 @@ describe("confirms (item 65, 101, 110)", () => {
     assert.match(out, /<div class="confirm" role="group" aria-label="Restart Sova\?" data-item="general\.probe-confirm-lines#confirm-back">/);
     assert.match(out, /data-item="general\.probe-confirm-lines#back-now"[^>]*>Restart Now<\/button>/);
     assert.match(out, /data-item="general\.probe-confirm-lines#cancel"[^>]*>Dismiss<\/button>/);
-    assert.match(out, /data-item="general\.check-now"[^>]*>Check Now<\/button>/, "the confirmAction is drawn as its own ButtonRow labelled from its declaration");
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/, "the confirmAction is drawn as its own ButtonRow labelled from its declaration");
     assert.equal([...out.matchAll(/<button\b/g)].length, 4, "trigger, yes, cancel and the confirmAction's own button");
     // Closed before any press: no confirm is drawn.
     const closed = createAction(decl, async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { question: () => ["First line."] });
@@ -995,6 +997,24 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.equal(rows.controlOff(field as never).ignore, false);
     (field as never as { pick(v: boolean): void }).pick(false);
     assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
+  });
+
+  test("item 125: ButtonRow's root carries the action's mark around the opener and its inline confirm; the opener keeps a part mark or none", async () => {
+    const { elementsOf, textOf } = await import("./settings-kit/r1.test.helper");
+    const action = createAction(SETTINGS["outreach.unlink"], async () => ({ status: "saved", notes: [] }), (async () => new Response("{}")) as Transport, plainCells);
+    void action.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const out = html(() => rows.ButtonRow({ action }));
+    const marked = elementsOf(out, "outreach.unlink");
+    assert.equal(marked.length, 1, "the action's mark is drawn once, on the row root");
+    assert.match(marked[0]!, /^<div\b[^>]*class="field row-button"[^>]*>/, "the root carries the action's mark");
+    const inside = textOf(marked[0]!);
+    assert.ok(inside.includes("Unlink Number"), "the opener's label sits inside the action mark");
+    assert.ok(inside.includes("Unlinking logs this device out of WhatsApp"), "the confirm's question sits inside the same action mark (OUT-073)");
+    const opener = /<button\b[^>]*>/.exec(marked[0]!)?.[0] ?? "";
+    assert.doesNotMatch(opener, /data-item=/, "the opener has no mark of its own by default");
+    const withPart = html(() => rows.ButtonRow({ action, part: "open" }));
+    assert.match(withPart, /<button[^>]*data-item="outreach\.unlink#open"[^>]*>Unlink Number<\/button>/);
+    assert.equal(elementsOf(withPart, "outreach.unlink").length, 1, "the root keeps the action's mark");
   });
 
   test("item 128: a change on an ignored (aria-disabled) checkbox/switch snaps the box back to what it showed and applies nothing", async () => {

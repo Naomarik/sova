@@ -706,12 +706,12 @@ export function ButtonRow(props: ButtonRowProps) {
   const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
   return (
     <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
+      <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
             class={`button${lookClass()}`}
-            data-item={id}
+            data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
             aria-label={props.name}
             disabled={action.disabled() !== null}

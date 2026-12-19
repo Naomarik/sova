@@ -598,7 +598,7 @@ test("R1's named states: the buttons a state has running are the ones it may dra
   const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
   const [n] = await drawNamedStates(screen, page as never, STATE_SPECS, html);
   assert.deepEqual([...n!.running], ["alignment.reset"], "the state's running button isn't known");
-  assert.match(n!.out, /<button[^>]*data-item="alignment\.reset"[^>]*aria-busy="true"/);
+  assert.match(n!.out, /<div class="field row-button" data-row="alignment\.reset" data-item="alignment\.reset"[^>]*>[\s\S]*?<button[^>]*aria-busy="true"/);
   assert.deepEqual(busyInState(n!.out, n!.running), [], "the running button refused");
   assert.equal(busyInState(n!.out, new Set()).length, 1);
 });

@@ -36,6 +36,9 @@ after(() => dropScratchAgentDir());
 const LOGIN_ENV = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"];
 /** A worker's Claude model, named by its flag as a worker's loadout names it. */
 const MODEL = "claude-sonnet-4-5";
+/** The provider the extension registers its models under, and the worker's model as its provider/id ref. */
+const PROVIDER = "claude-code-cli";
+const MODEL_REF = `${PROVIDER}/${MODEL}`;
 type Registered = { models: { id: string }[]; streamSimple(model: unknown, context: unknown, options: unknown): AsyncIterable<unknown> };
 const marker = globalThis as Record<symbol, { stopWatch?: () => void } | undefined>;
 const forgetRegistration = () => {
@@ -83,9 +86,9 @@ export const CLAUDE_CODE: HandOff = {
       handlers.get("session_start")?.({}, ctx);
       const p = provider as Registered | null;
       if (!p) return normalized({ registered: false }, world);
-      const def = p.models.find((m) => m.id === MODEL);
+      const def = p.models.find((m) => `${PROVIDER}/${m.id}` === MODEL_REF);
       if (!def) return normalized({ registered: true, offered: p.models.map((m) => m.id) }, world);
-      const model = { ...def, provider: "claude-code-cli", api: "claude-code-cli", baseUrl: "claude-code-cli://local" };
+      const model = { ...def, provider: PROVIDER, api: "claude-code-cli", baseUrl: "claude-code-cli://local" };
       try {
         for await (const _ of p.streamSimple(model, { systemPrompt: "You are pi.", tools: [], messages: [{ role: "user", content: "hi", timestamp: 1 }] }, { sessionId: "pi-session-1" }));
       } catch {

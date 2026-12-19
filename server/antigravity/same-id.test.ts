@@ -78,7 +78,6 @@ const REVIEWED: Record<string, string> = {
   "src/lib/overseer-draft.ts": "one worker backend's options, as server/delegate.ts",
   "pi-config/extensions/mode/routing.ts": "one worker backend's options, as server/delegate.ts",
   "pi-config/extensions/claude-code/provider/index.ts": "Claude Code's provider registering its own models",
-  "server/settings-proof/handoff-claude-code.test.helper.ts": "Claude Code's provider's own registered models (its index.ts above), picked as a worker's launch names one",
   "pi-config/extensions/model-levels/core.ts": "one provider's overlay, searched within that provider",
   "server/fireworks/list-file.ts": "the saved Fireworks list: Fireworks' models only",
   "src/components/VoiceCalibration.tsx": "voice models, not chat models",

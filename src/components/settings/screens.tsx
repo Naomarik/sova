@@ -106,7 +106,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../VoiceSetup"), import("../../../shared/settings/voice")]).then(([m, d]) => ({ view: () => <m.VoiceSettingsSection />, decls: own(d.VOICE) })),
   // The settings are read when the tab opens.
   experimental: () =>
-    Promise.all([import("../ExperimentalSettings"), import("../../../shared/settings/experimental")]).then(([m, d]) => ({ view: () => <m.ExperimentalPanel />, decls: own(d.EXPERIMENTAL) })),
+    Promise.all([import("../ExperimentalSettings"), import("../../../shared/settings/experimental")]).then(([m, d]) => ({ view: () => <m.ExperimentalSettings />, decls: own(d.EXPERIMENTAL) })),
 };
 
 /** The screens' chunks, each loaded once; a failed one loads afresh on the next ask (Try Again, a hover). */

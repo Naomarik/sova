@@ -126,7 +126,10 @@ describe("the model policy's read point says what is stored and why", () => {
       assert.deepEqual(readModelPolicy(), EMPTY_POLICY, text);
     }
     writeFileSync(FILE(), JSON.stringify({ version: 1, disabledProviders: "nope", subagentDisabledModels: [] }));
-    for (const id of IDS) assert.deepEqual(modelPolicyInForce()[id].value, [], id);
+    for (const id of IDS) assert.deepEqual(modelPolicyInForce()[id], { value: [], why: "default", stored: undefined }, `a refused list is not stored: ${id}`);
+    assert.deepEqual(readModelPolicy(), EMPTY_POLICY);
+    writeFileSync(FILE(), JSON.stringify({ version: 1, disabledProviders: "nope", subagentDisabledProviders: ["x"] }));
+    for (const id of IDS) assert.deepEqual(modelPolicyInForce()[id], { value: [], why: "default", stored: undefined }, `the owner discarded the whole file: ${id}`);
     assert.deepEqual(readModelPolicy(), EMPTY_POLICY);
   });
 
@@ -134,8 +137,8 @@ describe("the model policy's read point says what is stored and why", () => {
     rmSync(LEGACY(), { force: true });
     writeFileSync(FILE(), JSON.stringify({ version: 1, disabledProviders: ["ZAI", "zai", " anthropic "], disabledModels: ["OpenAI/GPT"] }));
     const old = modelPolicyInForce();
-    assert.deepEqual(old["models.providers-off"], { value: [], why: "stored", stored: [] });
-    assert.deepEqual(old["models.models-off"], { value: [], why: "stored", stored: [] });
+    assert.deepEqual(old["models.providers-off"], { value: [], why: "default", stored: undefined }, "an old-shape bare list is not a stored global list");
+    assert.deepEqual(old["models.models-off"], { value: [], why: "default", stored: undefined });
     assert.deepEqual(old["models.subagent-providers-off"], { value: ["anthropic", "zai"], why: "stored", stored: ["anthropic", "zai"] });
     assert.deepEqual(old["models.subagent-models-off"], { value: ["openai/gpt"], why: "stored", stored: ["openai/gpt"] });
     assert.deepEqual(readModelPolicy(), { disabledProviders: [], disabledModels: [], subagentDisabledProviders: ["anthropic", "zai"], subagentDisabledModels: ["openai/gpt"] });
@@ -248,6 +251,28 @@ describe("the model policy's read point says what is stored and why", () => {
     assert.ok(combos >= 50, `compared ${combos} files`);
   });
 });
+
+describe("one reader in the owner: readModelPolicy goes through the read point (desk S1)", () => {
+  test("readModelPolicy opens no file itself; it answers through modelPolicyInForce", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "model-policy.ts"), "utf8");
+    const body = functionBody(source, "readModelPolicy");
+    assert.match(body, /modelPolicyInForce\(/, "readModelPolicy calls the read point");
+    assert.ok(!/readFileSync|JSON\.parse|\bread\(|\breadDoc\(/.test(body), `readModelPolicy opens no file itself:\n${body}`);
+  });
+});
+
+/** The source of one function declaration, braces matched. */
+function functionBody(source: string, name: string): string {
+  const at = source.search(new RegExp(`\\bfunction\\s+${name}\\s*\\(`));
+  assert.ok(at >= 0, `function ${name} is in the source`);
+  const open = source.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
+  }
+  assert.fail(`function ${name} has no end`);
+}
 
 // ── The scan ────────────────────────────────────────────────────────────────
 

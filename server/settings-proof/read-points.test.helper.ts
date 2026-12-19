@@ -96,12 +96,13 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "baton",
       "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),
   // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
   "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
+  // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
+  "browser-accounts-tab": "browser store: read by the screen's kit row",
 };

@@ -266,13 +266,29 @@ test("createAction: a confirm's options are offered with their declared defaults
   assert.equal(runs.length, before);
 });
 
+test("desk 2 (a/b): a visit's end clears only the actions the page was given; another page's action and one never given keep their errors", async () => {
+  const decl = SETTINGS["general.move-chats"];
+  const make = () => createAction(decl, async () => ({ status: "refused", message: "Chats didn't move.", partial: false }), okTransport, plainCells);
+  const mine = make();
+  const theirs = make();
+  const unowned = make();
+  for (const a of [mine, theirs, unowned]) assert.equal((await a.press(async () => true)).status, "refused");
+  endVisit([], [mine]);
+  assert.equal(mine.error(), null, "the page's own action is cleared");
+  assert.equal(theirs.error()?.message, "Chats didn't move.", "another page's action keeps its error");
+  assert.equal(unowned.error()?.message, "Chats didn't move.", "an action never given to the page keeps its error");
+  endVisit([], [theirs]);
+  assert.equal(theirs.error(), null, "that page's own visit clears its action");
+  assert.equal(unowned.error()?.message, "Chats didn't move.");
+});
+
 test("item 92: a visit's end clears an action's error; the next confirm opens clean and asks its question", async () => {
   const decl = SETTINGS["general.move-chats"];
   let asked = 0;
   const action = createAction(decl, async () => ({ status: "refused", message: "Chats didn't move.", partial: false }), okTransport, plainCells);
   assert.equal((await action.press(async () => (asked++, true))).status, "refused");
   assert.deepEqual(action.error(), { message: "Chats didn't move.", partial: false });
-  endVisit([]);
+  endVisit([], [action]);
   assert.equal(action.error(), null, "the visit's end clears the action's error");
   asked = 0;
   assert.deepEqual(await action.press(async () => (asked++, false)), { status: "skipped", why: "clean" });

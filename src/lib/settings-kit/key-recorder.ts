@@ -68,6 +68,15 @@ export interface KeyCaptureStep {
 }
 
 const stepOf = (capture: KeyCapture, outcome: KeyCaptureOutcome, take = false): KeyCaptureStep => ({ capture, outcome, take });
+
+/** Whether the recorder is listening now: the row's recording state, what a screen's "No Key" and Reset read. */
+export const isListening = (capture: KeyCapture): boolean => capture.state === "listening";
+
+/**
+ * Whether a screen's "No Key" control shows: while the recorder listens and the row holds a chord (today's Keyboard:
+ * isRec() && r.chord). Not recording: absent, even with a chord; gone once a capture, Escape or Tab ends listening.
+ */
+export const showsNoKey = (capture: KeyCapture, chord: string | null): boolean => isListening(capture) && chord !== null;
 const listening = (first: string | null): KeyCapture => ({ state: "listening", first });
 const NONE: KeyCaptureOutcome = { kind: "none" };
 

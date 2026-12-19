@@ -59,8 +59,8 @@ const cleanList = (value: unknown, kind: "provider" | "model"): string[] | null 
 
 /** Tolerant parse of either file shape. A foreign shape reads as "nothing disabled", matching the
     extensions' own parse: a policy file nobody can understand must not take model use down. */
-function parse(data: Record<string, unknown>): ModelPolicy {
-  if (data.version !== 1) return EMPTY_POLICY;
+function parseDetailed(data: Record<string, unknown>): { policy: ModelPolicy; valid: boolean; unified: boolean } {
+  if (data.version !== 1) return { policy: EMPTY_POLICY, valid: false, unified: false };
   // The legacy file carries the two bare keys and means them as subagent restrictions; the unified
   // file names its subagent lists, so its bare keys are the global ones.
   const unified = "subagentDisabledProviders" in data || "subagentDisabledModels" in data;
@@ -68,10 +68,15 @@ function parse(data: Record<string, unknown>): ModelPolicy {
   const models = cleanList(data.disabledModels, "model");
   const subProviders = cleanList(data.subagentDisabledProviders, "provider");
   const subModels = cleanList(data.subagentDisabledModels, "model");
-  if (!providers || !models || !subProviders || !subModels) return EMPTY_POLICY;
-  return unified
+  if (!providers || !models || !subProviders || !subModels) return { policy: EMPTY_POLICY, valid: false, unified };
+  const policy = unified
     ? { disabledProviders: providers, disabledModels: models, subagentDisabledProviders: subProviders, subagentDisabledModels: subModels }
     : { ...EMPTY_POLICY, subagentDisabledProviders: providers, subagentDisabledModels: models };
+  return { policy, valid: true, unified };
+}
+
+function parse(data: Record<string, unknown>): ModelPolicy {
+  return parseDetailed(data).policy;
 }
 
 function read(file: string): ModelPolicy | null {
@@ -99,8 +104,9 @@ function readDoc(file: string): { present: false } | { present: true; doc: unkno
   }
 }
 
-/** A parsed document's policy as the owner reads the whole document (an object of another shape reads as nothing off). */
-const policyOfDoc = (doc: unknown): ModelPolicy => (isDoc(doc) ? parse(doc) : EMPTY_POLICY);
+/** A parsed document's policy and whether the owner kept it whole (an object of another shape or a refused list is discarded whole; an old-shape file keeps only its subagent lists). */
+const parsedOfDoc = (doc: unknown): { policy: ModelPolicy; valid: boolean; unified: boolean } =>
+  isDoc(doc) ? parseDetailed(doc) : { policy: EMPTY_POLICY, valid: false, unified: false };
 
 /**
  * The one read point of Settings → Models' policy (rule R3): the four lists in force — what is stored (canonicalized by
@@ -114,14 +120,17 @@ const policyOfDoc = (doc: unknown): ModelPolicy => (isDoc(doc) ? parse(doc) : EM
 export function modelPolicyInForce(file: string = FILE, legacyFile: string = LEGACY_FILE): ModelPolicyInForce {
   const primary = readDoc(file);
   const doc = primary.present ? primary.doc : undefined;
-  const parsed = primary.present ? policyOfDoc(primary.doc) : EMPTY_POLICY;
+  const parsed = primary.present ? parsedOfDoc(primary.doc) : { policy: EMPTY_POLICY, valid: false, unified: false };
   const legacy = primary.present ? null : read(legacyFile);
   const inherited = (key: keyof ModelPolicy) => (legacy ? { inherited: { value: legacy[key], from: LEGACY_FROM } } : {});
+  // A list the owner discarded is not stored: a refused value is discarded whole, and an old-shape file's bare
+  // lists are only the subagent lists (its global lists are not stored).
+  const stored = (key: keyof ModelPolicy, global: boolean): string[] | undefined => (parsed.valid && !(global && !parsed.unified) ? parsed.policy[key] : undefined);
   return {
-    "models.providers-off": inForce(MODELS["models.providers-off"], { doc, parse: () => parsed.disabledProviders, ...inherited("disabledProviders") }),
-    "models.models-off": inForce(MODELS["models.models-off"], { doc, parse: () => parsed.disabledModels, ...inherited("disabledModels") }),
-    "models.subagent-providers-off": inForce(MODELS["models.subagent-providers-off"], { doc, parse: () => parsed.subagentDisabledProviders, ...inherited("subagentDisabledProviders") }),
-    "models.subagent-models-off": inForce(MODELS["models.subagent-models-off"], { doc, parse: () => parsed.subagentDisabledModels, ...inherited("subagentDisabledModels") }),
+    "models.providers-off": inForce(MODELS["models.providers-off"], { doc, parse: () => stored("disabledProviders", true), ...inherited("disabledProviders") }),
+    "models.models-off": inForce(MODELS["models.models-off"], { doc, parse: () => stored("disabledModels", true), ...inherited("disabledModels") }),
+    "models.subagent-providers-off": inForce(MODELS["models.subagent-providers-off"], { doc, parse: () => stored("subagentDisabledProviders", false), ...inherited("subagentDisabledProviders") }),
+    "models.subagent-models-off": inForce(MODELS["models.subagent-models-off"], { doc, parse: () => stored("subagentDisabledModels", false), ...inherited("subagentDisabledModels") }),
   };
 }
 

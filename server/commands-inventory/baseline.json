@@ -772,6 +772,7 @@
     "src/components/Sidebar.tsx": ["global"],
     "src/components/VoiceInput.tsx": ["window"],
     "src/components/WorktreesModal.tsx": ["document"],
+    "src/components/form/key-recorder.tsx": ["window"],
     "src/lib/card-box.ts": ["global"],
     "src/vis/kinds/frame/srcdoc.ts": ["global"]
   },

@@ -405,8 +405,8 @@ test("the real SummariesSettings component hands PageView its forms, views, edit
   // The offer and actions are handed to PageView (the row drawers' render above proves the props that throw when
   // missing are passed; these two don't throw, so the component's source holds them).
   const source = readFileSync(fileURLToPath(new URL("../components/SummariesSettings.tsx", import.meta.url)), "utf8");
-  assert.match(source, /offer=\{SUMMARIES_OFFER\}/, "PageView gets the screen's live offer read");
-  assert.match(source, /actions=\{SUMMARIES_ACTIONS\}/, "PageView gets the page's actions, so endVisit clears the Shorten error");
+  assert.ok(source.includes("offer={SUMMARIES_OFFER}"), "PageView gets the screen's live offer read");
+  assert.ok(source.includes("actions={SUMMARIES_ACTIONS}"), "PageView gets the page's actions, so endVisit clears the Shorten error");
   state.setSummariesModelList(null);
 });
 

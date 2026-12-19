@@ -48,6 +48,12 @@ export interface ActionLook {
 const looks = new WeakMap<ActionBinding, ActionLook>();
 const plainLook: ActionLook = { hidden: () => false };
 
+/** Kit-internal (item 92): clears every action's last error, as a page visit ends; declarations and running state stay. */
+const errorClearers = new Set<() => void>();
+export function clearActionErrors(): void {
+  for (const clear of errorClearers) clear();
+}
+
 /** A button's look, as its createAction options gave it; a binding made elsewhere (a test's) has the plain one. */
 export const actionLook = (binding: ActionBinding): ActionLook => looks.get(binding) ?? plainLook;
 
@@ -102,5 +108,6 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     disabled: () => opts.disabled?.() ?? null,
   };
   looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
+  errorClearers.add(() => error.set(null));
   return binding;
 }

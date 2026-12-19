@@ -399,7 +399,7 @@ test("a read that hands a secret anything but its default is refused: the form i
   const LEAK = "cf_live_x";
   // The read itself: the form stays unread, and its error names the setting, never the value.
   const leaky = fakeServer({ [key]: LEAK });
-  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells);
+  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells, { outside: () => "account" });
   await form.load();
   assert.match(form.loadError() ?? "", /public-links\.account-token is a secret/);
   assert.doesNotMatch(form.loadError() ?? "", new RegExp(LEAK));
@@ -407,7 +407,7 @@ test("a read that hands a secret anything but its default is refused: the form i
   assert.equal(form.field(key).saved(), undefined);
   // The read a save makes first: nothing is sent.
   const later = fakeServer({ [key]: "" });
-  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells, { outside: () => "account" });
   await saving.load();
   saving.field(key).input("cf_new");
   later.state.doc[key] = LEAK;
@@ -420,11 +420,12 @@ test("a read that hands a secret anything but its default is refused: the form i
     { ...specOf([key], "staged", "Public links"), read: async () => ({ values: { [key]: "" }, inForce: { [key]: { value: LEAK, why: "inherited", stored: undefined } } }) as never },
     leaky.t,
     plainCells,
+    { outside: () => "account" },
   );
   await inForce.load();
   assert.match(inForce.loadError() ?? "", /is a secret/);
   // Its default is taken.
-  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells, { outside: () => "account" });
   later.state.doc[key] = "";
   await fine.load();
   assert.equal(fine.loadError(), null);

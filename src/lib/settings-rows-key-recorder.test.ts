@@ -44,7 +44,7 @@ async function form(chord: string | null = null, load = true) {
     read: async () => ({ values: { [GW]: { chord } } }) as never,
     write: async () => ({ ok: true, read: { values: { [GW]: { chord } } } }) as never,
   };
-  const f = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+  const f = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
   if (load) await f.load();
   return { f, part: f.part(GW, CHORD_PART) };
 }

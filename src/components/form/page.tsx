@@ -22,7 +22,7 @@ import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/s
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
-import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, controlOff, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
 
 export type { OfferRead } from "../../../shared/settings-kit";
 
@@ -51,10 +51,15 @@ export interface FormWords {
   saveFailed?: string;
   /** After the reason, never on a save that landed in part. */
   saveUnchanged?: string;
+  /**
+   * After the reason on a save that landed in part (Overseer: "Your other changes were saved."). Left out: the kit
+   * writes nothing there (the reason alone, as today's default). Plain data, no function.
+   */
+  savePartial?: string;
 }
 
 /** A screen's words with the kit's filled in where it says none: what its banners say, and what R1 looks for. */
-export type ResolvedFormWords = Required<FormWords> & { readonly savedWithNotes: string };
+export type ResolvedFormWords = Required<Omit<FormWords, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /**
  * A page's words: one set for every form of the screen, or each form's own (a screen with two forms that save
@@ -95,15 +100,20 @@ export const formWordsOf = (w: FormWords): ResolvedFormWords => ({
   readUnchanged: w.readUnchanged ?? FORM_SENTENCES.readUnchanged,
   saveFailed: w.saveFailed ?? FORM_SENTENCES.saveFailed,
   saveUnchanged: w.saveUnchanged ?? FORM_SENTENCES.saveUnchanged,
+  ...(w.savePartial !== undefined ? { savePartial: w.savePartial } : {}),
   savedWithNotes: FORM_SENTENCES.savedWithNotes,
 });
 
 /** A failed read's banner body: the screen's own unchanged words only, never the read's error text (item 118). */
 export const readFailedBody = (w: ResolvedFormWords): string => w.readUnchanged;
 
-/** A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. */
+/**
+ * A failed save's banner body: the reason, then (unless part of it landed) that the saved setting is unchanged. A save
+ * that landed in part never says the saved setting is unchanged: it adds the form's `savePartial` sentence when it
+ * has one, else the reason alone.
+ */
 export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): string =>
-  failure.partial ? sentence(failure.message) : `${sentence(failure.message)} ${w.saveUnchanged}`;
+  failure.partial ? (w.savePartial ? `${sentence(failure.message)} ${w.savePartial}` : sentence(failure.message)) : `${sentence(failure.message)} ${w.saveUnchanged}`;
 
 /**
  * Whether the page draws a form's save-failed banner. An immediate form whose field rows already say how their own
@@ -239,16 +249,23 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} offer={props.view.offer} />);
   }
   if ("reset" in item) {
-    // Stages each named setting's default, as any edit: Save Changes writes them.
+    // Stages each named setting's default, as any edit: Save Changes writes them. Item 119: off because its own form
+    // saves (no other declared reason), it is aria-disabled and ignores presses, so focus stays on it.
     const fields = item.reset.map((id) => fieldOf(forms, id));
+    const ownSaving = () => !atDefaults(fields) && fields.some((f) => controlOff(f).ariaDisabled === "true");
+    const nativeOff = () => atDefaults(fields) || fields.some((f) => controlOff(f).disabled);
     return (
       <div class="cluster" data-item={item.part}>
         <button
           type="button"
           class="button button-ghost"
-          disabled={fields.some((f) => f.disabled() !== null) || atDefaults(fields)}
+          disabled={nativeOff()}
+          aria-disabled={nativeOff() || ownSaving() ? "true" : undefined}
           aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
-          onClick={() => fields.forEach((f) => f.toDefault())}
+          onClick={() => {
+            if (nativeOff() || ownSaving()) return;
+            fields.forEach((f) => f.toDefault());
+          }}
         >
           {item.label}
         </button>

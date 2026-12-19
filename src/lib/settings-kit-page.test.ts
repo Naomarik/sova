@@ -405,6 +405,29 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
   assert.doesNotMatch(plainOut, /#options-unchecked/);
 });
 
+test("item 72: a save that landed in part says the form's savePartial sentence after the reason; without it the reason alone", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const reason = "one part didn't land";
+  const partialSpec: FormSpec<"alignment.visuals"> = {
+    ...specOf(["alignment.visuals"], "staged", s),
+    async write() {
+      return { ok: false, outcome: "failed", message: reason, partial: true };
+    },
+  };
+  const form = createForm(partialSpec, t, plainCells);
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  assert.equal((await form.save()).status, "failed");
+  const words = { readFailed: "Couldn't read the alignment settings.", saveFailed: "Couldn't save the alignment settings.", savePartial: "Your other changes were saved." };
+  // With savePartial: the reason, then the sentence.
+  const withIt = render(ALIGN, form, words);
+  assert.equal(banner(withIt, "frame:alignment#save-error")?.body, `${reason}. Your other changes were saved.`, "the partial save's body is the reason then the form's savePartial sentence");
+  assert.ok(!withIt.includes("unchanged"), "a save that landed in part never says the saved setting is unchanged");
+  // Left out: the reason alone (no unchanged sentence either).
+  const withoutIt = render(ALIGN, form, { readFailed: words.readFailed, saveFailed: words.saveFailed });
+  assert.equal(banner(withoutIt, "frame:alignment#save-error")?.body, `${reason}.`, "without savePartial the partial save's body is the reason alone");
+});
+
 test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
   const { s, t } = fakeServer({ "experimental.team-briefing": false, "experimental.briefing-mode": "all" });
   const form = createForm(specOf(["experimental.team-briefing", "experimental.briefing-mode"], "staged", s), t, plainCells);

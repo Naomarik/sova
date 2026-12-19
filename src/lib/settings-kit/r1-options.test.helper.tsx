@@ -14,6 +14,9 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
+/** A screen whose form says what a save that landed in part left saved (item 72, Overseer's OVR-007). */
+export const PARTIAL_WORDS = { ...OWN_WORDS, savePartial: "Your other changes were saved." };
+
 /**
  * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
  * do; the page with two forms also names its one failed-read banner title (`readFailedPage`).

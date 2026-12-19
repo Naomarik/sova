@@ -349,6 +349,43 @@ test("R1 reads every banner sentence as the screen says it (formWordsOf): its ow
   );
 });
 
+test("item 72: R1 reads a form's savePartial sentence on a save that landed in part, and only there", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, OWN_WORDS, PARTIAL_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PARTIAL_WORDS" });
+  const specs = [OPTIONS_SPECS[1]!];
+  assert.equal(screen.sentencesOf({} as never).savePartial, PARTIAL_WORDS.savePartial, "R1's sentences carry the screen's savePartial sentence");
+  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS), [], "a partial save says the form's savePartial sentence after the reason");
+  // The sentence missing from the partial save's banner: red.
+  const stripped = (out: string) => out.split(PARTIAL_WORDS.savePartial).join("");
+  assert.deepEqual(await bannerCheck(screen, specs, PARTIAL_WORDS, stripped), [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`], "a partial save that drops its savePartial sentence is red");
+  // A page showing the kit's default words where the screen set savePartial: the partial save says no sentence, so red.
+  assert.deepEqual(
+    await bannerCheck(screen, specs, { readFailed: PARTIAL_WORDS.readFailed, readUnchanged: PARTIAL_WORDS.readUnchanged, saveFailed: PARTIAL_WORDS.saveFailed, saveUnchanged: PARTIAL_WORDS.saveUnchanged }),
+    [`the partial save doesn't say "${PARTIAL_WORDS.savePartial}"`],
+    "savePartial is the screen's own words: the kit sets none",
+  );
+  // Left out (a screen with no savePartial words): the partial save says the reason alone and passes.
+  const own = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
+  assert.equal(own.sentencesOf({} as never).savePartial, undefined, "no savePartial sentence unless the screen sets one");
+  assert.deepEqual(await bannerCheck(own, specs, OWN_WORDS), [], "without savePartial the reason-only partial banner passes");
+  // A save that landed nothing says no savePartial sentence: red if its banner carries it.
+  const { bannerProblems } = await import("./settings-kit/r1.test.helper");
+  const sentences = { ...PARTIAL_WORDS, readUnchanged: PARTIAL_WORDS.readUnchanged, savedWithNotes: "Saved, with notes." };
+  const empty = "<div></div>";
+  const base = {
+    ready: empty,
+    readFailed: { out: empty, sentences: [] },
+    partial: { out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} one part. ${sentences.savePartial}</div>`, sentences, immediate: false },
+    savedWithNotes: { out: empty, sentences, immediate: false },
+  };
+  const failedSays = bannerProblems("alignment", {
+    ...base,
+    saveFailed: [{ out: `<div data-item="frame:alignment#save-error">${sentences.saveFailed} boom. ${sentences.savePartial}</div>`, sentences, immediate: false }],
+  });
+  assert.ok(failedSays.some((p) => p.includes(`a save that landed nothing says "${sentences.savePartial}"`)), `a failed save saying savePartial is red: ${failedSays.join(" | ")}`);
+});
+
 test("R1 reads each form's banners against that form's own words (PageWords per form): two forms, two save-failed titles", async () => {
   const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS, PER_FORM_WORDS } = await import("./settings-kit/r1-options.test.helper");
@@ -698,11 +735,20 @@ test("R1 over composites while their form saves: each part row's controls are of
   const leftOn = (forms: Forms) => {
     const out = draw(forms);
     const row = r1.elementsOf(out, port)[0]!;
-    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, "$1"));
   };
   const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
   assert.equal(on.problems.length, 1);
   assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+  // Item 119: a box drawn with the native disabled attribute while its own form saves is red too (focus would drop).
+  const nativeOff = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, '$1 disabled=""'));
+  };
+  const nat = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), nativeOff);
+  assert.equal(nat.problems.length, 1);
+  assert.match(nat.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) uses native disabled while its own form saves`));
 });
 
 test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {

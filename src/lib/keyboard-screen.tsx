@@ -31,7 +31,8 @@ import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPi
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, RowConfirmBinding, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow, type KeyRecorderConfirm } from "../components/form/key-recorder";
 import { RowConfirm } from "../components/form/row-confirm";
-import { ButtonRow, ChoiceRow, readLineId, rowBusy } from "../components/form/rows";
+import { ChoiceSelectRow } from "../components/form/choice-select";
+import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
 import { formatChord } from "./key-bindings";
@@ -80,7 +81,8 @@ import {
   undoableReset,
 } from "./keyboard-sets";
 import { makeKeyboardActions } from "./keyboard-actions";
-import { clearActionConfirms, createActionPart, createRowConfirm } from "./settings-kit/actions";
+import { clearActionConfirms, createActionPart } from "./settings-kit/actions";
+import { createRowConfirm } from "./settings-kit/row-confirm";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { solidCells } from "./settings-kit/solid";
@@ -624,7 +626,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         return a?.state === "failed" ? null : a;
       },
     };
-    return <ChoiceRow field={row as FieldBinding<KeyboardSetPick | null>} copy={{ as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." }} />;
+    return <ChoiceSelectRow field={row as FieldBinding<KeyboardSetPick | null>} copy={{ as: "select", hint: "Sets are shared by every device; the one you pick is in force in this browser." }} />;
   };
 
   const renderNotices = (): JSX.Element => (

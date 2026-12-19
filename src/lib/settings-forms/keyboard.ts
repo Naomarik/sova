@@ -26,7 +26,7 @@ import { announce } from "../ui-state";
 import type { Cells } from "../settings-kit/cells";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { same, createForm } from "../settings-kit/form";
-import { optionsFromProblem } from "../settings-kit/options-from";
+import { optionsFromField, optionsFromProblem } from "../settings-kit/options-from";
 import { UNREACHABLE } from "../settings-kit/http";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
@@ -157,6 +157,8 @@ export const KEYBOARD_FORM: FormSpec<Ids> & { readonly screen: "keyboard" } = {
   label: "Keyboard",
   save: "immediate",
   settings: ["keyboard.set", "keyboard.sets"],
+  // Kit 147: keyboard.set's optionsFrom field model (its options come from keyboard.sets' live value).
+  optionsFrom: optionsFromField,
   // KEY-008: an edit made while a failed write is in flight is dropped with it (Kit item 112), as today.
   dropLaterEditsOnFailure: true,
   read: (t) => readKeyboardForm(t, () => ({ saving: false, loaded: false })),

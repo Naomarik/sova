@@ -296,9 +296,10 @@ async function bannerCheck(
     return { out: draw(forms), sentences: screen.sentencesOf(form), immediate: form.saves === "immediate", forms };
   };
   const read = await state({ read: "fail" }, null);
+  const pageTitle = specs.length > 1 ? (pageWords as { readFailedPage?: string }).readFailedPage : undefined;
   return bannerProblems(s, {
     ready: (await state({}, null)).out,
-    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf) },
+    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
     partial: await state({ write: "partial" }, 0),
     savedWithNotes: await state({ write: "notes" }, 0),
@@ -419,6 +420,26 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
     ["view v: draws fact general.version, which it doesn't declare (facts)", "view v: draws action general.check-now, which it doesn't declare (actions)"],
     "a view's facts and actions are each checked both ways",
   );
+});
+
+test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const empty = "<div></div>";
+  const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes." }];
+  const pageTitle = "Couldn't load the alignment settings.";
+  const bannerHtml = (title: string, body: string) => `<div data-item="frame:alignment#load-error"><p>${title}</p><p>${body}</p><button>Try Again</button></div>`;
+  const renders = (readOut: string, pageTitle?: string) => ({
+    ready: empty,
+    readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
+    saveFailed: [],
+    partial: { out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false },
+    savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
+  });
+  assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
+  const two = bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed.") + bannerHtml(pageTitle, "second. Nothing was changed."), pageTitle));
+  assert.ok(two.some((p) => /the read-failed state draws 2 load-error banners, not one/.test(p)), `two banners are red: ${two.join(" | ")}`);
+  const wrongTitle = bannerProblems("alignment", renders(bannerHtml("Couldn't read A.", "boom. Nothing was changed."), pageTitle));
+  assert.ok(wrongTitle.some((p) => p.includes(`the read-failed banner doesn't say "${pageTitle}"`)), `a missing readFailedPage title is red: ${wrongTitle.join(" | ")}`);
 });
 
 test("item 81: R1 gathers every failure of a run: two independent faults are both reported, and each alone is red", async () => {

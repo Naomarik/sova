@@ -31,12 +31,15 @@ const CARD_OPENING = "# The plan this chat is implementing";
 let s: HermeticServer;
 let env: ProofEnv;
 const bodies: string[] = [];
+/** The Authorization header each recorded request carried, in the same order as `bodies`. */
+const auths: (string | undefined)[] = [];
 const recorder = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c: Buffer) => chunks.push(c));
   req.on("end", () => {
     const body = Buffer.concat(chunks);
     bodies.push(body.toString("utf8"));
+    auths.push(req.headers.authorization);
     const out = request({ host: "127.0.0.1", port: s.mockPort, path: req.url, method: req.method, headers: req.headers }, (back) => {
       res.writeHead(back.statusCode ?? 502, back.headers);
       back.pipe(res);
@@ -125,6 +128,7 @@ async function aChatWithPlan(): Promise<Chat> {
 }
 
 let workers = 0;
+const startedWorkers: Worker[] = [];
 type Worker = { task: string; id: string };
 /** The chat starts a worker (agent_ops spawn, as its model calls it): the worker's task and id. */
 async function aWorker(c: Chat): Promise<Worker> {
@@ -134,28 +138,35 @@ async function aWorker(c: Chat): Promise<Worker> {
   const said = bodies.flatMap((b) => messagesOf(b).filter((m) => m.role === "tool").map(textOf)).find((t) => new RegExp(`ag_\\d+\\s+w${n}\\s`).test(t));
   const id = said && new RegExp(`(ag_\\d+)\\s+w${n}\\s`).exec(said)?.[1];
   if (!id) throw new Error(`worker w${n} wasn't started`);
-  return { task, id };
+  const worker = { task, id };
+  startedWorkers.push(worker);
+  return worker;
 }
 /** The worker's own model requests (its first user message is its task; the chat's carries the call around it). */
 const requestsOf = (w: Worker) =>
-  bodies.filter((b) => {
-    const first = textOf(messagesOf(b).find((m) => m.role === "user"));
-    return first.includes(w.task) && !first.includes("[[call:");
-  });
+  bodies
+    .map((body, i) => ({ body, authorization: auths[i] }))
+    .filter(({ body }) => {
+      const first = textOf(messagesOf(body).find((m) => m.role === "user"));
+      return first.includes(w.task) && !first.includes("[[call:");
+    });
 /** Whether the request carries the chat's plan: its system prompt holds the card. */
 const carriesPlan = (body: string) => messagesOf(body).filter((m) => m.role === "system" || m.role === "developer").map(textOf).join("\n").includes(CARD_OPENING);
 /** Whether a new worker the chat starts is handed the plan, at its first model request. */
 async function newWorkerHandedPlan(c: Chat): Promise<boolean> {
   const w = await aWorker(c);
-  return carriesPlan(await until(`${w.id}'s first request`, () => requestsOf(w)[0]));
+  return carriesPlan((await until(`${w.id}'s first request`, () => requestsOf(w)[0])).body);
 }
 let steers = 0;
 /** A worker started before the save, given more work after it (agent_ops steer, as its chat sends it): whether its next request carries the plan. */
 async function steeredHandedPlan(c: Chat, w: Worker): Promise<boolean> {
   const word = `Steer ${++steers}: say done again.`;
   await turn(c, call("agent_ops", { op: "steer", id: w.id, message: word }));
-  return carriesPlan(await until(`${w.id}'s request after ${word}`, () => requestsOf(w).find((b) => messagesOf(b).some((m) => m.role === "user" && textOf(m).includes(word)))));
+  return carriesPlan((await until(`${w.id}'s request after ${word}`, () => requestsOf(w).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))))).body);
 }
+
+/** The API key pi's auth.json holds for the stand-in's provider, as the Accounts screen's save leaves it. */
+const saveWorkerKey = (key: string) => writeFileSync(join(s.agentDir, "auth.json"), JSON.stringify({ mock: { type: "api_key", key } }));
 
 /** One chat for the whole proof, its plan agreed once, before the first save: each save's worker is its next one. */
 let chat: Promise<Chat> | undefined;
@@ -173,7 +184,21 @@ const PLACE: PlaceProof<boolean, boolean> = {
 const binding: SettingBinding = { save: EXPERIMENTAL_BINDINGS["experimental.plan-to-workers"].save, places: {} };
 
 test("Hand a chat's plan to its workers: on, the next worker a chat starts is handed its agreed plan; off, it isn't", { timeout: 600_000 }, async () => {
+  saveWorkerKey("proof-worker-key-1");
   assert.deepEqual(await proveOnePlace(SETTINGS["experimental.plan-to-workers"], "workers", "pi-config/extensions/subagents/index.ts", binding, PLACE, env), []);
+
+  // accounts.api-keys × workers (R5 layer 3): a key in the agent dir's auth.json reaches the worker's provider,
+  // and the worker's own pi process reads a key saved afterwards at its next request.
+  const lastWorker = startedWorkers.at(-1)!;
+  const first = requestsOf(lastWorker)[0];
+  assert.equal(first?.authorization, "Bearer proof-worker-key-1", "the worker's request was sent with auth.json's saved key");
+  saveWorkerKey("proof-worker-key-2");
+  const word = "Auth key two: say done again.";
+  await turn(await theChat(), call("agent_ops", { op: "steer", id: lastWorker.id, message: word }));
+  const next = await until(`${lastWorker.id}'s request after ${word}`, () =>
+    requestsOf(lastWorker).find(({ body }) => messagesOf(body).some((m) => m.role === "user" && textOf(m).includes(word))),
+  );
+  assert.equal(next.authorization, "Bearer proof-worker-key-2", "the worker's own pi process read the new auth.json key at its next request");
 });
 
 // ── Team briefing and How the coordinator briefs, where a team is made (team_ops create) ─────────────────────────

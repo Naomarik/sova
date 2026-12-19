@@ -140,13 +140,26 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
   );
 }
 
+/**
+ * The Provider select's change: which provider's models the row shows, and nothing staged. The value stays as saved
+ * until a model is picked (a provider alone is never an edit, and never clears a saved model). Null: the saved model's
+ * own provider, nothing to browse.
+ */
+export function chooseProvider(field: RowProps<unknown>["field"], provider: string): string | null {
+  const ref = (field.value() as ModelPick | null | undefined)?.model ?? "";
+  return ref && providerOf(ref, providerGroups()) === provider ? null : provider;
+}
+
 /** Provider + Model + Thinking over the model list (ModelPick, or null = none chosen yet). */
 function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined }) {
   const value = () => (props.field.value() as ModelPick | null | undefined) ?? null;
   const groups = () => providerGroups();
   const [pendingProvider, setPendingProvider] = createSignal<string | null>(null);
   const ref = () => value()?.model ?? "";
-  const provider = () => (ref() ? providerOf(ref(), groups()) : (pendingProvider() ?? ""));
+  // Another provider than the saved model's, browsed: its models show, the Model select asks for one, nothing staged.
+  const browsing = () => pendingProvider() !== null && (!ref() || providerOf(ref(), groups()) !== pendingProvider());
+  const provider = () => (browsing() ? pendingProvider()! : ref() ? providerOf(ref(), groups()) : "");
+  const shownRef = () => (browsing() ? "" : ref());
   const providers = () => {
     const list = groups().map((g) => ({ value: g.provider, label: g.label }));
     const cur = provider();
@@ -159,6 +172,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
   const pickRef = (next: string) => {
     const current = value();
     props.field.pick(next ? pickWithModel(current, next, thinkingLevelsFor(next)) : null);
+    setPendingProvider(null);
   };
   const pickThinking = (level: string) => {
     const current = value();
@@ -174,10 +188,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         label="Provider"
         value={provider()}
         disabled={off()}
-        onChange={(v) => {
-          setPendingProvider(v);
-          if (ref() && providerOf(ref(), groups()) !== v) props.field.pick(null);
-        }}
+        onChange={(v) => setPendingProvider(chooseProvider(props.field, v))}
       >
         <Show when={!provider()}>
           <option value="" selected disabled>
@@ -193,23 +204,23 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         label="Model"
         data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
-        value={ref()}
+        value={shownRef()}
         disabled={off()}
         onChange={(v) => pickRef(v)}
       >
-        <Show when={!ref()}>
+        <Show when={!shownRef()}>
           <option value="" selected disabled>
             Choose a model
           </option>
         </Show>
-        <Show when={ref() !== "" && !models().some((m) => m.ref === ref())}>
-          <option value={ref()} selected title={ref()}>
-            {ref()} — not available
+        <Show when={shownRef() !== "" && !models().some((m) => m.ref === shownRef())}>
+          <option value={shownRef()} selected title={shownRef()}>
+            {shownRef()} — not available
           </option>
         </Show>
         <For each={models()}>
           {(m) => (
-            <option value={m.ref} selected={m.ref === ref()} title={m.ref}>
+            <option value={m.ref} selected={m.ref === shownRef()} title={m.ref}>
               {m.label}
             </option>
           )}

@@ -324,7 +324,7 @@ async function transportUsable(): Promise<boolean> {
   return liveAgentDeps({ request: () => Promise.reject(new Error("not asked")) } as never).claudeUsable();
 }
 const OWN_PICK: Pick = { id: OWN, name: "This computer's own login" };
-const CLAUDE_PROCESSES = "server/settings-proof/claude-logins.integration.test.ts";
+const CLAUDE_PROCESSES = "server/settings-proof/receiver-claude-logins-places.test.ts";
 const CLAUDE_ELSEWHERE = {
   // A chat's and a worker's Claude process: real chats and workers on the runner's stand-in `claude`, in the integration tier.
   turn: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },

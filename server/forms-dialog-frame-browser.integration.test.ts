@@ -116,18 +116,29 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.locator("#settings-tab-general").click();
     await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 15_000 });
     await page.locator("#settings-panel-general .settings-field").first().waitFor({ timeout: 15_000 });
-    // A script's scroll of the frame does nothing: it can't scroll at all.
-    assert.equal(
-      await page.evaluate(() => {
-        const m = document.querySelector<HTMLElement>(".settings-modal")!;
+    // A script's scroll of the frame does nothing: it can't scroll at all. The probe makes content overflow the
+    // frame, so `overflow: hidden` would scroll while `overflow: clip` still cannot; forcing hidden first proves the
+    // probe sees the difference.
+    const clip = await page.evaluate(() => {
+      const m = document.querySelector<HTMLElement>(".settings-modal")!;
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;left:0;top:2000px;width:8px;height:8px;pointer-events:none";
+      m.appendChild(probe);
+      const scroll = () => {
         m.scrollTop = 10_000;
         const got = m.scrollTop;
         m.scrollTop = 0;
         return got;
-      }),
-      0,
-      "a script scrolled the frame",
-    );
+      };
+      m.style.overflow = "hidden";
+      const hiddenScroll = scroll();
+      m.style.overflow = "";
+      const clipScroll = scroll();
+      probe.remove();
+      return { hiddenScroll, clipScroll };
+    });
+    assert.ok(clip.hiddenScroll > 0, "the overflow probe is blind: forcing overflow hidden didn't let a script scroll the frame");
+    assert.equal(clip.clipScroll, 0, "a script scrolled the frame: the frame isn't clipped");
     // The last enabled switch low in the long General panel: clicked, it scrolls only the panel.
     const rows = page.locator("#settings-panel-general label.toggle");
     let i = (await rows.count()) - 1;
@@ -149,6 +160,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     });
     assert.ok(inside(rowRect, afterClick.panel), `the clicked row ${JSON.stringify(rowRect)} isn't inside the panel ${JSON.stringify(afterClick.panel)}`);
     // Focusing the last switch scrolls the panel to its row, not the frame; the hidden box sits on its row.
+    await until("the last switch can take focus", () => input.evaluate((e) => !(e as HTMLInputElement).disabled), 5_000);
     await input.focus();
     await until("the last switch has focus", () => input.evaluate((e) => document.activeElement === e), 5_000);
     const afterFocus = await frameNow();
@@ -234,6 +246,21 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.goto(`${s.base}/#/settings/alignment/section/review`);
     await dialog().waitFor({ timeout: 30_000 });
     await until("the review section's heading has focus", () => page.evaluate(() => document.activeElement?.id === "settings-alignment-review-title"), 15_000, () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id ?? "none"));
+    // K1: Tab from the heading (focusable with tabindex -1) goes to the next tabbable control after it in the
+    // document order, not to the dialog's first control; Shift+Tab goes to the one before it, not its last.
+    await page.keyboard.press("Tab");
+    const afterHeadingTab = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return { id: a?.id ?? "", inReview: !!a && !!a.closest("#settings-alignment-review"), inPanel: !!a && !!a.closest("#settings-panel-alignment"), tag: a?.tagName ?? "none" };
+    });
+    assert.ok(afterHeadingTab.inReview && afterHeadingTab.inPanel && afterHeadingTab.id !== "settings-alignment-review-title", `Tab from the section heading left it: ${JSON.stringify(afterHeadingTab)}`);
+    await page.evaluate(() => document.getElementById("settings-alignment-review-title")!.focus());
+    await page.keyboard.press("Shift+Tab");
+    const afterHeadingBack = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return { id: a?.id ?? "", inPanel: !!a && !!a.closest("#settings-panel-alignment"), inFoot: !!a && !!a.closest(".settings-foot"), tag: a?.tagName ?? "none" };
+    });
+    assert.ok(afterHeadingBack.inPanel && !afterHeadingBack.inFoot, `Shift+Tab from the section heading went to ${JSON.stringify(afterHeadingBack)}`);
     // A link to a section the screen doesn't have opens the screen with the fixed notice; another screen clears it.
     await page.goto(`${s.base}/#/settings/general/section/nope`);
     await page.locator("#settings-panel-general .settings-page-title").waitFor({ timeout: 30_000 });
@@ -291,6 +318,181 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.ok(after.scrollTop > before.scrollTop, `the panel didn't scroll to the row (${before.scrollTop} -> ${after.scrollTop})`);
     assert.ok(after.inRow, `focus isn't on the reset row ("${after.text}")`);
     assert.match(after.text, /^Reset Alignment to Defaults/);
+    // K1: Tab from the picked row (tabindex -1) goes to the next tabbable control after it in document order, not
+    // the dialog's top (its reset button is off at defaults, so the next control is the foot's Close after it).
+    await page.keyboard.press("Tab");
+    const afterRowTab = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const row = document.querySelector<HTMLElement>('#settings-panel-alignment [data-item="alignment.reset"]');
+      return { after: !!a && !!row && !!(row.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING), atTop: a?.classList.contains("settings-find-trigger") ?? false, tag: a?.tagName ?? "none", text: (a?.textContent ?? "").trim().slice(0, 40) };
+    });
+    assert.ok(afterRowTab.after && !afterRowTab.atTop, `Tab from the picked row went to the dialog's top: ${JSON.stringify(afterRowTab)}`);
+    // A row deep in a long section scrolls to the ROW, not the section's top (the section's first row stays above).
+    await page.keyboard.press("/");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Writing style");
+    await until("the find box lists the style row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000, () => page.locator(".settings-find-option").allTextContents().then((t) => JSON.stringify(t)));
+    await page.keyboard.press("Enter");
+    await until(
+      "the style row scrolls to the panel's top and takes focus",
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const r = p?.querySelector<HTMLElement>('[data-item="alignment.style"]');
+          if (!p || !r || document.activeElement !== r) return false;
+          return Math.abs(r.getBoundingClientRect().top - p.getBoundingClientRect().top) <= 4;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const r = p?.querySelector<HTMLElement>('[data-item="alignment.style"]');
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.tagName}[${a?.getAttribute("data-item") ?? a?.id ?? ""}]; row gap ${r && p ? Math.round(r.getBoundingClientRect().top - p.getBoundingClientRect().top) : "?"}`;
+        }),
+    );
+    // K1 inside a row: Tab from the picked choice row reaches an enabled control inside that row.
+    await page.keyboard.press("/");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Adversarial review");
+    await until("the find box lists the review row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000);
+    await page.keyboard.press("Enter");
+    await until(
+      "the review row takes focus",
+      () => page.evaluate(() => document.activeElement === document.querySelector('#settings-panel-alignment [data-item="alignment.review"]')),
+      10_000,
+      () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return `${a?.tagName}[${a?.getAttribute("data-item") ?? a?.id ?? ""}]`; }),
+    );
+    await page.keyboard.press("Tab");
+    const inRowTab = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      const row = document.querySelector<HTMLElement>('#settings-panel-alignment [data-item="alignment.review"]');
+      return { inRow: !!a && !!row && row.contains(a), tag: a?.tagName ?? "none" };
+    });
+    assert.ok(inRowTab.inRow, `Tab from the picked review row left it: ${JSON.stringify(inRowTab)}`);
+  });
+
+  test("a headingless section is a find destination: its item's pick scrolls to the section and focuses its first row", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    // Alignment's untitled `defaults` section holds the reset action. A fixture first row injected ahead of it
+    // shows the rule: an untitled section has no heading, so its first row takes focus (made focusable for the moment).
+    await open("alignment");
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    await page.evaluate(() => {
+      const body = document.querySelector<HTMLElement>("#settings-alignment-defaults .sec-body")!;
+      const probe = document.createElement("div");
+      probe.id = "headingless-first-row";
+      probe.textContent = "First row of the headingless section.";
+      body.prepend(probe);
+      document.querySelector<HTMLElement>("#settings-panel-alignment")!.scrollTop = 0;
+    });
+    const before = await panel.evaluate((p) => p.scrollTop);
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Reset Alignment to Defaults");
+    await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000);
+    await page.keyboard.press("Enter");
+    await until(
+      "focus is on the headingless section's first row, inside the panel",
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const row = document.getElementById("headingless-first-row");
+          if (!p || !row || document.activeElement !== row) return false;
+          const r = row.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.tagName}#${a?.id} "${(a?.textContent ?? "").trim().slice(0, 40)}"; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
+        }),
+    );
+    const after = await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+      const row = document.getElementById("headingless-first-row")!;
+      return { scrollTop: p.scrollTop, tabindex: row.getAttribute("tabindex"), focused: document.activeElement === row };
+    });
+    assert.ok(after.scrollTop > before, `the panel didn't scroll to the section (${before} -> ${after.scrollTop})`);
+    assert.equal(after.tabindex, "-1", "the first row wasn't made focusable");
+    assert.equal(after.focused, true);
+    await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
+    // The section itself is reachable by address: its link scrolls there and focuses the same first row.
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/alignment/section/defaults`);
+    await dialog().waitFor({ timeout: 30_000 });
+    const reset = page.locator('#settings-panel-alignment [data-item="alignment.reset"]');
+    await reset.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    await until(
+      "the section link focuses the headingless section's first row",
+      () => page.evaluate(() => document.activeElement === document.querySelector('#settings-panel-alignment [data-item="alignment.reset"]')),
+      10_000,
+      () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.id || (document.activeElement as HTMLElement | null)?.tagName || "none"),
+    );
+  });
+
+  test("a hit whose row isn't drawn gives up to its section, or to the screen's title when it has no section", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("alignment");
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.getByRole("button", { name: "Reset Alignment to Defaults" }).waitFor({ timeout: 15_000 });
+    // Take the Writing style row's mark away: its find hit names a row that is never drawn on this visit.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('#settings-panel-alignment [data-item="alignment.style"]')?.removeAttribute("data-item");
+      document.querySelector<HTMLElement>("#settings-panel-alignment")!.scrollTop = 0;
+    });
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Writing style");
+    await until("the find box lists the style row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000, () => page.locator(".settings-find-option").allTextContents().then((t) => JSON.stringify(t)));
+    await page.keyboard.press("Enter");
+    await until(
+      "the scroller gives up and lands on the section's heading",
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const h = document.getElementById("settings-alignment-choices-title");
+          if (!a || !p || !h || a !== h) return false;
+          const hr = h.getBoundingClientRect();
+          const pr = p.getBoundingClientRect();
+          return hr.top >= pr.top - 1 && hr.top <= pr.top + 60;
+        }),
+      6_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.id || a?.tagName}; scroll ${document.querySelector<HTMLElement>("#settings-panel-alignment")?.scrollTop}`;
+        }),
+    );
+    // A hit with no section at all (Profiles' Models row has none on the trunk): at the give-up, the screen's top
+    // and title take focus instead of the rail.
+    await page.keyboard.press("/");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Spec writer");
+    await until("the find box lists the Profiles row", async () => (await page.locator(".settings-find-option").count()) >= 1, 10_000, async () => JSON.stringify(await page.locator(".settings-find-option").allTextContents()));
+    await page.keyboard.press("Enter");
+    await page.locator("#settings-panel-profiles .settings-page-title").waitFor({ timeout: 15_000 });
+    await until(
+      "the scroller gives up to the screen's top and title",
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          const p = document.querySelector<HTMLElement>("#settings-panel-profiles");
+          return !!p && a?.id === "settings-page-title-profiles" && p.scrollTop === 0;
+        }),
+      6_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.id || a?.tagName}; panel ${document.querySelector(".settings-panel")?.id}; scroll ${document.querySelector<HTMLElement>("#settings-panel-profiles")?.scrollTop}`;
+        }),
+    );
   });
 
   test("the find box reads the facts it guards entries with when it opens", async () => {
@@ -470,6 +672,111 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.ok(!probeSmall.includes("Probe Inline Guide"), "the inline text link was flagged");
     // The inline text links the check exempted stay visible in the output (today: Profiles' "File Format").
     if (exempted.length) console.log(`phone: inline text links exempt from the 44px check: ${exempted.join(" | ")}`);
+  });
+
+  test("every screen: the frame can't be scrolled and every hidden checkbox and radio sits inside its own row", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("general");
+    const tabs = await page.locator(".settings-rail .settings-tab").evaluateAll((els) => els.map((e) => e.id.replace(/^settings-tab-/, "")));
+    assert.equal(tabs.length, 22, "the rail doesn't hold all 22 screens");
+    // Let each screen's reads land (chunk loaded, no /api request in flight across two frames, no kit row busy).
+    let inflight = 0;
+    const apiRequest = (url: string) => url.startsWith(s.base) && url.includes("/api/");
+    const onRequest = (r: import("playwright-core").Request) => {
+      if (apiRequest(r.url())) inflight++;
+    };
+    const onRequestDone = (r: import("playwright-core").Request) => {
+      if (apiRequest(r.url())) inflight = Math.max(0, inflight - 1);
+    };
+    page.on("request", onRequest);
+    page.on("requestfinished", onRequestDone);
+    page.on("requestfailed", onRequestDone);
+    const problems: string[] = [];
+    const seen: string[] = [];
+    try {
+      for (const tab of tabs) {
+        await page.locator(`#settings-tab-${tab}`).click();
+        await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
+        await page.locator(`#settings-panel-${tab} [data-item$="#chunk-loading"]`).waitFor({ state: "detached", timeout: 20_000 });
+        assert.equal(await page.locator(`#settings-panel-${tab} [data-item$="#chunk-error"]`).count(), 0, `${tab}: its screen chunk failed to load`);
+        await until(
+          `${tab} finishes reading`,
+          async () => {
+            if (inflight > 0) return false;
+            if ((await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) > 0) return false;
+            await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+            return inflight === 0 && (await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) === 0;
+          },
+          20_000,
+          async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
+        );
+        // Open every folded part so its boxes are in the DOM (details, Models' provider heads).
+        await page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>(".settings-modal .settings-panel")!;
+          for (const d of p.querySelectorAll<HTMLDetailsElement>("details:not([open])")) d.open = true;
+          for (const b of p.querySelectorAll<HTMLButtonElement>(".model-policy-provider button[aria-expanded='false']")) b.click();
+        });
+        await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+        const r = await page.evaluate(() => {
+          const m = document.querySelector<HTMLElement>(".settings-modal")!;
+          const p = m.querySelector<HTMLElement>(".settings-panel")!;
+          m.scrollTop = 10_000;
+          const scrolled = m.scrollTop;
+          m.scrollTop = 0;
+          type Rect = { top: number; bottom: number; left: number; right: number };
+          const rect = (e: Element): Rect => {
+            const b = e.getBoundingClientRect();
+            return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) };
+          };
+          const rowOf = (input: HTMLElement) => input.closest<HTMLElement>("label.toggle, label.choice") ?? input.closest<HTMLElement>("label") ?? input.parentElement;
+          const boxInRow = (input: HTMLElement, row: HTMLElement) => {
+            const ir = rect(input);
+            const rr = rect(row);
+            return ir.top >= rr.top - 1 && ir.bottom <= rr.bottom + 1 && ir.left >= rr.left - 1 && ir.right <= rr.right + 1;
+          };
+          const boxes = [...p.querySelectorAll<HTMLInputElement>("input[type=checkbox], input[type=radio]")];
+          const bad: { label: string; kind: string; box: Rect; row: Rect }[] = [];
+          for (const input of boxes) {
+            const row = rowOf(input);
+            if (!row) {
+              bad.push({ label: input.getAttribute("aria-label") ?? input.id ?? "?", kind: input.type, box: rect(input), row: { top: 0, bottom: 0, left: 0, right: 0 } });
+              continue;
+            }
+            if (!boxInRow(input, row)) bad.push({ label: (input.getAttribute("aria-label") ?? row.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 30), kind: input.type, box: rect(input), row: rect(row) });
+          }
+          const last = boxes.at(-1);
+          let focus: { scrollTop: number; focused: boolean; rowInPanel: boolean; boxInRow: boolean } | null = null;
+          if (last) {
+            last.focus();
+            const pr = rect(p);
+            const row = rowOf(last);
+            focus = {
+              scrollTop: m.scrollTop,
+              focused: document.activeElement === last,
+              rowInPanel: !!row && rect(row).top >= pr.top - 1 && rect(row).bottom <= pr.bottom + 1,
+              boxInRow: !!row && boxInRow(last, row),
+            };
+            (document.activeElement as HTMLElement | null)?.blur();
+          }
+          return { scrolled, boxes: boxes.length, bad, focus };
+        });
+        assert.equal(r.scrolled, 0, `${tab}: a script scrolled the frame to ${r.scrolled}px`);
+        if (!r.boxes) continue;
+        seen.push(tab);
+        if (r.bad.length) problems.push(`${tab}: ${JSON.stringify(r.bad)}`);
+        if (r.focus?.focused) {
+          assert.equal(r.focus.scrollTop, 0, `${tab}: focusing its last checkbox or radio scrolled the frame by ${r.focus.scrollTop}px`);
+          assert.ok(r.focus.rowInPanel, `${tab}: its focused last box's row is outside the panel`);
+          assert.ok(r.focus.boxInRow, `${tab}: its focused last box isn't inside its row`);
+        }
+      }
+    } finally {
+      page.off("request", onRequest);
+      page.off("requestfinished", onRequestDone);
+      page.off("requestfailed", onRequestDone);
+    }
+    assert.deepEqual(problems, [], `hidden boxes outside their rows: ${problems.join(" | ")}`);
+    assert.ok(seen.includes("models") && seen.includes("overseer"), `the sweep never reached a box on Models and Overseer (${seen.join(", ")})`);
   });
 
   test("one real save smoke: a staged Update switch saves with Save Changes, an at-once switch saves itself, both survive a reload", async () => {

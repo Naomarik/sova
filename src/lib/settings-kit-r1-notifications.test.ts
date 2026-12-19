@@ -12,7 +12,4 @@ await r1Render("notifications", {
   views: "NOTIFICATIONS_VIEWS",
   editors: "NOTIFICATIONS_EDITORS",
   states: "NOTIFICATIONS_STATES",
-  unquoted: {
-    "NOT-019": { "Sent to {n} of {total} devices.": "the inventory's {placeholder} is no R1 <placeholder>: drawn with its count (Sent to 1 of 2 devices. …)" },
-  },
 });

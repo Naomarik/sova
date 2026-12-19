@@ -128,6 +128,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         value: () => parsed() as never,
         saved: () => saved[id] as never,
         inForce: () => undefined,
+        atOnce: () => null,
         problem: () => {
           if (state.raw !== null && rule) {
             const c = check(fieldRule!, state.raw);

@@ -22,6 +22,16 @@ import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, row
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
+/** The kit's own sentences on a form's failure banners, the same on every screen (R1 finds each inside its banner). */
+export const FORM_SENTENCES = {
+  /** Under a failed read. */
+  readUnchanged: "Nothing was changed.",
+  /** A failed save's title. */
+  saveFailed: "Couldn't save the change.",
+  /** After a failed save's reason, when nothing of it landed. */
+  saveUnchanged: "Your saved setting is unchanged.",
+} as const;
+
 /** The words a form's failures are said in, on this screen. */
 export interface FormWords {
   /** "Couldn't read the alignment settings." */
@@ -188,7 +198,7 @@ function FormFailures(props: { form: FormBinding<any>; words: FormWords; screen:
           <Banner
             tone="error"
             title={props.words.readFailed}
-            body="Nothing was changed."
+            body={FORM_SENTENCES.readUnchanged}
             action={
               <button type="button" class="button button-sm" onClick={tryAgain(props.form)}>
                 Try Again
@@ -200,7 +210,11 @@ function FormFailures(props: { form: FormBinding<any>; words: FormWords; screen:
       <Show when={props.form.error()}>
         {(err) => (
           <div data-item={`frame:${props.screen}#save-error`}>
-            <Banner tone="error" title="Couldn't save the change." body={err().partial ? sentence(err().message) : `${sentence(err().message)} Your saved setting is unchanged.`} />
+            <Banner
+              tone="error"
+              title={FORM_SENTENCES.saveFailed}
+              body={err().partial ? sentence(err().message) : `${sentence(err().message)} ${FORM_SENTENCES.saveUnchanged}`}
+            />
           </div>
         )}
       </Show>

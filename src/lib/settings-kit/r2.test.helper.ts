@@ -6,7 +6,8 @@
  * - every half-typed raw string is kept exactly as typed by the field model;
  * - the field's limits and sentences are the shared rule's (`shared/form-rules.ts`), the same the server checks;
  * - a valid edge, typed/picked through the field model, saved by the page's own form (`form.save()`), is read
- *   back through its owner from storage and compared exactly;
+ *   back through its owner from storage and compared exactly (a text with no rule has its owner's samples for a
+ *   typical value, and empty holds what its owner holds as none);
  * - a refused edge is refused in the field's own problem words, nothing is written, and the server's own write
  *   answers in those same words.
  *
@@ -124,9 +125,29 @@ const CUSTOM_TEXT_PROBES = [
   "a".repeat(500),
 ];
 
-function textEdges(decl: Setting<any>): R2Edge[] {
+function textEdges(decl: Setting<any>, samples: readonly unknown[] = []): R2Edge[] {
   const rule = decl.rule;
-  if (!rule) throw new Error(`r2: ${decl.id}: a text with no rule (hand-written edges)`);
+  if (!rule) {
+    // A text with no rule (item 117): the declaration has no limits to derive edges from; its owner does. A typical
+    // value the owner declares (OWNERS[id].samples, its first) is typed, saved and read back; an empty box does
+    // what today's owner does with none — none (null) when the default is none, else the empty text.
+    const raws: string[] = [];
+    const add = (s: string) => {
+      if (!raws.includes(s)) raws.push(s);
+    };
+    if (typeof decl.default === "string") add(decl.default);
+    const typical = samples.find((s): s is string => typeof s === "string" && s !== "");
+    if (typical !== undefined) add(typical);
+    add("");
+    const edges: R2Edge[] = raws.map((raw) => ({
+      input: raw,
+      probe: raw,
+      valid: true,
+      value: raw === "" && decl.default === null ? null : raw,
+      why: `typed ${shown(raw)}`,
+    }));
+    return ordered(edges, decl.default);
+  }
   const raws: string[] = [];
   const add = (s: string) => {
     if (!raws.includes(s)) raws.push(s);
@@ -285,11 +306,12 @@ function modelEdges(decl: Setting<any>): R2Edge[] {
 /**
  * The edges generated from one declaration: both switch states; every choice plus values outside it; a number's
  * limits, half-typed text, blank when optional and one past each end; a text's length edges or its custom rule's
- * probes; a list's clean paths classified by its rule; a model's shape samples (default, null, valid picks and picks
- * the routes refuse). Every edge is classified by the declaration's own rule, default, parse or shape, never by a
- * second copy of its limits.
+ * probes (a text with no rule: its owner's first sample as a typical value, and the empty box); a list's clean
+ * paths classified by its rule; a model's shape samples (default, null, valid picks and picks the routes refuse).
+ * Every edge is classified by the declaration's own rule, default, parse or shape, never by a second copy of its
+ * limits; `samples` are the owner's declared valid values (OWNERS[id].samples) for a text with no rule of its own.
  */
-export function r2Edges(decl: Setting<any>): R2Edge[] {
+export function r2Edges(decl: Setting<any>, samples: readonly unknown[] = []): R2Edge[] {
   switch (decl.kind) {
     case "switch":
       return ordered([false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` })), decl.default);
@@ -305,7 +327,7 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
     case "number":
       return numberEdges(decl);
     case "text":
-      return textEdges(decl);
+      return textEdges(decl, samples);
     case "list":
       return listEdges(decl);
     case "model":
@@ -383,6 +405,17 @@ export interface R2World {
    * condition asks for (`equals`) before driving the setting's edges. The world's forms answer `outside(id)` with it.
    */
   setFact?(id: string, value: unknown): void | Promise<void>;
+  /**
+   * The owner's declared valid samples (OWNERS[id].samples, `server/settings-owners`): a text with no rule has no
+   * limits of its own, so its typical value is the owner's first sample; left out, it has none and only its empty
+   * box is an edge (accounts.pool-keeper: the pool's keeper device id is the mesh's, not a sample the owner lists).
+   */
+  samplesOf?(id: SettingOnlyId): readonly unknown[];
+}
+
+/** A setting's generated edges in this world: its declaration's, with the owner's samples for a text with no rule. */
+function edgesOf(decl: Setting<any>, world?: R2World): R2Edge[] {
+  return r2Edges(decl, world?.samplesOf?.(decl.id as SettingOnlyId) ?? []);
 }
 
 /** A store's older file, read while the store's own file is missing (model-policy's subagents/settings.json). */
@@ -399,7 +432,7 @@ export interface R2Legacy {
  */
 export function r2Applies(check: R2Check, decl: Setting<any>, world: R2World): boolean {
   if (check.key === "legacy") return world.legacyOf?.(decl) !== null && world.legacyOf?.(decl) !== undefined;
-  return check.applies(decl);
+  return check.applies(decl, world);
 }
 
 function applyEdge(field: FieldBinding<any> | PartBinding<any>, edge: R2Edge): void {
@@ -534,7 +567,7 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     const n = nd;
     if (!nf.shown() || nf.disabled() !== null) continue;
     const keep = keeps.get(nid) ?? [];
-    const edge = r2Edges(n).find(
+    const edge = edgesOf(n, world).find(
       (e) =>
         e.valid &&
         (e.input !== undefined || e.pick !== undefined) &&
@@ -564,7 +597,7 @@ async function quiesce(form: FormBinding<any>): Promise<void> {
 export interface R2Check {
   key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy";
   title(id: SettingOnlyId): string;
-  applies(decl: Setting<any>): boolean;
+  applies(decl: Setting<any>, world?: R2World): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
 }
 
@@ -616,9 +649,9 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "raw",
     title: (id) => `${id}: keeps every half-typed raw string as typed`,
-    applies: (decl) => r2Edges(decl).some((e) => e.input !== undefined),
+    applies: (decl, world) => edgesOf(decl, world).some((e) => e.input !== undefined),
     async run(decl, spec, world) {
-      const typed = r2Edges(decl).filter((e) => e.input !== undefined);
+      const typed = edgesOf(decl, world).filter((e) => e.input !== undefined);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
@@ -640,7 +673,7 @@ export const R2_CHECKS: readonly R2Check[] = [
     title: (id) => `${id}: the field's limits are the shared rule's (every edge)`,
     applies: () => true,
     async run(decl, spec, world) {
-      const edges = r2Edges(decl);
+      const edges = edgesOf(decl, world);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
@@ -677,7 +710,7 @@ export const R2_CHECKS: readonly R2Check[] = [
     title: (id) => `${id}: a valid value saves and the owner reads it back`,
     applies: () => true,
     async run(decl, spec, world) {
-      const valid = r2Edges(decl).filter((e) => e.valid);
+      const valid = edgesOf(decl, world).filter((e) => e.valid);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       if (rowKey !== undefined) await seedRowValue(decl, world, rowKey, decl.default);
       const form = await loadedForm(decl, spec, world);
@@ -754,9 +787,9 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "refusal",
     title: (id) => `${id}: a refused value is refused in the field's own words`,
-    applies: (decl) => r2Edges(decl).some((e) => !e.valid),
+    applies: (decl, world) => edgesOf(decl, world).some((e) => !e.valid),
     async run(decl, spec, world) {
-      const invalid = r2Edges(decl).filter((e) => !e.valid);
+      const invalid = edgesOf(decl, world).filter((e) => !e.valid);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
@@ -832,7 +865,7 @@ export const R2_CHECKS: readonly R2Check[] = [
       const rowKey = R2_ROW_KEY;
       const otherKey = R2_SECOND_ROW_KEY;
       const id = decl.id as SettingOnlyId;
-      const valid = r2Edges(decl).filter((e) => e.valid && (e.pick !== undefined || e.input !== undefined));
+      const valid = edgesOf(decl, world).filter((e) => e.valid && (e.pick !== undefined || e.input !== undefined));
       assert.ok(valid.length > 0, `${decl.id}: no valid edge to save for one row`);
       const edge = valid.find((e) => !isDeepStrictEqual(e.value, decl.default)) ?? valid[0]!;
       const otherValue = valid.find((e) => !isDeepStrictEqual(e.value, edge.value))?.value ?? decl.default;
@@ -1007,6 +1040,7 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       const legacy = STORE_OWNERS[d.store]?.legacy;
       if (legacy) rmSync(join(agentDir, legacy.file), { force: true });
     },
+    samplesOf: (id) => ((OWNERS as Record<string, { samples?: unknown[] } | undefined>)[id]?.samples ?? []) as readonly unknown[],
     legacyOf: (decl) => STORE_OWNERS[decl.store]?.legacy ?? null,
     seedLegacy: async (decl) => {
       const d = decl as Setting<any>;

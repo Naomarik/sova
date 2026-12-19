@@ -23,7 +23,34 @@ const TEXT = setting<string>({ id: "organizations.r2-text", kind: "text", label:
 const CUSTOM = setting<string>({ id: "organizations.r2-custom", kind: "text", label: "R2 custom", rule: { kind: "custom", label: "R2 custom", issue: (t) => (t === "ok" ? null : "Only ok is taken.") }, default: "ok", store: "baton", key: "r2Custom", save: "staged", followers });
 const CHOICE = setting<"a" | "b">({ id: "organizations.r2-choice", kind: "choice", label: "R2 choice", choices: ["a", "b"], default: "a", store: "baton", key: "r2Choice", save: "staged", followers });
 const SWITCH = setting<boolean>({ id: "organizations.r2-switch", kind: "switch", label: "R2 switch", default: false, store: "baton", key: "r2Switch", save: "staged", followers });
-const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH] as const;
+const LIST = setting<string[]>({
+  id: "organizations.r2-list",
+  kind: "list",
+  label: "R2 list",
+  rule: { kind: "custom", label: "R2 list", issue: (t) => (t.trim() === "" || t.split("\n").every((line) => line.startsWith("/")) ? null : "Use full paths.") },
+  default: [],
+  store: "baton",
+  key: "r2List",
+  save: "staged",
+  followers,
+});
+const MODEL = setting<Record<string, unknown> | null>({
+  id: "organizations.r2-model",
+  kind: "model",
+  label: "R2 model",
+  default: null,
+  parse: (raw) => {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const r = raw as { model?: unknown; thinking?: unknown };
+    if (typeof r.model !== "string" || !/^[^\s/]+\/\S+$/.test(r.model)) return undefined;
+    return { model: r.model, ...(typeof r.thinking === "string" ? { thinking: r.thinking } : {}) } as Record<string, unknown>;
+  },
+  store: "baton",
+  key: "r2Model",
+  save: "staged",
+  followers,
+});
+const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH, LIST, MODEL] as const;
 /** A secret with no rule (Public links' connector token): never read back, so it has no edges. */
 const SECRET = setting<string>({ id: "organizations.r2-secret", kind: "text", label: "R2 secret", secret: true, default: "", store: "baton", key: "r2Secret", save: "staged", followers });
 
@@ -48,6 +75,20 @@ function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): stri
   if (value === null && decl.default === null) return null;
   if (decl.kind === "switch") return typeof value === "boolean" ? null : `${decl.label} must be on or off.`;
   if (decl.kind === "choice") return (decl.choices ?? []).some((c) => Object.is(c, value)) ? null : choiceSentence(decl);
+  if (decl.kind === "list") {
+    if (!Array.isArray(value) || value.some((x) => typeof x !== "string")) return "Expected a list of strings.";
+    if (!decl.rule) return null;
+    const c = check(decl.rule, (value as string[]).join("\n"));
+    return c.ok ? null : c.message;
+  }
+  if (decl.kind === "model") {
+    if (value === null) return null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return `Expected { model: "provider/model" } or null.`;
+    const v = value as { model?: unknown; thinking?: unknown };
+    if (typeof v.model !== "string" || !/^[^\s/]+\/\S+$/.test(v.model)) return "model is written as provider/model";
+    if (v.thinking !== undefined && !["off", "minimal", "low", "medium", "high", "xhigh", "max"].includes(String(v.thinking))) return "thinking is not a level";
+    return null;
+  }
   const rule = decl.rule;
   if (!rule) return null;
   if (rule.kind === "whole") {
@@ -135,6 +176,13 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
           if (state.raw !== null && rule) {
             const c = check(fieldRule!, state.raw);
             return c.ok ? null : c.message;
+          }
+          if (decl.kind === "list" && rule) {
+            const v = state.picked ? state.pickValue : saved[id];
+            if (Array.isArray(v)) {
+              const c = check(fieldRule!, (v as string[]).join("\n"));
+              return c.ok ? null : c.message;
+            }
           }
           return null;
         },
@@ -377,9 +425,28 @@ describe("R2 generator: edges from the declaration", () => {
     for (const e of outside) assert.equal(e.pick, undefined, "an outside choice is never fed through pick");
     assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [true, false], "both states, the default last so both really save");
   });
-  test("an unsupported kind is refused at generation (composite is hand-written; list/model wait for G2)", () => {
+  test("an unsupported kind is refused at generation (composite is hand-written)", () => {
     assert.throws(() => r2Edges(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })), /no generated edges for kind "composite"/);
     assert.match(r2Exception(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })) ?? "", /composite editor/);
+  });
+  test("list and model edges from the declarations: decisions.exclusions classified by its rule, decisions.fallback worker samples with null (the default) last; neither is exempt", () => {
+    const exclusions = declOf("decisions.exclusions") as Setting<any>;
+    const le = r2Edges(exclusions);
+    assert.ok(le.some((e) => e.valid && isDeepStrictEqual(e.value, ["/srv/x"]) && e.pick !== undefined), "a valid picked list");
+    assert.ok(le.some((e) => e.valid && isDeepStrictEqual(e.value, ["/srv/x", "/var/y"])));
+    assert.ok(le.some((e) => !e.valid && e.message === `"docs" isn't a full path. Start it with / or ~/.`), "classified by EXCLUSIONS_RULE");
+    assert.ok(le.some((e) => !e.valid && e.message === "That's 101 folders. Use at most 100."));
+    assert.equal(r2Exception(exclusions), null, "a list row is no longer exempt");
+    const fallback = declOf("decisions.fallback") as Setting<any>;
+    const me = r2Edges(fallback);
+    const valid = me.filter((e) => e.valid);
+    assert.ok(valid.some((e) => isDeepStrictEqual(e.value, { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" })), "a valid worker pick first");
+    assert.equal(valid.at(-1)?.value, null, "the default (none) last so every other edge really writes");
+    assert.ok(me.some((e) => !e.valid && isDeepStrictEqual(e.pick, { backend: "claude-code", model: "claude-haiku-5-5", effort: "nope" })), "a pick the server refuses");
+    assert.equal(r2Exception(fallback), null, "a model row is no longer exempt");
+    // A model whose shape nothing names fails generation by name.
+    const unknown = setting<unknown>({ id: "organizations.r2-unknown-model", kind: "model", label: "Unknown", default: null, store: "baton", key: "r2Unknown", save: "staged", followers });
+    assert.throws(() => r2Edges(unknown), /organizations\.r2-unknown-model: no sample shape for its model value/);
   });
 });
 
@@ -392,7 +459,7 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       assert.deepEqual(failed, [], `${decl.id}: checks failed on a sound stub: ${failed.join("; ")}`);
     });
   }
-  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
+  test("all nine synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
     for (const decl of SYNTHETIC) {
       const keys = R2_CHECKS.filter((c) => c.applies(decl)).map((c) => c.key);
       assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid"), decl.id);

@@ -394,6 +394,65 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
+test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
+  const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+  const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", view(), [drawnView]), ["view v: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), ["<p>nothing</p>"]), ["view v: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView, drawnView]), [], "one state drawing it is enough");
+  // Item 80's addition: a view declares the actions it draws (Summaries' shorten titles).
+  const drawnAction = (actions?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const viewWithAction = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(), [viewWithAction]), ["view v: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), ["<p>nothing</p>"]), ["view v: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction, viewWithAction]), [], "one state drawing it is enough");
+  assert.deepEqual(
+    declaredDrawnProblems("general", [{ view: "v", parts: ["general.summary-line"] }] as never, [drawnView + viewWithAction.replace("</div>", '<span data-item="general.version">v</span></div>')]),
+    ["view v: draws fact general.version, which it doesn't declare (facts)", "view v: draws action general.check-now, which it doesn't declare (actions)"],
+    "a view's facts and actions are each checked both ways",
+  );
+});
+
+test("item 81: R1 gathers every failure of a run: two independent faults are both reported, and each alone is red", async () => {
+  const { r1Failures } = await import("./settings-kit/r1.test.helper");
+  const unquoted = { "ALN-014": { default: "the stored value of Technical, never shown" } };
+  const parts = {
+    component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
+    words: "ALIGNMENT_WORDS",
+    views: "ALIGNMENT_VIEWS",
+    unquoted,
+  };
+  const staleUnquoted = { unquoted: { ...unquoted, "ALN-001": { "not one of its quoted words": "why" } } };
+  const bogusProven = { provenBy: { "ALN-999": { file: "src/lib/settings-kit-r1-rules.test.ts", test: "no such test" } } };
+  const quote = await r1Failures("alignment", { ...parts, ...staleUnquoted });
+  assert.equal(quote.length, 1, `one fault, one failure: ${quote.join(" | ")}`);
+  assert.match(quote[0]!, /unquoted entries that exempt nothing: ALN-001: "not one of its quoted words" isn't one of its quoted words/);
+  const proven = await r1Failures("alignment", { ...parts, ...bogusProven });
+  assert.equal(proven.length, 1, `the other fault alone is red too: ${proven.join(" | ")}`);
+  assert.match(proven[0]!, /provenBy entries that don't hold: ALN-999: no such parity item on this screen/);
+  const both = await r1Failures("alignment", { ...parts, ...staleUnquoted, ...bogusProven });
+  assert.equal(both.length, 2, `both faults are reported together: ${both.join(" | ")}`);
+  assert.ok(both.some((f) => /unquoted entries that exempt nothing/.test(f)), "the quote failure is reported");
+  assert.ok(both.some((f) => /provenBy entries that don't hold/.test(f)), "the provenBy failure is reported");
+  // A broken fixture whose connected view draws nothing: its missing mark and the quote lost with it are reported
+  // too, and a mark fault plus an independent quote fault are both red in the same run.
+  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS" };
+  const missing = await r1Failures("alignment", { ...broken, unquoted });
+  assert.ok(missing.some((f) => /parity items missing their data-item mark: ALN-006 → alignment\.eagerness#profiles/.test(f)), `the missing mark is reported: ${missing.join(" | ")}`);
+  assert.ok(missing.some((f) => /parity items whose quoted words aren't inside their marked element: ALN-006/.test(f)), `the quote lost with it is reported: ${missing.join(" | ")}`);
+  const two = await r1Failures("alignment", { ...broken, ...staleUnquoted });
+  assert.ok(two.some((f) => /parity items missing their data-item mark: ALN-006/.test(f)), "the mark fault is reported");
+  assert.ok(two.some((f) => /unquoted entries that exempt nothing: ALN-001/.test(f)), "the quote fault is reported");
+});
+
 test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
   const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
   const { announcement } = await import("./ui-state");
@@ -640,4 +699,35 @@ test("R1's named states carry the forms they drew over, so a composite editor dr
   const bare = listed.out.replace(/<fieldset class="editor" data-item="extensions\.link-trust">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.TRUST}"></fieldset>`);
   assert.notEqual(bare, listed.out);
   assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
+});
+
+test("R1 reads a screen's named states from a test helper module beside the component (R1Parts.helper) and refuses states exported by a component", async () => {
+  const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const component = new URL("../components/AlignmentSettings.tsx", import.meta.url);
+  const dir = fileURLToPath(new URL("../../.cache/", import.meta.url));
+  mkdirSync(dir, { recursive: true });
+  const helperFile = join(dir, `r1-split-${process.pid}.test.helper.tsx`);
+  writeFileSync(helperFile, `export const HELPER_STATES = { "alignment.review#on": { shows: [], enter: () => ({}) } };\n`);
+  try {
+    // Words and views come from the component; the named states from the helper beside it.
+    const screen = await r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", helper: pathToFileURL(helperFile), states: "HELPER_STATES" });
+    assert.equal((screen.words as { readFailed: string }).readFailed, "Couldn't read the alignment settings.");
+    assert.ok(screen.views?.connected);
+    assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on"]);
+    // R1Parts.helper must name a test helper, never a component.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, helper: component, words: "ALIGNMENT_WORDS" }),
+      /R1Parts\.helper must name a test helper module \(a \*\.test\.helper\.tsx file beside the component\), never a component/,
+    );
+    // A component exporting its R1 named states is refused.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", states: "ALIGNMENT_VIEWS" }),
+      /AlignmentSettings\.tsx exports the R1 named states "ALIGNMENT_VIEWS": a screen's component exports no R1States; move them to a test helper beside it/,
+    );
+  } finally {
+    rmSync(helperFile, { force: true });
+  }
 });

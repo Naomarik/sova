@@ -2,19 +2,24 @@
  * The one maker of an ActionBinding. A declared button does its work over the page's transport through
  * `run`, which answers a SaveOutcome (never throws for a refusal: it answers one). `press(ask)` asks the
  * declaration's question first when it has one — `decl.confirm`, or the words a screen builds for a
- * `confirmBy` declaration through `question` — then runs; while it runs, `running()` is true and a
- * second press is skipped as busy. A refusal or failure lands on `error()` in the same SaveFailure the
- * forms use; a throw from `run` is a failure in its own words.
+ * `confirmBy` declaration through `question` — with its `confirmOptions` beside it (empty when none),
+ * then runs with each option's value (its default when the confirm wasn't asked or the answer left the
+ * key out); while it runs, `running()` is true and a second press is skipped as busy. A refusal or
+ * failure lands on `error()` in the same SaveFailure the forms use; a throw from `run` is a failure in
+ * its own words.
  *
  * ActionBinding (shared/settings-kit/field.ts) carries no brand: the contract is frozen and belongs to
  * Kit's lead, so branding it would change shared/settings-kit; this is the one maker by convention.
  */
-import type { ActionBinding, SaveFailure, SaveOutcome, Transport } from "../../../shared/settings-kit";
+import type { ActionBinding, ConfirmAnswer, ConfirmOptionAsk, SaveFailure, SaveOutcome, Transport } from "../../../shared/settings-kit";
 import type { Action } from "../../../shared/settings/declare";
 import type { Cells } from "./cells";
 
-/** The button's work over the page's transport: an outcome, never a throw for a refusal. */
-export type ActionRun = (t: Transport) => Promise<SaveOutcome>;
+/**
+ * The button's work over the page's transport: an outcome, never a throw for a refusal. `chosen` holds each
+ * declared confirm option's value by key (each default when the confirm wasn't asked or the answer left one out).
+ */
+export type ActionRun = (t: Transport, chosen: Readonly<Record<string, boolean>>) => Promise<SaveOutcome>;
 
 export interface ActionOptions {
   /**
@@ -52,22 +57,34 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
   }
   const running = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
+  // What the ask offers beside the question, and what the run gets when no question is asked at all: each default.
+  const options: readonly ConfirmOptionAsk[] = (decl.confirmOptions ?? []).map((o) => ({ key: o.key, label: o.label, default: o.default === true }));
+  const defaults: Readonly<Record<string, boolean>> = Object.fromEntries(options.map((o) => [o.key, o.default]));
+  const chosenFrom = (answer: ConfirmAnswer): Readonly<Record<string, boolean>> => {
+    const given = typeof answer === "boolean" ? {} : answer.options;
+    const chosen: Record<string, boolean> = {};
+    for (const o of options) chosen[o.key] = typeof given[o.key] === "boolean" ? given[o.key]! : o.default;
+    return chosen;
+  };
 
   const binding: ActionBinding = {
     decl,
     async press(ask) {
       if (running.get()) return { status: "skipped", why: "busy" };
       const question = decl.confirmBy ? opts.question!() : decl.confirm;
+      let chosen: Readonly<Record<string, boolean>> = defaults;
       if (question) {
-        const yes = await ask(question);
+        const answer = await ask(question, options);
+        const yes = typeof answer === "boolean" ? answer : answer.yes;
         // Declined: nothing ran, so nothing changed (a skip, clean).
         if (!yes) return { status: "skipped", why: "clean" };
+        chosen = chosenFrom(answer);
       }
       if (running.get()) return { status: "skipped", why: "busy" };
       running.set(true);
       error.set(null);
       try {
-        const out = await run(transport);
+        const out = await run(transport, chosen);
         if (out.status === "refused" || out.status === "failed") {
           error.set({ message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) });
         }

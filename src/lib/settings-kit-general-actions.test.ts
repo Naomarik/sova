@@ -546,6 +546,69 @@ test("Auto-upgrade (GEN-075) is off and unchecked while holding a release, and o
   assert.equal(/\schecked(?:=""|\s|>|\/)/.test(input), false, "check-only: never checked");
 });
 
+test("Agents' CPU switch and cores box are both off while their save runs, with the saving reason (GEN-032)", async () => {
+  reset();
+  let releasePut!: (r: Response) => void;
+  let held = new Promise<Response>((r) => (releasePut = r));
+  const { calls, t } = standIn((path, method) => {
+    if (path === "/api/updates" && method === "GET") return json(updates());
+    if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
+    if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
+    if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/settings/agent-cpu" && method === "PUT") return held;
+    return undefined;
+  });
+  const forms = formsOver(t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, t);
+  const page = () => render(forms, screen);
+  const cpuForm = formOf(forms, "Agents' CPU");
+  cpuForm.field("general.agent-cpu" as never).input("4");
+  for (let i = 0; i < 40 && !calls.some((c) => c.path === "/api/settings/agent-cpu" && c.method === "PUT"); i++) await new Promise((r) => setTimeout(r, 0));
+  assert.equal(cpuForm.saving(), true, "the save is in flight");
+  const whileSaving = page();
+  for (const [what, mark] of [["switch", "general.agent-cpu#enabled"], ["cores box", "general.agent-cpu#cores"]] as const) {
+    const tag = inputAt(whileSaving, mark);
+    assert.match(tag, /\saria-disabled="true"/, `${what} is aria-disabled while the save runs`);
+    assert.equal(/\sdisabled(?:=""|\s|>|\/)/.test(tag), false, `${what} keeps no native disabled (Kit 119 keeps focus)`);
+  }
+  assert.equal(whyAt(whileSaving, "setting-general.agent-cpu#enabled-why"), "Saving…", "switch says why it is off");
+  assert.equal(whyAt(whileSaving, "setting-general.agent-cpu#cores-why"), "Saving…", "cores box says why it is off");
+  releasePut(json({ ...CPU, maxCores: 4 }));
+  await held;
+  for (let i = 0; i < 40 && cpuForm.saving(); i++) await new Promise((r) => setTimeout(r, 0));
+  const after = page();
+  assert.doesNotMatch(inputAt(after, "general.agent-cpu#enabled"), /aria-disabled="true"|\sdisabled(?:=""|\s|>|\/)/, "switch is on again once the save lands");
+  assert.doesNotMatch(inputAt(after, "general.agent-cpu#cores"), /aria-disabled="true"|\sdisabled(?:=""|\s|>|\/)/, "cores box is on again once the save lands");
+  assert.equal(after.includes("Saving…"), false, "the saving reason is gone once the save lands");
+
+  // A refused save is said once, on the editor's one #failed line (Kit item 94), never on each part row.
+  reset();
+  held = new Promise<Response>((r) => (releasePut = r));
+  const failing = standIn((path, method) => {
+    if (path === "/api/updates" && method === "GET") return json(updates());
+    if (path === "/api/settings" && method === "GET") return json({ storage: { chatHomes: true } });
+    if (path === "/api/settings/context-approval" && method === "GET") return json({ allowWithoutAsking: true });
+    if (path === "/api/settings/agent-cpu" && method === "GET") return json(CPU);
+    if (path === "/api/settings/agent-cpu" && method === "PUT") return held;
+    return undefined;
+  });
+  const forms2 = formsOver(failing.t);
+  await Promise.all(forms2.map((f) => f.load()));
+  const screen2 = helper.screenOver(forms2, failing.t);
+  const cpuForm2 = formOf(forms2, "Agents' CPU");
+  cpuForm2.field("general.agent-cpu" as never).input("4");
+  for (let i = 0; i < 40 && !failing.calls.some((c) => c.path === "/api/settings/agent-cpu" && c.method === "PUT"); i++) await new Promise((r) => setTimeout(r, 0));
+  releasePut(json({ error: "disk full" }, 500));
+  await held;
+  for (let i = 0; i < 40 && (cpuForm2.saving() || cpuForm2.field("general.agent-cpu" as never).atOnce()?.state !== "failed"); i++) await new Promise((r) => setTimeout(r, 0));
+  const failedOut = render(forms2, screen2);
+  assert.ok(failedOut.includes('data-item="general.agent-cpu#failed"'), "the failed save is said on general.agent-cpu#failed");
+  assert.equal(failedOut.includes("#enabled#failed"), false, "not repeated on the switch part");
+  assert.equal(failedOut.includes("#cores#failed"), false, "not repeated on the cores part");
+  assert.ok(textAt(failedOut, "general.agent-cpu#failed").includes("disk full."), "the failure reason is drawn once");
+});
+
 test("Done is the per-placement label on the move dialog's cancel-preview ButtonRow (Kit 82), and closes the finished dialog", async () => {
   reset();
   const { t } = standIn(baseRoutes({ updates: () => updates() }));

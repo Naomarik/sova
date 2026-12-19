@@ -194,8 +194,17 @@ export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element
   const field = p.fields["general.agent-cpu"];
   const form = field.form;
   const part = <P,>(spec: PartSpec<number | null, P>): PartBinding<P> => p.part("general.agent-cpu", spec);
-  const enabled = part(CPU_ENABLED);
-  const cores = part(CPU_CORES);
+  // While the ceiling's own save runs both controls are off with the saving reason (GEN-032, Kit item 119): the wrapped
+  // part binding reports it, so the switch and the number box draw aria-disabled and ignore input. The save belongs to
+  // the whole ceiling, so its result is said once on general.agent-cpu#failed (Kit item 94), never on each part row.
+  const saving = (): boolean => form.saving() || field.atOnce()?.state === "saving";
+  const wrap = <P,>(base: PartBinding<P>): PartBinding<P> => ({
+    ...base,
+    disabled: () => base.disabled() ?? (saving() ? "Saving…" : null),
+    atOnce: () => null,
+  });
+  const enabled = wrap(part(CPU_ENABLED));
+  const cores = wrap(part(CPU_CORES));
   const info = (): AgentCpuState | null => (form.loaded() ? agentCpuInfo() : null);
   const on = (): boolean => {
     const v = field.value();
@@ -205,17 +214,27 @@ export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element
   };
   const busy = (): boolean => !filed().loaded() && filed().loadError() === null;
   const filed = (): FormStatus => form;
-  const failed = (): boolean => field.atOnce()?.state === "failed";
+  const failure = (): string | null => {
+    const s = field.atOnce();
+    return s?.state === "failed" ? s.failure.message : null;
+  };
   const drift = (): string | null => {
     const s = agentCpuInfo();
     return s && form.loaded() ? driftLine(s) : null;
   };
   return (
-    <div data-item={failed() ? "general.agent-cpu#failed" : undefined}>
+    <div>
       <fieldset class="field row-group settings-agent-cpu" data-item="general.agent-cpu" aria-busy={busy() ? "true" : undefined}>
         <SwitchRow field={enabled} />
         <Show when={on()}>
           <NumberRow field={cores} copy={{ unit: `of ${coresWord(info()?.cores ?? 1)}` }} />
+        </Show>
+        <Show when={failure()}>
+          {(m) => (
+            <span class="field-error row-failed" id="setting-general.agent-cpu-failed" role="alert" data-item="general.agent-cpu#failed">
+              {sentence(m())}
+            </span>
+          )}
         </Show>
         <Show when={info()?.available !== false}>
           <p class="field-hint">{SWITCH_HINT}</p>

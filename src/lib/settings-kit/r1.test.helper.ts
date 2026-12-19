@@ -24,6 +24,7 @@ import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
@@ -625,13 +626,9 @@ export interface ParityItem {
  * The `frame:<screen>#<part>` parts the Settings frame draws for each screen, not the screen's page: its heading, the
  * where-kept words, its way in (the rail's entry), the footer's line naming its field problems, and its chunk's
  * failed and loading states. Frame's own tests hold them, so R1 skips exactly these.
- * Frame's list is `FRAME_DRAWS` (src/lib/settings/frame-draws.ts, on the UI trunk at faf1fa8e8): until the trunk is
- * merged into Kit this stands in for it, word for word, and then imports it instead.
+ * Frame's own list, `FRAME_DRAWS` (src/lib/settings/frame-draws.ts): R1 keeps no copy of it.
  */
-export const FRAME_DRAWN: readonly string[] = ["heading", "where", "way-in", "field-problems", "chunk-error", "chunk-loading"];
-
-/** The frame's parts as a set (`FRAME_DRAWN`). */
-export const frameDrawnParts = (): ReadonlySet<string> => new Set(FRAME_DRAWN);
+export const frameDrawnParts = (): ReadonlySet<string> => new Set(FRAME_DRAWS);
 
 /** The `frame:<screen>#<part>` parts the kit's own page states draw, whether marked today or still to come: never the frame's. */
 export const KIT_PAGE_PARTS: readonly string[] = ["form", "intro", "loading", "load-error", "save-error", "save-notes"];

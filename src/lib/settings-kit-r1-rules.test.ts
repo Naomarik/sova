@@ -6,6 +6,7 @@
 // placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FRAME_DRAWS } from "./settings/frame-draws";
 import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
@@ -44,6 +45,11 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("retired:decisions:features.tags", "decisions", frameDraws), "retired");
   assert.equal(notInPage("frame:search#form", "search", frameDraws), null);
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
+});
+
+test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
+  assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
+  for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);
 });
 
 test("no part the kit's page draws is one the frame draws, so R1 never skips one", () => {

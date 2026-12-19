@@ -278,7 +278,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "profiles": [["profiles","",0,["profiles.helpers"]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [["this-device","This device",1,["notifications.this-device","notifications.enable-device","notifications.disable-device"]],["other-devices","Devices",1,["notifications.devices","notifications.remove-device","notifications.send-test"]],["delivery","Delivery",1,["notifications.enabled","notifications.contact","notifications.needs-input","notifications.open-questions","notifications.error","notifications.baton","notifications.worker-error","notifications.playbook-review","notifications.whatsapp-down","notifications.owner-outage"]],["quiet-hours","Quiet hours",1,["notifications.quiet-hours"]]],
-  "decisions": [],
+  "decisions": [["jev-classifier","Jev classifier",1,["decisions.jev","decisions.jev-status","decisions.test"]],["secret-key","Secret key",1,["decisions.jev-key","decisions.save-key","decisions.remove-key"]],["fallback","Fallback",1,["decisions.fallback","decisions.chain"]],["features","Features",1,["decisions.attention","decisions.reconcile","decisions.message-labels"]],["never-send","Never send",1,["decisions.never-send-tui","decisions.exclusions"]]],
   "summaries": [],
   "memory": [],
   "organizations": [["messages-and-files","Messages and files",1,["organizations.messages-max","organizations.file-mb"]],["photos","Photos",1,["organizations.photos","organizations.photos-per-message","organizations.photo-mb","organizations.photos-per-conversation"]],["project-assistant","Project Assistant",1,["organizations.assistant-model","organizations.assistant-price"]]],

@@ -99,12 +99,12 @@
     },
     "DEC-020": {
       "kind": "button",
-      "text": "\"Remove Key\" (destructive): asks first — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247",
+      "text": "Button \"Remove Key\" (destructive): asks first; \"Removing…\" while removing; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:247",
       "to": "decisions.remove-key"
     },
     "DEC-021": {
       "kind": "confirm",
-      "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\" (\"Removing…\"); says \"Jev key removed.\"; on failure \"<reason> The key is still stored.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124",
+      "text": "Inline: \"The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.\" with \"Cancel\" and \"Remove Key\"; says \"Jev key removed.\" — saves: action; kept: n/a; src/components/DecisionSettings.tsx:254-262, :124",
       "to": "decisions.remove-key#confirm"
     },
     "DEC-022": {
@@ -134,7 +134,7 @@
     },
     "DEC-027": {
       "kind": "option",
-      "text": "\"A model\": shows one worker row (Backend, Model, Effort), named \"Fallback model\" — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358",
+      "text": "\"A model\": shows one worker row (Backend, Model, Effort), named by the Fallback model legend on the row — saves: footer; kept: same; src/components/DecisionSettings.tsx:340-358",
       "to": "decisions.fallback#model"
     },
     "DEC-028": {
@@ -159,7 +159,7 @@
     },
     "DEC-032": {
       "kind": "fact",
-      "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key | key rejected | not answering) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274",
+      "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274",
       "to": "decisions.chain"
     },
     "DEC-033": {
@@ -206,6 +206,16 @@
       "kind": "state",
       "text": "Edited fields preserved on reread, untouched fields follow newer choices — saves: footer; kept: computer; src/lib/decision-form.test.ts:75",
       "to": "frame:decisions#form"
+    },
+    "DEC-042": {
+      "kind": "fact",
+      "text": "Chain line with Jev's key rejected and no fallback model: \"Unavailable: Jev can't answer (key rejected) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
+      "to": "decisions.chain"
+    },
+    "DEC-043": {
+      "kind": "fact",
+      "text": "Chain line with Jev not answering (out of credit, paused or an error) and no fallback model: \"Unavailable: Jev can't answer (not answering) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
+      "to": "decisions.chain"
     }
   },
   "dropped": {}

@@ -235,18 +235,6 @@ test("an item hit in an untitled section carries that section's id, and the tabl
   assert.deepEqual(find("untitled block", { values: {}, holds: {} }).filter((e) => e.screen === "alignment"), []);
 });
 
-test("a folded hit found by its section's heading shows the setting's name and the section's name on its line", () => {
-  const sections = (screen: string) => (screen === "public-links" ? [{ id: "through", title: "Through another computer", items: ["public-links.ingress-port"] }] : []);
-  const hit = searchSettings("Through another computer", { sections, visibility: () => ({ shown: true, available: true }) }).find((e) => e.section === "through")!;
-  assert.equal(hit.label, "Ingress port", "the one hit reads the setting's own name");
-  assert.equal(hit.sectionTitle, "Through another computer");
-  assert.equal(hitDesc(hit, "Public links", "Projects and sharing"), "In Public links · Through another computer", "the line names the heading too, so why it matched is on the row");
-  // A section hit already named by its label doesn't repeat the heading; a normal item hit still names its section.
-  assert.equal(hitDesc({ kind: "section", label: "Plan choices", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment");
-  assert.equal(hitDesc({ kind: "choice", label: "Eagerness", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment · Plan choices");
-  assert.equal(hitDesc({ kind: "screen", label: "Alignment" }, "Alignment", "Agent behavior"), "Agent behavior");
-});
-
 test("item 121: voice.device-settings declares its Apply and Revert buttons as parts with today's words, each with a find row", () => {
   const d = declOf("voice.device-settings")!;
   const parts = (d as { parts?: readonly { key: string; label: string }[] }).parts;
@@ -329,6 +317,18 @@ test("item 52: a declared part gets a find row of its own, placed in its base's 
   const guarded = { ...base, visibleWhen: { setting: "accounts.openai", equals: "signed-in", because: "Not signed in." } } as Decl;
   assert.deepEqual(hits(guarded, { values: {}, holds: {} }), []);
   assert.equal(hits(guarded, { values: { "accounts.openai": "signed-in" }, holds: {} }).length, 1);
+});
+
+test("a folded hit found by its section's heading shows the setting's name and the section's name on its line", () => {
+  const sections = (screen: string) => (screen === "public-links" ? [{ id: "through", title: "Through another computer", items: ["public-links.ingress-port"] }] : []);
+  const hit = searchSettings("Through another computer", { sections, visibility: () => ({ shown: true, available: true }) }).find((e) => e.section === "through")!;
+  assert.equal(hit.label, "Ingress port", "the one hit reads the setting's own name");
+  assert.equal(hit.sectionTitle, "Through another computer");
+  assert.equal(hitDesc(hit, "Public links", "Projects and sharing"), "In Public links · Through another computer", "the line names the heading too, so why it matched is on the row");
+  // A section hit already named by its label doesn't repeat the heading; a normal item hit still names its section.
+  assert.equal(hitDesc({ kind: "section", label: "Plan choices", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment");
+  assert.equal(hitDesc({ kind: "choice", label: "Eagerness", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment · Plan choices");
+  assert.equal(hitDesc({ kind: "screen", label: "Alignment" }, "Alignment", "Agent behavior"), "Agent behavior");
 });
 
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {

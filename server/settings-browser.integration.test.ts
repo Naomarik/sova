@@ -252,18 +252,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     await until("master has the commit", async () => JSON.parse(git("show", "master:.sova/project.json")).merge.checks[0].timeout === 720, 30_000);
   });
 
-  test("Decisions: a switch saves; a folder that isn't a full path waits", async () => {
-    const tui = () => checkbox("Never send TUI sessions");
-    await open("decisions", tui);
-    await setSwitch("Never send TUI sessions", true);
-    await save("Decisions");
-    await open("decisions", tui);
-    assert.equal(await tui().isChecked(), true);
-    await box("#decisions-exclusions").fill("relative/path");
-    await until("Decisions' problem in the footer", async () => /Decisions/.test(await status()));
-    assert.equal(await saveButton().isDisabled(), true);
-  });
-
   test("Summaries: Session titles' minutes save, a half-typed one is red as typed, Reset to Defaults recovers", async () => {
     const interval = () => box("#session-titles-interval");
     await open("summaries", interval);
@@ -300,7 +288,7 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       ["overseer", "Standing notes", () => box("#overseer-notes")],
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
       ["general", "Sessions in Recent", () => box('[id="setting-general.recent-count"]')],
-      ["decisions", "Exclusions", () => box("#decisions-exclusions")],
+      ["decisions", "Exclusions", () => box("#setting-decisions.exclusions")],
       ["summaries", "Session titles' minutes", () => box("#session-titles-interval")],
     ];
     for (const [tab, what, get] of boxes) {

@@ -83,7 +83,7 @@ const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
 await import("./baton-settings-draft");
-const decision = await import("./decision-draft");
+await import("./decisions-draft");
 const memory = await import("./memory-settings-draft");
 const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
@@ -254,23 +254,6 @@ const ROWS: Row[] = [
     ],
   },
   {
-    label: "Decisions",
-    load: async () => decision.setDecisionSaved((await api.getDecisionSettings()).settings),
-    draft: () => decision.decisionDraft(),
-    setDraft: decision.setDecisionDraft,
-    expand: ["jev", "features"],
-    fields: {
-      version: { fixed: "the file's version" },
-      "jev.enabled": { valid: false },
-      fallback: { valid: pick("claude-code", "claude-sonnet-5-5", "low"), invalid: [pick("claude-code", "", "low"), pick("claude-code", "claude-sonnet-5-5", "")] },
-      "features.attention": { valid: true },
-      "features.tags": { valid: true },
-      "features.reconcile": { valid: false },
-      exclusions: { valid: "/srv/private", invalid: ["relative/path"] },
-      neverSendTui: { valid: true },
-    },
-  },
-  {
     label: "Session titles",
     load: async () => titles.setTitleSettingsSaved((await api.getSessionTitleSettings()).settings),
     draft: () => titles.titleSettingsDraft(),
@@ -352,6 +335,7 @@ describe("the table covers every Save-gated form and every field of each", () =>
     assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Hand-off defaults"), "Hand-off defaults is the kit's");
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Decisions"), "Decisions is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {

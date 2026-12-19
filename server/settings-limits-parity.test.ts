@@ -36,8 +36,6 @@ const overseer = await import("../src/lib/overseer-draft");
 const providerLimits = await import("../src/lib/provider-limits");
 const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
-const decisionForm = await import("../src/lib/decision-form");
-const decision = await import("../src/lib/decision-draft");
 const { quietHoursProblem } = await import("../src/lib/notifications-screen");
 const links = await import("../src/lib/settings-forms/public-links");
 
@@ -77,7 +75,6 @@ interface Limit {
 const long = (n: number) => "x".repeat(n);
 const limits = await import("../shared/overseer-limits");
 const titleLimits = await import("../shared/session-title-limits");
-const decisionLimits = await import("../shared/decision-limits");
 const providerLimitRules = await import("../shared/provider-limits");
 const accountLimits = await import("../shared/account-limits");
 const { firstIssue, problemOf } = await import("../shared/form-rules");
@@ -287,34 +284,6 @@ const LIMITS: Limit[] = [
     };
     return { ...ruled(subLimits.TEAM_RULES[f]), client: (v: unknown) => subClient(set(typeof v === "number" ? String(v) : v)), server: (v: unknown) => subServer(set(v)) };
   }),
-  {
-    name: `Decisions excluded folders (at most ${decisionForm.MAX_EXCLUSIONS})`,
-    rule: decisionLimits.EXCLUSIONS_RULE,
-    takes: [1, decisionForm.MAX_EXCLUSIONS],
-    refuses: [decisionForm.MAX_EXCLUSIONS + 1],
-    client: (v) => {
-      const list = Array.from({ length: v as number }, (_, i) => `/srv/p${i}`);
-      return decision.decisionDraftProblem({ ...decisionForm.draftOf(fresh.decisions.settings), exclusions: list.join("\n") });
-    },
-    server: (v) => putStatus("/api/settings/decisions", { ...fresh.decisions.settings, exclusions: Array.from({ length: v as number }, (_, i) => `/srv/p${i}`) }),
-  },
-  {
-    // The route itself, with Jev's check stood in (it takes every key), so a key the rule takes is stored and removed.
-    rule: decisionLimits.JEV_KEY_RULE,
-    name: "Decisions Jev key (20 to 512 characters, no spaces)",
-    // The route tells an API caller the whole rule, in the rule's own numbers (the main chat's ruling on item 45).
-    serverWords: `Paste the whole key: ${decisionLimits.JEV_KEY_RULE.min} to ${decisionLimits.JEV_KEY_RULE.max} characters, no spaces.`,
-    takes: ["x".repeat(20), ` ${"x".repeat(20)} `, "x".repeat(512)],
-    refuses: ["", "   ", "x".repeat(19), "x".repeat(513), `${"x".repeat(10)} ${"x".repeat(10)}`, `${"x".repeat(10)}\t${"x".repeat(10)}`],
-    client: (v) => decisionForm.keyInputIssue(v as string),
-    server: async (v) => {
-      const { putJevKey, deleteKey } = await import("./decide-routes");
-      const jevTakes = { jev: { checkKey: async () => ({ ok: true }) }, keyInfo: () => ({ present: true }), setKeyStatus: () => {}, chain: { resetBreakers: () => {} } };
-      const r = await putJevKey({ key: v }, jevTakes as never);
-      if (r.status === 200) deleteKey(jevTakes as never);
-      return r.status === 200 ? { ok: true } : { ok: false, error: (r.body as { error?: string }).error };
-    },
-  },
   {
     name: "Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],

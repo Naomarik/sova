@@ -91,7 +91,6 @@ test("every exemption still matches a control (one that matches none comes off t
  */
 const R1_BASELINE: Record<string, number> = {
   "src/components/AccountsSettings.tsx": 7,
-  "src/components/DecisionSettings.tsx": 6,
   "src/components/KeyboardSettings.tsx": 3,
   "src/components/McpServerRow.tsx": 4,
   "src/components/MemorySettings.tsx": 4,
@@ -257,6 +256,10 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: MCP, name: "Replace", why: "opens the masked box to type a replacement secret" },
   { file: MCP, name: "Cancel replacement", why: "closes the replacement box without saving" },
   { file: "src/components/ExperimentalSettings.tsx", name: "Antigravity Account", why: "the J-153 view-only link to Accounts → Antigravity, shown by the saved Antigravity switch" },
+  { file: "src/components/DecisionSettings.tsx", name: "Cancel", why: "closes the key box and discards the typed key (DEC-018): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Replace Key", why: "opens the key box over a stored key (DEC-019): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Check Again", why: "re-reads the fallback model options after their read failed (DEC-028): a view-only local button, no declared action" },
+  { file: "src/components/DecisionSettings.tsx", name: "Suggested", why: "each suggestion button picks that whole fallback choice into the staged form (DEC-031): a view-only local button, no declared action" },
 ];
 
 /**

@@ -11,13 +11,13 @@
  * until its words function lands).
  */
 import { For, Match, Show, Switch, type JSX } from "solid-js";
-import type { FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
-import { ChoiceRow, NumberRow, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, FactRow, NumberRow, SwitchRow, TextRow } from "./rows";
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
@@ -37,6 +37,10 @@ export interface PageViewProps<S extends Screen> {
   views?: Readonly<Record<string, () => JSX.Element>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
   editors?: Readonly<Record<string, EditorDraw<any>>>;
+  /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
+  facts?: Readonly<Record<string, FactBinding>>;
+  /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts). */
+  actions?: Readonly<Record<string, ActionBinding>>;
 }
 
 /** The field of `id` from the one form that holds it. */
@@ -73,6 +77,16 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   const forms = props.view.forms;
   const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
   if ("row" in item) return addressed(<Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} />);
+  if ("fact" in item) {
+    const fact = props.view.facts?.[item.fact];
+    if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
+    return addressed(<FactRow fact={fact} hint={item.hint} />);
+  }
+  if ("button" in item) {
+    const action = props.view.actions?.[item.button];
+    if (!action) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
+    return addressed(<ButtonRow action={action} hint={item.hint} />);
+  }
   if ("group" in item) {
     return addressed(
       <fieldset class="field row-group">

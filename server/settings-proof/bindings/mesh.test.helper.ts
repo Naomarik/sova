@@ -25,7 +25,10 @@ async function helloName(env: ProofEnv): Promise<string> {
  * A sync switch saved as the screen's footer saves it (src/lib/mesh-draft.ts meshChanges): the category that moved,
  * merged by the server into its own.
  */
-const saveSync = (category: string) => (v: boolean, env: ProofEnv) => env.request("/api/mesh/settings", json("PUT", { sync: { [category]: v } }));
+const saveSync = (category: string) => (v: boolean, env: ProofEnv) => {
+  meshReadsNew();
+  return env.request("/api/mesh/settings", json("PUT", { sync: { [category]: v } }));
+};
 /** Every exchange is b's, new each time, answered by this host's one sync runtime, made when the mesh started. */
 const ASKED_AFRESH = "a peer's exchange is its own call each time, answered by this host's one sync runtime, made at the mesh's start before any save, that every exchange here already goes through";
 const both = (v: boolean) => ({ sent: v, taken: v });
@@ -62,11 +65,35 @@ async function chatGptRow(env: ProofEnv): Promise<{ sharesSignIns: boolean; keys
 /** An Accounts page already open keeps the row it loaded (createResource, once per mount) until it is opened again. */
 const ACCOUNTS_OPEN = { pending: "an Accounts page already open in another tab, which loads its row once when it opens: closed by an Accounts client test over that page's own reads (or the lead's meshInForce consumer move) — the page's modules load once per process here" } as const;
 
+/**
+ * One GET /api/mesh per server state, shared by the page places read at that moment. The proof engine acts every
+ * place of a save one after another (then every opened handle), with no write between them, so the same GET /api/mesh
+ * answers them all — each still takes it into src/lib/mesh.ts's meshState and reads through the place's own client
+ * reader. `meshReadsNew()` drops the read before any write (every save, refusal send and prepare below), so the next
+ * read asks the server afresh: a route that keeps an old config or an open page that keeps its first read still fails.
+ */
+let meshPageRead: Promise<MeshInfoView> | null = null;
+const meshReadsNew = (): void => {
+  meshPageRead = null;
+};
+async function meshPageInfo(env: ProofEnv): Promise<MeshInfoView> {
+  if (!meshPageRead) {
+    const asked = (async () => {
+      const res = await env.request("/api/mesh");
+      if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+      return (await res.json()) as MeshInfoView;
+    })();
+    meshPageRead = asked;
+    asked.catch(() => {
+      if (meshPageRead === asked) meshPageRead = null;
+    });
+  }
+  return meshPageRead;
+}
+
 /** The open page's mesh state, filled from GET /api/mesh as the page fills it: the client source every host-name reader shares. */
 async function meshPageName(env: ProofEnv): Promise<string> {
-  const res = await env.request("/api/mesh");
-  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
-  const state = await res.json();
+  const state = await meshPageInfo(env);
   const { setMeshState, selfLabel } = await import("../../../src/lib/mesh");
   setMeshState(state as never);
   return selfLabel();
@@ -74,10 +101,9 @@ async function meshPageName(env: ProofEnv): Promise<string> {
 
 /** The open page's mesh state, filled from GET /api/mesh as the page fills it (src/lib/mesh.ts setMeshState), read back as meshState. */
 async function meshPageState(env: ProofEnv): Promise<MeshInfoView | null> {
-  const res = await env.request("/api/mesh");
-  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const state = await meshPageInfo(env);
   const { setMeshState, meshState } = await import("../../../src/lib/mesh");
-  setMeshState((await res.json()) as never);
+  setMeshState(state as never);
   return meshState();
 }
 /** The Mesh page's Front door card's "Yours is" (src/lib/mesh-front-door.ts yourFrontDoor) over the page's mesh state. */
@@ -108,10 +134,9 @@ async function accountsBanner(env: ProofEnv): Promise<string | null> {
 }
 /** Whether the open page's mesh state, filled from GET /api/mesh as the page fills it, says this host syncs API keys only. */
 async function meshPageKeysOnly(env: ProofEnv): Promise<boolean> {
-  const res = await env.request("/api/mesh");
-  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const state = await meshPageInfo(env);
   const { setMeshState, meshKeysOnly } = await import("../../../src/lib/mesh");
-  setMeshState((await res.json()) as never);
+  setMeshState(state as never);
   return meshKeysOnly();
 }
 /**
@@ -291,12 +316,22 @@ export const MESH_BINDINGS = {
       await meshWorld(env);
       hostId = (await import("../../mesh/index")).meshSelf().id;
       await wireTransport();
+      meshReadsNew();
     },
-    save: (v: string | null, env) => env.request("/api/mesh/settings", json("PUT", { hostLabel: v })),
+    save: (v: string | null, env) => {
+      meshReadsNew();
+      return env.request("/api/mesh/settings", json("PUT", { hostLabel: v }));
+    },
     // Its rule's own words (shared/mesh-limits.ts HOST_LABEL_RULE), which the form shows too.
     malformed: [
-      { body: { hostLabel: "  " }, error: "This host needs a name.", send: (b, env) => env.request("/api/mesh/settings", json("PUT", b)) },
-      { body: { hostLabel: "x".repeat(81) }, error: "80", send: (b, env) => env.request("/api/mesh/settings", json("PUT", b)) },
+      { body: { hostLabel: "  " }, error: "This host needs a name.", send: (b, env) => {
+        meshReadsNew();
+        return env.request("/api/mesh/settings", json("PUT", b));
+      } },
+      { body: { hostLabel: "x".repeat(81) }, error: "80", send: (b, env) => {
+        meshReadsNew();
+        return env.request("/api/mesh/settings", json("PUT", b));
+      } },
     ],
     places: {
       mesh: [
@@ -457,7 +492,10 @@ export const MESH_BINDINGS = {
     },
   },
   "mesh.sync-settings": {
-    prepare: async (env) => void (await meshWorld(env)),
+    prepare: async (env) => {
+      await meshWorld(env);
+      meshReadsNew();
+    },
     save: saveSync("settings"),
     places: {
       "open-chats": toldSync("settings"),
@@ -473,7 +511,10 @@ export const MESH_BINDINGS = {
     },
   },
   "mesh.sync-themes": {
-    prepare: async (env) => void (await meshWorld(env)),
+    prepare: async (env) => {
+      await meshWorld(env);
+      meshReadsNew();
+    },
     save: saveSync("themes"),
     places: {
       "open-chats": toldSync("themes"),
@@ -489,7 +530,10 @@ export const MESH_BINDINGS = {
     },
   },
   "mesh.sync-extensions": {
-    prepare: async (env) => void (await meshWorld(env)),
+    prepare: async (env) => {
+      await meshWorld(env);
+      meshReadsNew();
+    },
     save: saveSync("extensions"),
     places: {
       "open-chats": toldSync("extensions"),
@@ -505,7 +549,10 @@ export const MESH_BINDINGS = {
     },
   },
   "mesh.sync-logins": {
-    prepare: async (env) => void (await meshWorld(env)),
+    prepare: async (env) => {
+      await meshWorld(env);
+      meshReadsNew();
+    },
     save: saveSync("logins"),
     places: {
       "open-chats": toldSync("logins"),
@@ -561,8 +608,12 @@ export const MESH_BINDINGS = {
       // when the first value tried is API keys only (which refuses every give-back after it).
       await poolReturn(env);
       await poolReturn(env);
+      meshReadsNew();
     },
-    save: (v: string, env) => env.request("/api/mesh/settings", json("PUT", { loginKinds: v })),
+    save: (v: string, env) => {
+      meshReadsNew();
+      return env.request("/api/mesh/settings", json("PUT", { loginKinds: v }));
+    },
     places: {
       mesh: [
         {
@@ -614,8 +665,12 @@ export const MESH_BINDINGS = {
       if (!res.ok) throw new Error(`b's address answered ${res.status}: ${await res.text()}`);
       // As server/index.ts wires the gate at its start.
       (await import("../../auth")).setAuthHosts((await import("../../auth-hosts-wiring")).meshAuthNames);
+      meshReadsNew();
     },
-    save: (v: string | null, env) => env.request("/api/mesh/settings", json("PUT", { frontDoor: v })),
+    save: (v: string | null, env) => {
+      meshReadsNew();
+      return env.request("/api/mesh/settings", json("PUT", { frontDoor: v }));
+    },
     places: {
       mesh: {
         seam: "server/mesh/front-door.ts frontDoorConfig (GET /api/mesh/front-door, the Caddyfile the Mesh page hands out): the warning that a host's upstream is the front door's own address",

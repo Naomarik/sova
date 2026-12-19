@@ -224,6 +224,17 @@ export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", 
 // to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
 // names its source setting's key and label fields.
 export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// Item 156: a composite setting's declared edit action (stages, plus a declared effect: route and plain-data body).
+export const EDIT_PART: ActionPartSpec = { key: "new", label: "New Profile", edit: { stages: ["rows", "library"] } };
+export const EDIT_PART_EFFECT: ActionPartSpec = {
+  key: "reset",
+  label: "Reset to Defaults",
+  edit: { stages: ["rows"], effect: { route: "/api/profiles/mine/delete", method: "PUT", body: { key: "{key}", reset: true } } },
+};
+// @ts-expect-error an effect body's values are plain data (string, number or boolean), never a function
+export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", body: { f: () => 1 } } } };
+// @ts-expect-error an effect's method is POST or PUT
+export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };

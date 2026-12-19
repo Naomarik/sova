@@ -83,6 +83,21 @@ export const PROFILES = screen("profiles", {
     store: "session-profiles",
     key: "profiles",
     save: "staged",
+    // Item 156: the composite editor's edit actions, declared parts (staged through the field binding; the form saves).
+    parts: [
+      { key: "new", label: "New Profile", find: false, edit: { stages: ["rows", "library"] } },
+      { key: "duplicate", label: "Duplicate", find: false, edit: { stages: ["rows", "library"] } },
+      {
+        key: "reset",
+        label: "Reset to Defaults",
+        find: false,
+        edit: {
+          stages: ["rows", "library"],
+          effect: { route: "/api/profiles/mine/delete", body: { key: "{key}", reset: true } },
+        },
+      },
+      { key: "delete", label: "Delete", look: "destructive", find: false, edit: { stages: ["rows", "library"] } },
+    ],
     followers: STARTS,
   }),
   "profiles.helpers": setting<unknown[]>({
@@ -99,6 +114,12 @@ export const PROFILES = screen("profiles", {
     store: "subagent-profiles",
     key: "profiles",
     save: "staged",
+    // Item 156: the composite editor's edit actions, declared parts (staged through the field binding; the form saves).
+    parts: [
+      { key: "fallback", label: "Add Fallback", variants: ["Remove Fallback"], find: false, edit: { stages: ["library"] } },
+      { key: "choose-helpers", label: "Choose Helpers", find: false, edit: { stages: ["rows", "library"] } },
+      { key: "choose-models", label: "Choose Models", find: false, edit: { stages: ["library"] } },
+    ],
     followers: HELPERS,
   }),
   "profiles.default": setting<string | null>({

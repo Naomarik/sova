@@ -192,8 +192,21 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       void form.load();
     }
   };
-  /** Open a part as the person did: remember it in this browser (accounts.tab) and read its own endpoints once. */
+  /**
+   * Open a part as the person did: remember it in this browser (accounts.tab, through the kit field binding, with no
+   * visible chooser — main chat ruling 5) and read its own endpoints once. Switching or closing a part clears the key
+   * rows' temporary state (a shown key hides when its part closes; a refused paste, Replace and errors go with it)
+   * while the sign-ins' state stays outside the disclosure and survives folding (main chat's Kit 68 requirement).
+   */
   const setOpenPart = (part: AccountPart | null) => {
+    if (open() !== part) {
+      setKeyShown({});
+      setKeyRefused({});
+      setKeyError({});
+      setKeyBusy({});
+      setKeyReplacing({});
+      setKeyCopied({});
+    }
     setOpenSignal(part);
     if (part) {
       markOpened(part);

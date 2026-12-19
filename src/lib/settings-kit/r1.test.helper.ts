@@ -96,6 +96,12 @@ export interface R1State {
   shows: readonly string[];
   /** Puts the screen in the state: starts from forms that are read (conditional rows shown); answers what to draw with. */
   enter(ctx: { forms: readonly FormBinding<any>[] }): R1Bindings | Promise<R1Bindings>;
+  /**
+   * Marks this state draws busy while their own list loads (a reused picker's list: `extensions.add#folders`). Each
+   * may be aria-busy here, and must be: a declared one drawn not busy is stale. Nothing else may be busy but a button
+   * the state has running.
+   */
+  loading?: readonly string[];
 }
 
 /** A screen's named states, by name ("search.local-service#off"): the component module's `R1Parts.states` export. */
@@ -926,15 +932,23 @@ export async function drawNamedStates(
 
 /**
  * What a named state draws busy that it may not: once read, nothing is busy but a button whose action the state has
- * running (its binding's `running()`), marked with that action's id. A row busy as if still reading is never allowed.
+ * running (its binding's `running()`), marked with that action's id, and an element marked with one of the state's
+ * declared loading marks (`R1State.loading`). A row busy as if still reading is never allowed.
  */
-export function busyInState(out: string, running: ReadonlySet<string>): string[] {
+export function busyInState(out: string, running: ReadonlySet<string>, loading: ReadonlySet<string> = new Set()): string[] {
   return [...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)]
     .map((m) => m[0])
     .filter((el) => {
       const id = /^<button\b[^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
-      return !(id !== undefined && running.has(id));
+      if (id !== undefined && running.has(id)) return false;
+      const mark = /^<[a-zA-Z][^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
+      return !(mark !== undefined && loading.has(mark));
     });
+}
+
+/** A state's declared loading marks (`R1State.loading`) it doesn't draw busy: each is stale. */
+export function staleLoading(out: string, loading: readonly string[]): string[] {
+  return loading.filter((mark) => !elementsOf(out, mark).some((el) => /^<[^>]*\saria-busy="true"/.test(el)));
 }
 
 /**
@@ -1261,7 +1275,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
     for (const n of named) {
       // Read, in a state of its own: nothing busy but a button the state has running, no control names the reading line.
-      assert.deepEqual(busyInState(n.out, n.running), [], `${screen}: something aria-busy in the state ${n.name}`);
+      const loading = states![n.name]!.loading ?? [];
+      assert.deepEqual(busyInState(n.out, n.running, new Set(loading)), [], `${screen}: something aria-busy in the state ${n.name}`);
+      assert.deepEqual(staleLoading(n.out, loading), [], `${screen}: loading marks the state ${n.name} declares but doesn't draw busy`);
       assert.ok(!new RegExp(`aria-describedby="[^"]*settings-${screen}-not-read`).test(n.out), `${screen}: a control names the reading line in the state ${n.name}`);
     }
     const where: Record<string, Set<string>> = {

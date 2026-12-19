@@ -171,6 +171,23 @@ test("a named state may draw busy only a button it has running; a row busy as if
   assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
 });
 
+test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", async () => {
+  const { busyInState, staleLoading } = await import("./settings-kit/r1.test.helper");
+  // Extensions' Add: the reused FolderPicker's list, loading under extensions.add#folders.
+  const folders = `<div class="folder-list" data-item="extensions.add#folders" aria-busy="true">`;
+  const drawn = `<div>${folders}Loading…</div></div>`;
+  assert.deepEqual(busyInState(drawn, new Set(), new Set(["extensions.add#folders"])), [], "a declared loading mark is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [folders], "an undeclared loading mark is refused");
+  const other = `<div class="row-text" data-item="extensions.add#name" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${drawn}${other}</div>`, new Set(), new Set(["extensions.add#folders"])), [other], "another busy element stays refused");
+  const unmarked = `<ul aria-busy="true">`;
+  assert.deepEqual(busyInState(`${unmarked}</ul>`, new Set(), new Set(["extensions.add#folders"])), [unmarked], "a busy element with no mark is refused");
+  // A declared mark the state draws not busy (or not at all) is stale.
+  assert.deepEqual(staleLoading(drawn, ["extensions.add#folders"]), []);
+  assert.deepEqual(staleLoading(`<div data-item="extensions.add#folders">x</div>`, ["extensions.add#folders"]), ["extensions.add#folders"]);
+  assert.deepEqual(staleLoading("<div></div>", ["extensions.add#folders"]), ["extensions.add#folders"]);
+});
+
 test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
   const { unreadProblems } = await import("./settings-kit/r1.test.helper");
   const { bindForTest } = await import("./settings-kit/testing.test.helper");

@@ -253,6 +253,47 @@ test("immediate: a picked field is off while its own change is written, then say
   assert.equal(staged.field("alignment.style").atOnce(), null);
 });
 
+test("said(): what the last landed save said, while nothing is unsaved; gone at an edit, a failed save, a discard or a reset", async () => {
+  const id = "alignment.style" as const;
+  const { state, t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const spec = specOf([id], "staged", "Alignment");
+  const write = spec.write;
+  let notes: string[] | undefined = ["Open chats pick it up at their next message."];
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(form.said(), null, "nothing saved yet");
+  f.pick("simplified");
+  await form.save();
+  assert.deepEqual(form.said(), ["Open chats pick it up at their next message."]);
+  f.pick("pm");
+  assert.equal(form.said(), null, "an edit makes it old news");
+  f.pick("simplified");
+  assert.equal(form.said(), null, "back to the saved value: still gone, not shown again");
+  f.pick("default");
+  await form.save();
+  assert.equal(form.said(), null, "a refused save said nothing that landed");
+  notes = undefined;
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), [], "landed with no notes: said, with none");
+  notes = ["A note."];
+  f.pick("simplified");
+  await form.save();
+  form.discard();
+  assert.equal(form.said(), null, "discard");
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), ["A note."]);
+  form.reset();
+  assert.equal(form.said(), null, "reset");
+  assert.equal(state.writes.length, 4);
+});
+
 test("immediate: a refused change goes back to the saved value, the field says why in the server's words, and its next change clears it", async () => {
   const id = "general.summary-line" as const;
   const { state, t } = fakeServer({ [id]: false }, { [id]: (v) => (v === true ? "Summary lines are off on this host." : null) });

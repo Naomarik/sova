@@ -6,6 +6,7 @@
 // placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FRAME_DRAWS } from "./settings/frame-draws";
 import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
 
 const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
@@ -44,6 +45,11 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("retired:decisions:features.tags", "decisions", frameDraws), "retired");
   assert.equal(notInPage("frame:search#form", "search", frameDraws), null);
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
+});
+
+test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
+  assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
+  for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);
 });
 
 test("no part the kit's page draws is one the frame draws, so R1 never skips one", () => {
@@ -85,6 +91,32 @@ test("a quote's <name> placeholder stands for any text within one marked element
   assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
 });
 
+test("R1 makes a screen's forms with its own form options (R1Parts.options): one form's save locks the other, on the page too", async () => {
+  const { loadR1Screen, formsOver, elementsOf } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_LOCKED, OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
+  assert.equal(typeof screen.options, "function", "the options export isn't loaded");
+  await assert.rejects(() => loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "NO_SUCH_OPTIONS" }), /exports no form options "NO_SUCH_OPTIONS"/);
+
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" }, screen.options);
+  for (const f of [file!, review!]) await f.load();
+  const reviewField = review!.field("alignment.review" as never);
+  assert.equal(reviewField.disabled(), null, "the Review form is open before the align file saves");
+  file!.field("alignment.visuals" as never).pick(!file!.field("alignment.visuals" as never).value() as never);
+  void file!.save();
+  assert.equal(file!.saving(), true);
+  assert.equal(reviewField.disabled(), OPTIONS_LOCKED, "the align file's save didn't lock the Review form through the screen's options");
+
+  // PageView draws the locked form's row off, with the screen's words.
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
+  const out = renderToString((() => screen.PageView({ page: page as never, forms: [file!, review!], words: screen.words })) as never);
+  const row = elementsOf(out, "alignment.review")[0] ?? "";
+  assert.match(row, /<input\b[^>]*\sdisabled/, "the locked Review switch is drawn on");
+  assert.ok(row.includes(OPTIONS_LOCKED), "the Review row doesn't say why its form is locked");
+});
+
 test("a screen's named states (R1Parts.states): an item only a state draws is found there, and its quotes are read across every state that draws it", () => {
   const items: [string, ParityItem][] = [
     ["SRC-020", item("search.local-service#off", '"Off" and "Turn it on to search this computer."')],
@@ -107,4 +139,22 @@ test("a screen's named states (R1Parts.states): an item only a state draws is fo
   assert.deepEqual(stateProblems("search.local-service#off", { shows: [to] }, targets, marksOf(off)), []);
   assert.deepEqual(stateProblems("off", { shows: [to] }, targets, marksOf(running)), ["off: search.local-service#off isn't drawn in this state"]);
   assert.deepEqual(stateProblems("off", { shows: ["search.local-servce#off"] }, targets, marksOf(off)), ["off: search.local-servce#off is no parity target of the screen"]);
+});
+
+test("R1 loads a screen's named states (R1Parts.states) and draws each one its own enter() put in place", async () => {
+  const { loadR1Screen, drawNamedStates, elementsOf } = await import("./settings-kit/r1.test.helper");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_STATES" });
+  assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on", "alignment.review#off"], "the states export isn't loaded");
+  await assert.rejects(() => loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "NO_SUCH_STATES" }), /exports no states "NO_SUCH_STATES"/);
+
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.name), ["alignment.review#on", "alignment.review#off"]);
+  const checked = (out: string) => /<input\b[^>]*\schecked/.test(elementsOf(out, "alignment.review")[0] ?? "");
+  assert.deepEqual(named.map((n) => checked(n.out)), [true, false], "a state isn't drawn as its own enter() put it");
+  for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });

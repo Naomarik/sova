@@ -34,6 +34,13 @@ export interface FormOptions {
   locked?(): string | null;
 }
 
+/**
+ * A screen's options for each of its forms, as its component hands them to createForm: one call per form spec, with
+ * the screen's forms read lazily (a form's options may name a sibling made after it: one form's save locks another,
+ * a condition names a setting in another form). The render check (R1) makes the screen's forms with the same export.
+ */
+export type ScreenFormOptions = (spec: FormSpec<any>, forms: () => readonly FormBinding<any>[]) => FormOptions;
+
 type AnyValues = Record<string, unknown>;
 
 /** Structural equality of two stored values (JSON-shaped). */
@@ -114,6 +121,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const saving = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
   const loadError = cells.cell<string | null>(null);
+  /** What the last save that landed said (its notes), until the next write, edit, discard or reset. */
+  const landed = cells.cell<readonly string[] | null>(null);
   /** An immediate form's fields' own saves, by id, since each one's last change. */
   const atOnce = cells.cell<Readonly<Record<string, AtOnce>>>({});
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
@@ -210,6 +219,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     const typedAtStart = u(typed.get);
     saving.set(true);
     error.set(null);
+    landed.set(null);
     try {
       const fresh = await spec.read(transport);
       if (gen !== generation) return { status: "saved", notes: [] };
@@ -223,12 +233,14 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const next = rebased(fresh, sent, base);
       if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
         u(() => settle(fresh, sent, typedAtStart));
+        landed.set([]);
         return { status: "saved", notes: [] };
       }
       const a = await spec.write(transport, next as Values<Ids>, fresh);
       if (gen !== generation) return a.ok ? { status: "saved", notes: a.notes ?? [] } : { status: a.outcome, message: a.message, setting: a.setting, partial: a.partial, http: a.status };
       if (a.ok) {
         u(() => settle(a.read, sent, typedAtStart));
+        landed.set(a.notes ?? []);
         return { status: "saved", notes: a.notes ?? [] };
       }
       error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
@@ -336,6 +348,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /** After a change: an immediate form saves it, when what was typed passes. */
   const changed = (id: string) => {
     error.set(null);
+    landed.set(null);
     if (u(atOnce.get)[id]) {
       const { [id]: _, ...rest } = u(atOnce.get);
       atOnce.set(rest);
@@ -413,9 +426,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     problem: formProblem,
     saving: () => saving.get(),
     error: () => error.get(),
+    said: () => (dirty() ? null : landed.get()),
     save: publicSave,
     discard() {
       error.set(null);
+      landed.set(null);
       // An own-confirm form's hold closes with its edits, whoever discards them (the close-hold, a screen's Cancel).
       HELD.get(form)?.hold?.close();
       const r = u(readValues);
@@ -432,6 +447,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       typed.set({});
       error.set(null);
       loadError.set(null);
+      landed.set(null);
       atOnce.set({});
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;

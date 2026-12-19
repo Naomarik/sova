@@ -24,7 +24,7 @@ import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
 import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
-import { spawnIn, stableIds } from "./subagents-world.test.helper";
+import { spawnIn, stableIds } from "./tests/subagents-world.fixture";
 import { ID as MINE } from "./bindings/profiles-yours.test.helper";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;

@@ -129,7 +129,8 @@ describe("what a landing runs", () => {
       "pi-config/extensions/claude-code/provider/session-bridge.ts",
       "server/settings-proof/handoff.test.helper.ts",
       "server/settings-proof/handoff-overseer.test.helper.ts",
-      "server/settings-proof/subagents-world.test.helper.ts",
+      "server/settings-proof/tests/subagents-world.fixture.ts",
+      "server/settings-proof/tests/claude-code-ctx.fixture.ts",
       sweep,
     ])
       for (const mode of ["landing", "changed"] as const) {

@@ -19,7 +19,8 @@ import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
 import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
-import { stableIds } from "./subagents-world.test.helper";
+import { claudeLaunchCtx } from "./tests/claude-code-ctx.fixture";
+import { stableIds } from "./tests/subagents-world.fixture";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 // By computed paths: pi-config's provider code is outside Sova's root tsconfig program (its lib has findLastIndex,
@@ -76,7 +77,7 @@ export const CLAUDE_CODE: HandOff = {
       registerCommand() {},
       appendEntry() {},
     };
-    const ctx = { cwd: world.project!, sessionManager: { getSessionId: () => "pi-session-1", getBranch: () => [] }, ui: { notify() {} } };
+    const ctx = claudeLaunchCtx(world.project!);
     try {
       registerProviderIfEnabled(pi, bridge);
       handlers.get("session_start")?.({}, ctx);

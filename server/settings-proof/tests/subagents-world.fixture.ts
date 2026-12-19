@@ -5,11 +5,11 @@
  * (subagents/chat-worker.ts workerStartOf), what Sova's host is handed. Test code only: no process, no socket, no model.
  */
 import { join } from "node:path";
-import type { HandOffWorld } from "../../shared/settings-kit/read-point";
-import { PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER, PROOF_PI_SEER } from "./harness.test.helper";
+import type { HandOffWorld } from "../../../shared/settings-kit/read-point";
+import { PROOF_PI_BASE, PROOF_PI_MODEL, PROOF_PI_OTHER, PROOF_PI_SEER } from "../harness.test.helper";
 
-const { registerSubagents } = await import("../../pi-config/extensions/subagents/index.ts");
-const { workerStartOf } = await import("../../pi-config/extensions/subagents/chat-worker.ts");
+const { registerSubagents } = await import("../../../pi-config/extensions/subagents/index.ts");
+const { workerStartOf } = await import("../../../pi-config/extensions/subagents/chat-worker.ts");
 
 /** The proof world's pi models, as the chat's model registry offers them; the chat runs on the first. */
 const MODELS = [PROOF_PI_MODEL, PROOF_PI_OTHER, PROOF_PI_BASE, PROOF_PI_SEER].map((ref) => {

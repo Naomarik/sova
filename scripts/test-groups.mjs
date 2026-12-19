@@ -275,9 +275,9 @@ export const GROUPS = [
       "pi-config/extensions/subagents/chat-worker.ts",
       "pi-config/extensions/claude-code/provider/index.ts",
       "pi-config/extensions/claude-code/provider/session-bridge.ts",
-      // The sweeps' helpers: each kind's record and options, the generated test, the in-process subagents world.
+      // The sweeps' helpers: each kind's record and options, the generated test; their stand-in pi pieces (the in-process subagents world, the Claude launch's context).
       "server/settings-proof/handoff*.test.helper.ts",
-      "server/settings-proof/subagents-world.test.helper.ts",
+      "server/settings-proof/tests/**",
       ...TEST_SETUP,
       ...SELF,
     ],

@@ -159,7 +159,7 @@
     },
     "DEC-032": {
       "kind": "fact",
-      "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key | key rejected | not answering) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274",
+      "text": "Chain line: \"Asks <first>, then <second>.\" (a paused one reads \"(paused, retrying in <time>)\"), or \"Unavailable: Jev is off and no fallback model is set. Nothing is checked.\", or \"Unavailable: Jev can't answer (no key) and no fallback model is set. Nothing is checked until one of them can.\", or \"Unavailable: nothing can answer right now. Nothing is checked.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145, :274",
       "to": "decisions.chain"
     },
     "DEC-033": {
@@ -206,6 +206,16 @@
       "kind": "state",
       "text": "Edited fields preserved on reread, untouched fields follow newer choices — saves: footer; kept: computer; src/lib/decision-form.test.ts:75",
       "to": "frame:decisions#form"
+    },
+    "DEC-042": {
+      "kind": "fact",
+      "text": "Chain line with Jev's key rejected and no fallback model: \"Unavailable: Jev can't answer (key rejected) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
+      "to": "decisions.chain"
+    },
+    "DEC-043": {
+      "kind": "fact",
+      "text": "Chain line with Jev not answering (out of credit, paused or an error) and no fallback model: \"Unavailable: Jev can't answer (not answering) and no fallback model is set. Nothing is checked until one of them can.\" — saves: n/a; kept: n/a; src/lib/decision-form.ts:145 unavailableLine",
+      "to": "decisions.chain"
     }
   },
   "dropped": {}

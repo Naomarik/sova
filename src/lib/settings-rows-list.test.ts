@@ -198,3 +198,45 @@ test("item 119: while the row's own form saves, every input and button is aria-d
   const after = html(() => rows.ListRow({ field }));
   assert.doesNotMatch(after, /aria-disabled="true"|\sdisabled(?:=""|\s|>)/, "on again once the save landed");
 });
+
+test("item 133: while the list row's own form saves, its line inputs and textarea are readOnly and aria-disabled (no native disabled)", async () => {
+  let release!: () => void;
+  const wait = new Promise<void>((r) => (release = r));
+  const make = async (stored: string[]) => {
+    const spec: FormSpec<"decisions.exclusions"> = {
+      screen: "decisions",
+      label: "Test",
+      save: "staged",
+      settings: ["decisions.exclusions"],
+      read: async () => ({ values: { "decisions.exclusions": stored } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "decisions.exclusions": ["~/a", "~/b"] } } };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const field = form.field("decisions.exclusions");
+    field.pick([...stored, "~/b"]);
+    const save = form.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(form.saving(), true);
+    return { field, save };
+  };
+  const lines = await make(["~/a"]);
+  const lineOut = html(() => rows.ListRow({ field: lines.field }));
+  for (const tag of [...lineOut.matchAll(/<(?:input|button)\b[^>]*>/g)].map((m) => m[0])) {
+    if (tag.startsWith("<input")) assert.match(tag, /\sreadonly\b/i, `line input readOnly while held: ${tag}`);
+    assert.match(tag, /\saria-disabled="true"/, `aria-disabled while held: ${tag}`);
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(tag), `no native disabled: ${tag}`);
+  }
+  const areaOut = html(() => rows.ListRow({ field: lines.field, copy: { lines: { rows: 4 } } }));
+  const area = /<textarea\b[^>]*>/.exec(areaOut)?.[0] ?? "";
+  assert.match(area, /\sreadonly\b/i, "textarea readOnly while held");
+  assert.match(area, /\saria-disabled="true"/);
+  assert.ok(!/\sdisabled(?:=""|\s|>)/.test(area), "no native disabled on the textarea");
+  release();
+  await lines.save;
+  const after = html(() => rows.ListRow({ field: lines.field }));
+  assert.doesNotMatch(after, /\sreadonly\b|aria-disabled="true"/i, "editable again once settled");
+});

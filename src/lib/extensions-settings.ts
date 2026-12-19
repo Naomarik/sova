@@ -52,13 +52,12 @@ export type ExtTone = "success" | "warn" | "error" | "info" | undefined;
 export const stateTone = (s: ExtensionRowState): ExtTone => (s === "running" ? "success" : s === "starting" ? "info" : s === "waiting" || s === "changed" || s === "needs-newer" ? "warn" : s === "off" ? undefined : "error");
 
 export const found = (title: string): string => `Found an extension: ${title}`;
-/** The review's title: adding one, approving one on the list, or an installed one's new folder. */
-export const reviewTitle = (mode: "install" | "approve" | "folder", title: string): string =>
-  mode === "approve" ? `Approve ${title}?` : mode === "folder" ? `Use this folder for ${title}?` : `Add ${title}?`;
 export const runsLine = (program: string[]): string => `${program.join(" ")}, on this computer, as you, with no sandbox.`;
 export const rulesLine = (needs: string, has: string): string => `Needs extension rules ${needs}. This Sova has ${has}.`;
 export const onToast = (title: string, cards: boolean): string => (cards ? `${title} is on. New chats can use its cards; open chats keep what they started with.` : `${title} is on.`);
-export const removeQuestion = (title: string): string => `Remove ${title}? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.`;
+// The two questions moved to shared (one source: the screen and the declarations' confirmBy builders, item 55); kept
+// here for the callers that still import them from the words module.
+export { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 export const throughWords = (computer: string): string => `These extensions are on ${computer}. To change them, open Sova on that computer.`;
 export const asksCards = (a: ExtensionAsks): boolean => !!a.cards?.length;
 
@@ -88,9 +87,5 @@ export function rowActions(state: ExtensionRowState, r: { hasProgram?: boolean; 
   }
 }
 
-/** The page's own extension list: this tab's changes refresh it at once, any other page within its poll. */
-let refreshList: () => void = () => {};
-export const setExtensionListRefresh = (fn: () => void): void => {
-  refreshList = fn;
-};
-export const extensionListChanged = (): void => refreshList();
+/** The page's own extension list's refresh (its own module, so the app sets it without loading these words). */
+export { extensionListChanged, setExtensionListRefresh } from "./extension-list-refresh";

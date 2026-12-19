@@ -40,7 +40,7 @@ const profiles = await import("../src/lib/subagent-profiles-draft");
 const decisionForm = await import("../src/lib/decision-form");
 const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
-const links = await import("../src/lib/public-links");
+const links = await import("../src/lib/public-links-draft");
 const meshDraft = await import("../src/lib/mesh-draft");
 const { MB } = await import("../shared/baton");
 
@@ -73,6 +73,8 @@ interface Limit {
   client(v: unknown): string | null | Promise<string | null>;
   server(v: unknown): Promise<{ ok: boolean; error?: string }>;
   known?: string;
+  /** The server refuses in these words instead of the form's (a route that tells an API caller the whole rule). */
+  serverWords?: string;
 }
 
 const long = (n: number) => "x".repeat(n);
@@ -295,6 +297,23 @@ const LIMITS: Limit[] = [
     server: (v) => putStatus("/api/settings/decisions", { ...fresh.decisions.settings, exclusions: Array.from({ length: v as number }, (_, i) => `/srv/p${i}`) }),
   },
   {
+    // The route itself, with Jev's check stood in (it takes every key), so a key the rule takes is stored and removed.
+    rule: decisionLimits.JEV_KEY_RULE,
+    name: "Decisions Jev key (20 to 512 characters, no spaces)",
+    // The route tells an API caller the whole rule, in the rule's own numbers (the main chat's ruling on item 45).
+    serverWords: `Paste the whole key: ${decisionLimits.JEV_KEY_RULE.min} to ${decisionLimits.JEV_KEY_RULE.max} characters, no spaces.`,
+    takes: ["x".repeat(20), ` ${"x".repeat(20)} `, "x".repeat(512)],
+    refuses: ["", "   ", "x".repeat(19), "x".repeat(513), `${"x".repeat(10)} ${"x".repeat(10)}`, `${"x".repeat(10)}\t${"x".repeat(10)}`],
+    client: (v) => decisionForm.keyInputIssue(v as string),
+    server: async (v) => {
+      const { putJevKey, deleteKey } = await import("./decide-routes");
+      const jevTakes = { jev: { checkKey: async () => ({ ok: true }) }, keyInfo: () => ({ present: true }), setKeyStatus: () => {}, chain: { resetBreakers: () => {} } };
+      const r = await putJevKey({ key: v }, jevTakes as never);
+      if (r.status === 200) deleteKey(jevTakes as never);
+      return r.status === 200 ? { ok: true } : { ok: false, error: (r.body as { error?: string }).error };
+    },
+  },
+  {
     name: "Phone Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],
     refuses: ["24:00", "23:60", "7:00"],
@@ -365,7 +384,8 @@ describe("each settings limit: the form and the server agree on both sides of it
         assert.notEqual(said, null, `${limit.name}: the form takes ${shown(v)}, past the limit (it would fail only at Save)`);
         const s = await limit.server(v);
         assert.ok(!s.ok, `${limit.name}: the server takes ${shown(v)}, past the limit`);
-        if (limit.rule || limit.sameWords) assert.equal(s.error, said, `${limit.name}: the server refuses ${shown(v)} in other words than the form`);
+        if (limit.serverWords !== undefined) assert.equal(s.error, limit.serverWords, `${limit.name}: the server refuses ${shown(v)} in other words than its own`);
+        else if (limit.rule || limit.sameWords) assert.equal(s.error, said, `${limit.name}: the server refuses ${shown(v)} in other words than the form`);
       }
     });
   }

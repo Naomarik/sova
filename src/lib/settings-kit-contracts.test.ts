@@ -1,0 +1,140 @@
+// The Settings kit's contracts the page files don't exercise: the hand-off record (shared/settings-kit/read-point.ts
+// `HandOff`), the bindings' brand (field.ts) and a page's parity marks (page.ts `PartOf`). The type checker holds them: each @ts-expect-error line below is a
+// case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import type { WorkerChoice } from "../../shared/protocol";
+import { SETTINGS, type Setting } from "../../shared/settings/index";
+import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
+import { bindForTest } from "./settings-kit/testing.test.helper";
+import "./settings-kit/all-declarations.test.helper";
+
+const ok: HandOff<{ review: boolean }> = {
+  kind: "chat",
+  by: "server/chat-manager.ts#launchRecord",
+  contexts: ["new-chats"],
+  carries: ["server/chat-manager.ts"],
+  base: { "alignment.review": true },
+  build: async () => ({ review: true }),
+};
+
+export const REFUSED: HandOff[] = [
+  // @ts-expect-error it names the modules it carries followers through
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], build: async () => null },
+  // @ts-expect-error at least one
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: [], build: async () => null },
+  // @ts-expect-error base values are declared settings'
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "alignment.nope": true }, build: async () => null },
+  // @ts-expect-error it hands settings to at least one place
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: [], carries: ["server/chat-manager.ts"], build: async () => null },
+  // @ts-expect-error base values are settings', never a button's
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "search.start": 1 }, build: async () => null },
+  // @ts-expect-error each base value is its own setting's type
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "alignment.review": "yes" }, build: async () => null },
+  // @ts-expect-error a kind of hand-off that isn't listed
+  { kind: "browser", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], build: async () => null },
+];
+// @ts-expect-error a record is plain JSON: a Date would compare by more than its bytes
+export const NOT_JSON: HandOff<{ at: Date }> = { ...ok, build: async () => ({ at: new Date() }) };
+
+// @ts-expect-error a field binding is made by a form, never by hand
+export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
+// A field's read point is its own setting's: a switch's says a boolean.
+export const inForceOfSwitch = (f: FieldBinding<boolean>): InForce<boolean> | undefined => f.inForce();
+// @ts-expect-error and not another type's
+export const inForceWrong = (f: FieldBinding<boolean>): InForce<string> | undefined => f.inForce();
+// An immediate field's own save (AtOnce, field.ts; change 2 since the freeze): saving, saved with the server's notes,
+// or failed with the server's reason; never a failure without its reason, a saved state without its notes.
+export const AT_ONCE: AtOnce[] = [{ state: "saving" }, { state: "saved", notes: [] }, { state: "failed", failure: { message: "Refused.", partial: false } }];
+// @ts-expect-error a failed save carries the server's reason
+export const AT_ONCE_NO_REASON: AtOnce = { state: "failed" };
+// @ts-expect-error a landed save carries its notes (none is [])
+export const AT_ONCE_NO_NOTES: AtOnce = { state: "saved" };
+// @ts-expect-error no other state
+export const AT_ONCE_OTHER: AtOnce = { state: "queued" };
+export const atOnceOf = (f: FieldBinding<boolean>): AtOnce | null => f.atOnce();
+// What a form's last landed save said (FormStatus.said, field.ts; change 3 since the freeze): the server's notes, none
+// as [], or null when there is nothing to say; never one sentence, never undefined.
+export const saidOf = (f: FormStatus): readonly string[] | null => f.said();
+// @ts-expect-error a list of notes, never one sentence
+export const saidOne = (f: FormStatus): string | null => f.said();
+// @ts-expect-error null when nothing landed, never undefined
+export const saidUndefined = (f: FormStatus): readonly string[] | undefined => f.said();
+// A page's parity mark (PartOf, page.ts): a frame part or a part of one of the screen's declarations. Change 5 since
+// the freeze narrowed PartOf: a declared action's bare id is a reset's part only (ResetPartOf, e.g. Alignment's
+// `alignment.reset`), never a view's part.
+export const PARTS: PartOf<"alignment">[] = ["frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error an action's bare id is a reset's part only, never a view's or another mark's (change 5)
+export const PART_ACTION: PartOf<"alignment"> = "alignment.reset";
+// A reset's part may be one of the screen's declared actions by its own id, or a part as above.
+export const RESET_PARTS: ResetPartOf<"alignment">[] = ["alignment.reset", "frame:alignment#reset", "alignment.eagerness#careful"];
+// @ts-expect-error another screen's action is no reset part
+export const RESET_OTHER_SCREEN: ResetPartOf<"alignment"> = "general.check-now";
+// @ts-expect-error a setting is marked by a part, never by its bare id (the bare id is the row's own mark)
+export const PART_SETTING: PartOf<"alignment"> = "alignment.eagerness";
+// @ts-expect-error another screen's action
+export const PART_OTHER_SCREEN: PartOf<"alignment"> = "general.check-now";
+// @ts-expect-error an id the screen doesn't declare
+export const PART_UNDECLARED: PartOf<"alignment"> = "alignment.nope";
+// @ts-expect-error a fact by its bare id (a fact's row carries it already)
+export const PART_FACT: PartOf<"memory"> = "memory.how-it-works";
+
+// Change 4 since the freeze. A part of a composite (PartBinding, field.ts) is made by its form alone (form.part), as a
+// field is; its handle is never a declaration, so a part can't pass for a declared setting.
+// @ts-expect-error a part binding is made by a form, never by hand
+export const HAND_MADE_PART: PartBinding<number> = { decl: { id: "public-links.gateway#port", label: "Local port", kind: "number", of: SETTINGS["public-links.gateway"] }, form: null as never, text: () => "", value: () => 1, saved: () => 1, inForce: () => undefined, atOnce: () => null, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {} };
+export const partOf = (f: FormBinding<"public-links.gateway">): PartBinding<number> => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number" });
+// @ts-expect-error a part's handle is no declared setting
+export const partAsSetting = (p: PartBinding<number>): Setting<number> => p.decl;
+// @ts-expect-error a part's spec reads its own composite's value
+export const partWrongWhole = (f: FormBinding<"public-links.gateway">) => f.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// A row takes a field or a part.
+export const rowOverPart = (p: PartBinding<number>): RowProps<number> => ({ field: p });
+// A model row's None (RowCopy.none): words only, and only on a setting that may hold none.
+export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } }, unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choice stays, marked not verified.", retry: "Check Again" }, refused: "Your saved fallback model is unchanged." };
+// @ts-expect-error a setting that can't hold none has no None
+export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
+// @ts-expect-error None is words, never a function that makes a value
+export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+
+// An editor gets one binding per setting it names, each of its own type.
+export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
+  p.fields["alignment.review"].value(),
+  p.fields["alignment.style"].value(),
+];
+
+test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
+  const f = await bindForTest("general.recent-count", { typed: "1e" });
+  assert.equal(f.text(), "1e");
+  assert.equal(f.value(), undefined);
+  assert.ok(f.problem(), "a half-typed number is a problem");
+  assert.equal(f.dirty(), true);
+  const unread = await bindForTest("alignment.review", { loaded: false });
+  assert.equal(unread.disabled(), "Not read yet.");
+});
+
+test("a hand-off's names are files, and its builder is an exported function", async () => {
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "src/lib/settings-kit/form.ts#createForm", carries: ["src/lib/settings-kit/form.ts"] }), []);
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "no/such.ts#nothing", carries: ["no/such/file.ts"] }), [
+    "chat: it carries no/such/file.ts, which isn't a file",
+    "chat: it is built by no/such.ts, which isn't a file",
+  ]);
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "src/lib/settings-kit/form.ts#nothing", carries: ["src/lib/settings-kit/form.ts"] }), [
+    "chat: src/lib/settings-kit/form.ts exports no function nothing",
+  ]);
+});
+
+test("the hand-off kinds are the five separate processes, in order", () => {
+  assert.deepEqual([...HANDOFF_KINDS], ["chat", "worker", "team-member", "claude-code", "overseer"]);
+});
+
+test("the declarations registry takes a declaration again, and refuses another one under the same id", async () => {
+  const { knowDeclarations, knownDeclaration } = await import("./settings-kit/declarations");
+  const style = SETTINGS["alignment.style"];
+  knowDeclarations({ "alignment.style": style });
+  assert.equal(knownDeclaration("alignment.style"), style, "the same declaration again is fine");
+  const imposter = { ...style, kind: "switch" } as never;
+  assert.throws(() => knowDeclarations({ "alignment.style": imposter }), /alignment\.style was handed over already as another declaration/);
+  assert.equal(knownDeclaration("alignment.style"), style, "the first stays");
+});

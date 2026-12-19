@@ -26,10 +26,10 @@ const form = (patch: Partial<BatonDraft> = {}): BatonDraft => ({
 test("the limit saves from the dialog's footer: a dirty edit is listed, an invalid one holds Save and is named", async () => {
   setBatonSaved({ messagesMax: 60, photos: { ...PHOTO_DEFAULTS }, files: { maxBytes: 25 * MB } });
   setBatonDraft(form({ messagesMax: "45" }));
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Organizations"]);
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Hand-off defaults"]);
   assert.deepEqual(invalidForms(), []);
   setBatonDraft(form({ messagesMax: "0" }));
-  assert.equal(invalidForms()[0]?.problem(), "Organizations: Message limit must be a whole number from 1 to 1,000.");
+  assert.equal(invalidForms()[0]?.problem(), "Hand-off defaults: Message limit must be a whole number from 1 to 1,000.");
   assert.deepEqual(await saveAllDrafts(), { saved: [], failed: [] }, "nothing is written while a dirty form is invalid");
   resetAllDrafts();
   assert.deepEqual(dirtyForms(), []);
@@ -40,7 +40,7 @@ test("photo limits: the saved settings read back as the form, and a number outsi
   setBatonDraft(form());
   assert.deepEqual(dirtyForms(), [], "the defaults read back unchanged");
   setBatonDraft(form({ photosOn: false }));
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Organizations"]);
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Hand-off defaults"]);
   for (const [bad, said] of [
     [{ perMessage: "9" }, "Photos per message must be a whole number from 1 to 8."],
     [{ mb: "0" }, "Largest photo (MB) must be a whole number from 1 to 10."],
@@ -49,7 +49,7 @@ test("photo limits: the saved settings read back as the form, and a number outsi
     [{ perMessage: "2.5" }, "Photos per message must be a whole number from 1 to 8."],
   ] as const) {
     setBatonDraft(form(bad));
-    assert.equal(invalidForms()[0]?.problem(), `Organizations: ${said}`, JSON.stringify(bad));
+    assert.equal(invalidForms()[0]?.problem(), `Hand-off defaults: ${said}`, JSON.stringify(bad));
   }
   resetAllDrafts();
 });
@@ -59,10 +59,10 @@ test("the largest file (§app.baton/files): reads back as the form, and outside 
   setBatonDraft(form());
   assert.deepEqual(dirtyForms(), [], "25 MB reads back unchanged");
   setBatonDraft(form({ fileMb: "10" }));
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Organizations"]);
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Hand-off defaults"]);
   for (const bad of ["0", "26", "2.5", ""]) {
     setBatonDraft(form({ fileMb: bad }));
-    assert.equal(invalidForms()[0]?.problem(), "Organizations: Largest file (MB) must be a whole number from 1 to 25.", bad);
+    assert.equal(invalidForms()[0]?.problem(), "Hand-off defaults: Largest file (MB) must be a whole number from 1 to 25.", bad);
   }
   resetAllDrafts();
 });
@@ -72,8 +72,8 @@ test("the Project Assistant's default (§app.project-assistant/models): a saved 
   setBatonDraft(form({ assistant: { model: "zai/glm-5.3", thinking: "high" } }));
   assert.deepEqual(dirtyForms(), [], "the saved default reads back unchanged");
   setBatonDraft(form({ assistant: { model: "zai/glm-5.3", thinking: "low" } }));
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Organizations"], "another thinking level is a change");
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Hand-off defaults"], "another thinking level is a change");
   setBatonDraft(form({ assistant: { model: "zai/glm-5.3" } }));
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Organizations"], "no level is not the saved level");
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Hand-off defaults"], "no level is not the saved level");
   resetAllDrafts();
 });

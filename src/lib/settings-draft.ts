@@ -1,6 +1,9 @@
 import { createSignal, untrack, type Accessor } from "solid-js";
 import { check, type FieldCheck, firstIssue, type Rule } from "../../shared/form-rules";
-import { SETTINGS_TABS, type SettingsTab } from "./settings-nav";
+import type { SettingsTab } from "./settings-nav";
+import { PAGES } from "./settings/pages/index";
+import type { Held } from "./settings-kit/held";
+import type { FormStatus } from "../../shared/settings-kit";
 
 /**
  * A Settings form's unsaved edits: what the server has (`saved`) and what the form shows (`draft`).
@@ -118,6 +121,8 @@ export interface DraftStoreOptions<D, S, R = S> {
 export interface GatedForm {
   tab: SettingsTab;
   label: string;
+  /** Made by the Settings kit (joinFooter): proven by the kit's generated per-setting tests (src/lib/settings-r2-*.test.ts). */
+  kit?: true;
   dirty(): boolean;
   problem(): string | null;
   saving(): boolean;
@@ -129,9 +134,34 @@ export interface GatedForm {
 
 const registry: GatedForm[] = [];
 
+/**
+ * The registry's version: bumped on every register and unregister (a gated form, a held edit). Every read of the
+ * registry below reads it first, so a footer, a dot or a close-hold that read the registry before a form joined (a
+ * screen's forms join as its chunk loads, after the dialog's first read) reads it again at once. A Solid signal, as
+ * every draft store here is: DOM-free, read outside a reactive owner as a plain value.
+ */
+const [registrations, bumpRegistrations] = createSignal(0);
+const bump = () => bumpRegistrations((n) => n + 1);
+
+/** Adds one entry to a registry list and returns its leave: each bumps the version. Leave twice is a no-op. */
+function enter<T>(list: T[], entry: T): () => void {
+  list.push(entry);
+  bump();
+  return () => {
+    const at = list.indexOf(entry);
+    if (at < 0) return;
+    list.splice(at, 1);
+    bump();
+  };
+}
+
+/** Each screen's place in the rail: Frame's page list (src/lib/settings/pages), J's groups in order. */
+const RAIL: ReadonlyMap<string, number> = new Map(PAGES.map((p, i) => [p.id, i]));
+
 /** Every Save-gated form, in rail order (then by name within a tab: Delegate before Spec). */
 export function gatedForms(): readonly GatedForm[] {
-  const at = (t: SettingsTab) => SETTINGS_TABS.indexOf(t);
+  registrations();
+  const at = (t: SettingsTab) => RAIL.get(t) ?? Number.MAX_SAFE_INTEGER;
   return [...registry].sort((a, b) => at(a.tab) - at(b.tab) || a.label.localeCompare(b.label));
 }
 
@@ -145,7 +175,7 @@ export const invalidForms = (): GatedForm[] => dirtyForms().filter((f) => f.prob
 export const failedForms = (): GatedForm[] => gatedForms().filter((f) => f.error() !== null);
 
 /** Some form's save is in flight. */
-export const savingAny = (): boolean => registry.some((f) => f.saving());
+export const savingAny = (): boolean => (registrations(), registry.some((f) => f.saving()));
 
 /** "Delegate", "Models and Decisions", "Models, Spec and Mesh". */
 export function formNames(forms: readonly Pick<GatedForm, "label">[]): string {
@@ -170,13 +200,37 @@ export async function saveAllDrafts(): Promise<{ saved: GatedForm[]; failed: Gat
 
 /** Discard Changes: every form on every tab goes back to what's saved. */
 export function discardAllDrafts(): void {
-  for (const f of registry) f.discard();
+  for (const f of [...registry]) f.discard();
+}
+
+/**
+ * A Settings kit form that saves with the footer (src/lib/settings-kit/form.ts, a staged FormSpec) joins the footer,
+ * its dot and the close-hold, as a draft store does: Save Changes runs its own save, Discard and close its own.
+ * Once per form, when the page makes it. An immediate form never joins: it has nothing to hold. Returns its leave.
+ */
+export function joinFooter(form: FormStatus): () => void {
+  if (form.saves !== "staged") throw new Error(`settings: ${form.label} saves ${form.saves}, not with the footer`);
+  return enter(registry, {
+    tab: form.screen,
+    label: form.label,
+    kit: true,
+    dirty: form.dirty,
+    problem: form.problem,
+    saving: form.saving,
+    error: form.error,
+    async save() {
+      const out = await form.save();
+      return out.status === "saved" ? "saved" : out.status === "skipped" ? "skipped" : "failed";
+    },
+    discard: form.discard,
+    reset: form.reset,
+  });
 }
 
 /** The dialog closed: every form forgets its draft, and every held edit (below) goes with it. */
 export function resetAllDrafts(): void {
-  for (const f of registry) f.reset();
-  for (const h of held) h.discard();
+  for (const f of [...registry]) f.reset();
+  for (const h of [...held]) h.discard();
 }
 
 /**
@@ -191,12 +245,21 @@ export interface HeldEdit {
   discard(): void;
 }
 const held: HeldEdit[] = [];
-/** Joins the close-hold; once per module, at load. */
-export function registerHeldEdit(h: HeldEdit): void {
-  held.push(h);
+/** Joins the close-hold; once per module, at load. Returns its leave. */
+export function registerHeldEdit(h: HeldEdit): () => void {
+  return enter(held, h);
 }
+/**
+ * A Settings kit form held for its screen's own confirm (src/lib/settings-kit/held.ts) joins the close-hold through
+ * its hold: closing over its edits asks first, Discard and Close runs the hold's discard (the edits go and the
+ * confirm closes), and Save Changes never writes it. Once per form, when the page makes it.
+ */
+export function joinHold(hold: Held): () => void {
+  return registerHeldEdit({ tab: hold.form.screen, label: hold.form.label, dirty: hold.form.dirty, discard: hold.discard });
+}
+
 /** The held edits not saved yet. Tracked. */
-export const heldEdits = (): HeldEdit[] => held.filter((h) => h.dirty());
+export const heldEdits = (): HeldEdit[] => (registrations(), held.filter((h) => h.dirty()));
 
 /**
  * The footer's status line, first match wins: a save in flight; the first invalid dirty form's
@@ -306,7 +369,7 @@ export function createDraftStore<D, S, R = S>(opts: DraftStoreOptions<D, S, R>):
       }
     },
   };
-  registry.push({
+  enter(registry, {
     tab: opts.tab,
     label: opts.label,
     dirty: store.dirty,

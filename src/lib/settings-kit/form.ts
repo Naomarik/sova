@@ -1,0 +1,693 @@
+/**
+ * The Settings kit's form: one save unit of a page (shared/settings-kit/field.ts `FormSpec`) made live over one
+ * transport. It keeps, per setting, the value as read, the draft value and what was typed. A box keeps exactly what
+ * was typed; a value its declared rule refuses (shared/form-rules.ts, the rule the server checks) is the field's
+ * problem, in the rule's own words, and the save waits for it.
+ *
+ * Its `save` is the page's save function, one per save kind:
+ * - staged, "with the footer": read afresh, rebase the edits on that read (a setting the person left alone follows
+ *   the server), write unless nothing would change, and take what the server answers;
+ * - immediate, "at once": each valid change saves through the same write, except what is typed into a text box,
+ *   which waits for its commit (its row's Enter, or the screen's own button: `save()`), never a save per key; a
+ *   change made while a save is in flight is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
+ *   says how its own save went (`atOnce`): a picked one is off while it is written; a refused or failed one goes
+ *   back to the saved value, with the server's reason.
+ * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
+ */
+import { check } from "../../../shared/form-rules";
+import { conditionValue, type Condition, type Setting } from "../../../shared/settings/declare";
+import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
+import type { Cells } from "./cells";
+import { knownDeclaration } from "./declarations";
+
+export interface FormOptions {
+  /**
+   * The value of a setting outside this form that a condition of one of its settings names (`visibleWhen`,
+   * `enabledWhen`). Required when there is such a condition: the form refuses to be made without it. (Not `valueOf`:
+   * every object has one, so a check for it would always pass.)
+   */
+  outside?(id: string): unknown;
+  /**
+   * Why the whole form can't be changed now, in the screen's words, or null: something its own read reports that no
+   * declaration says (Merge Queue: the project file has an uncommitted edit, or a save waits for a branch's check).
+   * Every field is disabled with it; an edit held for the screen's own confirm (held.ts) won't open or send then.
+   */
+  locked?(): string | null;
+}
+
+/**
+ * A screen's options for each of its forms, as its component hands them to createForm: one call per form spec, with
+ * the screen's forms read lazily (a form's options may name a sibling made after it: one form's save locks another,
+ * a condition names a setting in another form). The render check (R1) makes the screen's forms with the same export.
+ */
+export type ScreenFormOptions = (spec: FormSpec<any>, forms: () => readonly FormBinding<any>[]) => FormOptions;
+
+type AnyValues = Record<string, unknown>;
+
+/** Structural equality of two stored values (JSON-shaped). */
+export function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b, k) && same((a as AnyValues)[k], (b as AnyValues)[k]));
+}
+
+/** A stored value as its box shows it: a number in the units it is typed in, blank for none. */
+export function textOf(decl: { readonly kind: string; readonly scale?: number }, value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (decl.kind === "number" && typeof value === "number") return String(value / (decl.scale ?? 1));
+  return typeof value === "string" ? value : String(value);
+}
+
+/** What was typed into a setting's box, checked by its declared rule: the value to keep, or the rule's sentence. */
+export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; value: unknown } | { ok: false; message: string } {
+  if (decl.kind === "number") {
+    if (!decl.rule) {
+      const text = raw.trim();
+      return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) * (decl.scale ?? 1) } : { ok: false, message: `${decl.label} must be a whole number.` };
+    }
+    const r = check(decl.rule, raw);
+    if (!r.ok) return r;
+    return { ok: true, value: typeof r.value === "number" ? r.value * (decl.scale ?? 1) : r.value };
+  }
+  if (decl.kind === "text") {
+    const r = decl.rule ? check(decl.rule, raw) : ({ ok: true, value: raw } as const);
+    // A text whose default is none (null) holds none for an empty box, as its owner stores it, never "".
+    return r.ok && r.value === "" && decl.default === null ? { ok: true, value: null } : r;
+  }
+  throw new Error(`settings kit: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
+}
+
+/** What was typed into a part of a composite, checked by the part's rule: the part's value, or the rule's sentence. */
+export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: true; value: unknown } | { ok: false; message: string } {
+  if (spec.kind === "number") {
+    if (spec.rule) return check(spec.rule, raw);
+    const text = raw.trim();
+    return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${spec.label} must be a whole number.` };
+  }
+  if (spec.kind === "text") return spec.rule ? check(spec.rule, raw) : { ok: true, value: raw };
+  throw new Error(`settings kit: the part ${spec.label} is a ${spec.kind}: it is picked, not typed`);
+}
+
+/** Whether `key` is what was typed for the setting `id`: its own box, or one of its parts (`<id>#<part>`). */
+const typedFor = (key: string, id: string): boolean => key === id || key.startsWith(`${id}#`);
+/** Whether two typed records agree on everything typed for `id`. */
+function sameTyped(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>, id: string): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => typedFor(k, id)));
+  return [...keys].every((k) => a[k] === b[k]);
+}
+
+/** Whether a field's read point pins it: declared `pinnedWhenOverridden` and overridden now. Its words, or null. */
+export function pinnedBy(decl: Setting<unknown>, inForce: { why: string; from?: string } | undefined): string | null {
+  if (!decl.pinnedWhenOverridden || inForce?.why !== "overridden") return null;
+  return inForce.from ?? decl.resolves!.overridden!;
+}
+
+/**
+ * A list's problem: its rule checks the items one per line (a list's rule is over its lines, as its box once held
+ * them, shared/decision-limits.ts). A list is picked whole, never typed, so its value stays the draft meanwhile.
+ */
+export function listProblem(decl: Setting<unknown>, value: unknown): string | null {
+  if (!decl.rule || !Array.isArray(value)) return null;
+  const r = check(decl.rule, value.join("\n"));
+  return r.ok ? null : r.message;
+}
+
+/**
+ * A form's problem, said as the form's: "{label}: {sentence}", or the sentence alone when it already starts with the
+ * label as a word ("Folders must…" under Folders, never "Folders: Folders must…").
+ */
+export function labelled(label: string, sentence: string): string {
+  const named = sentence.startsWith(label) && !/[\p{L}\p{N}]/u.test(sentence.charAt(label.length));
+  return named ? sentence : `${label}: ${sentence}`;
+}
+
+/**
+ * A secret (a key, a token) is written, never read back: a read hands it its default, and its read point holds
+ * nothing else. A read that hands one anything more is refused whole, in words naming the setting, never the value.
+ */
+function secretRefused(decls: ReadonlyMap<string, Setting<unknown>>, fresh: { values: unknown; inForce?: unknown }): string | null {
+  for (const [id, d] of decls) {
+    if (d.secret !== true) continue;
+    const v = (fresh.values as AnyValues)[id];
+    const f = (fresh.inForce as Record<string, { value?: unknown; stored?: unknown } | undefined> | undefined)?.[id];
+    const fine = (x: unknown) => x === undefined || same(x, d.default);
+    if (!same(v, d.default) || (f && (!fine(f.value) || !fine(f.stored)))) {
+      return `settings kit: ${id} is a secret: its read hands back its default, never what is stored`;
+    }
+  }
+  return null;
+}
+
+/** What was typed into a field's box since the read, kept apart from its draft (a secret's box draws only this). */
+const typedOfField = new WeakMap<object, () => string | undefined>();
+/** What was typed into this binding's box, or undefined when nothing was (or the binding isn't the form's own). */
+export const typedOf = (field: object): string | undefined => typedOfField.get(field)?.();
+
+const settingOf = (id: string): Setting<unknown> => {
+  const d = knownDeclaration(id);
+  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
+  if (d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a declared setting`);
+  return d as Setting<unknown>;
+};
+
+export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, transport: Transport, cells: Cells, opts: FormOptions = {}): FormBinding<Ids> {
+  const ids = spec.settings as readonly string[];
+  const decls = new Map(ids.map((id) => [id, settingOf(id)]));
+  for (const d of decls.values()) {
+    if (d.save !== spec.save) throw new Error(`settings kit: ${d.id} saves ${d.save}, but its form ${spec.label} saves ${spec.save}`);
+    for (const c of [d.visibleWhen, d.enabledWhen]) {
+      if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give the form outside`);
+    }
+  }
+
+  const read = cells.cell<FormRead<Ids> | null>(null);
+  const draft = cells.cell<AnyValues | null>(null);
+  const typed = cells.cell<Readonly<Record<string, string>>>({});
+  const saving = cells.cell(false);
+  const error = cells.cell<SaveFailure | null>(null);
+  const loadError = cells.cell<string | null>(null);
+  /** What the last save that landed said (its notes), until the next write, edit, discard or reset. */
+  const landed = cells.cell<readonly string[] | null>(null);
+  /** An immediate form's fields' own saves, by id, since each one's last change. */
+  const atOnce = cells.cell<Readonly<Record<string, AtOnce>>>({});
+  /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
+  let generation = 0;
+  const u = cells.untracked;
+  const lockNow = (): string | null => opts.locked?.() ?? null;
+
+  /** A read as the form takes it: one that hands a secret more than its default throws (`secretRefused`). */
+  const checked = (fresh: FormRead<Ids>): FormRead<Ids> => {
+    const why = secretRefused(decls, fresh);
+    if (why) throw new Error(why);
+    return fresh;
+  };
+
+  const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
+
+  /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
+  const valueNow = (id: string): unknown => {
+    const raw = typed.get()[id];
+    if (raw === undefined) return draft.get()?.[id];
+    const p = parseTyped(decls.get(id)!, raw);
+    return p.ok ? p.value : undefined;
+  };
+  /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
+  const partSpecs = new Map<string, Map<string, PartSpec<unknown, unknown>>>();
+  const partProblem = (id: string, p: PartSpec<unknown, unknown>): string | null => {
+    const raw = typed.get()[`${id}#${p.key}`];
+    if (raw === undefined) return null;
+    const r = parsePart(p, raw);
+    return r.ok ? null : r.message;
+  };
+  const problemOf = (id: string): string | null => {
+    const decl = decls.get(id)!;
+    for (const p of partSpecs.get(id)?.values() ?? []) {
+      const problem = partProblem(id, p);
+      if (problem) return problem;
+    }
+    const raw = typed.get()[id];
+    if (raw === undefined) return decl.kind === "list" ? listProblem(decl, draft.get()?.[id]) : null;
+    const p = parseTyped(decl, raw);
+    return p.ok ? null : p.message;
+  };
+  const holds = (c: Condition | undefined): boolean => {
+    if (!c) return true;
+    const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside!(c.setting);
+    return same(conditionValue(c, v), c.equals);
+  };
+  const fieldDirty = (id: string): boolean => {
+    const r = readValues();
+    if (r === null || draft.get() === null) return false;
+    if (problemOf(id) !== null) return true;
+    return !same(valueNow(id), r[id]);
+  };
+  const formProblem = (): string | null => {
+    for (const id of ids) {
+      if (!holds(decls.get(id)!.visibleWhen)) continue;
+      const p = problemOf(id);
+      if (p) return labelled(spec.label, p);
+    }
+    // Across fields, once each passes its own rule: over the draft as it would be saved.
+    if (!spec.check || draft.get() === null) return null;
+    const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
+    return across ? labelled(spec.label, across) : null;
+  };
+  const dirty = (): boolean => ids.some(fieldDirty);
+
+  /**
+   * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
+   * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed.
+   */
+  const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>) => {
+    const d = draft.get();
+    const t = typed.get();
+    const next: AnyValues = {};
+    const nextTyped: Record<string, string> = {};
+    for (const id of ids) {
+      const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
+      next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
+      if (!untouched) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
+    }
+    read.set(fresh);
+    draft.set(next);
+    typed.set(nextTyped);
+  };
+
+  /** The edits, rebased on `fresh`: an edited field keeps its value, every other follows the server. */
+  const rebased = (fresh: FormRead<Ids>, d: AnyValues, base: AnyValues): AnyValues => {
+    const next: AnyValues = { ...(fresh.values as AnyValues) };
+    for (const id of ids) if (!same(d[id], base[id])) next[id] = d[id];
+    return next;
+  };
+
+  async function load(): Promise<void> {
+    const gen = generation;
+    let fresh: FormRead<Ids>;
+    try {
+      fresh = checked(await spec.read(transport));
+    } catch (err) {
+      if (gen === generation) loadError.set(err instanceof Error ? err.message : String(err));
+      return;
+    }
+    if (gen !== generation) return;
+    loadError.set(null);
+    u(() => settle(fresh, readValues(), {}));
+  }
+
+  /** One write of the form as it is now: read afresh, rebase, write, take the answer. */
+  async function writeOnce(): Promise<SaveOutcome> {
+    const gen = generation;
+    const base = u(readValues)!;
+    // The draft as saved: every field's value now (a valid box's typed value included).
+    const sent: AnyValues = u(() => Object.fromEntries(ids.map((id) => [id, valueNow(id)])));
+    const typedAtStart = u(typed.get);
+    saving.set(true);
+    error.set(null);
+    landed.set(null);
+    try {
+      const fresh = checked(await spec.read(transport));
+      if (gen !== generation) return { status: "saved", notes: [] };
+      // The fresh read may have locked it (a save began waiting, an edit appeared in the folder): send nothing.
+      const lockedNow = u(lockNow);
+      if (lockedNow) {
+        // Take the read as a load does: the edits stay edits, every field left alone follows the server.
+        u(() => settle(fresh, base, {}));
+        return { status: "refused", message: lockedNow, partial: false };
+      }
+      const next = rebased(fresh, sent, base);
+      if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
+        u(() => settle(fresh, sent, typedAtStart));
+        landed.set([]);
+        return { status: "saved", notes: [] };
+      }
+      const a = await spec.write(transport, next as Values<Ids>, fresh);
+      if (gen !== generation) return a.ok ? { status: "saved", notes: a.notes ?? [] } : { status: a.outcome, message: a.message, setting: a.setting, partial: a.partial, http: a.status };
+      if (a.ok) {
+        const answer = checked(a.read);
+        u(() => settle(answer, sent, typedAtStart));
+        landed.set(a.notes ?? []);
+        return { status: "saved", notes: a.notes ?? [] };
+      }
+      error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
+      if (a.partial) {
+        // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
+        // the rest stay edits. A read that fails here leaves the last one.
+        const now = await spec.read(transport).then(checked).catch(() => null);
+        if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
+      }
+      return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
+    } catch (err) {
+      const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
+      if (gen === generation) error.set({ message, partial: false });
+      return { status: "failed", message, partial: false };
+    } finally {
+      saving.set(false);
+    }
+  }
+
+  const skipped = (): SaveOutcome | null =>
+    u(() => {
+      if (read.get() === null || draft.get() === null) return { status: "skipped", why: "not-loaded" };
+      if (!dirty()) return { status: "skipped", why: "clean" };
+      // Locked (the screen's own read says the store can't be written now): refused in the lock's words, nothing sent.
+      const lock = lockNow();
+      if (lock) return { status: "refused", message: lock, partial: false };
+      if (formProblem() !== null) return { status: "skipped", why: "invalid" };
+      return null;
+    });
+
+  /** Save with the footer: one write at a time; a second press while one runs is skipped. */
+  async function saveStaged(): Promise<SaveOutcome> {
+    if (u(saving.get)) return { status: "skipped", why: "busy" };
+    return skipped() ?? writeOnce();
+  }
+
+  /** Save at once: a change made while a save runs is saved right after it, by one more write. */
+  let flight: Promise<SaveOutcome> | null = null;
+  let flightState: { draft: AnyValues | null; typed: Readonly<Record<string, string>> } | null = null;
+  let follow: Promise<SaveOutcome> | null = null;
+  function saveAtOnce(): Promise<SaveOutcome> {
+    if (flight) {
+      // Nothing changed since the running save started: it is the answer.
+      if (u(() => draft.get() === flightState!.draft && typed.get() === flightState!.typed)) return flight;
+      follow ??= flight.then(() => {
+        follow = null;
+        return saveAtOnce();
+      });
+      return follow;
+    }
+    const skip = skipped();
+    if (skip) return Promise.resolve(skip);
+    const started = u(() => ({ draft: draft.get(), typed: typed.get() }));
+    // The fields this write carries: each one changed from what was read.
+    const carried = u(() => ids.filter(fieldDirty));
+    const mark = (state: (id: string) => AtOnce | null) =>
+      u(() => {
+        const next: Record<string, AtOnce> = { ...atOnce.get() };
+        for (const id of carried) {
+          const s = state(id);
+          if (s) next[id] = s;
+          else delete next[id];
+        }
+        atOnce.set(next);
+      });
+    mark(() => ({ state: "saving" }));
+    flightState = started;
+    const gen = generation;
+    flight = writeOnce()
+      .then((out) => {
+        if (gen !== generation) return out;
+        // A field changed again since this write began answers for its newer change, not for this one.
+        const untouched = (id: string) => u(() => same(draft.get()?.[id], started.draft?.[id]) && sameTyped(typed.get(), started.typed, id));
+        if (out.status === "saved") {
+          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "saved", notes: out.notes } : (u(atOnce.get)[id] ?? null)));
+        } else if (out.status === "refused" || out.status === "failed") {
+          const failure: SaveFailure = { message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) };
+          // Back to the saved value: each carried field nobody changed since (a field that landed in part already is).
+          u(() => {
+            const r = readValues();
+            if (r === null || draft.get() === null) return;
+            const back = carried.filter(untouched);
+            draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
+            const t = { ...typed.get() };
+            for (const k of Object.keys(t)) if (back.some((id) => typedFor(k, id))) delete t[k];
+            typed.set(t);
+          });
+          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
+        }
+        return out;
+      })
+      .finally(() => {
+        flight = null;
+        flightState = null;
+      });
+    return flight;
+  }
+
+  const saveNow = (): Promise<SaveOutcome> => (spec.save === "immediate" ? saveAtOnce() : saveStaged());
+  /** An own-confirm form's public save sends nothing: its write is its hold's alone (createHeld below). */
+  const publicSave =
+    spec.save === "own-confirm"
+      ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
+      : saveNow;
+  /**
+   * After a change: an immediate form saves it, when what was typed passes. Text typed into a box waits for its
+   * commit (`typedText`), never saved per key.
+   */
+  const changed = (id: string, typedText = false) => {
+    error.set(null);
+    landed.set(null);
+    if (u(atOnce.get)[id]) {
+      const { [id]: _, ...rest } = u(atOnce.get);
+      atOnce.set(rest);
+    }
+    if (typedText) return;
+    if (spec.save === "immediate" && u(formProblem) === null) void saveAtOnce();
+  };
+
+  const fields = new Map<string, FieldBinding<unknown>>();
+  const partBindings = new Map<string, PartBinding<unknown>>();
+  // The one place a form and its fields are made: the brand is set here, by the casts, and nowhere else.
+  const form = {
+    spec,
+    screen: spec.screen,
+    label: spec.label,
+    saves: spec.save,
+    field<I extends Ids>(id: I) {
+      let f = fields.get(id);
+      if (!f) {
+        const decl = decls.get(id);
+        if (!decl) throw new Error(`settings kit: ${id} isn't in the form ${spec.label}`);
+        f = {
+          decl,
+          form,
+          text: () => typed.get()[id] ?? textOf(decl, draft.get()?.[id] ?? readValues()?.[id]),
+          value: () => valueNow(id),
+          saved: () => readValues()?.[id],
+          inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
+          problem: () => problemOf(id),
+          dirty: () => fieldDirty(id),
+          atOnce: () => (spec.save === "immediate" ? (atOnce.get()[id] ?? null) : null),
+          shown: () => holds(decl.visibleWhen),
+          disabled: () => {
+            if (read.get() === null) return loadError.get() ?? "Not read yet.";
+            const lock = opts.locked?.() ?? null;
+            if (lock) return lock;
+            if (spec.save !== "immediate" && saving.get()) return "Saving…";
+            // An immediate field that is picked waits for its own write; a box keeps taking keys (saved right after).
+            if (spec.save === "immediate" && decl.kind !== "text" && decl.kind !== "number" && atOnce.get()[id]?.state === "saving") return "Saving…";
+            const pinned = pinnedBy(decl, read.get()?.inForce?.[id as Ids]);
+            if (pinned) return pinned;
+            return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
+          },
+          input(raw: string) {
+            if (u(lockNow)) return;
+            u(() => {
+              if (draft.get() === null) return;
+              parseTyped(decl, raw); // a picked kind throws here: it has no box
+              typed.set({ ...typed.get(), [id]: raw });
+              const p = parseTyped(decl, raw);
+              if (p.ok) draft.set({ ...draft.get()!, [id]: p.value });
+            });
+            changed(id, decl.kind === "text");
+          },
+          pick(value: unknown) {
+            if (u(lockNow)) return;
+            u(() => {
+              if (draft.get() === null) return;
+              if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
+              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              const { [id]: _, ...rest } = typed.get();
+              typed.set(rest);
+              draft.set({ ...draft.get()!, [id]: value });
+            });
+            changed(id);
+          },
+          toDefault() {
+            f!.pick(decl.default);
+          },
+        } as Unbranded<FieldBinding<unknown>> as FieldBinding<unknown>;
+        typedOfField.set(f, () => typed.get()[id]);
+        fields.set(id, f);
+      }
+      return f as never;
+    },
+    part<I extends Ids, P>(id: I, pspec: PartSpec<ValueOf<I>, P>): PartBinding<P> {
+      const field = form.field(id) as FieldBinding<unknown>;
+      const p = pspec as unknown as PartSpec<unknown, unknown>;
+      const key = `${id}#${p.key}`;
+      const known = partSpecs.get(id)?.get(p.key);
+      if (known && known !== p) throw new Error(`settings kit: ${key} is bound twice, with two specs: bind each part once`);
+      let b = partBindings.get(key);
+      if (b) return b as PartBinding<P>;
+      if (!partSpecs.has(id)) partSpecs.set(id, new Map());
+      partSpecs.get(id)!.set(p.key, p);
+      const readPart = (whole: unknown): unknown => (p.read ? p.read(whole) : whole && typeof whole === "object" ? (whole as AnyValues)[p.key] : undefined);
+      const withPart = (whole: unknown, part: unknown): unknown => (p.toValue ? p.toValue(whole, part) : { ...((whole as AnyValues | null) ?? {}), [p.key]: part });
+      const wholeNow = (): unknown => draft.get()?.[id] ?? readValues()?.[id];
+      const set = (part: unknown) => draft.set({ ...draft.get()!, [id]: withPart(wholeNow(), part) });
+      const inForce = () => p.inForce?.(field.inForce() as never) as ReturnType<PartBinding<unknown>["inForce"]>;
+      const decl = { id: key, label: p.label, kind: p.kind, of: field.decl, ...(p.rule ? { rule: p.rule } : {}), ...(p.choices ? { choices: p.choices } : {}), ...(p.secret ? { secret: true } : {}) };
+      const valueOf = (): unknown => {
+        const raw = typed.get()[key];
+        if (raw === undefined) return readPart(wholeNow());
+        const r = parsePart(p, raw);
+        return r.ok ? r.value : undefined;
+      };
+      b = {
+        decl,
+        form,
+        text: () => typed.get()[key] ?? (() => { const v = readPart(wholeNow()); return v === null || v === undefined ? "" : String(v); })(),
+        value: valueOf,
+        saved: () => readPart(readValues()?.[id]),
+        inForce,
+        problem: () => partProblem(id, p),
+        dirty: () => (partProblem(id, p) !== null ? true : read.get() !== null && !same(valueOf(), readPart(readValues()?.[id]))),
+        shown: () => field.shown(),
+        disabled: () => {
+          const whole = field.disabled();
+          if (whole) return whole;
+          const f = inForce();
+          return f?.why === "overridden" ? (f.from ?? `${p.label} is set elsewhere.`) : null;
+        },
+        atOnce: () => field.atOnce(),
+        input(raw: string) {
+          if (u(lockNow)) return;
+          u(() => {
+            if (draft.get() === null) return;
+            parsePart(p, raw); // a picked kind throws here: it has no box
+            typed.set({ ...typed.get(), [key]: raw });
+            const r = parsePart(p, raw);
+            if (r.ok) set(r.value);
+          });
+          changed(id, p.kind === "text");
+        },
+        pick(value: unknown) {
+          if (u(lockNow)) return;
+          u(() => {
+            if (draft.get() === null) return;
+            if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
+            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            const { [key]: _, ...rest } = typed.get();
+            typed.set(rest);
+            set(value);
+          });
+          changed(id);
+        },
+      } as Unbranded<PartBinding<unknown>> as PartBinding<unknown>;
+      typedOfField.set(b, () => typed.get()[key]);
+      partBindings.set(key, b);
+      return b as PartBinding<P>;
+    },
+    load,
+    loaded: () => read.get() !== null,
+    loadError: () => loadError.get(),
+    dirty,
+    problem: formProblem,
+    saving: () => saving.get(),
+    error: () => error.get(),
+    said: () => (dirty() ? null : landed.get()),
+    save: publicSave,
+    discard() {
+      error.set(null);
+      landed.set(null);
+      // An own-confirm form's hold closes with its edits, whoever discards them (the close-hold, a screen's Cancel).
+      HELD.get(form)?.hold?.close();
+      const r = u(readValues);
+      if (r === null) return;
+      draft.set({ ...r });
+      typed.set({});
+      atOnce.set({});
+    },
+    reset() {
+      HELD.get(form)?.hold?.close();
+      generation++;
+      read.set(null);
+      draft.set(null);
+      typed.set({});
+      error.set(null);
+      loadError.set(null);
+      landed.set(null);
+      atOnce.set({});
+    },
+  } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+  if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });
+  return form;
+}
+
+/**
+ * Each own-confirm form's real save, its lock and its cells, kept where only `createHeld` reaches them: the form's
+ * public `save` sends nothing, so the write goes out only through the screen's own confirm.
+ */
+const HELD = new WeakMap<object, { save: () => Promise<SaveOutcome>; locked: () => string | null; cells: Cells; hold?: Held & { close(): void } }>();
+
+/** Why the confirm can't open now. */
+export type HeldWait = "not-loaded" | "clean" | "invalid" | "locked" | "busy";
+
+/**
+ * An own-confirm form's hold (gate G4; held.ts says how a screen uses it). One per form: the page and the proof that
+ * share a form share its hold, with the form's own lock.
+ */
+export interface Held {
+  readonly form: FormStatus;
+  /** The confirm is open, and still could be sent. */
+  confirming(): boolean;
+  /** Why it can't open (or be sent) now, or null when it can. */
+  waits(): HeldWait | null;
+  /** Open the confirm; false, and nothing opens, while it waits. */
+  begin(): boolean;
+  /** Close it; the edits stay. */
+  cancel(): void;
+  /**
+   * Send the form's save, only while the confirm is open (otherwise it throws: a stray handler can't commit). Locked
+   * meanwhile: closed, refused in the lock's words, nothing sent. Saved: closed, `said` holds the server's notes.
+   * Refused or failed: it stays open.
+   */
+  confirm(): Promise<SaveOutcome>;
+  /** What the last save that landed said, until the next edit or confirm. */
+  said(): readonly string[] | null;
+  /** Discard: the edits go and the confirm closes, so a new edit never finds it open (the close-hold's discard). */
+  discard(): void;
+}
+
+export function createHeld(form: FormBinding<any>): Held {
+  const entry = HELD.get(form);
+  if (!entry) throw new Error(`settings kit: ${form.label} saves ${form.saves}: only an own-confirm form made by createForm has a hold`);
+  if (entry.hold) return entry.hold;
+  const { cells, locked } = entry;
+  const open = cells.cell(false);
+  const said = cells.cell<readonly string[] | null>(null);
+  const waits = (): HeldWait | null => {
+    if (!form.loaded()) return "not-loaded";
+    if (form.saving()) return "busy";
+    if (locked()) return "locked";
+    if (!form.dirty()) return "clean";
+    if (form.problem() !== null) return "invalid";
+    return null;
+  };
+  const hold: Held & { close(): void } = {
+    form,
+    /** The form's own discard and reset call it: the confirm closes and what it said goes. Not on `Held`. */
+    close() {
+      open.set(false);
+      said.set(null);
+    },
+    confirming: () => open.get() && (waits() === null || form.saving()),
+    waits,
+    begin() {
+      if (cells.untracked(waits) !== null) return false;
+      said.set(null);
+      open.set(true);
+      return true;
+    },
+    cancel() {
+      open.set(false);
+    },
+    async confirm(): Promise<SaveOutcome> {
+      if (!cells.untracked(open.get)) throw new Error(`settings kit: ${form.label}'s confirm isn't open: begin() first`);
+      const lock = cells.untracked(locked);
+      if (lock) {
+        open.set(false);
+        return { status: "refused", message: lock, partial: false };
+      }
+      const w = cells.untracked(waits);
+      if (w !== null && w !== "locked") return { status: "skipped", why: w };
+      const out = await entry.save();
+      if (out.status === "saved") {
+        open.set(false);
+        said.set(out.notes);
+      } else if (out.status === "refused" && cells.untracked(locked)) open.set(false);
+      return out;
+    },
+    // An edit after a landed save makes what it said old news.
+    said: () => (form.dirty() ? null : said.get()),
+    discard() {
+      form.discard(); // closes this hold too
+    },
+  };
+  entry.hold = hold;
+  return hold;
+}

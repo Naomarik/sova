@@ -1,0 +1,601 @@
+// The R2 per-setting generator's self-test (no app, no socket, no process): the edges it derives from
+// declarations; its checks passing on a sound stub form over the G0 field/form contract; each planned break
+// turning its named test red; and the suite registered for the pilot screen (Alignment) over a stub world.
+import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
+import { describe, test } from "node:test";
+import { check } from "../../shared/form-rules";
+import { setting, type Screen, type Setting } from "../../shared/settings/declare";
+import { declOf, screenOf } from "../../shared/settings/index";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
+import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+// The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
+import "./settings-kit/all-declarations.test.helper";
+
+const followers = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+
+const NUM = setting<number>({ id: "organizations.r2-number", kind: "number", label: "R2 number", rule: { kind: "whole", label: "R2 number", min: 1, max: 8 }, default: 4, store: "baton", key: "r2Number", save: "staged", followers });
+const OPT = setting<number | null>({ id: "organizations.r2-optional", kind: "number", label: "R2 optional", rule: { kind: "whole", label: "R2 optional", min: 1, max: 9, optional: true }, default: null, store: "baton", key: "r2Optional", save: "staged", followers });
+const SCALED = setting<number>({ id: "organizations.r2-scaled", kind: "number", label: "R2 scaled", rule: { kind: "whole", label: "R2 scaled", min: 1, max: 10 }, scale: 1000, default: 3000, store: "baton", key: "r2Scaled", save: "staged", followers });
+const TEXT = setting<string>({ id: "organizations.r2-text", kind: "text", label: "R2 text", rule: { kind: "text", label: "R2 text", min: 2, max: 12, trim: true }, default: "ok", store: "baton", key: "r2Text", save: "staged", followers });
+const CUSTOM = setting<string>({ id: "organizations.r2-custom", kind: "text", label: "R2 custom", rule: { kind: "custom", label: "R2 custom", issue: (t) => (t === "ok" ? null : "Only ok is taken.") }, default: "ok", store: "baton", key: "r2Custom", save: "staged", followers });
+const CHOICE = setting<"a" | "b">({ id: "organizations.r2-choice", kind: "choice", label: "R2 choice", choices: ["a", "b"], default: "a", store: "baton", key: "r2Choice", save: "staged", followers });
+const SWITCH = setting<boolean>({ id: "organizations.r2-switch", kind: "switch", label: "R2 switch", default: false, store: "baton", key: "r2Switch", save: "staged", followers });
+const SYNTHETIC = [NUM, OPT, SCALED, TEXT, CUSTOM, CHOICE, SWITCH] as const;
+/** A secret with no rule (Public links' connector token): never read back, so it has no edges. */
+const SECRET = setting<string>({ id: "organizations.r2-secret", kind: "text", label: "R2 secret", secret: true, default: "", store: "baton", key: "r2Secret", save: "staged", followers });
+
+interface Breaks {
+  /** The field model drops invalid half-typed raw text to "". */
+  dropHalfTyped?: boolean;
+  /** The field model checks its own rule with `max` moved by this (the server keeps the shared rule). */
+  formLimitDelta?: number;
+  /** The form's save answers saved and writes nothing. */
+  saveWritesNothing?: boolean;
+  /** The server refuses in other words than the shared rule's. */
+  refusalOtherWords?: boolean;
+  /** The write drops every key it didn't change back to its default (a whole-file write that omits untouched keys). */
+  resetNeighbours?: boolean;
+}
+
+const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be one of ${(decl.choices ?? []).map(String).join(", ")}.`;
+
+/** The stub server's verdict on one value: the shared rule's words, or a choice/switch sentence. */
+function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): string | null {
+  // A setting whose default is none takes none (Mesh's PUT checks the front door only when it is a string).
+  if (value === null && decl.default === null) return null;
+  if (decl.kind === "switch") return typeof value === "boolean" ? null : `${decl.label} must be on or off.`;
+  if (decl.kind === "choice") return (decl.choices ?? []).some((c) => Object.is(c, value)) ? null : choiceSentence(decl);
+  const rule = decl.rule;
+  if (!rule) return null;
+  if (rule.kind === "whole") {
+    if (value === null && rule.optional) return null;
+    const typed = typeof value === "number" ? value / (decl.scale ?? 1) : value;
+    const c = check(rule, typed);
+    return c.ok ? null : c.message;
+  }
+  const c = check(rule, value);
+  return c.ok ? null : c.message;
+}
+
+/** An in-memory world: the stub form over the interfaces, and a stub server behind the Transport. */
+function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World {
+  const byId = new Map<string, Setting<any>>(decls.map((d) => [d.id, d]));
+  const lookup = (id: string): Setting<any> => {
+    const d = byId.get(id) ?? (declOf(id) as Setting<any> | undefined);
+    assert.ok(d, `stub: no declaration for ${id}`);
+    return d;
+  };
+  const store = new Map<string, unknown>();
+  const values = (): Record<string, unknown> => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : d.default]));
+
+  const transport: Transport = async (_path, init) => {
+    const method = init?.method ?? "GET";
+    if (method === "GET") return Response.json({ values: values() });
+    const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+    for (const [id, value] of Object.entries(next)) {
+      const refused = serverProblem(lookup(id), value, breaks);
+      if (refused) {
+        const message = breaks.refusalOtherWords ? "That value is no good." : refused;
+        return Response.json({ ok: false, outcome: "refused", message, setting: id, partial: false, status: 400 } satisfies WriteAnswer<any>, { status: 400 });
+      }
+    }
+    const was = values();
+    for (const [id, value] of Object.entries(next)) {
+      if (breaks.resetNeighbours && isDeepStrictEqual(value, was[id])) store.delete(id);
+      else store.set(id, value);
+    }
+    return Response.json({ ok: true, read: { values: values() } } satisfies WriteAnswer<any>);
+  };
+
+  const makeForm = <Ids extends SettingOnlyId>(spec: FormSpec<Ids>): FormBinding<Ids> => {
+    let saved: Record<string, unknown> = {};
+    let loaded = false;
+    let lastError: SaveFailure | null = null;
+    const states = new Map<string, { raw: string | null; picked: boolean; pickValue: unknown }>();
+    const bindings = new Map<string, FieldBinding<any>>();
+    const stateOf = (id: string) => {
+      let s = states.get(id);
+      if (!s) states.set(id, (s = { raw: null, picked: false, pickValue: undefined }));
+      return s;
+    };
+    const fieldOf = (id: string): FieldBinding<any> => {
+      let f = bindings.get(id);
+      if (f) return f;
+      const decl = lookup(id);
+      const state = stateOf(id);
+      const scale = decl.scale ?? 1;
+      const rule = decl.rule;
+      const fieldRule = rule && breaks.formLimitDelta && (rule.kind === "whole" || rule.kind === "text") ? { ...rule, max: rule.max + breaks.formLimitDelta } : rule;
+      const typedText = (v: unknown): string => (v === null || v === undefined ? "" : decl.kind === "number" && decl.scale ? String((v as number) / decl.scale) : String(v));
+      const parsed = (): unknown => {
+        if (state.raw !== null) {
+          if (!rule) return undefined;
+          const c = check(fieldRule!, state.raw);
+          if (!c.ok) return undefined;
+          return c.value === null ? null : rule.kind === "whole" ? (c.value as number) * scale : c.value;
+        }
+        if (state.picked) return state.pickValue;
+        return saved[id];
+      };
+      // A mutant model, made by hand on purpose (the brand stops only product code): it casts as createForm does.
+      f = ({
+        decl,
+        get form() {
+          return form as unknown as FormBinding;
+        },
+        text: () => (state.raw !== null ? state.raw : typedText(parsed())),
+        value: () => parsed() as never,
+        saved: () => saved[id] as never,
+        inForce: () => undefined,
+        atOnce: () => null,
+        problem: () => {
+          if (state.raw !== null && rule) {
+            const c = check(fieldRule!, state.raw);
+            return c.ok ? null : c.message;
+          }
+          return null;
+        },
+        dirty: () => {
+          if (state.raw !== null) {
+            const c = rule ? check(rule, state.raw) : null;
+            if (c && !c.ok) return true;
+            const v = c && c.ok ? (c.value === null ? null : rule?.kind === "whole" ? (c.value as number) * scale : c.value) : parsed();
+            return !isDeepStrictEqual(v, saved[id]);
+          }
+          if (state.picked) return !isDeepStrictEqual(state.pickValue, saved[id]);
+          return false;
+        },
+        shown: () => true,
+        disabled: () => null,
+        input(raw) {
+          if (decl.kind !== "number" && decl.kind !== "text") throw new Error(`stub: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
+          state.raw = breaks.dropHalfTyped && rule && !check(rule, raw).ok ? "" : raw;
+          state.picked = false;
+          state.pickValue = undefined;
+        },
+        pick(v) {
+          // As the G1 factory: an outside value is a programming error in the kit, never a user state.
+          if (decl.kind === "switch" && typeof v !== "boolean") throw new Error(`stub: ${decl.id} is a switch: pick true or false`);
+          if (decl.kind === "choice" && !(decl.choices ?? []).some((c) => Object.is(c, v))) throw new Error(`stub: ${decl.id} has no choice ${JSON.stringify(v)}`);
+          state.raw = null;
+          state.picked = true;
+          state.pickValue = v;
+        },
+        toDefault() {
+          state.raw = null;
+          state.picked = true;
+          state.pickValue = decl.default;
+        },
+      } as Unbranded<FieldBinding<any>> as FieldBinding<any>);
+      bindings.set(id, f);
+      return f;
+    };
+    const form = {
+      spec,
+      screen: spec.screen,
+      label: spec.label,
+      saves: spec.save,
+      field: (id) => fieldOf(id as string) as never,
+      part: () => {
+        throw new Error("stub: no parts");
+      },
+      async load() {
+        const read = await spec.read(transport);
+        saved = { ...(read.values as Record<string, unknown>) };
+        lastError = null;
+        for (const id of spec.settings as readonly string[]) {
+          const s = stateOf(id);
+          s.raw = null;
+          s.picked = false;
+          s.pickValue = undefined;
+        }
+        loaded = true;
+      },
+      loaded: () => loaded,
+      loadError: () => null,
+      dirty: () => (spec.settings as readonly string[]).some((id) => fieldOf(id).dirty()),
+      problem: () => {
+        for (const id of spec.settings as readonly string[]) {
+          const p = fieldOf(id).problem();
+          if (p) return `${lookup(id).label}: ${p}`;
+        }
+        return null;
+      },
+      saving: () => false,
+      error: () => lastError,
+      said: () => null,
+      async save(): Promise<SaveOutcome> {
+        if (!loaded) return { status: "skipped", why: "not-loaded" };
+        if (form.problem()) return { status: "skipped", why: "invalid" };
+        if (!form.dirty()) return { status: "skipped", why: "clean" };
+        const fresh = { values: { ...saved } } as FormRead<any>;
+        const next = Object.fromEntries((spec.settings as readonly string[]).map((id) => [id, fieldOf(id).value()]));
+        if (breaks.saveWritesNothing) {
+          saved = next;
+          for (const id of spec.settings as readonly string[]) {
+            const s = stateOf(id);
+            s.raw = null;
+            s.picked = false;
+          }
+          return { status: "saved", notes: [] };
+        }
+        const answer = await spec.write(transport, next as never, fresh);
+        if (answer.ok) {
+          saved = { ...(answer.read.values as Record<string, unknown>) };
+          for (const id of spec.settings as readonly string[]) {
+            const s = stateOf(id);
+            s.raw = null;
+            s.picked = false;
+          }
+          lastError = null;
+          return { status: "saved", notes: answer.notes ?? [] };
+        }
+        lastError = { message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}) };
+        if (answer.outcome === "refused")
+          return { status: "refused", message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}), ...(answer.status !== undefined ? { http: answer.status } : {}) };
+        return { status: "failed", message: answer.message, partial: answer.partial, ...(answer.setting ? { setting: answer.setting } : {}) };
+      },
+      discard() {
+        for (const id of spec.settings as readonly string[]) {
+          const s = stateOf(id);
+          s.raw = null;
+          s.picked = false;
+          s.pickValue = undefined;
+        }
+        lastError = null;
+      },
+      reset() {
+        saved = {};
+        loaded = false;
+        lastError = null;
+        states.clear();
+      },
+    } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+    return form;
+  };
+
+  return {
+    makeForm,
+    transport,
+    readOwner: (id) => {
+      const d = lookup(id);
+      return store.has(id) ? store.get(id) : d.default;
+    },
+    remove: (id) => {
+      store.delete(id);
+    },
+  };
+}
+
+function stubSpec(decls: readonly Setting<any>[], screen: Screen, label: string, save: "staged" | "immediate" = "staged"): FormSpec<any> {
+  const ids = decls.map((d) => d.id as SettingOnlyId);
+  return {
+    screen,
+    label,
+    save,
+    settings: ids,
+    async read(t) {
+      const res = await t("/api/r2/read", { method: "GET" });
+      return (await res.json()) as FormRead<any>;
+    },
+    async write(t, next, fresh) {
+      void fresh;
+      const res = await t("/api/r2/write", { method: "PUT", body: JSON.stringify(next) });
+      return (await res.json()) as WriteAnswer<any>;
+    },
+  };
+}
+
+async function runChecks(decl: Setting<any>, world: R2World): Promise<string[]> {
+  const spec = stubSpec([decl], screenOf(decl.id), `R2 ${decl.label}`);
+  const failed: string[] = [];
+  for (const c of R2_CHECKS) {
+    if (!c.applies(decl)) continue;
+    try {
+      await c.run(decl, spec, world);
+    } catch {
+      failed.push(c.title(decl.id as SettingOnlyId));
+    }
+  }
+  return failed;
+}
+
+const title = (key: R2Check["key"], decl: Setting<any>): string => R2_CHECKS.find((c) => c.key === key)!.title(decl.id as SettingOnlyId);
+
+describe("R2 generator: edges from the declaration", () => {
+  test("a whole number: its limits, half-typed text, out-of-range, and non-default edges first", () => {
+    const edges = r2Edges(NUM);
+    const valid = edges.filter((e) => e.valid);
+    const invalid = edges.filter((e) => !e.valid);
+    assert.deepEqual(valid.map((e) => e.value), [1, 8, 4], "min and max (really written) before the default");
+    assert.ok(invalid.some((e) => e.input === "1e" && e.message));
+    assert.ok(invalid.some((e) => e.input === "2.5"));
+    assert.ok(invalid.some((e) => e.input === "0"), "min - 1");
+    assert.ok(invalid.some((e) => e.input === "9"), "max + 1");
+    for (const raw of ["", "-", "1e", "1.", "2.5", "abc", " "]) assert.ok(invalid.some((e) => e.input === raw), `half-typed ${JSON.stringify(raw)}`);
+    for (const e of valid) {
+      const c = check(NUM.rule!, e.input!);
+      assert.ok(c.ok, e.why);
+      assert.equal(c.value, e.value, e.why);
+    }
+  });
+  test("an optional number: blank is a valid null, saved and read back as null", () => {
+    const blank = r2Edges(OPT).find((e) => e.input === "");
+    assert.ok(blank?.valid);
+    assert.equal(blank.value, null);
+  });
+  test("a scaled number: typed limits become stored units (typed × scale)", () => {
+    const edges = r2Edges(SCALED);
+    assert.ok(edges.some((e) => e.valid && e.input === "10" && e.value === 10_000));
+    assert.ok(edges.some((e) => e.valid && e.input === "3" && e.value === 3000));
+    const over = edges.find((e) => !e.valid && e.input === "11");
+    assert.ok(over);
+    assert.equal(over.probe, 11_000, "the refusal probe sends stored units (11 × scale), not the typed text");
+    assert.equal(edges.find((e) => !e.valid && e.input === "1e")?.probe, "1e", "a half-typed string has no stored value and goes as typed");
+  });
+  test("organizations.photo-mb (the lead's risk check): typed MB reaches the write as bytes, never as typed", async () => {
+    const photos = declOf("organizations.photos") as Setting<any>;
+    const photoMb = declOf("organizations.photo-mb") as Setting<any>;
+    const scale = photoMb.scale!;
+    const world = stubWorld([photos, photoMb]);
+    const writes: Array<Record<string, unknown>> = [];
+    const base = stubSpec([photos, photoMb], screenOf(photoMb.id), "Hand-off defaults");
+    const spec: FormSpec<any> = {
+      ...base,
+      async write(t, next, fresh) {
+        writes.push({ ...(next as Record<string, unknown>) });
+        return base.write(t, next, fresh);
+      },
+    };
+    await R2_CHECKS.find((c) => c.key === "refusal")!.run(photoMb, spec, world);
+    const over = r2Edges(photoMb).find((e) => !e.valid && e.input === "11")!;
+    assert.equal(over.probe, 11 * scale, `photo-mb's typed "11" must reach the write as ${11 * scale} bytes (11 MB), not 11 bytes or the text`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 11 * scale), `the write body for typed "11": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 0), `the write body for typed "0": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
+  });
+  test("text: min, max, over-long, blank when required, and trim measured as trimmed", () => {
+    const edges = r2Edges(TEXT);
+    assert.ok(edges.some((e) => e.valid && e.input === "x".repeat(12)));
+    assert.ok(edges.some((e) => !e.valid && e.input === "x".repeat(13)));
+    assert.ok(edges.some((e) => !e.valid && e.input === ""));
+    assert.ok(edges.some((e) => !e.valid && e.input === "   "));
+    assert.ok(edges.some((e) => e.valid && e.input === "  xx  " && e.value === "xx"));
+  });
+  test("a custom rule: valid and invalid probes are judged by the rule itself", () => {
+    const edges = r2Edges(CUSTOM);
+    assert.ok(edges.some((e) => e.valid && e.value === "ok"));
+    assert.ok(edges.some((e) => !e.valid && e.message === "Only ok is taken."));
+  });
+  test("a choice: every choice, plus values outside it sent only through the write; a switch: both states", () => {
+    const ce = r2Edges(CHOICE);
+    assert.deepEqual(ce.filter((e) => e.valid).map((e) => e.value), ["b", "a"], "every choice, default last");
+    const outside = ce.filter((e) => !e.valid);
+    assert.ok(outside.some((e) => e.server === "__r2_not_a_choice__"));
+    for (const e of outside) assert.equal(e.pick, undefined, "an outside choice is never fed through pick");
+    assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [true, false], "both states, the default last so both really save");
+  });
+  test("an unsupported kind is refused at generation (composite is hand-written; list/model wait for G2)", () => {
+    assert.throws(() => r2Edges(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })), /no generated edges for kind "composite"/);
+    assert.match(r2Exception(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })) ?? "", /composite editor/);
+  });
+});
+
+describe("R2 generator: the checks pass on a sound stub form", () => {
+  for (const decl of SYNTHETIC) {
+    if (r2Exception(decl)) continue;
+    test(`${decl.id}: every applicable check passes`, async () => {
+      const world = stubWorld([decl]);
+      const failed = await runChecks(decl, world);
+      assert.deepEqual(failed, [], `${decl.id}: checks failed on a sound stub: ${failed.join("; ")}`);
+    });
+  }
+  test("all seven synthetic kinds produce checks (raw-kept only where a box is typed; refusal where an invalid edge exists)", () => {
+    for (const decl of SYNTHETIC) {
+      const keys = R2_CHECKS.filter((c) => c.applies(decl)).map((c) => c.key);
+      assert.ok(keys.includes("missing") && keys.includes("limits") && keys.includes("valid"), decl.id);
+      assert.equal(keys.includes("refusal"), r2Edges(decl).some((e) => !e.valid), `${decl.id}: refusal applies exactly when an invalid edge exists`);
+      if (decl.kind === "number" || decl.kind === "text") assert.ok(keys.includes("raw"), decl.id);
+      else assert.ok(!keys.includes("raw"), decl.id);
+    }
+  });
+});
+
+describe("R2 generator: each planned break turns its named test red", () => {
+  test("a field model that drops half-typed text → '<id>: keeps every half-typed raw string as typed'", async () => {
+    const failed = await runChecks(NUM, stubWorld([NUM], { dropHalfTyped: true }));
+    assert.ok(failed.includes(title("raw", NUM)), `expected the raw-text check red; failed: ${failed.join("; ")}`);
+  });
+  test("a form limit differing from the server's shared rule → '<id>: the field's limits are the shared rule's (every edge)'", async () => {
+    const failed = await runChecks(NUM, stubWorld([NUM], { formLimitDelta: 5 }));
+    assert.ok(failed.includes(title("limits", NUM)), `expected the limits check red; failed: ${failed.join("; ")}`);
+  });
+  test("a save that writes nothing → '<id>: a valid value saves and the owner reads it back'", async () => {
+    const failed = await runChecks(NUM, stubWorld([NUM], { saveWritesNothing: true }));
+    assert.ok(failed.includes(title("valid", NUM)), `expected the valid-save check red; failed: ${failed.join("; ")}`);
+  });
+  test("a refusal with other words → '<id>: a refused value is refused in the field's own words'", async () => {
+    const failed = await runChecks(NUM, stubWorld([NUM], { refusalOtherWords: true }));
+    assert.ok(failed.includes(title("refusal", NUM)), `expected the refusal-words check red; failed: ${failed.join("; ")}`);
+  });
+  test("a save that resets a neighbour of its form → '<id>: a valid value saves and the owner reads it back'", async () => {
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const spec = stubSpec([CHOICE, SWITCH], screenOf(CHOICE.id), "R2 pair");
+    await valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH]));
+    await assert.rejects(valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH], { resetNeighbours: true })), /reset its neighbour organizations\.r2-switch/);
+  });
+  test("a gate seeded as a neighbour keeps its dependents enabled, and the dependents are still checked as neighbours", async () => {
+    // Hand-off defaults' shape: a switch (organizations.photos) gates settings of the same form (enabledWhen). Seeding
+    // the gate off disabled its dependents; skipping one then discarded the whole form while the seeds stayed listed.
+    const ids = ["organizations.messages-max", "organizations.photos", "organizations.photo-mb", "organizations.photos-per-message"];
+    const decls = ids.map((id) => declOf(id) as Setting<any>);
+    const [target, gate, dependent] = decls as [Setting<any>, Setting<any>, Setting<any>];
+    assert.equal(dependent.enabledWhen?.setting, gate.id, "the case needs a dependent gated by a setting of its own form");
+    const real = (breaks: Breaks = {}): R2World => {
+      const w = stubWorld(decls, breaks);
+      return { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+    };
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const spec = stubSpec(decls, "organizations", "Hand-off defaults");
+    await valid.run(target, spec, real());
+    await assert.rejects(valid.run(target, spec, real({ resetNeighbours: true })), new RegExp(`reset its neighbour ${dependent.id.replace(/\./g, "\\.")}`));
+    // A neighbour off for a reason outside the form (its gate is another form's, read as off) is left as stored.
+    const apart = [target, dependent];
+    const w = stubWorld(apart);
+    const offWorld: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells, { outside: () => false }) as FormBinding<any> as never };
+    await valid.run(target, stubSpec(apart, "organizations", "Hand-off defaults"), offWorld);
+  });
+  test("a text whose default is none: an empty box is none, never \"\", and every check passes over the real field model", async () => {
+    // Mesh's Front door (default null, a custom rule that takes ""): the form must agree with the stored null.
+    const door = declOf("mesh.front-door") as Setting<any>;
+    const empty = r2Edges(door).find((e) => e.input === "");
+    assert.ok(empty?.valid, "an empty front door is valid");
+    assert.equal(empty.value, null, "an empty front door is none (null), as the owner stores it");
+    const hostName = declOf("mesh.host-name") as Setting<any>;
+    const pair = [hostName, door];
+    const w = stubWorld(pair);
+    const real: R2World = { ...w, makeForm: (s) => createForm(s, w.transport, plainCells) as FormBinding<any> as never };
+    const spec = stubSpec(pair, "mesh", "Mesh");
+    const failed: string[] = [];
+    for (const c of R2_CHECKS) {
+      if (!c.applies(door)) continue;
+      try {
+        await c.run(door, spec, real);
+      } catch (err) {
+        failed.push(`${c.title(door.id as SettingOnlyId)}: ${(err as Error).message.split("\n")[0]}`);
+      }
+    }
+    assert.deepEqual(failed, [], "checks red on a nullable text over the real field model");
+    // As a neighbour it is seeded to a real address, never to "" (which is its none).
+    const writes: unknown[] = [];
+    const seen: R2World = {
+      ...real,
+      transport: async (path, init) => {
+        if (init?.method && init.method !== "GET") writes.push((JSON.parse(String(init.body)) as Record<string, unknown>)[door.id]);
+        return w.transport(path, init);
+      },
+    };
+    seen.makeForm = (s) => createForm(s, seen.transport, plainCells) as FormBinding<any> as never;
+    await R2_CHECKS.find((c) => c.key === "valid")!.run(hostName, spec, seen);
+    assert.ok(writes.length > 0 && !writes.includes(""), `the front door was written as ${JSON.stringify(writes)}`);
+  });
+  test("no sound check turns red for the same declaration", async () => {
+    assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);
+  });
+});
+
+// The pilot screen's suite over the stub world: the real Alignment declarations, drawn page and checks, no app.
+const ALIGNMENT = ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"].map((id) => declOf(id) as Setting<any>);
+await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
+
+describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {
+  test("a ruleless secret beside a setting is left unseeded, never thrown on: the setting's checks still pass", async () => {
+    const world = stubWorld([TEXT, SECRET]);
+    const spec = stubSpec([TEXT, SECRET], "organizations", "R2 with a secret");
+    for (const c of R2_CHECKS) if (c.applies(TEXT)) await c.run(TEXT, spec, world);
+    assert.equal(await world.readOwner(SECRET.id as SettingOnlyId), "", "the secret was written");
+  });
+});
+
+// A form whose setting the page draws inside the screen's own editor, not as a row: the suite takes it.
+await r2Suite(
+  "alignment",
+  [stubSpec(ALIGNMENT, "alignment", "Alignment")],
+  {
+    world: stubWorld(ALIGNMENT),
+    page: {
+      screen: "alignment",
+      sections: [
+        { id: "plan", items: [{ row: "alignment.eagerness" }, { row: "alignment.style" }, { row: "alignment.visuals" }] },
+        { id: "review", items: [{ editor: "review", settings: ["alignment.review"] }] },
+      ],
+    } as never,
+  },
+);
+
+// Own-confirm (G4): a real own-confirm declaration (Merge Queue's One commit per branch) over a fake route that
+// commits at once, or takes the save as waiting for a branch's check (the file unchanged until the world finishes
+// the commit). The generated save must open the screen's confirm (held.begin()) and confirm it (held.confirm()),
+// never form.save() directly; a wait either finishes in the world and re-reads, or is a named exception.
+describe("R2 generator: an own-confirm form saves through the held confirm", () => {
+  const id = "merge-queue.squash" as const;
+  const decl = declOf(id) as Setting<any>;
+  const WAIT_NOTE = "A branch is checking: this commits on master once it's done.";
+  type Mode = "commit" | "waits" | "waits-finished";
+
+  function ownConfirmWorld(mode: Mode): { world: R2World; spec: FormSpec<typeof id>; state: { stored: Record<string, unknown>; pending: Record<string, unknown> | null; puts: number } } {
+    const state = { stored: { [id]: false } as Record<string, unknown>, pending: null as Record<string, unknown> | null, puts: 0 };
+    const transport: Transport = async (_path, init) => {
+      if (!init?.method) return Response.json({ values: state.stored });
+      const next = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+      state.puts++;
+      if (mode === "commit") {
+        state.stored = next;
+        return Response.json({ ok: true, read: { values: state.stored }, notes: ["Committed on master."] });
+      }
+      state.pending = next;
+      return Response.json({ ok: true, read: { values: state.stored }, notes: [WAIT_NOTE] });
+    };
+    const spec: FormSpec<typeof id> = {
+      screen: "merge-queue",
+      label: "Merge Queue",
+      save: "own-confirm",
+      settings: [id],
+      async read(t) {
+        const res = await t("/api/mq");
+        return (await res.json()) as FormRead<typeof id>;
+      },
+      async write(t, next) {
+        const res = await t("/api/mq", { method: "PUT", body: JSON.stringify(next) });
+        return (await res.json()) as WriteAnswer<typeof id>;
+      },
+    };
+    const world: R2World = {
+      makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never,
+      transport,
+      readOwner: () => (id in state.stored ? state.stored[id] : decl.default),
+      remove: () => {
+        delete state.stored[id];
+      },
+      ...(mode === "waits-finished"
+        ? {
+            finishPending: () => {
+              if (state.pending) {
+                state.stored = state.pending;
+                state.pending = null;
+              }
+            },
+          }
+        : {}),
+    };
+    return { world, spec, state };
+  }
+  const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+
+  test("an own-confirm form saves through held.begin() and held.confirm(), and the owner reads it back", async () => {
+    const { world, spec, state } = ownConfirmWorld("commit");
+    await valid.run(decl, spec, world);
+    assert.equal(state.puts, 2, "both switch states were written through the screen's confirm (not form.save() skipped)");
+    assert.equal(state.stored[id], false, "the last edge (the default) is stored");
+    assert.match(r2Exception(decl) ?? "", /project-file|merge-def/, "a project-file store is still the only own-confirm exemption");
+  });
+
+  test("an own-confirm save that waits is finished in the world when it can, then read back", async () => {
+    const { world, spec, state } = ownConfirmWorld("waits-finished");
+    await valid.run(decl, spec, world);
+    assert.equal(state.puts, 2);
+    assert.equal(state.pending, null, "the world finished each pending commit");
+    assert.equal(state.stored[id], false, "the owner reads the finished commit");
+  });
+
+  test("an own-confirm save that waits with no way to finish it fails as a named exception, never silently", async () => {
+    const { world, spec } = ownConfirmWorld("waits");
+    await assert.rejects(
+      valid.run(decl, spec, world),
+      (err: Error) => err.message.includes(`not proven: ${id} read back, because the save waits for ${WAIT_NOTE}`),
+      "a save that waits with no commit finished must fail naming what is not proven",
+    );
+  });
+});

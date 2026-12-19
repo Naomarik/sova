@@ -59,14 +59,14 @@ export const ALIGNMENT_BINDINGS = {
     prepare: quietTurns,
     save: (v: string, env) => saveAlign(env, { eagerness: v }),
     places: {
-      "open-chats": toldPlace("server/modes/engine.ts alignNow (mode-align.json, read at each turn) → the Eagerness its turn's model request gives a chat with align on", field("eagerness"), (v) => v),
+      "open-chats": toldPlace("server/modes/engine.ts alignNow (server/align-settings.ts alignInForce over mode-align.json, read at each turn) → the Eagerness its turn's model request gives a chat with align on", field("eagerness"), (v) => v),
     },
   },
   "alignment.style": {
     prepare: quietTurns,
     save: (v: string, env) => saveAlign(env, { style: v }),
     places: {
-      "open-chats": toldPlace("server/modes/engine.ts alignNow (mode-align.json, read at each turn) → the writing style its turn's model request gives a chat with align on", field("style"), (v) => v),
+      "open-chats": toldPlace("server/modes/engine.ts alignNow (server/align-settings.ts alignInForce over mode-align.json, read at each turn) → the writing style its turn's model request gives a chat with align on", field("style"), (v) => v),
     },
   },
   "alignment.visuals": {
@@ -74,7 +74,7 @@ export const ALIGNMENT_BINDINGS = {
     save: (v: boolean, env) => saveAlign(env, { visuals: v }),
     places: {
       "new-chats": {
-        seam: "server/chat-manager.ts alignLaunchOf (alignForPick over mode-align.json) → the Visuals a new chat's launch record starts it with",
+        seam: "server/chat-manager.ts alignLaunchOf (alignInForcePick over mode-align.json) → the Visuals a new chat's launch record starts it with",
         observe: async (env) => launchVisuals(await plainChat(env)),
         expect: (v: boolean) => v,
         opened: { take: async (env) => hold(await plainChat(env)), observe: async (h) => launchVisuals(h as string) },
@@ -86,14 +86,14 @@ export const ALIGNMENT_BINDINGS = {
     save: (v: boolean, env) => env.request("/api/settings", json("PUT", { alignment: { review: v } })),
     places: {
       "new-chats": {
-        seam: "server/chat-manager.ts alignLaunchOf (reviewSaved) → the adversarial review a new chat's launch record starts it with",
+        seam: "server/chat-manager.ts alignLaunchOf (server/web-settings.ts reviewInForce) → the adversarial review a new chat's launch record starts it with",
         observe: async (env) => launchReview(await plainChat(env)),
         expect: (v: boolean) => v,
         opened: { take: async (env) => hold(await plainChat(env)), observe: async (h) => launchReview(h as string) },
       },
     },
   },
-  // Its press stages the draft on the page alone (no store, no route): proven where the button is drawn, the kit's page on
-  // feat/settings-ui-kit (src/lib/settings-kit-alignment.test.ts), once it merges.
-  "alignment.reset": { pending: "a page-only button: it stages the alignment draft, and the kit's page that draws it is on feat/settings-ui-kit" },
+  // Its press stages the draft on the page alone (no store, no route): the kit's page test proves the staging, not yet
+  // through proveOneEffect; a "proven by a page test" form comes with the kit's R2 engine join.
+  "alignment.reset": { pending: "a page-only button: it stages the alignment draft; src/lib/settings-kit-alignment.test.ts proves the staging on the kit's page, until the kit's page-test proof form binds it here" },
 } satisfies Record<string, SettingBinding | { pending: string }>;

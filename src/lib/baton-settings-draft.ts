@@ -1,6 +1,7 @@
 import { FILE_MB, MB, type BatonSettings } from "../../shared/baton";
 import { BATON_RULES } from "../../shared/baton-limits";
 import { check } from "../../shared/form-rules";
+import { SETTINGS_TAB_LABEL } from "../../shared/settings-screen-names";
 import type { ModelPick } from "../../shared/powers";
 import { putAssistantDefault, putBatonSettings } from "./api";
 import { createDraftStore } from "./settings-draft";
@@ -47,12 +48,12 @@ export const batonDraftOf = (s: BatonSettings): BatonDraft => ({
   assistant: plainPick(s.assistant),
 });
 
-/** Settings → Organizations' unsaved edit (settings-draft.ts: module state, held on close, forgotten
+/** Settings → Hand-off defaults' unsaved edit (settings-draft.ts: module state, held on close, forgotten
     once closed): the message limit new hand-off sessions start with, photos and files in gathering chats
     (§app.baton/images), and the Project Assistant's default model. Saved by the dialog's footer. */
 const store = createDraftStore<BatonDraft, BatonSettings>({
   tab: "organizations",
-  label: "Organizations",
+  label: SETTINGS_TAB_LABEL.organizations,
   toDraft: batonDraftOf,
   same: (d, s) => {
     const t = batonDraftOf(s);

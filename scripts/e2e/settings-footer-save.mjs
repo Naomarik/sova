@@ -158,7 +158,7 @@ try {
     ["Decisions", dialog.locator("#decisions-exclusions")],
     ["Summaries", dialog.locator("#settings-summaries-title")],
     ["Memory", dialog.locator("#settings-memory-title")],
-    ["Organizations", dialog.locator("#settings-orgs-title")],
+    ["Hand-off defaults", dialog.locator("#settings-orgs-title")],
     ["Merge Queue", dialog.locator("#settings-mq-title")],
     ["Themes", dialog.getByRole("radiogroup", { name: "Dark theme", exact: true })],
     ["Keyboard", dialog.getByRole("combobox", { name: "Keyboard set" })],

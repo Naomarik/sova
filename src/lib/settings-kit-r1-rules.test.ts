@@ -1,0 +1,643 @@
+// Run: pnpm test -- src/lib/settings-kit-r1-rules.test.ts
+// The rules R1's render check (src/lib/settings-kit/r1.test.helper.ts) applies to a screen's parity items, over plain
+// data: which targets it looks for in the page (a `retired:` target and a frame part the frame draws are left to their
+// owners; every frame: part the kit draws is still looked for), that the frame's parts (FRAME_DRAWS) hold no part the
+// kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
+// placeholders, a leading "… "). No render: fast.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import "./settings-kit/all-declarations.test.helper";
+import { FRAME_DRAWS } from "./settings/frame-draws";
+import { frameDrawnParts, KIT_PAGE_PARTS, kitDrawnParts, marksOf, missingMarks, notInPage, type ParityItem, plainQuotes, quotesOf, saysQuote, stateProblems, textsOfMark, unsaidWords } from "./settings-kit/r1.test.helper";
+
+const item = (to: string | null, text = "x"): ParityItem => ({ to, text });
+
+test("R1 leaves retired targets and the frame's own parts to their owners, and still looks for every frame: part the kit draws", () => {
+  const frameDraws = new Set(["heading", "where"]);
+  const items: [string, ParityItem][] = [
+    ["SRC-001", item("frame:search#heading")],
+    ["SRC-002", item("frame:search#where")],
+    ["SRC-003", item("retired:search:features.old")],
+    ["SRC-004", item("frame:search#form")],
+    ["SRC-005", item("frame:search#load-error")],
+    ["SRC-006", item("frame:search#way-in")],
+    ["SRC-007", item("frame:general#heading")],
+    ["SRC-008", item(null)],
+    ["SRC-009", item("search.scope")],
+  ];
+  // Nothing drawn: every item the page owes is missing, and only those.
+  assert.deepEqual(missingMarks("search", items, new Set(), {}, frameDraws), [
+    "SRC-004 → frame:search#form",
+    "SRC-005 → frame:search#load-error",
+    "SRC-006 → frame:search#way-in",
+    "SRC-007 → frame:general#heading",
+    "SRC-008 → (unmapped)",
+    "SRC-009 → search.scope",
+  ]);
+  // A kit-drawn frame: part is found in its own state's marks, never in another's.
+  const where = { "frame:search#load-error": new Set(["frame:search#load-error"]) };
+  const drawn = new Set(["frame:search#form", "frame:search#way-in", "frame:general#heading", "search.scope"]);
+  assert.deepEqual(missingMarks("search", items, drawn, where, frameDraws), ["SRC-008 → (unmapped)"]);
+  assert.deepEqual(missingMarks("search", items, new Set([...drawn, "frame:search#load-error"]), { "frame:search#load-error": new Set() }, frameDraws), [
+    "SRC-005 → frame:search#load-error",
+    "SRC-008 → (unmapped)",
+  ]);
+  assert.equal(notInPage("frame:search#heading", "search", frameDraws), "the frame draws it");
+  assert.equal(notInPage("retired:decisions:features.tags", "decisions", frameDraws), "retired");
+  assert.equal(notInPage("frame:search#form", "search", frameDraws), null);
+  assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
+});
+
+test("R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere", async () => {
+  const { provenByProblems } = await import("./settings-kit/r1.test.helper");
+  const items: [string, ParityItem][] = [
+    ["PUB-046", item("public-links.gateway#trailing-slash")],
+    ["PUB-048", item("public-links.gateway#accept-order")],
+  ];
+  const here = "src/lib/settings-kit-r1-rules.test.ts";
+  const title = "R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere";
+  // Listed: no mark is looked for.
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046", "PUB-048"])), []);
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046"])), ["PUB-048 → public-links.gateway#accept-order"]);
+  // A test that is there, by its title, in a file that is there: it holds.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set()]), []);
+  // A title the file has no test for, a file that isn't there, an id that isn't the screen's.
+  assert.deepEqual(
+    provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" }, "PUB-048": { file: "src/lib/no-such.test.ts", test: title }, "PUB-999": { file: here, test: title } }, [new Set()]),
+    [`PUB-046: ${here} has no test "no test is called this"`, "PUB-048: src/lib/no-such.test.ts doesn't exist", "PUB-999: no such parity item on this screen"],
+  );
+  // Words that are only in the file's text, not a test's title, aren't a test.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" } }, [new Set()], () => `const s = "no test is called this";`), [
+    `PUB-046: ${here} has no test "no test is called this"`,
+  ]);
+  // A listed item whose mark is drawn, in any state: its mark proves it.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set(), new Set(["public-links.gateway#trailing-slash"])]), [
+    "PUB-046: public-links.gateway#trailing-slash is drawn, so its mark proves it: take it off provenBy",
+  ]);
+});
+
+test("R1 reads a box's placeholder as drawn text: a quote of it is said inside the row's mark (DEC-013 \"Paste a key\", DEC-040 \"~/work/client\")", async () => {
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const lists = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const key = await bindForTest("decisions.jev-key", {});
+  const keyOut = html(() => rows.TextRow({ field: key, copy: { placeholder: "Paste a key" } }));
+  assert.deepEqual(unsaidWords(`The key box says "Paste a key".`, textsOfMark("decisions.jev-key", keyOut, [])), []);
+  const folders = await bindForTest("decisions.exclusions", { stored: ["/srv/x"] });
+  const foldersOut = html(() => lists.ListRow({ field: folders, copy: { placeholder: "~/work/client" } }));
+  assert.deepEqual(unsaidWords(`Folders, one per line, "~/work/client".`, textsOfMark("decisions.exclusions", foldersOut, [])), []);
+  // Only a box's placeholder: words in another attribute (a title, a label for screen readers) aren't drawn text.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), ["Paste a key"]);
+  // A placeholder outside the row's mark says nothing for it.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"></div><input placeholder="Paste a key">`, [])), ["Paste a key"]);
+});
+
+test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
+  assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
+  for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);
+});
+
+test("no part the kit's page draws is one the frame draws, so R1 never skips one", () => {
+  const frame = frameDrawnParts();
+  const kit = kitDrawnParts();
+  for (const p of ["form", "intro", "loading", "load-error", "save-error"]) assert.ok(kit.has(p), `the kit marks frame:<screen>#${p}: ${[...kit].join(", ")}`);
+  const skipped = [...new Set([...KIT_PAGE_PARTS, ...kit])].filter((p) => frame.has(p));
+  assert.deepEqual(skipped, [], "kit-drawn frame: parts in the frame's list (R1 would skip them)");
+  for (const p of KIT_PAGE_PARTS) assert.equal(notInPage(`frame:search#${p}`, "search", frame), null, `frame:search#${p} is looked for in the page`);
+  for (const p of ["heading", "where", "way-in", "field-problems"]) assert.equal(notInPage(`frame:search#${p}`, "search", frame), "the frame draws it", `frame:search#${p} is the frame's`);
+});
+
+test("a parity item's quoted words match curly and straight quotes alike", () => {
+  assert.equal(plainQuotes("“Couldn’t read it.” ‘ok’"), `"Couldn't read it." 'ok'`);
+  assert.deepEqual(quotesOf("“Couldn't read the experimental settings.” “Nothing was changed.” — saves: n/a"), ["Couldn't read the experimental settings.", "Nothing was changed."]);
+  assert.deepEqual(quotesOf(`Save failed: "Couldn't save the change." + reason — "not this"`), ["Couldn't save the change."]);
+  // Curly in the inventory, straight on the page; and the other way round.
+  assert.deepEqual(unsaidWords("“Couldn't read the search settings.”", ["Couldn't read the search settings. Nothing was changed."]), []);
+  assert.deepEqual(unsaidWords(`"Couldn't read the search settings."`, ["Couldn’t read the search settings."]), []);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", ["Couldn't read the search settings."]), ["Try Again"]);
+  assert.deepEqual(unsaidWords("“Couldn’t read the search settings.” “Try Again”", [], ["Couldn’t read the search settings.", "Try Again"]), [], "an exemption matches whichever quotes it is written with");
+});
+
+test("a quote's <name> placeholder stands for any text within one marked element, and a leading \"… \" for the start of its sentence", () => {
+  // Placeholders.
+  assert.ok(saysQuote("<device> is using it.", ["atlas is using it."]));
+  assert.ok(saysQuote("5h <n>% · weekly <n>%", ["5h 40% · weekly 12%"]));
+  assert.ok(!saysQuote("<device> is using it.", [" is using it."]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("<device> is using it.", ["atlas is borrowing it."]), "the words around a placeholder must match");
+  // Never across two banners: each marked element is matched on its own.
+  const banners = ["Couldn't save the change. Disk full.", "Your saved setting is unchanged."];
+  assert.ok(!saysQuote("Couldn't save <what> Your saved setting is unchanged.", banners), "a placeholder spanned two banners");
+  assert.ok(saysQuote("Couldn't save <what>.", banners));
+  // A leading "… ": only the rest of the sentence is looked for, and it must be said as quoted.
+  assert.ok(saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Memory."]));
+  assert.ok(saysQuote("... Opens Settings → Memory.", ["It Opens Settings → Memory."]));
+  assert.ok(!saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Models."]), "a tail that differs is unsaid");
+  assert.ok(saysQuote("… · couldn't check it: <reason>.", ["gpt-5.2 · couldn’t check it: the server is offline."]), "a tail with a placeholder and a curly quote");
+  assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
+});
+
+test("a quote's {name} placeholder stands for any text, as a <name> one does", () => {
+  assert.ok(saysQuote("Remove {title}? Its program stops.", ["Remove Browser? Its program stops."]));
+  assert.ok(saysQuote("From {target} at {short commit}", ["From main at 1a2b3c4"]), "two placeholders, one with a space");
+  assert.ok(!saysQuote("Remove {title}?", ["Remove ?"]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("Remove {title}?", ["Delete Browser?"]), "the words around a placeholder must match");
+  assert.ok(!saysQuote("Remove {title}? Its program stops.", ["Remove Browser?", "Its program stops."]), "never across two marked elements");
+  assert.deepEqual(unsaidWords(`"Let {name} list files"`, ["Let Browser list files"]), []);
+});
+
+test("a quote's trailing \" …\" stands for the end of its sentence, like the leading one; a \"…\" on a word is the word's own", () => {
+  assert.ok(saysQuote("Unavailable: …", ["Unavailable: Jev is off and there's no fallback."]));
+  assert.ok(saysQuote("Unavailable: ...", ["Unavailable: no key."]));
+  assert.ok(!saysQuote("Unavailable: …", ["Not available: no key."]), "a head that differs is unsaid");
+  assert.ok(saysQuote("Asks <first>, then …", ["Asks Jev, then qwen3 (Ollama)."]), "with a placeholder");
+  assert.ok(saysQuote("Checking…", ["Checking…"]));
+  assert.ok(!saysQuote("Checking…", ["Checking"]), "an ellipsis written onto a word stays part of it");
+});
+
+test("a named state may draw busy only a button it has running; a row busy as if reading never", async () => {
+  const { busyInState } = await import("./settings-kit/r1.test.helper");
+  const running = new Set(["decisions.test"]);
+  const busyButton = `<button type="button" class="button" data-item="decisions.test" disabled aria-busy="true">`;
+  const drawn = `<div>${busyButton}Asking…</button></div>`;
+  assert.deepEqual(busyInState(drawn, running), [], "the running button is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [busyButton], "a busy button the state doesn't have running");
+  const readingRow = `<div class="row-text" data-item="decisions.jev-key" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${readingRow}<input /></div>${drawn}`, running), [readingRow], "a row busy as if reading");
+  const rowOfButton = `<div class="field row-button" data-row="decisions.test" aria-busy="true">`;
+  assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
+});
+
+test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", async () => {
+  const { busyInState, staleLoading } = await import("./settings-kit/r1.test.helper");
+  // Extensions' Add: the reused FolderPicker's list, loading under extensions.add#folders.
+  const folders = `<div class="folder-list" data-item="extensions.add#folders" aria-busy="true">`;
+  const drawn = `<div>${folders}Loading…</div></div>`;
+  assert.deepEqual(busyInState(drawn, new Set(), new Set(["extensions.add#folders"])), [], "a declared loading mark is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [folders], "an undeclared loading mark is refused");
+  const other = `<div class="row-text" data-item="extensions.add#name" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${drawn}${other}</div>`, new Set(), new Set(["extensions.add#folders"])), [other], "another busy element stays refused");
+  const unmarked = `<ul aria-busy="true">`;
+  assert.deepEqual(busyInState(`${unmarked}</ul>`, new Set(), new Set(["extensions.add#folders"])), [unmarked], "a busy element with no mark is refused");
+  // A declared mark the state draws not busy (or not at all) is stale.
+  assert.deepEqual(staleLoading(drawn, ["extensions.add#folders"]), []);
+  assert.deepEqual(staleLoading(`<div data-item="extensions.add#folders">x</div>`, ["extensions.add#folders"]), ["extensions.add#folders"]);
+  assert.deepEqual(staleLoading("<div></div>", ["extensions.add#folders"]), ["extensions.add#folders"]);
+});
+
+test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
+  const { unreadProblems } = await import("./settings-kit/r1.test.helper");
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // A number whose rule refuses an empty box, and a text whose rule needs a name: each box is empty while unread.
+  const number = await bindForTest("organizations.messages-max", { loaded: false });
+  const text = await bindForTest("mesh.host-name", { loaded: false });
+  const failed = { disabled: () => "Couldn't read the settings." };
+  const numberFailed = await bindForTest("organizations.messages-max", { loaded: false }, failed);
+  const textFailed = await bindForTest("mesh.host-name", { loaded: false }, failed);
+  for (const [name, out] of [
+    ["a number reading", html(() => rows.NumberRow({ field: number }))],
+    ["a text reading", html(() => rows.TextRow({ field: text }))],
+    ["a number whose read failed", html(() => rows.NumberRow({ field: numberFailed }))],
+    ["a text whose read failed", html(() => rows.TextRow({ field: textFailed }))],
+  ] as const) {
+    assert.match(out, /<input\b/, name);
+    assert.deepEqual(unreadProblems(out), [], name);
+  }
+  // What it finds: a problem line, and a control marked invalid.
+  const red = `<div><input id="a" aria-invalid="true"><span class="field-error" id="a-error">Message limit must be a whole number.</span></div>`;
+  assert.deepEqual(unreadProblems(red), [`<span class="field-error" id="a-error">Message limit must be a whole number.</span>`, `<input id="a" aria-invalid="true">`]);
+});
+
+test("R1 makes a screen's forms with its own form options (R1Parts.options): one form's save locks the other, on the page too", async () => {
+  const { loadR1Screen, formsOver, elementsOf } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_LOCKED, OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
+  assert.equal(typeof screen.options, "function", "the options export isn't loaded");
+  await assert.rejects(() => loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "NO_SUCH_OPTIONS" }), /exports no form options "NO_SUCH_OPTIONS"/);
+
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" }, screen.options);
+  for (const f of [file!, review!]) await f.load();
+  const reviewField = review!.field("alignment.review" as never);
+  assert.equal(reviewField.disabled(), null, "the Review form is open before the align file saves");
+  file!.field("alignment.visuals" as never).pick(!file!.field("alignment.visuals" as never).value() as never);
+  void file!.save();
+  assert.equal(file!.saving(), true);
+  assert.equal(reviewField.disabled(), OPTIONS_LOCKED, "the align file's save didn't lock the Review form through the screen's options");
+
+  // PageView draws the locked form's row off, with the screen's words.
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
+  const out = renderToString((() => screen.PageView({ page: page as never, forms: [file!, review!], words: screen.words })) as never);
+  const row = elementsOf(out, "alignment.review")[0] ?? "";
+  assert.match(row, /<input\b[^>]*\sdisabled/, "the locked Review switch is drawn on");
+  assert.ok(row.includes(OPTIONS_LOCKED), "the Review row doesn't say why its form is locked");
+});
+
+test("R1 while a form saves: its own controls and the page's save are off; every other form's stay on, unless the screen's options lock them", async () => {
+  const { loadR1Screen, formsOver, controlsWhileEachSaves, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words })) as never).replace(/<!--[\s\S]*?-->/g, "");
+  // Each form in flight in turn. With the screen's options, the Review form is locked while the align file saves, and
+  // its controls follow the lock. Without them, nothing locks it, and its controls stay on.
+  for (const options of [screen.options, undefined]) {
+    const r = await controlsWhileEachSaves(() => formsOver(OPTIONS_SPECS, { write: "hang" }, options), draw);
+    assert.equal(r.states, 2, "each staged form is put in flight once");
+    assert.deepEqual(r.problems, [], options ? "with the screen's lock" : "with no lock");
+  }
+  // A page-level save button: off while a form saves, and only a save or discard button counts.
+  const [file] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  const on = `<button type="button" class="button">Save Changes</button>`;
+  assert.deepEqual(savingControlProblems(`<div>${on}</div>`, [file!], file!), [`the page's Save Changes is on while Align file saves: <button type="button" class="button">`]);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button" disabled>Save Changes</button></div>`, [file!], file!), []);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button">Open Log</button></div>`, [file!], file!), [], "a view's own button is its screen's to check");
+});
+
+/**
+ * The page in each state R1 reads banners in, drawn by `screen`'s PageView over forms of these specs with these words,
+ * and R1's answer about them, reading each form's sentences through the screen's own export (`R1Screen.sentencesOf`).
+ */
+async function bannerCheck(
+  screen: import("./settings-kit/r1.test.helper").R1Screen,
+  specs: readonly import("../../shared/settings-kit").FormSpec<any>[],
+  pageWords: import("./settings-kit/r1.test.helper").R1PageWords,
+  extra: (out: string) => string = (out) => out,
+): Promise<string[]> {
+  const { formsOver, bannerProblems } = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const s = specs[0]!.screen;
+  const page = { screen: s, sections: [{ id: "all", title: "All", items: specs.flatMap((sp) => sp.settings.map((row) => ({ row }))) }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    extra(renderToString((() => screen.PageView({ page: page as never, forms, words: pageWords })) as never));
+  /** Forms in `mode`, read, the i-th one edited and saved; its state drawn. */
+  const state = async (mode: Parameters<typeof formsOver>[1], i: number | null) => {
+    const forms = formsOver(specs, mode);
+    for (const f of forms) await f.load();
+    const form = forms[i ?? 0]!;
+    if (i !== null) {
+      // Its switch: the fixtures' forms each hold one.
+      const id = (form.spec.settings as readonly string[]).find((x) => form.field(x as never).decl.kind === "switch") as never;
+      form.field(id).pick(!form.field(id).value() as never);
+      await form.save();
+    }
+    return { out: draw(forms), sentences: screen.sentencesOf(form), immediate: form.saves === "immediate", forms };
+  };
+  const read = await state({ read: "fail" }, null);
+  return bannerProblems(s, {
+    ready: (await state({}, null)).out,
+    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf) },
+    saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
+    partial: await state({ write: "partial" }, 0),
+    savedWithNotes: await state({ write: "notes" }, 0),
+  });
+}
+
+test("R1 reads every banner sentence as the screen says it (formWordsOf): its own words pass, the kit's default where it set its own fails", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
+  assert.deepEqual(screen.sentencesOf({} as never), { ...OWN_WORDS, savedWithNotes: "Saved, with notes." }, "R1's sentences are the screen's own, resolved");
+  const specs = [OPTIONS_SPECS[1]!];
+  assert.deepEqual(await bannerCheck(screen, specs, OWN_WORDS), [], "the screen's own words, drawn");
+  assert.deepEqual(
+    await bannerCheck(screen, specs, { readFailed: OWN_WORDS.readFailed }),
+    [
+      `the read-failed banner doesn't say "${OWN_WORDS.readUnchanged}"`,
+      `the save-failed banner doesn't say "${OWN_WORDS.saveFailed}"`,
+      `a save that landed nothing doesn't say "${OWN_WORDS.saveUnchanged}"`,
+      `the partial save shows no banner saying "${OWN_WORDS.saveFailed}"`,
+    ],
+    "a page showing the kit's defaults where the screen set its own",
+  );
+});
+
+test("R1 reads each form's banners against that form's own words (PageWords per form): two forms, two save-failed titles", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, PER_FORM_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("alignment", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "PER_FORM_WORDS" });
+  assert.deepEqual(await bannerCheck(screen, OPTIONS_SPECS, PER_FORM_WORDS), [], "each form's banner says its own words");
+  // A page saying the first form's words for both: the Review form's banners say another form's words.
+  const one = PER_FORM_WORDS({ label: "Align file" } as never);
+  assert.deepEqual(await bannerCheck(screen, OPTIONS_SPECS, one), [
+    `the read-failed banner doesn't say "Couldn't read the review setting."`,
+    `the save-failed banner doesn't say "Couldn't save the review setting."`,
+    `a save that landed nothing doesn't say "Your review setting is unchanged."`,
+  ]);
+});
+
+test("R1 on an immediate form: its failed change on its row (<id>#failed) passes; a page banner saying it again fails", async () => {
+  const { loadR1Screen } = await import("./settings-kit/r1.test.helper");
+  const { IMMEDIATE_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const screen = await loadR1Screen("general", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OWN_WORDS" });
+  assert.deepEqual(await bannerCheck(screen, IMMEDIATE_SPECS, screen.words), [], "said on the row only");
+  // The same page, also drawing a page banner wherever a row says #failed.
+  const twice = (out: string) =>
+    out.includes("general.summary-line#failed") ? `${out}<div data-item="frame:general#save-error"><p>Couldn't save the change. r1: the write failed.</p></div>` : out;
+  assert.deepEqual(await bannerCheck(screen, IMMEDIATE_SPECS, screen.words, twice), [
+    "an immediate form's failed save is said again in a page banner",
+    "an immediate form's partial save is said again in a page banner",
+  ]);
+});
+
+test("a screen's named states (R1Parts.states): an item only a state draws is found there, and its quotes are read across every state that draws it", () => {
+  const items: [string, ParityItem][] = [
+    ["SRC-020", item("search.local-service#off", '"Off" and "Turn it on to search this computer."')],
+    ["SRC-021", item("search.local-service#running", '"Running"')],
+  ];
+  const read = '<div data-item="frame:search#form"></div>';
+  const off = '<div data-item="search.local-service#off">Off</div>';
+  const offHint = '<div data-item="search.local-service#off">Turn it on to search this computer.</div>';
+  const running = '<span data-item="search.local-service#running">Running</span>';
+  // Found only in the named states' marks: missing without them, found with them.
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set()), ["SRC-020 → search.local-service#off", "SRC-021 → search.local-service#running"]);
+  assert.deepEqual(missingMarks("search", items, marksOf(read), {}, new Set(), [marksOf(off), marksOf(running)]), []);
+  // Quotes: the union of every state drawing the mark. One word in each of two states passes; a word in none is red.
+  const to = "search.local-service#off";
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off, offHint])), []);
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [off])), ["Turn it on to search this computer."], "a word in no state is unsaid");
+  assert.deepEqual(unsaidWords(items[0]![1].text!, textsOfMark(to, read, [])), ["Off", "Turn it on to search this computer."]);
+  // A state's `shows`: each must be a parity target of the screen, and drawn in that state.
+  const targets = new Set(items.map(([, it]) => it.to!));
+  assert.deepEqual(stateProblems("search.local-service#off", { shows: [to] }, targets, marksOf(off)), []);
+  assert.deepEqual(stateProblems("off", { shows: [to] }, targets, marksOf(running)), ["off: search.local-service#off isn't drawn in this state"]);
+  assert.deepEqual(stateProblems("off", { shows: ["search.local-servce#off"] }, targets, marksOf(off)), ["off: search.local-servce#off is no parity target of the screen"]);
+});
+
+test("R1 loads a screen's named states (R1Parts.states) and draws each one its own enter() put in place", async () => {
+  const { loadR1Screen, drawNamedStates, elementsOf } = await import("./settings-kit/r1.test.helper");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_STATES" });
+  assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on", "alignment.review#off"], "the states export isn't loaded");
+  await assert.rejects(() => loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "NO_SUCH_STATES" }), /exports no states "NO_SUCH_STATES"/);
+
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.name), ["alignment.review#on", "alignment.review#off"]);
+  const checked = (out: string) => /<input\b[^>]*\schecked/.test(elementsOf(out, "alignment.review")[0] ?? "");
+  assert.deepEqual(named.map((n) => checked(n.out)), [true, false], "a state isn't drawn as its own enter() put it");
+  for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
+});
+
+test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
+  const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
+  const { announcement } = await import("./ui-state");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_ANNOUNCE" });
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.spoken), ["Review is on.", ""], "the live region's words, read in the announcing state and cleared after");
+  assert.equal(announcement(), "", "the announcement never leaks past its state");
+  // The quote is said in the state that announces, and unsaid in the quiet state that draws the same mark.
+  const text = '"Review is on."';
+  const to = "alignment.review";
+  const said = (n: typeof named[number]) => textsOfMark(to, named[0]!.out, [n.out], [n.spoken]);
+  assert.deepEqual(unsaidWords(text, said(named[0]!)), [], "an announcement counts as drawn text");
+  assert.deepEqual(unsaidWords(text, said(named[1]!)), ["Review is on."], "a quiet state says none of it");
+  assert.deepEqual(unsaidWords(text, textsOfMark(to, named[0]!.out, [named[0]!.out])), ["Review is on."], "a quote nowhere drawn is unsaid");
+});
+
+test("R1's named states: the buttons a state has running are the ones it may draw busy", async () => {
+  const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING" });
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
+  const [n] = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual([...n!.running], ["alignment.reset"], "the state's running button isn't known");
+  assert.match(n!.out, /<button[^>]*data-item="alignment\.reset"[^>]*aria-busy="true"/);
+  assert.deepEqual(busyInState(n!.out, n!.running), [], "the running button refused");
+  assert.equal(busyInState(n!.out, new Set()).length, 1);
+});
+
+/** A screen of composites only (r1-composite.test.helper.tsx), each drawn by one of its editors; R1's renders of it. */
+async function compositeScreen(screenId: "public-links" | "extensions", editor: string) {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const fx = await import("./settings-kit/r1-composite-specs.test.helper");
+  const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS", states: "COMPOSITE_STATES" });
+  const specs = screenId === "public-links" ? fx.GATEWAY_SPECS : fx.TRUST_SPECS;
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: screenId, sections: [{ id: "all", title: "All", items: [{ editor, settings: specs[0]!.settings }] }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+}
+
+type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
+
+/**
+ * The other way an editor may draw a composite: its root alone (`data-item="<id>"`) says it all, busy while reading,
+ * and its controls carry no part mark. Made from the fixture's render: the part marks taken off (a part's failure line
+ * becomes the root's `<id>#failed`), the root busy until read.
+ */
+const rootOnly = (id: string) => (out: string, forms: Forms) =>
+  out
+    .replace(new RegExp(`data-item="${id.replace(/\./g, "\\.")}#[a-zA-Z]+#failed"`, "g"), `data-item="${id}#failed"`)
+    .replace(new RegExp(` data-item="${id.replace(/\./g, "\\.")}#(?!problems"|failed")[a-zA-Z]+"`, "g"), "")
+    .replace(`data-item="${id}"`, forms[0]!.loaded() ? `data-item="${id}"` : `data-item="${id}" aria-busy="true"`);
+
+const asDrawn = (out: string) => out;
+
+test("R1 drives a composite through the parts its editor binds: a valid edit of a part, its rows busy while reading, Changed and named by the part", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    // Reading: the parts are bound as the editor draws, and the composite is busy (each part row, or its root).
+    const reading = r1.formsOver(specs);
+    const readingOut = show(reading);
+    assert.deepEqual(r1.partsOf(reading[0]!, fx.GW).map((p) => p.decl.id), [`${fx.GW}#publicUrl`, `${fx.GW}#port`], `${variant}: the editor's parts aren't recorded`);
+    assert.ok(r1.drawnRows(readingOut, reading).length > 0, `${variant}: no row of the composite drawn while reading`);
+    assert.deepEqual(r1.readingRowProblems(readingOut, reading), [], `${variant}: reading`);
+    // Read: nothing busy; an edit of a part is a valid edit of the form, and its row (or the root) says Changed.
+    const forms = r1.formsOver(specs);
+    for (const f of forms) await f.load();
+    assert.deepEqual(r1.stillBusyRows(show(forms), forms), [], `${variant}: read`);
+    assert.equal(r1.makeDirty(forms), `${fx.GW}#publicUrl`, `${variant}: the edit isn't the first part's`);
+    assert.ok(forms[0]!.dirty() && forms[0]!.problem() === null);
+    assert.deepEqual(r1.changedRowProblems(show(forms), forms), { checked: 1, problems: [] }, `${variant}: changed`);
+    assert.deepEqual(r1.rowNameProblems(show(forms), forms), [], `${variant}: a part row is named by its part's label`);
+  }
+});
+
+test("R1 over composites: a part row without Changed after its edit, and one still busy after the read, are red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  draw(forms);
+  r1.makeDirty(forms);
+  const out = draw(forms);
+  const url = `${fx.GW}#publicUrl`;
+  // The part row's Changed taken off; then the root's, when the root alone says it.
+  const noChanged = (html: string) => html.replace(/<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>\s*Changed\s*<\/span>/g, "");
+  assert.notEqual(noChanged(out), out);
+  assert.deepEqual(r1.changedRowProblems(noChanged(out), forms).problems, [`the changed row ${url} draws no Changed word`]);
+  assert.deepEqual(r1.changedRowProblems(noChanged(rootOnly(fx.GW)(out, forms)), forms).problems, [`the changed row ${fx.GW} draws no Changed word`]);
+  // The port's row left busy once read.
+  const port = `${fx.GW}#port`;
+  assert.deepEqual(r1.stillBusyRows(out.replace(`data-item="${port}"`, `data-item="${port}" aria-busy="true"`), forms), [port]);
+  // While reading, a part row that isn't busy (and no busy root) is red; a busy root covers its parts; a root alone must be busy.
+  const reading = r1.formsOver(specs);
+  const readingOut = draw(reading);
+  const portRow = r1.elementsOf(readingOut, port)[0]!;
+  const notBusy = readingOut.replace(portRow, portRow.replace(/^(<[^>]*?)\saria-busy="true"/, "$1"));
+  assert.deepEqual(r1.readingRowProblems(notBusy, reading), [port]);
+  assert.deepEqual(r1.readingRowProblems(notBusy.replace(`data-item="${fx.GW}"`, `data-item="${fx.GW}" aria-busy="true"`), reading), []);
+  assert.deepEqual(r1.readingRowProblems(rootOnly(fx.GW)(readingOut, reading).replace(`data-item="${fx.GW}" aria-busy="true"`, `data-item="${fx.GW}"`), reading), [fx.GW]);
+});
+
+test("R1 over composites: a form's check across a composite's parts is said under <id>#problems; a page saying it nowhere is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    assert.deepEqual(await r1.checkLineProblems(() => r1.formsOver(specs), show), { states: 1, problems: [] }, `${variant}: said`);
+    const silent = (forms: Forms) => show(forms).replace(new RegExp(`<span[^>]*data-item="${fx.GW}#problems"[^>]*>[^<]*</span>`), "");
+    assert.deepEqual(
+      await r1.checkLineProblems(() => r1.formsOver(specs), silent),
+      { states: 1, problems: [`Gateway: "${fx.LAST_PORT}" (its check, after an edit of ${fx.GW}#port) is said under no <id>#problems line of its settings (${fx.GW}#problems)`] },
+      `${variant}: unsaid`,
+    );
+  }
+});
+
+test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
+  const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
+  const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partial: state, savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+  for (const [variant, as, mark] of [
+    ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
+    ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
+  ] as const) {
+    const forms = r1.formsOver(specs, { write: "fail" });
+    for (const f of forms) await f.load();
+    draw(forms);
+    const edited = r1.makeDirty(forms);
+    assert.equal(edited, `${fx.TRUST}#browser`, variant);
+    await forms[0]!.save();
+    const out = as(draw(forms), forms);
+    assert.ok(r1.marksOf(out).has(mark), `${variant}: no ${mark}`);
+    const state = { out, sentences: screen.sentencesOf(forms[0]!), immediate: true, edited: edited! };
+    assert.deepEqual(banners(state), [], variant);
+    // The failure said on another setting's line: red.
+    assert.deepEqual(
+      banners({ ...state, out: out.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) }),
+      [
+        `an immediate form's failed save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+        `an immediate form's partial save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+      ],
+      variant,
+    );
+  }
+});
+
+test("R1 over composites while their form saves: each part row's controls are off; one left on is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const r = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), draw);
+  assert.deepEqual(r, { states: 1, problems: [] });
+  // The port's box drawn on while its form saves.
+  const port = `${fx.GW}#port`;
+  const leftOn = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+  };
+  const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
+  assert.equal(on.problems.length, 1);
+  assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+});
+
+test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  // As read: the list is empty (none by default), so the editor binds no part and nothing can be edited.
+  const bare = r1.formsOver(specs);
+  for (const f of bare) await f.load();
+  await r1.primerOf(screen, page as never, html)(bare);
+  assert.deepEqual(r1.partsOf(bare[0]!, fx.TRUST), []);
+  assert.equal(r1.makeDirty(bare), null);
+  assert.equal(
+    r1.noEditMessage("extensions", "the save-failed state", bare),
+    `r1: extensions: no drawn field can be changed to show the save-failed state: ${fx.TRUST} bind no parts as read (their editors draw no rows); name a named state whose editors draw them in R1Parts.primeFrom`,
+  );
+  // Primed from the screen's own state: its enter() lists one item, the editor draws its row, and a part is edited.
+  const forms = r1.formsOver(specs, { write: "fail" });
+  for (const f of forms) await f.load();
+  const drawPrimed = await r1.primerOf(screen, page as never, html, "trust#listed")(forms);
+  assert.equal(r1.makeDirty(forms), `${fx.TRUST}#browser`);
+  await forms[0]!.save();
+  assert.ok(r1.marksOf(drawPrimed()).has(`${fx.TRUST}#browser#failed`), "the primed state's render draws the failure on the item's row");
+  // A state the screen doesn't have is refused by name.
+  assert.throws(() => r1.primerOf(screen, page as never, html, "trust#nowhere"), /R1Parts\.primeFrom names "trust#nowhere", which isn't one of the screen's named states/);
+});
+
+test("R1 names a marked group (a composite's editor root) by its legend, or by aria-labelledby pointing at its section heading when that says the declaration's label; a nameless or differently named one is red", async () => {
+  const { r1, fx, screen, specs } = await compositeScreen("public-links", "gateway-rows");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // The editor's section: its heading's words are the label the declaration gives the composite.
+  const draw = (title: string, forms: Forms) =>
+    html(() =>
+      screen.PageView({
+        page: { screen: "public-links", sections: [{ id: "all", title, items: [{ editor: "gateway-rows", settings: specs[0]!.settings }] }] } as never,
+        forms,
+        words: screen.words,
+        editors: screen.editors,
+      }),
+    );
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  const legend = `<legend>Gateway on this host</legend>`;
+  const root = `<fieldset class="editor" data-item="${fx.GW}">`;
+  // Named by its legend, as the kit's rows are.
+  const byLegend = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(byLegend, forms), []);
+  // aria-labelledby pointing at the section heading: named by the heading, which says the declaration's label.
+  const byHeading = (title: string) =>
+    draw(title, forms)
+      .replace(legend, "")
+      .replace(root, `<fieldset class="editor" data-item="${fx.GW}" aria-labelledby="settings-public-links-all-title">`);
+  assert.deepEqual(r1.rowNameProblems(byHeading("Gateway on this host"), forms), []);
+  // The heading's words differ from the label: red.
+  assert.deepEqual(r1.rowNameProblems(byHeading("All"), forms), [`${fx.GW} is named "All", not "Gateway on this host"`]);
+  // A group with no name at all: red.
+  const bare = (out: string) => out.replace(/<fieldset class="editor" data-item="public-links\.gateway">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.GW}"></fieldset>`);
+  assert.notEqual(bare(byLegend), byLegend);
+  assert.deepEqual(r1.rowNameProblems(bare(byLegend), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+  // Changed: the editor root is drawn in the changed render too, and a nameless one fails there.
+  r1.makeDirty(forms);
+  const changed = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(changed, forms), []);
+  assert.deepEqual(r1.rowNameProblems(bare(changed), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+});
+
+test("R1's named states carry the forms they drew over, so a composite editor drawn only in a state is name-checked there", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  const named = await r1.drawNamedStates(screen, page as never, specs, html);
+  const listed = named.find((n) => n.name === "trust#listed")!;
+  assert.ok(listed, "the screen's named state isn't drawn");
+  assert.deepEqual(r1.rowNameProblems(listed.out, listed.forms), []);
+  // An editor root drawn in that state with no name fails.
+  const bare = listed.out.replace(/<fieldset class="editor" data-item="extensions\.link-trust">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.TRUST}"></fieldset>`);
+  assert.notEqual(bare, listed.out);
+  assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
+});

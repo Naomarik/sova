@@ -1,0 +1,604 @@
+// Run: pnpm test -- src/lib/settings-rows.test.ts
+// The Settings kit's rows (src/components/form/rows.tsx), rendered with Solid's SSR build
+// (src/lib/align-card-ssr.mjs): each row draws the declaration's label, the page's copy, the field
+// binding's typed text, value, problem, changed word and disabled reason, and its parity marks, for
+// every state (default, changed, problem, disabled-with-why; fact and button: loading, error, running).
+// Every field binding is made by a real form (src/lib/settings-kit/testing.ts bindForTest).
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { SETTINGS } from "../../shared/settings/index";
+import type { FormSpec, Transport } from "../../shared/settings-kit";
+import { createForm } from "./settings-kit/form";
+import { createAction } from "./settings-kit/actions";
+import { plainCells } from "./settings-kit/cells";
+import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
+
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { renderToString } = await import("solid-js/web");
+const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+const attr = (out: string, tag: string, name: string) => new RegExp(`<${tag}[^>]*\\s${name}="([^"]*)"`).exec(out)?.[1];
+const hasDisabled = (out: string, tag: string) => new RegExp(`<${tag}[^>]*\\sdisabled(?:=""|\\s|>)`).test(out);
+const count = (out: string, piece: RegExp | string) => (typeof piece === "string" ? out.split(piece).length - 1 : (out.match(piece)?.length ?? 0));
+
+const howMemory = SETTINGS["memory.how-it-works"];
+const checkNow = SETTINGS["general.check-now"];
+/** A key the Jev key rule takes (shared/decision-limits.ts JEV_KEY_RULE: 20 to 512 characters, no spaces). */
+const JEV_KEY = "jev_live_0123456789abcdef";
+
+const eagerCopy = {
+  hint: "Either way, nothing is built until you confirm a card.",
+  choices: {
+    eager: { label: "Eager", hint: "Opens an alignment card for any request that implies work." },
+    careful: { label: "Careful", hint: "Opens one when you want something changed." },
+  },
+};
+
+describe("an immediate field's own save", () => {
+  // An immediate row says why its change didn't save (its value is back to the saved one) under <id>#failed, which its
+  // control names; a landed save is said politely, for screen readers only. A staged row draws neither.
+  const failed = () => ({ state: "failed", failure: { message: "Summary lines are off on this host", partial: false } });
+  const saved = () => ({ state: "saved", notes: [] });
+  const cases = [
+    ["switch", "general.summary-line", (field: any) => rows.SwitchRow({ field })],
+    ["number", "general.recent-count", (field: any) => rows.NumberRow({ field })],
+  ] as const;
+  for (const [kind, id, draw] of cases) {
+    test(`${kind}: the failure under its part, named by the control; then "Saved."`, async () => {
+      const fieldFailed = await bindForTest(id, {}, { atOnce: failed });
+      const failedOut = html(() => draw(fieldFailed));
+      const line = new RegExp(`<span[^>]*role="alert"[^>]*data-item="${id.replace(".", "\\.")}#failed"[^>]*>Summary lines are off on this host\\.</span>`);
+      assert.match(failedOut, line);
+      assert.match(attr(failedOut, "input", "aria-describedby") ?? "", new RegExp(`setting-${id.replace(".", "\\.")}-failed`));
+      assert.match(failedOut, /<span class="visually-hidden" role="status"><\/span>/, "the status box is there, empty");
+      const fieldSaved = await bindForTest(id, {}, { atOnce: saved });
+      const savedNow = html(() => draw(fieldSaved));
+      assert.match(savedNow, /<span class="visually-hidden" role="status">Saved\.<\/span>/);
+      assert.doesNotMatch(savedNow, /#failed/);
+    });
+  }
+  test("a staged row draws neither the failure nor the status", async () => {
+    const staged = await bindForTest("alignment.visuals", {}, { atOnce: failed });
+    const drawn = html(() => rows.SwitchRow({ field: staged }));
+    assert.doesNotMatch(drawn, /#failed|role="status"/);
+  });
+});
+
+describe("every field row while the screen reads", () => {
+  // The page says "Not read yet." once; a row draws no line of its own (it keeps its final height), its control is
+  // off, and its root is busy for screen readers only.
+  const cases = [
+    ["switch", () => bindForTest("alignment.visuals", { loaded: false }), (field: any) => rows.SwitchRow({ field })],
+    ["choice", () => bindForTest("alignment.eagerness", { loaded: false }), (field: any) => rows.ChoiceRow({ field, copy: eagerCopy })],
+    ["number", () => bindForTest("general.recent-count", { loaded: false }), (field: any) => rows.NumberRow({ field })],
+    ["text", () => bindForTest("mesh.host-name", { loaded: false }), (field: any) => rows.TextRow({ field })],
+  ] as const;
+  for (const [kind, bind, draw] of cases) {
+    test(`${kind}: busy, off, and no line of its own`, async () => {
+      const field = await bind();
+      assert.equal(field.disabled(), "Not read yet.");
+      const out = html(() => draw(field));
+      assert.match(out, /^<[^>]*\saria-busy="true"/, "the row's root is busy");
+      assert.doesNotMatch(out, /Not read yet|row-why/);
+      assert.ok(/<(input|textarea)\b/.test(out) && !/<(input|textarea)\b(?![^>]*\sdisabled)[^>]*>/.test(out), "every control is off");
+      assert.doesNotMatch(out, /aria-describedby="[^"]*-why/);
+      // Each control names the page's one line instead, so it says why it is off.
+      const line = `settings-${field.form.screen}-not-read`;
+      const controls = [...out.matchAll(/<(?:input|textarea)\b[^>]*>/g)].map((m) => m[0]);
+      assert.ok(controls.length > 0 && controls.every((c) => c.includes(`aria-describedby="${line}`)), `every control names #${line} first`);
+    });
+  }
+});
+
+describe("switch row", () => {
+  test("default: label, switch off, hint as #applies with the when placeholder, no changed word", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false });
+    const out = html(() => rows.SwitchRow({ field, copy: { hint: "Draws a picture when it helps." } }));
+    assert.match(out, /data-item="alignment\.visuals"/);
+    assert.match(out, /<span class="toggle-title">Draw when it helps/);
+    assert.match(out, /<input[^>]*type="checkbox"[^>]*role="switch"/);
+    assert.doesNotMatch(out, /<input[^>]*\schecked/);
+    assert.doesNotMatch(out, /disabled/);
+    assert.doesNotMatch(out, /Changed/);
+    assert.doesNotMatch(out, /field-error/);
+    assert.match(out, /data-item="alignment\.visuals#applies"/);
+    assert.match(out, /Draws a picture when it helps\./);
+    assert.match(out, /<span class="row-when" data-when="alignment\.visuals">/);
+    assert.match(out, /aria-describedby="setting-alignment\.visuals-hint"/);
+  });
+
+  test("changed: on, and the word Changed (no bar, no underline)", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false, picked: true });
+    const out = html(() => rows.SwitchRow({ field }));
+    assert.match(out, /<input[^>]*\schecked[\s>]/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.visuals-changed" aria-hidden="true">Changed<\/span>/);
+    // The word describes the switch and stays out of its name (the label).
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-changed setting-alignment.visuals-hint");
+    assert.doesNotMatch(out, /is-changed|underline/);
+  });
+
+  test("problem: one sentence under the row, wired to the switch", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false }, { problem: () => "This can't be changed here." });
+    const out = html(() => rows.SwitchRow({ field }));
+    assert.equal(attr(out, "input", "aria-invalid"), "true");
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-error setting-alignment.visuals-hint");
+    assert.equal(count(out, /class="field-error"/g), 1);
+    assert.match(out, /<span class="field-error" id="setting-alignment\.visuals-error" data-item="alignment\.visuals#problems">This can't be changed here\.<\/span>/);
+  });
+
+  test("disabled with why: the switch is disabled and the reason is written on the row", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false }, { disabled: () => "Turn on Experimental first." });
+    const out = html(() => rows.SwitchRow({ field }));
+    assert.ok(hasDisabled(out, "input"));
+    assert.match(out, /<span class="field-hint row-why" id="setting-alignment\.visuals-why">Turn on Experimental first\.<\/span>/);
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-why setting-alignment.visuals-hint");
+  });
+
+  test("hidden by visibleWhen: the row draws nothing", async () => {
+    const field = await bindForTest("alignment.visuals", { stored: false }, { shown: () => false });
+    const out = html(() => rows.SwitchRow({ field }));
+    assert.doesNotMatch(out, /data-item|Draw when it helps/);
+  });
+});
+
+describe("choice row", () => {
+  test("default: round-radio choice cards from the declaration's choices, words from the page, #applies", async () => {
+    const field = await bindForTest("alignment.eagerness", { stored: "eager" });
+    const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
+    assert.match(out, /<fieldset class="field row-choice" data-item="alignment\.eagerness"/);
+    assert.match(out, /<legend class="field-label">Eagerness/);
+    assert.equal(count(out, /<label class="choice" data-item="alignment\.eagerness#/g), 2);
+    assert.match(out, /data-item="alignment\.eagerness#eager"><input[^>]*type="radio"[^>]*checked/);
+    assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*type="radio"/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-eager-title">Eager<\/span>/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-eager-desc">Opens an alignment card for any request that implies work\.<\/span>/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-careful-title">Careful<\/span>/);
+    // Each radio is named by its title only, and its sentence describes it.
+    assert.match(out, /<input[^>]*value="eager"[^>]*aria-labelledby="setting-alignment\.eagerness-eager-title"[^>]*aria-describedby="setting-alignment\.eagerness-eager-desc"/);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*checked/g), 1, "exactly one radio is checked");
+    assert.doesNotMatch(out, /Changed/);
+  });
+
+  test("default: exactly one radio is checked, the current value", async () => {
+    const field = await bindForTest("alignment.eagerness", { stored: "careful" });
+    const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
+    assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
+    assert.doesNotMatch(out, /data-item="alignment\.eagerness#eager"><input[^>]*checked/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-careful-desc">Opens one when you want something changed\.<\/span>/);
+    assert.match(out, /data-item="alignment\.eagerness#applies"/);
+    assert.match(out, /Either way, nothing is built until you confirm a card\./);
+  });
+
+  test("an option's parity part can differ from its stored value (technical for default)", async () => {
+    const copy = {
+      choices: {
+        pm: { label: "Project manager" },
+        simplified: { label: "Simplified" },
+        default: { label: "Technical", part: "technical" },
+      },
+    };
+    const field = await bindForTest("alignment.style", { stored: "default" });
+    const out = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(out, /data-item="alignment\.style#technical"><input[^>]*type="radio"[^>]*value="default"[^>]*checked/);
+    assert.doesNotMatch(out, /data-item="alignment\.style#default"/);
+  });
+
+  test("changed: the row says Changed and the new option is checked", async () => {
+    const field = await bindForTest("alignment.eagerness", { stored: "eager", picked: "careful" });
+    const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
+    assert.match(out, /Changed/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.eagerness-changed" aria-hidden="true">Changed<\/span>/);
+    assert.match(out, /<fieldset[^>]*aria-describedby="setting-alignment\.eagerness-changed setting-alignment\.eagerness-hint"/);
+    assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
+  });
+
+  test("problem: no option checked, the field's own sentence shown and wired", async () => {
+    const field = await bindForTest(
+      "alignment.eagerness",
+      { stored: "eager" },
+      { value: () => undefined, problem: () => "Pick one of the options." },
+    );
+    const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
+    assert.doesNotMatch(out, /checked/);
+    assert.match(out, /aria-invalid="true"/);
+    assert.equal(count(out, /class="field-error"/g), 1);
+    assert.match(out, /<span class="field-error" id="setting-alignment\.eagerness-error" data-item="alignment\.eagerness#problems">Pick one of the options\.<\/span>/);
+  });
+
+  test("disabled with why: every radio waits, each card is marked disabled, and the reason is written", async () => {
+    const field = await bindForTest("alignment.eagerness", { stored: "eager" }, { disabled: () => "Read the settings first." });
+    const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
+    assert.equal(count(out, /<label class="choice" data-item="[^"]+" data-disabled="true">/g), 2, "each disabled card says so on its own element");
+    assert.match(out, /Read the settings first\./);
+    // A card that can be picked carries no disabled marking.
+    const live = await bindForTest("alignment.eagerness", { stored: "eager" });
+    assert.equal(count(html(() => rows.ChoiceRow({ field: live, copy: eagerCopy })), /data-disabled/g), 0);
+  });
+
+  test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {
+    const from = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
+    const pinned = { value: "api-keys", why: "overridden", stored: "all", from };
+    const field = await bindForTest("mesh.subscriptions", { stored: "all" }, { inForce: () => pinned, disabled: () => from });
+    const copy = { choices: { all: { label: "All" }, "api-keys": { label: "API keys only" } } };
+    const out = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(out, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force, never the stored one");
+    assert.doesNotMatch(out, /<input[^>]*value="all"[^>]*checked/);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
+    assert.match(out, /<span class="field-hint row-why" id="setting-mesh\.subscriptions-why" data-item="mesh\.subscriptions#pinned">Set by SOVA_SYNC_LOGIN_KINDS on this host\.<\/span>/);
+    // Overridden by a profile (not pinned): its own value, no #pinned line.
+    const own = await bindForTest("alignment.eagerness", { stored: "eager" }, { inForce: () => ({ value: "careful", why: "overridden", stored: "eager", from: "Its profile." }) });
+    const ownOut = html(() => rows.ChoiceRow({ field: own, copy: eagerCopy }));
+    assert.match(ownOut, /<input[^>]*value="eager"[^>]*checked/);
+    assert.doesNotMatch(ownOut, /#pinned/);
+  });
+});
+
+describe("number row", () => {
+  test("default: the box is text with numeric input, its unit beside it, hint as #applies", async () => {
+    const field = await bindForTest("general.recent-count", { stored: 5 });
+    const out = html(() => rows.NumberRow({ field, copy: { hint: "The top of the sidebar.", unit: "sessions" } }));
+    assert.match(out, /data-item="general\.recent-count"/);
+    assert.match(out, /<label class="field-label" for="setting-general\.recent-count">Sessions in Recent/);
+    assert.equal(attr(out, "input", "value"), "5");
+    assert.equal(attr(out, "input", "type"), "text");
+    assert.equal(attr(out, "input", "inputmode"), "numeric");
+    assert.equal(attr(out, "input", "aria-invalid"), undefined);
+    assert.match(out, /<div class="num-line">[\s\S]*<span class="field-hint">sessions<\/span>/);
+    assert.match(out, /data-item="general\.recent-count#applies"/);
+    assert.match(out, /The top of the sidebar\./);
+    assert.doesNotMatch(out, /Changed/);
+  });
+
+  test("half-typed stays as typed, red, with the rule's one sentence under the box", async () => {
+    const field = await bindForTest("general.recent-count", { stored: 5, typed: "1e" });
+    assert.equal(field.text(), "1e");
+    assert.equal(field.value(), undefined);
+    assert.equal(field.problem(), "Sessions in Recent must be a whole number from 3 to 20.");
+    const out = html(() => rows.NumberRow({ field }));
+    assert.equal(attr(out, "input", "value"), "1e");
+    assert.equal(attr(out, "input", "aria-invalid"), "true");
+    // Typed differs from the saved: it changed, so its Changed word describes the box too.
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-changed setting-general.recent-count-hint setting-general.recent-count-error");
+    assert.equal(count(out, /class="field-error"/g), 1);
+    assert.match(out, /<span class="field-error" id="setting-general\.recent-count-error" data-item="general\.recent-count#problems">Sessions in Recent must be a whole number from 3 to 20\.<\/span>/);
+  });
+
+  test("changed: the typed value is drawn and the row says Changed", async () => {
+    const field = await bindForTest("general.recent-count", { stored: 5, typed: "7" });
+    assert.equal(field.dirty(), true);
+    const out = html(() => rows.NumberRow({ field }));
+    assert.equal(attr(out, "input", "value"), "7");
+    assert.match(out, /Changed/);
+  });
+
+  test("disabled with why: the box waits and the reason is written", async () => {
+    const field = await bindForTest("general.recent-count", { stored: 5 }, { disabled: () => "Saving…" });
+    const out = html(() => rows.NumberRow({ field }));
+    assert.ok(hasDisabled(out, "input"));
+    assert.match(out, /<span class="field-hint row-why" id="setting-general\.recent-count-why">Saving…<\/span>/);
+  });
+});
+
+describe("text row", () => {
+  test("default: one line, label, value, hint as #applies", async () => {
+    const field = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const out = html(() => rows.TextRow({ field, copy: { hint: "The name other computers see." } }));
+    assert.match(out, /data-item="mesh\.host-name"/);
+    assert.match(out, /<label class="field-label" for="setting-mesh\.host-name">This host's name/);
+    assert.match(out, /<input[^>]*class="input\s*"/);
+    assert.equal(attr(out, "input", "value"), "atlas");
+    assert.match(out, /data-item="mesh\.host-name#applies"/);
+    assert.match(out, /The name other computers see\./);
+    assert.doesNotMatch(out, /Changed/);
+  });
+
+  test("problem: blank required text is red with its own sentence", async () => {
+    const field = await bindForTest("mesh.host-name", { stored: "atlas", typed: "" });
+    assert.equal(field.problem(), "This host needs a name.");
+    const out = html(() => rows.TextRow({ field }));
+    assert.equal(attr(out, "input", "aria-invalid"), "true");
+    assert.equal(count(out, /class="field-error"/g), 1);
+    assert.match(out, /<span class="field-error" id="setting-mesh\.host-name-error" data-item="mesh\.host-name#problems">This host needs a name\.<\/span>/);
+  });
+
+  test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
+    const field = await bindForTest("mesh.host-name", { stored: null });
+    assert.equal(field.problem(), null);
+    const out = html(() => rows.TextRow({ field }));
+    assert.equal(attr(out, "input", "value"), "");
+    assert.equal(attr(out, "input", "aria-invalid"), undefined);
+    assert.doesNotMatch(out, /field-error|needs a name/);
+    assert.match(out, /0 \/ 80/, "its count still shows");
+  });
+
+  test("a secret's box hides what was typed, never spellchecked or filled in; any other box is plain text", async () => {
+    const key = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    const out = html(() => rows.TextRow({ field: key }));
+    assert.equal(attr(out, "input", "type"), "password");
+    assert.equal(attr(out, "input", "autocomplete"), "off");
+    assert.equal(attr(out, "input", "spellcheck"), "false");
+    const host = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const plain = html(() => rows.TextRow({ field: host }));
+    assert.doesNotMatch(plain, /type="password"|spellcheck/);
+  });
+
+  test("a secret's box draws only what was typed: never the stored key, a draft or the value it follows", async () => {
+    const LEAK = "jev_live_x";
+    // A binding whose text, draft value and read point all hold the stored key (as a leaky read would hand it).
+    const leaky = await bindForTest("decisions.jev-key", {}, {
+      text: () => LEAK,
+      value: () => LEAK,
+      saved: () => LEAK,
+      inForce: () => ({ value: LEAK, why: "inherited", stored: LEAK, from: "the server's environment" }),
+    });
+    const out = html(() => rows.TextRow({ field: leaky, copy: { placeholder: "Paste a key" } }));
+    assert.doesNotMatch(out, new RegExp(LEAK));
+    assert.equal(attr(out, "input", "value"), "");
+    assert.equal(attr(out, "input", "placeholder"), "Paste a key", "its placeholder is the page's, never the key it follows");
+    // A key its owner holds is never read back, so never drawn.
+    const stored = await bindForTest("decisions.jev-key", { stored: LEAK });
+    assert.doesNotMatch(html(() => rows.TextRow({ field: stored })), new RegExp(LEAK));
+    // A value picked into the draft (never typed) isn't drawn either.
+    const picked = await bindForTest("decisions.jev-key", { picked: LEAK });
+    assert.doesNotMatch(html(() => rows.TextRow({ field: picked })), new RegExp(LEAK));
+    // What was typed is drawn, so the box shows the keys pressed (hidden by the password box).
+    const typed = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), JEV_KEY);
+  });
+
+  test("a secret that is also pinned draws only what was typed, never its value in force", async () => {
+    // A secret part of a composite, pinned by its own read point (a part pins whenever its read point says overridden).
+    const LEAK = "env_token_x";
+    const GW = "public-links.gateway" as const;
+    const spec: FormSpec<typeof GW> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [GW],
+      read: async () => ({ values: { [GW]: null }, inForce: { [GW]: { value: { token: LEAK }, why: "overridden", stored: null, from: "Set by SOVA_X." } } }) as never,
+      write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    await form.load();
+    const part = form.part(GW, { key: "token", label: "Token", kind: "text", secret: true, inForce: (w) => (w ? { ...w, value: (w.value as { token: string }).token, stored: undefined } : undefined) });
+    assert.equal(part.disabled(), "Set by SOVA_X.", "pinned");
+    assert.doesNotMatch(html(() => rows.TextRow({ field: part as never })), new RegExp(LEAK), "never its value in force");
+    part.input("typed_1");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), "typed_1", "what was typed is drawn");
+  });
+
+  test("a setting with nothing of its own here shows the wider value it follows as its placeholder; else the page's", async () => {
+    const inherited = () => ({ value: "atlas-host", why: "inherited", stored: undefined, from: "this host's id" });
+    const follows = await bindForTest("mesh.host-name", { stored: null }, { inForce: inherited });
+    assert.equal(attr(html(() => rows.TextRow({ field: follows, copy: { placeholder: "A name" } })), "input", "placeholder"), "atlas-host");
+    const own = await bindForTest("mesh.host-name", { stored: null }, { inForce: () => ({ value: null, why: "default", stored: undefined }) });
+    assert.equal(attr(html(() => rows.TextRow({ field: own, copy: { placeholder: "A name" } })), "input", "placeholder"), "A name");
+  });
+
+  test("an immediate text saves on its commit (Enter: commitText), never per key; a red or staged box commits nothing", async () => {
+    const key = await bindForTest("decisions.jev-key", { stored: "" });
+    key.input("j");
+    key.input(JEV_KEY);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(key.saved(), "", "typing saved nothing");
+    assert.equal(key.form.saving(), false);
+    const out = await rows.commitText(key);
+    assert.equal(out?.status, "saved");
+    assert.equal(ownerHolds(key), JEV_KEY, "the commit saved what was typed");
+    assert.equal(key.saved(), "", "a key is never read back");
+    assert.equal(rows.commitText(key), null, "nothing left to commit");
+    const red = await bindForTest("decisions.jev-key", { stored: "", typed: "x" }, { problem: () => "That doesn't look like a Jev key." });
+    assert.equal(rows.commitText(red), null, "a red box commits nothing");
+    const staged = await bindForTest("mesh.host-name", { stored: "atlas", typed: "nebula" });
+    assert.equal(rows.commitText(staged), null, "a staged box waits for Save Changes");
+  });
+
+  test("changed and disabled-with-why: the word Changed, and a disabled box with its reason", async () => {
+    const changed = await bindForTest("mesh.host-name", { stored: "atlas", typed: "nebula" });
+    const c = html(() => rows.TextRow({ field: changed }));
+    assert.match(c, /Changed/);
+    const dis = await bindForTest("mesh.host-name", { stored: "atlas" }, { disabled: () => "Can't be changed here." });
+    const d = html(() => rows.TextRow({ field: dis }));
+    assert.ok(hasDisabled(d, "input"));
+    assert.match(d, /Can't be changed here\./);
+  });
+
+  test("a long text setting is a text area with its count (n / most)", async () => {
+    const field = await bindForTest("overseer.notes", { stored: "Prefer small branches." });
+    const out = html(() => rows.TextRow({ field, copy: { hint: "Read before every decision." } }));
+    assert.match(out, /<textarea[^>]*class="input textarea /);
+    assert.equal(attr(out, "textarea", "value"), "Prefer small branches.");
+    assert.match(out, /<span class="field-hint text-num" id="setting-overseer\.notes-count">22 \/ 8,000<\/span>/);
+    assert.match(out, /data-item="overseer\.notes#applies"/);
+  });
+});
+
+describe("fact row", () => {
+  const fact = (over: Record<string, () => unknown> = {}) => ({
+    decl: howMemory,
+    text: over.text ?? (() => "Kept per chat, in layers."),
+    loading: over.loading ?? (() => false),
+    error: over.error ?? (() => null),
+  });
+
+  test("default: the declaration's label and what it says now, with its parity mark", async () => {
+    const out = html(() => rows.FactRow({ fact: fact(), hint: "Read only." }));
+    assert.match(out, /data-item="memory\.how-it-works"/);
+    assert.match(out, /<span class="field-label">How memory works<\/span>/);
+    assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+    assert.match(out, /Read only\./);
+    assert.doesNotMatch(out, /Reading…|field-error/);
+  });
+
+  test("loading says Reading…, and an error says why", async () => {
+    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true, text: () => null }) }));
+    assert.match(loading, /<span class="fact-value"><span class="field-hint row-loading">Reading…<\/span><\/span>/);
+    assert.doesNotMatch(loading, /Kept per chat/);
+    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes.", text: () => null }) }));
+    assert.match(failed, /<span class="fact-value"><span class="field-error" role="alert">Couldn't read the notes\.<\/span><\/span>/);
+  });
+
+  // A fact in a page (ReadingScope stands in for PageView), the page's form reading or not.
+  const inPage = (reading: boolean, f: ReturnType<typeof fact>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "memory",
+        reading: () => reading,
+        get children() {
+          return rows.FactRow({ fact: f, hint: "Read only." });
+        },
+      }),
+    );
+  const states = {
+    "page and fact reading": inPage(true, fact({ loading: () => true, text: () => null })),
+    "fact reading": inPage(false, fact({ loading: () => true, text: () => null })),
+    "read": inPage(false, fact()),
+    "nothing to say": inPage(false, fact({ text: () => null })),
+    "read failed": inPage(false, fact({ error: () => "Couldn't read the notes.", text: () => null })),
+  };
+  const SLOT = /<span class="fact-value">((?:(?!<\/?span[\s>])[\s\S]|<span\b[^>]*>[^<]*<\/span>)*)<\/span>/;
+
+  test("the row keeps its height: one value slot, never empty, in every state, and nothing else changes", async () => {
+    const frames = new Set<string>();
+    for (const [state, out] of Object.entries(states)) {
+      assert.equal(out.split('class="fact-value"').length - 1, 1, `${state}: one value slot`);
+      const slot = SLOT.exec(out);
+      assert.ok(slot && slot[1]!.length > 0, `${state}: the value slot is empty: ${out}`);
+      frames.add(out.replace(SLOT, "<slot>").replace(/\saria-busy="true"/, ""));
+    }
+    assert.equal(frames.size, 1, `the row's frame differs between states:\n${[...frames].join("\n")}`);
+  });
+
+  test("busy only while the fact's own read runs", async () => {
+    for (const [state, out] of Object.entries(states)) {
+      const busy = state === "page and fact reading" || state === "fact reading";
+      assert.equal((out.match(/aria-busy="true"/g) ?? []).length, busy ? 1 : 0, `${state}: busy ${busy ? "once, on the row" : "nowhere"}`);
+      if (busy) assert.match(out, /^<div[^>]*class="field row-fact"[^>]*\saria-busy="true"/);
+    }
+  });
+
+  test("while the page's form reads but the fact has already read, the fact isn't busy and says its value", async () => {
+    const out = inPage(true, fact());
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+  });
+
+  test("while the page's form also reads and the fact has nothing yet, only the page's line speaks; then its own Reading…", async () => {
+    const both = states["page and fact reading"];
+    assert.doesNotMatch(both, /Reading…|Not read yet/);
+    assert.equal(SLOT.exec(both)?.[1], "\u00a0");
+    assert.match(states["fact reading"], /Reading…/);
+    // A fact that has its value says it, whatever the page does.
+    assert.match(inPage(true, fact()), /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+  });
+});
+
+describe("button row", () => {
+  const action = (over: Record<string, () => unknown> = {}) => ({
+    decl: checkNow,
+    press: async () => ({ status: "saved", notes: [] }),
+    running: over.running ?? (() => false),
+    error: over.error ?? (() => null),
+    disabled: over.disabled ?? (() => null),
+  });
+
+  test("default: the declared label on a button with its parity mark, and its hint", async () => {
+    const out = html(() => rows.ButtonRow({ action: action(), hint: "Asks Sova about updates now." }));
+    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+    assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.match(out, /Asks Sova about updates now\./);
+    assert.doesNotMatch(out, /field-error|confirm/);
+  });
+
+  test("running: the button waits and says it is busy", async () => {
+    const out = html(() => rows.ButtonRow({ action: action({ running: () => true }) }));
+    assert.ok(hasDisabled(out, "button"));
+    assert.equal(attr(out, "button", "aria-busy"), "true");
+  });
+
+  test("a failed press's words are shown on the row", async () => {
+    const out = html(() => rows.ButtonRow({ action: action({ error: () => ({ message: "Couldn't check for updates. Nothing changed.", partial: false }) }) }));
+    assert.match(out, /<span class="field-error" role="alert">Couldn't check for updates\. Nothing changed\.<\/span>/);
+  });
+
+  test("disabled with why: the button waits and the reason is written", async () => {
+    const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
+    assert.ok(hasDisabled(out, "button"));
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+    assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
+  });
+
+  // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
+  const inPage = (reading: boolean, a: ReturnType<typeof action>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "general",
+        reading: () => reading,
+        get children() {
+          return rows.ButtonRow({ action: a });
+        },
+      }),
+    );
+
+  test("while the page reads, an off button names the page's line, draws no why of its own, and its row is busy", async () => {
+    const out = inPage(true, action({ disabled: () => "Updates are off on this computer." }));
+    assert.ok(hasDisabled(out, "button"));
+    assert.match(out, /^<div[^>]*class="field row-button"[^>]*\saria-busy="true"/);
+    assert.equal(attr(out, "button", "aria-describedby"), "settings-general-not-read");
+    assert.doesNotMatch(out, /row-why|Updates are off/);
+  });
+
+  test("once the read ends (or fails), nothing is busy and the button says its own why", async () => {
+    const out = inPage(false, action({ disabled: () => "Updates are off on this computer." }));
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.doesNotMatch(out, /not-read/);
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+  });
+
+  test("a button made with its screen's look: its busy words while it runs, and nothing drawn while it doesn't apply", async () => {
+    const t: Transport = async () => Response.json({});
+    let release!: () => void;
+    let hidden = false;
+    const made = createAction(
+      SETTINGS["decisions.test"],
+      () => new Promise((resolve) => (release = () => resolve({ status: "saved", notes: [] }))),
+      t,
+      plainCells,
+      { busy: "Asking…", hidden: () => hidden },
+    );
+    assert.match(html(() => rows.ButtonRow({ action: made })), />Test Decisions<\/button>/);
+    const pressed = made.press(async () => true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(made.running(), true);
+    const busy = html(() => rows.ButtonRow({ action: made }));
+    assert.match(busy, />Asking…<\/button>/);
+    assert.doesNotMatch(busy, /Test Decisions<\/button>/);
+    release();
+    await pressed;
+    hidden = true;
+    assert.equal(html(() => rows.ButtonRow({ action: made })), "", "left out: nothing drawn");
+    // A button with no busy words keeps its label while it runs.
+    assert.match(html(() => rows.ButtonRow({ action: action({ running: () => true }) })), />Check Now<\/button>/);
+  });
+
+  test("a button that is on while the page reads doesn't wait", async () => {
+    const out = inPage(true, action());
+    assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
+  });
+});
+
+describe("rows draw no copy of their own", () => {
+  test("a row's text follows the binding on every render (nothing kept between renders)", async () => {
+    const a = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const b = await bindForTest("mesh.host-name", { stored: "nebula" });
+    assert.equal(attr(html(() => rows.TextRow({ field: a })), "input", "value"), "atlas");
+    assert.equal(attr(html(() => rows.TextRow({ field: b })), "input", "value"), "nebula");
+  });
+});

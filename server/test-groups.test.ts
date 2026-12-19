@@ -59,11 +59,13 @@ describe("what a landing runs", () => {
   });
 
   test("an extension under pi-config/extensions/subagents runs Chat processes; so does the harness or a steer-keys change", () => {
-    for (const f of ["pi-config/extensions/subagents/team.ts", "server/harness/pi/quirks.ts", "server/send-keys.ts"]) {
+    // A subagents module runs Settings start records too (a worker's and a team member's start is built there).
+    assert.deepEqual(landing(["pi-config/extensions/subagents/team.ts"]).ran, ["trial", "settings-sweeps"]);
+    for (const f of ["server/harness/pi/quirks.ts", "server/send-keys.ts"]) {
       assert.deepEqual(landing([f]).ran, ["trial"], f);
     }
     // The test setup triggers every group a landing runs.
-    for (const f of ["scripts/run-tests.mjs", "scripts/test-groups.mjs"]) assert.deepEqual(landing([f]).ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale"], f);
+    for (const f of ["scripts/run-tests.mjs", "scripts/test-groups.mjs"]) assert.deepEqual(landing([f]).ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"], f);
   });
 
   test("a tours-only change runs no group at landing (Tours never run there), and the everyday set still runs", () => {
@@ -79,13 +81,13 @@ describe("what a landing runs", () => {
   test("Tours never run at landing, even when every trigger changed", () => {
     const r = landing(["server/tours/runner.ts", "package.json", "scripts/run-tests.mjs"]);
     assert.ok(!r.files.includes(tour) && !r.files.includes(nearTours));
-    assert.deepEqual(r.ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale"]);
+    assert.deepEqual(r.ran, ["trial", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"]);
   });
 
   test("an unrelated change runs only the everyday set, naming both groups as skipped", () => {
     const r = landing(["src/components/Sidebar.tsx"]);
     assert.deepEqual(r.files, [tourNoChrome, everyday]);
-    assert.deepEqual(r.skipped.map((s) => [s.name, s.why]), [["trial", "untriggered"], ["tours", "never"], ["merge-queue", "untriggered"], ["forms", "untriggered"], ["retire-lab", "untriggered"], ["homes-scale", "untriggered"]]);
+    assert.deepEqual(r.skipped.map((s) => [s.name, s.why]), [["trial", "untriggered"], ["tours", "never"], ["merge-queue", "untriggered"], ["forms", "untriggered"], ["retire-lab", "untriggered"], ["homes-scale", "untriggered"], ["settings-sweeps", "untriggered"]]);
     assert.equal(setKey(r.ran), "core");
     assert.equal(setKey(landing(["package.json"]).ran), "core+trial");
   });
@@ -104,11 +106,71 @@ describe("what a landing runs", () => {
     assert.equal(groupOf(settings)?.name, "forms");
     assert.equal(groupOf("server/forms-project-browser.integration.test.ts")?.name, "forms", "an area's Chrome file is in the group");
     const run = (changed: string[]) => selectFiles([settings, everyday], changed, { mode: "landing" });
-    for (const f of ["src/components/OverseerSettings.tsx", "src/components/SettingsDialog.tsx", "src/lib/overseer-draft.ts", "src/lib/session-title-settings-form.ts", "src/lib/settings-draft.ts", "server/decide-settings.ts", "server/updates/routes.ts", "src/components/settings/MergeQueueSettings.tsx", "src/lib/merge-queue-settings.ts", "server/merge-queue/settings-edit.ts", "src/components/form/TextField.tsx", "src/components/HoursFields.tsx", "src/components/McpAddServer.tsx", "src/components/ProfilePicker.tsx", "shared/form-rules.ts", "shared/overseer-limits.ts", "server/forms-browser.test.helper.ts", "server/settings-browser-temp.test.helper.ts", settings]) {
+    for (const f of ["src/components/OverseerSettings.tsx", "src/components/SettingsDialog.tsx", "src/lib/overseer-draft.ts", "src/lib/session-title-settings-form.ts", "src/lib/settings-draft.ts", "server/decide-settings.ts", "src/components/settings/MergeQueueSettings.tsx", "src/lib/merge-queue-settings.ts", "server/merge-queue/settings-edit.ts", "src/components/form/TextField.tsx", "src/components/HoursFields.tsx", "src/components/McpAddServer.tsx", "src/components/ProfilePicker.tsx", "shared/form-rules.ts", "shared/overseer-limits.ts", "server/forms-browser.test.helper.ts", "server/settings-browser-temp.test.helper.ts", settings]) {
       assert.ok(run([f]).ran.includes("forms"), f);
       assert.ok(run([f]).files.includes(settings), f);
     }
     for (const f of ["src/components/Sidebar.tsx", "package.json", "server/merge-queue/run.ts", "src/lib/settings-forms-roundtrip.test.ts"]) assert.ok(!run([f]).ran.includes("forms"), f);
+  });
+
+  test("Forms in a browser keeps the Chrome files left on disk: they fire on form code and kept screen parts, and not on server/updates/routes.ts", () => {
+    // The files the group still runs, read from disk: settings-browser and each area's forms-<area>-browser file.
+    const chrome = ["server/settings-browser.integration.test.ts", ...globSync("server/forms-*browser.integration.test.ts", { cwd: REPO })].sort();
+    assert.ok(chrome.includes("server/settings-browser.integration.test.ts") && chrome.length >= 2, "the remaining Chrome files are on disk");
+    for (const f of chrome) assert.equal(groupOf(f)?.name, "forms", f);
+    // Form code — the kit's box and the dialog/frame — runs the group and selects every one of them.
+    for (const form of ["src/components/form/TextField.tsx", "src/components/SettingsDialog.tsx"]) {
+      const r = selectFiles(chrome, [form], { mode: "landing" });
+      assert.ok(r.ran.includes("forms"), form);
+      for (const f of chrome) assert.ok(r.files.includes(f), `${form} runs ${f}`);
+    }
+    // The dropped trigger no longer fires the group; a kept screen part (until its screen is rebuilt) still does.
+    assert.deepEqual(triggersHit(["server/updates/routes.ts"]).forms, []);
+    assert.ok(!selectFiles(chrome, ["server/updates/routes.ts"], { mode: "landing" }).ran.includes("forms"), "server/updates/routes.ts no longer runs Forms in a browser");
+    const kept = selectFiles(chrome, ["src/components/VoiceSetup.tsx"], { mode: "landing" });
+    assert.ok(kept.ran.includes("forms"), "VoiceSetup still runs Forms in a browser");
+    for (const f of chrome) assert.ok(kept.files.includes(f), `VoiceSetup runs ${f}`);
+  });
+
+  test("a declaration, a kind's start code, a module that shapes a record, the proof or a sweep's helper runs Settings start records, at landing and under --changed", () => {
+    const sweep = "server/settings-proof/handoff-chat.integration.test.ts";
+    assert.equal(groupOf(sweep)?.name, "settings-sweeps");
+    assert.equal(groupOf("server/settings-proof/handoff-chat.test.ts"), null, "a kind's unit start test stays in the unit tier's run");
+    const run = (changed: string[], mode: "landing" | "changed") => selectFiles([sweep, everyday], changed, { mode, closure: () => [] });
+    // One path from each trigger: the declarations, each kind's start code, the modules that shape a record, the proof,
+    // and the sweeps' helpers. teams.ts is the review desk's planted consumer: a subagents module neither kind names.
+    for (const f of [
+      "shared/settings/models.ts",
+      "server/chat-manager.ts",
+      "server/default-start.ts",
+      "server/default-profile.ts",
+      "server/model-policy.ts",
+      "server/projects/folder-rule.ts",
+      "server/overseer.ts",
+      "server/overseer-store.ts",
+      "server/overseer-run-note.ts",
+      "server/align-settings.ts",
+      "server/session-profile-routes.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/claude-code/provider/index.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "server/settings-proof/bindings/models.test.helper.ts",
+      "server/settings-proof/engine.test.helper.ts",
+      "server/settings-proof/harness.test.helper.ts",
+      "server/settings-proof/handoff.test.helper.ts",
+      "server/settings-proof/handoff-overseer.test.helper.ts",
+      "server/settings-proof/tests/subagents-world.test.helper.ts",
+      "server/settings-proof/tests/claude-code-ctx.test.helper.ts",
+      sweep,
+    ])
+      for (const mode of ["landing", "changed"] as const) {
+        assert.ok(run([f], mode).ran.includes("settings-sweeps"), `${f} (${mode})`);
+        assert.ok(run([f], mode).files.includes(sweep), `${f} (${mode})`);
+      }
+    for (const f of ["src/components/Sidebar.tsx", "pi-config/extensions/mode/routing.ts", "server/settings-proof/decisions.test.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
   });
 
   test("a changed test file triggers only its own group, never the area it sits in", () => {
@@ -135,13 +197,13 @@ describe("what a session's --changed adds", () => {
   });
 
   test("a subagents extension change adds Chat processes, as at landing", () => {
-    assert.deepEqual(changedRun(["pi-config/extensions/subagents/team.ts"]).ran, ["trial"]);
+    assert.deepEqual(changedRun(["pi-config/extensions/subagents/team.ts"]).ran, ["trial", "settings-sweeps"]);
   });
 });
 
 describe("--groups", () => {
   test("only the named groups' files; all is every group", () => {
     assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["tours"] }).files, [tour, nearTours]);
-    assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["all"] }).ran, ["trial", "tours", "merge-queue", "forms", "retire-lab", "homes-scale"]);
+    assert.deepEqual(selectFiles(files, [], { mode: "groups", only: ["all"] }).ran, ["trial", "tours", "merge-queue", "forms", "retire-lab", "homes-scale", "settings-sweeps"]);
   });
 });

@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createResource, createSignal, For, onCleanup, Show } from "solid-js";
 import { linkMessage, type BatonOutreach } from "../../shared/outreach";
 import { ApiError, batonLink, batonOutreach, inviteeLink, sendBatonLink } from "../lib/api";
@@ -146,7 +147,7 @@ export function SendOnWhatsAppButtons(props: { s: SendOnWhatsAppState }) {
           </button>
         )}
       </For>
-      <Show when={s.people().find((p) => !p.ready && p.why?.includes("Settings → Outreach"))}>
+      <Show when={s.people().find((p) => !p.ready && p.why?.includes(settingsPath("outreach")))}>
         <button type="button" class="button button-ghost" onClick={() => openSettings("outreach")}>
           Set Up Outreach
         </button>

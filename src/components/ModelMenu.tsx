@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createSignal, For, on, onMount, Show, type Accessor } from "solid-js";
 import type { ModelInfo } from "../../shared/protocol";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
@@ -436,7 +437,7 @@ export function ModelPicker(props: {
                         </>
                       }
                     >
-                      Every model is turned off in Settings → Models. Turn one back on to switch to it.
+                      Every model is turned off in {settingsPath("models")}. Turn one back on to switch to it.
                     </Show>
                   }
                 >

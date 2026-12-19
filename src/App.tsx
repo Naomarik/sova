@@ -1,7 +1,7 @@
 import { setProfileStartAdopt } from "./lib/profile-start";
 import { deliverStranded, handOverWhenGoing } from "./lib/chat-outbox";
 import { chatCourier } from "./lib/chat-courier";
-import { loadAlignment } from "./lib/alignment-draft";
+import { loadAdversarialReview } from "./lib/align-review";
 import { batch, createComponent, createEffect, createMemo, createResource, createSignal, lazy, Match, on, onCleanup, Show, Switch, untrack, type Component } from "solid-js";
 import { sharingOffHere } from "./lib/public-links";
 import { createStore, reconcile } from "solid-js/store";
@@ -79,7 +79,7 @@ import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
 import { isOverviewHash, launchHome, leaveOverview } from "./lib/overview-route";
 import { sessionsGlance } from "./lib/home-sessions";
 import { applySidebarWidth } from "./lib/sidebar-width";
-import { closeSettings, openSettings, settingsAccountFromHash, settingsOpenAt, settingsProjectFromHash, settingsTabFromHash } from "./lib/settings-nav";
+import { closeSettings, loadSettingsSections, openSettings, openSettingsAddress, settingsAddressFromHash, settingsHashNamesSection, settingsOpenAt, settingsTabFromHash, type SettingsAddress } from "./lib/settings-nav";
 import type { RewindControl } from "./lib/inputs";
 import { activeTab, announce, focusMoving, focusView, groupSendAll, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
 import { ensureHome } from "./lib/home-folder";
@@ -110,9 +110,10 @@ import { SessionView } from "./components/SessionView";
 import { startTimeSpent } from "./lib/time-spent";
 import { BrandLink, sessionHref, Sidebar } from "./components/Sidebar";
 import { SidebarResizer } from "./components/SidebarResizer";
-import { GlobalRegions, Icon } from "./components/ui";
+import { GlobalRegions } from "./components/GlobalRegions";
+import { Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
-import { setExtensionListRefresh } from "./lib/extensions-settings";
+import { setExtensionListRefresh } from "./lib/extension-list-refresh";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { createLabelShow, LabelShowContext } from "./lib/label-show-page";
@@ -141,19 +142,33 @@ function redirectLegacyInsights() {
 /** The route before this one, for a `#/settings/<tab>` link: the dialog opens over it. */
 let lastHash = "#/";
 /**
- * `#/settings/<tab>` opens Settings at that tab over the screen it was followed from: the hash goes
- * back to that screen's in place (no history entry, no hashchange), then callers parse it.
+ * `#/settings/<tab>` opens Settings at that tab over the screen it was followed from, and
+ * `#/settings/<tab>/section/<id>` at one of its sections (a section it doesn't have opens the screen and
+ * says why): the hash goes back to that screen's in place (no history entry, no hashchange), then
+ * callers parse it.
  */
 function openSettingsFromHash() {
-  const tab = settingsTabFromHash(location.hash);
-  if (!tab) {
-    lastHash = location.hash || "#/";
+  const hash = location.hash;
+  if (!settingsTabFromHash(hash)) {
+    lastHash = hash || "#/";
     return;
   }
-  const project = settingsProjectFromHash(location.hash);
-  const account = settingsAccountFromHash(location.hash);
   history.replaceState(history.state, "", lastHash);
-  openSettings(tab, null, { ...(project ? { project } : {}), ...(account ? { account } : {}) });
+  const open = (at: SettingsAddress | null) => {
+    if (at) openSettingsAddress(at);
+  };
+  // A section is looked up in the screens' pages, read when a link names one; if they can't be read, the link opens
+  // its screen without the section.
+  if (settingsHashNamesSection(hash)) {
+    void loadSettingsSections().then(
+      () => open(settingsAddressFromHash(hash)),
+      () => {
+        const tab = settingsTabFromHash(hash);
+        if (tab) openSettings(tab);
+      },
+    );
+  }
+  else open(settingsAddressFromHash(hash));
 }
 
 /** While a run is in flight and the session feed is down, re-read the list often enough that the
@@ -293,7 +308,7 @@ function createMediaQuery(query: string) {
 
 export function App() {
   // Settings → Alignment's saved review switch gates parts of the UI (adversarial review): read once.
-  loadAlignment();
+  loadAdversarialReview();
   // What an earlier page couldn't hand the server as it went (a reload or a closed tab while its chat
   // started) goes now (§chat.transcript/send-while-starting).
   deliverStranded(chatCourier);

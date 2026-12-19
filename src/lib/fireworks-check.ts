@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { FireworksCheckStatus, FireworksModelState } from "../../shared/protocol";
 import { clockTime } from "./format";
 import { agoWords, NEW_FOR_MS } from "./model-check";
@@ -67,7 +68,7 @@ export function checkNowBlocked(s: FireworksCheckStatus | undefined): string | n
   if (!s) return "Fireworks' last check hasn't loaded";
   if (s.commandKey) return "A command key isn't checked";
   if (!s.enabled) return "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
-  return s.hasKey ? null : "Add a Fireworks key in Settings → Accounts first";
+  return s.hasKey ? null : `Add a Fireworks key in ${settingsPath("accounts")} first`;
 }
 
 /** A model the last check got no answer for, as its row says it; undefined when the check did answer. */

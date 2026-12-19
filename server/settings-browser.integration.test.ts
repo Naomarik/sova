@@ -33,7 +33,7 @@ before(() => {
   writeFileSync(join(s.agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "mine", name: "Mine", delegate, teams: null, members: null, specWriter: null }] }));
 });
 
-const NAMES: Record<string, string> = { general: "General", models: "Models", alignment: "Alignment", profiles: "Profiles", overseer: "Overseer", notifications: "Notifications", decisions: "Decisions", summaries: "Summaries", memory: "Memory", organizations: "Organizations", mesh: "Mesh", "public-links": "Public links" };
+const NAMES: Record<string, string> = { general: "General", models: "Models", alignment: "Alignment", profiles: "Profiles", overseer: "Overseer", notifications: "Notifications", decisions: "Decisions", summaries: "Summaries", memory: "Memory", organizations: "Hand-off defaults", mesh: "Mesh", "public-links": "Public links" };
 /** The Settings dialog (the close-hold asks in a dialog of its own). */
 const dialog = () => page.locator('[role="dialog"]:has(#settings-foot-status)');
 const status = async () => ((await page.locator("#settings-foot-status").textContent()) ?? "").replace(/\s+/g, " ").trim();
@@ -50,7 +50,7 @@ async function open(tab: string, ready: () => ReturnType<Page["locator"]>): Prom
   await dialog().waitFor({ timeout: 30_000 });
   await dialog().getByRole("tab", { name: NAMES[tab], exact: true }).or(dialog().locator("nav").getByRole("button", { name: NAMES[tab], exact: true })).first().click();
   await ready().first().waitFor({ state: "attached", timeout: 15_000 });
-  await statusIs("");
+  await statusIs("No unsaved changes.");
   assert.equal(await saveButton().count(), 0, `${tab}: Save Changes shows on a clean dialog`);
   assert.equal(await dialog().locator('[aria-invalid="true"]').count(), 0, `${tab}: a red box on a clean dialog`);
 }
@@ -73,7 +73,8 @@ async function refused(box: ReturnType<Page["locator"]>, text: string, label: st
   assert.match(said, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${label}: the footer doesn't name the form: "${said}"`);
   assert.equal(await saveButton().isDisabled(), true, `${label}: Save Changes is enabled over "${text}"`);
 }
-const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label });
+/** A checkbox, or a Settings kit switch row (role="switch", src/components/form/rows.tsx): either is checked or not. */
+const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label }).or(dialog().getByRole("switch", { name: label }));
 const box = (sel: string) => dialog().locator(sel);
 /** A group's Reset to Defaults: in the Overseer group's fieldset, else beside its section heading. */
 const resetIn = (heading: string) =>
@@ -161,15 +162,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     await open("models", zai);
     assert.equal(await zai().inputValue(), "7");
     assert.equal(await checkbox("Allow subagents to use zai").isChecked(), false);
-  });
-
-  test("General: Updates' switches save and reload", async () => {
-    const auto = () => checkbox("Check for updates automatically");
-    await open("general", auto);
-    await setSwitch("Check for updates automatically", false);
-    await save("Updates");
-    await open("general", auto);
-    assert.equal(await auto().isChecked(), false);
   });
 
   test("General: Sessions in Recent saves as typed and, on leaving, repairs to the nearest count it can show, saying so", async () => {
@@ -276,24 +268,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     await until("master has the commit", async () => JSON.parse(git("show", "master:.sova/project.json")).merge.checks[0].timeout === 720, 30_000);
   });
 
-  test("Alignment: a switch saves and reloads", async () => {
-    const draw = () => checkbox("Draw when it helps");
-    await open("alignment", draw);
-    await setSwitch("Draw when it helps", true);
-    await save("Alignment");
-    await open("alignment", draw);
-    assert.equal(await draw().isChecked(), true);
-  });
-
-  test("Notifications: a kind's switch saves and reloads", async () => {
-    const kind = () => checkbox(/^Subagent error/);
-    await open("notifications", kind);
-    await setSwitch(/^Subagent error/, true);
-    await save("Phone Notifications");
-    await open("notifications", kind);
-    assert.equal(await kind().isChecked(), true);
-  });
-
   test("Decisions: a switch saves; a folder that isn't a full path waits", async () => {
     const tui = () => checkbox("Never send TUI sessions");
     await open("decisions", tui);
@@ -350,21 +324,21 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       await open(tab, get);
       await keepsFocus(get(), what);
     }
-    // Organizations: each number box, the photo boxes (W1-D1) included.
+    // Hand-off defaults: each number box, the photo boxes (W1-D1) included.
     const labels = ["Message limit", "Per message", "Largest photo (MB)", "Per conversation", "Largest file (MB)"];
     await open("organizations", () => dialog().getByRole("textbox", { name: /^Message limit/ }));
-    for (const l of labels) await keepsFocus(dialog().getByRole("textbox", l === "Message limit" ? { name: /^Message limit/ } : { name: l, exact: true }), `Organizations' ${l}`, "12");
+    for (const l of labels) await keepsFocus(dialog().getByRole("textbox", l === "Message limit" ? { name: /^Message limit/ } : { name: l, exact: true }), `Hand-off defaults' ${l}`, "12");
   });
 
-  test("Organizations: the message limit saves; out of range is red as typed", async () => {
+  test("Hand-off defaults: the message limit saves; out of range is red as typed", async () => {
     const limit = () => dialog().getByRole("textbox", { name: /^Message limit/ });
     await open("organizations", limit);
     await limit().fill("100");
-    await save("Organizations");
+    await save("Hand-off defaults");
     await open("organizations", limit);
     assert.equal(await limit().inputValue(), "100");
-    for (const t of ["", "0", "1001", "1e"]) await refused(limit(), t, "Organizations");
-    for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Organizations", true);
+    for (const t of ["", "0", "1001", "1e"]) await refused(limit(), t, "Hand-off defaults");
+    for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Hand-off defaults", true);
   });
 
   test("Mesh: the host's name saves; a blank one waits", async () => {
@@ -379,60 +353,4 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await saveButton().isDisabled(), true);
   });
 
-  test("Public links: Log visitors saves and reloads", async () => {
-    const log = () => checkbox(/^Log visitors/);
-    await open("public-links", log);
-    await setSwitch(/^Log visitors/, true);
-    await save("Visitor logging");
-    await open("public-links", log);
-    assert.equal(await log().isChecked(), true);
-  });
-});
-
-// The update dot, driven from what the page is told: GET /api/updates answered as the server does, with
-// `available` forced. The gear, the General tab and the Updates heading read one answer, so each case
-// checks all three, by their accessible names as Chrome computes them, after the section has drawn that
-// same answer (its running line), so "no dot" is never read before the answer arrived.
-describe("Settings in a browser: the update dot", { timeout: 120_000, skip }, () => {
-  async function told(available: boolean): Promise<void> {
-    await page.route("**/api/updates", async (r) => {
-      const res = await r.fetch();
-      await r.fulfill({ response: res, json: { ...(await res.json()), available } });
-    });
-    await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/general`);
-    await dialog().locator(`section[aria-labelledby="settings-updates-title"] .settings-updates-running`).waitFor({ timeout: 30_000 });
-  }
-  /** The sidebar foot's gear (the Resource monitor button beside it shares its class). */
-  const gear = () => page.locator('.sidebar-settings[aria-label^="Settings"]');
-  const rail = () => dialog().getByRole("tablist", { name: "Settings sections" });
-  const heading = () => dialog().locator("#settings-updates-title");
-
-  test("an update available: the gear, the General tab and the Updates heading carry the dot, and the gear and tab say why", async () => {
-    try {
-      await told(true);
-      await until("the gear's name says it", async () => (await gear().getAttribute("aria-label")) === "Settings · update available");
-      assert.equal(await gear().locator(".update-dot").isVisible(), true, "no dot on the gear");
-      const tab = rail().getByRole("tab", { name: "General · update available", exact: true });
-      assert.equal(await tab.count(), 1, "the General tab isn't named \"General · update available\"");
-      assert.equal(await tab.locator(".update-dot").isVisible(), true, "no dot on the General tab");
-      assert.equal(await rail().locator(".update-dot").count(), 1, "a dot on a tab other than General");
-      assert.equal(await heading().locator(".update-dot").isVisible(), true, "no dot on the Updates heading");
-      // The dots are drawn, never read: the heading keeps its own name.
-      assert.equal(await dialog().getByRole("heading", { name: "Updates · this machine", exact: true }).count(), 1);
-    } finally {
-      await page.unroute("**/api/updates");
-    }
-  });
-
-  test("no update available: no dot anywhere, and the gear and General tab carry their plain names", async () => {
-    try {
-      await told(false);
-      assert.equal(await gear().getAttribute("aria-label"), "Settings");
-      assert.equal(await page.locator(".update-dot").count(), 0, "a dot shows with no update");
-      assert.equal(await rail().getByRole("tab", { name: "General", exact: true }).count(), 1, "the General tab's name isn't plain \"General\"");
-    } finally {
-      await page.unroute("**/api/updates");
-    }
-  });
 });

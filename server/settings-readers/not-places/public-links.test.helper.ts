@@ -8,7 +8,8 @@ export const NOT_PLACES: Record<string, { why: string; only?: readonly string[] 
   "server/public-links-routes.ts": { why: "Settings → Public links' own GET and PUT, its visitor switches, and its Turn On, Verify and Cancel" },
   "shared/settings/public-links.ts": { why: "the declarations themselves: a setting's id is no read", only: ['"public-links.gateway"'] },
   "src/components/PublicLinksSettings.tsx": { why: "Settings → Public links' own form: shows and saves the route, the gateway and the ingress port" },
-  "src/lib/public-links.ts": { why: "Settings → Public links' form's words and draft" },
+  "src/lib/public-links.ts": { why: "Settings → Public links' API and words, and what the app knows of the setting now" },
+  "src/lib/public-links-draft.ts": { why: "Settings → Public links' form's draft: stages the route, the gateway and the ingress port for Save Changes" },
   "src/lib/opens-at.ts": { why: "Settings → Public links' Opens at picker: the choices the form offers and the patch it saves" },
   "server/share/candidate.ts": { why: "Settings → Public links' save (server/public-links-routes.ts) checks a new address it hands in before keeping it" },
   "server/share/router.ts": {

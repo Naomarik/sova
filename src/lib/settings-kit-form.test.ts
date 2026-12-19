@@ -1,0 +1,492 @@
+// The Settings kit's form (src/lib/settings-kit/form.ts): the field model and the page's two save functions,
+// staged ("with the footer") and immediate ("at once"), driven over a fake server through the kit's own transport
+// helpers (src/lib/settings-kit/http.ts), with plain cells. Real declarations: Hand-off defaults' limits (numbers
+// with a rule and a scale, a switch they depend on) and General's Recent count (an immediate number).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { problemOf } from "../../shared/form-rules";
+import { BATON_RULES } from "../../shared/baton-limits";
+import { declOf, type Setting } from "../../shared/settings/index";
+import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
+import { plainCells } from "./settings-kit/cells";
+import { createForm, labelled, parseTyped } from "./settings-kit/form";
+import { route, readRoute } from "./settings-kit/http";
+import { bindForTest } from "./settings-kit/testing.test.helper";
+import "./settings-kit/all-declarations.test.helper";
+
+const MB = 1024 * 1024;
+type Org = "organizations.messages-max" | "organizations.photos" | "organizations.photo-mb";
+const ORG: readonly Org[] = ["organizations.messages-max", "organizations.photos", "organizations.photo-mb"];
+
+/** A server holding one document, refusing what its rules refuse in their words; `writes` is every body it took. */
+function fakeServer(initial: Record<string, unknown>, rules: Record<string, (v: unknown) => string | null> = {}) {
+  const state = { doc: { ...initial }, writes: [] as Record<string, unknown>[], hold: null as Promise<void> | null };
+  const t: Transport = async (path, init) => {
+    if (!init?.method) return Response.json(state.doc);
+    await state.hold;
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    for (const [k, rule] of Object.entries(rules)) {
+      const why = rule(body[k]);
+      if (why) return Response.json({ error: why }, { status: 400 });
+    }
+    state.writes.push(body);
+    state.doc = { ...body };
+    return Response.json(state.doc);
+  };
+  return { state, t };
+}
+
+function specOf<Ids extends SettingOnlyId>(ids: readonly Ids[], save: FormSpec<Ids>["save"], label = "Hand-off defaults"): FormSpec<Ids> {
+  const toRead = (doc: Record<string, unknown>): FormRead<Ids> => ({ values: Object.fromEntries(ids.map((id) => [id, doc[id]])) as Values<Ids> });
+  return {
+    screen: ids[0]!.slice(0, ids[0]!.indexOf(".")) as FormSpec<Ids>["screen"],
+    label,
+    save,
+    settings: ids,
+    read: async (t) => toRead(await readRoute<Record<string, unknown>>(t, "/api/x")),
+    async write(t, next) {
+      const a = await route<Record<string, unknown>>(t, "/api/x", { method: "PUT", body: next });
+      return a.ok ? { ok: true, read: toRead(a.body) } : { ok: false, outcome: a.outcome, message: a.message, partial: false, status: a.status };
+    },
+  };
+}
+
+const orgDoc = () => ({ "organizations.messages-max": 60, "organizations.photos": true, "organizations.photo-mb": 5 * MB });
+const mbRule = { "organizations.photo-mb": (v: unknown) => (typeof v === "number" ? problemOf(BATON_RULES.mb, v / MB) : "bad") };
+
+test("a box keeps what was typed; a value its rule refuses is the field's problem in the shared rule's words, and Save waits", async () => {
+  const { state, t } = fakeServer(orgDoc(), mbRule);
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  const mb = form.field("organizations.photo-mb");
+  assert.equal(mb.text(), "5", "a stored value shows in the units it is typed in");
+  for (const raw of ["", "1e", "-", "11", " 2.5"]) {
+    mb.input(raw);
+    assert.equal(mb.text(), raw, "kept exactly as typed");
+    assert.equal(mb.value(), undefined);
+    assert.equal(mb.problem(), problemOf(BATON_RULES.mb, raw), "the shared rule's own words");
+    assert.equal(form.problem(), `Hand-off defaults: ${problemOf(BATON_RULES.mb, raw)}`);
+    assert.ok(mb.dirty() && form.dirty());
+    assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  }
+  assert.equal(state.writes.length, 0, "nothing was written");
+  mb.input("7");
+  assert.equal(mb.problem(), null);
+  assert.equal(mb.value(), 7 * MB, "stored = typed × scale");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(state.doc["organizations.photo-mb"], 7 * MB);
+  assert.ok(!form.dirty(), "clean once saved");
+  assert.equal(mb.text(), "7");
+});
+
+test("staged: the save reads afresh and rebases, so a setting the person left alone is written with what the server has now", async () => {
+  const { state, t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  form.field("organizations.photo-mb").input("3");
+  state.doc["organizations.messages-max"] = 99; // a TUI edit, a peer's sync
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.writes, [{ "organizations.messages-max": 99, "organizations.photos": true, "organizations.photo-mb": 3 * MB }]);
+  assert.equal(form.field("organizations.messages-max").text(), "99", "the untouched field follows the server");
+});
+
+test("staged: an edit the server already has writes nothing; a clean form is skipped", async () => {
+  const { state, t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
+  form.field("organizations.messages-max").input("80");
+  state.doc["organizations.messages-max"] = 80;
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(state.writes.length, 0);
+  assert.ok(!form.dirty());
+});
+
+test("staged: a refusal answers in the server's words, keeps the edit, and holds the form's error until the next edit", async () => {
+  const { state, t } = fakeServer(orgDoc(), { "organizations.messages-max": () => "Message limit can't be changed while a session runs." });
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  const max = form.field("organizations.messages-max");
+  max.input("70");
+  const out = await form.save();
+  assert.deepEqual(out, { status: "refused", message: "Message limit can't be changed while a session runs.", partial: false, http: 400 });
+  assert.equal(form.error()?.message, "Message limit can't be changed while a session runs.");
+  assert.equal(max.text(), "70", "the edit stays");
+  assert.equal(state.writes.length, 0);
+  max.input("71");
+  assert.equal(form.error(), null, "an edit clears it");
+});
+
+test("staged: every field waits while a save runs and before the first read; a second press is skipped as busy", async () => {
+  const { state, t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  assert.equal(form.field("organizations.photos").disabled(), "Not read yet.");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "not-loaded" });
+  await form.load();
+  let release!: () => void;
+  state.hold = new Promise((r) => (release = r));
+  form.field("organizations.photos").pick(false);
+  const first = form.save();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(form.saving(), true);
+  assert.equal(form.field("organizations.messages-max").disabled(), "Saving…");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "busy" });
+  release();
+  assert.equal((await first).status, "saved");
+  assert.equal(form.field("organizations.messages-max").disabled(), null);
+});
+
+test("a declared condition: Largest photo waits, in its declaration's words, while photos are off in the draft", async () => {
+  const { t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  const mb = form.field("organizations.photo-mb");
+  assert.equal(mb.disabled(), null);
+  form.field("organizations.photos").pick(false);
+  assert.equal(mb.disabled(), (declOf("organizations.photo-mb") as Setting<number>).enabledWhen!.because);
+});
+
+test("Discard goes back to what was read; reset forgets the read, and a load after it reads afresh", async () => {
+  const { state, t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  form.field("organizations.photo-mb").input("1e");
+  form.field("organizations.photos").pick(false);
+  form.discard();
+  assert.ok(!form.dirty());
+  assert.equal(form.field("organizations.photo-mb").text(), "5");
+  form.field("organizations.photo-mb").toDefault();
+  assert.equal(form.field("organizations.photo-mb").value(), (declOf("organizations.photo-mb") as Setting<number>).default);
+  form.reset();
+  assert.equal(form.loaded(), false);
+  state.doc["organizations.messages-max"] = 12;
+  await form.load();
+  assert.equal(form.field("organizations.messages-max").text(), "12");
+  assert.ok(!form.dirty());
+});
+
+test("a read again while edits wait keeps the edits, and every field left alone follows the server", async () => {
+  const { state, t } = fakeServer(orgDoc());
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  form.field("organizations.photo-mb").input("9");
+  state.doc["organizations.messages-max"] = 42;
+  await form.load();
+  assert.equal(form.field("organizations.photo-mb").text(), "9");
+  assert.equal(form.field("organizations.messages-max").text(), "42");
+});
+
+test("a failed read is the form's load error; its fields wait, in those words", async () => {
+  const t: Transport = async () => Response.json({ error: "Couldn't read the settings." }, { status: 500 });
+  const form = createForm(specOf(ORG, "staged"), t, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), "Couldn't read the settings.");
+  assert.equal(form.field("organizations.photos").disabled(), "Couldn't read the settings.");
+});
+
+test("immediate: a valid change saves at once and save() answers that save; what its rule refuses saves nothing and stays red", async () => {
+  const id = "general.recent-count" as const;
+  const rule = (declOf(id) as Setting<number>).rule!;
+  const { state, t } = fakeServer({ [id]: 5 }, { [id]: (v) => problemOf(rule, v) });
+  const form = createForm(specOf([id], "immediate", "Recent"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.input("7");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] }, "the save the change started");
+  assert.deepEqual(state.writes, [{ [id]: 7 }]);
+  f.input("abc");
+  assert.equal(f.problem(), problemOf(rule, "abc"));
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  assert.equal(state.writes.length, 1);
+  assert.equal(f.text(), "abc", "kept as typed");
+});
+
+test("immediate: keys typed while a save runs are saved right after it, the newest last, and the box keeps every key", async () => {
+  const id = "general.recent-count" as const;
+  const { state, t } = fakeServer({ [id]: 5 });
+  const form = createForm(specOf([id], "immediate", "Recent"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  let release!: () => void;
+  state.hold = new Promise((r) => (release = r));
+  f.input("4");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(form.saving(), true);
+  assert.equal(f.disabled(), null, "an immediate box never waits on its own save");
+  f.input("1");
+  f.input("12");
+  const last = form.save();
+  release();
+  assert.equal((await last).status, "saved");
+  assert.deepEqual(state.writes, [{ [id]: 4 }, { [id]: 12 }], "the half-typed 1 (under Recent's 3) was never sent");
+  assert.equal(f.text(), "12");
+  assert.ok(!form.dirty());
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: [] }, "a box says its own save landed");
+});
+
+test("immediate: a picked field is off while its own change is written, then says it landed, with the server's notes", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false });
+  const spec = specOf([id], "immediate", "Summary line");
+  const write = spec.write;
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes: ["Open chats pick it up at once."] } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(f.atOnce(), null, "nothing before its first change");
+  let release!: () => void;
+  state.hold = new Promise((r) => (release = r));
+  f.pick(true);
+  assert.deepEqual(f.atOnce(), { state: "saving" });
+  assert.equal(f.disabled(), "Saving…", "a picked immediate field waits for its own write");
+  release();
+  await form.save();
+  assert.deepEqual(f.atOnce(), { state: "saved", notes: ["Open chats pick it up at once."] });
+  assert.equal(f.disabled(), null);
+  // A staged field never answers an immediate save's state.
+  const staged = createForm(specOf(["alignment.style"], "staged", "Alignment"), fakeServer({ "alignment.style": "pm" }).t, plainCells);
+  await staged.load();
+  staged.field("alignment.style").pick("simplified");
+  assert.equal(staged.field("alignment.style").atOnce(), null);
+});
+
+test("said(): what the last landed save said, while nothing is unsaved; gone at an edit, a failed save, a discard or a reset", async () => {
+  const id = "alignment.style" as const;
+  const { state, t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const spec = specOf([id], "staged", "Alignment");
+  const write = spec.write;
+  let notes: string[] | undefined = ["Open chats pick it up at their next message."];
+  spec.write = async (tr, next, fresh) => {
+    const a = await write(tr, next, fresh);
+    return a.ok ? { ...a, notes } : a;
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  assert.equal(form.said(), null, "nothing saved yet");
+  f.pick("simplified");
+  await form.save();
+  assert.deepEqual(form.said(), ["Open chats pick it up at their next message."]);
+  f.pick("pm");
+  assert.equal(form.said(), null, "an edit makes it old news");
+  f.pick("simplified");
+  assert.equal(form.said(), null, "back to the saved value: still gone, not shown again");
+  f.pick("default");
+  await form.save();
+  assert.equal(form.said(), null, "a refused save said nothing that landed");
+  notes = undefined;
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), [], "landed with no notes: said, with none");
+  notes = ["A note."];
+  f.pick("simplified");
+  await form.save();
+  form.discard();
+  assert.equal(form.said(), null, "discard");
+  f.pick("pm");
+  await form.save();
+  assert.deepEqual(form.said(), ["A note."]);
+  form.reset();
+  assert.equal(form.said(), null, "reset");
+  assert.equal(state.writes.length, 4);
+});
+
+test("immediate: a refused change goes back to the saved value, the field says why in the server's words, and its next change clears it", async () => {
+  const id = "general.summary-line" as const;
+  const { state, t } = fakeServer({ [id]: false }, { [id]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const form = createForm(specOf([id], "immediate", "Summary line"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick(true);
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(f.value(), false, "back to the saved value");
+  assert.ok(!f.dirty() && !form.dirty(), "nothing waits to be saved");
+  assert.deepEqual(f.atOnce(), { state: "failed", failure: { message: "Summary lines are off on this host.", partial: false } });
+  assert.equal(state.writes.length, 0);
+  f.pick(false);
+  assert.equal(f.atOnce(), null, "a change after the failure clears it (nothing to save: the value is the saved one)");
+  // A box's refused value goes back too, what was typed with it.
+  const n = "general.recent-count" as const;
+  const box = fakeServer({ [n]: 5 }, { [n]: (v) => (v === 9 ? "Recent is capped at 8 on this host." : null) });
+  const bform = createForm(specOf([n], "immediate", "Recent"), box.t, plainCells);
+  await bform.load();
+  bform.field(n).input("9");
+  await bform.save();
+  assert.equal(bform.field(n).text(), "5", "the box shows the saved value again");
+  assert.equal(bform.field(n).atOnce()?.state, "failed");
+});
+
+test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
+  const key = "public-links.account-token" as const;
+  const LEAK = "cf_live_x";
+  // The read itself: the form stays unread, and its error names the setting, never the value.
+  const leaky = fakeServer({ [key]: LEAK });
+  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells);
+  await form.load();
+  assert.match(form.loadError() ?? "", /public-links\.account-token is a secret/);
+  assert.doesNotMatch(form.loadError() ?? "", new RegExp(LEAK));
+  assert.equal(form.field(key).text(), "");
+  assert.equal(form.field(key).saved(), undefined);
+  // The read a save makes first: nothing is sent.
+  const later = fakeServer({ [key]: "" });
+  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  await saving.load();
+  saving.field(key).input("cf_new");
+  later.state.doc[key] = LEAK;
+  const out = await saving.save();
+  assert.equal(out.status, "failed");
+  assert.equal(later.state.writes.length, 0);
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(LEAK));
+  // The value it follows (the read point) is the secret's too.
+  const inForce = createForm(
+    { ...specOf([key], "staged", "Public links"), read: async () => ({ values: { [key]: "" }, inForce: { [key]: { value: LEAK, why: "inherited", stored: undefined } } }) as never },
+    leaky.t,
+    plainCells,
+  );
+  await inForce.load();
+  assert.match(inForce.loadError() ?? "", /is a secret/);
+  // Its default is taken.
+  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  later.state.doc[key] = "";
+  await fine.load();
+  assert.equal(fine.loadError(), null);
+  assert.equal(fine.field(key).disabled(), null);
+});
+
+test("a form refuses what can't be: a setting of another save kind, a condition outside it with no lookup, a typed switch, a pick that isn't a choice", () => {
+  const { t } = fakeServer({});
+  assert.throws(() => createForm(specOf(["organizations.messages-max"], "immediate"), t, plainCells), /saves staged, but its form Hand-off defaults saves immediate/);
+  assert.throws(() => createForm(specOf(["organizations.photo-mb"], "staged"), t, plainCells), /depends on organizations.photos, outside its form/);
+  assert.doesNotThrow(() => createForm(specOf(["organizations.photo-mb"], "staged"), t, plainCells, { outside: () => true }));
+  assert.throws(() => parseTyped(declOf("organizations.photos") as Setting<unknown>, "true"), /is a switch: it is picked, not typed/);
+});
+
+test("a choice takes only its declared choices", async () => {
+  const id = "alignment.style" as const;
+  const { t } = fakeServer({ [id]: "pm" });
+  const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  await form.load();
+  assert.throws(() => form.field(id).pick("bullets" as never), /has no choice "bullets"/);
+  form.field(id).pick("simplified");
+  assert.equal(form.field(id).value(), "simplified");
+});
+
+test("a list is picked whole: its declared rule checks its lines, its value stays the draft, and Save waits for it", async () => {
+  const id = "decisions.exclusions" as const;
+  const decl = declOf(id) as Setting<string[]>;
+  const { state, t } = fakeServer({ [id]: [] });
+  const form = createForm(specOf([id], "staged", "Decisions"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  const bad = ["", ""].concat("x".repeat(5000)); // whatever its rule refuses, found by the rule itself
+  const refused = problemOf(decl.rule!, bad.join("\n"));
+  assert.ok(refused, "the sample is one the rule refuses");
+  f.pick(bad);
+  assert.equal(f.problem(), refused, "the rule's own words, over the lines");
+  assert.deepEqual(f.value(), bad, "the items stay, so the row keeps drawing them");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  f.pick(["~/docs"]);
+  assert.equal(f.problem(), null);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.doc[id], ["~/docs"]);
+});
+
+test("a problem across fields: checked once each field passes its own rule, said as the form's, and Save waits", async () => {
+  const { state, t } = fakeServer(orgDoc(), mbRule);
+  const spec: FormSpec<Org> = {
+    ...specOf(ORG, "staged"),
+    check: (next) => (next["organizations.messages-max"] < 10 && next["organizations.photos"] ? "Photos need at least 10 messages." : null),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("5");
+  assert.equal(form.problem(), "Hand-off defaults: Photos need at least 10 messages.");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  form.field("organizations.photo-mb").input("1e");
+  assert.equal(form.problem(), `Hand-off defaults: ${problemOf(BATON_RULES.mb, "1e")}`, "a field's own problem first");
+  form.field("organizations.photo-mb").input("5");
+  form.field("organizations.photos").pick(false);
+  assert.equal(form.problem(), null);
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(state.doc["organizations.messages-max"], 5);
+});
+
+test("a form's problem leaves off its \"{label}: \" when the sentence already starts with the label", async () => {
+  const { t } = fakeServer(orgDoc(), mbRule);
+  const spec: FormSpec<Org> = {
+    ...specOf(ORG, "staged", "Photos"),
+    check: (next) => (next["organizations.messages-max"] < 10 ? "Photos need at least 10 messages." : next["organizations.messages-max"] > 50 ? "Too many messages for photos." : null),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("5");
+  assert.equal(form.problem(), "Photos need at least 10 messages.", "never \"Photos: Photos need…\"");
+  form.field("organizations.messages-max").input("60");
+  assert.equal(form.problem(), "Photos: Too many messages for photos.", "a sentence that doesn't start with the label keeps the prefix");
+  assert.equal(labelled("Folders", "Folders must be one per line."), "Folders must be one per line.");
+  assert.equal(labelled("Folders", "Folders: none given."), "Folders: none given.");
+  assert.equal(labelled("Folder", "Folders must be one per line."), "Folder: Folders must be one per line.", "a label that is only the start of a word is no label");
+  assert.equal(labelled("Hand-off defaults", "Photos need at least 10 messages."), "Hand-off defaults: Photos need at least 10 messages.");
+});
+
+test("a save that landed in part reads again: what landed stops being an edit, the rest stays one; a failed re-read keeps the last read", async () => {
+  const doc: Record<string, unknown> = orgDoc();
+  let readFails = false;
+  let failReread = false;
+  const t: Transport = async () => {
+    throw new Error("unused");
+  };
+  const spec: FormSpec<Org> = {
+    screen: "organizations",
+    label: "Hand-off defaults",
+    save: "staged",
+    settings: ORG,
+    read: async () => {
+      if (readFails) throw new Error("no answer");
+      return { values: Object.fromEntries(ORG.map((id) => [id, doc[id]])) as Values<Org> };
+    },
+    // The first store takes the message limit; the second refuses the photos switch.
+    write: async (_t, next) => {
+      doc["organizations.messages-max"] = next["organizations.messages-max"];
+      if (failReread) readFails = true; // the read after the write fails, not the save's own first read
+      return { ok: false, outcome: "refused", message: "Photos can't change now.", setting: "organizations.photos", partial: true };
+    },
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("30");
+  form.field("organizations.photos").pick(false);
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(form.field("organizations.messages-max").saved(), 30, "the re-read takes what landed");
+  assert.ok(!form.field("organizations.messages-max").dirty() && form.field("organizations.photos").dirty(), "what landed is no longer an edit; the rest is");
+  assert.deepEqual(form.error(), { message: "Photos can't change now.", partial: true, setting: "organizations.photos" });
+  // The re-read fails: the last read stands, and both edits stay edits.
+  form.discard();
+  form.field("organizations.messages-max").input("40");
+  form.field("organizations.photos").pick(false);
+  failReread = true;
+  assert.equal((await form.save()).status, "refused", "the write ran and answered");
+  assert.equal(doc["organizations.messages-max"], 40, "it landed on the server");
+  assert.equal(form.field("organizations.messages-max").saved(), 30, "the last read stands");
+  assert.ok(form.field("organizations.messages-max").dirty() && form.field("organizations.photos").dirty());
+});
+
+test("a text whose default is none (null) holds none for an empty box, as its owner stores it, never an empty string", async () => {
+  const door = await bindForTest("mesh.front-door", { stored: null, typed: "" });
+  assert.equal(door.value(), null, "an empty Front door box is none (null), not \"\"");
+  assert.equal(door.problem(), null);
+  assert.equal(door.dirty(), false, "an empty box over a stored none is no change");
+  assert.equal(door.text(), "", "the box shows what was typed");
+  const spaces = await bindForTest("mesh.front-door", { stored: "https://sova.example.ts.net", typed: "   " });
+  assert.equal(spaces.value(), null, "a box of spaces is none once the rule trims it");
+  assert.equal(spaces.dirty(), true, "clearing a stored front door is a change, to none");
+  assert.deepEqual(parseTyped(declOf("mesh.front-door") as Setting<unknown>, ""), { ok: true, value: null });
+  // A text whose default is a string keeps "" as typed: only a declared none maps to none.
+  const named = { ...(declOf("mesh.front-door") as Setting<unknown>), default: "" };
+  assert.deepEqual(parseTyped(named, ""), { ok: true, value: "" });
+});

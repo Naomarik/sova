@@ -5,6 +5,7 @@ import { ApiError, assistantInfo, openAssistantChat, setAssistantModels } from "
 import { SHOWN_KINDS, WORK_LABEL } from "../lib/assistant-model-rows";
 import { orgTabHref } from "../lib/orgs-route";
 import { isOpenRequest, openRequestsLine } from "../lib/owner-requests";
+import { settingsPath } from "../lib/settings-nav";
 import { announce } from "../lib/ui-state";
 import { AssistantPowers } from "./PowersGrid";
 import { ModelPickButton, pickLabel } from "./ModelPickButton";
@@ -110,7 +111,7 @@ export function OwnerCardAssistant(props: { orgId: string; ownerName: string }) 
                             when={m()}
                             fallback={
                               <span class="orgs-line">
-                                Not set. <a href="#/settings/organizations">Set a default in Settings → Organizations.</a>
+                                Not set. <a href="#/settings/organizations">Set a default in {settingsPath("organizations")}.</a>
                               </span>
                             }
                           >
@@ -126,7 +127,7 @@ export function OwnerCardAssistant(props: { orgId: string; ownerName: string }) 
                           <Show when={kind === "reply" && m() && i().replyProblem}>
                             {(why) => (
                               <span class="field-error">
-                                {why() === "turned-off" ? `Settings → Models turned this model off: ${first()}'s assistant isn't ready.` : `This host can't run this model: ${first()}'s assistant isn't ready.`}
+                                {why() === "turned-off" ? `${settingsPath("models")} turned this model off: ${first()}'s assistant isn't ready.` : `This host can't run this model: ${first()}'s assistant isn't ready.`}
                               </span>
                             )}
                           </Show>
@@ -148,7 +149,7 @@ export function OwnerCardAssistant(props: { orgId: string; ownerName: string }) 
                               type="button"
                               class="button button-sm button-ghost"
                               disabled={busy()}
-                              title={i().default ? `Use the default, ${pickLabel(i().default)}` : "No default is set in Settings → Organizations: this row would be not set."}
+                              title={i().default ? `Use the default, ${pickLabel(i().default)}` : `No default is set in ${settingsPath("organizations")}: this row would be not set.`}
                               onClick={() => setModel(kind, null)}
                             >
                               Use Default

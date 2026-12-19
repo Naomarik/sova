@@ -67,9 +67,8 @@ export const ALIGNMENT = screen("alignment", {
   }),
   // New in the rebuild (design J's J-093, one of al_1 a16's picks): today's screen has no reset. It keeps nothing itself:
   // it stages the three values the footer's Save Changes then writes, as any edit, so it names no store (an action kept
-  // in a store must reach more than the page). Its effect is the page's alignment draft, src/lib/alignment-draft.ts;
-  // the kit's page (feat/settings-ui-kit: src/components/form/page.tsx, src/lib/settings-pages/alignment.ts) takes it
-  // over when it merges.
+  // in a store must reach more than the page). Its effect is the kit's page: src/lib/settings-pages/alignment.ts names
+  // the reset item and src/components/form/page.tsx stages its values into the page's form.
   "alignment.reset": action({
     id: "alignment.reset",
     label: "Reset Alignment to Defaults",
@@ -80,7 +79,7 @@ export const ALIGNMENT = screen("alignment", {
         context: "page",
         when: "at-once",
         note: "stages Eagerness, Writing style and Draw when it helps back to their defaults; Save Changes writes them, as any edit (Adversarial review keeps its value)",
-        by: ["src/lib/alignment-draft.ts"],
+        by: ["src/components/form/page.tsx", "src/lib/settings-pages/alignment.ts"],
       },
     ],
   }),

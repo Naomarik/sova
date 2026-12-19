@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
+import type { UpdatesState } from "../../shared/protocol";
+import { settingsLabel, settingsNeedsLook, setUpdatesState } from "./updates";
+import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, settingsAddressFromHash, settingsHashNamesSection, settingsNotice, openSettingsAddress, settingsSections, loadSettingsSections, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsSectionAsk, showSettingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, SETTINGS_TAB_LABEL, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
 
 test("Configure Spec opens Profiles at the Spec writer's row, and a plain open asks for none", () => {
   openProfiles({ section: "spec" });
@@ -13,6 +15,22 @@ test("Configure Spec opens Profiles at the Spec writer's row, and a plain open a
   openProfiles({ section: "spec" });
   openProfiles();
   assert.equal(settingsSection(), null, "a later open without a section forgets the earlier one");
+  closeSettings();
+});
+
+test("a section ask names its screen, and only its own answer or give-up clears it", () => {
+  openSettings("overseer", "overseer-limits");
+  const first = settingsSectionAsk();
+  assert.deepEqual(first, { tab: "overseer", id: "overseer-limits" });
+  showSettingsSection("alignment", "review");
+  const second = settingsSectionAsk();
+  assert.deepEqual(second, { tab: "alignment", id: "review" }, "a find-box pick asks for its own screen");
+  clearSettingsSection(first!);
+  assert.equal(settingsSectionAsk(), second, "an earlier ask's answer leaves a later one standing");
+  showSettingsSection("alignment", "review");
+  assert.notEqual(settingsSectionAsk(), second, "asking again for the same section is a new ask, so it scrolls again");
+  clearSettingsSection(settingsSectionAsk()!);
+  assert.equal(settingsSectionAsk(), null);
   closeSettings();
 });
 
@@ -51,13 +69,8 @@ test("Settings opens at the tab asked for, and closes", () => {
   closeSettings();
 });
 
-test("Accounts sits after Models, MCP Servers after Accounts, Search after MCP Servers, Extensions after Search, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Keyboard after Themes, Public links after Mesh, Outreach after Public links, Voice after Outreach in the rail, and the dialog's rail is this list", () => {
+test("Accounts sits after Models, MCP Servers after Accounts, Search after MCP Servers, Extensions after Search, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Keyboard after Themes, Public links after Mesh, Outreach after Public links, Voice after Outreach in the ids' own order (the rail's is design J's groups, lib/settings/pages)", () => {
   assert.deepEqual([...SETTINGS_TABS], ["general", "models", "accounts", "mcp-servers", "search", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "keyboard", "mesh", "public-links", "outreach", "voice", "experimental"]);
-  // The dialog's own TABS must be the same ids in the same order (it is `satisfies`-typed against
-  // SettingsTab, which catches an unknown id but not a missing or reordered one).
-  const dialog = readFileSync(new URL("../components/SettingsDialog.tsx", import.meta.url), "utf8");
-  const ids = [...dialog.matchAll(/\{ id: "([a-z-]+)", label: "[^"]+", icon: "[a-z-]+" as const \}/g)].map((m) => m[1]);
-  assert.deepEqual(ids, [...SETTINGS_TABS]);
   // Modes and Teams were stubs that only pointed at Subagents; they are gone, with no alias. Subagents
   // is gone too: its screen is Profiles' Models part (§chat.subagent-profiles/settings).
   for (const gone of ["modes", "teams", "subagents"]) assert.ok(!(SETTINGS_TABS as readonly string[]).includes(gone), `${gone} is not a tab`);
@@ -117,6 +130,53 @@ test("#/settings/accounts/<provider> opens Accounts on that provider tab; anythi
   assert.equal(settingsTabFromHash("#/settings/merge-queue/prj_abc"), "merge-queue", "the project link is unchanged");
 });
 
+test("#/settings/<tab>/section/<id> opens that section of its screen; a section the screen lacks opens the screen and says why", async () => {
+  // The tab is known from the link alone; its sections are read from Kit's pages once a link names one.
+  assert.equal(settingsTabFromHash("#/settings/overseer/section/overseer-limits"), "overseer");
+  assert.equal(settingsHashNamesSection("#/settings/overseer/section/overseer-limits"), true);
+  for (const plain of ["#/settings/overseer", "#/settings/merge-queue/prj_abc", "#/settings/accounts/claude", "#/settings/overseer/section/Bad", "#/nope"]) {
+    assert.equal(settingsHashNamesSection(plain), false, plain);
+  }
+  // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
+  // the Jev key comes from its file. A test needs no server for them.
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  // Every section a screen lists opens at itself, on that screen and no other.
+  for (const tab of SETTINGS_TABS) {
+    for (const { id } of settingsSections(tab)) {
+      assert.deepEqual(settingsAddressFromHash(`#/settings/${tab}/section/${id}`), { tab, section: id }, `${tab}/${id}`);
+      for (const other of SETTINGS_TABS.filter((t) => t !== tab && !settingsSections(t).some((s) => s.id === id))) {
+        const at = settingsAddressFromHash(`#/settings/${other}/section/${id}`);
+        assert.equal(at?.tab, other, `${other}/${id}: the screen it names`);
+        assert.equal(at?.section, null, `${other}/${id}: another screen's section isn't this one's`);
+        assert.ok(at?.reason, `${other}/${id}: says why it stopped at the screen`);
+      }
+    }
+  }
+  assert.ok(settingsSections("overseer").some((s) => s.id === "overseer-limits"), "today's deep-link sections are listed");
+  assert.deepEqual(settingsAddressFromHash("#/settings/subagents/section/spec"), { tab: "profiles", section: "spec" }, "the retired id still opens Profiles");
+  assert.equal(settingsAddressFromHash("#/settings/nope/section/spec"), null, "an unknown screen opens nothing");
+  // An address opens where it points: Profiles' spec as Configure Spec does (a profile request at Models).
+  openSettingsAddress(settingsAddressFromHash("#/settings/profiles/section/spec")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), profilesRequest()], ["profiles", "spec", { part: "models" }]);
+  closeSettings();
+  openSettingsAddress(settingsAddressFromHash("#/settings/overseer/section/overseer-limits")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), settingsNotice()], ["overseer", "overseer-limits", null]);
+  openSettingsAddress(settingsAddressFromHash("#/settings/general/section/nope")!);
+  assert.deepEqual([settingsOpenAt(), settingsSection(), settingsNotice()?.tab], ["general", null, "general"]);
+  closeSettings();
+  clearSettingsSection();
+  clearProfilesRequest();
+  // A link's reason is said on its screen, and goes with the dialog.
+  const at = settingsAddressFromHash("#/settings/general/section/nope")!;
+  openSettings(at.tab, at.section, { notice: at.reason! });
+  assert.deepEqual(settingsNotice(), { tab: "general", text: at.reason });
+  openSettings("general");
+  assert.equal(settingsNotice(), null, "an open without a reason says none");
+  openSettings(at.tab, at.section, { notice: at.reason! });
+  closeSettings();
+  assert.equal(settingsNotice(), null);
+});
+
 test("openSettings asks Accounts for a provider tab, and closing forgets it", () => {
   openSettings("accounts", null, { account: "claude" });
   assert.equal(settingsOpenAt(), "accounts");
@@ -139,12 +199,44 @@ test("each openSettings asks an open dialog for its tab afresh, even the tab it 
   assert.equal(settingsTabRequest(), null);
 });
 
-test("SETTINGS_TAB_LABEL says each tab as the dialog's rail does, in the same order", () => {
+test("the sidebar gear's name and dot follow the same one answer as settingsName, and the gear draws them", () => {
+  const available: UpdatesState = {
+    settings: { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false },
+    running: { head: "abc1234", startedHead: "abc1234", version: "v0.1.0", baseVersion: null, pastBase: null, branch: "master", kind: "developer", canUpgrade: true, whyNot: null },
+    lastCheck: null,
+    checking: false,
+    checksOff: false,
+    nextCheckAt: null,
+    job: null,
+    available: true,
+    autoRefusal: null,
+  };
+  try {
+    setUpdatesState({ ...available, available: false });
+    assert.equal(settingsLabel(), "Settings", "the gear's accessible name with no update");
+    assert.equal(settingsNeedsLook(), false, "no dot on the gear with no update");
+    setUpdatesState(available);
+    assert.equal(settingsLabel(), "Settings · update available", "the gear's accessible name carries the reason");
+    assert.equal(settingsNeedsLook(), true, "the gear's dot follows the same answer");
+  } finally {
+    setUpdatesState(null as never);
+  }
+  // The gear in the sidebar is drawn from those same two: its label/tooltip and its dot under <Show when={settingsNeedsLook()}>.
+  const src = readFileSync(new URL("../components/Sidebar.tsx", import.meta.url), "utf8");
+  const gears = [...src.matchAll(/<button[^>]*onClick=\{\(\) => props\.onOpenSettings\(\)\}[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+  assert.equal(gears.length, 2, "the sidebar draws its Settings gear twice: the foot's and the spine's");
+  for (const gear of gears) {
+    assert.match(gear, /title=\{withKey\(settingsLabel\(\), "settings\.open"\)\}/, "the gear's tooltip is its name");
+    assert.match(gear, /aria-label=\{settingsLabel\(\)\}/, "the gear's accessible name is its name");
+    assert.match(gear, /<Show when=\{settingsNeedsLook\(\)\}>\s*<span class="update-dot" aria-hidden="true" \/>\s*<\/Show>/, "the gear carries the dot under the one answer");
+  }
+});
+
+test("the dialog spells no screen's name: its rail and titles take each from the page list, which reads SETTINGS_TAB_LABEL", () => {
   const src = readFileSync(new URL("../components/SettingsDialog.tsx", import.meta.url), "utf8");
-  const block = src.slice(src.indexOf("export const TABS = ["), src.indexOf("] as const satisfies"));
-  const rail = [...block.matchAll(/\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.ok(rail.length >= SETTINGS_TABS.length, "the scan finds the rail's tabs");
-  assert.deepEqual(rail, SETTINGS_TABS.map((t) => [t, SETTINGS_TAB_LABEL[t]]));
+  const spelled = SETTINGS_TABS.filter((t) => src.includes(`"${SETTINGS_TAB_LABEL[t]}"`) || src.includes(`>${SETTINGS_TAB_LABEL[t]}<`));
+  assert.deepEqual(spelled, [], "a screen's name typed into the dialog is a second copy of the name table");
+  assert.ok(src.includes("{p.title}") && src.includes("{props.page.title}"), "the rail and the panel's title draw the page's title");
 });
 
 test("one answer names every dot: General and the gear while an update is available, every distinct reason once, and nothing without", () => {

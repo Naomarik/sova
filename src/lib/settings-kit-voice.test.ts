@@ -3,9 +3,11 @@
 // factory the screen and these tests share (src/lib/voice-screen.tsx: views, editors, the declared action bindings and
 // every handler), and the page string-rendered by the kit's PageView. Every action is pressed through its real binding
 // over a stand-in transport: the route, method, body, one question, and Cancel sending nothing are checked. Request
-// counts are today's (old VoiceSettings.tsx at a2524a6c6: on open one GET /api/voice, no poll while idle, a job polled
-// every 1 s, each action one POST/PUT/DELETE whose answer is adopted with no GET after it — except Uninstall and
-// Delete Model, which answer {freed} and read the status once; a failed action reads the status once). The model
+// counts are today's, read from the old code at a2524a6c6: VoiceSetup.tsx/VoiceModels.tsx/VoiceCalibration.tsx all read
+// the status through status.ts watchVoice (on mount one GET /api/voice; jobRunning → every 1 s; idle → every 10 s), and
+// each screen action is one POST/PUT/DELETE whose answer is adopted with no GET after it — except Uninstall and Delete
+// Model, which answer {freed} and read the status once; a failed action reads the status once. voicePollMs is that
+// watchVoice interval extracted unchanged (a2524a6c6 src/lib/voice/status.ts: jobRunning(status()) ? 1000 : 10_000). The model
 // switch's route is the declared voice.model save (POST /api/voice/models/<id>/use), the form's fresh read before a
 // save is the last status read (no GET).
 // Time (R6): 0.5-1.3 s fresh on a quiet machine, 2.0-2.3 s under load 85: the screen's TSX compiled for Solid's SSR
@@ -297,6 +299,30 @@ test("Uninstall, Delete Model, Delete Clips and Forget send their one request an
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["DELETE /api/voice", "GET /api/voice"], "Uninstall answers {freed} and refreshes the status once");
 });
 
+test("a long job's progress is the host's, not the screen's: a download or a setup keeps showing after the screen is left and reopened", async () => {
+  const jobStatus = baseStatus({
+    models: baseStatus().models.map((m) => (m.id === OTHER_MODEL ? { ...m, state: "downloading" as const, progress: { done: 212_000_000, total: 874_000_000 } } : m)),
+    modelJob: { id: "job-9", model: OTHER_MODEL, kind: "download", step: "download", progress: { done: 212_000_000, total: 874_000_000 }, startedAt: 1 },
+  });
+  const { t } = standIn(() => json(jobStatus));
+  const form = makeVoiceForm(t, plainCells);
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => jobStatus });
+  assert.ok(textOf(html([form])).includes("Downloading"), "the running download shows its progress");
+  sc.reset();
+  assert.ok(textOf(html([form])).includes("Downloading"), "leaving clears temporary UI state only: the host's job still shows its progress");
+  assert.ok(html([form]).includes("Cancel Download"));
+  const setupStatus = baseStatus({
+    state: "installing",
+    installed: undefined,
+    install: { id: "i-9", mode: "gpu", repair: false, steps: [{ id: "detect", state: "done" }, { id: "packages", state: "running", progress: { done: 43, total: 100, unit: "percent" } }], startedAt: 1 },
+  });
+  const form2 = makeVoiceForm(t, plainCells);
+  const sc2 = graph.voiceScreen([form2], t, plainCells, { status: () => setupStatus });
+  assert.ok(textOf(html([form2])).includes("Setting up voice · step 2 of 2"), "a reopened screen shows the running setup's step");
+  sc2.reset();
+  assert.ok(textOf(html([form2])).includes("Setting up voice · step 2 of 2"), "leaving does not cancel the setup");
+});
+
 test("temporary per-item state resets when the active model changes, when the screen is left and when it closes", async () => {
   let status = baseStatus();
   const { t } = standIn(() => json(status));
@@ -403,7 +429,7 @@ test("a network failure reads as The Sova server isn't reachable.", async () => 
   assert.equal(form.loadError(), UNREACHABLE);
 });
 
-test("request counts and polling are today's (old VoiceSettings.tsx at a2524a6c6): one status GET on open, 1 s while a job runs, 10 s idle", async () => {
+test("request counts and polling are today's (old status.ts watchVoice at a2524a6c6: jobRunning ? 1000 : 10_000; old VoiceSetup/VoiceModels/VoiceCalibration: on open one GET /api/voice, each action one request): one status GET on open, 1 s while a job runs, 10 s idle", async () => {
   const { voicePollMs, jobRunning, waitVoiceJob, voiceStatus, adoptVoice } = await import("./voice/status");
   const ready = baseStatus();
   assert.equal(voicePollMs(ready), 10_000, "idle: every 10 s");

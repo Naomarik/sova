@@ -115,8 +115,6 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/SessionTitleSettings.tsx": 6,
   "src/components/SubagentProfilesSettings.tsx": 15,
   "src/components/SummarizerSettings.tsx": 5,
-  "src/components/ThemesSettings.tsx": 1,
-  "src/components/TypographySection.tsx": 2,
   "src/components/UpdatesSettings.tsx": 5,
   "src/components/settings/MergeQueueLandHow.tsx": 2,
   "src/components/settings/MergeQueueScan.tsx": 2,

@@ -30,6 +30,8 @@ import {
   type Typography,
   typographyProperties,
 } from "./typography";
+import type { Transport } from "../../shared/settings-kit";
+import { route } from "./settings-kit/http";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { THEME_KEY } from "./theme-prepaint";
 
@@ -191,6 +193,8 @@ function paint(): void {
   const base = shownBase();
   const theme = pickOf(base);
   const tokens = theme?.tokens ?? {};
+  // No document (a unit proof or a headless store read): the signals and the stored record still change.
+  if (typeof document === "undefined") return;
   const root = document.documentElement;
   // Clear first: the theme being taken off may have set a key this one doesn't, and a leftover
   // would be a value from a theme nobody is wearing.
@@ -372,6 +376,41 @@ export function pickTheme(theme: StoredTheme): void {
   if (droppedTheme()?.slot === theme.base) setDroppedTheme(null);
   saveThemes((record) => withPick(record, theme.base, theme));
   if (theme.base === shownBase()) paint();
+}
+
+/**
+ * Make `theme` (or null: the base's built-in) its base's pick and persist it, as Settings → Themes'
+ * form's write does. A non-null pick clears that list's fallback notice; painting waits for the base
+ * it belongs to, as pickTheme does.
+ */
+export function setThemePick(slot: ThemeBase, theme: StoredTheme | null): void {
+  setPick(slot, theme);
+  if (theme && droppedTheme()?.slot === slot) setDroppedTheme(null);
+  saveThemes((record) => withPick(record, slot, theme));
+  if (slot === shownBase()) paint();
+}
+
+/** The stored record's values, read fresh from storage (Settings → Themes' form read): mode and the two picks. */
+export function readThemeRecord(): { mode: ThemeMode; light: StoredTheme | null; dark: StoredTheme | null } {
+  const { record } = readStoredThemes();
+  return { mode: record.mode, light: record.light, dark: record.dark };
+}
+
+/** Whether the system asks for light, as the painted store last read it (the list note under Auto). */
+export function systemPrefersLight(): boolean {
+  return systemLight();
+}
+
+/**
+ * Read the theme list again and reconcile the picks against it: GET /api/themes, then reconcileTheme
+ * (a pick whose file is gone, broken or on the other base falls back to its built-in, and a pick whose
+ * file changed is re-cached). Settings → Themes' Refresh, its list poll and its Try Again call this.
+ */
+export async function refreshThemes(t: Transport): Promise<ThemeList> {
+  const answer = await route<ThemeList>(t, "/api/themes");
+  if (!answer.ok) throw new Error(answer.message);
+  reconcileTheme(answer.body);
+  return answer.body;
 }
 
 /** Back to the starting setup, the `?theme=default` reset: the record removed, so Dark mode with

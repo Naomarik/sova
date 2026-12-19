@@ -1,4 +1,92 @@
-import type { ScreenForm } from "../../../shared/settings-kit";
+import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import { THEMES } from "../../../shared/settings/themes";
+import { MONO_FONT_IDS, TEXT_FONT_IDS } from "../../../shared/settings/themes";
+import { same } from "../settings-kit/form";
+import { knowDeclarations } from "../settings-kit/declarations";
+import { readStoredTextSize, readStoredTypography, readThemeRecord, setTextSize, setThemeMode, setThemePick, setTypography } from "../theme";
+import type { StoredTheme } from "../theme";
+import type { ThemeBase } from "../../../shared/theme";
 
-/** Settings → its forms (shared/settings-kit/field.ts `ScreenForm`): each save unit of the screen. Filled by its builder. */
-export const FORMS: readonly ScreenForm<"themes">[] = [];
+// This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
+knowDeclarations(THEMES);
+
+type Ids = SettingIdsOf<"themes">;
+type Mode = Values<Ids>["themes.mode"];
+type Face<T> = T | null;
+const MODES: readonly Mode[] = ["light", "dark", "auto"];
+const SIZES: readonly Values<Ids>["themes.text-size"][] = ["small", "medium", "large"];
+
+/** The six stored values of this browser, read fresh from storage (never the signals, so a proof and the page agree). */
+function valuesNow(): Values<Ids> {
+  const record = readThemeRecord();
+  const typed = readStoredTypography();
+  return {
+    "themes.mode": record.mode,
+    "themes.light": record.light,
+    "themes.dark": record.dark,
+    "themes.text-font": (typed.text ?? null) as Face<Values<Ids>["themes.text-font"]>,
+    "themes.code-font": (typed.mono ?? null) as Face<Values<Ids>["themes.code-font"]>,
+    "themes.text-size": readStoredTextSize(),
+  };
+}
+
+/** A pick as a stored theme, or why it isn't one. Null is that base's built-in. */
+function pickProblem(id: "themes.light" | "themes.dark", slot: ThemeBase, value: unknown): string | null {
+  if (value === null) return null;
+  const label = slot === "light" ? "Light theme" : "Dark theme";
+  if (!value || typeof value !== "object" || Array.isArray(value)) return `${label} must be a theme pick or the built-in.`;
+  const p = value as Partial<StoredTheme>;
+  if (typeof p.id !== "string" || !p.id) return `${label} must name a theme.`;
+  if (p.base !== slot) return `${label} must be a ${slot} theme.`;
+  if (!p.tokens || typeof p.tokens !== "object" || Array.isArray(p.tokens) || Object.values(p.tokens).some((v) => typeof v !== "string")) {
+    return `${label}'s colours must be a map of colour values.`;
+  }
+  return null;
+}
+
+/** Why `next` can't be saved, in the screen's words, or null: every value is one the declaration can hold. */
+function refused(next: Values<Ids>): { message: string; setting: Ids } | null {
+  if (!MODES.includes(next["themes.mode"])) return { message: "Appearance must be Light, Dark, or Auto.", setting: "themes.mode" };
+  const light = pickProblem("themes.light", "light", next["themes.light"]);
+  if (light) return { message: light, setting: "themes.light" };
+  const dark = pickProblem("themes.dark", "dark", next["themes.dark"]);
+  if (dark) return { message: dark, setting: "themes.dark" };
+  if (!(TEXT_FONT_IDS as readonly unknown[]).includes(next["themes.text-font"])) return { message: "Text must be one of the listed fonts.", setting: "themes.text-font" };
+  if (!(MONO_FONT_IDS as readonly unknown[]).includes(next["themes.code-font"])) return { message: "Code must be one of the listed fonts.", setting: "themes.code-font" };
+  if (!SIZES.includes(next["themes.text-size"])) return { message: "Text size must be Small, Medium, or Large.", setting: "themes.text-size" };
+  return null;
+}
+
+/**
+ * Settings → Themes' one immediate form over the three browser stores (browser-theme, browser-typography,
+ * browser-text-size): each change saves at once through src/lib/theme.ts, the one module that opens those keys, and
+ * paints the window (and this browser's other tabs). Only the values that changed are written, each through its own
+ * setter, so another tab's pick is never overwritten. The read is storage alone, never the network: a pick works with
+ * the theme list unreachable, and a failed theme-list fetch is the list's own banner, not the form's.
+ */
+export const THEMES_FORM: FormSpec<Ids> & { readonly screen: "themes" } = {
+  screen: "themes",
+  label: "Themes",
+  save: "immediate",
+  settings: ["themes.mode", "themes.light", "themes.dark", "themes.text-font", "themes.code-font", "themes.text-size"],
+  async read(_t: Transport) {
+    return { values: valuesNow() };
+  },
+  async write(_t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
+    const bad = refused(next);
+    if (bad) return { ok: false, outcome: "refused", message: bad.message, setting: bad.setting, partial: false };
+    const was = fresh.values;
+    if (next["themes.mode"] !== was["themes.mode"]) setThemeMode(next["themes.mode"]);
+    if (!same(next["themes.light"], was["themes.light"])) setThemePick("light", next["themes.light"]);
+    if (!same(next["themes.dark"], was["themes.dark"])) setThemePick("dark", next["themes.dark"]);
+    const patch: { text?: string | null; mono?: string | null } = {};
+    if (next["themes.text-font"] !== was["themes.text-font"]) patch.text = next["themes.text-font"];
+    if (next["themes.code-font"] !== was["themes.code-font"]) patch.mono = next["themes.code-font"];
+    if (patch.text !== undefined || patch.mono !== undefined) setTypography(patch);
+    if (next["themes.text-size"] !== was["themes.text-size"]) setTextSize(next["themes.text-size"]);
+    return { ok: true, read: { values: valuesNow() } };
+  },
+};
+
+/** Settings → Themes' forms (shared/settings-kit/field.ts `ScreenForm`). */
+export const FORMS: readonly ScreenForm<"themes">[] = [THEMES_FORM];

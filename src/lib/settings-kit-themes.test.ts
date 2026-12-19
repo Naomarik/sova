@@ -1,0 +1,352 @@
+// Run: pnpm test -- src/lib/settings-kit-themes.test.ts
+// Settings → Themes on the Settings kit: its one immediate form over the three browser stores
+// (src/lib/settings-forms/themes.ts), the live wiring factory the screen and these tests share
+// (src/lib/themes-screen.tsx), and the page (src/lib/settings-pages/themes.ts) string-rendered by the kit's PageView
+// (src/components/form/page.tsx) for its sections, hints, read-only cards and font rows. Every parity item of the
+// screen is checked by the generated R1 render test (src/lib/settings-kit-r1-themes.test.ts).
+// Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (0.5-1 s); later runs reuse
+// .cache/settings-kit-ssr by content hash (about 0.3-0.9 s fresh, the compile included).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ThemeList } from "../../shared/protocol";
+import type { Transport } from "../../shared/settings-kit";
+import { THEMES_FORM, FORMS } from "./settings-forms/themes";
+import { PAGE } from "./settings-pages/themes";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
+import { themesActions, themeList, themeListError, noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
+import { activeThemeId, clearTheme, clearTypography, droppedTheme, readThemeRecord, setTextSize, setTypography, textSize, themeMode, typography } from "./theme";
+import { announcement, unannounce } from "./ui-state";
+import { attrs, DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, store, styles, THEMES_DIR } from "./themes-fixtures.test.helper";
+import "./settings-kit/all-declarations.test.helper";
+
+const screen = await loadR1Screen("themes", {
+  component: new URL("./settings-kit-r1-themes.test.helper.tsx", import.meta.url),
+  words: "THEMES_WORDS",
+  views: "THEMES_VIEWS",
+  editors: "THEMES_EDITORS",
+  facts: "THEMES_FACTS",
+  actions: "THEMES_ACTIONS",
+});
+const { renderToString } = await import("solid-js/web");
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+
+let served: ThemeList | string = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
+const transport: Transport = async (path) => {
+  if (path === "/api/themes") return typeof served === "string" ? Response.json({ error: served }, { status: 500 }) : Response.json(served);
+  return new Response("no route", { status: 404 });
+};
+
+/** Back on the starting setup: nothing stored, no list, no list error, Dark with built-ins, Medium. */
+function fresh(): void {
+  clearTheme();
+  clearTypography();
+  setTextSize("medium");
+  resetThemeList();
+  store.clear();
+  styles.clear();
+  attrs.clear();
+}
+
+async function loaded() {
+  const form = createForm(THEMES_FORM, transport, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), null);
+  return form;
+}
+
+const pick = (form: ReturnType<typeof createForm<any>>, id: string, value: unknown) => (form.field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
+const render = (form: ReturnType<typeof createForm<any>>, actions = themesActions([form], transport).actions) =>
+  html(() => screen.PageView({ page: PAGE, forms: [form], words: screen.words, views: screen.views, editors: screen.editors, facts: screen.facts, actions } as never));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+test("one immediate form holds the six browser values; nothing stored reads as Dark, both built-ins, the theme's fonts and Medium", async () => {
+  fresh();
+  const form = await loaded();
+  assert.deepEqual(
+    THEMES_FORM.settings.map((id) => form.field(id as never).value()),
+    ["dark", null, null, null, null, "medium"],
+  );
+  assert.equal(FORMS.length, 1);
+  assert.equal(store.size, 0, "a read writes nothing");
+});
+
+test("an older single-theme record (its id and base keys) becomes its base's pick and mode, and the next theme save writes v2", async () => {
+  fresh();
+  store.set("sova:theme", JSON.stringify({ id: "solar", base: "light", tokens: { surface: "#fafaf0" } }));
+  const form = await loaded();
+  assert.equal(form.field("themes.mode" as never).value(), "light");
+  assert.deepEqual(form.field("themes.light" as never).value(), { id: "solar", base: "light", tokens: { surface: "#fafaf0" } });
+  assert.equal(form.field("themes.dark" as never).value(), null);
+  pick(form, "themes.mode", "dark");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(JSON.parse(store.get("sova:theme")!), {
+    v: 2,
+    mode: "dark",
+    light: { id: "solar", base: "light", tokens: { surface: "#fafaf0" } },
+    dark: null,
+  });
+  assert.deepEqual(readThemeRecord().light, { id: "solar", base: "light", tokens: { surface: "#fafaf0" } });
+  assert.equal(readThemeRecord().mode, "dark");
+});
+
+test("each save writes only its own browser key, keeps its neighbours, and applies the change at once", async () => {
+  fresh();
+  const form = await loaded();
+  pick(form, "themes.mode", "light");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.light", { id: "solar", base: "light", tokens: { surface: "#fafaf0" } });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.dark", { id: "night", base: "dark", tokens: { surface: "#101018" } });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.text-font", "inter");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.code-font", "fira-code");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.text-size", "large");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(JSON.parse(store.get("sova:theme")!), {
+    v: 2,
+    mode: "light",
+    light: { id: "solar", base: "light", tokens: { surface: "#fafaf0" } },
+    dark: { id: "night", base: "dark", tokens: { surface: "#101018" } },
+  });
+  assert.deepEqual(JSON.parse(store.get("sova:typography")!), { text: "inter", mono: "fira-code" });
+  assert.equal(store.get("sova:text-size"), "large");
+  assert.equal(themeMode(), "light");
+  assert.equal(activeThemeId(), "solar");
+  assert.deepEqual(typography(), { text: "inter", mono: "fira-code" });
+  assert.equal(textSize(), "large");
+  assert.equal(styles.get("--color-surface"), "#fafaf0");
+  assert.match(styles.get("--font-body") ?? "", /^"Inter"/);
+  assert.equal(styles.get("--fs-body"), "15.5px");
+  // Text size back to Medium removes its key and touches neither of the other two stores.
+  pick(form, "themes.text-size", "medium");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(store.has("sova:text-size"), false);
+  assert.deepEqual(JSON.parse(store.get("sova:typography")!), { text: "inter", mono: "fira-code" });
+  assert.equal(JSON.parse(store.get("sova:theme")!).mode, "light");
+});
+
+test("a malformed value sent to the write is refused in the screen's words and nothing is stored", async () => {
+  fresh();
+  const freshRead = await THEMES_FORM.read(transport);
+  const bads: [string, unknown, RegExp][] = [
+    ["themes.mode", "sepia", /Appearance must be Light, Dark, or Auto\./],
+    ["themes.light", { id: "nord", base: "dark", tokens: {} }, /Light theme must be a light theme\./],
+    ["themes.dark", { id: "", base: "dark", tokens: {} }, /Dark theme must name a theme\./],
+    ["themes.dark", { id: "nord", base: "dark", tokens: { bg: 3 } }, /Dark theme's colours must be a map of colour values\./],
+    ["themes.text-font", "comic-sans", /Text must be one of the listed fonts\./],
+    ["themes.code-font", "inter", /Code must be one of the listed fonts\./],
+    ["themes.text-size", "huge", /Text size must be Small, Medium, or Large\./],
+  ];
+  for (const [id, value, why] of bads) {
+    const out = await THEMES_FORM.write(transport, { ...freshRead.values, [id]: value } as never, freshRead);
+    assert.equal(out.ok, false, `${id}: ${JSON.stringify(value)} was accepted`);
+    if (!out.ok) {
+      assert.equal(out.outcome, "refused");
+      assert.equal(out.setting, id);
+      assert.match(out.message, why);
+    }
+    assert.equal(store.size, 0, `${id}: a refused write stored something`);
+  }
+});
+
+test("the sections are the brief's, in order, with today's hints, the count and the showing notes, and no lead line", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
+  noteThemeList(served);
+  const form = await loaded();
+  const out = render(form);
+  assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["appearance", "dark-themes", "light-themes", "theme-files", "typography"]);
+  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Appearance", "Dark themes", "Light themes", "Theme files", "Typography"]);
+  assert.doesNotMatch(out, /frame:themes#intro/, "no lead line");
+  for (const hint of [
+    "Auto follows your system's light or dark setting.",
+    "Fonts for this browser, over whichever theme is on. Theme default is the theme's own fonts.",
+    "Every text on the page, in this browser. Medium is the default.",
+  ]) {
+    assert.ok(out.includes(hint), hint);
+  }
+  const notes = elementsOf(out, "themes.mode#showing").map(textOf);
+  assert.ok(notes.includes("Showing now"), "the list showing says Showing now");
+  assert.ok(notes.includes("Shows in Light mode"), "the other list says when it shows");
+  assert.match(out, /· 2/, "the dark list's count under its heading");
+  await tick();
+  assert.match(textOf(elementsOf(render(form), "themes.files")[0]!), /Theme files 4 themes loaded/);
+  assert.match(textOf(elementsOf(out, "themes.files#folder")[0]!), /Drop a \.json file in /);
+  assert.match(out, /Copy Path/);
+});
+
+test("the theme cards are read-only, carry today's card facts and marks, and the selected card is checked", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
+  noteThemeList(served);
+  const form = await loaded();
+  pick(form, "themes.dark", { id: "dracula", base: "dark", tokens: DRACULA.tokens });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  const out = render(form);
+  const darkCard = /<div[^>]*role="radio"[^>]*aria-checked="true"[^>]*aria-label="Dracula, dark base, built-in"[^>]*>/.exec(out)?.[0] ?? "";
+  assert.ok(darkCard, "Dracula is the dark list's checked card");
+  const lightCard = /<div[^>]*role="radio"[^>]*aria-checked="true"[^>]*aria-label="Light, light base, built-in"[^>]*>/.exec(out)?.[0] ?? "";
+  assert.ok(lightCard, "with no light pick the built-in Light is checked");
+  assert.match(out, /Dark base · Built-in/);
+  assert.match(out, /Light base · User/);
+  assert.ok(out.includes(`title="${THEMES_DIR}/solar.json"`), "a user card carries its file path on hover");
+  for (const grid of elementsOf(out, "themes.files#keys")) {
+    assert.doesNotMatch(grid, /<(input|button|select|textarea)\b/, "the read-only lists hold no control");
+  }
+  assert.match(out, /aria-label="Dark theme"/);
+  assert.match(out, /aria-label="Light theme"/);
+  const swatches = elementsOf(out, "themes.files#swatches");
+  assert.ok(swatches.length >= 4);
+  assert.ok(swatches.every((c) => /Aa/.test(textOf(c)) && /0x1F/.test(textOf(c))), "each card carries Aa and 0x1F");
+  // A user file replacing a built-in says so; a broken file stays with its reason.
+  noteThemeList(listOf([DARK_BUILTIN, LIGHT_BUILTIN, { ...DRACULA, source: "user", path: `${THEMES_DIR}/dracula.json`, replacesBuiltin: true }, NEON_BROKEN]));
+  const out2 = render(form);
+  assert.match(out2, /Dark base · User · replaces the built-in/);
+  const broken = elementsOf(out2, "themes.files#broken")[0]!;
+  assert.match(textOf(broken), /neon\.json/);
+  assert.match(textOf(broken), /We couldn't read this theme\. Expected double-quoted property name in JSON at position 15 \(line 3 column 1\)\./);
+  assert.match(textOf(broken), /can't be used/);
+});
+
+test("a dropped pick says why in its own list and falls back to its built-in", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  noteThemeList(served);
+  const form = await loaded();
+  pick(form, "themes.dark", { id: "proof-gone", base: "dark", tokens: { surface: "#010203" } });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  // The list answer no longer has the pick.
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  const a = themesActions([form], transport);
+  assert.deepEqual(await a.refresh.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
+  assert.equal(activeThemeId(), "dark");
+  assert.deepEqual(droppedTheme(), { id: "proof-gone", slot: "dark", reason: "gone" });
+  assert.equal(form.field("themes.dark" as never).value(), null, "the row follows the store back to the built-in");
+  const out = render(form, a.actions);
+  const notice = elementsOf(out, "themes.dark#dropped")[0]!;
+  assert.match(textOf(notice), /proof-gone isn't there anymore, so your dark theme is back on the built-in Dark\./);
+});
+
+test("Theme files shows the folder error, the failed files, the count and the path; a list failure offers Try Again", async () => {
+  fresh();
+  noteThemeList(listOf([DARK_BUILTIN, LIGHT_BUILTIN, NEON_BROKEN], "EACCES: permission denied, scandir '/home/u/.pi/agent/sova/themes'"));
+  const form = await loaded();
+  const out = render(form);
+  assert.match(textOf(elementsOf(out, "themes.files#folder-error")[0]!), /We couldn't read /);
+  assert.match(textOf(elementsOf(out, "themes.files#folder-error")[0]!), /Retry or check the folder's permissions\./);
+  const failed = elementsOf(out, "themes.files#failed")[0]!;
+  assert.match(textOf(failed), /neon\.json/);
+  assert.match(textOf(failed), /Broken/);
+  assert.match(textOf(failed), /Expected double-quoted property name/);
+  await tick();
+  assert.match(textOf(elementsOf(render(form), "themes.files")[0]!), /Theme files 3 themes loaded/);
+  assert.match(textOf(elementsOf(out, "themes.files#folder")[0]!), new RegExp(`Drop a \\.json file in ${THEMES_DIR.replace(/\//g, "\\/")}/ and it shows up here\\.`));
+  // A list fetch failure: the banner names it and offers Try Again, which reads it again.
+  resetThemeList();
+  noteThemeListError("The Sova server isn't reachable");
+  assert.equal(themeList(), null);
+  assert.equal(themeListError(), "The Sova server isn't reachable");
+  const failedOut = render(form);
+  const banner = elementsOf(failedOut, "frame:themes#load-error")[0]!;
+  assert.match(textOf(banner), /Couldn't load the theme list/);
+  assert.match(textOf(banner), /The theme you're wearing is unchanged\. The Sova server isn't reachable/);
+  assert.match(banner, />Try Again</);
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA]);
+  const a = themesActions([form], transport);
+  assert.deepEqual(await a.tryAgain.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
+  assert.equal(themeListError(), null);
+  assert.equal(themeList()?.themes.length, 3);
+  assert.equal(elementsOf(render(form, a.actions), "frame:themes#load-error").length, 0);
+});
+
+test("Refresh reads the list again, with its busy state while it runs", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  const form = await loaded();
+  let release: (() => void) | null = null;
+  const slow: Transport = async (path) => {
+    if (path === "/api/themes") await new Promise<void>((resolve) => (release = resolve));
+    return transport(path);
+  };
+  const a = themesActions([form], slow);
+  const pressed = a.refresh.press(() => Promise.resolve(true));
+  await Promise.resolve();
+  assert.equal(a.refresh.running(), true);
+  const runningOut = render(form, a.actions);
+  assert.match(runningOut, /<button[^>]*data-item="themes\.refresh"[^>]*aria-busy="true"/);
+  release!();
+  assert.deepEqual(await pressed, { status: "saved", notes: [] });
+  assert.equal(a.refresh.running(), false);
+  assert.equal(themeList()?.themes.length, 2);
+});
+
+test("Use Theme Fonts is off on Theme default, clears both overrides and announces the reset; the rows and preview follow", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  const form = await loaded();
+  const a = themesActions([form], transport);
+  assert.equal(a.themeFonts.disabled(), "", "already on the theme's fonts: the button is off (with no reason line)");
+  const offOut = render(form, a.actions);
+  assert.match(offOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/);
+  assert.ok(!offOut.includes("Text: "), "no pick line while both are Theme default");
+  // A pick on: the rows show it, the preview names both faces, the button is on.
+  setTypography({ text: "inter", mono: "fira-code" });
+  setTextSize("medium");
+  await form.load();
+  assert.equal(a.themeFonts.disabled(), null);
+  const onOut = render(form, a.actions);
+  assert.match(onOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*>Use Theme Fonts</);
+  assert.doesNotMatch(/<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/.exec(onOut)?.[0] ?? "", /./, "the button is on");
+  assert.match(textOf(onOut), /Text: Inter · Code: Fira Code/);
+  assert.match(textOf(elementsOf(onOut, "themes.text-font")[0]!), /Inter/);
+  assert.match(textOf(elementsOf(onOut, "themes.code-font")[0]!), /Fira Code/);
+  const said = announcement();
+  if (said) unannounce(said);
+  assert.deepEqual(await a.themeFonts.press(() => Promise.resolve(true)), { status: "saved", notes: [] });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(announcement(), "Back to the theme's fonts.");
+  assert.equal(store.has("sova:typography"), false);
+  assert.deepEqual(typography(), { text: null, mono: null });
+  assert.equal(form.field("themes.text-font" as never).value(), null);
+  assert.equal(form.field("themes.code-font" as never).value(), null);
+  assert.equal(a.themeFonts.disabled(), "");
+  const afterOut = render(form, a.actions);
+  assert.match(afterOut, /<button[^>]*data-item="themes\.theme-fonts"[^>]*disabled/);
+  assert.ok(!afterOut.includes("Text: "), "the pick line is gone after the reset");
+  assert.match(textOf(elementsOf(afterOut, "themes.text-font")[0]!), /Theme default/);
+});
+
+test("the read-only font rows show the current choice and its hint; the preview is the page's own rendering", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  noteThemeList(served);
+  const form = await loaded();
+  pick(form, "themes.text-font", "ibm-plex-sans");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  pick(form, "themes.code-font", "ibm-plex-mono");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  const out = render(form);
+  const textRow = elementsOf(out, "themes.text-font")[0]!;
+  assert.match(textOf(textRow), /Text/);
+  assert.match(textOf(textRow), /IBM Plex Sans/);
+  assert.match(textOf(textRow), /Everything you read: the sidebar, messages, and headings\./);
+  const codeRow = elementsOf(out, "themes.code-font")[0]!;
+  assert.match(textOf(codeRow), /Code/);
+  assert.match(textOf(codeRow), /IBM Plex Mono/);
+  assert.match(textOf(codeRow), /Static weights: medium and display text render one step heavier\./);
+  assert.doesNotMatch(out, /<select\b/, "no hand-drawn select: the pickers wait on Kit item 24");
+  const preview = elementsOf(out, "themes.text-font#preview")[0]!;
+  assert.match(textOf(preview), /Preview of the current fonts/);
+  assert.match(textOf(preview), /Changed 7 files in src\/api/);
+  assert.match(textOf(preview), /The run stopped at step 4 and nothing was merged\./);
+  assert.match(textOf(preview), /\+ id: 0x1F path: src\/api\/runs\.ts ok/);
+  assert.match(textOf(preview), /- id: 0x2A path: src\/api\/jobs\.ts ok/);
+  assert.match(textOf(preview), /Text: IBM Plex Sans · Code: IBM Plex Mono/);
+});

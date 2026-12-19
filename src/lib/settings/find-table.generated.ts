@@ -271,7 +271,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "memory": [],
   "organizations": [],
   "merge-queue": [],
-  "themes": [],
+  "themes": [["appearance","Appearance",1,["themes.mode"]],["dark-themes","Dark themes",1,["themes.dark"]],["light-themes","Light themes",1,["themes.light"]],["theme-files","Theme files",1,["themes.files","themes.refresh"]],["typography","Typography",1,["themes.text-font","themes.code-font","themes.text-size","themes.theme-fonts"]]],
   "keyboard": [],
   "mesh": [],
   "public-links": [],

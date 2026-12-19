@@ -1,10 +1,9 @@
 import type { OutreachInfo, SenderEntry, SenderStatus } from "../../shared/outreach";
-import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import type { R1State } from "./settings-kit/r1.test.helper";
 import {
   noteOutreachInfo,
   noteOutreachSenders,
-  resetOutreachUi,
   setAdding,
   setCodeEntry,
   setConfirmBlocked,
@@ -15,9 +14,9 @@ import {
   setUnlinked,
   setUnlinkConfirming,
 } from "./outreach";
-import { labelPart, NEW_NAME, NEW_SOCKET, resetOutreachParts, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
-import { createAction } from "./settings-kit/actions";
-import { pageTransport, solidCells } from "./settings-kit/solid";
+import { labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { openOutreach } from "./outreach-screen";
+import { pageTransport } from "./settings-kit/solid";
 import { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS, screenOver } from "../components/OutreachSettings";
 
 export { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS };
@@ -57,24 +56,34 @@ interface StateParts {
   info?: Partial<OutreachInfo>;
   senders?: { list?: SenderEntry[]; loading?: boolean; error?: string | null };
   setup?: (forms: readonly FormBinding<any>[]) => void | Promise<void>;
-  /** Button overrides, from the screen's own base bindings (running, failed). */
-  actions?: (base: Record<string, ActionBinding>) => Record<string, ActionBinding> | Promise<Record<string, ActionBinding>>;
+  /** The transport this state's screen reads and its buttons press (default: the page's). */
+  transport?: Transport;
+  /** Press the real action bindings after the setup (to put one running or failed, as the screen does). */
+  press?: (sc: ReturnType<typeof screenOver>) => void | Promise<void>;
 }
+
+/** A transport that never answers POST `path`: the button stays running, as while the server has not answered. */
+const hangPost = (path: string): Transport => (_p, init) => (init?.method === "POST" ? new Promise<Response>(() => {}) : Promise.reject(new Error("r1 state: no unexpected request")));
+/** A transport that refuses POST `path` with the server's words. */
+const failPost = (path: string, message: string): Transport => (_p, init) => {
+  if (init?.method === "POST") return Promise.resolve(Response.json({ error: message }, { status: 400 }));
+  return Promise.reject(new Error("r1 state: no unexpected request"));
+};
+const pressTrue = () => Promise.resolve(true);
 
 function state(shows: readonly string[], p: StateParts = {}): R1State {
   return {
     shows,
     async enter({ forms }) {
-      resetOutreachUi();
-      resetOutreachParts();
-      setLastRead("12:00:00");
+      openOutreach();
+      setLastRead(new Date(T0).toISOString());
       noteOutreachInfo(info(p.info));
       noteOutreachSenders({ list: [], loading: false, error: null, ...(p.senders ?? {}) });
       await p.setup?.(forms);
-      const preview = screenOver(forms, pageTransport);
-      const overrides = (await p.actions?.(preview.actions)) ?? {};
-      const sc = screenOver(forms, pageTransport, { actions: overrides });
-      return { views: sc.views, ...(Object.keys(overrides).length ? { actions: overrides } : {}) };
+      const sc = screenOver(forms, p.transport ?? pageTransport);
+      await p.press?.(sc);
+      const running = Object.fromEntries(Object.entries(sc.actions).filter(([, a]) => a.running()));
+      return { views: sc.views, ...(Object.keys(running).length ? { actions: running as Record<string, ActionBinding> } : {}) };
     },
   };
 }
@@ -85,22 +94,6 @@ const pick = (forms: readonly FormBinding<any>[], id: string, value: unknown): v
   (stagedOf(forms).field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
 const partOf = <P,>(forms: readonly FormBinding<any>[], id: string, spec: PartSpec<any, P>): PartBinding<P> =>
   stagedOf(forms).part(id as never, spec as never) as unknown as PartBinding<P>;
-
-/** A button binding running now, with its busy words (createAction's look), for R1's busy checks. */
-const running = (base: ActionBinding, busy: string): ActionBinding => {
-  const a = createAction(base.decl, () => new Promise<never>(() => {}), async () => {
-    throw new Error("r1 snapshot: nothing is sent");
-  }, solidCells, { busy });
-  void a.press(() => Promise.resolve(true));
-  return a;
-};
-
-/** A button binding that already failed in these words (ButtonRow draws the message under its mark). */
-const failing = async (base: ActionBinding, message: string): Promise<ActionBinding> => {
-  const a = createAction(base.decl, async (): Promise<SaveOutcome> => ({ status: "failed", message, partial: false }), async () => new Response("r1", { status: 500 }), solidCells, {});
-  await a.press(() => Promise.resolve(true));
-  return a;
-};
 
 const OPEN_LOCAL: Partial<OutreachInfo> = { selected: "local", sender: { state: "open", me: "…400" } };
 const UNPAIRED_LOCAL: Partial<OutreachInfo> = { selected: "local", sender: { state: "unpaired" } };
@@ -195,6 +188,16 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       setAdding(true);
       partOf(forms, "outreach.numbers", NEW_NAME).input("sales");
       partOf(forms, "outreach.numbers", NEW_SOCKET).input("/srv/wa/sales/sender.sock");
+    },
+  }),
+
+  "add form invalid": state(["outreach.numbers", "outreach.numbers#stage", "outreach.numbers#cancel"], {
+    info: { sender: { state: "off" } },
+    senders: { list: [LOCAL()] },
+    setup: (forms) => {
+      setAdding(true);
+      partOf(forms, "outreach.numbers", NEW_NAME).input("Sales!");
+      partOf(forms, "outreach.numbers", NEW_SOCKET).input("relative.sock");
     },
   }),
 
@@ -294,7 +297,10 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
   "reconnect running": state(["outreach.reconnect"], {
     info: { selected: "local", sender: { state: "down", why: "The sender stopped." } },
     senders: { list: [LOCAL()] },
-    actions: async (base) => ({ "outreach.reconnect": running(base["outreach.reconnect"]!, "Reconnecting…") }),
+    transport: hangPost("/api/outreach/sender/reconnect"),
+    press: (sc) => {
+      void sc.actions["outreach.reconnect"]!.press(pressTrue);
+    },
   }),
 
   "start sender": state(["outreach.start-sender", "outreach.sender#state-unreachable", "outreach.sender#not-answering"], {
@@ -313,7 +319,10 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       unit: { name: "sova-whatsapp.service", active: "inactive" },
     },
     senders: { list: [LOCAL({ state: "unreachable" })] },
-    actions: async (base) => ({ "outreach.start-sender": running(base["outreach.start-sender"]!, "Starting…") }),
+    transport: hangPost("/api/outreach/sender/start"),
+    press: (sc) => {
+      void sc.actions["outreach.start-sender"]!.press(pressTrue);
+    },
   }),
 
   "control failed": state(["outreach.sender#control-failed", "outreach.start-sender"], {
@@ -323,15 +332,19 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       unit: { name: "sova-whatsapp.service", active: "inactive" },
     },
     senders: { list: [LOCAL({ state: "unreachable" })] },
-    actions: async (base) => ({
-      "outreach.start-sender": await failing(base["outreach.start-sender"]!, "Sova can't start this sender: it has no systemd user unit here."),
-    }),
+    transport: failPost("/api/outreach/sender/start", "Sova can't start this sender: it has no systemd user unit here."),
+    press: async (sc) => {
+      await sc.actions["outreach.start-sender"]!.press(pressTrue);
+    },
   }),
 
   "link starting": state(["outreach.link-phone", "outreach.link-phone#pairing-code"], {
     info: UNPAIRED_LOCAL,
     senders: { list: [LOCAL({ state: "unpaired" })] },
-    actions: async (base) => ({ "outreach.link-phone": running(base["outreach.link-phone"]!, "Starting…") }),
+    transport: hangPost("/api/outreach/sender/link"),
+    press: (sc) => {
+      void sc.actions["outreach.link-phone"]!.press(pressTrue);
+    },
   }),
 
   "pairing code form": state(["outreach.link-phone#input", "outreach.link-phone#get-code", "outreach.link-phone#cancel-code"], {
@@ -360,7 +373,10 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       setCodeEntry(true);
       partOf(forms, "outreach.sender", SENDER_PHONE).input("15550001234");
     },
-    actions: async (base) => ({ "outreach.link-phone#get-code": running(base["outreach.link-phone#get-code"]!, "Asking…") }),
+    transport: hangPost("/api/outreach/sender/link"),
+    press: (sc) => {
+      void sc.actions["outreach.link-phone#get-code"]!.press(pressTrue);
+    },
   }),
 
   "code waiting": state(
@@ -454,7 +470,10 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
       setUnlinkConfirming(true);
       partOf(forms, "outreach.sender", SENDER_UNLINK_CONFIRM).input("UNLINK");
     },
-    actions: async (base) => ({ "outreach.unlink": running(base["outreach.unlink"]!, "Unlinking…") }),
+    transport: hangPost("/api/outreach/sender/unlink"),
+    press: (sc) => {
+      void sc.actions["outreach.unlink"]!.press(pressTrue);
+    },
   }),
 
   unlinked: state(["outreach.unlink#unlinked"], {

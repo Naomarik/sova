@@ -516,7 +516,7 @@ const UNLINK: ActionBinding = {
   // The screen's step: Unlink This Number shows src/lib/outreach.ts's question with a field for its word; Unlink Number,
   // enabled once the word is typed, sends it (the route refuses a press without it: the refusal below).
   confirm: {
-    seam: "src/lib/outreach.ts UNLINK_QUESTION and UNLINK_WORD (src/components/SenderLink.tsx's banner) → POST /api/outreach/sender/unlink { confirm: UNLINK } on Unlink Number",
+    seam: "src/lib/outreach.ts UNLINK_QUESTION and UNLINK_WORD (src/components/OutreachSettings.tsx's banner) → POST /api/outreach/sender/unlink { confirm: UNLINK } on Unlink Number",
     step: async (answer, env) => {
       const { UNLINK_QUESTION, UNLINK_WORD } = await import("../../../src/lib/outreach");
       if (answer) await ok(await post(env, "unlink", { confirm: UNLINK_WORD }), "unlinking");

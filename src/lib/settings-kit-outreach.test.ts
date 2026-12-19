@@ -3,10 +3,11 @@
 // graph, cached by content hash in .cache/settings-kit-ssr); later runs reuse it. The rest is in-memory forms.
 // Settings → Outreach on the Settings kit: its two forms (src/lib/settings-forms/outreach.ts) driven through
 // createForm over a fake /api/outreach server, the composites' parts (src/lib/outreach-parts.ts), the page's words,
-// and the screen's own named states (src/components/OutreachSettings.states.tsx) for the behaviour the generated R2
+// and the screen's own named states (src/lib/settings-kit-r1-outreach.test.helper.tsx) for the behaviour the generated R2
 // suite (settings-r2-outreach: the paused switch) cannot cover.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { stampTime } from "./format";
 import type { OutreachFile, OutreachInfo, OutreachPatch, SenderStatus } from "../../shared/outreach";
 import type { Transport } from "../../shared/settings-kit";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
@@ -17,6 +18,7 @@ import { createForm } from "./settings-kit/form";
 import { elementsOf, formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { FORMS } from "./settings-forms/index";
 import { PAGE } from "./settings-pages/outreach";
+import { pageForms } from "./outreach-screen";
 import "./settings-kit/all-declarations.test.helper";
 
 const screen = await loadR1Screen("outreach", {
@@ -86,7 +88,7 @@ test("the staged form reads the file and saves sender, acceptFrom, numbers and l
   assert.deepEqual(outreachValuesOf(s.file), {
     "outreach.sender": { local: {} },
     "outreach.numbers": [{ id: "office", socket: "/srv/wa/office.sock" }],
-    "outreach.labels": { local: " Front desk " },
+    "outreach.labels": { local: "Front desk" },
     "outreach.accept-from": ["nDESK"],
   });
   part(form, "outreach.labels", labelPart("local")).input("Lobby");
@@ -272,6 +274,48 @@ async function drawn(state: string): Promise<string> {
     .replace(/<!--[\s\S]*?-->/g, "");
 }
 
+test("Off carries the Default chip while off is the chosen sender", async () => {
+  const out = await drawn("state off");
+  const off = elementsOf(out, "outreach.sender#off")[0]!;
+  assert.match(textOf(off), /Off/);
+  assert.match(textOf(off), /Default/);
+  const on = await drawn("default this host");
+  assert.doesNotMatch(textOf(elementsOf(on, "outreach.sender#off")[0]!), /Default/, "not the chosen sender while This host is");
+});
+
+test("a failed read draws one banner for the two forms, with the server's reason in it, and after Try Again none stays", async () => {
+  let fail = true;
+  const calls: string[] = [];
+  const t: Transport = async (path, req) => {
+    const method = req?.method ?? "GET";
+    calls.push(`${method} ${path}`);
+    if (path === "/api/outreach" && method === "GET") {
+      if (fail) return Response.json({ error: "The outreach file can't be read. EACCES: /secret/place/outreach.json" }, { status: 500 });
+      return Response.json({ file: FILE, sender: ST, protected: [], sandboxWarning: null, peers: [] });
+    }
+    return Response.json({ senders: [] });
+  };
+  const staged = createForm(OUTREACH_FORM, t, plainCells);
+  const paused = createForm(OUTREACH_PAUSED_FORM, t, plainCells);
+  await Promise.all([staged.load(), paused.load()]);
+  assert.equal(calls.filter((c) => c === "GET /api/outreach").length, 1, "the two forms share one read");
+  const forms = pageForms([staged, paused]);
+  const render = () =>
+    renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: screen.views, editors: screen.editors, actions: screen.actions })) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  const bad = render();
+  assert.equal((bad.match(/data-item="frame:outreach#load-error"/g) ?? []).length, 1, "one failed-read banner, not two");
+  assert.equal(bad.split("Outreach settings can't be read.").length - 1, 1);
+  assert.ok(bad.includes("The outreach file can't be read. EACCES: /secret/place/outreach.json"), "the banner carries the server's reason");
+  fail = false;
+  await staged.load();
+  await paused.load();
+  const good = render();
+  assert.equal((good.match(/data-item="frame:outreach#load-error"/g) ?? []).length, 0, "after Try Again no banner stays");
+  assert.equal(paused.field("outreach.paused" as never).disabled(), null, "the paused switch is usable after one Try Again");
+});
+
 test("the roster: today's hint, the Default chip on the chosen row, Manage absent on the selected sender, the refresh line", async () => {
   const out = await drawn("default this host");
   const text = textOf(out);
@@ -283,7 +327,7 @@ test("the roster: today's hint, the Default chip on the chosen row, Manage absen
   const selectedRow = out.slice(0, out.indexOf('data-item="outreach.sender#manage"'));
   assert.equal((selectedRow.match(/data-item="outreach.sender#manage"/g) ?? []).length, 0, "Manage is absent on the selected sender");
   assert.equal((out.match(/data-item="outreach\.sender#manage"/g) ?? []).length, 2, "Manage on each other saved sender (office and the peer)");
-  assert.match(text, /Refreshes every 5 seconds\. Last: 12:00:00\./);
+  assert.ok(text.includes(`Refreshes every 5 seconds. Last: ${stampTime(new Date(Date.UTC(2026, 11, 1, 12, 0, 0)).toISOString(), Date.now())}.`), "the refresh line says the last read in the same clock as Since");
   assert.ok(text.includes("Another sender") === false, "the add form is closed");
   assert.equal(elementsOf(out, "outreach.numbers#add").length, 1);
 });
@@ -295,9 +339,13 @@ test("the add form: Name and Socket are kit rows under 'Add a Number'; Add Numbe
   assert.match(textOf(form), /Name/);
   assert.match(textOf(form), /Socket/);
   assert.ok(textOf(form).includes("docs/outreach/whatsapp.md"));
-  const stage = /<button[^>]*data-item="outreach\.numbers#stage"[^>]*>/.exec(out)?.[0] ?? "";
+  const stageOf = (html: string) => /<button[^>]*data-item="outreach\.numbers#stage"[^>]*>/.exec(html)?.[0] ?? "";
+  const stage = stageOf(out);
   assert.ok(stage.length > 0 && !/\sdisabled(?:=""|\s|>)/.test(stage), "valid name and socket: Add Number is on");
   assert.equal((out.match(/data-item="outreach\.numbers#cancel"/g) ?? []).length, 1, "Cancel once");
+  const invalid = await drawn("add form invalid");
+  const bad = stageOf(invalid);
+  assert.ok(bad.length > 0 && /\sdisabled(?:=""|\s|>)/.test(bad), "an invalid name and a relative socket keep Add Number off");
 });
 
 test("accept-from: the two named options, a checked switch per selected peer, and every switch off while All peers", async () => {

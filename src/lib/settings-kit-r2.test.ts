@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -65,6 +65,8 @@ interface Breaks {
   refusalOtherWords?: boolean;
   /** The write drops every key it didn't change back to its default (a whole-file write that omits untouched keys). */
   resetNeighbours?: boolean;
+  /** The missing case leaves the store's older file in place (missing would read the inherited value). */
+  legacyKeptOnRemove?: boolean;
 }
 
 const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be one of ${(decl.choices ?? []).map(String).join(", ")}.`;
@@ -102,7 +104,7 @@ function serverProblem(decl: Setting<any>, value: unknown, breaks: Breaks): stri
 }
 
 /** An in-memory world: the stub form over the interfaces, and a stub server behind the Transport. */
-function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World {
+function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?: { value: unknown; ignoreInherited?: boolean }): R2World {
   const byId = new Map<string, Setting<any>>(decls.map((d) => [d.id, d]));
   const lookup = (id: string): Setting<any> => {
     const d = byId.get(id) ?? (declOf(id) as Setting<any> | undefined);
@@ -110,7 +112,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
     return d;
   };
   const store = new Map<string, unknown>();
-  const values = (): Record<string, unknown> => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : d.default]));
+  // A store with an older file starts with it present, so the missing case really removes it.
+  let legacyOn = legacy !== undefined;
+  const values = (): Record<string, unknown> => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : legacyOn && legacy ? legacy.value : d.default]));
 
   const transport: Transport = async (_path, init) => {
     const method = init?.method ?? "GET";
@@ -310,10 +314,19 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
     transport,
     readOwner: (id) => {
       const d = lookup(id);
-      return store.has(id) ? store.get(id) : d.default;
+      if (store.has(id)) return store.get(id);
+      if (legacyOn && legacy) return legacy.value;
+      return d.default;
     },
     remove: (id) => {
       store.delete(id);
+      if (legacy && !breaks.legacyKeptOnRemove) legacyOn = false;
+    },
+    legacyOf: (decl) => (legacy ? { file: "legacy.json", doc: legacy.value } : null),
+    seedLegacy: async (decl) => {
+      store.delete(decl.id);
+      legacyOn = true;
+      return legacy!.ignoreInherited ? decl.default : legacy!.value;
     },
   };
 }
@@ -341,7 +354,7 @@ async function runChecks(decl: Setting<any>, world: R2World): Promise<string[]> 
   const spec = stubSpec([decl], screenOf(decl.id), `R2 ${decl.label}`);
   const failed: string[] = [];
   for (const c of R2_CHECKS) {
-    if (!c.applies(decl)) continue;
+    if (!r2Applies(c, decl, world)) continue;
     try {
       await c.run(decl, spec, world);
     } catch {
@@ -428,6 +441,20 @@ describe("R2 generator: edges from the declaration", () => {
   test("an unsupported kind is refused at generation (composite is hand-written)", () => {
     assert.throws(() => r2Edges(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })), /no generated edges for kind "composite"/);
     assert.match(r2Exception(setting({ id: "organizations.r2-comp", kind: "composite", label: "C", default: {}, store: "baton", key: "c", save: "staged", followers })) ?? "", /composite editor/);
+  });
+  test("legacy fallback (item 105): missing removes the store's older file too; with it present and the store's file missing the owner and form read the inherited value", async () => {
+    const inherited = ["/legacy/x"];
+    // The world starts with the older file present: the missing case only reads the default if it removes that file.
+    const sound = stubWorld([LIST], {}, { value: inherited });
+    assert.deepEqual(await runChecks(LIST, sound), [], "all checks pass on a sound legacy world");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, sound), true);
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "legacy")!, LIST, stubWorld([LIST])), false, "a store with no older file has no legacy case");
+    // Red: the missing case leaves the older file, so the owner reads the inherited value, not the default.
+    const kept = await runChecks(LIST, stubWorld([LIST], { legacyKeptOnRemove: true }, { value: inherited }));
+    assert.ok(kept.includes(title("missing", LIST)), `expected the missing check red when the older file stays; failed: ${kept.join("; ")}`);
+    // Red: the legacy case reads the default instead of the inherited value.
+    const wrong = await runChecks(LIST, stubWorld([LIST], {}, { value: inherited, ignoreInherited: true }));
+    assert.ok(wrong.includes(title("legacy", LIST)), `expected the legacy check red when the inherited value is wrong; failed: ${wrong.join("; ")}`);
   });
   test("list and model edges from the declarations: decisions.exclusions classified by its rule, decisions.fallback worker samples with null (the default) last; neither is exempt", () => {
     const exclusions = declOf("decisions.exclusions") as Setting<any>;
@@ -546,7 +573,7 @@ describe("R2 generator: each planned break turns its named test red", () => {
     const spec = stubSpec(pair, "mesh", "Mesh");
     const failed: string[] = [];
     for (const c of R2_CHECKS) {
-      if (!c.applies(door)) continue;
+      if (!r2Applies(c, door, real)) continue;
       try {
         await c.run(door, spec, real);
       } catch (err) {
@@ -611,7 +638,7 @@ test("per-row store (mcp-servers.new-chats): generated for a seeded row through 
     return { spec, world };
   };
   const sound = build(false);
-  for (const c of R2_CHECKS.filter((c) => c.applies(decl))) await c.run(decl, sound.spec, sound.world);
+  for (const c of R2_CHECKS.filter((c) => r2Applies(c, decl, sound.world))) await c.run(decl, sound.spec, sound.world);
   const bad = build(true);
   const otherRow = R2_CHECKS.find((c) => c.key === "other-row")!;
   assert.equal(otherRow.title(decl.id as never), "mcp-servers.new-chats: saving one row of its store leaves a second row untouched");
@@ -624,7 +651,7 @@ describe("R2 generator: forms with a secret, and settings drawn in a screen's ed
   test("a ruleless secret beside a setting is left unseeded, never thrown on: the setting's checks still pass", async () => {
     const world = stubWorld([TEXT, SECRET]);
     const spec = stubSpec([TEXT, SECRET], "organizations", "R2 with a secret");
-    for (const c of R2_CHECKS) if (c.applies(TEXT)) await c.run(TEXT, spec, world);
+    for (const c of R2_CHECKS) if (r2Applies(c, TEXT, world)) await c.run(TEXT, spec, world);
     assert.equal(await world.readOwner(SECRET.id as SettingOnlyId), "", "the secret was written");
   });
 });

@@ -25,16 +25,13 @@ export type FactRead = (t: Transport) => Promise<string | null>;
  */
 export type FactDraft = () => string | null | undefined;
 
-/** What a fact's row says when its read fails and its screen gives no words of its own (FactOptions.failed). */
-export const FACT_READ_FAILED = "Couldn't read it.";
-
 export interface FactOptions {
   draft?: FactDraft;
   /**
-   * What the row says when the read fails, in the screen's words (today's wording where there is one). The server's
-   * own text is never drawn: `error()` is these words, or FACT_READ_FAILED.
+   * What the row says when the read fails, in the screen's words (today's wording where there is one). Required:
+   * the kit has no failure words of its own. The server's own text is never drawn: `error()` is these words.
    */
-  failed?: string;
+  failed: string;
 }
 
 /** A fact binding and the way to read it again. */
@@ -44,7 +41,7 @@ export interface FactHandle extends FactBinding {
   reason(): string | null;
 }
 
-export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells, opts: FactOptions = {}): FactHandle {
+export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells, opts: FactOptions): FactHandle {
   const text = cells.cell<string | null>(null);
   const loading = cells.cell(true);
   const error = cells.cell<string | null>(null);
@@ -58,7 +55,7 @@ export function createFact(decl: Fact, read: FactRead, transport: Transport, cel
       return d !== undefined ? d : text.get();
     },
     loading: () => opts.draft?.() === undefined && loading.get(),
-    error: () => (opts.draft?.() === undefined && error.get() !== null ? (opts.failed ?? FACT_READ_FAILED) : null),
+    error: () => (opts.draft?.() === undefined && error.get() !== null ? opts.failed : null),
     reason: () => error.get(),
     async reload() {
       const gen = ++generation;

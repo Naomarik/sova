@@ -1,4 +1,97 @@
-import type { ScreenForm } from "../../../shared/settings-kit";
+import { FILE_MB, MB, PHOTO_DEFAULTS, type BatonSettings } from "../../../shared/baton";
+import type { ModelPick } from "../../../shared/powers";
+import type { PricedPick } from "../../../shared/project-assistant";
+import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import { ORGANIZATIONS } from "../../../shared/settings/organizations";
+import { knowDeclarations } from "../settings-kit/declarations";
+import { readRoute, route } from "../settings-kit/http";
 
-/** Settings → its forms (shared/settings-kit/field.ts `ScreenForm`): each save unit of the screen. Filled by its builder. */
-export const FORMS: readonly ScreenForm<"organizations">[] = [];
+// This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
+knowDeclarations(ORGANIZATIONS);
+
+type Ids = SettingIdsOf<"organizations">;
+
+/** The hand-off settings (baton-settings.json): the message limit, photos and files; the Project Assistant's default has its own route. */
+export const BATON = "/api/baton/settings";
+const ASSISTANT = "/api/settings/project-assistant";
+
+/** A pick as stored: the model and its thinking only (a GET's price is dropped). */
+export const plainPick = (p: ModelPick | PricedPick | null | undefined): ModelPick | null => (p ? { model: p.model, ...(p.thinking ? { thinking: p.thinking } : {}) } : null);
+
+/** Two picks are the same: model and thinking. */
+export const samePick = (a: ModelPick | null | undefined, b: ModelPick | null | undefined): boolean =>
+  (a?.model ?? null) === (b?.model ?? null) && (a?.thinking ?? null) === (b?.thinking ?? null);
+
+const valuesOf = (s: BatonSettings): Values<Ids> => ({
+  "organizations.messages-max": s.messagesMax,
+  "organizations.photos": s.photos?.enabled ?? PHOTO_DEFAULTS.enabled,
+  "organizations.photos-per-message": s.photos?.perMessage ?? PHOTO_DEFAULTS.perMessage,
+  "organizations.photo-mb": s.photos?.maxBytes ?? PHOTO_DEFAULTS.maxBytes,
+  "organizations.photos-per-conversation": s.photos?.perConversation ?? PHOTO_DEFAULTS.perConversation,
+  "organizations.file-mb": s.files?.maxBytes ?? FILE_MB.default * MB,
+  "organizations.assistant-model": plainPick(s.assistant),
+});
+
+async function read(t: Transport): Promise<FormRead<Ids>> {
+  return { values: valuesOf(await readRoute<BatonSettings>(t, BATON)) };
+}
+
+const BATON_IDS = [
+  "organizations.messages-max",
+  "organizations.photos",
+  "organizations.photos-per-message",
+  "organizations.photo-mb",
+  "organizations.photos-per-conversation",
+  "organizations.file-mb",
+] as const;
+
+/**
+ * One staged form, as today (ORG-006..ORG-015): Save Changes writes the hand-off settings whole when one of them
+ * changed, then the Project Assistant's default through its own route (mesh `admin`) when it differs from the stored
+ * one. Sizes go in bytes (the declarations' `scale`, typed in MB). When the first write lands and the second doesn't,
+ * the answer is partial, never "unchanged".
+ */
+async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
+  const was = fresh.values;
+  const batonChanged = BATON_IDS.some((id) => next[id] !== was[id]);
+  const assistantChanged = !samePick(next["organizations.assistant-model"], was["organizations.assistant-model"]);
+  let now: BatonSettings | null = null;
+  if (batonChanged) {
+    const a = await route<BatonSettings>(t, BATON, {
+      method: "PUT",
+      body: {
+        messagesMax: next["organizations.messages-max"],
+        photos: {
+          enabled: next["organizations.photos"],
+          perMessage: next["organizations.photos-per-message"],
+          maxBytes: next["organizations.photo-mb"],
+          perConversation: next["organizations.photos-per-conversation"],
+        },
+        files: { maxBytes: next["organizations.file-mb"] },
+      },
+    });
+    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
+    now = a.body;
+  }
+  let assistant: ModelPick | null = now ? plainPick(now.assistant) : was["organizations.assistant-model"];
+  if (assistantChanged) {
+    const a = await route<{ assistant: PricedPick | null }>(t, ASSISTANT, { method: "PUT", body: { assistant: plainPick(next["organizations.assistant-model"]) } });
+    if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, setting: "organizations.assistant-model", partial: batonChanged, ...(a.status ? { status: a.status } : {}) };
+    assistant = plainPick(a.body.assistant);
+  }
+  const values: Values<Ids> = now ? { ...valuesOf(now), "organizations.assistant-model": assistant } : { ...was, "organizations.assistant-model": assistant };
+  return { ok: true, read: { values } };
+}
+
+/** Hand-off defaults' one staged form, typed by its settings (the screen makes it from this). */
+export const ORGANIZATIONS_FORM: FormSpec<Ids> & { readonly screen: "organizations" } = {
+  screen: "organizations",
+  label: "Hand-off defaults",
+  save: "staged",
+  settings: [...BATON_IDS, "organizations.assistant-model"],
+  read,
+  write,
+};
+
+/** Settings → Hand-off defaults' forms (shared/settings-kit/field.ts `ScreenForm`). */
+export const FORMS: readonly ScreenForm<"organizations">[] = [ORGANIZATIONS_FORM];

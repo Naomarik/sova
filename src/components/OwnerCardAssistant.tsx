@@ -1,5 +1,5 @@
 import { createResource, createSignal, For, Show } from "solid-js";
-import type { AssistantInfo, PricedPick } from "../../shared/project-assistant";
+import type { AssistantInfo } from "../../shared/project-assistant";
 import type { ModelPick, WorkKind } from "../../shared/powers";
 import { ApiError, assistantInfo, openAssistantChat, setAssistantModels } from "../lib/api";
 import { SHOWN_KINDS, WORK_LABEL } from "../lib/assistant-model-rows";
@@ -7,6 +7,7 @@ import { orgTabHref } from "../lib/orgs-route";
 import { isOpenRequest, openRequestsLine } from "../lib/owner-requests";
 import { settingsPath } from "../lib/settings-nav";
 import { announce } from "../lib/ui-state";
+import { priceLine } from "../lib/assistant-price";
 import { AssistantPowers } from "./PowersGrid";
 import { ModelPickButton, pickLabel } from "./ModelPickButton";
 import "./OwnerCardAssistant.css";
@@ -24,13 +25,7 @@ const errText = (err: unknown) => (err instanceof ApiError || err instanceof Err
 
 export { SHOWN_KINDS, WORK_LABEL } from "../lib/assistant-model-rows";
 
-/** "$3 in / $15 out per million tokens", or that the price isn't known. */
-export function priceLine(p: PricedPick | null | undefined): string {
-  if (!p) return "Not set: nothing runs.";
-  if (!p.price) return "Price not known.";
-  const usd = (n: number) => (n === 0 ? "$0" : n < 1 ? `$${n.toFixed(2)}` : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
-  return `${usd(p.price.input)} in / ${usd(p.price.output)} out per million tokens`;
-}
+export { priceLine } from "../lib/assistant-price";
 
 export function OwnerCardAssistant(props: { orgId: string; ownerName: string }) {
   const [info, { mutate, refetch }] = createResource(() => props.orgId, (id) => assistantInfo(id));

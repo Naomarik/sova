@@ -82,7 +82,7 @@ const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
-const baton = await import("./baton-settings-draft");
+await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
 const mesh = await import("./mesh-draft");
@@ -357,21 +357,6 @@ const ROWS: Row[] = [
     ],
   },
   {
-    label: "Hand-off defaults",
-    load: async () => baton.setBatonSaved(await api.getBatonSettings()),
-    draft: () => baton.batonDraft(),
-    setDraft: baton.setBatonDraft,
-    fields: {
-      messagesMax: { valid: "1000", invalid: ["", "1e", "0", "1.5", "1001", "a5"] },
-      photosOn: { valid: false },
-      perMessage: { valid: "8", invalid: ["", "0", "9"] },
-      mb: { valid: "10", invalid: ["", "0", "11"] },
-      perConversation: { valid: "200", invalid: ["", "0", "201"] },
-      fileMb: { valid: "1", invalid: ["", "0", "26"] },
-      assistant: { valid: { model: "zai/glm-5.3", thinking: "high" } },
-    },
-  },
-  {
     label: "Mesh",
     load: async () => mesh.setMeshSaved(await api.getMeshSettings()),
     draft: () => mesh.meshDraft(),
@@ -455,6 +440,7 @@ describe("the table covers every Save-gated form and every field of each", () =>
     // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
     assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Hand-off defaults"), "Hand-off defaults is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {
@@ -572,11 +558,6 @@ const NUMBER_BOXES: NumberBox[] = [
   { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
   { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
   { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
-  { label: "Hand-off defaults", path: "messagesMax", max: 1000 },
-  { label: "Hand-off defaults", path: "perMessage", max: 8 },
-  { label: "Hand-off defaults", path: "mb", max: 10 },
-  { label: "Hand-off defaults", path: "perConversation", max: 200 },
-  { label: "Hand-off defaults", path: "fileMb", max: 25 },
   { label: "Public links", path: "sharePort", max: 65535 },
   { label: "Public links", path: "ingressPort", max: 65535 },
 ];

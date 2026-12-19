@@ -34,7 +34,6 @@ const app = await testApp();
 
 const overseer = await import("../src/lib/overseer-draft");
 const providerLimits = await import("../src/lib/provider-limits");
-const baton = await import("../src/lib/baton-settings-draft");
 const titles = await import("../src/lib/session-title-settings-form");
 const profiles = await import("../src/lib/subagent-profiles-draft");
 const decisionForm = await import("../src/lib/decision-form");
@@ -42,7 +41,6 @@ const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
 const links = await import("../src/lib/public-links");
 const meshDraft = await import("../src/lib/mesh-draft");
-const { MB } = await import("../shared/baton");
 
 type Json = any;
 async function get(url: string): Promise<Json> {
@@ -77,7 +75,6 @@ interface Limit {
 
 const long = (n: number) => "x".repeat(n);
 const limits = await import("../shared/overseer-limits");
-const batonLimits = await import("../shared/baton-limits");
 const titleLimits = await import("../shared/session-title-limits");
 const decisionLimits = await import("../shared/decision-limits");
 const providerLimitRules = await import("../shared/provider-limits");
@@ -225,18 +222,6 @@ const LIMITS: Limit[] = [
       return res.status === 400 ? { ok: false, error: ((await res.json()) as { error?: string }).error } : { ok: true };
     },
   },
-  ...(["messagesMax", "perMessage", "mb", "perConversation", "fileMb"] as const).map((key): Limit => {
-    const { assistant: _, ...file } = fresh.baton;
-    const draft = baton.batonDraftOf(file);
-    const put = (v: number) =>
-      key === "messagesMax" ? { ...file, messagesMax: v } : key === "fileMb" ? { ...file, files: { maxBytes: v * MB } } : { ...file, photos: { ...file.photos, [key === "mb" ? "maxBytes" : key]: key === "mb" ? v * MB : v } };
-    return {
-      ...ruled(batonLimits.BATON_RULES[key]),
-      client: (v) => firstIssue(baton.batonFields({ ...draft, [key]: String(v) }))?.message ?? null,
-      // The PUT body as baton-settings-draft.ts sends it: no `assistant` (its own route).
-      server: (v) => putStatus("/api/baton/settings", put(v as number)),
-    };
-  }),
   ...(["intervalMinutes", "quietMinutes"] as const).map(
     (key): Limit => ({
       ...ruled(titleLimits.TITLE_RULES[key]),
@@ -369,8 +354,13 @@ describe("each settings limit: the form and the server agree on both sides of it
       }
     });
   }
-  test("every rule in a shared limits table (shared/*-limits.ts) has a row above", async () => {
-    const tested = new Set(LIMITS.map((l) => l.rule));
+  test("every rule in a shared limits table (shared/*-limits.ts) has a row above, or is a kit-drawn screen's", async () => {
+    // A screen the Settings kit draws proves its rules in its generated per-setting suite
+    // (src/lib/settings-r2-<screen>.test.ts): the field's own sentence is the server's refusal, at each edge.
+    const { KIT_DRAWN } = await import("../src/lib/settings/kit-drawn");
+    const { isSetting, screenOf, settingsList } = await import("../shared/settings/index");
+    const kitRules = settingsList().flatMap((d) => (isSetting(d) && d.rule && KIT_DRAWN.has(screenOf(d.id)) ? [d.rule] : []));
+    const tested = new Set<unknown>([...LIMITS.map((l) => l.rule), ...kitRules]);
     const rulesIn = (v: unknown): Rule[] =>
       v && typeof v === "object" ? ("kind" in v && "label" in v ? [v as Rule] : Object.values(v).flatMap(rulesIn)) : [];
     for (const file of readdirSync(join(import.meta.dirname, "../shared")).filter((f) => f.endsWith("-limits.ts"))) {

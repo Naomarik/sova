@@ -13,4 +13,34 @@ await r1Render("accounts", {
   editors: "ACCOUNTS_EDITORS",
   actions: "ACCOUNTS_ACTIONS",
   facts: "ACCOUNTS_FACTS",
+  options: "ACCOUNTS_OPTIONS",
+  states: "ACCOUNTS_STATES",
+  unquoted: {
+    // One page banner names the screen's API-key read; the Claude, OpenAI and Antigravity sections' own failed-read
+    // titles are today's three part titles the single page banner replaces (Kit 85: one banner for the page).
+    "ACC-011": { "Couldn't load the Claude logins.": "one page banner: the kit's single read-failed banner says the screen's API-key title" },
+    "ACC-084": { "Couldn't load the OpenAI sign-in.": "one page banner: the kit's single read-failed banner says the screen's API-key title" },
+    "ACC-098": { "Couldn't read Antigravity's status.": "one page banner: the kit's single read-failed banner says the screen's API-key title" },
+    // Today's copy lists the alternatives in one quoted sentence; the screen draws each alternative in its own state
+    // (the states named *-confirm / claude-pool / key-* hold every branch).
+    "ACC-022": { "<device> couldn't hand it over | return it: its keychain is locked | its keychain didn't answer in time | it couldn't read the login from its keychain | it couldn't send the login": "the screen draws each alternative in its own state (p-canthand / p-cantreturn)" },
+    "ACC-042": { "<n> other login(s) belong(s) to another device and isn't/aren't used here.": "the screen inflects the sentence by count: 1 other login belongs ... / 2 other logins belong ..." },
+    "ACC-057": { "Key in use: Saved here | Environment (<variable>) | None": "the screen draws one of the three sources per state (Saved here, Environment (VAR), None)" },
+    "ACC-062": { "<reason> Nothing was saved; the saved key stays | no key is saved.": "the screen inflects the ending by whether a key is saved (the saved key stays / no key is saved)" },
+    "ACC-071": { "Checked <ago>: accepted | refused | couldn't reach the provider": "the screen draws one result per state (accepted, refused, couldn't reach the provider)" },
+  },
+  provenBy: {
+    "ACC-054": {
+      file: "src/lib/settings-kit-accounts.test.ts",
+      test: "ACC-054: closing Settings mid-sign-in cancels the Claude and OpenAI sign-ins",
+    },
+    "ACC-060": {
+      file: "src/lib/settings-kit-accounts.test.ts",
+      test: "ACC-060: Enter in the paste box saves a key through the form (one PUT), and the paste stays when refused",
+    },
+    "ACC-073": {
+      file: "src/lib/settings-kit-accounts.test.ts",
+      test: "ACC-073: a key in use never checked is checked once when its row opens, and not again after its check",
+    },
+  },
 });

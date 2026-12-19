@@ -66,6 +66,14 @@ export interface AccountsLive {
   anti: Cell<AntigravityInfo | null>;
   /** The parts opened so far: a part's own endpoints are read when it first opens (the sign-in stays alive too). */
   opened: Cell<ReadonlySet<AccountPart>>;
+  /** While one of the Claude logins' own actions runs, every login control on the tab is disabled (ACC-014). */
+  busy: Cell<boolean>;
+  /** The live factory's side effects after a read landed (adopt a running sign-in, read usage, schedule polls). */
+  afterRead?: () => void;
+  /** A key save landed: the factory updates its key row's temporary state and reads models/setup again. */
+  keySaved?: (provider: string, row: ProviderKeyRow | undefined) => void;
+  /** A key save was refused or failed: the factory says why on the row (the refused line or the error line). */
+  keySaveFailed?: (provider: string, kind: "refused" | "failed", message: string) => void;
 }
 
 export function createAccountsLive(cells: Cells): AccountsLive {
@@ -75,6 +83,7 @@ export function createAccountsLive(cells: Cells): AccountsLive {
     openai: cells.cell<OpenAiAccountInfo | null>(null),
     anti: cells.cell<AntigravityInfo | null>(null),
     opened: cells.cell<ReadonlySet<AccountPart>>(new Set()),
+    busy: cells.cell<boolean>(false),
   };
 }
 
@@ -88,16 +97,6 @@ const PATHS = {
 /** A Claude change's answer keeps the moved logins it doesn't carry (old AccountsSettings `changed`). */
 const keepHandedOver = (next: ClaudeAccountsInfo, was: ClaudeAccountsInfo | null): ClaudeAccountsInfo =>
   was?.handedOver && !next.handedOver ? { ...next, handedOver: was.handedOver } : next;
-
-/** The pool's answer merged into the accounts info last read (the pool routes answer only the pool). */
-const withPool = (was: ClaudeAccountsInfo | null, pool: ClaudePoolInfo): ClaudeAccountsInfo => ({
-  device: was?.device ?? { id: pool.self, label: pool.self },
-  logins: was?.logins ?? [],
-  elsewhere: was?.elsewhere ?? [],
-  flow: was?.flow ?? null,
-  ...(was ?? {}),
-  pool,
-});
 
 /** The values as the live state holds them (stored, else the declarations' defaults). */
 export function valuesNow(live: AccountsLive): Values<Ids> {
@@ -138,6 +137,7 @@ export async function readAccounts(t: Transport, live: AccountsLive, force = fal
   if (wantAnti) jobs.push(readRoute<AntigravityInfo>(t, PATHS.anti).then((v) => live.anti.set(v)));
   if (wantOpenai) jobs.push(readRoute<OpenAiAccountInfo>(t, PATHS.openai).then((v) => live.openai.set(v)));
   if (jobs.length) await Promise.all(jobs);
+  live.afterRead?.();
   return { values: valuesNow(live) };
 }
 
@@ -190,9 +190,15 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
     storeTab(tab);
   }
 
-  const claudeNow = (): ClaudeAccountsInfo | null => live?.claude.get() ?? null;
   const setClaude = (v: ClaudeAccountsInfo): void => {
     live?.claude.set(keepHandedOver(v, live.claude.get()));
+  };
+
+  /** Old `run` read the whole accounts info again when a login action failed (one GET). */
+  const rereadClaudeLogin = async (): Promise<void> => {
+    if (!live) return;
+    const acc = await route<ClaudeAccountsInfo>(t, "/api/claude/accounts");
+    if (acc.ok) setClaude(acc.body);
   };
 
   // 2. Claude logins (Use switch, Rename): PATCH /api/claude/accounts/:id.
@@ -203,13 +209,19 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
     if (!old) continue;
     if (old.enabled !== row.enabled) {
       const res = await route<ClaudeAccountsInfo>(t, `/api/claude/accounts/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { enabled: row.enabled } });
-      if (!res.ok) return refuse(failOf(res, "accounts.claude-logins", landed));
+      if (!res.ok) {
+        await rereadClaudeLogin();
+        return refuse(failOf(res, "accounts.claude-logins", landed));
+      }
       setClaude(res.body);
       landed = true;
     }
     if ((old.label ?? null) !== (row.label ?? null)) {
       const res = await route<ClaudeAccountsInfo>(t, `/api/claude/accounts/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { label: row.label || null } });
-      if (!res.ok) return refuse(failOf(res, "accounts.claude-logins", landed));
+      if (!res.ok) {
+        await rereadClaudeLogin();
+        return refuse(failOf(res, "accounts.claude-logins", landed));
+      }
       setClaude(res.body);
       landed = true;
     }
@@ -220,22 +232,31 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
   const nextOrder = ((next["accounts.claude-order"] as { order?: string[] } | undefined)?.order ?? []).filter((id) => id !== "default");
   if (!same(beforeOrder, nextOrder)) {
     const res = await route<ClaudeAccountsInfo>(t, "/api/claude/accounts/order", { method: "PUT", body: { order: [...nextOrder, "default"] } });
-    if (!res.ok) return refuse(failOf(res, "accounts.claude-order", landed));
+    if (!res.ok) {
+      await rereadClaudeLogin();
+      return refuse(failOf(res, "accounts.claude-order", landed));
+    }
     setClaude(res.body);
     landed = true;
   }
 
-  // 4. The pool: keeper, lending order and each pooled login's pin/name/Use.
+  // 4. The pool: keeper, lending order and each pooled login's pin/name/Use. A pool action answers only the pool;
+  // old `act` read the whole accounts info again after it (one GET), so the tab's lists and logins stay in step.
+  const rereadClaude = async (): Promise<void> => {
+    if (!live) return;
+    const acc = await route<ClaudeAccountsInfo>(t, "/api/claude/accounts");
+    if (acc.ok) setClaude(acc.body);
+  };
   if (next["accounts.pool-keeper"] !== was["accounts.pool-keeper"]) {
     const res = await route<ClaudePoolInfo>(t, "/api/claude/pool/keeper", { method: "PUT", body: { device: next["accounts.pool-keeper"] ?? "" } });
+    await rereadClaude();
     if (!res.ok) return refuse(failOf(res, "accounts.pool-keeper", landed));
-    live?.claude.set(withPool(claudeNow(), res.body));
     landed = true;
   }
   if (!same(next["accounts.pool-order"], was["accounts.pool-order"])) {
     const res = await route<ClaudePoolInfo>(t, "/api/claude/pool/order", { method: "PUT", body: { order: next["accounts.pool-order"] } });
+    await rereadClaude();
     if (!res.ok) return refuse(failOf(res, "accounts.pool-order", landed));
-    live?.claude.set(withPool(claudeNow(), res.body));
     landed = true;
   }
   const beforePoolLogins = (was["accounts.pool-logins"] as Record<string, { enabled?: boolean; label?: string | null; pin?: string | null }> | undefined) ?? {};
@@ -245,8 +266,8 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
     if (!old) continue;
     if ((old.pin ?? null) !== (row.pin ?? null)) {
       const res = await route<ClaudePoolInfo>(t, `/api/claude/pool/${encodeURIComponent(id)}`, { method: "PATCH", body: { pin: row.pin ?? null } });
+      await rereadClaude();
       if (!res.ok) return refuse(failOf(res, "accounts.pool-logins", landed));
-      live?.claude.set(withPool(claudeNow(), res.body));
       landed = true;
     }
     if (old.enabled !== row.enabled || (old.label ?? null) !== (row.label ?? null)) {
@@ -261,15 +282,22 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
   }
 
   // 5. API keys: a key pasted into its part is saved (checked first) to PUT /api/settings/accounts/keys/:provider.
+  // A refusal keeps the paste in the box (the kit's failed box keeps its text) and says why through keySaveFailed.
   const nextKeys = (next["accounts.api-keys"] as Record<string, unknown> | undefined) ?? {};
   for (const [provider, value] of Object.entries(nextKeys)) {
     if (typeof value !== "string" || value.trim() === "") continue;
     const res = await route<ProviderKeyWrite>(t, `${PATHS.keys}/${encodeURIComponent(provider)}`, { method: "PUT", body: { key: value } });
-    if (!res.ok) return refuse(failOf(res, "accounts.api-keys", landed));
-    if (!res.body.saved) {
-      return refuse({ outcome: "refused", message: res.body.refused ?? "The provider refused this key.", partial: landed, setting: "accounts.api-keys" });
+    if (!res.ok) {
+      live?.keySaveFailed?.(provider, "failed", res.message);
+      return refuse(failOf(res, "accounts.api-keys", landed));
     }
     if (live && res.body.row) live.keys.set(withKeyRow(live.keys.get(), res.body.row));
+    if (!res.body.saved) {
+      const why = res.body.refused ?? "The provider refused this key.";
+      live?.keySaveFailed?.(provider, "refused", why);
+      return refuse({ outcome: "refused", message: why, partial: landed, setting: "accounts.api-keys" });
+    }
+    live?.keySaved?.(provider, res.body.row);
     landed = true;
   }
 
@@ -277,8 +305,8 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
   return answer();
 }
 
-/** Options the screen's form is made with (none today; kept for the R1/R2 options hook). */
-export const ACCOUNTS_OPTIONS = () => ({});
+/** Why every field of the screen's form is off while one of the Claude logins' own actions runs (ACC-014). */
+export const ACCOUNTS_BUSY_REASON = "One action is running.";
 
 /** Settings → Accounts' forms (shared/settings-kit/field.ts `ScreenForm`). */
 export const FORMS: readonly ScreenForm<"accounts">[] = [ACCOUNTS_FORM];
@@ -295,8 +323,9 @@ export function makeAccountsForm(t: Transport, cells: Cells, live: AccountsLive)
       if (self?.saving()) return { values: valuesNow(live) };
       return readAccounts(tr, live);
     },
+    write: (tr, next, fresh) => writeAccounts(tr, next, fresh, live, cells),
   };
-  self = createForm(spec, t, cells);
+  self = createForm(spec, t, cells, { locked: () => (live.busy.get() ? ACCOUNTS_BUSY_REASON : null) });
   return self;
 }
 

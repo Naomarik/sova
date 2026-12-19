@@ -240,23 +240,19 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
 const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
-  // Accounts' own view-only and flow buttons (src/lib/accounts-screen.tsx): nothing here saves a setting except the
-  // form's own Save Key press, the moves through the form's order fields and the declared ButtonRow actions.
-  { file: "src/lib/accounts-screen.tsx", name: "Move Up", why: "moves a login or account up in its order through the immediate form (no kit reorder row yet)" },
-  { file: "src/lib/accounts-screen.tsx", name: "Move Down", why: "moves a login or account down in its order through the immediate form (no kit reorder row yet)" },
+  // Accounts' own view-only and flow buttons (src/lib/accounts-screen.tsx). The effectful ones (Up/Down orders, Save
+  // Name, Save Key, the two sign-in Cancels that send DELETE) are deliberately NOT here: they stay raw, a named
+  // blocking red until Kit's reorder control (Kit 123) and a kit part-save button land (coordinator 2026-12-19).
   { file: "src/lib/accounts-screen.tsx", name: "Rename Login", why: "opens the inline rename box on a login row" },
-  { file: "src/lib/accounts-screen.tsx", name: "Save Name", why: "commits the login rename part through the form" },
   { file: "src/lib/accounts-screen.tsx", name: "Cancel Rename", why: "closes the inline rename box without saving" },
   { file: "src/lib/accounts-screen.tsx", name: "Open Mesh", why: "closes Settings and opens the Mesh page, where the Sync logins switch is" },
   { file: "src/lib/accounts-screen.tsx", name: "Mesh settings", why: "opens Settings → Mesh from a key row's shared-with-mesh note" },
   { file: "src/lib/accounts-screen.tsx", name: "Open Models", why: "opens Settings → Models from a key row's provider-off or Fireworks note" },
   { file: "src/lib/accounts-screen.tsx", name: "Try Again", why: "Fireworks check line's retry link, opening Models (the check's own button)" },
   { file: "src/lib/accounts-screen.tsx", name: "Copy Link", why: "copies the Claude sign-in link" },
-  { file: "src/lib/accounts-screen.tsx", name: "Cancel Claude Sign-In", why: "cancels the Claude add-login flow" },
   { file: "src/lib/accounts-screen.tsx", name: "Done Claude Sign-In", why: "closes the finished Claude add-login step" },
   { file: "src/lib/accounts-screen.tsx", name: "Close Claude Sign-In", why: "closes the failed Claude add-login step" },
   { file: "src/lib/accounts-screen.tsx", name: "Copy OpenAI Link", why: "copies the OpenAI sign-in link" },
-  { file: "src/lib/accounts-screen.tsx", name: "Cancel OpenAI Sign-In", why: "cancels the OpenAI sign-in flow" },
   { file: "src/lib/accounts-screen.tsx", name: "Done OpenAI Sign-In", why: "closes the finished OpenAI sign-in step" },
   { file: "src/lib/accounts-screen.tsx", name: "Close OpenAI Sign-In", why: "closes the failed or expired OpenAI sign-in step" },
   { file: "src/lib/accounts-screen.tsx", name: "Show Key", why: "reveals a saved key on this computer for 30 seconds" },
@@ -264,7 +260,6 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/lib/accounts-screen.tsx", name: "Copy Key", why: "copies a revealed key (Copied for 2 seconds)" },
   { file: "src/lib/accounts-screen.tsx", name: "Replace Key", why: "shows the paste box beside the saved key" },
   { file: "src/lib/accounts-screen.tsx", name: "Cancel Replace", why: "closes the paste box without saving" },
-  { file: "src/lib/accounts-screen.tsx", name: "Save Key", why: "presses the immediate form's save for the pasted key part" },
 ];
 
 /**

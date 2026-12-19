@@ -14,8 +14,9 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../shared/settings-screen-names";
 import { ACCOUNT_TABS } from "../src/lib/settings-nav";
-import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, screenQualifiedAddresses, type SectionEntry, type SectionsOf, type ScreenQualifiedAddress } from "../src/lib/settings/address";
-import { EVERY_ITEM_SHOWN, pageSections } from "../src/lib/settings/page-sections";
+import { screenQualifiedAddresses } from "../src/lib/settings/address";
+import { KIT_PAGES_FILE, loadKitPages, openableAddressesOf, type ScreenAddress } from "./settings-address-listing";
+import { generatedProofPath, GENERATED_PROOF_PATH, parseUserActionEntry, proofFileText, resolveSpecifierSource, splitRegistryKey, USER_ACTION_GENERATOR, USER_ACTION_IMPORTS_FILE, type ProofEntry, type UserActionEntry } from "./user-action-proofs";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -68,6 +69,40 @@ export const SETTINGS_LATER_LIMIT = 40 * 1024;
     served (34 KB as one stream when this was set, 43 KB as its 34 files). */
 export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
+/** Named per-screen size rulings above SETTINGS_LATER_LIMIT: one screen only, with the user's choice and its reason.
+    User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what
+    loads on open is 43 KB. Every other screen stays at SETTINGS_LATER_LIMIT (40 KB). */
+export const SCREEN_SIZE_RULINGS: readonly { screen: string; limit: number; reason: string }[] = [
+  {
+    screen: "accounts",
+    limit: 43 * 1024,
+    reason: "User size ruling A (2026-12-19): Claude's key box stays drawn as soon as the part opens; Accounts' limit for what loads on open is 43 KB (ruling measured 42.05 KB = entry 27.79 + Claude closure 14.25; floor 19.64, kit page 15.03; the default Claude part is the heaviest).",
+  },
+];
+/** The only screen rulings authorized: another screen, or any other limit, is refused when the build is measured. */
+const AUTHORIZED_SCREEN_RULINGS: Readonly<Record<string, number>> = { accounts: 43 * 1024 };
+
+/** Problems with the per-screen size rulings: only the authorized ruling may go above the default limit, at its exact limit. */
+export function screenRulingProblems(rulings: readonly { screen: string; limit: number; reason: string }[] = SCREEN_SIZE_RULINGS): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const r of rulings) {
+    if (seen.has(r.screen)) problems.push(`screen size ruling for ${r.screen} is listed twice`);
+    seen.add(r.screen);
+    const allowed = AUTHORIZED_SCREEN_RULINGS[r.screen];
+    if (allowed === undefined)
+      problems.push(`screen size ruling for ${r.screen} (${r.limit / 1024} KB) is not authorized: only accounts (43 KB, user size ruling A) may go above ${SETTINGS_LATER_LIMIT / 1024} KB; every other screen stays at ${SETTINGS_LATER_LIMIT / 1024} KB`);
+    else if (r.limit !== allowed) problems.push(`screen size ruling for ${r.screen} is ${r.limit / 1024} KB, not its authorized ${allowed / 1024} KB`);
+    if (!r.reason.trim()) problems.push(`screen size ruling for ${r.screen} has no reason`);
+  }
+  return problems;
+}
+
+/** The open-load limit for one later chunk (or one address of a screen): the find index's own, a named screen ruling's, else the default. */
+export function laterLimitFor(chunk: { name: string; screen?: string }): number {
+  if (chunk.name === SETTINGS_FIND_MODULE) return SETTINGS_FIND_LIMIT;
+  return (chunk.screen ? SCREEN_SIZE_RULINGS.find((r) => r.screen === chunk.screen)?.limit : undefined) ?? SETTINGS_LATER_LIMIT;
+}
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
 /** The find box's fact readers; the frame loads them lazily, so a screen's new probe-fact reader never grows its chunk. */
@@ -114,6 +149,10 @@ export interface LaterCost extends ChunkCost {
   addresses?: AddressCost[];
 }
 
+interface CostAddress extends AddressCost {
+  screen: string;
+}
+
 export interface SettingsLoad {
   frame: ChunkCost;
   later: LaterCost[];
@@ -131,6 +170,44 @@ interface SourceDynamicImport {
   spec: string;
   marker: SourceMarker;
   moduleScope: boolean;
+  /** The function holding the import is called at module load (an IIFE, or a binding invoked in a top-level statement). */
+  runsAtModuleLoad: boolean;
+  /** The binding's name when `runsAtModuleLoad` comes from a named function. */
+  moduleLoadCall: string | null;
+}
+
+/** Identifier names called in top-level statements (outside every function body), for spotting a marked import whose
+    loader function runs at module load. */
+function topLevelCalls(sf: ts.SourceFile): Set<string> {
+  const names = new Set<string>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) names.add(node.expression.text);
+    ts.forEachChild(node, visit);
+  };
+  for (const stmt of sf.statements) visit(stmt);
+  return names;
+}
+
+/** The name a function expression/arrow is bound to (`const load = () => …`), else its declaration name or null. */
+function functionBindingOf(fn: ts.Node): string | null {
+  if (ts.isFunctionDeclaration(fn) && fn.name) return fn.name.text;
+  let parent: ts.Node | undefined = fn.parent;
+  while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent))) parent = parent.parent;
+  if (parent && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name) && parent.initializer && parent.initializer === fn) return parent.name.text;
+  return null;
+}
+
+/** Whether a function expression is called where it is written (an IIFE), parenthesized or not. */
+function isCalledInline(fn: ts.Node): boolean {
+  const unwrap = (n: ts.Node): ts.Node => {
+    let cur = n;
+    while (ts.isParenthesizedExpression(cur) || ts.isAsExpression(cur) || ts.isSatisfiesExpression(cur)) cur = cur.expression;
+    return cur;
+  };
+  let parent: ts.Node | undefined = fn.parent;
+  while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent))) parent = parent.parent;
+  return !!parent && ts.isCallExpression(parent) && unwrap(parent.expression) === fn;
 }
 
 /** Reads a dynamic import's comments between the import keyword and its specifier. Only a block comment whose whole
@@ -171,18 +248,34 @@ function sourceDynamicImports(file: string, text: string): SourceDynamicImport[]
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const out: SourceDynamicImport[] = [];
-  const visit = (node: ts.Node, inFunction: boolean): void => {
-    const inside = inFunction || ts.isFunctionLike(node);
+  const topCalls = topLevelCalls(sf);
+  const visit = (node: ts.Node, ancestors: readonly ts.Node[]): void => {
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const arg = node.arguments[0];
       if (arg && ts.isStringLiteralLike(arg)) {
         const between = text.slice(node.expression.end, arg.getStart(sf));
-        out.push({ spec: arg.text, marker: sourceMarkerOf(between), moduleScope: !inside });
+        const inFunction = ancestors.some((a) => ts.isFunctionLike(a));
+        const fn = [...ancestors].reverse().find((a) => ts.isFunctionLike(a));
+        let runsAtModuleLoad = false;
+        let moduleLoadCall: string | null = null;
+        if (fn) {
+          const outer = ancestors.slice(0, ancestors.indexOf(fn));
+          const outsideAllFunctions = !outer.some((a) => ts.isFunctionLike(a));
+          if (outsideAllFunctions && isCalledInline(fn)) {
+            runsAtModuleLoad = true;
+            moduleLoadCall = functionBindingOf(fn);
+          } else if (outsideAllFunctions && functionBindingOf(fn) && topCalls.has(functionBindingOf(fn)!)) {
+            runsAtModuleLoad = true;
+            moduleLoadCall = functionBindingOf(fn);
+          }
+        }
+        out.push({ spec: arg.text, marker: sourceMarkerOf(between), moduleScope: !inFunction, runsAtModuleLoad, moduleLoadCall });
       }
     }
-    ts.forEachChild(node, (child) => visit(child, inside));
+    const next = [...ancestors, node];
+    ts.forEachChild(node, (child) => visit(child, next));
   };
-  visit(sf, false);
+  visit(sf, []);
   return out;
 }
 
@@ -215,12 +308,9 @@ function resolveSourceModule(importer: string, spec: string, moduleChunks: Map<s
 /** The registry's shape: each on-open one-of group name mapped to the repo-relative exclusivity test that proves at
     most one member of the group mounts at a time and that references the group name. */
 const ON_OPEN_GROUPS_FILE = "scripts/on-open-groups.json";
-/** The registry's shape: each user-action import "<file>:<specifier>" mapped to the test that proves the chunk loads
-    only on the user action (and at the addresses listed, when the screen mounts it at open there), and the addresses
-    that mount it directly at open: { "test": "<repo-relative test file>", "addresses": ["#/settings/…"] }. */
-const USER_ACTION_IMPORTS_FILE = "scripts/user-action-imports.json";
+/** The registry's shape: each user-action import "<file>:<specifier>" mapped to { "screen", "addresses", "click" }
+    (scripts/user-action-proofs.ts); its proof test is generated, never hand-written. */
 const USER_ACTION_MARKER = "/* user-action */";
-const KIT_PAGES_FILE = "src/lib/settings-pages/index.ts";
 const SCREENS_FILE = "src/components/settings/screens.tsx";
 
 function referencesGroup(text: string, group: string): boolean {
@@ -236,8 +326,8 @@ interface MarkedUserAction {
   importer: string;
   chunks: Set<string>;
   targets: Set<string>;
-  test: string | null;
-  addresses: string[] | null;
+  /** The registry entry once validated (screen, addresses, click). */
+  entry: UserActionEntry | null;
 }
 
 interface DynamicScan {
@@ -275,7 +365,6 @@ function scanDynamic(graph: Record<string, ChunkNode>, moduleChunks: Map<string,
   const problems: string[] = [];
   for (const [chunk, node] of Object.entries(graph)) {
     const dynamic = new Set(node.dynamic ?? []);
-    if (dynamic.size === 0) continue;
     const normal = new Set<string>();
     const action = new Map<string, Set<string>>();
     const grouped = new Map<string, Set<string>>();
@@ -297,21 +386,29 @@ function scanDynamic(graph: Record<string, ChunkNode>, moduleChunks: Map<string,
           continue;
         }
         const key = `${importer}:${imp.spec}`;
+        let markedEntry: MarkedUserAction | null = null;
         if (imp.marker.kind === "user-action") {
           let entry = marked.get(key);
-          if (!entry) marked.set(key, (entry = { key, spec: imp.spec, importer, chunks: new Set(), targets: new Set(), test: null, addresses: null }));
+          if (!entry) marked.set(key, (entry = { key, spec: imp.spec, importer, chunks: new Set(), targets: new Set(), entry: null }));
+          markedEntry = entry;
           entry.chunks.add(chunk);
           if (imp.moduleScope) {
             problems.push(`user-action marker on a module-scope import "${imp.spec}" in ${importer}: move the import into a function, arrow or method body that runs on the user action (an import at module scope loads with the module)`);
+          } else if (imp.runsAtModuleLoad) {
+            problems.push(`user-action import "${key}" runs at module load: ${imp.moduleLoadCall ? `its function "${imp.moduleLoadCall}" is called at module scope` : "the function holding it is called where it is written"} in ${importer}. Move the import into a function called only from the declared click target (or lazily when the click opens its panel)`);
           }
         }
         const resolved = resolveSourceModule(importer, imp.spec, moduleChunks);
-        if (!resolved) continue;
+        if (!resolved) {
+          if (markedEntry) problems.push(`user-action import "${key}" resolves to no chunk in the build graph: "${imp.spec}" from ${importer} names no built module. Fix the specifier or its marker`);
+          continue;
+        }
+        let anyTarget = false;
         for (const target of moduleChunks.get(resolved) ?? []) {
           if (!dynamic.has(target)) continue;
+          anyTarget = true;
           if (imp.marker.kind === "user-action") {
-            const entry = marked.get(key)!;
-            entry.targets.add(target);
+            markedEntry!.targets.add(target);
             let keys = action.get(target);
             if (!keys) action.set(target, (keys = new Set()));
             keys.add(key);
@@ -321,6 +418,9 @@ function scanDynamic(graph: Record<string, ChunkNode>, moduleChunks: Map<string,
             if (!set) grouped.set(target, (set = new Set()));
             set.add(imp.marker.group);
           } else normal.add(target);
+        }
+        if (!anyTarget && markedEntry) {
+          problems.push(`user-action import "${key}" resolves to no chunk in the build graph: "${imp.spec}" from ${importer} builds no dynamic chunk of its own. Fix the specifier so the marked import loads its own chunk`);
         }
       }
     }
@@ -367,246 +467,75 @@ function validateOnOpenGroups(scan: DynamicScan, sourceRoot: string, problems: s
   }
 }
 
-/** Reads and checks each marked user-action import's registry entry: it must exist, carry a test file and an addresses
-    list (`[]` when only a user action loads the chunk), and the test file must exist and name the specifier. The
-    addresses themselves are checked against the screens' openable addresses once those are listed. */
-function checkUserActionRegistry(scan: DynamicScan, sourceRoot: string, problems: string[]): void {
-  const registry = readRegistryObject(sourceRoot, USER_ACTION_IMPORTS_FILE, 'mapping "<file>:<specifier>" to { "test": "<file>", "addresses": [...] } entries', problems);
-  const testTexts = new Map<string, string | null>();
+/** Checks each marked user-action import's registry entry exists and has the generated-proof shape (screen, addresses,
+    click target); the entry is recorded on the marked import. The addresses and generated proof are checked once the
+    screens' openable addresses are listed. */
+function checkUserActionRegistry(scan: DynamicScan, sourceRoot: string, problems: string[]): Record<string, unknown> {
+  const registry = readRegistryObject(sourceRoot, USER_ACTION_IMPORTS_FILE, 'mapping "<file>:<specifier>" to { "screen", "addresses", "click" } entries', problems);
   for (const key of [...scan.marked.keys()].sort()) {
-    const entry = scan.marked.get(key)!;
+    const marked = scan.marked.get(key)!;
     const raw = registry[key];
     if (raw === undefined) {
-      problems.push(`user-action import "${key}" is not registered: add "${key}": { "test": "<repo-relative test file>", "addresses": [] } to ${USER_ACTION_IMPORTS_FILE}; the test must mount the screen, show the chunk is not requested on open and is requested after the named click`);
+      problems.push(`user-action import "${key}" is not registered: add "${key}": { "screen": "<settings screen>", "addresses": [], "click": { "mark": "<data-item mark>" } or { "text": "<visible label>" } } to ${USER_ACTION_IMPORTS_FILE}; its proof test is generated by node --import tsx ${USER_ACTION_GENERATOR}`);
       continue;
     }
-    if (typeof raw === "string") {
-      problems.push(`user-action registry entry "${key}" has no addresses list: write { "test": "<repo-relative test file>", "addresses": [] } in ${USER_ACTION_IMPORTS_FILE} (list the addresses that mount the chunk at mount, or [] when only a user action loads it)`);
-      continue;
-    }
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      problems.push(`user-action registry entry "${key}" is not { "test": "<repo-relative test file>", "addresses": [] }: fix its entry in ${USER_ACTION_IMPORTS_FILE}`);
-      continue;
-    }
-    const obj = raw as Record<string, unknown>;
-    if (typeof obj.test !== "string" || !obj.test.trim()) {
-      problems.push(`user-action registry entry "${key}" has no test file: write { "test": "<repo-relative test file>", "addresses": [...] } in ${USER_ACTION_IMPORTS_FILE}`);
-    } else {
-      entry.test = obj.test;
-    }
-    if (!Object.hasOwn(obj, "addresses")) {
-      problems.push(`user-action registry entry "${key}" has no addresses list: add "addresses": [] (or the addresses that mount the chunk at mount) beside its "test" in ${USER_ACTION_IMPORTS_FILE}`);
-    } else if (!Array.isArray(obj.addresses) || !obj.addresses.every((a) => typeof a === "string" && a.trim().length > 0)) {
-      problems.push(`user-action registry entry "${key}" addresses must be a list of address hashes (e.g. ["#/settings/accounts/openai"]): fix its "addresses" in ${USER_ACTION_IMPORTS_FILE}`);
-    } else {
-      entry.addresses = obj.addresses as string[];
-    }
-    if (!entry.test) continue;
-    const testPath = join(sourceRoot, entry.test);
-    if (!existsSync(testPath)) {
-      problems.push(`user-action import "${key}" test file "${entry.test}" does not exist: add the test that mounts the screen, shows the chunk is not requested on open and is requested after the named click, or fix its path in ${USER_ACTION_IMPORTS_FILE}`);
-      continue;
-    }
-    let text = testTexts.get(entry.test);
-    if (text === undefined) {
-      try {
-        text = readFileSync(testPath, "utf8");
-      } catch {
-        text = null;
-      }
-      testTexts.set(entry.test, text);
-    }
-    if (text === null || !text.includes(entry.spec)) {
-      problems.push(`user-action import "${key}" test file "${entry.test}" does not reference the specifier "${entry.spec}": make the test name the specifier in its open/click check`);
-    }
+    const parsed = parseUserActionEntry(key, raw, SCREENS);
+    problems.push(...parsed.problems);
+    if (parsed.entry) marked.entry = parsed.entry;
   }
   for (const key of Object.keys(registry).sort()) {
     if (!scan.marked.has(key)) problems.push(`user-action registry entry "${key}" no longer matches an import marked user-action in the build: remove it from ${USER_ACTION_IMPORTS_FILE} or restore the marker on that import`);
   }
+  return registry;
 }
 
-/** One openable address of a screen: the plain screen open, a section or item address from Kit's page, an account
-    provider tab, or the merge-queue project form. */
-interface ScreenAddress {
-  address: string;
-  kind: "screen" | "section" | "account" | "project";
-  id?: string;
-  pattern?: boolean;
-}
-
-interface CostAddress extends AddressCost {
-  screen: string;
-}
-
-let pagesImportSeq = 0;
-
-/** A dynamic import of a runtime path. Built with Function, and the call spelled so the literal does not sit in the
-    minified script: tsx's dynamic-import transform runs its lexer over a shebang script and rejects it, while Node,
-    Bun and tsx all still resolve the .ts module through the host's loader. */
-const importModule = new Function("spec", ["return im", "port(spec)"].join("")) as (spec: string) => Promise<unknown>;
-
-/** Kit's pages (`src/lib/settings-pages/index.ts`), the same object the frame's address resolver reads, loaded from the
-    source root so a fixture's own pages are read instead of the repo's. Throws (fails closed) when it is missing,
-    cannot be loaded or exports no PAGES object. */
-async function loadKitPages(sourceRoot: string, screens: readonly string[]): Promise<Record<string, unknown>> {
-  const file = join(sourceRoot, KIT_PAGES_FILE);
-  if (!existsSync(file)) {
-    throw new Error(`cannot list the openable addresses of screen "${screens[0]}": ${KIT_PAGES_FILE} is missing under the source root (the guard reads the same page list the frame's address resolver does)`);
-  }
-  let mod: unknown;
-  try {
-    const spec = pathToFileURL(file).href + "?v=" + ++pagesImportSeq;
-    mod = await importModule(spec);
-  } catch (err) {
-    throw new Error(`cannot list the openable addresses of screens (${screens.join(", ")}): ${KIT_PAGES_FILE} could not be loaded: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  const pages = (mod as { PAGES?: unknown } | null)?.PAGES;
-  if (!pages || typeof pages !== "object" || Array.isArray(pages)) {
-    throw new Error(`cannot list the openable addresses of screens (${screens.join(", ")}): ${KIT_PAGES_FILE} exports no PAGES object`);
-  }
-  return pages as Record<string, unknown>;
-}
-
-/** Every openable address of one screen, in order: its plain address, its sections and item addresses from Kit's
-    pages as `pageSections` lists them (the frame's resolver's own lookup), then the screen-qualified forms the router
-    opens (account provider tabs, the merge-queue project form). Every address is checked with the router's own
-    parser and resolver; an unknown route form or an unresolvable part throws (fails closed), never silently skips. */
-function openableAddressesOf(screen: string, pages: Record<string, unknown>, qualified: readonly ScreenQualifiedAddress[], opts: { accounts: readonly string[] }): ScreenAddress[] {
-  const out: ScreenAddress[] = [];
-  const plain = formatSettingsAddress(screen as Screen);
-  const plainAt = parseSettingsAddress(plain, opts);
-  if (!plainAt || plainAt.screen !== screen || plainAt.section !== null || plainAt.invalidSection || plainAt.project || plainAt.account) {
-    throw new Error(`cannot list the openable addresses of screen "${screen}": "${plain}" is not a route the frame opens (unknown screen name or route form)`);
-  }
-  out.push({ address: plain, kind: "screen" });
-  const rawPage = pages[screen];
-  if (!rawPage || typeof rawPage !== "object" || Array.isArray(rawPage)) {
-    throw new Error(`cannot list the openable addresses of screen "${screen}": ${KIT_PAGES_FILE} has no page for it`);
-  }
-  const page = rawPage as { screen?: unknown; sections?: unknown };
-  if (page.screen !== screen) {
-    throw new Error(`cannot list the openable addresses of screen "${screen}": its page in ${KIT_PAGES_FILE} says it is ${JSON.stringify(page.screen)}'s`);
-  }
-  if (!Array.isArray(page.sections)) {
-    throw new Error(`cannot list the openable addresses of screen "${screen}": its page in ${KIT_PAGES_FILE} has no sections list`);
-  }
-  const sections: SectionsOf = (s) => {
-    const p = pages[s];
-    return p && typeof p === "object" ? pageSections(p as never, EVERY_ITEM_SHOWN) : [];
-  };
-  let entries: readonly SectionEntry[];
-  try {
-    entries = pageSections(rawPage as never, EVERY_ITEM_SHOWN);
-  } catch (err) {
-    throw new Error(`cannot list the openable addresses of screen "${screen}": its page could not be read: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  const seen = new Set<string>();
-  for (const entry of entries) {
-    if (seen.has(entry.id)) throw new Error(`cannot list the openable addresses of screen "${screen}": its page lists the section address "${entry.id}" more than once`);
-    seen.add(entry.id);
-    const hash = formatSettingsAddress(screen as Screen, entry.id);
-    const parsed = parseSettingsAddress(hash, opts);
-    if (!parsed || parsed.screen !== screen || parsed.section !== entry.id || parsed.invalidSection) {
-      throw new Error(`cannot list the openable addresses of screen "${screen}": the page address "${entry.id}" ("${hash}") is not a route the frame opens (unknown route form: a section id is lowercase words joined by hyphens)`);
-    }
-    const resolved = resolveSettingsAddress(hash, sections, opts);
-    if (!resolved || resolved.screen !== screen || resolved.section !== entry.id || resolved.reason) {
-      throw new Error(`cannot list the openable addresses of screen "${screen}": the page address "${hash}" does not resolve to a section of its page (unresolvable part${resolved?.reason ? `: ${resolved.reason}` : ""})`);
-    }
-    out.push({ address: hash, kind: "section", id: entry.id });
-  }
-  for (const q of qualified) {
-    if (q.screen !== screen) continue;
-    const parsed = parseSettingsAddress(q.example, opts);
-    if (!parsed || parsed.screen !== screen) {
-      throw new Error(`cannot list the openable addresses of screen "${screen}": "${q.form}" is not a route the frame opens (unknown route form)`);
-    }
-    out.push({ address: q.form, kind: q.kind, ...(q.id ? { id: q.id } : {}), ...(q.pattern ? { pattern: true } : {}) });
-  }
-  return out;
-}
-
-function referencesAddress(text: string, address: string, pattern: boolean): boolean {
-  if (!pattern) return text.includes(address);
-  const at = address.indexOf("<");
-  return text.includes(at > 0 ? address.slice(0, at) : address);
-}
-
-/** Checks each user-action entry's addresses against the screens' openable addresses: every listed address must be an
-    openable address of the screen that loads the marked chunk (not its plain open), and the registry test must name
-    it. Answers each import's accepted addresses for the address closures; fails closed when the import cannot be tied
-    to a screen or the screens' addresses could not be listed. */
+/** Checks each entry's screen against the screens the build actually loads its marked chunk for, and every listed
+    address against that screen's openable addresses (never the plain screen open). Answers each import's accepted
+    addresses for the address closures; fails closed when the screen list or its addresses could not be listed. */
 function checkUserActionAddresses(args: {
   scan: DynamicScan;
   screened: readonly string[] | null;
   addressesByScreen: Map<string, ScreenAddress[]>;
   reachableByScreen: Map<string, Set<string>>;
-  sourceRoot: string;
   problems: string[];
 }): Map<string, string[]> {
-  const { scan, screened, addressesByScreen, reachableByScreen, sourceRoot, problems } = args;
-  const opts = { accounts: ACCOUNT_TABS };
+  const { scan, screened, addressesByScreen, reachableByScreen, problems } = args;
   const valid = new Map<string, string[]>();
-  const index = new Map<string, { screen: string; addr: ScreenAddress }[]>();
-  for (const [screen, list] of addressesByScreen) {
-    for (const addr of list) {
-      let owners = index.get(addr.address);
-      if (!owners) index.set(addr.address, (owners = []));
-      owners.push({ screen, addr });
-    }
-  }
-  const testTexts = new Map<string, string>();
-  const readTest = (file: string): string => {
-    let text = testTexts.get(file);
-    if (text === undefined) {
-      try {
-        text = readFileSync(join(sourceRoot, file), "utf8");
-      } catch {
-        text = "";
-      }
-      testTexts.set(file, text);
-    }
-    return text;
-  };
   for (const key of [...scan.marked.keys()].sort()) {
-    const entry = scan.marked.get(key)!;
-    if (entry.addresses === null) continue;
+    const marked = scan.marked.get(key)!;
+    const entry = marked.entry;
+    if (!entry) continue;
     if (screened === null) {
-      if (entry.addresses.length > 0) {
-        problems.push(`user-action import "${key}" lists addresses (${entry.addresses.join(", ")}) but the screens' openable addresses could not be listed: ${SCREENS_FILE} is missing under the source root, so the guard cannot prove which addresses mount the chunk (use addresses: [] or point the guard at the repo root)`);
-      }
+      problems.push(`user-action import "${key}" is registered, but the Settings screens' openable addresses could not be listed: ${SCREENS_FILE} and ${KIT_PAGES_FILE} are missing under the source root, so its screen, addresses and generated proof cannot be checked (point the guard at the repo root or add the screen list and pages)`);
       continue;
     }
     const candidates = screened.filter((s) => {
       const reach = reachableByScreen.get(s);
       if (!reach) return false;
-      for (const c of entry.chunks) if (reach.has(c)) return true;
+      for (const c of marked.chunks) if (reach.has(c)) return true;
       return false;
     });
     if (candidates.length === 0) {
-      problems.push(`user-action import "${key}" (marked in "${entry.importer}") cannot be matched to a Settings screen: no screen's open closure loads the chunk${entry.chunks.size ? ` (${[...entry.chunks].sort().join(", ")})` : ""}, so its addresses can't be listed; add its screen to ${SCREENS_FILE} or fix the import`);
+      problems.push(`user-action import "${key}" (marked in "${marked.importer}") cannot be matched to a Settings screen: no screen's open closure loads the chunk${marked.chunks.size ? ` (${[...marked.chunks].sort().join(", ")})` : ""}, so its addresses and proof can't be listed; add its screen to ${SCREENS_FILE} or fix the import`);
       continue;
     }
+    if (!candidates.includes(entry.screen)) {
+      problems.push(`user-action registry entry "${key}" names screen "${entry.screen}", but the build's chunk graph loads its marked chunk for screen(s) ${candidates.join(", ")}: fix "screen" in ${USER_ACTION_IMPORTS_FILE}`);
+      continue;
+    }
+    const openable = addressesByScreen.get(entry.screen) ?? [];
     const accepted: string[] = [];
     for (const address of entry.addresses) {
-      const owners = index.get(address) ?? [];
-      const owner = owners.find((o) => candidates.includes(o.screen));
+      const owner = openable.find((a) => a.address === address);
       if (!owner) {
-        const elsewhere = [...new Set(owners.map((o) => o.screen))];
-        const parsed = parseSettingsAddress(address, opts);
-        const candidateNames = candidates.join(", ");
-        const fixes = `use one of ${candidateNames}'s openable addresses (${(addressesByScreen.get(candidates[0]!) ?? []).map((a) => `"${a.address}"`).join(", ")}) or remove it from ${USER_ACTION_IMPORTS_FILE}`;
-        if (elsewhere.length) problems.push(`user-action import "${key}" lists address "${address}", which opens ${elsewhere.join(", ")} rather than ${candidateNames}: ${fixes}`);
-        else if (!parsed) problems.push(`user-action import "${key}" lists address "${address}", which is not a route the frame opens (unknown route form): ${fixes}`);
-        else problems.push(`user-action import "${key}" lists address "${address}", which is not an openable address of ${candidateNames} (it does not resolve to a section or part of that screen): ${fixes}`);
+        const elsewhere = [...addressesByScreen.entries()].filter(([s, list]) => s !== entry.screen && list.some((a) => a.address === address)).map(([s]) => s);
+        const fix = `use one of ${entry.screen}'s openable addresses (${openable.map((a) => `"${a.address}"`).join(", ")}) or remove it from "addresses" in ${USER_ACTION_IMPORTS_FILE}`;
+        if (elsewhere.length) problems.push(`user-action import "${key}" lists address "${address}", which opens ${elsewhere.join(", ")} rather than ${entry.screen}: ${fix}`);
+        else problems.push(`user-action import "${key}" lists address "${address}", which is not an openable address of ${entry.screen} (unknown route form or unresolvable part): ${fix}`);
         continue;
       }
-      if (owner.addr.kind === "screen") {
-        problems.push(`user-action import "${key}" lists the plain screen address "${address}" of ${owner.screen}: a chunk marked user-action loads only on an action at the screen's own open; remove the address from ${USER_ACTION_IMPORTS_FILE} or drop the user-action marker if the screen mounts it at open`);
-        continue;
-      }
-      if (entry.test && !referencesAddress(readTest(entry.test), address, !!owner.addr.pattern)) {
-        problems.push(`user-action import "${key}" test file "${entry.test}" does not reference the address "${address}": have the test open that address and assert the chunk loads at mount there, or remove the address from ${USER_ACTION_IMPORTS_FILE}`);
+      if (owner.kind === "screen") {
+        problems.push(`user-action import "${key}" lists the plain screen address "${address}" of ${entry.screen}: a chunk marked user-action loads only on an action at the screen's own open; remove the address from ${USER_ACTION_IMPORTS_FILE} or drop the user-action marker if the screen mounts it at open`);
         continue;
       }
       accepted.push(address);
@@ -614,6 +543,67 @@ function checkUserActionAddresses(args: {
     valid.set(key, accepted);
   }
   return valid;
+}
+
+/** Regenerates each screen's proof test from the registry and compares it byte for byte with the file on disk: a
+    hand-edited, comment-only, no-op or stale generated file is red, naming the generator command. Also rejects a stale
+    generated file that matches no screen in the registry. */
+function checkGeneratedProofs(args: {
+  scan: DynamicScan;
+  sourceRoot: string;
+  addressesByScreen: Map<string, ScreenAddress[]>;
+  problems: string[];
+}): void {
+  const { scan, sourceRoot, addressesByScreen, problems } = args;
+  const byScreen = new Map<string, ProofEntry[]>();
+  for (const key of [...scan.marked.keys()].sort()) {
+    const marked = scan.marked.get(key)!;
+    const entry = marked.entry;
+    if (!entry || !addressesByScreen.has(entry.screen)) continue;
+    const split = splitRegistryKey(key);
+    if (!split) {
+      problems.push(`user-action registry entry "${key}" is not "<file>:<specifier>"`);
+      continue;
+    }
+    const target = resolveSpecifierSource(sourceRoot, split.importer, split.spec);
+    if (!target) {
+      problems.push(`user-action import "${key}" resolves to no source module for its generated proof: "${split.spec}" from ${split.importer} names no file under the source root`);
+      continue;
+    }
+    let list = byScreen.get(entry.screen);
+    if (!list) byScreen.set(entry.screen, (list = []));
+    list.push({ key, spec: split.spec, target, addresses: entry.addresses, click: entry.click });
+  }
+  const expectedPaths = new Set<string>();
+  for (const [screen, entries] of byScreen) {
+    const addresses = (addressesByScreen.get(screen) ?? []).map((a) => a.address);
+    const expected = proofFileText({ screen, addresses, entries });
+    const rel = generatedProofPath(screen);
+    expectedPaths.add(rel);
+    const file = join(sourceRoot, rel);
+    if (!existsSync(file)) {
+      problems.push(`generated user-action proof "${rel}" is missing for screen "${screen}": run node --import tsx ${USER_ACTION_GENERATOR} (never hand-write it)`);
+      continue;
+    }
+    let actual: string;
+    try {
+      actual = readFileSync(file, "utf8");
+    } catch (err) {
+      problems.push(`generated user-action proof "${rel}" could not be read for screen "${screen}": ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    }
+    if (actual !== expected) {
+      problems.push(`generated user-action proof "${rel}" does not match the generated text for screen "${screen}": run node --import tsx ${USER_ACTION_GENERATOR} and never hand-edit it`);
+    }
+  }
+  const libDir = join(sourceRoot, "src/lib");
+  if (existsSync(libDir)) {
+    for (const name of readdirSync(libDir).sort()) {
+      const rel = `src/lib/${name}`;
+      if (!GENERATED_PROOF_PATH.test(rel)) continue;
+      if (!expectedPaths.has(rel)) problems.push(`generated user-action proof "${rel}" matches no registry entries: remove it or add its screen's entries to ${USER_ACTION_IMPORTS_FILE} and run node --import tsx ${USER_ACTION_GENERATOR}`);
+    }
+  }
 }
 
 /** The Settings screen loader's direct imports per screen: everything the screen loads when its tab opens. A missing
@@ -662,6 +652,7 @@ function screenEntryModules(sourceRoot: string, moduleChunks: Map<string, Set<st
   };
   visit(sf);
   if (!found) throw new Error(`cannot list Settings' openable addresses: ${SCREENS_FILE} has no SCREEN_CHUNKS object literal`);
+  if (out.length === 0) throw new Error(`cannot list Settings' openable addresses: ${SCREENS_FILE}'s SCREEN_CHUNKS is empty: add every Settings screen's loader (SETTINGS_TABS)`);
   return out;
 }
 
@@ -705,16 +696,42 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   const frameFiles = closure(root, first);
   const loaded = new Set([...first, ...frameFiles]);
   const moduleChunks = moduleChunksOf(graph);
+  const rulingProblems = screenRulingProblems();
+  if (rulingProblems.length) throw new Error(rulingProblems.join("; "));
   const scan = scanDynamic(graph, moduleChunks, sourceRoot);
   const problems = [...scan.problems];
   validateOnOpenGroups(scan, sourceRoot, problems);
   checkUserActionRegistry(scan, sourceRoot, problems);
+  const hasPages = existsSync(join(sourceRoot, KIT_PAGES_FILE));
   const screens = screenEntryModules(sourceRoot, moduleChunks);
+  if (screens === null && hasPages) {
+    throw new Error(`cannot list Settings' openable addresses: ${SCREENS_FILE} is missing while ${KIT_PAGES_FILE} exists: add every screen's loader in SCREEN_CHUNKS`);
+  }
+  const isRepoRoot = resolve(sourceRoot) === resolve(import.meta.dirname, "..");
   const addressOpts = { accounts: ACCOUNT_TABS };
   const qualified = screens ? screenQualifiedAddresses(addressOpts) : [];
   const pages = screens ? await loadKitPages(sourceRoot, screens.map((s) => s.screen)) : null;
   const addressesByScreen = new Map<string, ScreenAddress[]>();
   if (screens && pages) {
+    const names = new Set(screens.map((s) => s.screen));
+    for (const s of names) {
+      if (!(SCREENS as readonly string[]).includes(s)) {
+        throw new Error(`cannot list Settings' openable addresses: ${SCREENS_FILE}'s SCREEN_CHUNKS names "${s}", which is not one of SETTINGS_TABS (${SCREENS.join(", ")})`);
+      }
+    }
+    const pageKeys = Object.keys(pages);
+    for (const p of pageKeys) {
+      if (!(SCREENS as readonly string[]).includes(p)) throw new Error(`cannot list Settings' openable addresses: ${KIT_PAGES_FILE} has a page for "${p}", which is not one of SETTINGS_TABS`);
+      if (!names.has(p)) {
+        throw new Error(`cannot list the openable addresses of screen "${p}": ${KIT_PAGES_FILE} has its page, but ${SCREENS_FILE}'s SCREEN_CHUNKS has no entry for it: add its screen loader`);
+      }
+    }
+    if (isRepoRoot || pageKeys.length >= SCREENS.length) {
+      const missingPages = SCREENS.filter((s) => !pageKeys.includes(s));
+      if (missingPages.length) throw new Error(`cannot list Settings' openable addresses: ${KIT_PAGES_FILE} is missing screen(s) ${missingPages.join(", ")} (every one of SETTINGS_TABS needs its page)`);
+      const missingScreens = SCREENS.filter((s) => !names.has(s));
+      if (missingScreens.length) throw new Error(`cannot list the openable addresses of screen(s) ${missingScreens.join(", ")}: ${SCREENS_FILE}'s SCREEN_CHUNKS has no entry (every one of SETTINGS_TABS needs its screen loader)`);
+    }
     for (const entry of screens) addressesByScreen.set(entry.screen, openableAddressesOf(entry.screen, pages, qualified, addressOpts));
   }
   const dynamicRoots = [...new Set(frameFiles.flatMap((f) => graph[f]?.dynamic ?? []))].filter((f) => !loaded.has(f) && graph[f]);
@@ -750,7 +767,8 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
     }
   }
   const screened = screens ? screens.map((s) => s.screen) : null;
-  const validAddresses = checkUserActionAddresses({ scan, screened, addressesByScreen, reachableByScreen, sourceRoot, problems });
+  const validAddresses = checkUserActionAddresses({ scan, screened, addressesByScreen, reachableByScreen, problems });
+  checkGeneratedProofs({ scan, sourceRoot, addressesByScreen, problems });
   if (problems.length) throw new Error(problems.join("; "));
   const userActionAddresses = new Map<string, Map<string, Set<string>>>();
   for (const [key, addresses] of validAddresses) {
@@ -843,7 +861,7 @@ export async function measureSettings(dist: string, sourceRoot = process.cwd()):
   for (const c of later) for (const a of c.addresses ?? []) if (c.screen) costByAddress.set(a.address, { ...a, screen: c.screen });
   for (const [key, addresses] of validAddresses) {
     const entry = scan.marked.get(key)!;
-    if (addresses.length === 0 || entry.targets.size === 0) continue;
+    if (addresses.length === 0) continue;
     for (const address of addresses) {
       const c = costByAddress.get(address);
       if (!c) {
@@ -871,7 +889,7 @@ export function settingsLimitProblems(load: SettingsLoad): string[] {
     problems.push(`the Settings frame is ${kb1(load.frame.gzip)} gzipped, over its ${kb(SETTINGS_FRAME_LIMIT)} limit: ${load.frame.files.join(", ")}. Load what it gained with the screen or the find box that needs it.`);
   }
   for (const c of load.later) {
-    const limit = c.name === SETTINGS_FIND_MODULE ? SETTINGS_FIND_LIMIT : SETTINGS_LATER_LIMIT;
+    const limit = laterLimitFor({ name: c.name, screen: c.screen });
     if (c.screen && c.addresses?.length) {
       for (const a of c.addresses) {
         if (a.gzip <= limit) continue;

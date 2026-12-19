@@ -315,7 +315,7 @@ test("picking the default sender and Off through the composite saves them throug
   assert.deepEqual(s.file.sender, { local: { socket: "/srv/wa/sender.sock" } });
 });
 
-test("a failed read draws one banner for the two forms, with the server's reason in it, and after Try Again none stays", async () => {
+test("a failed read draws one banner for the two forms, and after Try Again none stays", async () => {
   let fail = true;
   const calls: string[] = [];
   const t: Transport = async (path, req) => {

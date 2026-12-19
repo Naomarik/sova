@@ -7,17 +7,17 @@ import { PROJECT_IDS, projectChangesOf, type ProjectIds } from "../lib/merge-que
 import { hasOriginOf } from "../lib/merge-queue-form";
 import { changeLines, saveConfirmWords } from "../lib/merge-queue-settings";
 import { projectLockNow } from "../lib/settings-forms/merge-queue";
-import { createHeld } from "../lib/settings-kit/held";
 import { ButtonRow, readLineId } from "./form/rows";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
+import { mergeQueueHeldOf } from "../lib/merge-queue-screen";
 
 const sentence = (t: string): string => (/[.?!]$/.test(t) ? t : `${t}.`);
 
 
 export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }): JSX.Element | null {
   const form = () => ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("merge-queue.land"));
-  const held = () => (form() ? createHeld(form()!) : null);
+  const held = () => (form() ? mergeQueueHeldOf(form()!) : null);
   const fld = (id: ProjectIds) => form()?.field(id as never) as FieldBinding<any> | undefined;
   const readLine = readLineId("merge-queue");
   const busy = () => form()?.saving() === true || S.busyNow() || S.confirmBusyNow();

@@ -15,7 +15,6 @@ import { folderGroup } from "../lib/folder-sources";
 import { tildePath } from "../lib/format";
 import { settingsProject, closeSettings } from "../lib/settings-nav";
 import { projectTabHref } from "../lib/projects-route";
-import { createHeld } from "../lib/settings-kit/held";
 import { readLineId } from "./form/rows";
 import { ButtonRow, SwitchRow } from "./form/rows";
 import { PageView, type FormWords, type MultiFormWords } from "./form/page";
@@ -23,6 +22,7 @@ import { Banner, CopyButton } from "./ui";
 import { MergeQueueSelect } from "./MergeQueueControls";
 import * as S from "../lib/merge-queue-state";
 import { mergeQueueLive } from "../lib/merge-queue-live";
+import { mergeQueueHeldOf } from "../lib/merge-queue-screen";
 export { mergeQueueLive };
 import { copyText, home } from "../lib/ui-state";
 import { PAGE } from "../lib/settings-pages/merge-queue";
@@ -503,7 +503,7 @@ function proposedQuick(forms: readonly FormBinding<any>[]): boolean {
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes("merge-queue.land"));
   if (!form) return false;
   if (form.dirty() || form.problem() !== null || form.error() !== null) return true;
-  if (createHeld(form).confirming()) return true;
+  if (mergeQueueHeldOf(form).confirming()) return true;
   if (S.lastSaveNow() !== null && (form.said() !== null || Object.hasOwn(S.mergeQueueOverride() ?? {}, "lastSave"))) return true;
   return S.saveErrorNow() !== null;
 }

@@ -92,6 +92,9 @@ export interface MergeQueueLive extends MergeQueueForms {
   dispose(): void;
 }
 
+/** The hold of an own-confirm project form: reads the form's one hold (this module makes it and joins it). */
+export const mergeQueueHeldOf = (form: FormBinding<any>): Held => createHeld(form);
+
 const messageOf = (err: unknown): string => (err instanceof TypeError ? "The Sova server isn't reachable." : refusalOf(err));
 
 /**
@@ -103,7 +106,6 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
   const announce = deps.announce ?? appAnnounce;
   const leaveSettings = deps.closeSettings ?? closeSettings;
   const navigate = deps.navigate ?? ((hash: string) => void (typeof location !== "undefined" && (location.hash = hash)));
-  const join = deps.join ?? joinHold;
   const notify = deps.notify ?? (() => {});
   setQueueChangedNotifier(notify);
   let generation = 0;
@@ -120,7 +122,7 @@ export function createMergeQueueLive(deps: MergeQueueLiveDeps): MergeQueueLive {
     list = [switchForm, computerForm, projectForm];
     const held = createHeld(projectForm);
     leaveHold();
-    leaveHold = join(held);
+    leaveHold = deps.join ? deps.join(held) : joinHold(held);
     scopeProject = scope.id || null;
     return { switchForm, computerForm, projectForm, held };
   };

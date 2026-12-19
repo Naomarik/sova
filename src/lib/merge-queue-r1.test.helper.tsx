@@ -14,7 +14,7 @@ import { MERGE_QUEUE } from "../../shared/settings/merge-queue";
 import { MergeQueueChecksEditor, MergeQueueLandEditor, MergeQueueReviewModelEditor, MergeQueueScanEditor, MergeQueueThreadModelEditor, mergeQueueCheckParts } from "../components/MergeQueueFieldEditors";
 import type { ProjectIds } from "./merge-queue-form";
 import { setMergeQueueOverride, type MergeQueueOverride } from "./merge-queue-state";
-import { createHeld } from "./settings-kit/held";
+import { mergeQueueHeldOf } from "./merge-queue-screen";
 
 export { MERGE_QUEUE_WORDS, MERGE_QUEUE_VIEWS, MERGE_QUEUE_FORM_OPTIONS } from "../components/MergeQueueSettings";
 import { MERGE_QUEUE_EDITORS as LAZY_EDITORS, MERGE_QUEUE_VIEWS } from "../components/MergeQueueSettings";
@@ -177,7 +177,7 @@ const pickReviewModel = (forms: readonly FormBinding<any>[]): void => {
 };
 const openConfirm = (forms: readonly FormBinding<any>[]): void => {
   stageSquash(forms);
-  createHeld(projectFormOf(forms)).begin();
+  mergeQueueHeldOf(projectFormOf(forms)).begin();
 };
 
 export const MERGE_QUEUE_STATES: Readonly<Record<string, ReturnType<typeof named>>> = {

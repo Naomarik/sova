@@ -1032,10 +1032,10 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
 
 /**
  * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
- * draws (`editor.actions`) and a view the facts it draws (`view.facts`). Each declared id's mark is drawn inside that
- * editor's mark(s) (its settings' `data-item`) or inside the elements of the view's `parts` in some state; and an
- * action drawn inside an editor (not a page-level button) or a fact inside a view (not already named by its parts)
- * is declared. Each problem is one line.
+ * draws (`editor.actions`), and a view the facts (`view.facts`) and actions (`view.actions`) it draws. Each declared
+ * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
+ * `parts` in some state; and an action drawn inside an editor (not a page-level button), or a fact or action drawn
+ * inside a view (not already named by its parts), is declared. Each problem is one line.
  */
 export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<Screen>[], states: readonly string[]): string[] {
   const problems: string[] = [];
@@ -1056,9 +1056,12 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
     }
     if ("view" in it) {
       const drawn = (out: string) => (it.parts as readonly string[]).flatMap((p) => elementsOf(out, p)).join("\n");
-      const declared = (it.facts ?? []) as readonly string[];
-      for (const f of declared) if (!states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
-      for (const f of facts) if (!declared.includes(f) && !(it.parts as readonly string[]).includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: draws fact ${f}, which it doesn't declare (facts)`);
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      for (const f of declaredFacts) if (!states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && !(it.parts as readonly string[]).includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: draws fact ${f}, which it doesn't declare (facts)`);
+      const declaredActions = (it.actions ?? []) as readonly string[];
+      for (const a of declaredActions) if (!states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declaredActions.includes(a) && !(it.parts as readonly string[]).includes(a) && states.some((out) => draws(drawn(out), a))) problems.push(`view ${it.view}: draws action ${a}, which it doesn't declare (actions)`);
     }
   }
   return problems;

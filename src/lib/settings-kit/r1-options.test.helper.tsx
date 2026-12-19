@@ -1,7 +1,7 @@
 // A screen module for the render check's form options (src/lib/settings-kit-r1-rules.test.ts): two forms of one
 // screen, where the first one's save locks the second, as a screen's component exports them for r1Render's `options`
 // part. No rebuilt screen has two forms yet.
-import type { FormBinding, FormRead, FormSpec, WriteAnswer } from "../../../shared/settings-kit";
+import type { FormBinding, FormRead, FormSpec, FormStatus, WriteAnswer } from "../../../shared/settings-kit";
 import type { ScreenFormOptions } from "./form";
 
 export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
@@ -13,6 +13,12 @@ export const OWN_WORDS = {
   saveFailed: "Couldn't save the alignment settings.",
   saveUnchanged: "Your alignment settings are unchanged.",
 };
+
+/** Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging do. */
+export const PER_FORM_WORDS = (form: FormStatus) =>
+  form.label === "Review"
+    ? { readFailed: "Couldn't read the review setting.", saveFailed: "Couldn't save the review setting.", saveUnchanged: "Your review setting is unchanged." }
+    : { readFailed: "Couldn't read the align file.", saveFailed: "Couldn't save the align file.", saveUnchanged: "Your align file is unchanged." };
 
 export const OPTIONS_LOCKED = "The align file is being saved: wait for it.";
 
@@ -35,3 +41,8 @@ export const OPTIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
   const file = (): FormBinding<any> | undefined => forms().find((f) => f.spec.label === "Align file");
   return { locked: () => (file()?.saving() ? OPTIONS_LOCKED : null) };
 };
+
+/** An immediate form of another screen: its failed change is said on its row only. */
+export const IMMEDIATE_SPECS: readonly FormSpec<any>[] = [
+  { screen: "general", label: "Summary line", save: "immediate", settings: ["general.summary-line"], read: unread, write: unwritten },
+];

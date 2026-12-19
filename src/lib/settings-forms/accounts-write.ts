@@ -149,7 +149,8 @@ export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: Form
     landed = true;
   }
 
-  if (!live) return { ok: true, read: { values: was } };
+  // With no live form (the static ACCOUNTS_FORM), answer the values as written; a secret is never read back.
+  if (!live) return { ok: true, read: { values: { ...was, ...next, "accounts.api-keys": was["accounts.api-keys"] } } };
   return answer();
 }
 

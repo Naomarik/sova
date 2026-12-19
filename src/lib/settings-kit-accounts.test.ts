@@ -45,6 +45,7 @@ import type {
 } from "../../shared/protocol";
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
 import { createAccountsLive, makeAccountsForm } from "./settings-forms/accounts";
+import { ACCOUNTS_FORM } from "./settings-forms/accounts-spec";
 import { compileSsr } from "./settings-kit/r1.test.helper";
 import { actionLook } from "./settings-kit/actions";
 import { announcement, unannounce } from "./ui-state";
@@ -372,6 +373,28 @@ async function setup(o: { init?: Partial<Init>; open?: AccountPart; timing?: Acc
 }
 const count = (srv: Server, method: string, path: string) => srv.reqs.filter((r) => r.method === method && r.path === path).length;
 const writes = (srv: Server) => srv.reqs.filter((r) => r.method !== "GET");
+
+test("a save with no live form answers the written values: saving accounts.tab openai reads back openai, not the stale claude", async () => {
+  stored.clear();
+  const json = (b: unknown) => Response.json(b as object);
+  const minimal: Transport = async (path, req) => {
+    const p = new URL(path, "http://localhost").pathname;
+    if (req?.method && req.method !== "GET") return json({ error: `unexpected write ${req.method} ${p}` });
+    if (p === "/api/settings/accounts/keys") return json({ rows: [], others: [], revealAllowed: true, meshSharesLogins: false, signIns: { claude: false, openai: false } });
+    if (p === "/api/claude/accounts") return json({ device: { id: "self", label: "Workstation" }, logins: [], elsewhere: [], flow: null });
+    if (p === "/api/settings/accounts/antigravity") return json({ enabled: false, status: null, usage: null, checking: false });
+    if (p === "/api/settings/accounts/openai") return json({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
+    return json({ error: `no stand-in route for ${p}` });
+  };
+  const fresh = await ACCOUNTS_FORM.read(minimal);
+  assert.equal(fresh.values["accounts.tab"], "claude", "nothing stored yet: the read is Claude");
+  const out = await ACCOUNTS_FORM.write(minimal, { ...fresh.values, "accounts.tab": "openai" }, fresh);
+  assert.equal(out.ok, true, "the tab pick saves");
+  if (!out.ok) return;
+  const answer = await out.read;
+  assert.equal(answer.values["accounts.tab"], "openai", "the save's answer is the written value");
+  assert.equal(stored.get("sova.settings.accountsTab"), "openai", "the browser store holds it");
+});
 
 test("request counts are today's: opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another parts reads nothing new", async () => {
   const { srv, sc, live } = await setup({

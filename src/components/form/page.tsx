@@ -173,6 +173,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   );
 }
 
+/** Try Again on a read that failed: reads the form again (what its button runs). */
+export const tryAgain = (form: Pick<FormBinding<any>, "load">) => (): void => void form.load();
+
 /**
  * A form's read and save failures, in the screen's words and the server's. A save that landed in part never says
  * the saved setting is unchanged (as Experimental's banner already says it).
@@ -182,7 +185,16 @@ function FormFailures(props: { form: FormBinding<any>; words: FormWords; screen:
     <>
       <Show when={props.form.loadError()}>
         <div data-item={`frame:${props.screen}#load-error`}>
-          <Banner tone="error" title={props.words.readFailed} body="Nothing was changed." />
+          <Banner
+            tone="error"
+            title={props.words.readFailed}
+            body="Nothing was changed."
+            action={
+              <button type="button" class="button button-sm" onClick={tryAgain(props.form)}>
+                Try Again
+              </button>
+            }
+          />
         </div>
       </Show>
       <Show when={props.form.error()}>

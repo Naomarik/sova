@@ -138,6 +138,18 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     assert.match(out, /Every organization uses it unless it picks its own\./);
   });
 
+  test("parity marks: the Model select is <id>#value and the Thinking select <id>#thinking, each once", async () => {
+    const field = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3", thinking: "high" } });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "pick" } }));
+    const marked = (mark: string) => [...out.matchAll(new RegExp(`<select\\b[^>]*data-item="${mark.replace(/\./g, "\\.")}"[^>]*>`, "g"))].map((m) => m[0]);
+    const value = marked("organizations.assistant-model#value");
+    const thinking = marked("organizations.assistant-model#thinking");
+    assert.equal(value.length, 1, "one select marked #value");
+    assert.match(value[0]!, /id="setting-organizations\.assistant-model-model"/, "#value is the Model select");
+    assert.equal(thinking.length, 1, "one select marked #thinking");
+    assert.match(thinking[0]!, /id="setting-organizations\.assistant-model-thinking"/, "#thinking is the Thinking select");
+  });
+
   test("null: choose a provider and a model, Thinking waits", async () => {
     const field = await bindForTest("organizations.assistant-model", { stored: null });
     const out = html(() => rows.ModelRow({ field, copy: { picker: "pick" } }));

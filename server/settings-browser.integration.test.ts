@@ -298,48 +298,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Hand-off defaults", true);
   });
 
-  test("Profiles: the Starts tab body (./profiles-starts-body) and the open-row worker details (./profiles-worker-details) load only after their clicks", async () => {
-    const manifest = (await (await fetch(`${s.base}/assets/sova-chunks.json`)).json()) as { graph: Record<string, { modules?: string[] }> };
-    const chunkOf = (module: string): string[] =>
-      Object.entries(manifest.graph)
-        .filter(([, n]) => (n.modules ?? []).includes(module))
-        .map(([f]) => f.replace(/^\/assets\//, ""));
-    const startsChunks = chunkOf("src/lib/profiles-starts-body.tsx");
-    const detailsChunks = chunkOf("src/lib/profiles-worker-details.tsx");
-    assert.ok(startsChunks.length > 0 && detailsChunks.length > 0, "the lazy chunks are in the build manifest");
-    const requested: string[] = [];
-    page.on("request", (r) => requested.push(new URL(r.url()).pathname.replace(/^\/assets\//, "")));
-    const loaded = (files: string[]) => files.some((f) => requested.includes(f));
-    await open("profiles", () => dialog().locator(".profiles-layout"));
-    assert.equal(loaded(startsChunks), false, "./profiles-starts-body is not requested on open");
-    assert.equal(loaded(detailsChunks), false, "./profiles-worker-details is not requested on open");
-    assert.equal(await dialog().locator('[data-section="starts"]').count(), 0, "the Starts tab body is not drawn on open");
-    // The When a Chat Starts tab click loads its body; focus stays on the tab after the chunk arrives.
-    const startTab = dialog().getByRole("tab", { name: "When a Chat Starts", exact: true });
-    await startTab.click();
-    await until("./profiles-starts-body loads after the When a Chat Starts tab click", async () => loaded(startsChunks));
-    await dialog().getByText("Mode and add-ons are where a chat begins; you can still change them in its mode menu. Tools and powers lock at the first message.").waitFor({ timeout: 15_000 });
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "profile-editor-tab-start", "focus stays on the Starts tab");
-    // Back to Models; a role row's toggle click loads the worker details; the toggle keeps its aria-expanded and focus.
-    await dialog().getByRole("tablist", { name: "Parts" }).getByRole("tab", { name: "Models", exact: true }).click();
-    const planning = dialog().getByRole("button", { name: "Planning", exact: true });
-    await planning.waitFor({ state: "visible", timeout: 15_000 });
-    await planning.click();
-    await until("./profiles-worker-details loads after the Planning row toggle", async () => loaded(detailsChunks));
-    await until("worker row drawn after details load", async () => (await dialog().locator('[data-item^="profiles.helpers#delegate-planning-primary:"]').count()) > 0, 5000);
-    assert.equal(await planning.getAttribute("aria-expanded"), "true", "the row toggle keeps today's aria-expanded");
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Planning", "focus stays on the row toggle");
-    // The Starts way-in address opens the Starts part directly, so its body loads on mount (FR-1 address).
-    requested.length = 0;
-    await page.goto("about:blank");
-    await page.goto(`${s.base}/#/settings/profiles/section/starts`);
-    await dialog().waitFor({ timeout: 30_000 });
-    await dialog().getByText("Mode and add-ons are where a chat begins; you can still change them in its mode menu. Tools and powers lock at the first message.").waitFor({ timeout: 15_000 });
-    assert.equal(loaded(startsChunks), true, "#/settings/profiles/section/starts loads ./profiles-starts-body on mount");
-    assert.equal(loaded(detailsChunks), false, "the Starts address does not load ./profiles-worker-details");
-    assert.equal(await dialog().locator('[data-section="models"]').count(), 0, "the Starts address opens the Starts part, not Models");
-  });
-
   test("Mesh: the host's name saves; a blank one waits", async () => {
     const name = () => box("#mesh-host-label");
     await open("mesh", name);

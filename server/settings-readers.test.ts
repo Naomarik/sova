@@ -26,6 +26,9 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
   "search-settings": "server/settings-proof/read-point-search.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
+  "public-links": "server/settings-proof/read-point-public-links.test.ts",
+  "share-account-token": "server/settings-proof/read-point-share-account-token.test.ts",
+  "visitor-logging": "server/settings-proof/read-point-visitor-logging.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
   extensions: "server/settings-proof/read-point-extensions.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
@@ -177,6 +180,12 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(readersOf("memory").includes("server/memory/chat.ts"), "an import beside its module (./settings) counts");
   assert.ok(readersOf("merge-def").includes("server/worktree-retire.ts"), "a read of a declared key off a parsed definition counts");
   assert.ok(readersOf("public-links").includes("server/tour-routes.ts"), "a reader the share code hands on (routeSetting) counts");
+  assert.ok(readersOf("peers").includes("server/auth-hosts-wiring.ts"), "the front door read off the mesh's config counts");
+  assert.ok(!readersOf("peers", false, "frontDoor").includes("server/mesh/details.ts"), "another key beginning frontDoor isn't the front door");
+  assert.ok(readersOf("peers", false, "self.label").includes("server/claude-pool/index.ts"), "a key read off the mesh's API object handed in counts");
+  assert.ok(!readersOf("peers", false, "self.label").includes("server/sync/logins.ts"), "a module reading another key of the same store isn't this key's reader");
+  assert.ok(readersOf("peers").includes("server/create-settings-run.ts"), "the mesh's state as handed to a Create chat counts");
+  assert.ok(readersOf("peers").includes("server/provider-keys.ts"), "the mesh's logins switch read through the ChatGPT row's service counts");
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");

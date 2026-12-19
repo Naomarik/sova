@@ -89,7 +89,6 @@ const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
 const limits = await import("./provider-limits-draft");
-const links = { ...(await import("./public-links")), ...(await import("./public-links-draft")) };
 const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
 const { TITLE_RULES } = await import("../../shared/session-title-limits");
@@ -333,40 +332,6 @@ const ROWS: Row[] = [
     ],
   },
   {
-    label: "Public links",
-    load: async () => links.acceptPublicLinksInfo(await links.getPublicLinks()),
-    draft: () => links.publicLinksDraft(),
-    setDraft: links.setPublicLinksDraft,
-    fields: {
-      route: { valid: "self", with: { publicUrl: "https://share.example.com" } },
-      viaNodeId: { valid: "", fixed: "only a gateway peer fills it" },
-      publicUrl: { valid: "https://links.example.com", with: { route: "self" }, invalid: ["not a url", "ftp://x.example.com"] },
-      front: { valid: "caddy" },
-      sharePort: { valid: "4803", invalid: ["", "0", "65536", "48o3"] },
-      acceptFrom: { valid: ["nodeAbc123"] },
-      ingressPort: { elsewhere: "only a route via a gateway peer saves it", with: { route: "via", viaNodeId: "nodeAbc123" }, invalid: ["", "0", "70000", "48o5"] },
-      previewUrl: { valid: "https://*.preview.example.com", invalid: ["https://preview.example.com", "http://*.example.com/path"] },
-      accountUrl: {
-        elsewhere: "Cloudflare Account saves only with a token, which its own your-click route takes",
-        with: { route: "account", accountToken: "x" },
-        invalid: ["", "not a url", "http://share.example.com"],
-      },
-      accountPreviewUrl: {
-        elsewhere: "Cloudflare Account saves only with a token, which its own your-click route takes",
-        with: { route: "account", accountUrl: "https://share.example.com", accountToken: "x" },
-        invalid: ["https://preview.example.com", "http://*.example.com/path"],
-      },
-      accountToken: { elsewhere: "a pasted token is saved by its own your-click route and never read back", with: { route: "account", accountUrl: "https://share.example.com" }, invalid: ["", "  "] },
-    },
-  },
-  {
-    label: "Visitor logging",
-    load: async () => links.setVisitorLoggingSaved(await links.getVisitorLogging()),
-    draft: () => links.visitorLoggingDraft(),
-    setDraft: links.setVisitorLoggingDraft,
-    fields: { logVisitors: { valid: true }, forwardIp: { valid: true } },
-  },
-  {
     label: "Outreach",
     load: async () => outreach.acceptOutreachInfo(await outreach.getOutreach()),
     draft: () => outreach.outreachDraft(),
@@ -518,8 +483,6 @@ const NUMBER_BOXES: NumberBox[] = [
   { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
   { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
   { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
-  { label: "Public links", path: "sharePort", max: 65535 },
-  { label: "Public links", path: "ingressPort", max: 65535 },
 ];
 
 describe("every number box: each raw string stays as typed, is a problem, and clears", () => {

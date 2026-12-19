@@ -27,7 +27,7 @@ const entryOf = (id: string, state: SectionState): SectionEntry => {
     forms are still to come (FORM_TO_COME), the same count as Kit's rebuilt-screen rule (settings-kit-r1.test.ts). */
 export function drawsNothing<S extends Screen>(items: readonly PageItem<S>[]): boolean {
   return items.every((i) => {
-    if ("group" in i) return i.items.length > 0 && drawsNothing(i.items);
+    if ("group" in i) return typeof i.group === "string" ? i.items.length > 0 && drawsNothing(i.items) : false;
     if ("editor" in i) return i.settings.every((id) => Object.hasOwn(FORM_TO_COME, id));
     return false;
   });

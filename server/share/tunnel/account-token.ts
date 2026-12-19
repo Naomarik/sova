@@ -10,6 +10,9 @@ import { envFileText } from "../../project-services/drivers";
 import { stateRoot } from "../../state-root";
 import { shareState } from "../listener";
 import { configureTunnels, restartTunnel, stopTunnel } from "./manager";
+import { PUBLIC_LINKS } from "../../../shared/settings/public-links";
+import { inForce } from "../../../shared/settings/in-force";
+import type { InForceOf } from "../../../shared/settings-kit/read-point";
 
 /**
  * Cloudflare Account's connector token (§mesh.tunnel/account): the token the Cloudflare dashboard shows for a
@@ -62,6 +65,18 @@ export function validAccountToken(raw: unknown): { ok: true; token: string } | {
 
 /** The saved token, or null when none is saved or the file holds no token. Never logged. */
 export const readAccountToken = (): string | null => tokenIn(tokenFile());
+
+export type ShareAccountTokenInForce = InForceOf<"public-links.account-token">;
+
+/**
+ * The one read point of the Account's connector token (rule R3): the saved token in force, what is stored and why, by
+ * the shared in-force rule over its declaration, read afresh at every call through tokenIn. The candidate's token is
+ * not the store's value (it waits for Verify); the value never leaves the server.
+ */
+export function shareAccountTokenInForce(): ShareAccountTokenInForce {
+  const token = readAccountToken();
+  return { "public-links.account-token": inForce(PUBLIC_LINKS["public-links.account-token"], { doc: token ?? undefined }) };
+}
 
 /** The token a candidate Account setup runs from: one pasted for it, else the saved one. */
 export const readCandidateToken = (): string | null => tokenIn(candidateTokenFile()) ?? readAccountToken();

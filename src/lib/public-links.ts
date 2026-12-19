@@ -15,8 +15,9 @@ import type { SessionSummary } from "../../shared/protocol";
 
 /**
  * Settings → Public links (§mesh.public/setting): the API client, what the app knows of the setting now, and the
- * words the panel and the Mesh card show for its state. The unsaved edits live in public-links-draft.ts, which only
- * the screen and its forms import, so the app's first load never carries the Settings draft registry. Main listener
+ * words the panel and the Mesh card show for its state. The unsaved edits live in the screen's kit forms
+ * (public-links-draft.ts), which only the screen imports, so the app's first load never carries the Settings draft
+ * registry. Main listener
  * only, so these never go through a peer: plain fetches, not api.ts's peer-routed `request`.
  */
 
@@ -75,46 +76,27 @@ const [info, setInfo] = createSignal<PublicLinksInfo | null>(null);
 /** The last GET or PUT answer, for the Mesh card's chip; null until one (or on a server without the route). */
 export const publicLinksInfo = info;
 
-/** What follows each answer besides the chip: the Settings draft (public-links-draft.ts), once loaded. `note` runs
-    before the answer is set, as every answer arrives; `read` after a read of the setting, for a draft that is open;
-    `accept` when an answer is taken as the saved setting (acceptPublicLinksInfo). */
-export interface PublicLinksFollower {
-  note(next: PublicLinksInfo): void;
-  read(next: PublicLinksInfo): void;
-  accept(next: PublicLinksInfo): void;
-}
-const followers = new Set<PublicLinksFollower>();
-export function followPublicLinksInfo(f: PublicLinksFollower): () => void {
-  followers.add(f);
-  return () => followers.delete(f);
-}
-
-/** An answer arrived (a GET, or a save's PUT): its followers first, then the chip. */
+/** An answer arrived (a GET, or a save's PUT): what the app knows of public links now. */
 export function notePublicLinksInfo(next: PublicLinksInfo): void {
-  for (const f of followers) f.note(next);
   setInfo(next);
 }
 
-/** The last answer taken as the saved setting, for a draft that loads after it (it starts from this). */
-let accepted: PublicLinksInfo | null = null;
-export const acceptedPublicLinksInfo = (): PublicLinksInfo | null => accepted;
+/** An answer taken as the saved setting: the chip, Sharing-off and Settings → Public links' facts follow it. The
+    screen's two forms read and save through their own routes (settings-forms/public-links.ts), whose every answer
+    comes here too (public-links-draft.ts). */
+export const acceptPublicLinksInfo = notePublicLinksInfo;
 
-/** A GET answer arrived: the draft store and the card's chip follow it. */
-export function acceptPublicLinksInfo(next: PublicLinksInfo): void {
-  notePublicLinksInfo(next);
-  accepted = next;
-  for (const f of followers) f.accept(next);
-}
+/** Who reads the setting again when it is read outside Settings' forms (an open Settings → Public links form,
+    which keeps its edits and rebases on the read): public-links-draft.ts sets it as its chunk loads. */
+export const otherRead: { form: (() => void) | null } = { form: null };
 
-/** Read the setting into `publicLinksInfo` (and the Settings draft's saved side). A server without
-    the route (older, or M1 not landed) reads as nothing. Read at the app's start, after a feed gap,
-    and on the page event `public_links_changed`: never on a timer. */
+/** Read the setting into `publicLinksInfo`. A server without the route (older, or M1 not landed) reads as nothing.
+    Read at the app's start, after a feed gap, and on the page event `public_links_changed`: never on a timer. */
 export async function loadPublicLinks(): Promise<PublicLinksInfo | null> {
   try {
     const next = await getPublicLinks();
     notePublicLinksInfo(next);
-    // An open Settings panel follows it; a closed one has no draft to keep.
-    for (const f of followers) f.read(next);
+    otherRead.form?.();
     return next;
   } catch {
     return null;

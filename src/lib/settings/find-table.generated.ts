@@ -282,7 +282,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "themes": [],
   "keyboard": [],
   "mesh": [["this-host","This host",1,["mesh.host-name","mesh.front-door"]],["what-syncs","What syncs",1,["mesh.sync-settings","mesh.sync-themes","mesh.sync-extensions","mesh.sync-logins","mesh.subscriptions"]]],
-  "public-links": [],
+  "public-links": [["address","Address",1,["public-links.verify","public-links.verify"]],["where","Where links open",1,["public-links.route","public-links.setup-chat"]],["free","Cloudflare Free",1,["public-links.turn-on","public-links.download"],{"when":{"setting":"public-links.route","in":["quick","account"]},"items":[{"ids":["public-links.turn-on","public-links.download"]}]}],["account","Cloudflare Account",1,["public-links.account","public-links.account-token","public-links.remove-token"],{"when":{"setting":"public-links.route","equals":"account"},"items":[{"ids":["public-links.account"]},{"ids":["public-links.account-token"]},{"ids":["public-links.remove-token"]}]}],["gateway","Gateway on this host",1,["public-links.gateway"]],["hosts-sending","Hosts sending links here",1,[],{"when":{"setting":"public-links.route","equals":"self"},"items":[{"ids":[]}]}],["through","Through another computer",1,["public-links.ingress-port","public-links.resync"],{"when":{"setting":"public-links.route","equals":"via","variant":true},"items":[{"ids":[]},{"ids":["public-links.ingress-port"]},{"ids":["public-links.resync"]}]}],["visitors","Visitor logging",1,["public-links.log-visitors","public-links.forward-ip"]]],
   "outreach": [],
   "voice": [],
   "experimental": [],

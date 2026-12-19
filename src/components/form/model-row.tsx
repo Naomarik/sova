@@ -49,7 +49,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { AtOnceLines, ChangedMark, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, checkboxChange, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -461,10 +461,12 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
               disabled={ctl().disabled}
               aria-disabled={ctl().ariaDisabled}
               aria-describedby={[describedBy(), !on() && offId].filter(Boolean).join(" ") || undefined}
-              onChange={(e) => {
-                if (ctl().ignore) return;
-                choose(e.currentTarget.checked ? "some" : "none");
+              onClick={(e) => {
+                if (ctl().ignore) e.preventDefault();
               }}
+              onChange={(e) =>
+                void checkboxChange(e.currentTarget, on(), ctl().ignore, () => choose(e.currentTarget.checked ? "some" : "none"))
+              }
             />
             <span class="toggle-box" aria-hidden="true" />
           </label>
@@ -496,10 +498,12 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
                   aria-disabled={ctl().ariaDisabled}
                   aria-labelledby={`${oid}-title`}
                   aria-describedby={radioDescribedBy}
-                  onChange={() => {
-                    if (ctl().ignore) return;
-                    choose(o.key);
+                  onClick={(e) => {
+                    if (ctl().ignore) e.preventDefault();
                   }}
+                  onChange={(e) =>
+                    void checkboxChange(e.currentTarget, o.key === "none" ? !on() : on(), ctl().ignore, () => choose(o.key))
+                  }
                 />
                 <span class="toggle-box" aria-hidden="true" />
                 <span class="choice-text">

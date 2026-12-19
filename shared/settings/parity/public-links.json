@@ -155,7 +155,7 @@
     "PUB-031": {
       "kind": "state",
       "text": "Route label and hint, optional badge and note; “On”, “Ready”, “Needs setup” — saves: n/a; kept: host; src/lib/opens-at.ts:205",
-      "to": "public-links.route#option-state"
+      "to": "public-links.route"
     },
     "PUB-032": {
       "kind": "fact",
@@ -215,7 +215,7 @@
     "PUB-043": {
       "kind": "state",
       "text": "Saved gateway remains listed even when it stops advertising — saves: n/a; kept: host; src/lib/opens-at.test.ts:64 [from the test cross-check]",
-      "to": "public-links.route#saved-gateway-listed"
+      "to": "public-links.route#through-gateway"
     },
     "PUB-044": {
       "kind": "state",
@@ -225,7 +225,7 @@
     "PUB-045": {
       "kind": "state",
       "text": "Account becomes ready with saved address and token; saved front determines Funnel or own web server readiness — saves: n/a; kept: host; src/lib/opens-at.test.ts:43 [from the test cross-check]",
-      "to": "public-links.account#ready"
+      "to": "public-links.route#account"
     },
     "PUB-046": {
       "kind": "state",
@@ -270,7 +270,7 @@
     "PUB-054": {
       "kind": "warning",
       "text": "“Couldn't save visitor logging.” plus reason and “Your saved setting is unchanged.” — saves: n/a; kept: host; src/components/PublicLinksSettings.tsx:299",
-      "to": "public-links.log-visitors#save-error"
+      "to": "frame:public-links#save-error"
     },
     "PUB-055": {
       "kind": "state",
@@ -365,32 +365,32 @@
     "PUB-073": {
       "kind": "warning",
       "text": "“Enter the public address.” — saves: n/a; kept: host; shared/public-links-limits.ts:16",
-      "to": "public-links.gateway#problems"
+      "to": "public-links.gateway#public-url#problems"
     },
     "PUB-074": {
       "kind": "warning",
       "text": "“The public address must start with https://.” — saves: n/a; kept: host; shared/public-links-limits.ts:17",
-      "to": "public-links.gateway#problems"
+      "to": "public-links.gateway#public-url#problems"
     },
     "PUB-075": {
       "kind": "warning",
       "text": "“The public address is a host only, with no path.” — saves: n/a; kept: host; shared/public-links-limits.ts:20",
-      "to": "public-links.gateway#problems"
+      "to": "public-links.gateway#public-url#problems"
     },
     "PUB-076": {
       "kind": "warning",
       "text": "“Enter the public address as https://share.example.com.” — saves: n/a; kept: host; shared/public-links-limits.ts:22",
-      "to": "public-links.gateway#problems"
+      "to": "public-links.gateway#public-url#problems"
     },
     "PUB-077": {
       "kind": "warning",
       "text": "“Enter the preview address as https://*.example.com: one * label over your domain, no path.” — saves: n/a; kept: host; shared/public-links-limits.ts:35",
-      "to": "public-links.gateway#problems"
+      "to": "public-links.gateway#preview-url#problems"
     },
     "PUB-078": {
       "kind": "state",
       "text": "Environment-set public address, preview address or port individually read-only; shows value and “Set by environment ({name}). Change it there, then restart Sova.” — saves: n/a; kept: host; src/components/PublicLinksSettings.tsx:356",
-      "to": "public-links.gateway#pinned"
+      "to": "public-links.gateway#public-url#pinned"
     },
     "PUB-079": {
       "kind": "control",
@@ -400,12 +400,12 @@
     "PUB-080": {
       "kind": "option",
       "text": "“Your web server” default — saves: footer; kept: host; src/components/PublicLinksSettings.tsx:394",
-      "to": "public-links.gateway#front-web-server"
+      "to": "public-links.gateway#front#front-web-server"
     },
     "PUB-081": {
       "kind": "option",
       "text": "“Caddy on this host” — saves: footer; kept: host; src/components/PublicLinksSettings.tsx:394",
-      "to": "public-links.gateway#front-caddy"
+      "to": "public-links.gateway#front#front-caddy"
     },
     "PUB-082": {
       "kind": "control",
@@ -420,12 +420,12 @@
     "PUB-084": {
       "kind": "option",
       "text": "“All hosts” default — saves: footer; kept: host; src/components/PublicLinksSettings.tsx:419",
-      "to": "public-links.gateway#accept-all"
+      "to": "public-links.gateway#accept#accept-all"
     },
     "PUB-085": {
       "kind": "option",
       "text": "“These hosts” reveals named checks — saves: footer; kept: host; src/components/PublicLinksSettings.tsx:419",
-      "to": "public-links.gateway#accept-these"
+      "to": "public-links.gateway#accept#accept-these"
     },
     "PUB-086": {
       "kind": "option",

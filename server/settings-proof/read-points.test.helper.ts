@@ -17,6 +17,9 @@ import { batonInForce } from "../baton-settings";
 import { meshInForce } from "../mesh/peers";
 import { authInForce } from "../harness/pi/sign-in";
 import { decisionsInForce } from "../decide-settings";
+import { publicLinksInForce } from "../public-links";
+import { visitorLoggingInForce } from "../visitor-logging";
+import { shareAccountTokenInForce } from "../share/tunnel/account-token";
 import { jevKeyInForce } from "../decide-secret";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
@@ -54,6 +57,12 @@ export const READ_POINTS: ReadPoints = {
   "align-worker-card": { by: "pi-config/extensions/mode/align-worker-card.ts#alignWorkerCardInForce", read: (): InForceOf<"experimental.plan-to-workers"> => alignWorkerCardInForce(agentRoot()) },
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
+  // Where links open, this host's gateway, the Cloudflare Account and the ingress port: one fresh read of the file.
+  "public-links": { by: "server/public-links.ts#publicLinksInForce", read: () => publicLinksInForce() },
+  // The Cloudflare Account's connector token: the saved token, read afresh from its own file (a secret; never sent).
+  "share-account-token": { by: "server/share/tunnel/account-token.ts#shareAccountTokenInForce", read: () => shareAccountTokenInForce() },
+  // The two visitor switches, read whole and afresh.
+  "visitor-logging": { by: "server/visitor-logging.ts#visitorLoggingInForce", read: () => visitorLoggingInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
   auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
@@ -101,13 +110,11 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     [
       "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),
-  // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
-  "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
   // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
   "browser-accounts-tab": "browser store: read by the screen's kit row",
 };

@@ -31,6 +31,10 @@ import { sessionProfilesInForce } from "../profiles-store";
 import { defaultProfileInForce } from "../default-profile";
 import { voiceSettingsInForce } from "../voice/settings";
 import { mergeDefInForce } from "../../shared/project-contract";
+import { strategyInForce } from "../merge-queue/strategy";
+import { queueSwitchInForce } from "../merge-queue/switch";
+import { scanLevelInForce } from "../merge-queue/scan-level";
+import { modelsInForce } from "../merge-queue/models";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -39,7 +43,7 @@ import { pushInForce } from "../push-store";
 import { sessionTitleInForce } from "../session-titles-settings";
 import { webInForce } from "../web-settings";
 import { searchInForce } from "../web/local-service";
-import { agentRoot } from "../state-root";
+import { agentRoot, stateRoot } from "../state-root";
 import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
 import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
 
@@ -73,6 +77,14 @@ export const READ_POINTS: ReadPoints = {
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
+  // Settings → Merge Queue's landing override: this computer's choice in the project's queue folder (strategy.json).
+  "merge-queue-strategy": { by: "server/merge-queue/strategy.ts#strategyInForce", read: () => strategyInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
+  // Settings → Merge Queue's switch: this computer's on/off in the project's queue folder (switch.json).
+  "merge-queue-switch": { by: "server/merge-queue/switch.ts#queueSwitchInForce", read: () => queueSwitchInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
+  // Settings → Merge Queue's scan choice: this computer's level in the project's queue folder (scan.json).
+  "merge-queue-scan": { by: "server/merge-queue/scan-level.ts#scanLevelInForce", read: () => scanLevelInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
+  // Settings → Merge Queue's model picks: the review and merge thread models in the project's queue folder (models.json).
+  "merge-queue-models": { by: "server/merge-queue/models.ts#modelsInForce", read: () => modelsInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
   // Settings → Merge Queue's project values: the working .sova/project.json's merge section, parsed whole.
   "merge-def": { by: "shared/project-contract.ts#mergeDefInForce", read: () => mergeDefInForce(process.cwd()) as unknown as InForceOf<"merge-queue.land" | "merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches" | "merge-queue.scan" | "merge-queue.checks" | "merge-queue.reuse" | "merge-queue.review"> },
   // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
@@ -114,7 +126,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     [
       "baton",
       "memory",
-      "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
+      "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]

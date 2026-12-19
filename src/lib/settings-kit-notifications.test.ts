@@ -18,6 +18,7 @@ import {
   createNotificationsLive,
   failureMessage,
   NO_WHY,
+  notePushInfo,
   quietHoursProblem,
   type NotificationsViewSource,
 } from "./notifications-screen";
@@ -280,6 +281,77 @@ test("the live factory: open reads the form and browser, and closed its views sh
   }
 });
 
+test("a new visit starts clean: Send Test's result, an action failure and its busy state reset when the screen is left or Settings closes", async () => {
+  let info = pushInfoFixture({ devices: [PHONE] });
+  const transport: Transport = async (path, init) => {
+    if (path === "/api/push" && !init?.method) return Response.json(info);
+    if (path === "/api/push/test" && init?.method === "POST") return Response.json({ results: [{ id: PHONE.id, label: PHONE.label, ok: true }] });
+    return new Response("no route", { status: 404 });
+  };
+  const form = createForm(NOTIFICATIONS_FORM, transport, plainCells);
+  const deps = (enableDevice: () => Promise<unknown>) => ({
+    form,
+    transport,
+    cells: plainCells,
+    support: "ok" as const,
+    permission: () => "granted" as const,
+    thisDeviceId: async () => PHONE.id,
+    enableDevice,
+    disableDevice: async () => {},
+    deleteDevice: async () => {},
+    copyText: async () => true,
+  });
+
+  const first = createNotificationsLive(deps(async () => {
+    throw new Error("Notifications weren't allowed. Nothing was turned on.");
+  }));
+  await first.open();
+  await first.source.sendTest.press(async () => true);
+  await first.source.enable.press(async () => true);
+  assert.ok(first.source.testResult(), "the first visit has a Send Test result");
+  assert.equal(first.source.enable.error()?.message, "Notifications weren't allowed. Nothing was turned on.");
+
+  // Switching tabs or closing the dialog unmounts the screen: it stops hearing answers and its temporary state is gone.
+  first.dispose();
+  info = pushInfoFixture({ devices: [LAPTOP] });
+  notePushInfo(info);
+  assert.equal(first.source.info()?.devices[0]?.id, PHONE.id, "a disposed screen no longer hears route answers");
+
+  // Coming back to the tab (the form survives the switch) starts a fresh live source whose views show nothing stale.
+  const second = createNotificationsLive(deps(async () => {}));
+  try {
+    assert.equal(second.source.info(), null, "before its own read a new visit draws nothing");
+    assert.equal(second.source.testResult(), null, "no stale Send Test result");
+    assert.equal(second.source.enable.error(), null, "no stale action failure");
+    assert.equal(second.source.sendTest.error(), null);
+    await second.open();
+    assert.equal(second.source.info()?.devices[0]?.id, LAPTOP.id, "the new visit reads the devices afresh");
+    assert.equal(second.source.testResult(), null);
+    const out = render(form, second.source);
+    assert.doesNotMatch(out, /data-item="notifications\.send-test#result"/, "the result line is gone on the new visit");
+    assert.doesNotMatch(textOf(out), /Notifications weren't allowed/, "the action failure is gone on the new visit");
+    assert.equal(second.source.enable.error(), null);
+    assert.equal(second.source.sendTest.disabled(), null, "nothing is left busy");
+
+    // Closing Settings resets the form (the next visit reads afresh): no stale devices, result or failure either.
+    form.reset();
+    second.dispose();
+    assert.equal(second.source.info(), null, "a closed Settings shows no stale devices or settings");
+    const third = createNotificationsLive(deps(async () => {}));
+    try {
+      assert.equal(third.source.info(), null);
+      await third.open();
+      assert.equal(third.source.info()?.devices[0]?.id, LAPTOP.id);
+      assert.equal(third.source.testResult(), null);
+      assert.equal(third.source.enable.error(), null);
+    } finally {
+      third.dispose();
+    }
+  } finally {
+    second.dispose();
+  }
+});
+
 test("Enable and Turn Off run their own browser call; Remove drops this browser's subscription or deletes another; each re-reads the form", async () => {
   const { live, calls, reads } = liveOver({ info: pushInfoFixture({ devices: [PHONE, LAPTOP] }) });
   try {
@@ -534,6 +606,7 @@ test("Stored in shows the file shortened to home with Copy Path, and the banners
     const readFailed = html(() => PageView({ page: PAGE, forms: [failed], words: NOTIFICATIONS_WORDS, views: DEFAULT_VIEWS, editors: NOTIFICATIONS_EDITORS }));
     assert.match(textOf(readFailed), /Couldn't load the notification settings\. The Sova server isn't reachable\. Nothing was changed\./);
     assert.match(readFailed, />Try Again<\/button>/);
+    assert.equal((readFailed.match(/data-item="frame:notifications#load-error"/g) ?? []).length, 1, "one read-failed banner");
     assert.doesNotMatch(readFailed, /data-item="notifications\.this-device"/, "no device or settings rows draw before the read");
 
     // A failed save: the screen's save words, with the saved settings unchanged.

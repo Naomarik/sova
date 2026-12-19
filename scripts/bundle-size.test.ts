@@ -181,3 +181,67 @@ test("a dynamic import marked user-action is left out of a screen's open cost; a
   assert.deepEqual(screen.onMount.files, ["/assets/mount.js"], "only the unmarked dynamic import counts toward open; the user-action one is left out");
   assert.ok(!screen.files.includes("/assets/action.js"));
 });
+
+/** A screen whose on-open imports PartA and PartB are both marked one-of group provider-parts, plus optional
+    registry and exclusivity test files under the fixture root. */
+function onOpenGroupFixture(opts: { registry?: Record<string, unknown> | null; test?: string; source?: string } = {}) {
+  const dist = settingsFixture();
+  const root = dist;
+  const manifest = JSON.parse(readFileSync(join(root, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
+  };
+  const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, modules: module ? [module] : [], imports, dynamic, css });
+  manifest.graph["/assets/screen.js"] = node("src/components/Screen.tsx", ["/assets/helper.js", "/assets/vendor.js", "/assets/part.js"], ["/assets/part-a.js", "/assets/part-b.js"]);
+  manifest.graph["/assets/part-a.js"] = node("src/components/PartA.tsx", ["/assets/a-part.js"], ["/assets/a-sub.js"]);
+  manifest.graph["/assets/part-b.js"] = node("src/components/PartB.tsx", ["/assets/b-part.js"]);
+  manifest.graph["/assets/a-part.js"] = node(null);
+  manifest.graph["/assets/a-sub.js"] = node("src/components/ASub.tsx");
+  manifest.graph["/assets/b-part.js"] = node(null);
+  writeFileSync(join(root, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  for (const [file, n] of [["part-a.js", 80], ["part-b.js", 30], ["a-part.js", 5], ["a-sub.js", 5], ["b-part.js", 5]] as const) {
+    writeFileSync(join(root, "assets", file), `/* ${file} */\n`.repeat(n));
+  }
+  mkdirSync(join(root, "src", "components"), { recursive: true });
+  mkdirSync(join(root, "scripts"), { recursive: true });
+  writeFileSync(
+    join(root, "src", "components", "Screen.tsx"),
+    opts.source ??
+      'const a = () => import(/* on-open: one-of provider-parts */ "./PartA");\nconst b = () => import(/* on-open: one-of provider-parts */ "./PartB");\nexport { a, b };\n',
+  );
+  if (opts.registry !== null) writeFileSync(join(root, "scripts", "on-open-groups.json"), JSON.stringify(opts.registry ?? { "provider-parts": "src/provider-parts.test.ts" }));
+  if (opts.test !== undefined) writeFileSync(join(root, "src", "provider-parts.test.ts"), opts.test);
+  return root;
+}
+
+test("an on-open one-of group counts its largest member and that member's own closure, never the sum", () => {
+  const root = onOpenGroupFixture({ test: 'test("provider-parts: at most one provider editor mounts", () => {});\n' });
+  const load = measureSettings(root, root)!;
+  const screen = load.later.find((c) => c.name === "src/components/Screen.tsx")!;
+  assert.deepEqual(screen.entry.files, ["/assets/part.js", "/assets/screen.js"]);
+  assert.deepEqual(screen.onMount.files, ["/assets/a-part.js", "/assets/a-sub.js", "/assets/part-a.js"], "the larger member plus its static and on-mount closure; the smaller group member and its part are not counted");
+  assert.ok(!screen.files.includes("/assets/part-b.js") && !screen.files.includes("/assets/b-part.js"));
+  assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip, "each counted file once, not the group's sum");
+});
+
+test("an on-open one-of group that is not registered is red and names what to do", () => {
+  const root = onOpenGroupFixture({ registry: {}, test: 'test("provider-parts", () => {});\n' });
+  assert.throws(() => measureSettings(root, root), /on-open group "provider-parts" is not registered: add "provider-parts".*scripts\/on-open-groups\.json/);
+});
+
+test("an on-open one-of group whose registered test file is missing is red and names the test", () => {
+  const root = onOpenGroupFixture({ registry: { "provider-parts": "src/missing-provider-parts.test.ts" } });
+  assert.throws(() => measureSettings(root, root), /on-open group "provider-parts" test file "src\/missing-provider-parts\.test\.ts" does not exist/);
+});
+
+test("an on-open marker naming an unknown group is red and shows the marker syntax", () => {
+  const root = onOpenGroupFixture({ source: 'const a = () => import(/* on-open: one-of */ "./PartA");\nexport { a };\n' });
+  assert.throws(() => measureSettings(root, root), /unknown group in an on-open marker in src\/components\/Screen\.tsx: write a block comment "on-open: one-of <group>"/);
+});
+
+test("an on-open group's test file that does not reference the group is red (stale test)", () => {
+  const root = onOpenGroupFixture({
+    registry: { "provider-parts": "src/provider-parts.test.ts" },
+    test: 'test("some other group", () => {});\n',
+  });
+  assert.throws(() => measureSettings(root, root), /on-open group "provider-parts" test file "src\/provider-parts\.test\.ts" does not reference "provider-parts"/);
+});

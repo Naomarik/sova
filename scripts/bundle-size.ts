@@ -98,16 +98,18 @@ export interface SettingsLoad {
   later: LaterCost[];
 }
 
-/** A dynamic import's target source, and whether its call is explicitly marked as loaded on a user action. */
+/** A dynamic import's target source, and whether its call is marked user-action or belongs to an on-open one-of group. */
 interface SourceDynamicImport {
   spec: string;
-  userAction: boolean;
+  marker: { kind: "normal" } | { kind: "user-action" } | { kind: "one-of"; group: string } | { kind: "invalid" };
 }
 
-/** Reads a source module's dynamic import calls. A dynamic import counts toward a screen's on-open cost unless the
-    call between the import keyword and its specifier carries a block-comment marker whose body is `user-action`
-    (a block comment saying user-action, before the specifier): one opened by a click or a part opening, never when
-    the screen opens. */
+/** Reads a source module's dynamic import calls. Every import() counts toward a screen's on-open cost unless its
+    call (between the import keyword and its specifier) carries a block-comment marker:
+    - `user-action` loads only on a user action and never counts toward open;
+    - `on-open: one-of <group>` is one of a mutually exclusive group that loads on open: the screen counts the
+      largest member of the group (plus its own on-mount closure), not the sum of all members;
+    - an on-open marker naming no valid group is an unknown-group problem (reported by dynamicEdges). */
 function sourceDynamicImports(file: string, text: string): SourceDynamicImport[] {
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
@@ -117,7 +119,13 @@ function sourceDynamicImports(file: string, text: string): SourceDynamicImport[]
       const arg = node.arguments[0];
       if (arg && ts.isStringLiteralLike(arg)) {
         const between = text.slice(node.expression.end, arg.getStart(sf));
-        out.push({ spec: arg.text, userAction: /user-action/.test(between) });
+        let marker: SourceDynamicImport["marker"] = { kind: "normal" };
+        if (/user-action/.test(between)) marker = { kind: "user-action" };
+        else if (/on-open/.test(between)) {
+          const match = /\/\*\s*on-open:\s*one-of\s+([A-Za-z0-9][A-Za-z0-9_.-]*)\s*\*\//.exec(between);
+          marker = match ? { kind: "one-of", group: match[1]! } : { kind: "invalid" };
+        }
+        out.push({ spec: arg.text, marker });
       }
     }
     ts.forEachChild(node, visit);
@@ -152,15 +160,37 @@ function resolveSourceModule(importer: string, spec: string, moduleChunks: Map<s
   return null;
 }
 
-/** Dynamic targets each chunk loads only on a user action: every import() call leading to that target carries the
-    user-action block-comment marker. Anything unmarked, or unresolved, counts toward the screen's on-open cost. */
-function userActionTargets(graph: Record<string, ChunkNode>, moduleChunks: Map<string, Set<string>>, sourceRoot: string): Map<string, Set<string>> {
-  const edges = new Map<string, Set<string>>();
+/** The registry's shape: each on-open one-of group name mapped to the repo-relative exclusivity test that proves at
+    most one member of the group mounts at a time and that references the group name. */
+const ON_OPEN_GROUPS_FILE = "scripts/on-open-groups.json";
+
+function referencesGroup(text: string, group: string): boolean {
+  const escaped = group.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^A-Za-z0-9_-])${escaped}([^A-Za-z0-9_-]|$)`).test(text);
+}
+
+interface DynamicEdges {
+  /** Dynamic targets each chunk loads only on a user action: every import() call leading there is marked user-action. */
+  userAction: Map<string, Set<string>>;
+  /** Dynamic targets each chunk loads as one member of an on-open one-of group. */
+  oneOf: Map<string, Map<string, string>>;
+  problems: string[];
+}
+
+/** Classifies every dynamic import edge by its source marker, and checks each on-open group against the registry.
+    Unmarked (or unresolved) imports count toward on-open; a marker alone never suffices: the group must be
+    registered with an existing test file that references the group name. */
+function dynamicEdges(graph: Record<string, ChunkNode>, moduleChunks: Map<string, Set<string>>, sourceRoot: string): DynamicEdges {
+  const userAction = new Map<string, Set<string>>();
+  const oneOf = new Map<string, Map<string, string>>();
+  const problems: string[] = [];
+  const usedGroups = new Set<string>();
   for (const [chunk, node] of Object.entries(graph)) {
     const dynamic = new Set(node.dynamic ?? []);
     if (dynamic.size === 0) continue;
-    const marked = new Set<string>();
-    const unmarked = new Set<string>();
+    const normal = new Set<string>();
+    const action = new Set<string>();
+    const grouped = new Map<string, Set<string>>();
     const modules = [...new Set([node.module, ...(node.modules ?? [])].filter((m): m is string => typeof m === "string"))];
     for (const importer of modules) {
       let text: string;
@@ -170,18 +200,71 @@ function userActionTargets(graph: Record<string, ChunkNode>, moduleChunks: Map<s
         continue;
       }
       for (const imp of sourceDynamicImports(importer, text)) {
+        if (imp.marker.kind === "invalid") {
+          problems.push(`unknown group in an on-open marker in ${importer}: write a block comment "on-open: one-of <group>" before the specifier, with a group registered in ${ON_OPEN_GROUPS_FILE}`);
+          continue;
+        }
         const resolved = resolveSourceModule(importer, imp.spec, moduleChunks);
         if (!resolved) continue;
         for (const target of moduleChunks.get(resolved) ?? []) {
           if (!dynamic.has(target)) continue;
-          (imp.userAction ? marked : unmarked).add(target);
+          if (imp.marker.kind === "user-action") action.add(target);
+          else if (imp.marker.kind === "one-of") {
+            usedGroups.add(imp.marker.group);
+            let set = grouped.get(target);
+            if (!set) grouped.set(target, (set = new Set()));
+            set.add(imp.marker.group);
+          } else normal.add(target);
         }
       }
     }
-    const onlyOnAction = new Set([...marked].filter((target) => !unmarked.has(target)));
-    if (onlyOnAction.size) edges.set(chunk, onlyOnAction);
+    const onlyOnAction = new Set([...action].filter((target) => !normal.has(target)));
+    if (onlyOnAction.size) userAction.set(chunk, onlyOnAction);
+    const groupMap = new Map<string, string>();
+    for (const [target, groups] of grouped) {
+      if (normal.has(target) || onlyOnAction.has(target)) continue;
+      const [group] = [...groups].sort();
+      if (groups.size > 1) {
+        problems.push(`dynamic import target ${target} is marked in more than one on-open one-of group (${[...groups].sort().join(", ")}) in ${chunk}: an import belongs to one group`);
+      }
+      if (group) groupMap.set(target, group);
+    }
+    if (groupMap.size) oneOf.set(chunk, groupMap);
   }
-  return edges;
+  // Validate every group marker against the registry and its exclusivity test.
+  let registry: Record<string, unknown> = {};
+  const regPath = join(sourceRoot, ON_OPEN_GROUPS_FILE);
+  if (existsSync(regPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(regPath, "utf8")) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not a JSON object");
+      registry = parsed as Record<string, unknown>;
+    } catch (err) {
+      problems.push(`${ON_OPEN_GROUPS_FILE} is not a JSON object mapping group names to test paths: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  for (const group of [...usedGroups].sort()) {
+    const test = registry[group];
+    if (typeof test !== "string" || !test.trim()) {
+      problems.push(`on-open group "${group}" is not registered: add "${group}": "<repo-relative test file>" to ${ON_OPEN_GROUPS_FILE} and make that exclusivity test reference "${group}"`);
+      continue;
+    }
+    const testPath = join(sourceRoot, test);
+    if (!existsSync(testPath)) {
+      problems.push(`on-open group "${group}" test file "${test}" does not exist: add the exclusivity test proving at most one "${group}" member mounts at a time, or fix its path in ${ON_OPEN_GROUPS_FILE}`);
+      continue;
+    }
+    let testText = "";
+    try {
+      testText = readFileSync(testPath, "utf8");
+    } catch {
+      /* treated as not referencing the group */
+    }
+    if (!referencesGroup(testText, group)) {
+      problems.push(`on-open group "${group}" test file "${test}" does not reference "${group}": the test must name the group it proves exclusive`);
+    }
+  }
+  return { userAction, oneOf, problems };
 }
 
 /** The Settings screen loader's direct imports per screen: everything the screen loads when its tab opens. */
@@ -228,10 +311,11 @@ function screenEntryModules(sourceRoot: string, moduleChunks: Map<string, Set<st
 }
 
 /** The Settings frame and each screen or chunk it loads later, measured by everything it loads when it opens:
-    its entry chunk and static imports, plus every import() made on mount (every dynamic import unless the call
-    carries the user-action block-comment marker) recursively, each file counted once. Absent when the build's
-    manifest has no chunk graph or no Settings frame chunk. `sourceRoot` is where the sources live (the repo root
-    by default). */
+    its entry chunk and static imports, plus every import() made on mount (every dynamic import unless marked
+    user-action; an `on-open: one-of <group>` group counts its largest member, not the sum), recursively, each file
+    counted once. Throws when an on-open group marker is unknown, unregistered, or lacks its exclusivity test.
+    Absent when the build's manifest has no chunk graph or no Settings frame chunk. `sourceRoot` is where the
+    sources live (the repo root by default). */
 export function measureSettings(dist: string, sourceRoot = process.cwd()): SettingsLoad | null {
   const manifest = join(dist, "assets", "sova-chunks.json");
   if (!existsSync(manifest)) return null;
@@ -263,22 +347,53 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
   const frameFiles = closure(root, first);
   const loaded = new Set([...first, ...frameFiles]);
   const moduleChunks = moduleChunksOf(graph);
-  const userAction = userActionTargets(graph, moduleChunks, sourceRoot);
-  /** A screen's on-open closure: static imports and every unmarked import() on mount, recursively, each file once. */
-  const openClosure = (start: string, have: ReadonlySet<string>): string[] => {
-    const out = new Set<string>();
+  const edges = dynamicEdges(graph, moduleChunks, sourceRoot);
+  if (edges.problems.length) throw new Error(edges.problems.join("; "));
+  /** A screen's on-open closure from these chunks: static imports, unmarked import()s and each on-open one-of
+      group's largest member (with its own static and on-mount closure), recursively, each file counted once. */
+  const openFiles = (starts: readonly string[], activeGroups: ReadonlySet<string> = new Set()): string[] => {
+    const files = new Set<string>();
+    const chunks = new Set<string>();
+    const groupCandidates = new Map<string, Set<string>>();
     const visit = (file: string) => {
-      if (out.has(file) || have.has(file)) return;
-      out.add(file);
+      if (chunks.has(file) || loaded.has(file)) return;
+      chunks.add(file);
+      files.add(file);
       const node = graph[file];
       if (!node) return;
-      for (const css of node.css ?? []) if (!have.has(css)) out.add(css);
+      for (const css of node.css ?? []) if (!loaded.has(css)) files.add(css);
       for (const next of node.imports ?? []) visit(next);
-      const onAction = userAction.get(file);
-      for (const next of node.dynamic ?? []) if (!onAction?.has(next)) visit(next);
+      const onAction = edges.userAction.get(file);
+      const groupMap = edges.oneOf.get(file);
+      for (const next of node.dynamic ?? []) {
+        if (onAction?.has(next)) continue;
+        const group = groupMap?.get(next);
+        if (group && !activeGroups.has(group)) {
+          let set = groupCandidates.get(group);
+          if (!set) groupCandidates.set(group, (set = new Set()));
+          set.add(next);
+        } else visit(next);
+      }
     };
-    visit(start);
-    return [...out].sort();
+    for (const start of starts) visit(start);
+    for (const [group, candidates] of groupCandidates) {
+      if (activeGroups.has(group)) continue;
+      const nextActive = new Set([...activeGroups, group]);
+      let bestFiles: string[] | null = null;
+      let bestGzip = -1;
+      let bestTarget = "";
+      for (const target of [...candidates].sort()) {
+        const memberFiles = openFiles([target], nextActive);
+        const memberGzip = memberFiles.reduce((n, f) => n + gz(f), 0);
+        if (memberGzip > bestGzip || (memberGzip === bestGzip && target < bestTarget)) {
+          bestGzip = memberGzip;
+          bestFiles = memberFiles;
+          bestTarget = target;
+        }
+      }
+      for (const file of bestFiles ?? []) files.add(file);
+    }
+    return [...files].sort();
   };
   const dynamicRoots = [...new Set(frameFiles.flatMap((f) => graph[f]?.dynamic ?? []))].filter((f) => !loaded.has(f) && graph[f]);
   const screens = screenEntryModules(sourceRoot, moduleChunks);
@@ -297,9 +412,7 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
   const later: LaterCost[] = groups
     .map(({ name, screen, roots }): LaterCost => {
       const entryFiles = [...new Set(roots.flatMap((r) => closure(r, loaded)))].sort();
-      const all = new Set<string>();
-      for (const r of roots) for (const file of openClosure(r, loaded)) all.add(file);
-      const files = [...all].sort();
+      const files = openFiles(roots);
       const entrySet = new Set(entryFiles);
       const onMountFiles = files.filter((file) => !entrySet.has(file));
       const entry = cost(name, entryFiles);
@@ -373,9 +486,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error(`bundle-size: the first load is ${kb(load.gzip)} gzipped, over the ${kb(FIRST_LOAD_LIMIT)} limit. Move the new code off the first path or raise the limit in scripts/bundle-size.ts with the reason.`);
     over = true;
   }
-  const settings = measureSettings(dist);
+  let settings: SettingsLoad | null = null;
+  let settingsFailed = false;
+  try {
+    settings = measureSettings(dist);
+  } catch (err) {
+    console.error(`bundle-size: ${err instanceof Error ? err.message : String(err)}`);
+    over = true;
+    settingsFailed = true;
+  }
   if (!settings) {
-    console.error(`bundle-size: the build names no Settings frame chunk (${SETTINGS_FRAME_MODULE} in assets/sova-chunks.json's graph), so its size can't be checked.`);
+    if (!settingsFailed) console.error(`bundle-size: the build names no Settings frame chunk (${SETTINGS_FRAME_MODULE} in assets/sova-chunks.json's graph), so its size can't be checked.`);
     over = true;
   } else {
     const kb1 = (n: number) => `${(n / 1024).toFixed(1)} KB`;

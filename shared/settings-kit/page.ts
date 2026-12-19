@@ -24,7 +24,7 @@
 import type { SETTINGS, SettingId } from "../settings/index";
 import type { Screen } from "../settings/declare";
 import type { SettingIdsOf, ValueOf } from "./read-point";
-import type { IsChoice, RowCopy } from "./field";
+import type { EditorCopy, IsChoice, RowCopy } from "./field";
 
 type Decls = typeof SETTINGS;
 type OwnIds<S extends Screen> = Extract<SettingId, `${S}.${string}`>;
@@ -73,7 +73,7 @@ export type PageItem<S extends Screen> =
    * section, and R1 checks each declared action's or fact's mark is drawn inside the editor, and that no other
    * action's or fact's mark is).
    */
-  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>>; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */

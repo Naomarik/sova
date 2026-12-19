@@ -339,3 +339,21 @@ test("general.worker-priority's parse is pi-config's parseNice: the same accepte
   assert.deepEqual(edges.map((raw) => parseNice(raw)), expected, "pi-config's parseNice differs from the declaration's parse");
   for (const raw of edges) assert.deepEqual(parse(raw), parseNice(raw), `parse(${String(raw)}) differs between general.ts and pi-config`);
 });
+
+test("a confirm gate needs a question, a label, a word and a field of its own", () => {
+  const base = { id: "decisions.gate-probe", label: "Gate", effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const };
+  const gate = { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" };
+  const ok = action({ ...base, confirm: "Delete it?", confirmGate: gate, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] });
+  assert.deepEqual(ok.confirmGate, gate);
+  assert.throws(() => action({ ...base, confirmGate: gate }), /has a confirm gate but no question to ask it with/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, label: " " } }), /confirm gate has no label/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, word: "" } }), /confirm gate has no word/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "a b" } }), /needs a key with no spaces or #/);
+  assert.throws(
+    () => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "delete-data" }, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] }),
+    /is also a confirm option's key/,
+  );
+  // Allowed beside a confirmBy question too.
+  const by = action({ ...base, confirm: "Type {x}", confirmBy: { module: "src/lib/x.ts", name: "q" }, confirmGate: gate });
+  assert.equal(by.confirmGate?.word, "UNLINK");
+});

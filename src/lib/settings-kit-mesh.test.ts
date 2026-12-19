@@ -97,7 +97,7 @@ function server(init: Partial<Stored> = {}) {
 
 async function loaded(init?: Partial<Stored>) {
   const { out, t } = server(init);
-  const form = createForm(MESH_FORM, t, plainCells);
+  const form = createForm(MESH_FORM, t, plainCells, { outside: (id) => (id === "mesh.on" ? true : undefined) });
   await form.load();
   return { s: out, form };
 }
@@ -255,7 +255,7 @@ test("the subscriptions row draws On/Off (all / api-keys) with today's state lin
 test("a failed read shows the screen's own words", async () => {
   const { out, t } = server();
   out.readFails = true;
-  const form = createForm(MESH_FORM, t, plainCells);
+  const form = createForm(MESH_FORM, t, plainCells, { outside: (id) => (id === "mesh.on" ? true : undefined) });
   await form.load();
   assert.equal(form.loadError(), "boom");
   const shown = render(form);

@@ -3,7 +3,7 @@
 // given a bad value. Never shipped in the app chunk.
 import type { R1States } from "../lib/settings-kit/r1.test.helper";
 
-export { MESH_WORDS } from "./MeshSettings";
+export { MESH_WORDS, MESH_OPTIONS } from "./MeshSettings";
 
 /**
  * Mesh's named R1 states: the two boxes' rule problems, each drawn only while its box holds that kind of bad value.

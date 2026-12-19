@@ -336,3 +336,105 @@ test("a refused save a drawn row says: the row carries the reason and its words 
   const full = banner(plainPage, "frame:decisions#save-error");
   assert.equal(full?.body, "Fallback model: that model is off for subagents. Your saved settings are unchanged.");
 });
+
+test("item 107: a page model row's couldn't-check banner follows the screen's offer read; Check Again calls its retry once; a successful re-read clears it, a failed one keeps it", async () => {
+  const { createSignal } = await import("solid-js");
+  const { checkAgain } = await import("../components/form/model-catalog");
+  const value = { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" };
+  const spec: FormSpec<any> = {
+    screen: "summaries",
+    label: "Session titles",
+    save: "staged",
+    settings: ["summaries.titles-primary"],
+    read: async () => ({ values: { "summaries.titles-primary": value } }),
+    write: async () => ({ ok: true, read: { values: { "summaries.titles-primary": value } } }),
+  };
+  const form = createForm(spec as never, (async () => Response.json({})) as Transport, plainCells);
+  await form.load();
+  const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" };
+  const page = {
+    screen: "summaries",
+    sections: [{ id: "titles", title: "Session titles", items: [{ row: "summaries.titles-primary", copy: { picker: "worker", unchecked } }] }],
+  } as Page<any>;
+  const words = { readFailed: "Couldn't read the session title settings." };
+  const [failed, setFailed] = createSignal(true);
+  let retries = 0;
+  let succeeds = false;
+  const offer = {
+    failed: () => failed(),
+    retry: () => {
+      retries++;
+      if (succeeds) setFailed(false);
+    },
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const first = draw();
+  assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
+  assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
+  assert.ok(first.includes("Your saved choices stay, marked not verified."), "the banner's body");
+  assert.match(first, />Check Again<\/button>/);
+  // Check Again calls the screen's read's retry exactly once; a failed re-read keeps the banner.
+  checkAgain(offer.retry);
+  assert.equal(retries, 1, "Check Again calls the offer read's retry exactly once");
+  assert.match(draw(), /#options-unchecked/, "a failed re-read keeps the couldn't-check banner");
+  // A successful re-read clears the state: the banner goes away.
+  succeeds = true;
+  checkAgain(offer.retry);
+  assert.equal(retries, 2);
+  assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
+  // No offer read, no failure: no banner, and no Check Again.
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  assert.doesNotMatch(plainOut, /#options-unchecked/);
+});
+
+test("item 72: a save that landed in part says the form's savePartial sentence after the reason; without it the reason alone", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const reason = "one part didn't land";
+  const partialSpec: FormSpec<"alignment.visuals"> = {
+    ...specOf(["alignment.visuals"], "staged", s),
+    async write() {
+      return { ok: false, outcome: "failed", message: reason, partial: true };
+    },
+  };
+  const form = createForm(partialSpec, t, plainCells);
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  assert.equal((await form.save()).status, "failed");
+  const words = { readFailed: "Couldn't read the alignment settings.", saveFailed: "Couldn't save the alignment settings.", savePartial: "Your other changes were saved." };
+  // With savePartial: the reason, then the sentence.
+  const withIt = render(ALIGN, form, words);
+  assert.equal(banner(withIt, "frame:alignment#save-error")?.body, `${reason}. Your other changes were saved.`, "the partial save's body is the reason then the form's savePartial sentence");
+  assert.ok(!withIt.includes("unchanged"), "a save that landed in part never says the saved setting is unchanged");
+  // Left out: the reason alone (no unchanged sentence either).
+  const withoutIt = render(ALIGN, form, { readFailed: words.readFailed, saveFailed: words.saveFailed });
+  assert.equal(banner(withoutIt, "frame:alignment#save-error")?.body, `${reason}.`, "without savePartial the partial save's body is the reason alone");
+});
+
+test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
+  const { s, t } = fakeServer({ "experimental.team-briefing": false, "experimental.briefing-mode": "all" });
+  const form = createForm(specOf(["experimental.team-briefing", "experimental.briefing-mode"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"experimental"> = {
+    screen: "experimental",
+    sections: [
+      { id: "briefing", title: "Briefing", items: [{ row: "experimental.briefing-mode", copy: { choices: { all: { label: "All at once" }, one: { label: "One at a time" } } } }] },
+      { id: "other", title: "Other", items: [{ row: "experimental.team-briefing" }] },
+    ],
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read the test settings." } }));
+  // experimental.briefing-mode's visibleWhen (experimental.team-briefing true) doesn't hold: the section and its row vanish.
+  const hidden = draw();
+  assert.doesNotMatch(hidden, /data-section="briefing"/, "the hidden section's heading and body are not drawn");
+  assert.doesNotMatch(hidden, /frame:experimental#section-briefing/);
+  assert.doesNotMatch(hidden, /experimental\.briefing-mode/);
+  assert.ok(!hidden.includes("Turn on Team briefing first."), "a hidden row draws no because words");
+  assert.match(hidden, /data-section="other"/);
+  assert.match(hidden, /data-item="experimental\.team-briefing"/);
+  // Turn the switch on in the draft: the section is drawn again, its row too, still with no because words.
+  form.field("experimental.team-briefing").pick(true);
+  const shown = draw();
+  assert.match(shown, /data-section="briefing"/);
+  assert.match(shown, /frame:experimental#section-briefing/);
+  assert.match(shown, /data-item="experimental\.briefing-mode"/);
+  assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
+});

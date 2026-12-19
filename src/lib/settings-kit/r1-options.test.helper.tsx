@@ -14,6 +14,9 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
+/** A screen whose form says what a save that landed in part left saved (item 72, Overseer's OVR-007). */
+export const PARTIAL_WORDS = { ...OWN_WORDS, savePartial: "Your other changes were saved." };
+
 /**
  * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
  * do; the page with two forms also names its one failed-read banner title (`readFailedPage`).
@@ -52,3 +55,78 @@ export const OPTIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
 export const IMMEDIATE_SPECS: readonly FormSpec<any>[] = [
   { screen: "general", label: "Summary line", save: "immediate", settings: ["general.summary-line"], read: unread, write: unwritten },
 ];
+
+// Item 107: a screen's live offer read, with named states driving its failure (the "couldn't check" banners follow it).
+const [offerFailed, setOfferFailed] = (await import("solid-js")).createSignal(false);
+export const OFFER_WORDS = { readFailed: "Couldn't read the test settings." };
+export const OFFER = { failed: () => offerFailed(), retry: () => undefined };
+export const OFFER_STATES = {
+  "offer-failed": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(true);
+      return {};
+    },
+  },
+  "offer-working": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(false);
+      return {};
+    },
+  },
+};
+
+// Item 111: named states for the visit-end race: the second state holds an action error while the first does not.
+import { createAction } from "./actions";
+import { plainCells } from "./cells";
+import { GENERAL } from "../../../shared/settings/general";
+const VISIT_TRANSPORT = async () => new Response("{}");
+export const VISIT_ACTION = createAction(
+  GENERAL["general.check-now"],
+  async () => ({ status: "failed", message: "r1: the press failed", partial: false }),
+  VISIT_TRANSPORT,
+  plainCells,
+);
+export const VISIT_WORDS = { readFailed: "Couldn't read the test settings." };
+export const VISIT_ACTIONS = { "general.check-now": VISIT_ACTION };
+export const VISIT_STATES = {
+  "visit-first": { shows: [], enter: async () => ({}) },
+  "visit-held": {
+    shows: [],
+    enter: async () => {
+      await VISIT_ACTION.press(async () => true);
+      return {};
+    },
+  },
+};
+
+// Desk 2 (c): a view registers an onCleanup; the next named state's enter() prepares something that must survive the
+// previous render's deferred SSR cleanup (which must run before enter, not after it). No JSX here: this fixture is also
+// loaded directly by the main test pass.
+const cleanupLog: string[] = [];
+const { onCleanup } = await import("solid-js");
+export const CLEANUP_WORDS = { readFailed: "Couldn't read the test settings." };
+export const CLEANUP_STATES = {
+  "cleanup-first": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.length = 0;
+      return {
+        views: {
+          probe: () => {
+            onCleanup(() => void cleanupLog.push("disposed"));
+            return "first";
+          },
+        },
+      };
+    },
+  },
+  "cleanup-held": {
+    shows: [],
+    enter: async () => {
+      cleanupLog.push("prepared");
+      return { views: { probe: () => cleanupLog.join(",") } };
+    },
+  },
+};

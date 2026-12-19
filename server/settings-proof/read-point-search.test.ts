@@ -173,6 +173,27 @@ describe("a settings file that can't be used keeps the service's standing (desk 
     assert.equal(aside(file).length, 1);
   });
 
+  test("a Settings save while the file is unusable sets the damaged file aside and writes the new one; reads never move it (Q1)", async () => {
+    for (const damaged of ['{"version": 1, "localService": ', "not json", "", JSON.stringify({ localService: true })]) {
+      const { file, calls, svc } = await running();
+      const before = calls.length;
+      writeFileSync(file, damaged);
+      assert.equal(searchInForce(file)[ID].value, false, "the read point answers the default");
+      assert.equal(svc.on(), true, "the service keeps its standing");
+      assert.equal(svc.usable(), true);
+      assert.ok(existsSync(file), "reads never move the damaged file");
+      assert.deepEqual(aside(file), [], "reads set nothing aside");
+      await svc.setOn(false);
+      await settle(() => calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { version: 1, localService: false }, `the Settings save wrote the new file over ${JSON.stringify(damaged)}`);
+      const kept = aside(file);
+      assert.equal(kept.length, 1, `the damaged file is kept aside for ${JSON.stringify(damaged)}`);
+      assert.equal(readFileSync(join(dirname(file), kept[0]!), "utf8"), damaged, "its bytes are kept");
+      assert.equal(svc.on(), false);
+      assert.ok(calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), "turning off removed the container");
+    }
+  });
+
   test("a half-written file during a hand edit changes nothing, removes no container and is left where it is", async () => {
     const { file, calls, svc } = await running();
     const before = calls.length;

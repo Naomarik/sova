@@ -2,7 +2,7 @@
 // copy in its session state from its first message on, so nothing that happens to a record later changes it.
 import type { SetupMcp } from "../../shared/mcp";
 import type { McpEntry } from "./config";
-import { readComputerList, readProjectList } from "./config";
+import { mcpListInForce, readProjectList } from "./config";
 import { versionOf } from "./fingerprint";
 import { rowId } from "./ids";
 import type { McpFolder } from "./places";
@@ -64,7 +64,7 @@ function candidates(folder: McpFolder, choice: McpChoice, sandboxOn: boolean): C
   const owner: McpOwner | null = folder.project ? { kind: "project", projectId: folder.project.id, checkout: folder.checkout } : null;
   const own = owner ? readProjectList(owner.checkout).entries : [];
   const names = new Set(own.map((e) => e.name));
-  const computer = readComputerList().entries.filter((e) => !names.has(e.name));
+  const computer = (mcpListInForce()["mcp-servers.servers"].value as McpEntry[]).filter((e) => !names.has(e.name));
   return [...computer.map((e) => candidate({ kind: "computer" }, e, choice, sandboxOn)), ...own.map((e) => candidate(owner!, e, choice, sandboxOn))];
 }
 

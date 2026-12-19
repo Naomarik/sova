@@ -609,6 +609,62 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
   assert.ok(textAt(failedOut, "general.agent-cpu#failed").includes("disk full."), "the failure reason is drawn once");
 });
 
+test("today's Starting… busy text and the Upgrade and Go Back Cancel labels are held", async () => {
+  const never = (): Promise<Response> => new Promise<Response>(() => {});
+  // Upgrade: while the apply request is held, the trigger says Starting….
+  reset();
+  const up = standIn(baseRoutes({ updates: () => AVAILABLE, apply: never }));
+  const forms = formsOver(up.t);
+  await Promise.all(forms.map((f) => f.load()));
+  const screen = helper.screenOver(forms, up.t);
+  void screen.actions.upgradeAct.press(async () => true);
+  for (let i = 0; i < 40 && !screen.actions.upgradeAct.running(); i++) await Promise.resolve();
+  assert.equal(screen.actions.upgradeAct.running(), true, "the upgrade apply is in flight");
+  assert.equal(textAt(render(forms, screen), "general.upgrade"), "Starting…", "Upgrade's trigger says Starting… while it starts");
+
+  // Go Back: the same busy word while its apply request is held.
+  reset();
+  const back = standIn(baseRoutes({ updates: () => BACK, apply: never }));
+  const forms2 = formsOver(back.t);
+  await Promise.all(forms2.map((f) => f.load()));
+  const screen2 = helper.screenOver(forms2, back.t);
+  void screen2.actions.upgradeAct.press(async () => true);
+  for (let i = 0; i < 40 && !screen2.actions.upgradeAct.running(); i++) await Promise.resolve();
+  assert.equal(screen2.actions.upgradeAct.running(), true, "the going-back apply is in flight");
+  assert.equal(textAt(render(forms2, screen2), "general.upgrade"), "Starting…", "Go Back's trigger says Starting… while it starts");
+
+  // Upgrade's open confirm: today's question, Upgrade Now and Cancel; the cancel button is marked general.upgrade#cancel and says Cancel.
+  reset();
+  const up3 = standIn(baseRoutes({ updates: () => AVAILABLE }));
+  const forms3 = formsOver(up3.t);
+  await Promise.all(forms3.map((f) => f.load()));
+  const screen3 = helper.screenOver(forms3, up3.t);
+  void screen3.actions.upgradeAct.press(() => new Promise<never>(() => {}));
+  assert.ok(screen3.actions.upgradeAct.asking() !== null, "the Upgrade confirm is open");
+  const out3 = render(forms3, screen3);
+  const upConfirm = textAt(out3, "general.upgrade#confirm");
+  assert.ok(upConfirm.includes("Upgrade Now"), `the Upgrade confirm has Upgrade Now (got: ${upConfirm})`);
+  assert.ok(upConfirm.includes("Cancel"), `the Upgrade confirm has Cancel (got: ${upConfirm})`);
+  assert.equal(textAt(out3, "general.upgrade#cancel"), "Cancel", "the Upgrade confirm's cancel button says Cancel");
+  helper.endVisit(forms3, Object.values(screen3.actions));
+
+  // Go Back's open confirm: Go Back Now, Read Their Notes and Cancel; its cancel button is general.upgrade#cancel, saying Cancel.
+  reset();
+  const back3 = standIn(baseRoutes({ updates: () => BACK }));
+  const forms4 = formsOver(back3.t);
+  await Promise.all(forms4.map((f) => f.load()));
+  const screen4 = helper.screenOver(forms4, back3.t);
+  void screen4.actions.upgradeAct.press(() => new Promise<never>(() => {}));
+  assert.ok(screen4.actions.upgradeAct.asking() !== null, "the Go Back confirm is open");
+  const out4 = render(forms4, screen4);
+  const backConfirm = textAt(out4, "general.upgrade#confirm-back");
+  assert.ok(backConfirm.includes("Go Back Now"), `the Go Back confirm has Go Back Now (got: ${backConfirm})`);
+  assert.ok(backConfirm.includes("Read Their Notes"), `the Go Back confirm has Read Their Notes (got: ${backConfirm})`);
+  assert.ok(backConfirm.includes("Cancel"), `the Go Back confirm has Cancel (got: ${backConfirm})`);
+  assert.equal(textAt(out4, "general.upgrade#cancel"), "Cancel", "the Go Back confirm's cancel button says Cancel");
+  helper.endVisit(forms4, Object.values(screen4.actions));
+});
+
 test("leaving General or closing Settings resets its own temporary state: restart wait, move dialog, listing, listing error, pending upgrade, reading notes", async () => {
   reset();
   const state = updates({ running: running({ startedAt: ISO }), notesAvailable: true });

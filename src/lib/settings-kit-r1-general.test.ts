@@ -25,12 +25,16 @@ await r1Render("general", {
     // Kit 65: the inline confirm closes as soon as its yes button is pressed; the trigger's busy label says Starting…,
     // and Cancel is the confirm's own sibling button (mark general.upgrade#cancel).
     "GEN-055": {
-      "Starting…": "Kit 65: the confirm closes on yes and the upgrade button (general.upgrade) says Starting… while it starts; proven by settings-kit-general",
-      Cancel: "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Upgrade Now",
+      "Starting…":
+        "Kit 65: the confirm closes on yes and the trigger general.upgrade says Starting… while its apply request is held; held by settings-kit-general-actions \"today's Starting… busy text and the Upgrade and Go Back Cancel labels are held\"",
+      Cancel:
+        "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Upgrade Now; held by settings-kit-general-actions \"today's Starting… busy text and the Upgrade and Go Back Cancel labels are held\"",
     },
     "GEN-057": {
-      "Starting…": "Kit 65: the confirm closes on yes and the upgrade button (general.upgrade) says Starting… while it starts; proven by settings-kit-general",
-      Cancel: "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Go Back Now",
+      "Starting…":
+        "Kit 65: the confirm closes on yes and the trigger general.upgrade says Starting… while its apply request is held; held by settings-kit-general-actions \"today's Starting… busy text and the Upgrade and Go Back Cancel labels are held\"",
+      Cancel:
+        "Kit 65: the confirm's Cancel is its own button marked general.upgrade#cancel, beside Go Back Now; held by settings-kit-general-actions \"today's Starting… busy text and the Upgrade and Go Back Cancel labels are held\"",
     },
   },
 });

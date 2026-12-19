@@ -5,9 +5,9 @@
  * server, login, model, profile or project can appear in a hit.
  *
  * What is left out: a `secret` declaration always; a declaration set outside Settings (`setElsewhere`)
- * until a screen's section places it; and any declaration whose live state the caller marks hidden
- * (`visibleWhen` fails) or unavailable (`available` fails) — both are injected lookups, because only the
- * screen knows the current values and this computer. A hit names its screen, its section (the section's
+ * until a screen's section places it; and any conditional declaration (`visibleWhen` or `available`) unless
+ * the caller's injected live lookup says it is shown and available now — with no lookup, every
+ * conditional declaration is left out, because only the screen knows the current values and this computer. A hit names its screen, its section (the section's
  * address id and name) when placed in one, and the declaration; a section is a destination of its own.
  * Pure and DOM-free.
  */
@@ -37,7 +37,7 @@ export interface DeclVisibility {
   readonly available: boolean;
 }
 
-/** Each declaration's live shown/available state, injected. Default: shown and available. */
+/** Each declaration's live shown/available state, injected. Without it, a conditional declaration (visibleWhen or available) is left out. */
 export type VisibilityOf = (id: string) => DeclVisibility;
 
 export interface SearchOptions {
@@ -48,7 +48,6 @@ export interface SearchOptions {
 }
 
 const noSections: SectionsOf = () => [];
-const allShown: VisibilityOf = () => ({ shown: true, available: true });
 
 /** One row the find box can show: a screen, a section, or one of a screen's declarations. */
 export interface SearchEntry {
@@ -112,7 +111,7 @@ function wordsOfDecl(d: Decl): { text: string; names: readonly string[] } {
  */
 export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions = {}): readonly SearchEntry[] {
   const sectionsOf = opts.sections ?? noSections;
-  const visibilityOf = opts.visibility ?? allShown;
+  const visibilityOf = opts.visibility;
   const all = opts.declarations ?? settingsList();
   return pages.flatMap((page) => {
     const sections = sectionsOf(page.id);
@@ -138,7 +137,9 @@ export function buildIndex(pages: readonly SettingsPage[], opts: SearchOptions =
     }));
     const own = all.filter((d) => d.id.startsWith(`${page.id}.`)).flatMap((d): SearchEntry[] => {
       if (d.secret) return [];
-      const state = visibilityOf(d.id);
+      // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
+      // unavailable (available) one waits for the caller to say it is shown and available now.
+      const state = visibilityOf ? visibilityOf(d.id) : { shown: !d.visibleWhen, available: !d.available };
       if (!state.shown || !state.available) return [];
       const section = sections.find((s) => s.items.includes(d.id));
       // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.

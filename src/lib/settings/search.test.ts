@@ -15,10 +15,13 @@ const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secre
 const SET_ELSEWHERE_IDS = ["memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
 /** Conditional declarations: listed while their live state says shown and available. */
 const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu"];
+/** A live lookup that says every declaration is shown and available on this computer now. */
+const ALL_SHOWN = () => ({ shown: true, available: true });
 const LISTED_IDS = all
   .map((d) => d.id)
   .filter((id) => !SECRET_IDS.includes(id) && !SET_ELSEWHERE_IDS.includes(id))
   .sort();
+const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(id));
 const NO_SECTIONS = () => [];
 const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
 
@@ -40,15 +43,17 @@ test("every listed id exists in the declarations, and every screen has its one d
   assert.ok(entries.every((e) => (SCREENS as readonly string[]).includes(e.screen)), "every entry names a screen");
 });
 
-test("with no screen placing them, only the secrets and those set elsewhere are left out", () => {
+test("with no lookup and no screen placing them, only the unconditional declarations are listed", () => {
   // The literal exception lists match the declarations they stand for (a changed list fails here).
   for (const id of SECRET_IDS) assert.equal(declOf(id)?.secret, true, `${id} is a secret`);
   for (const id of SET_ELSEWHERE_IDS) { const d = declOf(id)!; assert.ok(isSetting(d) && d.setElsewhere, `${id} is set elsewhere`); }
   assert.deepEqual(all.filter((d) => d.secret).map((d) => d.id).sort(), SECRET_IDS);
   assert.deepEqual(all.filter((d) => isSetting(d) && d.setElsewhere).map((d) => d.id).sort(), SET_ELSEWHERE_IDS);
-  const listed = buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort();
-  assert.deepEqual(listed, LISTED_IDS, "everything except the literal exceptions is listed");
-  for (const id of CONDITIONAL_IDS) assert.ok(listed.includes(id), `${id} is listed while shown and available`);
+  // No lookup: conditional declarations are left out; every unconditional one is listed.
+  assert.deepEqual(CONDITIONAL_IDS, ["experimental.briefing-mode", "general.agent-cpu"]);
+  assert.deepEqual(buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort(), UNCONDITIONAL_IDS);
+  // A lookup saying shown and available includes them; then every non-secret, non-set-elsewhere declaration is listed.
+  assert.deepEqual(buildIndex(PAGES, { visibility: ALL_SHOWN }).flatMap((e) => (e.id ? [e.id] : [])).sort(), LISTED_IDS);
 });
 
 test("every listed declaration is findable by its label, and by each of its words and aliases", () => {
@@ -56,12 +61,12 @@ test("every listed declaration is findable by its label, and by each of its word
   for (const id of LISTED_IDS) {
     const d = declOf(id)!;
     assert.ok(
-      searchSettings(d.label).some((h) => h.id === id),
+      searchSettings(d.label, { visibility: ALL_SHOWN }).some((h) => h.id === id),
       `${id} is found by its label ${JSON.stringify(d.label)}`,
     );
     for (const word of [...(d.words ?? []), ...(d.aliases ?? [])]) {
       assert.ok(
-        searchSettings(word).some((h) => h.id === id),
+        searchSettings(word, { visibility: ALL_SHOWN }).some((h) => h.id === id),
         `${id} is found by ${JSON.stringify(word)}`,
       );
     }
@@ -87,13 +92,21 @@ test("a secret entry is never listed, whatever the lookup or sections say", () =
   assert.deepEqual(entries.filter((e) => e.section === "keys" && e.id).map((e) => e.id), []);
 });
 
-test("a conditional declaration is listed while shown and available, and left out while hidden or unavailable", () => {
-  const hidden = (id: string, state: { shown: boolean; available: boolean }) => ({ visibility: (other: string) => (other === id ? state : { shown: true, available: true }) });
+test("a conditional declaration is left out with no lookup, and listed only while a lookup says shown and available", () => {
+  // With no lookup at all, every conditional declaration is absent: Agents' CPU and How the coordinator briefs.
   for (const id of CONDITIONAL_IDS) {
     const d = declOf(id)!;
     assert.ok(d.visibleWhen || d.available, `${id} carries a condition`);
+    assert.equal(entryOf(id), undefined, `${id} is absent with no visibility lookup`);
+    assert.ok(!searchSettings(d.label).some((h) => h.id === id), `${id} is not found by its label with no lookup`);
+    assert.ok(!buildIndex(PAGES).some((e) => e.id === id), `${id} is not in the default index`);
+  }
+  const hidden = (id: string, state: { shown: boolean; available: boolean }) => ({ visibility: (other: string) => (other === id ? state : { shown: true, available: true }) });
+  for (const id of CONDITIONAL_IDS) {
+    const d = declOf(id)!;
     const visible = { shown: true, available: true };
     assert.ok(entryOf(id, hidden(id, visible)), `${id} is listed while shown and available`);
+    assert.ok(entryOf(id, { visibility: ALL_SHOWN }), `${id} is listed under a lookup that says all shown and available`);
     assert.ok(searchSettings(d.label, hidden(id, visible)).some((h) => h.id === id), `${id} is found by its label while shown`);
     assert.equal(entryOf(id, hidden(id, { shown: false, available: true })), undefined, `${id} is left out while hidden`);
     assert.equal(entryOf(id, hidden(id, { shown: true, available: false })), undefined, `${id} is left out while unavailable`);

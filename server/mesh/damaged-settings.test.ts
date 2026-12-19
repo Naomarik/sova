@@ -21,7 +21,7 @@ import { after, test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { Hono } from "hono";
 import { applyMeshSettings, homeDeps, meshApi, meshCardState, meshSelf, meshSettingsRead, readMeshConfig, readMeshSettings, reloadMesh } from "./index";
-import { defaultSelfId, peersFile } from "./peers";
+import { defaultSelfId, peersFile, readPeers } from "./peers";
 import { fakeWire } from "./peer-wire-test-fixtures";
 import { ownProtocol } from "./hello";
 import { mountSync } from "../sync/index";
@@ -216,4 +216,30 @@ test("M2: a damaged or deleted file shows the last good settings on the Settings
   const error = (rejected.body as { error: string }).error;
   assert.equal(error, "The mesh settings file can't be read; fix or remove it first.");
   assert.ok(!error.includes("peers.json") && !/JSON|Parse|Unexpected|\//.test(error), `no path or parser text: ${error}`);
+});
+
+test("M6: a save on a deleted file keeps the switches, subscriptions and front door; changing only the name changes only the name", () => {
+  const file = peersFile();
+  writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+  reloadMesh();
+  rmSync(file, { force: true });
+  // The screen shows the last good settings (M2).
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "before the save the screen shows the last good settings");
+  const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+  assert.equal(saved.status, 200, `the save is accepted: ${JSON.stringify(saved.body)}`);
+  const expected = { ...GOOD, hostLabel: "Renamed Box" };
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after the save, only the name changed: the four switches, subscriptions and front door do not reset");
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "the screen reads the saved settings");
+  const onDisk = readPeers(file);
+  assert.ok(onDisk.ok, "the saved file is valid");
+  if (onDisk.ok) {
+    assert.deepEqual(
+      { sync: onDisk.config.sync, frontDoor: onDisk.config.frontDoor, loginKinds: onDisk.config.loginKinds ?? "all" },
+      { sync: GOOD.sync, frontDoor: GOOD.frontDoor, loginKinds: GOOD.loginKinds },
+      "the new file stores the switches, subscriptions and front door from the last good settings",
+    );
+    assert.equal(onDisk.config.self.label, "Renamed Box", "the new file stores the new name");
+  }
+  reloadMesh();
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after a reload the saved settings still hold");
 });

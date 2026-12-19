@@ -789,7 +789,14 @@ function baseForWrite(): { config: PeersConfig } | { error: string } {
   const r = readPeers();
   // A file with no peers yet has no mesh to protect: the write that pairs on it binds it here.
   if (r.ok) return { config: r.config.peers.length || r.config.self.home ? r.config : { ...r.config, self: { ...r.config.self, home: hereHome() } } };
-  if (r.missing) return { config: { ...emptyConfig(), self: { ...emptyConfig().self, home: hereHome() } } };
+  if (r.missing) {
+    // A save while the file is missing starts from the last good settings the screen shows (M6, ruling (a)), so
+    // changing one setting leaves the switches, subscriptions and front door as they were. While the runtime's
+    // home mismatch is set (another computer's file; the screen shows defaults), no earlier file is used.
+    const last = rt.homeMismatch ? undefined : lastGoodPeers?.config;
+    if (last) return { config: last.self.home ? last : { ...last, self: { ...last.self, home: hereHome() } } };
+    return { config: { ...emptyConfig(), self: { ...emptyConfig().self, home: hereHome() } } };
+  }
   return { error: "The mesh settings file can't be read; fix or remove it first." };
 }
 

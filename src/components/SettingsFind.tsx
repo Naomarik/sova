@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-j
 import { FIND_LABEL, searchSettings, type SearchEntry } from "../lib/settings/search";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
 import type { SettingsTab } from "../lib/settings-nav";
+import { SearchField } from "./form";
 import { Icon } from "./ui";
 
 /** One row of the find box: a screen to open, or a setting on one. */
@@ -49,7 +50,6 @@ export function SettingsFind(props: {
   const [query, setQuery] = createSignal("");
   const [active, setActive] = createSignal(-1);
   let trigger!: HTMLButtonElement;
-  let input!: HTMLInputElement;
   let box!: HTMLDivElement;
 
   const hits = createMemo(() => searchSettings(query()).map(hitOption));
@@ -82,7 +82,7 @@ export function SettingsFind(props: {
     setQuery("");
     setActive(-1);
     setOpen(true);
-    input.focus();
+    document.getElementById("settings-find-q")?.focus();
   };
   const hide = (refocus: boolean) => {
     if (!open()) return;
@@ -108,19 +108,22 @@ export function SettingsFind(props: {
       const t = e.target as Node;
       if (open() && !box.contains(t) && !trigger.contains(t)) hide(false);
     };
-    // `/` opens it, unless the key is typing into a field.
+    // `/` opens it while focus is in the dialog, unless the key is typing into a field.
     const slash = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || open()) return;
       const t = e.target as HTMLElement | null;
-      if (!t?.closest(".settings-modal") || t.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+      if (t?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+      // Stopped here, so the app's own `/` (Search sessions, which fires under a modal) never sees it.
       e.preventDefault();
+      e.stopPropagation();
       show();
     };
+    const dialog = trigger.closest<HTMLElement>(".settings-modal");
     document.addEventListener("mousedown", down);
-    document.addEventListener("keydown", slash);
+    dialog?.addEventListener("keydown", slash);
     onCleanup(() => {
       document.removeEventListener("mousedown", down);
-      document.removeEventListener("keydown", slash);
+      dialog?.removeEventListener("keydown", slash);
     });
   });
 
@@ -164,44 +167,37 @@ export function SettingsFind(props: {
         <kbd aria-hidden="true">/</kbd>
       </button>
       <div class="popover settings-find" id="settings-find" hidden={!open()} ref={box}>
-        <div class="settings-find-input">
-          <Icon name="search" small />
-          <label class="visually-hidden" for="settings-find-q">
-            Find a setting
-          </label>
-          <input
-            class="input"
-            id="settings-find-q"
-            role="combobox"
-            aria-expanded={open()}
-            aria-controls="settings-find-list"
-            aria-autocomplete="list"
-            aria-activedescendant={active() >= 0 ? options()[active()]?.key : undefined}
-            autocomplete="off"
-            spellcheck={false}
-            placeholder="Try “pause”, “phone”, or “model”"
-            ref={input}
-            value={query()}
-            onInput={(e) => {
-              setQuery(e.currentTarget.value);
-              setActive(typed() && hits().length > 0 ? 0 : -1);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                move(e.key === "ArrowDown" ? 1 : -1);
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                pick(options()[Math.max(active(), 0)]);
-              } else if (e.key === "Escape") {
-                // Esc closes the box, not the dialog.
-                e.preventDefault();
-                e.stopPropagation();
-                hide(true);
-              }
-            }}
-          />
-        </div>
+        <SearchField
+          class="settings-find-input"
+          id="settings-find-q"
+          label="Find a setting"
+          role="combobox"
+          aria-expanded={open()}
+          aria-controls="settings-find-list"
+          aria-autocomplete="list"
+          aria-activedescendant={active() >= 0 ? options()[active()]?.key : undefined}
+          spellcheck={false}
+          placeholder="Try “pause”, “phone”, or “model”"
+          value={query()}
+          onInput={(raw) => {
+            setQuery(raw);
+            setActive(typed() && hits().length > 0 ? 0 : -1);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              move(e.key === "ArrowDown" ? 1 : -1);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              pick(options()[Math.max(active(), 0)]);
+            } else if (e.key === "Escape") {
+              // Esc closes the box, not the dialog.
+              e.preventDefault();
+              e.stopPropagation();
+              hide(true);
+            }
+          }}
+        />
         <div class="settings-find-list" id="settings-find-list" role="listbox" aria-label="Settings">
           <Show
             when={typed()}

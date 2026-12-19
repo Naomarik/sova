@@ -77,10 +77,10 @@ export const OFFER_STATES = {
 // Item 111: named states for the visit-end race: the second state holds an action error while the first does not.
 import { createAction } from "./actions";
 import { plainCells } from "./cells";
-import { SETTINGS } from "../../../shared/settings/index";
+import { GENERAL } from "../../../shared/settings/general";
 const VISIT_TRANSPORT = async () => new Response("{}");
 export const VISIT_ACTION = createAction(
-  SETTINGS["general.check-now"],
+  GENERAL["general.check-now"],
   async () => ({ status: "failed", message: "r1: the press failed", partial: false }),
   VISIT_TRANSPORT,
   plainCells,

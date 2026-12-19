@@ -54,6 +54,9 @@ import { ButtonRow, ChangedMark, changedId, rowBusy, TextRow } from "./form/rows
 import { ModelRow } from "./form/model-row";
 import { ChoiceSelectRow } from "./form/choice-select";
 import { PartPickButton } from "./form/part-pick";
+import { CompositeEditButton } from "./form/composite-edit";
+import { clearEditEffects } from "../lib/settings-kit/composite-edit";
+import { editStage, type EditPartKey } from "../lib/profiles-edits";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./ProfilesSettings.css";
 
@@ -70,6 +73,37 @@ const FORMAT_URL = "https://github.com/Naomarik/sova/blob/master/docs/profiles.m
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** A reason as a sentence: closed with a period unless it already ends in one (or "?"). */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** One of Profiles' declared composite edit actions (Kit 156) drawn by CompositeEditButton. */
+function EditButton(props: { form: FormBinding<any>; part: EditPartKey; openKey?: string; disabled?: string | null; focusName?: boolean; both?: boolean }) {
+  const yours = props.part === "new" || props.part === "duplicate" || props.part === "reset" || props.part === "delete";
+  const field = () => props.form.field((yours ? "profiles.yours" : "profiles.helpers") as never) as never;
+  const other = () => props.form.field((yours ? "profiles.helpers" : "profiles.yours") as never) as never;
+  const ctx = {
+    get key() {
+      return props.openKey;
+    },
+    opened: (k: string) => {
+      profilesLive.pick(k);
+      if (props.focusName) queueMicrotask(() => (typeof document !== "undefined" ? document.getElementById("profile-name")?.focus() : undefined));
+    },
+    deleted: () => profilesLive.pick(null),
+    reset: (k: string | null) => {
+      if (k) profilesLive.pick(k);
+    },
+  };
+  const values = props.part === "reset" ? ({ get key() { return props.openKey ?? ""; } } as Record<string, string>) : undefined;
+  return (
+    <CompositeEditButton
+      field={field()}
+      part={props.part}
+      stage={editStage(props.part, ctx)}
+      fields={props.both === false ? [] : [other()]}
+      values={values}
+      disabled={props.disabled ?? null}
+    />
+  );
+}
 
 // ---- The profile list ----------------------------------------------------------------------------------------------
 
@@ -160,7 +194,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
         {current()?.name ?? ""}
       </span>
       <div class="profiles-list-pane" data-item="profiles.list">
-        <div data-item="profiles.yours#new">
+        <div>
         <Show when={restoreError()}>
           {(e) => (
             <div data-item="profiles.restore-library#error">
@@ -201,20 +235,9 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             );
           }}
         </Show>
+        <div data-item="profiles.yours#new">
         <div class="button-row">
-          <button
-            type="button"
-            class="button button-sm"
-            data-item="profiles.yours#new"
-            {...localOff(form(), !!listing()?.error)}
-            aria-describedby={readingBy(form())}
-            onClick={() => {
-              if (form().saving()) return;
-              profilesLive.newProfile();
-            }}
-          >
-            New Profile
-          </button>
+          <EditButton form={form()} part="new" openKey={current()?.key} disabled={listing()?.error ? "" : null} focusName />
         </div>
         <Show when={listing()?.defaultProfile?.note}>{(n) => <p class="profile-muted" data-item="profiles.default#note">{n()}</p>}</Show>
         <section data-item="profiles.list#yours">
@@ -254,6 +277,7 @@ function ProfileList(ctx: { forms: readonly FormBinding<any>[] }) {
             </ul>
           </section>
         </Show>
+        </div>
         </div>
       </div>
     </div>
@@ -382,7 +406,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
       </Show>
       <Show when={row()}>
         {(r) => (
-          <div data-item="profiles.yours#duplicate">
+          <div>
             <h4 class="visually-hidden" id="profile-editor-title">
               {r().name}
             </h4>
@@ -457,9 +481,9 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 <summary class="button button-sm button-ghost">More</summary>
                 <div class="profiles-more-menu">
                   <Show when={yours()}>
-                    <button type="button" class="button button-sm button-ghost"  data-item="profiles.yours#duplicate" {...localOff(form())} onClick={() => { if (form().saving()) return; profilesLive.duplicate(r().key); }}>
-                      Duplicate
-                    </button>
+                    <span data-item="profiles.yours#duplicate" title={`${r().name} copy`}>
+                      <EditButton form={form()} part="duplicate" openKey={r().key} both />
+                    </span>
                   </Show>
                   <Show when={!r().unsaved}>
                     <span data-item="profiles.hide">
@@ -474,24 +498,11 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                     </span>
                   </Show>
                   <Show when={yours() && r().editedBuiltin}>
-                    <button type="button" class="button button-sm button-ghost"  data-item="profiles.yours#reset" {...localOff(form())} onClick={() => { if (form().saving()) return; profilesLive.resetToBuiltin(r().key); }}>
-                      Reset to Defaults
-                    </button>
+                    <EditButton form={form()} part="reset" openKey={r().key} both />
                   </Show>
                   <Show when={yours() && !r().editedBuiltin}>
-                    <span data-item="profiles.yours#delete">
-                      <button
-                        type="button"
-                        class="button button-sm button-destructive"
-                        {...localOff(form(), !!refusedDelete())}
-                        title={refusedDelete() ?? undefined}
-                        onClick={() => {
-                          if (form().saving() || refusedDelete()) return;
-                          profilesLive.remove(r().key);
-                        }}
-                      >
-                        Delete
-                      </button>
+                    <span data-item="profiles.yours#delete" title={refusedDelete() ?? undefined}>
+                      <EditButton form={form()} part="delete" openKey={r().key} disabled={refusedDelete() ?? null} both />
                       <Show when={refusedDelete()}>
                         {(why) => <span class="profile-muted">{why()}</span>}
                       </Show>
@@ -745,18 +756,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
               </span>
               <div class="button-row">
                 <Show when={yours() && !readOnly() && (listing()?.template || profilesLibraryNow()?.template)}>
-                  <button
-                    type="button"
-                    class="button button-sm"
-                    {...localOff(form())}
-                    aria-describedby={readingBy(form())}
-                    onClick={() => {
-                      if (form().saving()) return;
-                      profilesLive.chooseHelpers(draftRow()!.key);
-                    }}
-                  >
-                    Choose Helpers
-                  </button>
+                  <EditButton form={form()} part="choose-helpers" openKey={draftRow()?.key} both />
                 </Show>
                 <Show when={allRowsOf(form()).find((x) => x.isDefault && x.key !== r()?.key)}>
                   {(d) => (
@@ -799,18 +799,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                     <p class="field-hint">{USES_CHATS_OWN}</p>
                     <div class="button-row">
                       <Show when={!readOnly()}>
-                        <button
-                          type="button"
-                          class="button button-sm"
-                          {...localOff(form(), !teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults))}
-                          aria-describedby={readingBy(form())}
-                          onClick={() => {
-                            if (form().saving() || !teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults)) return;
-                            profilesLive.chooseModels(draftRow()!.key);
-                          }}
-                        >
-                          Choose Models
-                        </button>
+                        <EditButton form={form()} part="choose-models" openKey={draftRow()?.key} disabled={teamsSeedOf(x().teams, profilesTeamDefaultsNow()?.defaults) ? null : ""} both={false} />
                       </Show>
                     </div>
                   </div>
@@ -928,7 +917,10 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
       await profilesLive.open();
     })();
   });
-  onCleanup(() => profilesLive.close());
+  onCleanup(() => {
+    profilesLive.close();
+    clearEditEffects();
+  });
   return (
     <div class="profiles-screen">
       <PageView page={PAGE} forms={[profilesForm]} words={PROFILES_WORDS} views={PROFILES_VIEWS as never} editors={PROFILES_EDITORS as never} actions={PROFILES_ACTIONS as never} offer={PROFILES_OFFER} />

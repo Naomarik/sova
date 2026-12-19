@@ -7,6 +7,7 @@ import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
 import { canonical, editableDraftOf, isNewKey, nameIssue, notesFor, typedDraft, type DraftRow, type Helpers, type ProfilesDraft } from "../profiles-settings";
 import { defaultFieldOf, mergedDraft } from "../profiles-parts";
 import { profilesListingNow, setProfilesListing } from "../profiles-state";
+import { clearEditEffects, editEffects } from "../settings-kit/composite-edit";
 
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(PROFILES);
@@ -91,12 +92,30 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     return a;
   };
 
+  // Declared composite edit effects (Kit 156): Reset to Defaults carries POST /api/profiles/mine/delete {key, reset: true}.
+  const declaredEffects = editEffects(next as unknown as Record<string, unknown>);
+  const sentEffects = new Set<(typeof declaredEffects)[number]>();
+  const sendEffect = async (e: (typeof declaredEffects)[number]) => {
+    const body = e.body !== undefined ? { ...(e.body as Record<string, unknown>), ...(cwd ? { cwd } : {}) } : undefined;
+    return step(() => route<ProfileWriteAnswer>(t, e.route, { method: e.method, ...(body !== undefined ? { body } : {}) }));
+  };
+  const resetEffectFor = (key: string) =>
+    declaredEffects.find((e) => e.route === "/api/profiles/mine/delete" && (e.body as Record<string, unknown> | undefined)?.reset === true && String((e.body as Record<string, unknown>).key) === key);
   // Deletes first, so a new profile may take a removed one's name; the old default's last, after the default moved off it.
   // A built-in row gone from the draft is only the built-in itself: nothing to delete.
   const gone = base.rows.filter((r) => !builtins.has(r.key) && !d.rows.some((x) => x.key === r.key)).map((r) => r.key);
   const remove = (key: string) => (edited.has(key) ? { key, reset: true, ...(cwd ? { cwd } : {}) } : { key, ...(cwd ? { cwd } : {}) });
   for (const key of gone) {
     if (key !== base.default || edited.has(key)) {
+      const effect = resetEffectFor(key);
+      if (effect) {
+        if (!sentEffects.has(effect)) {
+          const a = await sendEffect(effect);
+          if (!a.ok) return a;
+          sentEffects.add(effect);
+        }
+        continue;
+      }
       const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine/delete", { method: "POST", body: remove(key) }));
       if (!a.ok) return a;
     }
@@ -118,6 +137,12 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     if (!a.ok) return a;
     if ((isNewKey(r.key) || builtins.has(r.key)) && a.body.savedKey) keys.set(r.key, a.body.savedKey);
   }
+  for (const e of declaredEffects) {
+    if (sentEffects.has(e)) continue;
+    const a = await sendEffect(e);
+    if (!a.ok) return a;
+    sentEffects.add(e);
+  }
   if (d.default !== base.default) {
     const key = keys.get(d.default) ?? d.default;
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/default", { method: "PUT", body: { key, ...(cwd ? { cwd } : {}) } }));
@@ -127,11 +152,15 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     const a = await step(() => route<ProfileWriteAnswer>(t, "/api/profiles/mine/delete", { method: "POST", body: { key: base.default, ...(cwd ? { cwd } : {}) } }));
     if (!a.ok) return a;
   }
-  if (!last) return { ok: true, read: { values: valuesOfDraft(base, freshListing) }, notes: [] };
+  if (!last) {
+    clearEditEffects();
+    return { ok: true, read: { values: valuesOfDraft(base, freshListing) }, notes: [] };
+  }
   const answer = last as ProfilesListing;
   setProfilesListing(answer);
   const saved = savedDraftOf(answer);
   const warnings = notesFor(notes, touched);
+  clearEditEffects();
   return { ok: true, read: { values: valuesOfDraft(saved, answer) }, ...(warnings.length ? { notes: warnings } : {}) };
 }
 

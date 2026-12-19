@@ -71,9 +71,13 @@ const partRowsOf = (d: Decl): FindRow[] => {
  * condition-only fact, item 134: held under the parity allowance like MSH-012's mesh.on): it has no drawn row to
  * jump to, and needs no page section. A declaration with `parts` (item 52) is followed by one row per part.
  */
-export const rowsOf = (decls: readonly Decl[]): FindRow[] => {
+export const rowsOf = (decls: readonly Decl[], drawnFacts: ReadonlySet<string> = new Set()): FindRow[] => {
   const conditionFacts = new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])));
-  return decls.filter((d) => !d.secret && !(d.kind === "fact" && conditionFacts.has(d.id))).flatMap((d) => [rowOf(d), ...partRowsOf(d)]);
+  // Only a fact that is condition-only (named by a visibleWhen and drawn nowhere) has no row: a fact both drawn and
+  // used as a condition keeps its find entry. A declaration with `parts` (item 52) is followed by one row per part.
+  return decls
+    .filter((d) => !d.secret && !(d.kind === "fact" && conditionFacts.has(d.id) && !drawnFacts.has(d.id)))
+    .flatMap((d) => [rowOf(d), ...partRowsOf(d)]);
 };
 
 /**

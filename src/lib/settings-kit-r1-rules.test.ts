@@ -117,6 +117,50 @@ test("R1 makes a screen's forms with its own form options (R1Parts.options): one
   assert.ok(row.includes(OPTIONS_LOCKED), "the Review row doesn't say why its form is locked");
 });
 
+test("R1 reads every banner sentence as the screen says it (formWordsOf): its own words pass, the kit's default where it set its own fails", async () => {
+  const { loadR1Screen, formsOver, bannerProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS, OWN_WORDS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OWN_WORDS" });
+  assert.deepEqual(screen.sentences, { ...OWN_WORDS, savedWithNotes: "Saved, with notes." }, "R1's sentences are the screen's own, resolved");
+  const { renderToString } = await import("solid-js/web");
+  const specs = [OPTIONS_SPECS[1]!];
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  /** The page in each banner state, drawn with these words. */
+  const renders = async (words: typeof OWN_WORDS | { readFailed: string }) => {
+    const draw = async (mode: Parameters<typeof formsOver>[1], edit: boolean) => {
+      const forms = formsOver(specs, mode);
+      for (const f of forms) await f.load();
+      if (edit) {
+        const f = forms[0]!.field("alignment.review" as never);
+        f.pick(!f.value() as never);
+        await forms[0]!.save();
+      }
+      return renderToString((() => screen.PageView({ page: page as never, forms, words })) as never);
+    };
+    return {
+      ready: await draw({}, false),
+      readFailed: await draw({ read: "fail" }, false),
+      saveFailed: await draw({ write: "fail" }, true),
+      partial: await draw({ write: "partial" }, true),
+      savedWithNotes: await draw({ write: "notes" }, true),
+    };
+  };
+  const staged = { saveFailed: false, partial: false };
+  assert.deepEqual(bannerProblems("alignment", screen.sentences, await renders(OWN_WORDS), staged), [], "the screen's own words, drawn");
+  const defaults = bannerProblems("alignment", screen.sentences, await renders({ readFailed: OWN_WORDS.readFailed }), staged);
+  assert.deepEqual(
+    defaults,
+    [
+      `the read-failed banner doesn't say "${OWN_WORDS.readUnchanged}"`,
+      `the save-failed banner doesn't say "${OWN_WORDS.saveFailed}"`,
+      `a save that landed nothing doesn't say "${OWN_WORDS.saveUnchanged}"`,
+      `the partial save shows no banner saying "${OWN_WORDS.saveFailed}"`,
+    ],
+    "a page showing the kit's defaults where the screen set its own",
+  );
+});
+
 test("a screen's named states (R1Parts.states): an item only a state draws is found there, and its quotes are read across every state that draws it", () => {
   const items: [string, ParityItem][] = [
     ["SRC-020", item("search.local-service#off", '"Off" and "Turn it on to search this computer."')],

@@ -1,0 +1,148 @@
+/**
+ * Settings kit (item 68): a folded section or group's disclosure — the drawer module a screen with folded page
+ * sections or groups supplies as PageView's `rowDrawers.fold` (FOLD_DRAWER). Own module, not the shared page chunk.
+ *
+ * Ruled (main chat, item 68): hide, not unmount. Closed, the body is not drawn; the first time it opens it mounts and,
+ * when it closes or another member of an exclusive group opens, stays mounted hidden while the screen is open, so
+ * in-progress state inside (a sign-in waiting for its code) survives folding; only leaving the screen unmounts it (its
+ * own cleanup cancels). An exclusive fold is open while its choice setting holds its value; opening one picks that
+ * value through the field's binding (an immediate form saves at once), so one member is open at a time. A shown field
+ * with a problem opens its fold on its own. A section ask or find pick naming the section (Frame's
+ * settingsSectionAsk) opens the fold it names.
+ */
+import { createEffect, createSignal, Show, type JSX } from "solid-js";
+import type { FieldBinding, FoldDrawerProps, FoldSpec } from "../../../shared/settings-kit";
+import { fieldOf } from "./page";
+
+type Itemish = { row?: string; editor?: string; settings?: readonly string[]; group?: unknown; items?: readonly Itemish[] };
+
+/** The fields a fold's items draw (rows, editors' settings and nested groups): a shown field with a problem opens it. */
+function itemFields(view: FoldDrawerProps["view"], items: readonly unknown[]): FieldBinding<unknown>[] {
+  const out: FieldBinding<unknown>[] = [];
+  for (const raw of items as readonly Itemish[]) {
+    if (raw.row !== undefined) out.push(fieldOf(view.forms, raw.row as never));
+    else if (raw.editor !== undefined) for (const id of raw.settings ?? []) out.push(fieldOf(view.forms, id as never));
+    else if (raw.group !== undefined && Array.isArray(raw.items)) out.push(...itemFields(view, raw.items));
+  }
+  return out;
+}
+
+export function foldView(props: FoldDrawerProps & { items?: readonly unknown[]; ask?: () => { tab: string; id: string } | null }): JSX.Element {
+  const view = props.view;
+  const screen = view.page.screen;
+  const fold: FoldSpec<any> = props.fold;
+  const exclusive = fold.exclusive;
+  const [localOpen, setLocalOpen] = createSignal(fold.open === true);
+  const [seen, setSeen] = createSignal(false);
+  const items = (): readonly unknown[] => props.section?.items ?? props.group?.items ?? props.items ?? [];
+  const fields = (): readonly FieldBinding<unknown>[] => itemFields(view, items());
+  const field = (): FieldBinding<unknown> | undefined => (exclusive ? fieldOf(view.forms, exclusive.field as never) : undefined);
+  const fieldOpen = (): boolean => exclusive !== undefined && field()?.value() === exclusive.value;
+  const blocking = (): boolean => fields().some((f) => f.shown() && f.problem() !== null);
+  const isOpen = (): boolean => view.openFolds?.includes(props.id) === true || blocking() || (exclusive !== undefined ? fieldOpen() : localOpen());
+  const openIt = (): void => {
+    if (exclusive !== undefined) {
+      if (!fieldOpen()) field()?.pick(exclusive.value as never);
+    } else setLocalOpen(true);
+  };
+  const toggle = (): void => {
+    if (exclusive !== undefined) {
+      if (!fieldOpen()) openIt();
+      return;
+    }
+    if (isOpen() && view.openFolds?.includes(props.id) !== true && !blocking()) setLocalOpen(false);
+    else openIt();
+  };
+  // A section ask or a find pick naming this section opens the fold it names.
+  createEffect(() => {
+    const ask = props.ask?.();
+    if (ask && ask.tab === screen && ask.id === props.sectionId && !isOpen()) openIt();
+  });
+  // Once seen, keep the body mounted while the screen is open (hidden when closed).
+  createEffect(() => {
+    if (isOpen()) setSeen(true);
+  });
+  const mounted = (): boolean => isOpen() || seen();
+  /** One of the screen's views for this fold (its suffix or status view): throws when the screen doesn't draw it. */
+  const viewOf = (name: string): unknown => {
+    const draw = view.views?.[name];
+    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${name}, which the screen doesn't draw`);
+    return draw({ forms: view.forms, reading: () => view.forms.some((f) => !f.loaded() && f.loadError() === null) });
+  };
+  const bodyId = `fold-${screen}-${props.id.replace(/[^\w-]/g, "-")}`;
+  const title = (): JSX.Element => (
+    <>
+      <Show
+        when={props.section?.title}
+        fallback={
+          <>
+            <span class={`legend${props.group?.legend === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.id.replace(/[^\w-]/g, "-")}-legend`}>
+              {props.group?.legend}
+            </span>
+            <span class="sec-scope scope" data-when="">
+              {props.where}
+            </span>
+          </>
+        }
+      >
+        {(t) => (
+          <>
+            <span class={`sec-title${t() === fold.summary ? " visually-hidden" : ""}`} id={`settings-${screen}-${props.sectionId}-title`} data-item={`frame:${screen}#section-${props.sectionId}`} tabindex="-1">
+              {t()}
+              {props.section?.suffix !== undefined ? (viewOf(props.section.suffix) as unknown as JSX.Element) : null}
+            </span>
+            <span class="sec-scope scope" data-when="">
+              {props.where}
+            </span>
+          </>
+        )}
+      </Show>
+    </>
+  );
+  const summary = (cls: string): JSX.Element => (
+    <button type="button" class={`fold-summary ${cls}`} aria-expanded={isOpen() ? "true" : "false"} aria-controls={bodyId} onClick={toggle}>
+      <span class="fold-twisty" aria-hidden="true">
+        {isOpen() ? "▾" : "▸"}
+      </span>
+      {title()}
+      <span class="fold-summary-text">{fold.summary}</span>
+      <Show when={fold.status !== undefined}>
+        <span class="fold-status">{viewOf(fold.status!) as unknown as JSX.Element}</span>
+      </Show>
+    </button>
+  );
+  const content = (rows: unknown): JSX.Element => (
+    <>
+      <Show when={props.section?.hint ?? props.group?.hint}>{(h) => <p class="field-hint fold-hint">{h()}</p>}</Show>
+      {rows as unknown as JSX.Element}
+    </>
+  );
+  if (props.kind === "section") {
+    return (
+      <section class="sec" data-section={props.sectionId} id={`settings-${screen}-${props.sectionId}`} aria-labelledby={props.section?.title ? `settings-${screen}-${props.sectionId}-title` : undefined}>
+        <div class="sec-head">
+          {summary("sec-fold")}
+          {props.head?.() as unknown as JSX.Element}
+        </div>
+        {mounted() ? (
+          <div class="fold-body" id={bodyId} hidden={!isOpen()}>
+            {content(<div class="sec-body stack-5">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+  return (
+    <fieldset class="field row-group fold-group" data-fold-group={props.id}>
+      <legend class="legend">{summary("group-fold")}</legend>
+      {mounted() ? (
+        <div class="fold-body" id={bodyId} hidden={!isOpen()}>
+          {content(<div class="rows">{props.renderItems(items(), props.prefix) as unknown as JSX.Element}</div>)}
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** The fold drawer PageView calls for a folded section or group (item 68). */
+export const FoldView = foldView;

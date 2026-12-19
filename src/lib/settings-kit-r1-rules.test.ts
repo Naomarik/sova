@@ -544,6 +544,7 @@ test("item 81: R1 gathers every failure of a run: two independent faults are bot
     component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
     words: "ALIGNMENT_WORDS",
     views: "ALIGNMENT_VIEWS",
+    rowDrawers: "ALIGNMENT_ROW_DRAWERS",
     unquoted,
   };
   const staleUnquoted = { unquoted: { ...unquoted, "ALN-001": { "not one of its quoted words": "why" } } };
@@ -560,7 +561,7 @@ test("item 81: R1 gathers every failure of a run: two independent faults are bot
   assert.ok(both.some((f) => /provenBy entries that don't hold/.test(f)), "the provenBy failure is reported");
   // A broken fixture whose connected view draws nothing: its missing mark and the quote lost with it are reported
   // too, and a mark fault plus an independent quote fault are both red in the same run.
-  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS" };
+  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS", rowDrawers: "FAULT_ROW_DRAWERS" };
   const missing = await r1Failures("alignment", { ...broken, unquoted });
   assert.ok(missing.some((f) => /parity items missing their data-item mark: ALN-006 → alignment\.eagerness#profiles/.test(f)), `the missing mark is reported: ${missing.join(" | ")}`);
   assert.ok(missing.some((f) => /parity items whose quoted words aren't inside their marked element: ALN-006/.test(f)), `the quote lost with it is reported: ${missing.join(" | ")}`);
@@ -594,7 +595,7 @@ test("R1's named states: the buttons a state has running are the ones it may dra
   const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
   const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
-  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING" });
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING", rowDrawers: "STATE_ROW_DRAWERS" });
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
@@ -1227,6 +1228,7 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
     words: "VISIT_WORDS",
     actions: "VISIT_ACTIONS",
     states: "VISIT_STATES",
+    rowDrawers: "OPTION_ROW_DRAWERS",
   });
   const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
   const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ button: "general.check-now" }] }] } as never;
@@ -1395,7 +1397,43 @@ test("item 145: R1's off-before-read and reading-line rules skip view-only local
   assert.equal(isLocalButton(local, [], source), false);
   // The registry is shared data: server/form-inventory.test.ts imports the same array from the DOM-free helper, never a copy.
   const inv = readFileSync(new URL("../../server/form-inventory.test.ts", import.meta.url), "utf8");
-  assert.match(inv, /import \{ LOCAL_BUTTONS(?:, type LocalButtonEntry)? \} from "\.\.\/src\/lib\/settings-kit\/local-buttons\.test\.helper"/);
+  assert.match(inv, /import \{[^}]*\bLOCAL_BUTTONS\b[^}]*\} from "\.\.\/src\/lib\/settings-kit\/local-buttons\.test\.helper"/);
   const { LOCAL_BUTTONS } = await import("./settings-kit/local-buttons.test.helper");
   assert.ok(Array.isArray(LOCAL_BUTTONS));
+});
+
+
+test("item 150: R1's reading rules skip registered view-only local inputs too, but never an unregistered or setting-bound one", async () => {
+  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const file = "src/components/ModelsSearch.tsx";
+  const REG = [{ file, name: "Search models and providers", kind: "input" as const, why: "view-only: filters the list; changes no setting, sends no write" }];
+  const searchSource = `<SearchField label="Search models and providers" data-local="Search models and providers" value={props.source.query()} onInput={(v) => props.source.setQuery(v)} />`;
+  const source = (f: string) => (f === file ? searchSource : null);
+  const local = `<input type="search" class="input" data-local="Search models and providers" value="q">`;
+  const offLocal = `<input type="search" class="input" data-local="Search models and providers" value="q" disabled>`;
+  const lineId = "settings-models-not-read";
+  // A registered view-only input is usable while reading: on before the read passes, and off while reading it may stay
+  // off without naming the page's line (as a registered local button does, item 145).
+  assert.equal(isLocalButton(local, REG, source), true);
+  assert.deepEqual(beforeReadProblems(`<div>${local}</div>`, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<div>${offLocal}</div>`, lineId, REG, source), []);
+  // Never on data-local alone: an unregistered input, or a button entry of the same name, skips nothing.
+  const unregistered = `<input type="search" class="input" data-local="Filter models" value="q">`;
+  assert.equal(isLocalButton(unregistered, REG, source), false);
+  assert.deepEqual(beforeReadProblems(unregistered, REG, source), [unregistered]);
+  assert.deepEqual(readingLineProblems(`<input type="search" class="input" data-local="Filter models" value="q" disabled>`, lineId, REG, source), [
+    `<input type="search" class="input" data-local="Filter models" value="q" disabled>`,
+  ]);
+  const buttonEntry = [{ file, name: "Search models and providers", why: "a button of the same name" }];
+  assert.equal(isLocalButton(local, buttonEntry, source), false);
+  assert.deepEqual(beforeReadProblems(local, buttonEntry, source), [local]);
+  // A registered input whose file is bound to a setting (a field binding or a form write) is never skipped.
+  const boundSource = `<SearchField label="Search models and providers" data-local="Search models and providers" value={field.text()} onInput={(v) => field.input(v)} />`;
+  const bound = (f: string) => (f === file ? boundSource : null);
+  assert.equal(isLocalButton(local, REG, bound), false);
+  assert.deepEqual(beforeReadProblems(local, REG, bound), [local]);
+  assert.deepEqual(readingLineProblems(offLocal, lineId, REG, bound), [offLocal]);
+  // An entry whose file doesn't draw the literal input, or whose why is blank, skips nothing.
+  assert.equal(isLocalButton(local, REG, () => `<SearchField label="X" data-local="Other" />`), false);
+  assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
 });

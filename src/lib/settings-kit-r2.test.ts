@@ -331,6 +331,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?:
       legacyOn = true;
       return legacy!.ignoreInherited ? decl.default : legacy!.value;
     },
+    seedStored: (decl, value) => {
+      store.set(decl.id, value);
+    },
   };
 }
 
@@ -873,6 +876,122 @@ describe("R2 generator: a cross-field rule (item 140)", () => {
       /organizations\.r2-pair-a.*Both fields can never agree\./,
       "the check names the setting and the cross-field rule's sentence",
     );
+  });
+});
+
+describe("R2 generator: an immediate form's field order never matters (item 152)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  // An at-once choice precedes a text (whose typed change is staged until commit) and a list with only its default
+  // edge (so seeding has no candidate for it and restores the draft after the choice has already saved itself).
+  const TAB = setting<"a" | "b">({ id: "organizations.r2-tab", kind: "choice", label: "R2 tab", choices: ["a", "b"], default: "a", store: "baton", key: "r2Tab", save: "immediate", followers: followers2 });
+  const TEXT_I = setting<string>({ id: "organizations.r2-text-i", kind: "text", label: "R2 text i", rule: { kind: "text", label: "R2 text i", min: 2, max: 12 }, default: "ok", store: "baton", key: "r2TextI", save: "immediate", followers: followers2 });
+  const LIST_I = setting<string[]>({ id: "organizations.r2-list-i", kind: "list", label: "R2 list i", default: [], store: "baton", key: "r2ListI", save: "immediate", followers: followers2 });
+  knowDeclarations(Object.fromEntries([TAB, TEXT_I, LIST_I].map((d) => [d.id, d])));
+  test("seeding an auto-saving neighbour before a later neighbour with no candidate saves and reads back on an immediate form, whichever order the fields have", async () => {
+    const decls = [TAB, TEXT_I, LIST_I];
+    const w = stubWorld(decls);
+    const world: R2World = { ...w, makeForm: (s) => createForm(s as never, w.transport, plainCells) as FormBinding<any> as never };
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    for (const order of [[TAB, TEXT_I, LIST_I], [TEXT_I, TAB, LIST_I], [LIST_I, TAB, TEXT_I]] as const) {
+      const spec = stubSpec(order, "organizations", "R2 immediate", "immediate");
+      await valid.run(TEXT_I, spec, world);
+    }
+  });
+});
+
+describe("R2 generator: composite neighbours are seeded before the dependent edge (item 155)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  // Two composites whose owner samples hold the profile "mine" (Profiles' profiles.yours and profiles.helpers), and a
+  // ruleless text whose first owner sample names it (profiles.default: "mine"): the route refuses that sample with
+  // "That profile isn't here anymore." unless the composites hold "mine" first.
+  const COMP_A = setting<{ rows: { id: string }[] }>({ id: "organizations.r2-comp-a", kind: "composite", label: "R2 comp a", default: { rows: [] }, store: "baton", key: "r2CompA", save: "staged", followers: followers2 });
+  const COMP_B = setting<{ library: Record<string, { id: string }> }>({ id: "organizations.r2-comp-b", kind: "composite", label: "R2 comp b", default: { library: {} }, store: "baton", key: "r2CompB", save: "staged", followers: followers2 });
+  const DEP = setting<string | null>({ id: "organizations.r2-dep", kind: "text", label: "R2 dep", default: null, ownerParse: true, store: "baton", key: "r2Dep", save: "staged", followers: followers2 });
+  knowDeclarations(Object.fromEntries([COMP_A, COMP_B, DEP].map((d) => [d.id, d])));
+  const SAMPLES: Record<string, unknown[]> = {
+    [COMP_A.id]: [{ rows: [{ id: "mine" }] }],
+    [COMP_B.id]: [{ library: { mine: { id: "mine" } } }],
+    [DEP.id]: ["mine", "off"],
+  };
+  /** The stub world plus the Profiles route's refusal: the dependent's "mine" needs a profile "mine" in both composites. */
+  function profilesLikeWorld(): { world: R2World; writes: Record<string, unknown>[] } {
+    const base = stubWorld([COMP_A, COMP_B, DEP]);
+    const writes: Record<string, unknown>[] = [];
+    const transport: Transport = async (path, init) => {
+      if ((init?.method ?? "GET") !== "GET") {
+        const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        writes.push(next);
+        const a = next[COMP_A.id] as { rows?: { id: string }[] } | undefined;
+        const b = next[COMP_B.id] as { library?: Record<string, unknown> } | undefined;
+        if (next[DEP.id] === "mine" && !(a?.rows?.some((r) => r.id === "mine") && b?.library?.["mine"]))
+          return Response.json(
+            { ok: false, outcome: "refused", message: "That profile isn't here anymore.", setting: DEP.id, partial: false, status: 404 } satisfies WriteAnswer<any>,
+            { status: 404 },
+          );
+      }
+      return base.transport(path, init);
+    };
+    const world: R2World = {
+      ...base,
+      transport,
+      samplesOf: (id) => SAMPLES[id] ?? [],
+      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
+    };
+    return { world, writes };
+  }
+  test("a composite's owner sample that clashes with another's under the form's own check is skipped for the next sample, and the dependent still saves", async () => {
+    // Profile names must differ: COMP_A's "Mine" and COMP_B's first sample also named "Mine" clash under the form's
+    // check; COMP_B's second sample ("Helpers") is taken instead.
+    const base = stubWorld([COMP_A, COMP_B, DEP]);
+    const samples: Record<string, unknown[]> = {
+      [COMP_A.id]: [{ rows: [{ id: "mine", name: "Mine" }] }],
+      [COMP_B.id]: [{ library: { mine: { id: "mine", name: "Mine" } } }, { library: { mine: { id: "mine", name: "Helpers" } } }],
+      [DEP.id]: ["mine", "off"],
+    };
+    const transport: Transport = async (path, init) => {
+      if ((init?.method ?? "GET") !== "GET") {
+        const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        const a = next[COMP_A.id] as { rows?: { id: string }[] } | undefined;
+        const b = next[COMP_B.id] as { library?: Record<string, unknown> } | undefined;
+        if (next[DEP.id] === "mine" && !(a?.rows?.some((r) => r.id === "mine") && b?.library?.["mine"]))
+          return Response.json(
+            { ok: false, outcome: "refused", message: "That profile isn't here anymore.", setting: DEP.id, partial: false, status: 404 } satisfies WriteAnswer<any>,
+            { status: 404 },
+          );
+      }
+      return base.transport(path, init);
+    };
+    const world: R2World = {
+      ...base,
+      transport,
+      samplesOf: (id) => samples[id] ?? [],
+      makeForm: (s) => createForm(s as never, transport, plainCells) as FormBinding<any> as never,
+    };
+    const spec: FormSpec<any> = {
+      ...stubSpec([COMP_A, COMP_B, DEP], "organizations", "R2 composites"),
+      check: (next: Record<string, unknown>) => {
+        const a = (next[COMP_A.id] as { rows?: { name?: string }[] } | undefined)?.rows ?? [];
+        const b = Object.values((next[COMP_B.id] as { library?: Record<string, { name?: string }> } | undefined)?.library ?? {});
+        return a.some((r) => b.some((h) => (h.name ?? "").toLowerCase() === (r.name ?? "").toLowerCase())) ? "Another profile has this name." : null;
+      },
+    } as FormSpec<any>;
+    await R2_CHECKS.find((c) => c.key === "valid")!.run(DEP, spec, world);
+    assert.deepEqual(await world.readOwner(COMP_B.id as SettingOnlyId), samples[COMP_B.id]![1], "COMP_B's non-clashing second sample is seeded");
+    assert.equal(await world.readOwner(DEP.id as SettingOnlyId), null);
+  });
+  test("the dependent's sample \"mine\" saves and reads back once both composites hold their owner's sample before it, and both stay seeded", async () => {
+    for (const order of [
+      [COMP_A, COMP_B, DEP],
+      [DEP, COMP_A, COMP_B],
+    ] as const) {
+      const { world, writes } = profilesLikeWorld();
+      const spec = stubSpec(order, "organizations", "R2 composites");
+      await R2_CHECKS.find((c) => c.key === "valid")!.run(DEP, spec, world);
+      assert.ok(writes.some((w) => w[DEP.id] === "mine"), "the dependent's sample \"mine\" was saved, never refused");
+      assert.deepEqual(await world.readOwner(COMP_A.id as SettingOnlyId), SAMPLES[COMP_A.id]![0], "composite A holds its owner's sample");
+      assert.deepEqual(await world.readOwner(COMP_B.id as SettingOnlyId), SAMPLES[COMP_B.id]![0], "composite B holds its owner's sample");
+      assert.equal(await world.readOwner(DEP.id as SettingOnlyId), null, "after the loop the dependent holds its last valid edge (none)");
+    }
   });
 });
 

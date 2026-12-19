@@ -77,6 +77,33 @@ export function ChoiceSelectRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element 
     if (t === undefined) throw new Error(`settings kit: ${id} has a stored value outside its choices: give copy.outside (its label)`);
     return filled(t, "outside label");
   };
+  /** A select option as it is drawn: the option's value key (for <option value>), its parity mark, label and selection. */
+  interface SelectOption {
+    key: string;
+    mark: string;
+    label: string;
+    selected: boolean;
+  }
+  /**
+   * The select's options in draw order (item 24, item 144): the declared choices in declaration order, then the stored
+   * outside option when there is one; with `copy.outsideOrder: "numeric"` all options are placed in numeric order by
+   * their value (a value that isn't a finite number sorts last, stably), keeping each one's `#outside` mark and label.
+   */
+  const selectOptions = (): SelectOption[] => {
+    const out: SelectOption[] = choices().map((value) => ({
+      key: optKey(value),
+      mark: `${id}#${optPart(value)}`,
+      label: optLabel(value),
+      selected: isChosen(value),
+    }));
+    if (isOutside()) out.push({ key: keyOf(rowValue(field)), mark: `${id}#outside`, label: outsideLabel(), selected: true });
+    if ((props.copy as { outsideOrder?: string } | undefined)?.outsideOrder !== "numeric") return out;
+    const n = (key: string): number => {
+      const value = Number(key);
+      return Number.isFinite(value) ? value : Infinity;
+    };
+    return out.sort((a, b) => n(a.key) - n(b.key));
+  };
   const chosenHint = (): string | undefined => {
     if (isOutside()) {
       const t = (props.copy as { outsideHint?: string } | undefined)?.outsideHint;
@@ -153,21 +180,13 @@ export function ChoiceSelectRow<T>(props: ChoiceSelectRowProps<T>): JSX.Element 
                 if (next !== undefined) field.pick(next);
               }}
             >
-              <For each={choices()}>
-                {(value) => {
-                  const key = optKey(value);
-                  return (
-                    <option value={key} data-item={`${id}#${optPart(value)}`} selected={isChosen(value)}>
-                      {optLabel(value)}
-                    </option>
-                  );
-                }}
+              <For each={selectOptions()}>
+                {(option) => (
+                  <option value={option.key} data-item={option.mark} selected={option.selected}>
+                    {option.label}
+                  </option>
+                )}
               </For>
-              <Show when={isOutside()}>
-                <option value={keyOf(rowValue(field))} data-item={`${id}#outside`} selected>
-                  {outsideLabel()}
-                </option>
-              </Show>
             </select>
             <span class="select-caret" aria-hidden="true">
               ▾

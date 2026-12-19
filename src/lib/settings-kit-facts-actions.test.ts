@@ -14,7 +14,8 @@ import { createFact } from "./settings-kit/facts";
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
-const { PageView, endVisit } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { PageView, endVisit, FACT_ROW_DRAWER, BUTTON_ITEM_DRAWER } = await importSsr(new URL("./settings-kit/page-rows.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const FACT_DRAWER = { fact: FACT_ROW_DRAWER, button: BUTTON_ITEM_DRAWER };
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -356,7 +357,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
       page,
       forms: [],
       words: { readFailed: "Couldn't read the settings." },
-      facts: { "general.chats-folder": fact },
+      facts: { "general.chats-folder": fact }, rowDrawers: FACT_DRAWER,
       actions: { "general.check-now": action },
     }),
   );
@@ -376,14 +377,14 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
   const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   const action = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const loading = html(() =>
-    PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, actions: { "general.check-now": action } }),
+    PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, rowDrawers: FACT_DRAWER, actions: { "general.check-now": action } }),
   );
   assert.match(loading, /Reading…/);
   release("~/sova/chats");
   await new Promise((r) => setTimeout(r, 0));
   pending = Promise.resolve("~/sova/chats");
   const loaded = html(() =>
-    PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, actions: { "general.check-now": action } }),
+    PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, rowDrawers: FACT_DRAWER, actions: { "general.check-now": action } }),
   );
   assert.match(loaded, /<span class="fact-value">~\/sova\/chats<\/span>/);
 
@@ -392,7 +393,7 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
     throw new Error(SERVER);
   };
   const drawn = (f: ReturnType<typeof createFact>) =>
-    html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": f }, actions: { "general.check-now": action } }));
+    html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": f }, rowDrawers: FACT_DRAWER, actions: { "general.check-now": action } }));
   const own = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   await own.reload();
   assert.match(drawn(own), /<span class="field-error" role="alert">Couldn't read the chats folder\.<\/span>/);
@@ -406,8 +407,12 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
     /general's page draws the fact general\.chats-folder, which the screen doesn't bind/,
   );
   assert.throws(
-    () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact } })),
+    () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, rowDrawers: FACT_DRAWER })),
     /general's page draws the button general\.check-now, which the screen doesn't bind/,
+  );
+  assert.throws(
+    () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, actions: { "general.check-now": action } })),
+    /PageView needs rowDrawers\.fact for general\.chats-folder/,
   );
 });
 
@@ -439,7 +444,7 @@ test("item 11: a fact's or button's visibleWhen is transitive: it is hidden whil
   const bound = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const probePage: Page<"general"> = { screen: "general", sections: [{ id: "probe", items: [{ button: "general.probe-transitive" as never }] }] };
   const draw = (f: typeof form) =>
-    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never }));
+    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never, rowDrawers: FACT_DRAWER }));
   assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
   form.field("experimental.team-briefing").pick(true);
   assert.match(draw(form), /data-item="general\.probe-transitive"/);
@@ -455,7 +460,7 @@ test("the render check loads a screen's facts (R1Parts.facts), so a page that dr
   assert.ok(screen.facts?.["memory.how-it-works"], "the facts export isn't loaded");
   for (let i = 0; i < 50 && screen.facts["memory.how-it-works"]!.loading(); i++) await new Promise((r) => setTimeout(r, 1));
   const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
-  const out = html(() => screen.PageView({ page: factPage, forms: [], words: screen.words, facts: screen.facts }));
+  const out = html(() => screen.PageView({ page: factPage, forms: [], words: screen.words, facts: screen.facts, rowDrawers: FACT_DRAWER }));
   assert.match(out, /data-item="memory\.how-it-works"/);
   assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
 });
@@ -489,7 +494,7 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   assert.ok(screen.actions?.["general.check-now"], "the actions export isn't loaded");
   await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
-  const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
+  const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions, rowDrawers: FACT_DRAWER }));
   assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/);
 });
 
@@ -501,7 +506,7 @@ test("a fact says nothing of its own while its page's read failed: the banner sa
   const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells, { failed: "Couldn't read how memory works." });
   await fact.reload();
   const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
-  const draw = (facts: Record<string, FactBinding>) => html(() => PageView({ page: factPage, forms, words: { readFailed: "Couldn't read the memory settings." }, facts }));
+  const draw = (facts: Record<string, FactBinding>) => html(() => PageView({ page: factPage, forms, words: { readFailed: "Couldn't read the memory settings." }, facts, rowDrawers: FACT_DRAWER }));
   const ok = draw({ "memory.how-it-works": fact });
   const failing = draw(failingFacts({ "memory.how-it-works": fact }));
   assert.match(failing, /data-item="frame:memory#load-error"/, "the page's read failed");

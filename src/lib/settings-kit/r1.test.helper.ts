@@ -27,16 +27,17 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, ButtonItemDrawer, FactBinding, FactDrawer, FieldBinding, FoldDrawer, FormBinding, FormRead, FormStatus, FormSpec, GroupDrawer, Page, PageAction, PageItem, PartBinding, PartSpec, ResetDrawer, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
-import { LOCAL_BUTTONS, type LocalButtonEntry } from "./local-buttons.test.helper";
+import { LOCAL_BUTTONS, settingBoundReason, type LocalButtonEntry } from "./local-buttons.test.helper";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
 import { clearActionConfirms } from "./actions";
 import { optionsFromElements, optionsFromKey, optionsFromLabel } from "./options-from";
 import { plainCells } from "./cells";
-import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
+import { createForm, same, type ScreenFormOptions } from "./form";
+import { createHeld } from "./held";
 import { knownDeclaration } from "./declarations";
 import type { OfferRead } from "../../components/form/model-catalog";
 
@@ -140,6 +141,8 @@ export interface R1Bindings {
   views?: Record<string, (ctx?: unknown) => unknown>;
   /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
   probe?: (id: string) => unknown;
+  /** Folds this state draws open (item 68): a folded section's id, or `<section id>/<index>` for a folded group. */
+  folds?: readonly string[];
 }
 
 /**
@@ -188,7 +191,8 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
-    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
+    openFolds?: readonly string[];
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
     actions?: Record<string, PageAction>;
@@ -202,10 +206,12 @@ export interface R1Screen {
    * none (page.tsx formWordsOf), checked inside their banners.
    */
   sentencesOf: (form: FormStatus) => R1Sentences;
+  /** The covering form among two or more failed reads (item 151), per the page words' `readFailedCovers`. */
+  readFailedCoverOf: (words: R1PageWords | undefined, failed: readonly FormBinding<any>[]) => FormBinding<any> | undefined;
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer; fact?: FactDrawer; fold?: FoldDrawer; reset?: ResetDrawer; group?: GroupDrawer; button?: ButtonItemDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, PageAction>;
@@ -462,13 +468,14 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   };
   writeFileSync(
     entry,
-    `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
+    `export { PageView, tryAgain, formWordsFor, readFailedCoverOf } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
   );
   const out = compileCached(entry);
   const mod = (await import(pathToFileURL(out).href)) as {
     PageView: R1Screen["PageView"];
     tryAgain: R1Screen["tryAgain"];
     formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences;
+    readFailedCoverOf: (w: R1PageWords | undefined, failed: readonly FormBinding<any>[]) => FormBinding<any> | undefined;
     screen: Record<string, unknown>;
     helper?: Record<string, unknown>;
   };
@@ -486,7 +493,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
   const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
   const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
-  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select })`);
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list || rowDrawers.select || rowDrawers.fact || rowDrawers.fold || rowDrawers.reset || rowDrawers.group || rowDrawers.button), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list, select, fact, fold, reset, group, button })`);
   const valuesRead = parts.values ? from(parts.values) : null;
   const values = valuesRead?.value as R1Screen["values"] | undefined;
   if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
@@ -518,6 +525,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
     sentencesOf: (form) => mod.formWordsFor(words, form),
+    readFailedCoverOf: (w, failed) => mod.readFailedCoverOf(w as never, failed),
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
@@ -755,6 +763,7 @@ export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unkn
           actions: { ...actions, ...b.actions },
           ...(offer ? { offer } : {}),
           ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+          ...(b.folds ? { openFolds: b.folds } : {}),
         }),
       );
     draw();
@@ -1058,16 +1067,27 @@ const readLocalSource = (file: string): string | null => {
 };
 
 /**
- * Item 145: whether a drawn control is a registered view-only local button. It changes no setting and sends no
- * write, so R1's off-before-read and reading-line rules skip it (it stays usable while the page reads, as today's
- * Memory help does). It takes BOTH the control's `data-local="<name>"` attribute AND a LOCAL_BUTTONS entry naming the
- * button's file and that name, whose file draws that literal button — never data-local alone, so an unregistered
- * button can't escape the rules. `registry` and `source` let tests supply their own registry and files.
+ * Items 145 + 150: whether a drawn control is a registered view-only local control — a button (kind left out) or an
+ * input (`kind: "input"`, a search or filter box) — that changes no setting and sends no write, so R1's
+ * off-before-read and reading-line rules skip it (it stays usable while the page reads, as today's Memory help does).
+ * It takes BOTH the control's `data-local="<name>"` attribute AND a LOCAL_BUTTONS entry naming its file, its name and
+ * its kind (an `<input>`/`<textarea>`/`<select>` tag is an input, any other control a button), whose file draws that
+ * literal control — never data-local alone, so an unregistered control can't escape the rules. A registered input
+ * whose file is bound to a setting (a field binding or a form write, item 150) is never skipped. `registry` and
+ * `source` let tests supply their own registry and files.
  */
 export function isLocalButton(tag: string, registry: readonly LocalButtonEntry[] = LOCAL_BUTTONS, source: (file: string) => string | null = readLocalSource): boolean {
   const name = /\sdata-local="([^"]+)"/.exec(tag)?.[1];
   if (!name) return false;
-  return registry.some((e) => e.name === name && e.why.trim() !== "" && (source(e.file) ?? "").includes(`data-local="${name}"`));
+  const kind = /^<(?:input|textarea|select)\b/.test(tag) ? "input" : "button";
+  return registry.some(
+    (e) =>
+      e.name === name &&
+      (e.kind ?? "button") === kind &&
+      e.why.trim() !== "" &&
+      (source(e.file) ?? "").includes(`data-local="${name}"`) &&
+      !(e.kind === "input" && settingBoundReason(source(e.file) ?? "") !== null),
+  );
 }
 
 /** Controls left on before the page's read (item 145: registered view-only local buttons are skipped). One tag each. */
@@ -1234,6 +1254,7 @@ export async function drawNamedStates(
         actions: all,
         ...(offer ? { offer } : {}),
         ...((b.probe ?? probe) ? { probe: b.probe ?? probe } : {}),
+        ...(b.folds ? { openFolds: b.folds } : {}),
       }),
     );
     // The buttons this state has running: the only things it may draw busy.
@@ -1881,8 +1902,12 @@ export interface FormState {
 /** The page in each state whose banners R1 reads. */
 export interface BannerRenders {
   ready: string;
-  /** Every form's read failed: each form's own words; a page with several forms names its one banner title. */
-  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string };
+  /**
+   * Every form's read failed: each form's own words (or only the covering form's when item 151's `readFailedCovers`
+   * names one among two or more failed reads); a page with several forms names its one banner title; `forbidden` lists
+   * covered forms' sentences that the banner must not say.
+   */
+  readFailed: { out: string; sentences: readonly R1Sentences[]; pageTitle?: string; forbidden?: readonly string[] };
   /** One state per form whose save can fail, each with only that form's save failed. */
   saveFailed: readonly FormState[];
   partial: FormState;
@@ -1922,6 +1947,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     if (r.readFailed.pageTitle === undefined) need(says(read, w.readFailed), `the read-failed banner doesn't say "${w.readFailed}"`);
     need(says(read, w.readUnchanged), `the read-failed banner doesn't say "${w.readUnchanged}"`);
   }
+  for (const body of r.readFailed.forbidden ?? []) need(!says(read, body), `the read-failed banner says a covered form's sentence "${body}" when another read covers it`);
   const notes = banner(r.savedWithNotes.out, "save-notes");
   need(says(notes, r.savedWithNotes.sentences.savedWithNotes), `the saved-with-notes banner doesn't say "${r.savedWithNotes.sentences.savedWithNotes}"`);
   for (const note of R1_NOTES) need(says(notes, note), `the saved-with-notes banner doesn't say the server's note "${note}"`);
@@ -2162,7 +2188,7 @@ export function reorderProblems(screen: Screen, page: Page<Screen>, states: read
  */
 export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, rowDrawers, values, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, values, facts, actions, sentencesOf, options, offer, probe, states, readFailedCoverOf } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -2336,7 +2362,14 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(
       bannerProblems(screen, {
         ready,
-        readFailed: { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
+        readFailed: (() => {
+          const cover = readFailedCoverOf(words, badForms);
+          if (!cover) return { out: readFailed, sentences: badForms.map(sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) };
+          const keep = sentencesOf(cover);
+          const covered = badForms.filter((f) => f !== cover).map(sentencesOf);
+          const forbidden = [...new Set(covered.map((s) => s.readUnchanged))].filter((b) => b !== keep.readUnchanged);
+          return { out: readFailed, sentences: [keep], ...(pageTitle !== undefined ? { pageTitle } : {}), ...(forbidden.length ? { forbidden } : {}) };
+        })(),
         saveFailed: failedStates,
         partial: { out: partial, sentences: sentencesOf(partForm), immediate: partForm.saves === "immediate", edited: partEdited, ...(partForm.error()?.message ? { reason: partForm.error()!.message } : {}) },
         savedWithNotes: { out: savedWithNotes, sentences: sentencesOf(noted), immediate: noted.saves === "immediate" },

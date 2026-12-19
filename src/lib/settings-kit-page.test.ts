@@ -17,6 +17,7 @@ const { renderToString } = await import("solid-js/web");
 const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 // Item 138: a page drawing a model row passes its drawer (ModelRow's own module); this test's fixtures draw one.
 const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const groupDrawer = await importSsr(new URL("../components/form/group.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -213,7 +214,7 @@ test("item 21: a { switch } group draws the switch row once in its legend with i
       },
     ],
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." } }));
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, rowDrawers: { group: groupDrawer.GROUP_DRAWER } }));
   const out = draw();
   assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
   const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);

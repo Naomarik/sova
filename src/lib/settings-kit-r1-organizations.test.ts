@@ -16,10 +16,10 @@ await r1Render("organizations", {
       "Every organization uses it unless it picks its own.": "the model row's hint, under the selects",
     },
     "ORG-014": {
-      "Choose Model": "no trigger button: the inline Model select is the pick (parity remap, ruled for gap 3)",
-      Change: "no trigger button: the inline Model select is the pick (parity remap, ruled for gap 3)",
+      "Choose Model": "removed with the user's OK: design J's inline model picker, Kit's shared model row on every screen, replaces the button and its dialog",
+      Change: "removed with the user's OK: design J's inline model picker, Kit's shared model row on every screen, replaces the button and its dialog",
     },
-    "ORG-015": { "Model and thinking": "the old trigger's name; the kit row is named by its legend, Default model" },
+    "ORG-015": { "Model and thinking": "removed with the user's OK: design J's inline model picker, Kit's shared model row on every screen, replaces the button and its dialog" },
     "ORG-018": { "Its price shows once saved.": "said only while the pick differs from the saved one: settings-kit-organizations' price test" },
     "ORG-019": { "This host can't run this model: organizations that follow it aren't ready.": "said only for a pick the model list lacks: settings-kit-organizations' warning test" },
     "ORG-020": { "Settings → Models turned this model off: organizations that follow it aren't ready.": "said only for a pick Models turned off: settings-kit-organizations' warning test" },

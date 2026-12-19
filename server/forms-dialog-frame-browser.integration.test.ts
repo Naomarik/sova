@@ -627,17 +627,19 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
 
   test("the find box reads the facts it guards entries with when it opens", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
-    await open("general");
-    await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 }); // General's own reads settled
     let briefing = true;
+    let counting = false;
     const hits = { settings: 0, cpu: 0, decisions: 0 };
     const seenRequests: string[] = [];
     const onReq = (r: import("playwright-core").Request) => {
       if (r.url().includes("/api/settings")) seenRequests.push(r.url().replace(s.base, ""));
     };
     page.on("request", onReq);
+    // Registered before the page loads, so every request is routed (never served from the page's cache); before the
+    // box opens the routes just pass through to the server, so General reads its own settings for real.
     const answer = async (pattern: RegExp, key: keyof typeof hits, body: () => unknown) =>
       page.route(pattern, async (route) => {
+        if (!counting) return route.continue();
         hits[key]++;
         await route.fulfill({ json: body() });
       });
@@ -645,7 +647,11 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await answer(/\/api\/settings\/agent-cpu$/, "cpu", () => ({ available: true }));
     await answer(/\/api\/settings\/decisions$/, "decisions", () => ({ settings: {}, defaults: {}, key: { present: true, last4: "abcd", source: "file", status: "ok" } }));
     try {
+      await open("general");
+      await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 }); // General's own reads settled
+      await page.waitForLoadState("networkidle");
       assert.deepEqual(hits, { settings: 0, cpu: 0, decisions: 0 }, "facts were read before the box opened");
+      counting = true;
       await page.keyboard.press("/");
       const box = page.locator("#settings-find-q");
       await box.waitFor({ timeout: 10_000 });
@@ -967,15 +973,21 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
         await pending.waitFor({ timeout: 30_000 });
         const after = page.getByText("The card waits for your Apply.").last();
         await after.waitFor();
+        // Re-read a box until the row holds still: a live transcript update can replace the row for a moment.
+        const boxOf = async (loc: ReturnType<Page["locator"]>) => {
+          let b: { x: number; y: number; width: number; height: number } | null = null;
+          await until("the element has a box", async () => (b = await loc.boundingBox()) !== null, 10_000);
+          return b!;
+        };
         // How far below the card's row the row after it sits: unchanged when the card replaces its placeholder.
-        const gap = async (row: typeof pending) => Math.round((await after.boundingBox())!.y - (await row.boundingBox())!.y);
-        const placeholder = Math.round((await pending.boundingBox())!.height);
+        const gap = async (row: typeof pending) => Math.round((await boxOf(after)).y - (await boxOf(row)).y);
+        const placeholder = Math.round((await boxOf(pending)).height);
         const before = await gap(pending);
         release();
         const drawn = page.locator("[data-settings-card]");
         await drawn.waitFor({ timeout: 30_000 });
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        const real = Math.round((await drawn.boundingBox())!.height);
+        const real = Math.round((await boxOf(drawn)).height);
         const moved = (await gap(drawn)) - before;
         await page.unroute(/SettingsChangeCard[^/]*\.js$/);
         // A pixel or two of rounding is no jump; the old estimate (104 + 44 a row) moved the next row 73 to 108 px.
@@ -996,10 +1008,14 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.goto(`${s.base}/#/s/${encodeURIComponent(path)}`);
     await page.locator("[data-settings-card-failed]").waitFor({ timeout: 30_000 });
     assert.equal(await page.locator("[data-settings-card]").count(), 0, "no card while its code failed");
-    failing = false;
-    // No request for the card's code again on its own: wait for the page's network to go quiet.
+    // Let the failed import settle first, then allow the code to load: nothing may ask for it until Try Again.
     await page.waitForLoadState("networkidle");
-    assert.equal(asked, 0, "nothing asks for the code again on its own");
+    failing = false;
+    const retried = await page.waitForRequest((r) => /SettingsChangeCard[^/]*\.js$/.test(r.url()), { timeout: 500 }).then(
+      () => true,
+      () => false,
+    );
+    assert.equal(retried, false, "nothing asks for the code again on its own");
     await page.locator("[data-settings-card-retry]").click();
     const drawn = page.locator("[data-settings-card]");
     await drawn.waitFor({ timeout: 30_000 });

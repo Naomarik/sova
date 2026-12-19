@@ -2,6 +2,8 @@
 // (src/lib/settings-forms/alignment.ts) driven through createForm over a fake server of the two routes, and its page
 // (src/lib/settings-pages/alignment.ts) string-rendered by the kit's PageView (src/components/form/page.tsx): every
 // parity item of the screen (shared/settings/parity.json, ALN-001…017) is found by its mark, in the state it shows in.
+// Time (R6): about 3.5 s fresh and alone, over the 2 s target. Nearly all of it is the Solid SSR compile of the
+// screen's module tree (AlignmentSettings.tsx → page.tsx → rows, model row, ui.tsx); the tests themselves take ~20 ms.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignSettingsInfo } from "../../shared/protocol";

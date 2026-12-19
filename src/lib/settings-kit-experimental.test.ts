@@ -159,9 +159,9 @@ test("the Features section, the intro and every hint are today's words; J's samp
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["features"]);
   assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Features"]);
   assert.deepEqual(
-    [...out.matchAll(/<fieldset class="field row-group"><legend class="legend">([^<]+)<\/legend>/g)].map((m) => m[1]),
-    ["Antigravity (Google)", "Team briefing", "Hand a chat's plan to its workers"],
-    "the three parts of Features, each with its switch label as the legend",
+    [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => [...m[1]!.matchAll(/<span class="toggle-title">([^<]+)<\/span>/g)].map((t) => t[1])),
+    [["Antigravity (Google)"], ["Team briefing"], ["Hand a chat's plan to its workers"]],
+    "the three parts of Features, each headed by its own switch row in the legend",
   );
   assert.match(out, /<p class="settings-intro" data-item="frame:experimental#intro">Unfinished features, off until you turn them on\.<\/p>/);
   for (const copy of [
@@ -198,6 +198,28 @@ test("How the coordinator briefs is round choice cards with today's option descr
   assert.match(out, /<input\b[^>]*type="radio"[^>]*value="all"[^>]*checked/, "All at once is the default");
 });
 
+test("item 21: each Features part is its switch's own group — the label is drawn once in the legend, and the where tag derives from its store", async () => {
+  const { form } = await loaded({ on: true });
+  const out = render(form);
+  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[1]!);
+  assert.equal(legends.length, 3, "one group per part, each headed by its switch");
+  const heads = legends.map((l) => /<span class="toggle-title">([^<]+)<\/span>/.exec(l)?.[1] ?? "");
+  assert.deepEqual(heads, ["Antigravity (Google)", "Team briefing", "Hand a chat's plan to its workers"]);
+  assert.deepEqual(
+    legends.map((l) => /\sdata-item="(experimental\.[^"]+)"/.exec(l)?.[1]),
+    ["experimental.antigravity", "experimental.team-briefing", "experimental.plan-to-workers"],
+    "each part's switch is drawn in its group's legend",
+  );
+  for (const label of heads) assert.equal(out.split(`<span class="toggle-title">${label}</span>`).length - 1, 1, `the switch label "${label}" is drawn once, never again as a row inside the group`);
+  assert.deepEqual(
+    legends.map((l) => /<span class="scope">([^<]+)<\/span>/.exec(l)?.[1] ?? ""),
+    ["This host", "This computer", "This computer"],
+    "the where tags derive from the declarations' stores: Antigravity on this host, team briefing and plan hand-off on this computer",
+  );
+  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+  assert.ok(!JSON.stringify(PAGE).includes("This host") && !JSON.stringify(PAGE).includes("This computer"), "no hand-typed where word on the page");
+});
+
 test("How the coordinator briefs shows by the draft switch, keeps its value while off, and saves it with the switch", async () => {
   const { s, form } = await loaded({ on: false, mode: "one" });
   assert.equal(form.field("experimental.briefing-mode").value(), "one", "the stored mode is kept while the switch is off");
@@ -227,7 +249,8 @@ test("a failed read shows the load error with Try Again, which reads the switche
   const failed = render(form);
   assert.match(failed, /data-item="frame:experimental#load-error"/);
   assert.match(failed, /Couldn't read the experimental settings\./);
-  assert.match(failed, /boom\. Nothing was changed\./, "the server's reason, then that nothing changed");
+  assert.match(failed, /Nothing was changed\./, "the screen's own unchanged words");
+  assert.ok(!failed.includes("boom"), "the banner never says the server's error text (kit item 118)");
   assert.match(failed, /<button type="button" class="button button-sm">Try Again<\/button>/);
   assert.ok(failed.indexOf("frame:experimental#load-error") < failed.indexOf('<section class="sec"'), "the failed-read banner sits at the top, before the sections");
   s.readFails = false;

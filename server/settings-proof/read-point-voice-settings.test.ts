@@ -1,7 +1,9 @@
 // Settings → Voice (`voice-settings` store, <voice dir>/settings.json), one read point (rule R3, the template of
 // read-point-session-titles.test.ts): voice.model and voice.device-settings in force come from
 // server/voice/settings.ts voiceSettingsInForce, read afresh at every call, and the owner's readers
-// (readSettings, activeModelId, decodeFor, updateSettings) answer through the same whole-file read. Generated per
+// (readSettings, activeModelId, decodeFor, updateSettings) answer through the same whole-file read.
+// Time (R6): 1-3 s fresh; the generated cases import the server voice owner (server/voice/settings.ts and its module
+// graph) and write/read the settings file per case; the assertions are a small part. Generated per
 // setting: save A through the owner's writer (writeSettings), read; save B, read; rewrite the file by hand, in place,
 // keeping its time, size and inode, read. A cached answer anywhere on the path fails at the second save or the hand
 // edit. Then what is stored and why: a missing or malformed file holds the defaults (the default model, no device

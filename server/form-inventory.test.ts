@@ -260,6 +260,15 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/components/DecisionSettings.tsx", name: "Replace Key", why: "opens the key box over a stored key (DEC-019): a view-only local button, no declared action" },
   { file: "src/components/DecisionSettings.tsx", name: "Check Again", why: "re-reads the fallback model options after their read failed (DEC-028): a view-only local button, no declared action" },
   { file: "src/components/DecisionSettings.tsx", name: "Suggested", why: "each suggestion button picks that whole fallback choice into the staged form (DEC-031): a view-only local button, no declared action" },
+  { file: "src/lib/voice-screen.tsx", name: "Show Log", why: "Show Log / Hide Log folds the setup log, changing only the view (VOI-011; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Copy Command", why: "Copy Command copies the setup packages' or Parakeet's install command to the clipboard and marks it Copied., changing only the view (VOI-015, VOI-046; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Copy Path", why: "Copy Path beside a copied model's path copies that path to the clipboard, changing only the view (addition #14; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Calibrate", why: "Calibrate This Device / Calibrate Again opens the recording flow, changing only the view; each recorded sentence uploads through the declared voice.calibrate binding (VOI-053)" },
+  { file: "src/lib/voice-screen.tsx", name: "Done", why: "Done dismisses an unchanged calibration result, changing only the view (VOI-075; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Compare Row", why: "a score row opens or closes its recorded clips' comparison, a read that changes only the view (VOI-077; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Cancel Calibration", why: "Cancel Calibration leaves the recording flow, changing only the view; clips already kept stay (VOI-065; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Next Sentence", why: "Next Sentence moves to the next sentence to read, changing only the view (VOI-062; no declaration, no effects, no find entry)" },
+  { file: "src/lib/voice-screen.tsx", name: "Skip Sentence", why: "Skip Sentence moves past a sentence with no clip, changing only the view (VOI-064; no declaration, no effects, no find entry)" },
 ];
 
 /**

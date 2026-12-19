@@ -155,7 +155,7 @@
     "VOI-031": {
       "kind": "button",
       "text": "“Uninstall” removes voice data, “Cancel” leaves it — saves: action; kept: host; src/components/VoiceSetup.tsx:325",
-      "to": "voice.uninstall"
+      "to": "voice.uninstall#confirm"
     },
     "VOI-032": {
       "kind": "fact",

@@ -33,6 +33,7 @@ export function refreshVoice(): Promise<VoiceStatus | null> {
       if (s.diskBytes === undefined && prev?.diskBytes !== undefined && s.state === prev.state) s.diskBytes = prev.diskBytes;
       setStatus(s);
       setError(null);
+      toldStatus();
       return s;
     })
     .catch((err: Error) => {
@@ -52,6 +53,7 @@ export function adoptVoice(s: VoiceStatus): void {
     since = s.log.seq;
   }
   setStatus(s);
+  toldStatus();
   // A press that started a job polls at 1 s now, not after the 10 s idle wait already pending.
   if (watchers > 0 && jobRunning(s) && !document.hidden) {
     clearTimeout(timer);
@@ -60,8 +62,17 @@ export function adoptVoice(s: VoiceStatus): void {
 }
 
 /** Setup, a model job, or a calibration sweep is running: poll every second. */
-const jobRunning = (s: VoiceStatus | null): boolean =>
+export const jobRunning = (s: VoiceStatus | null): boolean =>
   !!s && (s.state === "installing" || (!!s.modelJob && !s.modelJob.outcome) || !!s.sweep || s.calibration?.run?.phase === "running");
+
+/** How long until the next status read: every 1 s while a job runs, every 10 s while idle (today's counts). */
+export const voicePollMs = (s: VoiceStatus | null): number => (jobRunning(s) ? 1000 : 10_000);
+
+/** Everyone waiting for a model job to finish (waitVoiceJob), told when a status lands. */
+const jobWaiters = new Set<() => void>();
+const toldStatus = () => {
+  for (const w of [...jobWaiters]) w();
+};
 
 let watchers = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,6 +101,29 @@ export function watchVoice(o: { size?: boolean } = {}): void {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     }
+  });
+}
+
+/**
+ * Waits until the model switch `modelId` has ended: a poll or a response says its job ended, or the host now
+ * dictates with it. Answers the status then (or the last one after 30 s). The page's watcher does the polling.
+ */
+export function waitVoiceJob(modelId: string): Promise<VoiceStatus | null> {
+  const done = (s: VoiceStatus | null): boolean => !!s && (s.activeModel === modelId || (!!s.modelJob && s.modelJob.model === modelId && !!s.modelJob.outcome));
+  const now = status();
+  if (done(now)) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      jobWaiters.delete(check);
+      clearTimeout(timer);
+      resolve(status());
+    };
+    const check = () => {
+      if (done(status())) finish();
+    };
+    jobWaiters.add(check);
+    timer = setTimeout(finish, 30_000);
   });
 }
 

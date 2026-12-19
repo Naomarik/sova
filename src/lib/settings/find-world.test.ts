@@ -9,11 +9,13 @@ import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
 import { FACT_READERS } from "./find-facts";
 import { FACT_READ_MS, readSettingsFacts } from "./read-settings-facts";
+import { findSettings } from "./find-index";
 import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
+import { pageConditions } from "../settings-kit/section";
 
 test("the conditions the declarations name: Team briefing's switch, whether the mesh is on, Public links' route, this computer's CPU limit, and a Jev key not from the environment (a secret's)", () => {
-  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route"], holds: ["agent-cpu", "jev-key-not-from-env"] });
+  assert.deepEqual(conditionsNamed(), { values: ["experimental.team-briefing", "mesh.on", "mesh.sync-logins", "public-links.route", "voice.status"], holds: ["agent-cpu", "jev-key-not-from-env"] });
 });
 
 // The rule over every declaration, secret ones included, read here rather than through conditionsNamed: a condition no
@@ -21,7 +23,8 @@ test("the conditions the declarations name: Team briefing's switch, whether the 
 // Decisions' key once always said the key came from the environment).
 test("every visibleWhen and available any declaration names has a reader, and no reader answers a condition none names", () => {
   const decls = settingsList();
-  const values = [...new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])))].sort();
+  const pageIds = Object.values(KIT_PAGES).flatMap((p) => pageConditions(p as Page<Screen>).map((c) => c.setting));
+  const values = [...new Set([...decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])), ...pageIds])].sort();
   const holds = [...new Set(decls.flatMap((d) => (d.available ? [d.available.when] : [])))].sort();
   assert.deepEqual({ values: Object.keys(FACT_READERS.values).sort(), holds: Object.keys(FACT_READERS.holds).sort() }, { values, holds });
   assert.deepEqual(conditionsNamed(), { values, holds });
@@ -116,4 +119,34 @@ test("a fact whose read hangs counts as unknown after its time, and the others a
   const facts = await readSettingsFacts({ values: { a: async () => 1, b: hung }, holds: { c: async () => true, d: hung } }, 50);
   assert.deepEqual(facts, { values: { a: 1 }, holds: { c: true } });
   assert.ok(Date.now() - started < 1000, "settled at the timeout, not later");
+});
+
+test("the voice.status reader reads GET /api/voice's state, and findSettings hides the inactive face both ways", async () => {
+  const real = globalThis.fetch;
+  const urls: string[] = [];
+  try {
+    for (const state of ["ready", "not-installed"] as const) {
+      globalThis.fetch = (async (url: string | URL | Request) => {
+        const u = String(url);
+        urls.push(u);
+        if (u.includes("/api/voice")) return Response.json({ state });
+        return Response.json({ error: "no" }, { status: 404 });
+      }) as typeof fetch;
+      const facts = await readSettingsFacts();
+      assert.equal(facts.values["voice.status"], state, `voice.status reads GET /api/voice (${state})`);
+      const voiceHits = (q: string) => findSettings(q, facts).filter((e) => e.screen === "voice");
+      const engine = voiceHits("Engine on this host").some((e) => e.kind === "section" && e.section === "engine");
+      const setup = voiceHits("Setup").some((e) => e.kind === "section" && e.section === "setup");
+      if (state === "ready") {
+        assert.ok(engine, "ready: Engine on this host is found");
+        assert.equal(setup, false, "ready: no Setup-section hit");
+      } else {
+        assert.equal(engine, false, "not-installed: no ready-face hit");
+        assert.ok(setup, "not-installed: Setup is found");
+      }
+    }
+    assert.ok(urls.some((u) => u.includes("/api/voice")), "the reader called /api/voice");
+  } finally {
+    globalThis.fetch = real;
+  }
 });

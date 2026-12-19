@@ -139,13 +139,25 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
   }
   // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
   // the Jev key comes from its file, Public links' route at its no-file default (Free) so Cloudflare Free shows (the
-  // other route sections list on their own routes). A test needs no server for them.
-  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "public-links.route": "quick" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  // other route sections list on their own routes), Voice's status Ready (so its ready sections show). A test needs
+  // no server for them.
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "public-links.route": "quick", "voice.status": "ready" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  const READY_SECTIONS = ["engine", "models", "this-device", "other-devices", "maintenance"];
+  // The ready face, explicitly: Setup is the one hidden Voice section and the five ready sections open at themselves.
+  const voiceReady = settingsSections("voice");
+  assert.deepEqual(voiceReady.filter((s) => !s.hidden).map((s) => s.id), READY_SECTIONS, "ready: the five ready Voice sections are shown");
+  assert.deepEqual(voiceReady.filter((s) => s.hidden).map((s) => s.id), ["setup"], "ready: Setup alone is hidden");
+  for (const id of READY_SECTIONS) assert.deepEqual(settingsAddressFromHash(`#/settings/voice/section/${id}`), { tab: "voice", section: id }, `ready/${id}`);
   // Every section a screen lists and shows opens at itself, on that screen and no other. A section hidden under these
-  // facts (a page condition, item 115: Public links' other route sections, say) opens its screen and says why.
+  // facts (a page condition, item 115: Public links' other route sections and Voice's Setup while Ready) opens its
+  // screen and says why; a screen that hides every section it lists is unexpected, and the hidden set is the expected
+  // one (a break hiding a ready Voice section under Ready is red here too).
+  const hidden: string[] = [];
   for (const tab of SETTINGS_TABS) {
-    for (const { id, hidden } of settingsSections(tab)) {
-      if (hidden) {
+    const sections = settingsSections(tab);
+    for (const { id, hidden: isHidden } of sections) {
+      if (isHidden) {
+        hidden.push(`${tab}/${id}`);
         const stopped = settingsAddressFromHash(`#/settings/${tab}/section/${id}`);
         assert.equal(stopped?.tab, tab, `${tab}/${id}: a hidden section still opens its screen`);
         assert.equal(stopped?.section, null, `${tab}/${id}: a hidden section isn't a destination`);
@@ -160,6 +172,20 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
         assert.ok(at?.reason, `${other}/${id}: says why it stopped at the screen`);
       }
     }
+    if (sections.length > 0) assert.ok(sections.some((s) => !s.hidden), `${tab}: a screen that lists sections hides every one of them unexpectedly`);
+  }
+  assert.deepEqual(hidden, ["public-links/account", "public-links/hosts-sending", "public-links/through", "voice/setup"], "under these facts only Public links' other route sections and Voice's Setup are hidden");
+  // And the other voice face, explicitly: not installed shows Setup and hides the five ready sections (each hidden one still opens Voice with a reason).
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "voice.status": "not-installed" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  const voiceSetupFace = settingsSections("voice");
+  assert.deepEqual(voiceSetupFace.filter((s) => !s.hidden).map((s) => s.id), ["setup"], "not installed: Setup alone is shown");
+  assert.deepEqual(voiceSetupFace.filter((s) => s.hidden).map((s) => s.id), READY_SECTIONS, "not installed: the five ready sections are hidden");
+  assert.deepEqual(settingsAddressFromHash("#/settings/voice/section/setup"), { tab: "voice", section: "setup" }, "not installed: Setup opens at itself");
+  for (const id of READY_SECTIONS) {
+    const at = settingsAddressFromHash(`#/settings/voice/section/${id}`);
+    assert.equal(at?.tab, "voice", `not installed/${id}: opens Voice`);
+    assert.equal(at?.section, null, `not installed/${id}: hidden on the Setup face`);
+    assert.ok(at?.reason, `not installed/${id}: says why it stopped at Voice`);
   }
   assert.ok(settingsSections("overseer").some((s) => s.id === "overseer-limits"), "today's deep-link sections are listed");
   assert.deepEqual(settingsAddressFromHash("#/settings/subagents/section/spec"), { tab: "profiles", section: "spec" }, "the retired id still opens Profiles");

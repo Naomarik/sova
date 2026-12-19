@@ -27,9 +27,28 @@ let host: Host | null = null;
 /** While set, a switch's self-test fails, heard as these words (a model that doesn't work on this host). */
 let selfTestHears: string | null = null;
 
+/** Every model file and stand-in the host needs, put back when gone (Uninstall removes the voice folder). */
+async function ensureVoiceFiles(paths: Host["paths"]): Promise<void> {
+  const { modelFileOf } = await import("../../voice/install");
+  const { CATALOG, VAD_MODEL } = await import("../../voice/pins");
+  mkdirSync(paths.models, { recursive: true });
+  for (const m of [...CATALOG, VAD_MODEL]) {
+    const f = modelFileOf(paths, m);
+    if (!existsSync(f)) {
+      writeFileSync(f, "");
+      truncateSync(f, m.bytes);
+    }
+  }
+  const transcribeBin = join(paths.dir, "fake-transcribe-host");
+  if (!existsSync(transcribeBin)) writeFileSync(transcribeBin, "");
+}
+
 /** The host, made once: the server's one voice service on stand-ins, every model's file in place. */
 async function voiceHost(): Promise<Host> {
-  if (host) return host;
+  if (host) {
+    await ensureVoiceFiles(host.paths);
+    return host;
+  }
   const { VoiceService, setVoiceServiceForTests } = await import("../../voice/service");
   const { voicePaths, modelFileOf } = await import("../../voice/install");
   const { CATALOG, VAD_MODEL } = await import("../../voice/pins");
@@ -474,8 +493,52 @@ const TEST_MIC: ActionBinding = {
   },
 };
 
+const UNINSTALL: ActionBinding = {
+  prepare: async () => void (await voiceHost()),
+  press: (env) => env.request("/api/voice", { method: "DELETE" }),
+  places: {
+    voice: {
+      seam: "server/voice/service.ts VoiceService.uninstall: the voice folder and its install record go",
+      arrange: async () => {
+        const { paths, service } = await voiceHost();
+        mkdirSync(paths.dir, { recursive: true });
+        writeFileSync(paths.settingsFile, JSON.stringify({ version: 1, models: {}, devices: {} }));
+        writeFileSync(
+          paths.installFile,
+          JSON.stringify({ version: 1, backend: "cpu", whisper: "whisper-server", binary: "models/ggml-large-v3-turbo-q5_0.bin", model: "ggml-large-v3-turbo-q5_0", sha256: "", cpu: false, selftestMs: 0, selftestText: "", installedAt: 1 }),
+        );
+        return { paths, service };
+      },
+      observe: async (handle) => {
+        const { paths, service } = handle as { paths: Host["paths"]; service: Host["service"] };
+        return { folder: existsSync(paths.dir), installRecord: service.installed() !== null, settings: existsSync(paths.settingsFile) };
+      },
+      before: { folder: true, installRecord: true, settings: true },
+      after: { folder: false, installRecord: false, settings: false },
+    },
+  },
+  confirm: {
+    seam: "src/lib/voice-screen.tsx (the declaration's confirm template filled from the live status: the voice folder and its size, the models on disk) → DELETE /api/voice on Uninstall",
+    step: async (answer, env) => {
+      const st = (await (await env.request(`/api/voice?device=${DEVICE.id}&size=1`)).json()) as VoiceStatus;
+      const kept = st.models.filter((m) => m.state === "ready" || m.state === "downloading" || m.state === "verifying" || m.state === "failed");
+      const engine = kept.some((m) => m.engine === "transcribe") ? "transcribe.cpp, " : "";
+      const modelsWord = `${engine}${kept.length === 1 ? "the model" : `${kept.length} models`}`;
+      const folder = st.diskBytes !== undefined ? `The voice folder (${(await format()).diskSize(st.diskBytes)})` : "The voice folder";
+      const asked = `Uninstall voice? ${folder} goes away: whisper.cpp, ${modelsWord}, the calibration clips, and the logs. System packages stay installed.`;
+      if (answer) {
+        const res = await env.request("/api/voice", { method: "DELETE" });
+        if (!res.ok) throw new Error(`the press after the question: ${res.status} ${await res.text()}`);
+      }
+      return { asked, sent: answer };
+    },
+  },
+  parts: { confirm: { by: "confirm", note: "Uninstall in the confirm group is the press the question ends in" } },
+};
+
 export const VOICE_BINDINGS = {
   "voice.model": MODEL,
+  "voice.uninstall": UNINSTALL,
   "voice.device-settings": DEVICE_SETTINGS,
   "voice.delete-model": DELETE_MODEL,
   "voice.forget-device": FORGET_DEVICE,

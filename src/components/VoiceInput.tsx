@@ -19,7 +19,7 @@ import { keyboardIsUp, watchKeyboard } from "../lib/voice/keyboard";
 import { ensureVoiceStatus, refreshVoice, voiceStatus, watchVoice } from "../lib/voice/status";
 import { SPEECH_RMS } from "../lib/voice/wav";
 import { Icon } from "./ui";
-import { VoiceSheet } from "./VoiceSetup";
+import { VoiceSheet } from "./VoiceSheet";
 import "../design/voice.css";
 import { holdDictating } from "../lib/time-spent";
 

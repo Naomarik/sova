@@ -9,7 +9,7 @@
  * screen's new reader stays out of the frame chunk. A fact whose read fails stays unknown, so what it guards is left
  * out. No DOM, no Solid.
  */
-import { fetchMesh, getAgentCpu, getDecisionSettings, getMeshSettings, getWebSettings } from "../api";
+import { fetchMesh, getAgentCpu, getDecisionSettings, getMeshSettings, getVoiceStatus, getWebSettings } from "../api";
 import { getPublicLinks } from "../public-links";
 import type { FactReaders } from "./read-settings-facts";
 
@@ -19,6 +19,8 @@ export const FACT_READERS: FactReaders = {
     "mesh.on": async () => (await fetchMesh()).peers.length > 0,
     "mesh.sync-logins": async () => (await getMeshSettings()).sync.logins,
     "public-links.route": async () => (await getPublicLinks()).file.route,
+    // Voice's two faces: the page's sections (Setup vs the ready tools) show on the live status's state.
+    "voice.status": async () => (await getVoiceStatus()).state,
   },
   holds: {
     "agent-cpu": async () => (await getAgentCpu()).available,

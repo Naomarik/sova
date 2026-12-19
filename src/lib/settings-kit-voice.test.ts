@@ -1,0 +1,421 @@
+// Run: pnpm test -- src/lib/settings-kit-voice.test.ts
+// Settings → Voice on the Settings kit: the screen's one immediate form (src/lib/settings-forms/voice.ts), the live
+// factory the screen and these tests share (src/lib/voice-screen.tsx: views, editors, the declared action bindings and
+// every handler), and the page string-rendered by the kit's PageView. Every action is pressed through its real binding
+// over a stand-in transport: the route, method, body, one question, and Cancel sending nothing are checked. Request
+// counts are today's (old VoiceSettings.tsx at a2524a6c6: on open one GET /api/voice, no poll while idle, a job polled
+// every 1 s, each action one POST/PUT/DELETE whose answer is adopted with no GET after it — except Uninstall and
+// Delete Model, which answer {freed} and read the status once; a failed action reads the status once). The model
+// switch's route is the declared voice.model save (POST /api/voice/models/<id>/use), the form's fresh read before a
+// save is the last status read (no GET).
+// Time (R6): 0.3-0.8 s fresh on a quiet machine: the screen's TSX compiled for Solid's SSR build (cached by content in
+// .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process and never touch a socket.
+import assert from "node:assert/strict";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { test } from "node:test";
+import type { VoiceStatus } from "../../shared/protocol";
+import type { Transport } from "../../shared/settings-kit";
+import { PAGE } from "./settings-pages/voice";
+import { VOICE_FORM, VOICE_READ_FAILED, makeVoiceForm, voiceStatusPort } from "./settings-forms/voice";
+import { plainCells } from "./settings-kit/cells";
+import { UNREACHABLE } from "./settings-kit/http";
+
+const { compileSsr, loadR1Screen, textOf } = await import("./settings-kit/r1.test.helper");
+const helperUrl = new URL("./settings-kit-r1-voice.test.helper.tsx", import.meta.url);
+const graph = (await import(pathToFileURL(compileSsr(fileURLToPath(helperUrl))).href)) as {
+  voiceScreen: (forms: readonly unknown[], t?: unknown, cells?: unknown, o?: Record<string, unknown>) => import("./voice-screen").VoiceState;
+};
+const screen = await loadR1Screen("voice", {
+  component: helperUrl,
+  words: "VOICE_WORDS",
+  views: "VOICE_VIEWS",
+  editors: "VOICE_EDITORS",
+});
+const { renderToString } = await import("solid-js/web");
+const html = (forms: readonly unknown[], views = screen.views, editors = screen.editors): string =>
+  renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views, editors } as never)) as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+
+const DEFAULT_MODEL = "ggml-large-v3-turbo-q5_0";
+const OTHER_MODEL = "ggml-large-v3-turbo-q8_0";
+const DEVICE = { id: "dev-00000001", label: "Linux · Chrome", app: false };
+const DECODE = { beamSize: 1, temperatureInc: 0.2, prompt: "list" as const, vad: false, vadThreshold: 0.5, vadSpeechPadMs: 30 };
+
+function baseStatus(over: Partial<VoiceStatus> = {}): VoiceStatus {
+  return {
+    state: "ready",
+    platform: { os: "linux", arch: "x64" },
+    gpu: { backend: "vulkan", device: "AMD Radeon" },
+    cpuPrebuilt: false,
+    runtime: { running: true, starting: false, crashedOut: false },
+    model: { id: DEFAULT_MODEL, bytes: 574_000_000 },
+    log: { seq: 0, lines: [] },
+    models: [
+      { id: DEFAULT_MODEL, label: "large-v3-turbo", quant: "q5_0", bytes: 574_000_000, languages: "multi", engine: "whisper", recommended: true, state: "ready", active: true, tunable: true, selftestMs: 1200 },
+      { id: OTHER_MODEL, label: "large-v3-turbo", quant: "q8_0", bytes: 874_000_000, languages: "multi", engine: "whisper", state: "ready", active: false, tunable: true },
+    ],
+    activeModel: DEFAULT_MODEL,
+    devices: [{ ...DEVICE, lastSeenAt: 1, calibrated: [] }, { id: "dev-other-0001", label: "iPhone", app: true, lastSeenAt: 1, calibrated: [DEFAULT_MODEL] }],
+    diskBytes: 1_200_000_000,
+    diskFree: 8_000_000_000,
+    installed: { backend: "vulkan", device: "AMD Radeon", whisper: "whisper-server", model: DEFAULT_MODEL, selftestMs: 1200, selftestText: "ok", installedAt: 1 },
+    device: { ...DEVICE, known: true, settings: DECODE, source: "default", canRevert: false },
+    calibration: { sentences: [{ n: 1, text: "Read this." }], clips: [{ n: 1, sec: 1, at: 1 }], minClips: 4, scores: [] },
+    ...over,
+  };
+}
+
+interface Call {
+  path: string;
+  method: string;
+  body: unknown;
+  headers: Record<string, string>;
+}
+/** A stand-in transport: records every request and answers from `answer`. */
+function standIn(answer: (path: string, init: RequestInit | undefined) => Response | Promise<Response>) {
+  const calls: Call[] = [];
+  const t: Transport = async (path, init) => {
+    const headers: Record<string, string> = {};
+    new Headers(init?.headers).forEach((v, k) => (headers[k] = v));
+    calls.push({ path, method: init?.method ?? "GET", body: init?.body, headers });
+    return answer(path, init);
+  };
+  return { calls, t };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+test("the model list saves through voice.model's immediate form: one GET on open, no GET before the save, one POST use, the picked model read back", async () => {
+  let status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === `/api/voice/models/${OTHER_MODEL}/use` && init?.method === "POST") {
+      status = baseStatus({ activeModel: OTHER_MODEL, model: { id: OTHER_MODEL, bytes: 874_000_000 } });
+      return json({ ...status, modelJob: { id: "j", model: OTHER_MODEL, kind: "switch", step: "switch", startedAt: 1, finishedAt: 2, outcome: "ok" } }, 202);
+    }
+    return new Response("no route", { status: 404 });
+  });
+  const port = {
+    status: () => (calls.some((c) => c.path === "/api/voice") ? status : null),
+    async readStatus() {
+      const r = await t("/api/voice");
+      return (await r.json()) as VoiceStatus;
+    },
+    adopt: (s: VoiceStatus) => {
+      status = s;
+    },
+    waitJob: async () => status,
+  };
+  const form = makeVoiceForm(t, plainCells, port);
+  await form.load();
+  assert.equal(calls.length, 1, "open reads the status once");
+  assert.deepEqual(calls[0], { path: "/api/voice", method: "GET", body: undefined, headers: {} });
+  await form.load();
+  assert.equal(calls.length, 1, "a sync over the read form sends nothing");
+  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void; value(): unknown; saved(): unknown };
+  field.pick(OTHER_MODEL);
+  const out = await form.save();
+  assert.equal(out.status, "saved");
+  assert.equal(calls.length, 2, "the save sends one POST and no GET before it (the fresh read is the last status)");
+  assert.deepEqual(calls[1], { path: `/api/voice/models/${OTHER_MODEL}/use`, method: "POST", body: undefined, headers: {} });
+  assert.equal(field.saved(), OTHER_MODEL);
+  assert.equal(field.dirty(), false);
+});
+
+test("the model choice refuses a value outside the six in its own words and sends nothing", async () => {
+  const { calls, t } = standIn(() => json({}));
+  const fresh = { values: { "voice.model": DEFAULT_MODEL, "voice.device-settings": {} } } as never;
+  const answer = await VOICE_FORM.write(t, { "voice.model": "__not_a_model__", "voice.device-settings": {} } as never, fresh);
+  assert.equal(answer.ok, false);
+  if (!answer.ok) {
+    assert.equal(answer.outcome, "refused");
+    assert.equal(answer.setting, "voice.model");
+    assert.equal(answer.message, "That isn't one of the speech models this host offers.");
+  }
+  assert.equal(calls.length, 0, "nothing was sent");
+});
+
+test("setup, maintenance and model-download actions send today's routes and bodies once; their answer is adopted with no GET", async () => {
+  let status = baseStatus({ install: { id: "i", mode: "gpu", repair: false, steps: [], startedAt: 1 } });
+  const adopted: VoiceStatus[] = [];
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice/repair" && init?.method === "POST") return json(baseStatus());
+    if (path === "/api/voice/install" && init?.method === "POST") return json(baseStatus({ state: "installing" }), 202);
+    if (path === "/api/voice/install/cancel" && init?.method === "POST") return json(baseStatus({ state: "not-installed" }));
+    if (path === `/api/voice/models/${OTHER_MODEL}/download` && init?.method === "POST") return json(baseStatus({ modelJob: { id: "d", model: OTHER_MODEL, kind: "download", step: "download", startedAt: 1 } }), 202);
+    if (path === "/api/voice/models/cancel" && init?.method === "POST") return json(baseStatus());
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load().catch(() => {});
+  calls.length = 0;
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, adopt: (s: VoiceStatus) => adopted.push(s) });
+  await sc.setup("gpu");
+  assert.deepEqual(calls.at(-1), { path: "/api/voice/install", method: "POST", body: JSON.stringify({ backend: "gpu" }), headers: { "content-type": "application/json" } });
+  await sc.setup("cpu");
+  assert.equal(calls.at(-1)!.body, JSON.stringify({ backend: "cpu" }));
+  status = baseStatus({ install: { id: "i", mode: "cpu", repair: false, steps: [], startedAt: 1 } });
+  await sc.setup("resume");
+  assert.equal(calls.at(-1)!.body, JSON.stringify({ backend: "cpu" }), "Check Again / Retry resume the job's own mode");
+  await sc.cancelSetup();
+  assert.deepEqual(calls.at(-1), { path: "/api/voice/install/cancel", method: "POST", body: undefined, headers: { "content-type": "application/json" } });
+  await sc.repair();
+  assert.deepEqual(calls.at(-1), { path: "/api/voice/repair", method: "POST", body: undefined, headers: { "content-type": "application/json" } });
+  await sc.downloadModel(OTHER_MODEL);
+  assert.deepEqual(calls.at(-1), { path: `/api/voice/models/${OTHER_MODEL}/download`, method: "POST", body: undefined, headers: { "content-type": "application/json" } });
+  await sc.checkModelPackages(OTHER_MODEL);
+  assert.equal(calls.at(-1)!.path, `/api/voice/models/${OTHER_MODEL}/download`, "Check Again asks for the same download");
+  await sc.cancelDownload();
+  assert.deepEqual(calls.at(-1), { path: "/api/voice/models/cancel", method: "POST", body: undefined, headers: { "content-type": "application/json" } });
+  assert.equal(calls.filter((c) => c.method === "GET").length, 0, "a successful action adopts its answer and sends no GET");
+  assert.ok(adopted.length >= 5, "each answer was adopted as the live status");
+});
+
+test("calibration's routes: Run, Stop, a clip upload, Use These Settings and Revert to Previous send today's request once and adopt the answer", async () => {
+  const status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path.startsWith("/api/voice/calibration/run") && init?.method === "POST") return json(status, 202);
+    if (path.startsWith("/api/voice/calibration/stop") && init?.method === "POST") return json(status);
+    if (path.startsWith("/api/voice/calibration/clips/") && init?.method === "PUT") return json(status);
+    if (path.startsWith("/api/voice/calibration/apply") && init?.method === "POST") return json(status);
+    if (path.startsWith("/api/voice/calibration/revert") && init?.method === "POST") return json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  const adopted: VoiceStatus[] = [];
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, adopt: (s: VoiceStatus) => adopted.push(s), device: () => DEVICE });
+  const wav = new Uint8Array([1, 2, 3]);
+  await sc.uploadClip(4, wav);
+  assert.equal(calls.at(-1)!.path, `/api/voice/calibration/clips/4?device=${DEVICE.id}&label=${encodeURIComponent(DEVICE.label)}`);
+  assert.equal(calls.at(-1)!.method, "PUT");
+  assert.equal(calls.at(-1)!.headers["content-type"], "audio/wav");
+  assert.equal(calls.at(-1)!.body, wav);
+  calls.length = 0;
+  await sc.runFindBest();
+  assert.equal(calls.at(-1)!.path, `/api/voice/calibration/run?device=${DEVICE.id}`);
+  assert.equal(calls.at(-1)!.method, "POST");
+  assert.equal(calls.at(-1)!.body, JSON.stringify({ device: DEVICE }));
+  await sc.stopFindBest();
+  assert.equal(calls.at(-1)!.path, `/api/voice/calibration/stop?device=${DEVICE.id}`);
+  await sc.applyRow("p=list b=1 t=0.2 v=0");
+  assert.equal(calls.at(-1)!.path, `/api/voice/calibration/apply?device=${DEVICE.id}`);
+  assert.equal(calls.at(-1)!.body, JSON.stringify({ device: DEVICE, key: "p=list b=1 t=0.2 v=0" }));
+  await sc.revert();
+  assert.equal(calls.at(-1)!.path, `/api/voice/calibration/revert?device=${DEVICE.id}`);
+  assert.equal(calls.at(-1)!.body, JSON.stringify({ device: DEVICE }));
+  assert.equal(sc.reverted(), true, "Revert to Previous shows Back to the previous settings.");
+  assert.ok(adopted.length >= 4);
+});
+
+test("Test Microphone posts the clip to transcribe and keeps the transcript for Heard:", async () => {
+  const { calls, t } = standIn((path, init) => {
+    if (path.startsWith("/api/voice/transcribe") && init?.method === "POST") return json({ text: "Sova worktree type check", ms: 420, audioSec: 1 });
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => baseStatus(), device: () => DEVICE });
+  const wav = new Uint8Array([4, 5]);
+  const out = await sc.transcribe(wav);
+  assert.equal(out.status, "saved");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.path, `/api/voice/transcribe?device=${DEVICE.id}&label=${encodeURIComponent(DEVICE.label)}`);
+  assert.equal(calls[0]!.method, "POST");
+  assert.equal(calls[0]!.headers["content-type"], "audio/wav");
+  assert.deepEqual(sc.transcript(), { text: "Sova worktree type check", ms: 420 });
+});
+
+test("the four confirms ask once with the declaration's words, Cancel sends nothing, and the view shows today's filled question once", async () => {
+  const status = baseStatus({ diskBytes: 1_200_000_000 });
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && init?.method === "DELETE") return json({ freed: 1000 });
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path.startsWith("/api/voice/models/") && init?.method === "DELETE") return json({ freed: 1000 });
+    if (path.startsWith("/api/voice/calibration/clips") && init?.method === "DELETE") return json(status);
+    if (path.startsWith("/api/voice/devices/") && init?.method === "DELETE") return json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  const ids = ["voice.uninstall", "voice.delete-model", "voice.delete-clips", "voice.forget-device"];
+  for (const id of ids) {
+    const asked: string[] = [];
+    const out = await sc.actions[id]!.press((q: string) => {
+      asked.push(q);
+      return Promise.resolve(false);
+    });
+    assert.equal(out.status, "skipped", `${id}: Cancel skips the run`);
+    assert.equal(asked.length, 1, `${id}: asks once`);
+    assert.equal(asked[0], sc.actions[id]!.decl.confirm, `${id}: its declared confirm words`);
+  }
+  assert.equal(calls.length, 0, "Cancel sends nothing for any confirm");
+  // The view's own confirm shows today's filled question once and its confirm button sends the request once.
+  sc.openConfirm({ kind: "delete-model", id: OTHER_MODEL });
+  const shown = html([form]);
+  assert.equal(shown.split("Delete large-v3-turbo · q8_0?").length - 1, 1, "the filled question shows once");
+  await sc.confirmPress();
+  assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => c.path), [`/api/voice/models/${OTHER_MODEL}`], "one DELETE");
+  assert.equal(calls.filter((c) => c.path === "/api/voice" && c.method === "GET").length, 1, "Delete Model reads the status once after its answer");
+  assert.equal(sc.confirming(), null, "the confirm closes after it lands");
+  // Other devices and Maintenance questions.
+  sc.openConfirm({ kind: "uninstall" });
+  const un = html([form]);
+  assert.equal(un.split("Uninstall voice?").length - 1, 1);
+  assert.ok(textOf(un).includes("The voice folder (1.2 GB) goes away: whisper.cpp, 2 models, the calibration clips, and the logs. System packages stay installed."));
+  sc.closeConfirm();
+  sc.openConfirm({ kind: "forget-device", id: "dev-other-0001", label: "iPhone (app)" });
+  assert.equal(html([form]).split("Forget iPhone (app)?").length - 1, 1);
+  sc.closeConfirm();
+  sc.openConfirm({ kind: "delete-clips" });
+  assert.equal(html([form]).split("Delete this device's clips?").length - 1, 1);
+  sc.closeConfirm();
+  assert.equal(calls.length, 2, "opening and closing a confirm sends nothing");
+});
+
+test("Uninstall, Delete Model, Delete Clips and Forget send their one request and read the status as today", async () => {
+  const status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && init?.method === "DELETE") return json({ freed: 1000 });
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === `/api/voice/models/${OTHER_MODEL}` && init?.method === "DELETE") return json({ freed: 1000 });
+    if (path.startsWith("/api/voice/calibration/clips") && init?.method === "DELETE") return json(status);
+    if (path === "/api/voice/devices/dev-other-0001" && init?.method === "DELETE") return json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  await sc.deleteModel(OTHER_MODEL);
+  assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => c.path), [`/api/voice/models/${OTHER_MODEL}`]);
+  assert.deepEqual(calls.filter((c) => c.method === "GET").map((c) => c.path), ["/api/voice"], "Delete Model answers {freed} and refreshes the status once");
+  calls.length = 0;
+  await sc.deleteClips();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [`DELETE /api/voice/calibration/clips?device=${DEVICE.id}`]);
+  calls.length = 0;
+  await sc.forgetDevice("dev-other-0001", "iPhone (app)");
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["DELETE /api/voice/devices/dev-other-0001"]);
+  calls.length = 0;
+  await sc.uninstall();
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["DELETE /api/voice", "GET /api/voice"], "Uninstall answers {freed} and refreshes the status once");
+});
+
+test("temporary per-item state resets when the active model changes, when the screen is left and when it closes", async () => {
+  let status = baseStatus();
+  const { t } = standIn(() => json(status));
+  const form = makeVoiceForm(t, plainCells);
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  sc.sync();
+  const dirty = () => {
+    sc.toggleLog();
+    sc.openConfirm({ kind: "uninstall" });
+    sc.micSay("heard", "Heard: “x” (0.4 s)");
+    sc.setCompareOpen("k");
+    sc.setReverted(true);
+    sc.openCalibration();
+  };
+  dirty();
+  assert.equal(sc.logOpen(), true);
+  assert.ok(sc.confirming() !== null);
+  assert.ok(sc.micResult() !== null);
+  assert.equal(sc.compareOpen(), "k");
+  assert.equal(sc.reverted(), true);
+  assert.ok(sc.calOpen() !== null);
+  sc.sync();
+  assert.equal(sc.logOpen(), true, "an unchanged status keeps the state");
+  status = baseStatus({ activeModel: OTHER_MODEL });
+  sc.sync();
+  assert.equal(sc.logOpen(), false, "a model change resets the log's fold");
+  assert.equal(sc.confirming(), null, "a model change closes an open confirm");
+  assert.equal(sc.micResult(), null, "a model change clears the mic result");
+  assert.equal(sc.compareOpen(), null, "a model change closes a compare row");
+  assert.equal(sc.reverted(), false, "a model change clears the reverted line");
+  assert.equal(sc.calOpen(), null, "a model change leaves the recording flow");
+  dirty();
+  sc.reset();
+  assert.equal(sc.logOpen(), false, "leaving resets the log's fold");
+  assert.equal(sc.confirming(), null, "leaving closes an open confirm");
+  assert.equal(sc.micResult(), null, "leaving clears the mic result");
+  assert.equal(sc.calOpen(), null, "leaving leaves the recording flow");
+  assert.equal(sc.compareOpen(), null);
+  assert.equal(sc.reverted(), false);
+});
+
+test("a failed action says That didn't work. and its reason, survives a re-read, and a visit's end clears it", async () => {
+  let fail = true;
+  const status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === "/api/voice/repair" && init?.method === "POST") return json({ error: "A model download or switch is running. Cancel it first." }, fail ? 409 : 200);
+    return new Response("no route", { status: 404 });
+  });
+  const { createForm } = await import("./settings-kit/form");
+  const form = createForm(VOICE_FORM, t, plainCells);
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status });
+  await sc.repair();
+  assert.equal(sc.actions["voice.repair"]!.error()?.message, "A model download or switch is running. Cancel it first.");
+  const before = html([form]);
+  assert.ok(textOf(before).includes("That didn't work."));
+  assert.ok(textOf(before).includes("A model download or switch is running. Cancel it first."));
+  // A re-read (a successful load, as a poll or Try Again does) leaves the action's reason standing.
+  const gets = calls.filter((c) => c.method === "GET").length;
+  await form.load();
+  assert.equal(calls.filter((c) => c.method === "GET").length, gets + 1);
+  assert.ok(textOf(html([form])).includes("A model download or switch is running. Cancel it first."), "the reason survives a re-read");
+  fail = false;
+  (graph as unknown as { endVisit: (f: unknown[]) => void }).endVisit([form]);
+  assert.equal(sc.actions["voice.repair"]!.error(), null, "leaving clears the action's error");
+  assert.equal(textOf(html([form])).includes("That didn't work."), false);
+});
+
+test("a failed read says the screen's own words, never the server's text; Try Again reads again", async () => {
+  let fail = true;
+  const status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return fail ? json({ error: "EACCES: permission denied, open '/secret/voice.json'" }, 500) : json(status);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  assert.equal(form.loaded(), false);
+  assert.equal(form.loadError(), VOICE_READ_FAILED);
+  assert.equal(form.loadError(), "Sova couldn't read the voice status right now.");
+  assert.ok(!form.loadError()!.includes("EACCES"));
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => null });
+  const out = html([form]);
+  const text = textOf(out);
+  assert.ok(text.includes("Couldn't read the voice status."), "today's banner title");
+  assert.equal(out.split("Try Again").length - 1, 1, "one Try Again");
+  assert.ok(!out.includes("EACCES"), "the server's text is never drawn");
+  fail = false;
+  screen.tryAgain(form)();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.filter((c) => c.method === "GET").length, 2, "Try Again reads again");
+  assert.equal(form.loadError(), null);
+  assert.equal(form.loaded(), true);
+  assert.ok(sc.ready() === false);
+});
+
+test("a network failure reads as The Sova server isn't reachable.", async () => {
+  const t: Transport = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), UNREACHABLE);
+});
+
+test("request counts and polling are today's (old VoiceSettings.tsx at a2524a6c6): one status GET on open, 1 s while a job runs, 10 s idle", async () => {
+  const { voicePollMs, jobRunning, waitVoiceJob, voiceStatus, adoptVoice } = await import("./voice/status");
+  const ready = baseStatus();
+  assert.equal(voicePollMs(ready), 10_000, "idle: every 10 s");
+  assert.equal(voicePollMs(baseStatus({ state: "installing" })), 1000, "setup: every 1 s");
+  assert.equal(voicePollMs(baseStatus({ modelJob: { id: "j", model: OTHER_MODEL, kind: "download", step: "download", startedAt: 1 } })), 1000, "model job: every 1 s");
+  assert.equal(voicePollMs(baseStatus({ sweep: { device: DEVICE.id, deviceLabel: DEVICE.label, model: DEFAULT_MODEL } })), 1000, "calibration sweep: every 1 s");
+  assert.equal(voicePollMs(baseStatus({ calibration: { sentences: [], clips: [], minClips: 4, scores: [], run: { id: "r", model: DEFAULT_MODEL, engine: "whisper", grid: "full", phase: "running", progress: { setting: 1, settings: 12, clip: 1, clips: 4, done: 1, total: 48, pausedForDictation: false }, rows: [], startedAt: 1 } } })), 1000);
+  assert.equal(jobRunning(ready), false);
+  // Wait for a model switch to end: the status module settles when a poll says the job ended.
+  adoptVoice(baseStatus({ modelJob: { id: "j", model: OTHER_MODEL, kind: "switch", step: "selftest", startedAt: 1 } }));
+  const waited = waitVoiceJob(OTHER_MODEL);
+  assert.ok(voiceStatus()!.modelJob && !voiceStatus()!.modelJob!.outcome);
+  adoptVoice(baseStatus({ activeModel: OTHER_MODEL, modelJob: { id: "j", model: OTHER_MODEL, kind: "switch", step: "switch", startedAt: 1, finishedAt: 2, outcome: "ok" } }));
+  assert.equal((await waited)?.activeModel, OTHER_MODEL);
+});

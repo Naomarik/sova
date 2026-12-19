@@ -5,7 +5,6 @@
     "general.agent-cpu × merge-queue × server/merge-queue/queue.ts",
     "general.move-chats#resume",
     "general.move-chats#cancel",
-    "general.context-approval × overseer",
-    "general.worker-priority"
+    "general.context-approval × overseer"
   ]
 }

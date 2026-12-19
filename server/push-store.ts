@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { NOTIFICATIONS } from "../shared/settings/notifications";
 import { PUSH_KINDS, type PushDevice, type PushKind, type PushSettings } from "../shared/protocol";
 import { HHMM, CONTACT_RULE } from "../shared/push-limits";
 import { problemOf } from "../shared/form-rules";
@@ -139,8 +142,64 @@ function readJson(file: string): unknown {
   }
 }
 
+type Id =
+  | "notifications.enabled"
+  | "notifications.contact"
+  | "notifications.needs-input"
+  | "notifications.open-questions"
+  | "notifications.error"
+  | "notifications.baton"
+  | "notifications.worker-error"
+  | "notifications.playbook-review"
+  | "notifications.whatsapp-down"
+  | "notifications.owner-outage"
+  | "notifications.quiet-hours";
+
+/** Settings → Notifications' read point's answer: each of the file's settings' value in force, what is stored and why. */
+export type PushInForce = InForceOf<Id>;
+
+/**
+ * The one read point of phone notifications' settings (rule R3): each of `push.json`'s settings' value in force, what is
+ * stored and why, by the shared in-force rule over its declaration, read afresh at every call. A missing, unreadable
+ * or other-shaped file holds nothing (every default). readPushSettings (the row's read and every send),
+ * writePushSettings's re-read and the Create chat card answer through it.
+ */
+export function pushInForce(file = pushSettingsFile()): PushInForce {
+  const doc = readJson(file);
+  return {
+    "notifications.enabled": inForce(NOTIFICATIONS["notifications.enabled"], { doc }),
+    "notifications.contact": inForce(NOTIFICATIONS["notifications.contact"], { doc }),
+    "notifications.needs-input": inForce(NOTIFICATIONS["notifications.needs-input"], { doc }),
+    "notifications.open-questions": inForce(NOTIFICATIONS["notifications.open-questions"], { doc }),
+    "notifications.error": inForce(NOTIFICATIONS["notifications.error"], { doc }),
+    "notifications.baton": inForce(NOTIFICATIONS["notifications.baton"], { doc }),
+    "notifications.worker-error": inForce(NOTIFICATIONS["notifications.worker-error"], { doc }),
+    "notifications.playbook-review": inForce(NOTIFICATIONS["notifications.playbook-review"], { doc }),
+    "notifications.whatsapp-down": inForce(NOTIFICATIONS["notifications.whatsapp-down"], { doc }),
+    "notifications.owner-outage": inForce(NOTIFICATIONS["notifications.owner-outage"], { doc }),
+    "notifications.quiet-hours": inForce(NOTIFICATIONS["notifications.quiet-hours"], { doc }),
+  };
+}
+
+/** The settings in their file shape, through the read point; a missing, unreadable or other-shaped file reads as the defaults. */
 export function readPushSettings(file = pushSettingsFile()): PushSettings {
-  return parsePushSettings(readJson(file), false) as PushSettings;
+  const p = pushInForce(file);
+  return {
+    version: 1,
+    enabled: p["notifications.enabled"].value,
+    contact: p["notifications.contact"].value,
+    kinds: {
+      "needs-input": p["notifications.needs-input"].value,
+      "open-questions": p["notifications.open-questions"].value,
+      error: p["notifications.error"].value,
+      "baton-needs-you": p["notifications.baton"].value,
+      "worker-error": p["notifications.worker-error"].value,
+      "playbook-review": p["notifications.playbook-review"].value,
+      "whatsapp-down": p["notifications.whatsapp-down"].value,
+      "owner-outage": p["notifications.owner-outage"].value,
+    },
+    quietHours: p["notifications.quiet-hours"].value,
+  };
 }
 
 /** Strict: the reason on a bad body, else the settings as written. A save that changes nothing writes nothing. */

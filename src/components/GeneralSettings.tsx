@@ -666,17 +666,19 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     return (
       <div class="settings-field chats-folder" role="group" aria-labelledby="chats-folder-label">
         <div class="chats-folder-row">
-          <div class="chats-folder-main" data-item="general.chats-folder#path">
-            <span class="field-label" id="chats-folder-label">
-              Chats folder
-            </span>
-            <Show when={i} fallback={<span class="text-muted">Reading…</span>}>
-              {(fi) => (
-                <Show when={!folderUnknown(fi())} fallback={<span class="text-muted">Not known</span>}>
-                  <code class="chats-folder-path">{shown(fi().path)}</code>
-                </Show>
-              )}
-            </Show>
+          <div data-item="general.chats-folder#path">
+            <div class="chats-folder-main" data-item="general.chats-folder">
+              <span class="field-label" id="chats-folder-label">
+                Chats folder
+              </span>
+              <Show when={i} fallback={<span class="text-muted">Reading…</span>}>
+                {(fi) => (
+                  <Show when={!folderUnknown(fi())} fallback={<span class="text-muted">Not known</span>}>
+                    <code class="chats-folder-path">{shown(fi().path)}</code>
+                  </Show>
+                )}
+              </Show>
+            </div>
           </div>
           <Show when={info() && !folderUnknown(info()) && !info()!.locked}>
             <CopyButton label="Copy Path" text={() => shown(info()!.path)} onCopy={(text) => copyText(text, "Copied the path.")} />
@@ -907,15 +909,19 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
           const v = () => view(rr());
           return (
             <div class="stack-5 settings-general-server">
-              <div class="settings-updates-running" data-item="general.version">
-                <span class="settings-updates-version">{runningLine(rr())}</span>
-                <Show when={rr().head}>
-                  <code class="settings-updates-sha">{rr().head!.slice(0, 7)}</code>
-                </Show>
-                <span class="chip">{KIND_LABEL[rr().kind]}</span>
+              <div data-item="general.version#line">
+                <div class="settings-updates-running" data-item="general.version">
+                  <span class="settings-updates-version">{runningLine(rr())}</span>
+                  <Show when={rr().head}>
+                    <code class="settings-updates-sha">{rr().head!.slice(0, 7)}</code>
+                  </Show>
+                  <span class="chip">{KIND_LABEL[rr().kind]}</span>
+                </div>
               </div>
               <Show when={rr().startedAt}>
-                <p class="field-hint" data-item="general.server">Started {relativeTime(rr().startedAt!)}</p>
+                <div data-item="general.server#line">
+                  <p class="field-hint" data-item="general.server">Started {relativeTime(rr().startedAt!)}</p>
+                </div>
               </Show>
               <Show when={v()}>
                 {(vv) => (

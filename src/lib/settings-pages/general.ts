@@ -61,6 +61,7 @@ export const PAGE = {
       items: [
         {
           view: "chats-folder",
+          facts: ["general.chats-folder"],
           parts: [
             "general.chats-folder#path",
             "general.chats-folder#missing",
@@ -102,7 +103,10 @@ export const PAGE = {
       items: [
         {
           view: "server",
+          facts: ["general.server", "general.version"],
           parts: [
+            "general.server#line",
+            "general.version#line",
             "general.restart#confirm",
             "general.restart#now",
             "general.restart#cancel",

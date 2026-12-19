@@ -141,8 +141,7 @@
   },
   "overseer": {
     "server/chat-manager.ts": 1,
-    "server/project-overseer-store.ts": 1,
-    "server/sova-settings.ts": 2
+    "server/project-overseer-store.ts": 1
   },
   "peers": {
     "pi-config/extensions/claude-code/accounts.ts": 2,
@@ -164,8 +163,7 @@
   },
   "project-overseer": {
     "server/chat-manager.ts": 1,
-    "server/overseer-store.ts": 1,
-    "server/sova-settings.ts": 2
+    "server/overseer-store.ts": 1
   },
   "provider-limits": {
     "pi-config/extensions/provider-limits/tests/multiprocess.mjs": 1,

@@ -12,6 +12,7 @@ import { CredentialSync, type CredentialStatusEntry, type CredentialEntryReply, 
 import { DocSync, type DocManifest, type DocPeer, type DocPushReply, type DocReply } from "./docs";
 import { ExtensionSync, type ExtensionList, type ExtensionPeer } from "./extensions";
 import { extensionsFile, listedIds, publishedExtensions, setPeerExtensions, setPeersOfExtensions, validateExtension } from "../extensions";
+import { piAuthPath } from "../harness/pi/sign-in";
 import { answerDenied, sharesLogin, sharesWith } from "../mesh/access";
 import { peerAreaGate } from "../wire-gate";
 
@@ -140,7 +141,7 @@ export function mountSync(app: Hono, mesh: MeshApi, paths: SyncPaths = defaultPa
 
   const start = () => {
     if (rt.credentials) return;
-    const authPath = join(paths.agentDir(), "auth.json");
+    const authPath = piAuthPath(paths.agentDir());
     const stores: CredentialStore[] = [new PiAuthStore(authPath)];
     const claudeDir = paths.claudeDir();
     if (claudeDir) stores.push(new ClaudeCredentialStore(claudeDir));

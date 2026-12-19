@@ -511,3 +511,22 @@ export function notesFor(notes: readonly string[], touched: ReadonlySet<string>)
   const names = [...touched].filter(Boolean);
   return notes.filter((n) => names.some((name) => n.includes(`${name}: `)));
 }
+
+/** Make Default's pick (Kit 120 PartPickButton): the profile's stored id, or an unsaved profile's key. */
+export const defaultPickOf = (row: { key: string; wire?: { id?: string } | null }): string => row.wire?.id ?? row.key;
+
+/** Use Default Add-Ons' pick: the rows with the profile's add-ons back to not set. */
+export function rowsWithoutAddOns(rows: DraftRow[], key: string): DraftRow[] {
+  return rows.map((x) => {
+    if (x.key !== key || !x.starts) return x;
+    const starts = { ...x.starts };
+    delete starts.minorModes;
+    return { ...x, starts };
+  });
+}
+
+/** Use Default Model's pick: the library with the profile's teams back to the chat's own model. */
+export function libraryWithoutTeams(library: Record<string, Helpers>, lib: string | null): Record<string, Helpers> {
+  if (!lib || !library[lib]) return library;
+  return { ...library, [lib]: { ...library[lib]!, teams: null } };
+}

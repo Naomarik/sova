@@ -50,6 +50,7 @@ export const PAGE = {
           settings: ["profiles.yours", "profiles.default"],
           actions: ["profiles.hide", "profiles.approve"],
           facts: ["profiles.list", "profiles.this-chat"],
+          copy: { "make-default": "Make Default" },
         },
       ],
     },
@@ -62,6 +63,7 @@ export const PAGE = {
           settings: ["profiles.helpers"],
           addresses: ["spec"],
           copy: {
+            "use-default-model": "Use Default Model",
             unchecked: {
               title: "Couldn't check which models are offered.",
               body: "Your saved choices stay, marked not verified.",

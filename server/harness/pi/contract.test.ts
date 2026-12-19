@@ -2272,6 +2272,34 @@ describe("pi contract", () => {
     assert.deepEqual(Object.keys(file()).sort(), ["deepseek", "ollama-cloud", "openrouter"], "logout removes only its entry");
   });
 
+  test("P59 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map", async () => {
+    const authPath = join(dir, "p58-auth.json");
+    const { AuthStorage } = await import(pathToFileURL(join(pi.dir, "dist", "core", "auth-storage.js")).href);
+    const storage = AuthStorage.create(authPath);
+    const profile = Buffer.from(JSON.stringify({ "https://api.openai.com/profile": { email: "p58@example.com" } })).toString("base64url");
+    await storage.modify("deepseek", async () => ({ type: "api_key", key: "p58-literal-key" }));
+    await storage.modify("openai-codex", async () => ({ type: "oauth", access: `p58.${profile}.sig`, refresh: "p58-refresh", expires: 1_234_567_890, accountId: "p58-acct" }));
+    const doc = JSON.parse(readFileSync(authPath, "utf8")) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(doc).sort(), ["deepseek", "openai-codex"], "one JSON object keyed by provider id");
+    assert.deepEqual(doc.deepseek, { type: "api_key", key: "p58-literal-key" }, "an api_key entry's shape");
+    assert.equal((doc["openai-codex"] as { type?: unknown }).type, "oauth", "an oauth entry's shape");
+    const { apiKeyInForce, authInForce, piAuthFacts } = await import("./sign-in.ts");
+    const keys = authInForce(authPath)["accounts.api-keys"];
+    assert.equal(keys.why, "stored");
+    assert.deepEqual(keys.stored, { deepseek: "p58-literal-key" }, "the owner's map holds api_key entries only; an oauth sign-in is not an API key");
+    assert.equal(apiKeyInForce("openai-codex", { file: authPath, env: {} })["accounts.api-keys"].why, "default", "an oauth entry is no API key for its provider either");
+    const facts = piAuthFacts(authPath);
+    assert.equal(facts?.openai?.email, "p58@example.com");
+    assert.equal(facts?.openai?.expiresAt, 1_234_567_890);
+    assert.deepEqual(facts?.apiKeys, ["deepseek"]);
+    // A leading byte-order mark: pi strips it before parsing, and so does Sova's owner.
+    writeFileSync(authPath, `\uFEFF${readFileSync(authPath, "utf8")}`);
+    assert.deepEqual(pi.agent.readStoredCredential("deepseek", authPath), { type: "api_key", key: "p58-literal-key" }, "pi reads a file that starts with a byte-order mark");
+    assert.deepEqual(authInForce(authPath)["accounts.api-keys"].stored, { deepseek: "p58-literal-key" }, "Sova's owner strips a byte-order mark as pi does");
+    assert.equal(piAuthFacts(authPath)?.openai?.email, "p58@example.com", "the sign-in's facts read the same with a byte-order mark");
+    assert.equal(apiKeyInForce("deepseek", { file: authPath, env: {} })["accounts.api-keys"].why, "stored", "the key map reads the same with a byte-order mark");
+  });
+
   test("T1 scripted-model: the members the test double replaces exist, and it runs a turn", async () => {
     const { session } = await scriptedSession();
     const s = session as any;

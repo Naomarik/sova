@@ -17,19 +17,16 @@
     "pi-config/extensions/sandbox/tests/runtime-escapes.mjs": 2,
     "pi-config/extensions/subagents/builtin-profiles.ts": 1,
     "pi-config/extensions/usage-status/fetch.ts": 2,
-    "server/auth-status.ts": 2,
+    "server/auth-status.ts": 1,
     "server/decide-availability.ts": 2,
-    "server/harness/pi/fireworks.ts": 3,
+    "server/harness/pi/fireworks.ts": 1,
     "server/harness/pi/golden/faux/record.ts": 1,
     "server/harness/pi/quirks.ts": 6,
-    "server/openai-login.ts": 1,
     "server/overseer-deny.ts": 4,
     "server/overseer-file-tools-fixture.ts": 14,
     "server/overseer-idea-tools.ts": 1,
     "server/overseer-redact.ts": 2,
     "server/project-services/tour-target.ts": 1,
-    "server/provider-keys.ts": 1,
-    "server/sync/index.ts": 1,
     "server/tests/worktree-retire-oracle.fixture.ts": 2,
     "server/tours/runner-header.ts": 1,
     "server/worktree-leftovers.ts": 2,
@@ -102,7 +99,7 @@
     "pi-config/extensions/provider-limits/tests/pi-e2e.mjs": 1,
     "server/decide-availability.ts": 2,
     "server/design/standing.ts": 1,
-    "server/harness/pi/fireworks.ts": 3,
+    "server/harness/pi/fireworks.ts": 2,
     "server/harness/pi/quirks.ts": 5,
     "server/modes/tests/harness.fixture.ts": 1,
     "server/overseer-deny.ts": 2,
@@ -138,8 +135,7 @@
   },
   "overseer": {
     "server/chat-manager.ts": 1,
-    "server/project-overseer-store.ts": 1,
-    "server/sova-settings.ts": 2
+    "server/project-overseer-store.ts": 1
   },
   "peers": {
     "pi-config/extensions/claude-code/accounts.ts": 2,
@@ -161,8 +157,7 @@
   },
   "project-overseer": {
     "server/chat-manager.ts": 1,
-    "server/overseer-store.ts": 1,
-    "server/sova-settings.ts": 2
+    "server/overseer-store.ts": 1
   },
   "provider-limits": {
     "pi-config/extensions/provider-limits/tests/multiprocess.mjs": 1,
@@ -211,7 +206,6 @@
     "server/modes/tests/cases.fixture.ts": 1,
     "server/modes/tests/harness.fixture.ts": 1,
     "server/overseer-file-tools-fixture.ts": 3,
-    "server/process-priority.ts": 1,
     "server/sova-settings.ts": 4,
     "server/sync/docs.ts": 2,
     "server/transport/agent-prompt.ts": 1,
@@ -234,7 +228,6 @@
     "server/modes/tests/cases.fixture.ts": 1,
     "server/modes/tests/harness.fixture.ts": 1,
     "server/overseer-file-tools-fixture.ts": 3,
-    "server/process-priority.ts": 1,
     "server/sova-settings.ts": 4,
     "server/transport/agent-prompt.ts": 1,
     "server/voice/install.ts": 1,

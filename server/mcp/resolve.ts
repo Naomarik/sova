@@ -3,9 +3,9 @@
 import { isAbsolute, resolve } from "node:path";
 import type { McpServerRow } from "../../shared/mcp";
 import { agentRoot } from "../state-root";
-import { readComputerList, readProjectList, reservedName, type McpEntry } from "./config";
+import { mcpListInForce, readProjectList, reservedName, type McpEntry } from "./config";
 import { versionOf, namedFolders } from "./fingerprint";
-import { readSecret } from "./saved-values";
+import { mcpSecretInForce, secretValue } from "./saved-values";
 import { isApproved, type McpOwner } from "./trust";
 import { fillValues, namedValues } from "./values";
 
@@ -13,8 +13,8 @@ export const baseOf = (owner: McpOwner): string => (owner.kind === "computer" ? 
 export const sourceOf = (owner: McpOwner): "computer" | "project" => (owner.kind === "computer" ? "computer" : "project");
 
 export function currentEntry(owner: McpOwner, name: string): McpEntry | undefined {
-  const list = owner.kind === "computer" ? readComputerList() : readProjectList(owner.checkout);
-  return list.entries.find((e) => e.name === name);
+  const entries = owner.kind === "computer" ? (mcpListInForce()["mcp-servers.servers"].value as McpEntry[]) : readProjectList(owner.checkout).entries;
+  return entries.find((e) => e.name === name);
 }
 
 export type McpRefused = NonNullable<McpServerRow["refused"]>;
@@ -33,7 +33,7 @@ export function refusalOf(e: McpEntry): McpRefused | undefined {
  */
 export function secretNames(owner: McpOwner, e: McpEntry, env: NodeJS.ProcessEnv = process.env): string[] {
   const { names } = namedValues(e);
-  return owner.kind === "computer" ? names.filter((n) => env[n] === undefined || readSecret(owner, e.name, n) !== undefined) : names;
+  return names.filter((n) => mcpSecretInForce(owner, e.name, n, env)["mcp-servers.secrets"].why !== "inherited");
 }
 
 export type McpReady =
@@ -54,7 +54,7 @@ export function readyToRun(owner: McpOwner, name: string, env: NodeJS.ProcessEnv
   if (!isApproved(owner, name, version)) return { ok: false, how: "changed", reason: "it changed and is waiting for your approval" };
   const values: string[] = [];
   const { entry, missing } = fillValues(e, (n) => {
-    const value = readSecret(owner, name, n) ?? (owner.kind === "computer" ? env[n] : undefined);
+    const value = secretValue(owner, name, n, env);
     if (value !== undefined) values.push(value);
     return value;
   });

@@ -96,8 +96,8 @@ function cases(): { queries: string[]; facts: SettingsFacts[] } {
   };
 }
 
-const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string }) =>
-  [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle].join("|");
+const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string; item?: string }) =>
+  [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle, e.item ?? ""].join("|");
 
 test("every find entry on a kit-drawn screen carries the section its page places it in", () => {
   const table = findTable(settingsList(), KIT_PAGES, kitDraws);
@@ -119,6 +119,54 @@ test("every find entry on a kit-drawn screen carries the section its page places
   assert.ok(checked > 0, "no kit-drawn screen has a find entry");
   const reset = entries.find((e) => e.screen === "alignment" && e.id === "alignment.reset");
   assert.equal(reset?.section, "defaults", "Alignment's Reset Alignment to Defaults is found at its section");
+});
+
+test("a setting hit folds into its section hit when it is the section's only item or shares its title; otherwise both stay", () => {
+  const vis = () => ({ shown: true, available: true });
+  const only = (sections: { id: string; title: string; items: string[] }[]) => (screen: string) => (screen === "notifications" ? sections : []);
+  // "Quiet hours" is a section whose only item carries the same label: one hit, opening the section at that row.
+  const quiet = [{ id: "quiet-hours", title: "Quiet hours", items: ["notifications.quiet-hours"] }];
+  const onNotifications = (q: string) => searchSettings(q, { sections: only(quiet), visibility: vis }).filter((e) => e.screen === "notifications");
+  const one = onNotifications("quiet hours");
+  assert.deepEqual(one.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Quiet hours", "quiet-hours", "notifications.quiet-hours"]]);
+  // The setting's own words still find it, through the section hit.
+  for (const q of ["do not disturb", "from to", "night"])
+    assert.deepEqual(onNotifications(q).map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Quiet hours", "quiet-hours", "notifications.quiet-hours"]], q);
+  // A section of several rows whose title differs from their labels keeps both: the section and each row of its own.
+  const many = [{ id: "phone-alerts", title: "Phone notifications", items: ["notifications.enabled", "notifications.contact"] }];
+  const both = searchSettings("phone notifications", { sections: only(many), visibility: vis }).filter((e) => e.screen === "notifications");
+  assert.deepEqual(both.map((e) => [e.kind, e.label, e.section, e.item ?? null]), [
+    ["section", "Phone notifications", "phone-alerts", null],
+    ["switch", "Send phone notifications", "phone-alerts", null],
+  ]);
+  assert.equal(searchSettings("contact address", { sections: only(many), visibility: vis }).filter((e) => e.screen === "notifications").map((e) => e.id).join(","), "notifications.contact", "the setting stays a hit of its own");
+  // Alignment's one-row "Adversarial review" section folds the same way (its row carries that label).
+  const review = searchSettings("Adversarial review", { sections: (s) => (s === "alignment" ? [{ id: "review", title: "Adversarial review", items: ["alignment.review"] }] : []), visibility: vis });
+  assert.deepEqual(review.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Adversarial review", "review", "alignment.review"]]);
+  // A folded hit reads the setting's own name when it differs from the section's heading (F2 ruling), still opening at its row.
+  const plan = (q: string) => searchSettings(q, { sections: (s) => (s === "alignment" ? [{ id: "plan", title: "Plan choices", items: ["alignment.eagerness"] }] : []), visibility: vis }).filter((e) => e.screen === "alignment");
+  assert.deepEqual(plan("Plan choices").map((e) => [e.kind, e.label, e.section, e.sectionTitle, e.item]), [["section", "Eagerness", "plan", "Plan choices", "alignment.eagerness"]]);
+  for (const q of ["Eagerness", "eager", "careful"])
+    assert.ok(plan(q).some((e) => e.kind === "section" && e.label === "Eagerness" && e.section === "plan" && e.item === "alignment.eagerness"), q);
+});
+
+test("an item hit in an untitled section carries that section's id, and the table adds no words for the untitled section", () => {
+  // A kit-drawn page with an untitled section holding one declared row: it places its row, but names no heading.
+  const pages = { ...KIT_PAGES, alignment: { screen: "alignment", sections: [{ id: "untitled-block", items: [{ row: "alignment.eagerness" }] }] } as unknown as Page<"alignment"> };
+  const table = findTable(settingsList(), pages, () => true);
+  assert.deepEqual(table.sections.alignment, [["untitled-block", "", 1, ["alignment.eagerness"]]]);
+  const find = findIn(table);
+  const hit = find("Eagerness", { values: {}, holds: {} }).find((e) => e.id === "alignment.eagerness")!;
+  assert.equal(hit.section, "untitled-block", "the item hit carries its section's id");
+  assert.equal(hit.sectionTitle, undefined, "an untitled section names no title");
+  // The untitled section contributes no words of its own: its id finds nothing, and no section hit exists for it.
+  const world = { shown: () => true, unavailable: () => null };
+  const entries = indexOver(SCREEN_PAGES, table.rows, {
+    sections: (screen) => (table.sections[screen] ?? []).map((row) => searchSectionOf(row, world)),
+    visibility: () => ({ shown: true, available: true }),
+  });
+  assert.deepEqual(entries.filter((e) => e.kind === "section" && e.section === "untitled-block"), []);
+  assert.deepEqual(find("untitled block", { values: {}, holds: {} }).filter((e) => e.screen === "alignment"), []);
 });
 
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {

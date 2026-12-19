@@ -4,7 +4,8 @@
 // FactRow and ButtonRow (src/components/form/page.tsx, rendered with Solid's SSR build).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
@@ -13,7 +14,7 @@ import { createFact } from "./settings-kit/facts";
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
-const { PageView } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { PageView, endVisit } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -154,6 +155,30 @@ test("createAction: an action with no question runs without asking; a throw is a
   assert.equal(slow.running(), false);
 });
 
+test("item 1: Public links' Turn On acts once with no confirm step: the banner's words are the question", async () => {
+  const decl = SETTINGS["public-links.turn-on"];
+  assert.equal((decl as { confirm?: string }).confirm, undefined, "no confirm step on the declaration");
+  let calls = 0;
+  const t: Transport = async (path, init) => {
+    calls++;
+    assert.equal(path, "/api/public-links/turn-on");
+    assert.equal(init?.method, "POST");
+    return Response.json({ ok: true });
+  };
+  const action = createAction(decl, async (tr) => {
+    await tr("/api/public-links/turn-on", { method: "POST" });
+    return { status: "saved", notes: [] };
+  }, t, plainCells);
+  let asked = 0;
+  const out = await action.press(async () => {
+    asked++;
+    return true;
+  });
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.equal(asked, 0, "one press asks nothing: the banner above Turn On already states the question");
+  assert.equal(calls, 1, "one press sends the request once");
+});
+
 test("createAction: a confirmBy declaration needs the screen's question builder; the built words are asked", async () => {
   const decl = SETTINGS["accounts.remove-login"];
   assert.throws(
@@ -199,6 +224,60 @@ test("Extensions' four confirmBy declarations ask the shared builders' own words
   const action = createAction(remove, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => removeQuestion(TITLE) });
   await action.press(async (q) => (asked.push(q), false));
   assert.deepEqual(asked, [built]);
+});
+
+test("createAction: a confirm's options are offered with their declared defaults and the run gets each value (a plain boolean means the defaults)", async () => {
+  const probe = declareAction({
+    id: "extensions.probe-confirm",
+    label: "Probe",
+    confirm: "Do it?",
+    confirmOptions: [
+      { key: "delete-data", label: "Also delete its data" },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+  });
+  const runs: Record<string, boolean>[] = [];
+  const binding = createAction(probe, async (_t, chosen) => (runs.push({ ...chosen }), { status: "saved", notes: [] }), okTransport, plainCells);
+  let askedQ = "";
+  let askedOptions: readonly ConfirmOptionAsk[] = [];
+  const out = await binding.press(async (q, options) => {
+    askedQ = q;
+    askedOptions = options;
+    return true;
+  });
+  assert.equal(askedQ, "Do it?");
+  assert.deepEqual(
+    askedOptions,
+    [
+      { key: "delete-data", label: "Also delete its data", default: false },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    "each option is offered with a boolean default: off unless declared on",
+  );
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.deepEqual(runs[0], { "delete-data": false, "keep-copy": true }, "a plain yes leaves each option at its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": true } }));
+  assert.deepEqual(runs[1], { "delete-data": true, "keep-copy": true }, "chosen values reach the run; a key left out is its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": false, "keep-copy": false } }));
+  assert.deepEqual(runs[2], { "delete-data": false, "keep-copy": false });
+  const before = runs.length;
+  assert.deepEqual(await binding.press(async () => ({ yes: false, options: { "delete-data": true } })), { status: "skipped", why: "clean" }, "no: nothing runs");
+  assert.equal(runs.length, before);
+});
+
+test("item 92: a visit's end clears an action's error; the next confirm opens clean and asks its question", async () => {
+  const decl = SETTINGS["general.move-chats"];
+  let asked = 0;
+  const action = createAction(decl, async () => ({ status: "refused", message: "Chats didn't move.", partial: false }), okTransport, plainCells);
+  assert.equal((await action.press(async () => (asked++, true))).status, "refused");
+  assert.deepEqual(action.error(), { message: "Chats didn't move.", partial: false });
+  endVisit([]);
+  assert.equal(action.error(), null, "the visit's end clears the action's error");
+  asked = 0;
+  assert.deepEqual(await action.press(async () => (asked++, false)), { status: "skipped", why: "clean" });
+  assert.equal(asked, 1, "the next confirm opens clean and asks its question");
+  assert.equal(action.error(), null);
 });
 
 const page: Page<"general"> = {

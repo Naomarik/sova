@@ -10,6 +10,15 @@ import { action, fact, screen, setting } from "./declare";
 /** A browser switch kept as the text "true" or "false" (its parse also takes the value itself). */
 const browserSwitch = (on: boolean) => (raw: unknown) => (raw === true || raw === "true" ? true : raw === false || raw === "false" ? false : on ? true : false);
 
+/**
+ * A niceness from anything: an integer 0..19, else undefined. The same rule as pi-config's `parseNice` (the
+ * owner's parse), kept here because this file is in the browser bundle and pi-config's module imports node:os.
+ */
+function parseNice(raw: unknown): number | undefined {
+  const n = typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 19 ? n : undefined;
+}
+
 export const GENERAL = screen("general", {
   "general.recent-count": setting<number>({
     id: "general.recent-count",
@@ -75,6 +84,29 @@ export const GENERAL = screen("general", {
       { context: "new-chats", when: "next-new-chat", note: "a project's coding-session build (New Coding Session, a to-do's coding session)", by: ["server/build-loadout.ts"] },
       { context: "new-chats", when: "next-new-chat", note: "a fork of a chat", by: ["server/session-fork-routes.ts"] },
       { context: "workers", when: "next-worker", note: "a worker's records beside its chat", by: ["server/chat-workers.ts"] },
+    ],
+  }),
+  "general.worker-priority": setting<number>({
+    id: "general.worker-priority",
+    kind: "number",
+    label: "Worker priority",
+    words: ["workers", "niceness", "nice", "priority"],
+    rule: { kind: "whole", label: "Worker priority", min: 0, max: 19 },
+    default: 10,
+    // Sova's settings.json keeps workerNice as a number 0..19 (a numeric text reads as one, as pi-config's parseNice does).
+    parse: (raw) => parseNice(raw),
+    store: "web",
+    key: "workerNice",
+    save: "staged",
+    resolves: { overridden: "SOVA_WORKER_NICE in the server's environment" },
+    setElsewhere: { where: "a Create chat's Sova settings card (workers.priority)", by: ["server/sova-settings.ts"] },
+    followers: [
+      {
+        context: "workers",
+        when: "next-worker",
+        note: "the niceness a worker starts at, and its tool commands (0 turns the lowering off)",
+        by: ["server/process-priority.ts", "server/chat-host.ts", "server/chat-handle.ts", "pi-config/extensions/subagents/priority.ts"],
+      },
     ],
   }),
   "general.context-approval": setting<boolean>({

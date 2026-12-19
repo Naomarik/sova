@@ -22,6 +22,8 @@ import { createContext, createSignal, For, Match, Show, Switch, useContext, type
 import type {
   ActionBinding,
   ButtonRowProps,
+  ConfirmAnswer,
+  ConfirmOptionAsk,
   FactBinding,
   FactRowProps,
   FieldBinding,
@@ -30,10 +32,13 @@ import type {
   RowCopy,
   RowProps,
   SaveOutcome,
+  UncheckedCopy,
 } from "../../../shared/settings-kit";
 import { actionLook } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
+import { Banner } from "../ui";
+import { checkAgain } from "./model-catalog";
 
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
@@ -264,7 +269,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
-                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined}
+                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
@@ -449,24 +454,102 @@ export function FactRow(props: FactRowProps) {
   );
 }
 
+/** A confirm option's props: the action whose question is open, the options offered, and their values. */
+export interface ConfirmOptionsProps {
+  /** The action's id: each option's mark is `<id>#<key>` (EXT-069: `extensions.remove#delete-data`). */
+  id: string;
+  /** The options the ask offered (ConfirmOptionAsk: key, label, default). */
+  options: readonly ConfirmOptionAsk[];
+  /** Each option's value by key; a key left out is its `default`. */
+  values: Readonly<Record<string, boolean>>;
+  /** A checkbox changed. */
+  onChange(key: string, on: boolean): void;
+  /** While the action runs or the screen is busy: the boxes wait. */
+  disabled?: boolean;
+}
+
+/**
+ * The checkboxes a button's confirm asks beside its question. ButtonRow draws them inline, and a screen that shows
+ * its own confirm draws them the same way (its `ask` answers `{ yes, options }` from them), so no rebuilt screen
+ * draws a raw checkbox. Each is labelled with its declared words, inside `<label class="confirm-option">` carrying
+ * `data-item="<action id>#<key>"`, checked by `default` (or the value given).
+ */
+export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
+  return (
+    <Show when={props.options.length}>
+      <div class="confirm-options">
+        <For each={props.options}>
+          {(o) => (
+            <label class="confirm-option" data-item={`${props.id}#${o.key}`}>
+              <input
+                type="checkbox"
+                checked={props.values[o.key] ?? o.default}
+                disabled={props.disabled}
+                onChange={(e) => props.onChange(o.key, e.currentTarget.checked)}
+              />
+              <span class="confirm-option-label">{o.label}</span>
+            </label>
+          )}
+        </For>
+      </div>
+    </Show>
+  );
+}
+
 /**
  * A button: its declared label, pressed through the binding (which asks the declaration's question
- * first, through the inline confirm below), saying when it is running, why it can't be pressed, and
- * why the last press failed.
+ * first, through the inline confirm below, with its declared options beside it), saying when it is
+ * running, why it can't be pressed, and why the last press failed.
  */
+/**
+ * A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
+ * `<id>#options-unchecked` while `failed`, its Check Again calling `retry` exactly once per press. A model row draws it
+ * over its `copy.unchecked`; the Editor host draws an editor's over the editor item's `copy.unchecked`.
+ */
+export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed: boolean; retry?: () => void; disabled?: boolean; describedBy?: string }): JSX.Element {
+  return (
+    <Show when={props.failed}>
+      <div data-item={`${props.id}#options-unchecked`}>
+        <Banner
+          tone="warn"
+          title={props.copy.title}
+          body={props.copy.body}
+          action={
+            <button
+              type="button"
+              class="button button-sm"
+              aria-describedby={props.describedBy || undefined}
+              disabled={props.disabled}
+              onClick={() => checkAgain(props.retry)}
+            >
+              {props.copy.retry}
+            </button>
+          }
+        />
+      </div>
+    </Show>
+  );
+}
+
 export function ButtonRow(props: ButtonRowProps) {
   const action: ActionBinding = props.action;
   const id = action.decl.id;
   const [question, setQuestion] = createSignal<string | null>(null);
-  let answer: ((yes: boolean) => void) | null = null;
-  const ask = (q: string) => {
+  const [offered, setOffered] = createSignal<readonly ConfirmOptionAsk[]>([]);
+  const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
+  let answer: ((reply: ConfirmAnswer) => void) | null = null;
+  const ask = (q: string, options: readonly ConfirmOptionAsk[]) => {
+    setOffered(options);
+    setChosen(Object.fromEntries(options.map((o) => [o.key, o.default])));
     setQuestion(q);
-    return new Promise<boolean>((resolve) => {
+    return new Promise<ConfirmAnswer>((resolve) => {
       answer = resolve;
     });
   };
   const reply = (yes: boolean) => {
-    answer?.(yes);
+    const values = chosen();
+    const options = Object.fromEntries(offered().map((o) => [o.key, values[o.key] ?? o.default]));
+    answer?.(yes ? { yes: true, options } : false);
     answer = null;
     setQuestion(null);
   };
@@ -504,6 +587,13 @@ export function ButtonRow(props: ButtonRowProps) {
           {(q) => (
             <div class="confirm" role="group" aria-label={`${action.decl.label}?`}>
               <p>{q()}</p>
+              <ConfirmOptions
+                id={id}
+                options={offered()}
+                values={chosen()}
+                onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
+                disabled={action.running()}
+              />
               <div class="confirm-actions">
                 <button type="button" class="button" onClick={() => reply(true)}>
                   {action.decl.label}
@@ -524,7 +614,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={why()}>
           {(w) => (
-            <span class="field-hint row-why" id={whyId}>
+            <span class="visually-hidden row-why" id={whyId}>
               {w()}
             </span>
           )}

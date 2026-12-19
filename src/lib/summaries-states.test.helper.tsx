@@ -210,6 +210,22 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
     shows: ["summaries.titles-fallback"],
     edit: (forms) => titlesFormOf(forms).field("summaries.titles-fallback").pick(null as never),
   }),
+  "titles-refused": state({
+    shows: ["summaries.titles-primary"],
+    // SUM-024: a refused save naming the titles row says the server's reason and the row's own words under #refused.
+    edit: async (forms) => {
+      const form = titlesFormOf(forms);
+      (form.spec as { write: unknown }).write = async () => ({
+        ok: false,
+        outcome: "refused",
+        message: "Claude Code doesn't offer that model.",
+        partial: false,
+        setting: "summaries.titles-primary",
+      });
+      form.field("summaries.titles-primary").pick({ backend: "claude-code", model: "claude-haiku-5-5", effort: "low" } as never);
+      await form.save();
+    },
+  }),
   "titles-interval-invalid": state({
     shows: [],
     edit: (forms) => titlesFormOf(forms).field("summaries.titles-interval").input("0"),

@@ -1,24 +1,27 @@
 // Settings → Alignment on the Settings kit (the pilot): its one staged form over two stores
 // (src/lib/settings-forms/alignment.ts) driven through createForm over a fake server of the two routes, and its page
-// (src/lib/settings-pages/alignment.ts) string-rendered by the kit's PageView (src/components/form/page.tsx): every
-// parity item of the screen (shared/settings/parity.json, ALN-001…017) is found by its mark, in the state it shows in.
-// Time (R6): about 3.5 s fresh and alone, over the 2 s target. Nearly all of it is the Solid SSR compile of the
-// screen's module tree (AlignmentSettings.tsx → page.tsx → rows, model row, ui.tsx); the tests themselves take ~20 ms.
+// (src/lib/settings-pages/alignment.ts) string-rendered by the kit's PageView (src/components/form/page.tsx) for its
+// sections and hints. Every parity item of the screen is checked by the generated R1 render test
+// (src/lib/settings-kit-r1-alignment.test.ts, src/lib/settings-kit/r1.ts). First run in a fresh checkout compiles the
+// kit's TSX for SSR (2-5 s); later runs reuse .cache/settings-kit-ssr (0.2-0.3 s).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignSettingsInfo } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
-import parity from "../../shared/settings/parity.json" with { type: "json" };
 import { ALIGNMENT_FORM } from "./settings-forms/alignment";
 import { PAGE } from "./settings-pages/alignment";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 
-// @ts-expect-error untyped .mjs import
-const { importSsr } = await import("./align-card-ssr.mjs");
+import { loadR1Screen } from "./settings-kit/r1";
+
 const { renderToString } = await import("solid-js/web");
-const { PageView } = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-const screen = await importSsr(new URL("../components/AlignmentSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+// PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).
+const { PageView, words, views } = await loadR1Screen("alignment", {
+  component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
+  words: "ALIGNMENT_WORDS",
+  views: "ALIGNMENT_VIEWS",
+});
 
 type AlignFile = AlignSettingsInfo["settings"];
 
@@ -97,38 +100,7 @@ const html = (f: () => unknown) =>
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
 /** The page as the screen draws it (its own words and views), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words: screen.ALIGNMENT_WORDS, views: screen.ALIGNMENT_VIEWS }));
-const marks = (out: string) => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
-const ALN = Object.entries((parity as { items: Record<string, { to: string }> }).items).filter(([id]) => id.startsWith("ALN-"));
-
-test("the page draws every parity item of the screen by its mark, each in the state it shows in", async () => {
-  assert.equal(ALN.length, 17);
-  const ready = await loaded();
-  const drawn = marks(render(ready.form));
-  const unread = createForm(ALIGNMENT_FORM, server().t, plainCells);
-  const reading = marks(render(unread));
-  const bad = await loaded();
-  bad.s.readFails = true;
-  bad.form.reset();
-  await bad.form.load();
-  const readFailed = render(bad.form);
-  const failed = await loaded();
-  failed.s.fail = { store: "align", status: 400, error: "No" };
-  failed.form.field("alignment.style").pick("default");
-  await failed.form.save();
-  const saveFailed = render(failed.form);
-
-  const where: Record<string, Set<string>> = {
-    "frame:alignment#loading": reading,
-    "frame:alignment#load-error": marks(readFailed),
-    "frame:alignment#save-error": marks(saveFailed),
-  };
-  const missing = ALN.filter(([, it]) => !(where[it.to] ?? drawn).has(it.to)).map(([id, it]) => `${id} → ${it.to}`);
-  assert.deepEqual(missing, []);
-  assert.ok(!drawn.has("frame:alignment#loading") && !drawn.has("frame:alignment#load-error"), "a read form shows neither");
-  assert.match(readFailed, /Couldn't read the alignment settings\.[\s\S]*Nothing was changed\./);
-  assert.match(saveFailed, /Couldn't save the change\.[\s\S]*No\. Your saved setting is unchanged\./);
-});
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views }));
 
 test("the sections are the brief's, in order, and every hint is today's, timing sentences included", async () => {
   const { form } = await loaded();

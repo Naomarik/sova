@@ -378,12 +378,14 @@ export const R2_CHECKS: readonly R2Check[] = [
       try {
         await prepareConditions(decl, form);
         const f = declOfForm(decl, form);
+        // Every refused write leaves storage as it was, so one fresh read serves every probe in this check.
+        let fresh: Awaited<ReturnType<FormSpec<any>["read"]>> | null = null;
         for (const edge of invalid) {
           await prepareConditions(decl, form);
           const before = await world.readOwner(decl.id as SettingOnlyId);
           if (edge.input === undefined && edge.pick === undefined) {
             // Outside a choice's list: never a user state through pick; the server's write must refuse it and write nothing.
-            const fresh = await spec.read(world.transport);
+            fresh ??= await spec.read(world.transport);
             const next = { ...fresh.values, [decl.id]: edge.server } as typeof fresh.values;
             const answer = await spec.write(world.transport, next, fresh);
             assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
@@ -407,7 +409,7 @@ export const R2_CHECKS: readonly R2Check[] = [
             assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId), before, `${decl.id}: the refused ${edge.why} changed storage`);
           }
           // The server's own write: the same page write, with the value the rule or choices refuse.
-          const fresh = await spec.read(world.transport);
+          fresh ??= await spec.read(world.transport);
           const probe = edge.probe !== undefined ? edge.probe : edge.input !== undefined ? edge.input : edge.pick;
           const next = { ...fresh.values, [decl.id]: probe } as typeof fresh.values;
           const answer = await spec.write(world.transport, next, fresh);
@@ -460,27 +462,56 @@ export interface R2SuiteOptions {
 }
 
 /**
+ * Whether a screen's forms could have a route check the `claude` program's install (a model pick, a list of models,
+ * a bespoke editor's model fields). Only then is the PATH rewritten with `pathWithoutClaude` (which scans every
+ * PATH folder); a screen of switches, choices, numbers and text with plain values never asks for the program.
+ */
+function needsClaudeGuard(specs: readonly FormSpec<any>[]): boolean {
+  for (const spec of specs) {
+    for (const id of spec.settings as readonly string[]) {
+      const d = declOf(id);
+      if (!d || !isSetting(d)) continue;
+      if (d.kind === "model" || d.kind === "list" || d.kind === "composite") return true;
+      if (d.kind === "choice" && (d.choices ?? []).some((c) => c !== null && typeof c === "object")) return true;
+      if (d.kind === "text" && d.default !== null && typeof d.default === "object") return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The in-process world a real screen's suite runs in: a scratch agent dir, the real app through `testApp()` (no
  * listener, no socket), the page's headers on a request handed to `app.fetch`, the kit's own form factory over plain
  * cells and that transport (`createForm(spec, transport, plainCells)`), and the owner re-read from the store itself
  * (never the GET route). `after` removes the scratch dir. No product module is replaced: only the transport differs
  * from the page's.
+ *
+ * Time (R6): the app's module graph is the bulk of a file's fresh run; everything that can load beside it does
+ * (owner adapters, auth, Updates' check-only stub), and a screen that can't ask the `claude` program skips the
+ * PATH scan.
  */
-async function defaultWorld(): Promise<R2World> {
-  // Before any server module loads: the scratch agent dir (and no real `claude` on PATH, as the round-trip test).
+async function defaultWorld(specs: readonly FormSpec<any>[]): Promise<R2World> {
+  // Before any server module loads: the scratch agent dir.
   const { scratchRoot } = await import("../../../server/test-scratch");
   const agentDir = scratchRoot("sova-settings-r2-");
   process.env.PI_CODING_AGENT_DIR = agentDir;
   mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
-  const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
-  process.env.PATH = pathWithoutClaude();
+  if (needsClaudeGuard(specs)) {
+    const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
+    process.env.PATH = pathWithoutClaude();
+  }
 
-  const { testApp } = await import("../../../server/mesh/app-test-fixtures");
-  const app = await testApp();
+  const appP = (async () => {
+    const { testApp } = await import("../../../server/mesh/app-test-fixtures");
+    return testApp();
+  })();
+  const ownersP = import("../../../server/settings-owners.test.helper");
+  const updatesP = import("../../../server/updates/routes");
+  const authP = import("../../../server/auth");
+  const [app, { STORE_OWNERS, OWNERS }, updates, auth] = await Promise.all([appP, ownersP, updatesP, authP]);
   // A check-only install, as src/lib/settings-forms-roundtrip.test.ts: Updates' read needs no `systemctl` probe.
-  const { setInstallForTest } = await import("../../../server/updates/routes");
-  setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
-  const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = await import("../../../server/auth");
+  updates.setInstallForTest({ kind: "check-only", whyNot: "test", checkout: null, unit: null, launcher: null, installPort: null, noExtensions: false, noAppEntry: false });
+  const { AUTH_COOKIE, initAuthToken, setAuthPort, sovaToken } = auth;
   // The port the listener would be bound to: no socket is opened (server/auth-gate.test.ts).
   const port = 47_916;
   initAuthToken();
@@ -496,9 +527,8 @@ async function defaultWorld(): Promise<R2World> {
     return app.fetch(new Request(`http://${self}${path}`, { ...init, headers }), { incoming });
   };
   installBrowserStorage();
-  const { STORE_OWNERS, OWNERS } = await import("../../../server/settings-owners.test.helper");
   after(() => {
-    setInstallForTest(null);
+    updates.setInstallForTest(null);
     rmSync(agentDir, { recursive: true, force: true });
   });
   const settingOf = (id: SettingOnlyId): Setting<any> => {
@@ -547,7 +577,7 @@ function installBrowserStorage(): void {
 export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormSpec<any>[] | FormSpec<any>, opts: R2SuiteOptions = {}): Promise<void> {
   const specs = Array.isArray(forms) ? forms : [forms];
   const page = opts.page ?? (PAGES[screen] as unknown as Page<Screen>);
-  const world = opts.world ?? (await defaultWorld());
+  const world = opts.world ?? (await defaultWorld(specs));
   const rows = drawnRows(page);
   const editors = editorSettings(page);
   const declared = settingsList().filter((d): d is Setting<any> => isSetting(d) && screenOf(d.id) === screen);

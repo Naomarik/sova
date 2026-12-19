@@ -43,8 +43,8 @@ import { checkAgain } from "./model-catalog";
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
-/** The copy of a page's row, loosely, for the shared parts (hint and notes). */
-export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
+/** The copy of a page's row, loosely, for the shared parts (hint and notes, the row's title). */
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string };
 
 /**
  * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
@@ -218,7 +218,7 @@ export function SwitchRow(props: RowProps<boolean>) {
   );
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="field setrow row-switch" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <Show
           when={checkbox()}
           fallback={
@@ -267,7 +267,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   };
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
+      <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
         <legend class="field-label">
           {field.decl.label}
           <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
@@ -383,7 +383,7 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit);
   return (
     <Show when={field.shown()}>
-      <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="row-number" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
@@ -421,7 +421,7 @@ export function TextRow<T extends string | null>(props: RowProps<T>) {
   };
   return (
     <Show when={field.shown()}>
-      <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="row-text" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         {long ? (
           <TextArea {...box} />
         ) : field.decl.secret === true ? (
@@ -585,20 +585,27 @@ export function ButtonRow(props: ButtonRowProps) {
   const whyId = `action-${id}-why`;
   // What it says while it runs, and whether the screen leaves it out now (createAction's options).
   const look = actionLook(action);
+  // Its visible words (item 82: a per-placement label), its accessible name (item 78: a per-row name) and its look
+  // (item 90: base.css classes only). Read on each render, so a view's live label words change reactively.
+  const label = (): string => props.label ?? action.decl.label;
+  const name = (): string => props.name ?? label();
+  const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
   return (
     <Show when={!look.hidden()}>
       <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
-            class="button"
+            class={`button${lookClass()}`}
             data-item={id}
+            title={props.title}
+            aria-label={props.name}
             disabled={action.disabled() !== null || action.running()}
             aria-busy={action.running() ? "true" : undefined}
             aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
             onClick={press}
           >
-            {action.running() && look.busy ? look.busy : action.decl.label}
+            {action.running() && look.busy ? look.busy : label()}
           </button>
         </div>
         <Show when={props.hint}>
@@ -606,7 +613,7 @@ export function ButtonRow(props: ButtonRowProps) {
         </Show>
         <Show when={question()}>
           {(q) => (
-            <div class="confirm" role="group" aria-label={`${action.decl.label}?`}>
+            <div class="confirm" role="group" aria-label={`${name()}?`}>
               <p>{q()}</p>
               <ConfirmOptions
                 id={id}
@@ -617,7 +624,7 @@ export function ButtonRow(props: ButtonRowProps) {
               />
               <div class="confirm-actions">
                 <button type="button" class="button" onClick={() => reply(true)}>
-                  {action.decl.label}
+                  {label()}
                 </button>
                 <button type="button" class="button button-ghost" onClick={() => reply(false)}>
                   Cancel

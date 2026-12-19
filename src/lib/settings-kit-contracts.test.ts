@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ConfirmAnswer, type ConfirmOptionAsk, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -107,6 +107,19 @@ export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: 
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+
+// Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
+// (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
+// plain data too.
+export const ROW_TITLE: RowCopy<boolean> = { title: "Draws a picture when it helps." };
+// @ts-expect-error a tooltip is plain words, never a function
+const ROW_TITLE_FN: RowCopy<boolean> = { title: () => "Draws a picture when it helps." };
+export const BUTTON_PLACEMENT: ButtonRowProps = { action: null as never, label: "Manage office", name: "Manage office", look: "destructive", title: "Remove this sender." };
+export const BUTTON_QUIET: ButtonRowProps = { action: null as never, look: "quiet" };
+// @ts-expect-error a button's look is destructive or quiet only
+const BUTTON_LOOK_OTHER: ButtonRowProps = { action: null as never, look: "danger" };
+// @ts-expect-error a placement label is plain words
+const BUTTON_LABEL_FN: ButtonRowProps = { action: null as never, label: () => "Manage" };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.

@@ -695,6 +695,62 @@ describe("button row", () => {
     const out = inPage(true, action());
     assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
   });
+
+  test("item 82: a per-placement label is the button's visible words and its accessible name (Manage office, Retry, Shortening 37 titles…)", async () => {
+    const placed = html(() => rows.ButtonRow({ action: action(), label: "Manage office" }));
+    assert.match(placed, />Manage office<\/button>/);
+    assert.equal(attr(placed, "button", "aria-label"), undefined, "the visible label is the name already");
+    assert.doesNotMatch(placed, />Check Now<\/button>/);
+    assert.equal(attr(placed, "button", "data-item"), "general.check-now", "the declaration's mark stays");
+    // A later render reads the label again (a view hands it the current words, e.g. "Shortening <n> titles…").
+    assert.match(html(() => rows.ButtonRow({ action: action(), label: "Shortening 37 titles…" })), />Shortening 37 titles…<\/button>/);
+    // Label and busy words: the screen's busy word still wins while the action runs.
+    const t: Transport = async () => Response.json({});
+    let release!: () => void;
+    const made = createAction(
+      SETTINGS["decisions.test"],
+      () => new Promise((resolve) => (release = () => resolve({ status: "saved", notes: [] }))),
+      t,
+      plainCells,
+      { busy: "Asking…" },
+    );
+    const pressed = made.press(async () => true);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.match(html(() => rows.ButtonRow({ action: made, label: "Manage office" })), />Asking…<\/button>/);
+    release();
+    await pressed;
+  });
+
+  test("item 78: a per-row accessible name sets aria-label while the visible label stays the declaration's", async () => {
+    const out = html(() => rows.ButtonRow({ action: action(), name: "Remove Notes" }));
+    assert.match(out, />Check Now<\/button>/);
+    assert.equal(attr(out, "button", "aria-label"), "Remove Notes");
+    // With a placement label too, the name still wins the accessible name.
+    const both = html(() => rows.ButtonRow({ action: action(), label: "Manage", name: "Manage office" }));
+    assert.match(both, />Manage<\/button>/);
+    assert.equal(attr(both, "button", "aria-label"), "Manage office");
+  });
+
+  test("item 90: look destructive and quiet draw only base.css's button-destructive and button-ghost classes", async () => {
+    const plain = html(() => rows.ButtonRow({ action: action() }));
+    assert.equal(attr(plain, "button", "class"), "button");
+    const destructive = html(() => rows.ButtonRow({ action: action(), look: "destructive" }));
+    assert.equal(attr(destructive, "button", "class"), "button button-destructive");
+    const quiet = html(() => rows.ButtonRow({ action: action(), look: "quiet" }));
+    assert.equal(attr(quiet, "button", "class"), "button button-ghost");
+    // The look leaves the mark, the label and the hint as they were.
+    assert.equal(attr(destructive, "button", "data-item"), "general.check-now");
+    assert.match(destructive, />Check Now<\/button>/);
+  });
+
+  test("item 95: a button's title is plain data, drawn as the button's title attribute", async () => {
+    const out = html(() => rows.ButtonRow({ action: action(), title: "Check which updates this source offers now" }));
+    assert.equal(attr(out, "button", "title"), "Check which updates this source offers now");
+    assert.equal(attr(out, "button", "data-item"), "general.check-now");
+    // Its name stays its label: a tooltip is not a name.
+    assert.equal(attr(out, "button", "aria-label"), undefined);
+    assert.match(out, />Check Now<\/button>/);
+  });
 });
 
 describe("confirm options", () => {
@@ -734,6 +790,26 @@ describe("confirm options", () => {
     const out = html(() => rows.ButtonRow({ action: made }));
     assert.match(out, />Remove<\/button>/);
     assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
+  });
+});
+
+describe("row tooltips (item 95)", () => {
+  test("a switch, choice, number and text row draw copy.title as the title attribute of their marked element", async () => {
+    const sw = await bindForTest("alignment.visuals", { stored: false });
+    const swOut = html(() => rows.SwitchRow({ field: sw, copy: { title: "Draws a picture when it helps." } }));
+    assert.match(swOut, /^<div class="field setrow row-switch" data-item="alignment\.visuals"[^>]*title="Draws a picture when it helps\."/);
+    const ch = await bindForTest("alignment.eagerness", { stored: "eager" });
+    const chOut = html(() => rows.ChoiceRow({ field: ch, copy: { ...eagerCopy, title: "When work begins." } }));
+    assert.match(chOut, /^<fieldset[^>]*data-item="alignment\.eagerness"[^>]*title="When work begins\."/);
+    const num = await bindForTest("general.recent-count", { stored: 10 });
+    const numOut = html(() => rows.NumberRow({ field: num, copy: { title: "How many sessions Recent shows." } }));
+    assert.match(numOut, /^<div class="row-number" data-item="general\.recent-count"[^>]*title="How many sessions Recent shows\."/);
+    const txt = await bindForTest("mesh.host-name", { stored: "atlas" });
+    const txtOut = html(() => rows.TextRow({ field: txt, copy: { title: "The name peers see." } }));
+    assert.match(txtOut, /^<div class="row-text" data-item="mesh\.host-name"[^>]*title="The name peers see\."/);
+    // Left out: no title attribute at all.
+    assert.doesNotMatch(html(() => rows.SwitchRow({ field: sw })), /\stitle=/);
+    assert.doesNotMatch(html(() => rows.TextRow({ field: txt, copy: {} })), /\stitle=/);
   });
 });
 

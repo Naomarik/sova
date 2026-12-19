@@ -92,4 +92,11 @@ describe("list row", () => {
     assert.equal(count(html(() => rows.ListRow({ field: one })), /class="input input-mono"/g), 1);
     assert.equal(count(html(() => rows.ListRow({ field: two })), /class="input input-mono"/g), 2);
   });
+
+  test("item 95: a list row draws copy.title as the title attribute of its marked element", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["/a"] });
+    const out = html(() => rows.ListRow({ field, copy: { title: "Sessions in these folders are never checked." } }));
+    assert.match(out, /^<div class="field row-list" data-item="decisions\.exclusions"[^>]*title="Sessions in these folders are never checked\."/);
+    assert.doesNotMatch(html(() => rows.ListRow({ field })), /\stitle=/);
+  });
 });

@@ -320,6 +320,12 @@ describe("model row: picker is required", () => {
     const field = await bindForTest("memory.fallback", { stored: null });
     assert.throws(() => rows.ModelRow({ field }), /memory\.fallback is a model row with no picker/);
   });
+  test("item 95: copy.title is drawn as the title attribute of the marked model row", async () => {
+    const field = await bindForTest("memory.summarizer", { stored: sonnet });
+    const out = html(() => rows.ModelRow({ field, copy: { picker: "worker", title: "The model that writes memory's summaries." } }));
+    assert.match(out, /^<fieldset class="field picker row-model" data-item="memory\.summarizer"[^>]*title="The model that writes memory's summaries\."/);
+    assert.doesNotMatch(html(() => rows.ModelRow({ field, copy: { picker: "worker" } })), /<fieldset[^>]*\stitle=/);
+  });
 });
 
 describe("model row: the dialog's stylesheet draws it (src/components/SettingsDialog.css)", () => {

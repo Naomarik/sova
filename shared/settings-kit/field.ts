@@ -338,6 +338,11 @@ export type RowCopy<T> = {
   unit?: string;
   placeholder?: string;
   /**
+   * A tooltip on the row (item 95, change 16): plain words, drawn as the title attribute of the row's marked element.
+   * Never part of the row's accessible name. Plain data; ignored on a row with no marked element of its own.
+   */
+  title?: string;
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */
@@ -389,6 +394,24 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+  /**
+   * Its visible words in this place, instead of the declaration's label (item 82: "Manage office", "Retry", a view's
+   * live "Shortening 37 titles…"), and its accessible name unless `name` is given. Plain data, read on each render.
+   */
+  label?: string;
+  /**
+   * Its accessible name when the visible label repeats across rows (item 78: "Remove Notes", "Manage office"):
+   * `aria-label`. Left out, its visible label names it. Plain data.
+   */
+  name?: string;
+  /**
+   * Its look beyond the plain `.button` (item 90): `"destructive"` draws base.css `button-destructive`, `"quiet"`
+   * draws `button-ghost`. Existing classes only; the inline confirm's own buttons stay the plain `.button` and Cancel
+   * `.button button-ghost`. Plain data.
+   */
+  look?: "destructive" | "quiet";
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
+  title?: string;
 }
 
 /**

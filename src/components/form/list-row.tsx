@@ -23,7 +23,7 @@ export function ListRow(props: RowProps<string[]>) {
   const set = (next: readonly string[]) => field.pick([...next]);
   return (
     <Show when={field.shown()}>
-      <div class="field row-list" data-item={id} aria-busy={rowBusy(field)}>
+      <div class="field row-list" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
         <span class="field-label" id={`${fid}-label`}>
           {field.decl.label}
           <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>

@@ -32,12 +32,20 @@ const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
 const sameName = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** A find-box item hit focuses the row itself; one that can't take focus as drawn (a reset's cluster, a fact) is made
-    focusable for the moment, so the row is what reads and the next Tab reaches its control. */
+    focusable for the moment, so the row is what reads and the next Tab reaches its control; it stops being a tab stop
+    again once focus leaves. */
 const NATURALLY_FOCUSABLE = "button, [href], input, select, textarea";
 function focusRow(row: HTMLElement): void {
-  if (!row.hasAttribute("tabindex") && !row.matches(NATURALLY_FOCUSABLE)) row.setAttribute("tabindex", "-1");
+  if (!row.hasAttribute("tabindex") && !row.matches(NATURALLY_FOCUSABLE)) {
+    row.setAttribute("tabindex", "-1");
+    row.addEventListener("blur", () => row.removeAttribute("tabindex"), { once: true });
+  }
   row.focus({ preventScroll: true });
 }
+
+/** How long a section ask waits for a requested row to be drawn before giving up and landing on its section (or the
+    screen's top and title when there is no section). */
+const SECTION_GIVE_UP_MS = 1000;
 
 /** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
     else its first marked row, else the section itself (a hand-drawn screen's block). */
@@ -237,7 +245,7 @@ export function SettingsDialog(props: {
             unsaved={unsavedTabs()}
             onPick={(screen, section, item) => {
               setTab(screen);
-              if (section) showSettingsSection(screen, section, item);
+              if (section || item) showSettingsSection(screen, section ?? "", item);
               tabButtons.get(screen)?.focus();
             }}
           />
@@ -399,36 +407,82 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   // the modal, hiding its title), its heading takes focus, and the ask is answered. A find-box item hit names a row
   // inside the section (`item`): that row comes into view and takes focus instead. A headingless section has no
   // title to focus: the section itself is the destination and its first row takes focus, whether a find-box item or
-  // a link asked for it. A screen that reads before it draws puts the section in later, so the panel watches for it.
-  // An ask the screen never answers goes when the screen is left, so it never fires on a later visit.
+  // a link asked for it. A screen that reads before it draws puts the section in later, so the panel watches for it
+  // and never gives up on a section that may still come: the one-second wait counts from the draw. A hit inside a
+  // drawn section whose row is never drawn waits a second from the draw and lands on its section (its heading or
+  // first row); a hit that names no section waits for the screen to draw, then a second, and lands on its top and
+  // title. An ask the screen never answers goes when the screen is left, so it never fires on a later visit.
   createEffect(() => {
     const ask = settingsSectionAsk();
     if (!ask || ask.tab !== id) return;
     const target = `settings-${id}-${ask.id}`;
     let answered = false;
-    const answer = () => {
-      if (answered) return;
-      const section = document.getElementById(target);
-      if (!section || !panel.contains(section)) return;
-      const heading = document.getElementById(`${target}-title`);
-      if (!heading) {
-        answered = true;
-        clearSettingsSection(ask);
-        requestAnimationFrame(() => {
-          panel.scrollTop += section.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-          focusRow(firstRowOf(section));
-        });
-        return;
-      }
-      const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
-      if (ask.item && !row) return;
-      const el = row ?? section;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const clearTimer = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    };
+    const settle = () => {
+      clearTimer();
       answered = true;
       clearSettingsSection(ask);
+    };
+    const scrollTo = (el: HTMLElement, focus: () => void) => {
       requestAnimationFrame(() => {
         panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-        if (row) focusRow(row);
-        else heading.focus({ preventScroll: true });
+        focus();
+      });
+    };
+    const armGiveUp = () => {
+      if (timer === undefined && !answered) timer = setTimeout(giveUp, SECTION_GIVE_UP_MS);
+    };
+    const answer = () => {
+      if (answered) return;
+      if (ask.id) {
+        const section = document.getElementById(target);
+        // The section may still come (a slow chunk or read): never give up on it.
+        if (!section || !panel.contains(section)) return;
+        const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
+        if (row) {
+          // An item hit whose row is drawn lands on that row, whatever kind of section it is in.
+          settle();
+          scrollTo(row, () => focusRow(row));
+          return;
+        }
+        if (!ask.item) {
+          // A section destination lands on its heading, or on its first row when it has no heading.
+          settle();
+          const heading = document.getElementById(`${target}-title`);
+          if (heading) scrollTo(section, () => heading.focus({ preventScroll: true }));
+          else scrollTo(section, () => focusRow(firstRowOf(section)));
+          return;
+        }
+        // The section has drawn but its row hasn't: a second from the draw, then land on the section.
+        armGiveUp();
+        return;
+      }
+      // A hit that names no section waits for the screen to draw, then a second for its row or its top and title.
+      if (panel.querySelector('[data-item$="#chunk-loading"]') || panel.querySelector('[aria-busy="true"]')) return;
+      const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
+      if (row) {
+        settle();
+        scrollTo(row, () => focusRow(row));
+        return;
+      }
+      armGiveUp();
+    };
+    const giveUp = () => {
+      if (answered) return;
+      const section = ask.id ? document.getElementById(target) : null;
+      settle();
+      if (section && panel.contains(section)) {
+        const heading = document.getElementById(`${target}-title`);
+        scrollTo(section, () => (heading ? heading.focus({ preventScroll: true }) : focusRow(firstRowOf(section))));
+        return;
+      }
+      requestAnimationFrame(() => {
+        panel.scrollTop = 0;
+        document.getElementById(`settings-page-title-${id}`)?.focus({ preventScroll: true });
       });
     };
     answer();
@@ -436,6 +490,7 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     const mo = new MutationObserver(answer);
     mo.observe(panel, { childList: true, subtree: true });
     onCleanup(() => {
+      clearTimer();
       mo.disconnect();
       if (!answered) clearSettingsSection(ask);
     });

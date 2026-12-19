@@ -1,7 +1,7 @@
 /**
  * The find box's index: search (find-core.ts) over the generated table (find-table.generated.ts: each listable
  * declaration's words, the conditions, each screen's sections), with each declaration's shown/available state and
- * each section's state read against the facts the server answered when the box opened (find-facts.ts). No
+ * each section's state read against the facts the server answered when the box opened (read-settings-facts.ts). No
  * declaration module, no page copy and no form rides in its chunk (find-index-path.test.ts). Pure, DOM- and Solid-free.
  */
 import type { Decl, Screen } from "../../../shared/settings/declare";

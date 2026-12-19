@@ -5,12 +5,30 @@
 // `mcp-servers.tools` (list: G2 row), `mcp-servers.secrets` and `mcp-servers.sign-ins` (secrets: never read back).
 // `mcp-servers.new-chats` is the one generated setting (switch); its per-server record value and the hand-written
 // proof over the same form are in src/lib/settings-kit-mcp-servers.test.ts.
-// KNOWN RED until Kit adds a derived per-row-store exemption (coordinator i_2z1): the generated new-chats cases
-// expect the declaration's single boolean (`true`/`false`) in the form, while the screen holds one value per server
-// row as a record keyed by row id.
-// Time (R6): the generated cases for new-chats fail at the first read; the file's cost is the generator's default
-// world importing server/app.ts (named in the header of Alignment's R2 suite too).
+// KNOWN RED until Kit item 84 (R2 learns per-row stores: a store path with a row placeholder; it seeds one sample
+// row key, generates the normal edges for that row — default true, pick false, read back false — through this form,
+// plus a second-row-untouched case): the generated new-chats cases today expect the declaration's single boolean
+// (`true`/`false`) in the form, while the screen holds one per-row record keyed by row id (the shape item 84
+// addresses). The world below is a minimal stand-in for those cases (a list answer with no servers and the
+// declaration's default owner read), so this file imports no server app and stays fast.
+// Time (R6): 0.2-0.4 s fresh (coverage + the new-chats cases; no server module loads).
+import type { R2World } from "./settings-kit/r2.test.helper";
 import { r2Suite } from "./settings-kit/r2.test.helper";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
 import { FORMS } from "./settings-forms/index";
 
-await r2Suite("mcp-servers", FORMS["mcp-servers"]);
+const transport = async (path: string, init?: RequestInit): Promise<Response> => {
+  if ((init?.method ?? "GET") === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [] });
+  return new Response("no route", { status: 404 });
+};
+
+const world: R2World = {
+  makeForm: (spec) => createForm(spec, transport, plainCells),
+  transport,
+  // The only generated setting is new-chats; with nothing stored its owner reads the declaration's default (on).
+  readOwner: (id) => (id === "mcp-servers.new-chats" ? true : undefined),
+  remove: () => {},
+};
+
+await r2Suite("mcp-servers", FORMS["mcp-servers"], { world });

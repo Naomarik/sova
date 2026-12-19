@@ -9,7 +9,9 @@
 // records or devices) hold the defaults; a valid file, empty lists included, is stored; each directory's file is its
 // own. Then the scans over every form of import: only the owner opens claude-accounts.json (the self-contained
 // builtin-profiles path and a watcher naming credential files are named with why), and every caller of the read side is
-// a place a declaration names or a named exemption, each setting being one it is a place of.
+// a place a declaration names or a named exemption, each setting being one it is a place of. The connected-accounts
+// reader in pi-config (builtin-profiles readAccountsAt) answers through claudeAccountsInForce, so its callers are held
+// to the same places beside the owner's.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +29,7 @@ import {
   type ClaudeLoginRecord,
 } from "../../pi-config/extensions/claude-code/accounts.ts";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
+import { reachableBody } from "./function-body.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 type Id = keyof ClaudeAccountsInForce;
@@ -197,7 +200,7 @@ const PER: Record<string, { names: string[]; why: string }> = {
 };
 /** Product modules that name claude-accounts.json outside the owner, and why none of them opens the registry behind the read point. */
 const NAMES_FILE: Record<string, string> = {
-  "pi-config/extensions/subagents/builtin-profiles.ts": "pi-config stays self-contained: names the registry path beside readAccountsAt (the connected-accounts check); receiver-builtin-profiles proves it",
+  "pi-config/extensions/subagents/builtin-profiles.ts": "pi-config stays self-contained: builds the registry path for AccountPaths and the connected-accounts memo's stamp; reads the registry through claudeAccountsInForce (readAccountsAt), whose callers this test scans beside the owner's",
   "server/decide-availability.ts": "watches credential file names for a change; never opens or parses the registry",
   "shared/settings/stores.ts": "the store's declaration",
 };
@@ -212,9 +215,15 @@ const NOT_READERS: Record<string, string> = {
 const sources = productSources();
 const declared = settingsList().filter((d) => (isSetting(d) || isAction(d)) && d.store === "claude-accounts");
 const places = new Set(declared.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
-/** Every read of the read point answers both settings (the logins list and the device order in the same file). */
-const READERS: Record<string, (use: Use) => readonly Id[]> = Object.fromEntries(READ_POINT.map((n) => [n, () => IDS]));
+/** The extension's connected-accounts reader answers through the owner's read point; its callers follow the registry too. */
+const EXT_MODULE = "pi-config/extensions/subagents/builtin-profiles";
+const EXT_READS = ["readAccountsAt"];
+const callers = () => [...new Set([...importersOf(sources, OWNER_MODULE, READ_POINT), ...importersOf(sources, EXT_MODULE, EXT_READS)])].filter((m) => m !== OWNER).sort();
+/** Every read of the read point answers both settings (the logins list and the device order in the same file); readAccountsAt reads which added logins are signed in (the logins list only). */
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  ...Object.fromEntries(READ_POINT.map((n) => [n, () => IDS])),
+  readAccountsAt: () => [ID_LOGINS],
+};
 
 describe("the Claude logins registry has one read point", () => {
   test("only the owner reaches the owner's readers or opens claude-accounts.json", () => {
@@ -247,6 +256,13 @@ describe("the Claude logins registry has one read point", () => {
       "server/web/depth.ts",
     ])
       assert.ok(found.includes(m), `${m} calls the read point`);
+    assert.ok(importersOf(sources, EXT_MODULE, EXT_READS).includes("server/account-setup.ts"), "the scan follows readAccountsAt's callers beside the owner's");
+  });
+
+  test("the extension's connected-accounts reader answers the registry through claudeAccountsInForce", () => {
+    const file = sources.find((f) => f.path === "pi-config/extensions/subagents/builtin-profiles.ts")!;
+    const body = reachableBody(file.text, "readAccountsAt", ["claudeAccountsInForce"]);
+    assert.match(body, /claudeAccountsInForce\(/, "readAccountsAt reads the registry through claudeAccountsInForce, never parsing the file itself");
   });
 
   test("each setting a caller reads through the read point is one it is a place of", () => {
@@ -254,7 +270,7 @@ describe("the Claude logins registry has one read point", () => {
       .filter((m) => !NOT_READERS[m])
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = src.found.filter((i) => i.from === OWNER_MODULE || i.from === EXT_MODULE).flatMap((i) => i.names);
         return readsThrough(src.text, READERS, taken)
           .filter((id) => !places.has(m))
           .map((id) => `${m}: ${id}`);

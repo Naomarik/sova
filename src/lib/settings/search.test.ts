@@ -22,7 +22,7 @@ const CONDITION_FACT_IDS = ["mesh.on"];
 const ALL_SHOWN = () => ({ shown: true, available: true });
 /** A declaration's declared parts (item 52: find lists one row per part, id `<base id>#<key>`, under the base's screen). */
 const partsOf = (d: Decl): readonly { key: string; label: string; find?: false }[] => (d as { parts?: readonly { key: string; label: string; find?: false }[] }).parts ?? [];
-/** Its findable parts: every declared part not marked find: false (a part shown only while something is in progress). */
+/** Its findable parts: every declared part not marked find: false (a part shown only in a passing state or as a variant). */
 const findablePartsOf = (d: Decl): readonly { key: string; label: string }[] => partsOf(d).filter((p) => p.find !== false);
 const partIdsOf = (d: Decl): string[] => findablePartsOf(d).map((p) => `${d.id}#${p.key}`);
 /** Strictly a listed id: a real declaration, or a declared part `<base>#<key>` whose base declares that key. */
@@ -42,7 +42,7 @@ const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(ba
 const NO_SECTIONS = () => [];
 const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
 
-test("every declared part is either findable with a label unique on its screen, or marked find: false", () => {
+test("every declared part is either findable with a unique label on its screen, or marked find: false because it shows only in a passing state or as a variant", () => {
   const entries = buildIndex(PAGES, { visibility: ALL_SHOWN }).filter((e) => e.id);
   const problems: string[] = [];
   for (const d of all) {
@@ -56,12 +56,12 @@ test("every declared part is either findable with a label unique on its screen, 
         continue;
       }
       if (!row) {
-        problems.push(`${id}: a findable part has no find row`);
+        problems.push(`${id}: a findable part has no find row (a part shown only in a passing state or as a variant is marked find: false)`);
         continue;
       }
-      if (!entries.some((e) => e.id === id)) problems.push(`${id}: a findable part is not listed`);
+      if (!entries.some((e) => e.id === id)) problems.push(`${id}: a findable part is not listed (mark find: false if it shows only in a passing state or as a variant)`);
       const same = entries.filter((e) => e.screen === screen && e.label === p.label);
-      if (same.length > 1) problems.push(`${id}: its label "${p.label}" is not unique on ${screen} (${same.map((e) => e.id).join(", ")})`);
+      if (same.length > 1) problems.push(`${id}: its label "${p.label}" is not unique on ${screen} (${same.map((e) => e.id).join(", ")}): a findable part needs a unique label, or mark find: false when it shows only in a passing state or as a variant`);
     }
   }
   assert.deepEqual(problems, []);

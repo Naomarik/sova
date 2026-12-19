@@ -1,7 +1,7 @@
 import { createEffect, createMemo, on, onCleanup, onMount } from "solid-js";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import type { Action, Setting } from "../../shared/settings/declare";
-import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, FormStatus, PartBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { OUTREACH } from "../../shared/settings/outreach";
 import {
   PHONE_DIGITS,
@@ -51,8 +51,30 @@ const which = (id?: string) => (id ? `?sender=${encodeURIComponent(id)}` : "");
 const isoNow = () => new Date().toISOString();
 
 /** A binding over the same part that adds the screen's own reason to be off (e.g. All peers disables every peer switch). */
-export const offWhen = (p: PartBinding<boolean>, off: () => boolean): PartBinding<boolean> =>
-  ({ ...p, disabled: () => p.disabled() ?? (off() ? "" : null) }) as PartBinding<boolean>;
+export const offWhen = (p: PartBinding<boolean>, off: () => boolean): PartBinding<boolean> => ({ ...p, disabled: () => p.disabled() ?? (off() ? "" : null) });
+
+/** A plain object (not an array): what a composite field's unknown value is narrowed through. */
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+/** The default sender's stored shape: off, this host (optional socket), a number by id, or a peer by node id. */
+const isSenderRoute = (v: unknown): v is SenderRoute =>
+  v === "off" ||
+  (isRecord(v) &&
+    (("local" in v && isRecord(v.local) && (v.local.socket === undefined || typeof v.local.socket === "string")) ||
+      ("number" in v && isRecord(v.number) && typeof v.number.id === "string") ||
+      ("via" in v && isRecord(v.via) && typeof v.via.nodeId === "string")));
+const isLocalNumber = (v: unknown): v is LocalNumber => isRecord(v) && typeof v.id === "string" && typeof v.socket === "string";
+const isLocalNumberList = (v: unknown): v is LocalNumber[] => Array.isArray(v) && v.every(isLocalNumber);
+const isLabelMap = (v: unknown): v is Record<string, string> => isRecord(v) && Object.values(v).every((x) => typeof x === "string");
+
+/** The screen's declared actions, keyed by their declared action ids (shared/settings/outreach.ts) and the parts it draws. */
+type OutreachDeclaredActionId = { [K in keyof typeof OUTREACH]: (typeof OUTREACH)[K] extends Action ? K : never }[keyof typeof OUTREACH];
+export type OutreachActionKey =
+  | OutreachDeclaredActionId
+  | "outreach.pause-sender#resume"
+  | "outreach.link-phone#pairing-code"
+  | "outreach.link-phone#get-code"
+  | "outreach.link-phone#cancel"
+  | "outreach.link-phone#try-again";
 
 /**
  * Clear what belongs to one managed number's visit: the pairing phone box, the link view and their errors (and, in the
@@ -120,7 +142,7 @@ export interface OutreachScreen {
   stageAddButton: LocalButton;
   cancelAddButton: LocalButton;
   cancelCodeButton: LocalButton;
-  actions: Record<string, ButtonBinding>;
+  actions: Readonly<Record<OutreachActionKey, ButtonBinding>>;
   senderActionErrors(): boolean;
   linkActionErrors(): boolean;
   readInfo(id?: string): Promise<boolean>;
@@ -139,9 +161,9 @@ export interface OutreachScreen {
 const pageFetch: Transport = (path, init) => fetch(path, { ...(init ?? {}), credentials: "same-origin" });
 
 /** Build the screen's actions and helpers over its forms and transport (the one factory the screen and tests share). */
-export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Transport = pageFetch, cells: Cells = solidCells, withFollow = true): OutreachScreen {
-  const isStaged = (f: FormBinding<any>): f is FormBinding<OutreachStagedIds> => f.label === "Outreach";
-  const isPaused = (f: FormBinding<any>): f is FormBinding<OutreachPausedIds> => f.label === "Pause all sending";
+export function createOutreachScreen(forms: readonly FormStatus[], t: Transport = pageFetch, cells: Cells = solidCells, withFollow = true): OutreachScreen {
+  const isStaged = (f: FormStatus): f is FormBinding<OutreachStagedIds> => f.label === "Outreach";
+  const isPaused = (f: FormStatus): f is FormBinding<OutreachPausedIds> => f.label === "Pause all sending";
   const staged = forms.find(isStaged);
   if (!staged) throw new Error("createOutreachScreen needs the staged Outreach form");
   const paused = forms.find(isPaused);
@@ -153,9 +175,18 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     });
   }
 
-  const draftSender = (): SenderRoute => (staged.field("outreach.sender").value() as SenderRoute | undefined) ?? "off";
-  const draftNumbers = (): LocalNumber[] => (staged.field("outreach.numbers").value() as LocalNumber[] | undefined) ?? [];
-  const draftLabels = (): Record<string, string> => (staged.field("outreach.labels").value() as Record<string, string> | undefined) ?? {};
+  const draftSender = (): SenderRoute => {
+    const v: unknown = staged.field("outreach.sender").value();
+    return isSenderRoute(v) ? v : "off";
+  };
+  const draftNumbers = (): LocalNumber[] => {
+    const v: unknown = staged.field("outreach.numbers").value();
+    return isLocalNumberList(v) ? v : [];
+  };
+  const draftLabels = (): Record<string, string> => {
+    const v: unknown = staged.field("outreach.labels").value();
+    return isLabelMap(v) ? v : {};
+  };
   const selected = (): string | null => info()?.selected ?? null;
   const here = (): boolean => {
     const id = selected() ?? "";
@@ -204,8 +235,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     else noteOutreachSenders({ list: [], loading: false, error: a.message });
   };
 
-  let all: Record<string, ButtonBinding> = {};
-  const anyRunning = (): boolean => Object.values(all).some((a) => a.running());
+  let all: Readonly<Record<OutreachActionKey, ButtonBinding>> | null = null;
+  const allActions = (): readonly ButtonBinding[] => (all ? Object.values(all) : []);
+  const anyRunning = (): boolean => allActions().some((a) => a.running());
   const make = (
     decl: Action,
     run: ActionRun,
@@ -456,7 +488,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     { busy: "Unlinking…", disabled: idle },
   );
 
-  const actions: Record<string, ButtonBinding> = {
+  const actions: Readonly<Record<OutreachActionKey, ButtonBinding>> = {
     "outreach.reconnect": reconnectNowAction,
     "outreach.pause-sender": pauseAction,
     "outreach.pause-sender#resume": resumeAction,
@@ -493,8 +525,8 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
 
   const clearVisit = (): void => {
     clearNumberVisit();
-    clearActionConfirms(Object.values(all));
-    clearActionErrors(Object.values(all));
+    clearActionConfirms(allActions());
+    clearActionErrors(allActions());
     staged.part("outreach.sender", SENDER_PHONE).input("");
     staged.part("outreach.numbers", NEW_NAME).input("");
     staged.part("outreach.numbers", NEW_SOCKET).input("");

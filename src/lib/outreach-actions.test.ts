@@ -12,7 +12,7 @@ import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, type OutreachStagedIds } from "./s
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
 import { gatedForms } from "./settings-draft";
-import { createOutreachScreen, type OutreachScreen } from "./outreach-screen";
+import { createOutreachScreen, type OutreachActionKey, type OutreachScreen } from "./outreach-screen";
 import {
   adding,
   codeEntry as codeEntrySignal,
@@ -195,7 +195,7 @@ test("Reconnect Now on a blocked sender asks once in today's fixed lines: Cancel
 
 test("the part buttons are declared parts of their actions: today's labels and marks", async () => {
   const { sc } = await opened();
-  const expected: readonly [string, string][] = [
+  const expected: readonly (readonly [OutreachActionKey, string])[] = [
     ["outreach.pause-sender#resume", "Resume Sender"],
     ["outreach.link-phone#pairing-code", "Use a Pairing Code Instead"],
     ["outreach.link-phone#get-code", "Get Pairing Code"],
@@ -417,6 +417,7 @@ test("Manage another number clears the open unlink confirm and its typed word, t
 });
 
 test("a failed action's error clears when Manage switches the managed number: control, link and unlink alike", async () => {
+  // @ts-expect-error untyped .mjs import
   const { importSsr } = await import("./align-card-ssr.mjs");
   const { renderToString } = await import("solid-js/web");
   const mod = (await importSsr(new URL("../components/OutreachSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {

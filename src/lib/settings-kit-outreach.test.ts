@@ -400,7 +400,7 @@ test("accept-from: the two named options, a checked switch per selected peer, an
 
 test("the link flow draws today's states: the pairing form's sentence, Kit's unlink confirm with today's question and typed-word gate, and Unlink Number off until UNLINK", async () => {
   const pairing = await drawn("pairing code invalid");
-  assert.match(textOf(elementsOf(pairing, "outreach.link-phone#problems")[0]!), /Country code first, digits only: 7 to 15\./);
+  assert.match(textOf(elementsOf(pairing, "outreach.sender#link-phone#problems")[0]!), /Country code first, digits only: 7 to 15\./);
   const confirm = await drawn("unlink confirm");
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#input")[0]!), /Type UNLINK to confirm/);
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#confirm")[0]!), /Unlinking logs this device out of WhatsApp and deletes its keys on this host\./);
@@ -490,6 +490,36 @@ test("the screen component draws both forms, the staged page and the paused swit
   assert.ok(out.includes('data-section="sender-numbers"'));
   assert.ok(out.includes('data-section="defaults"'));
   assert.ok(out.includes('data-item="outreach.paused"'), "the page is given both forms: the paused switch is drawn");
+});
+
+test("W1: the pairing phone box is aria-invalid and described by its error sentence (a kit field problem)", async () => {
+  const out = await drawn("pairing code invalid");
+  const row = elementsOf(out, "outreach.sender#link-phone")[0]!;
+  const input = /<input\b[^>]*>/.exec(row)?.[0] ?? "";
+  assert.match(input, /aria-invalid="true"/, "the invalid phone box is marked invalid");
+  assert.match(input, /aria-describedby="[^"]*setting-outreach\.sender#link-phone-error/, "the box names its problem line");
+  const problem = elementsOf(out, "outreach.sender#link-phone#problems")[0]!;
+  assert.match(problem, /id="setting-outreach\.sender#link-phone-error"/);
+  assert.match(textOf(problem), /Country code first, digits only: 7 to 15\./);
+  assert.equal((out.match(/data-item="outreach\.link-phone#problems"/g) ?? []).length, 0, "no bare error span beside the box");
+});
+
+test("W1: the Add a Number Name and Socket boxes are aria-invalid and described by their error sentences (kit field problems)", async () => {
+  const out = await drawn("add form invalid");
+  for (const [key, sentence] of [
+    ["new-name", "A number's name is lowercase letters, digits and dashes, at most 32."],
+    ["new-socket", "The socket path must be absolute."],
+  ] as const) {
+    const mark = `outreach.numbers#${key}`;
+    const row = elementsOf(out, mark)[0]!;
+    const input = /<input\b[^>]*>/.exec(row)?.[0] ?? "";
+    assert.match(input, /aria-invalid="true"/, `${mark}: the invalid box is marked invalid`);
+    const errorId = `setting-outreach.numbers#${key}-error`;
+    assert.ok((/\saria-describedby="([^"]*)"/.exec(input)?.[1] ?? "").split(" ").includes(errorId), `${mark}: the box names its problem line ${errorId}`);
+    const problem = elementsOf(out, `${mark}#problems`)[0]!;
+    assert.match(problem, new RegExp(`id="${errorId.replace(/[.#]/g, "\\$&")}"`), `${mark}: the problem line carries its id`);
+    assert.equal(textOf(problem), sentence, `${mark}: the problem line is the shared rule's sentence`);
+  }
 });
 
 test("a part row's error (Kit item 91): the Label box is aria-invalid and described by its sentence", async () => {

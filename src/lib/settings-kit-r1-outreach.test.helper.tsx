@@ -367,7 +367,7 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
     },
   }),
 
-  "pairing code invalid": state(["outreach.link-phone#problems", "outreach.link-phone#input"], {
+  "pairing code invalid": state(["outreach.sender#link-phone#problems", "outreach.link-phone#input"], {
     info: UNPAIRED_LOCAL,
     senders: { list: [LOCAL({ state: "unpaired" })] },
     setup: (forms) => {

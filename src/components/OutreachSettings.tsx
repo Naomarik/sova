@@ -2,10 +2,9 @@ import { For, Show, type JSX } from "solid-js";
 import { problemOf } from "../../shared/form-rules";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
-import type { ButtonBinding, EditorProps, FormBinding, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, EditorProps, FormStatus, PartBinding, Transport } from "../../shared/settings-kit";
 import { encodeQr } from "../lib/qr";
 import { stampTime } from "../lib/format";
-import { outreachInfo } from "../lib/outreach";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { outreachForm, outreachPausedForm } from "../lib/outreach-draft";
 import {
@@ -27,7 +26,7 @@ import {
   unlinked,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, peerPart } from "../lib/outreach-parts";
-import { createOutreachScreen, offWhen, useOutreachScreen, type OutreachScreen } from "../lib/outreach-screen";
+import { createOutreachScreen, offWhen, useOutreachScreen, type OutreachActionKey, type OutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
 import { PageView, type FormWords } from "./form/page";
 import { CompositeChoice, type CompositeOption } from "./form/composite-choice";
@@ -47,8 +46,22 @@ export const OUTREACH_WORDS: FormWords & { readFailedPage: string } = {
 const headingOf = (label: string, me?: string): string => numberWords({ label, me });
 const isLocalRoute = (s: SenderRoute): boolean => !!s && typeof s === "object" && "local" in s;
 
+/**
+ * A local field's kit row over its binding: the binding's own words and value, with the screen's sentence as its problem, so
+ * the kit row draws the sentence as the field's problem line and its box is aria-invalid and described by it (W1).
+ * The original binding stays problem-free, so a local box never dirties or blocks the staged form.
+ */
+const withProblem = <P,>(p: PartBinding<P>, problem: () => string | null): PartBinding<P> => ({ ...p, problem });
+
+/** The screen's bespoke editors, by the page's editor names: each over the form its fields come from. */
+export type OutreachEditors = {
+  senders: (p: EditorProps<"outreach.sender" | "outreach.numbers">) => JSX.Element;
+  manage: (p: EditorProps<"outreach.labels">) => JSX.Element;
+  "accept-from": (p: EditorProps<"outreach.accept-from">) => JSX.Element;
+};
+
 /** The screen's own parts over its forms: views, editors and the button bindings, over the shared factory. */
-export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pageTransport) {
+export function screenOver(forms: readonly FormStatus[], t: Transport = pageTransport) {
   const sc: OutreachScreen = createOutreachScreen(forms, t, solidCells);
   const staged = sc.staged;
   const now = () => Date.now();
@@ -163,9 +176,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     }}
                   >
                     <div data-item="outreach.link-phone#input">
-                      <TextRow field={staged.part("outreach.sender", SENDER_PHONE)} copy={{ placeholder: "15550001234", hint: "Country code first, digits only: 7 to 15." }} />
+                      <TextRow field={withProblem(staged.part("outreach.sender", SENDER_PHONE), phoneError)} copy={{ placeholder: "15550001234", hint: "Country code first, digits only: 7 to 15." }} />
                     </div>
-                    <Show when={phoneError()}>{(err) => <span class="field-error" role="alert" data-item="outreach.link-phone#problems">{err()}</span>}</Show>
                     <div class="outreach-actions">
                       <ButtonRow action={sc.actions["outreach.link-phone#get-code"]!} />
                       <button
@@ -236,7 +248,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
               )}
             </Show>
             <p class="settings-intro" data-item="outreach.sender#history-warning">
-              Links you send stay in your own WhatsApp chat history: anyone with your phone can open them. Installing a sender: <code>docs/outreach/whatsapp.md</code>.
+              Links you send stay in your own WhatsApp chat history:{" "}
+              anyone with your phone can open them. Installing a sender: <code>docs/outreach/whatsapp.md</code>.
             </p>
           </>
         )}
@@ -246,12 +259,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 
   // ---- editors ----
 
-  const editors: Record<string, (p: any) => JSX.Element> = {
+  const editors: OutreachEditors = {
     senders: (p: EditorProps<"outreach.sender" | "outreach.numbers">) => (
       <Show when={sc.info()}>
         {(i) => {
           type Row = SenderEntry & { unsaved?: true };
-          const entriesNow = () => sc.entries() as Row[];
+          const entriesNow = (): Row[] => sc.entries();
           const picked = (e: Row) => routeEntryId(sc.draftSender()) === e.id;
           const choiceMark = (e: Row) => (e.where === "peer" ? "outreach.sender#peer" : e.id === "local" ? "outreach.sender#this-host" : "outreach.sender#number");
           const rowWords = (e: Row) => {
@@ -408,10 +421,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   <p class="field-hint" data-item="outreach.numbers#about">
                     Another sender on this host, one number each: its own SOVA_WA_HOME and socket. The guide to running a second number: <code>docs/outreach/whatsapp.md</code>.
                   </p>
-                  <TextRow field={staged.part("outreach.numbers", NEW_NAME)} copy={{ placeholder: "sales" }} />
-                  <Show when={nameIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
-                  <TextRow field={staged.part("outreach.numbers", NEW_SOCKET)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
-                  <Show when={socketIssue()}>{(why) => <span class="field-error">{why()}</span>}</Show>
+                  <TextRow field={withProblem(staged.part("outreach.numbers", NEW_NAME), nameIssue)} copy={{ placeholder: "sales" }} />
+                  <TextRow field={withProblem(staged.part("outreach.numbers", NEW_SOCKET), socketIssue)} copy={{ placeholder: "Absolute, like …/sova/whatsapp-sales/sender.sock" }} />
                   <div class="button-row">
                     <button
                       type="button"
@@ -586,23 +597,23 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 }
 
 /** Each form's screen parts, by its form: an editor finds its form's parts here. */
-const SCREENS = new WeakMap<object, ReturnType<typeof screenOver>>();
-const screenOf = (f: { form: unknown }) => {
-  const form = f.form as FormBinding<any>;
+const SCREENS = new WeakMap<FormStatus, ReturnType<typeof screenOver>>();
+const screenOf = (f: { form: FormStatus }): ReturnType<typeof screenOver> => {
+  const form = f.form;
   return SCREENS.get(form) ?? screenOver([form]);
 };
 
 const ACCEPT_EDITOR = "accept-from";
 const SCREEN = screenOver([outreachForm, outreachPausedForm]);
 /** The screen's declared actions: PageView gets them so a visit's end clears an open confirm or error (Kit 92/110). */
-export const OUTREACH_ACTIONS: Readonly<Record<string, ButtonBinding>> = SCREEN.source.actions;
+export const OUTREACH_ACTIONS: Readonly<Record<OutreachActionKey, ButtonBinding>> = SCREEN.source.actions;
 /** Outreach's own parts that save nothing, by the page's view names. */
 export const OUTREACH_VIEWS = SCREEN.views;
 /** Outreach's bespoke editors, by the page's editor names: each over the form its fields come from. */
-export const OUTREACH_EDITORS = {
-  senders: (p: EditorProps<"outreach.sender" | "outreach.numbers">) => screenOf(p.fields["outreach.sender"]).editors.senders!(p),
-  manage: (p: EditorProps<"outreach.labels">) => screenOf(p.fields["outreach.labels"]).editors.manage!(p),
-  "accept-from": (p: EditorProps<"outreach.accept-from">) => screenOf(p.fields["outreach.accept-from"]).editors[ACCEPT_EDITOR]!(p),
+export const OUTREACH_EDITORS: OutreachEditors = {
+  senders: (p) => screenOf(p.fields["outreach.sender"]).editors.senders(p),
+  manage: (p) => screenOf(p.fields["outreach.labels"]).editors.manage(p),
+  "accept-from": (p) => screenOf(p.fields["outreach.accept-from"]).editors[ACCEPT_EDITOR](p),
 };
 
 /**

@@ -295,7 +295,7 @@
     "OUT-059": {
       "kind": "warning",
       "text": "“Country code first, digits only: 7 to 15.” for invalid input — saves: n/a; kept: host; src/components/SenderLink.tsx:98",
-      "to": "outreach.link-phone#problems"
+      "to": "outreach.sender#link-phone#problems"
     },
     "OUT-060": {
       "kind": "button",

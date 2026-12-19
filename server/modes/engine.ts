@@ -46,7 +46,8 @@ import {
   workerMinorModes,
   type MinorMode,
 } from "../../pi-config/extensions/mode/minor.ts";
-import { ALIGN_SETTINGS_FILE, alignSettingsReader, resolveAlign, type AlignEagerness, type AlignStyle } from "../../pi-config/extensions/mode/align-settings.ts";
+import type { AlignEagerness, AlignStyle } from "../../pi-config/extensions/mode/align-settings.ts";
+import { alignInForce, alignValues } from "../align-settings";
 import { applyModeSection, buildAlignEagernessNote, buildAlignStyleNote, buildModeNote, buildProjectModeNote, buildSpecWriterPrompt, composePrompt, composeWorkerPrompt, DEFAULT_ROUTES, withReplyShape, workerProjectModes } from "../../pi-config/extensions/mode/prompt.ts";
 import { discoverProjectModes, readProjectMode } from "../../pi-config/extensions/mode/project-discovery.ts";
 import { PROJECT_MODE_PREFIX, PROJECT_MODES_DIR, projectModeArg, projectToolName, type ProjectModeListing, type ProjectModeProblem, type ProjectModeRef, type ProjectModeSnapshot } from "../../pi-config/extensions/mode/project-format.ts";
@@ -207,7 +208,6 @@ export class ModeEngine {
   private pick: string | undefined;
   private readonly readProfiles: ReturnType<typeof profilesReader>;
   private reviewFlag = false;
-  private readonly readAlignSettings: ReturnType<typeof alignSettingsReader>;
   private alignVisuals = false;
   private headStyle: AlignStyle | undefined;
   private toldStyle: AlignStyle | undefined;
@@ -252,7 +252,6 @@ export class ModeEngine {
     this.stateFile = join(opts.agentDir, "mode.json");
     this.active = activeOf(loadState(this.stateFile));
     this.readProfiles = profilesReader(opts.agentDir);
-    this.readAlignSettings = alignSettingsReader(join(opts.agentDir, ALIGN_SETTINGS_FILE));
     this.specCensus = new CensusHook({ core: () => opts.specCore(), worker: () => this.workerRole });
 
     port.on(WORKER_ROLE_EVENT, (data) => {
@@ -319,8 +318,9 @@ export class ModeEngine {
   private readSpec() {
     return this.subagents().spec;
   }
+  /** The Eagerness, style and Visuals in force for this chat: Settings → Alignment's one read point, over its profile. */
   private alignNow() {
-    return resolveAlign(this.readAlignSettings(), this.subagents().alignment);
+    return alignValues(alignInForce(this.subagents(), this.opts.agentDir));
   }
   private alignOptions(style: AlignStyle, eagerness: AlignEagerness) {
     return { eagerness, style, visuals: this.alignVisuals };

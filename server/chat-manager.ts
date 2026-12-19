@@ -157,9 +157,9 @@ const playbookCardNoteHere = async (sessionId: string): Promise<string | null> =
 const cardNoteHere = async (sessionId: string, since: string | null): Promise<string | null> =>
   (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since);
 import { noteUsageSession, registerUsageSession, resolveUsageAttribution } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { reviewSaved } from "./web-settings";
+import { reviewInForce } from "./web-settings";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
-import { alignForPick } from "./align-settings";
+import { alignInForcePick } from "./align-settings";
 import { agentRoot, stateRoot } from "./state-root";
 import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { SendKeys } from "./send-keys";
@@ -296,7 +296,7 @@ function sessionFlags(cwd: string, outline = true, linkTools: "member" | "legacy
   const target = targetOfCwd(cwd);
   if (target) flags.target = target;
   flags.claudeCode = true;
-  if (launch ? launch.review : reviewSaved()) flags.review = true;
+  if (launch ? launch.review : reviewInForce().value) flags.review = true;
   if (launch) flags.alignVisuals = launch.visuals;
   flags.slimTools = true;
   if (linkOrigin) flags.link = { origin: linkOrigin, token: linkToken ?? sovaToken(), tools: linkTools };
@@ -325,7 +325,7 @@ export function alignLaunchOf(state: Pick<SessionState, "branch" | "file">): Ali
   const recorded = state.file().first(ALIGN_LAUNCH)?.data;
   if (recorded) return { data: recorded, recorded: true };
   const pick = state.branch().latest(SUBAGENT_PROFILE)?.data.profile;
-  return { data: { v: 1, review: reviewSaved(), visuals: alignForPick(pick).visuals }, recorded: false };
+  return { data: { v: 1, review: reviewInForce().value, visuals: alignInForcePick(pick)["alignment.visuals"].value }, recorded: false };
 }
 
 /** The extensions every ordinary session loads beyond pi-config's: resource monitoring, inherited

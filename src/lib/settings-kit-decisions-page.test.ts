@@ -25,7 +25,7 @@ const { PageView, words, views, editors } = await loadR1Screen("decisions", {
   editors: "DECISIONS_EDITORS",
 });
 type ScreenModule = {
-  DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> | Promise<Record<string, never>> }>>;
+  DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): unknown }>>;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 

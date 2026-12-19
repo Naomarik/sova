@@ -492,9 +492,10 @@ function runningAction(base: ActionBinding, busy: string): ActionBinding {
   return a;
 }
 
+type DecisionsBindings = { actions?: Readonly<Record<string, ActionBinding>> };
 type DecisionsState = {
   shows: readonly string[];
-  enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> | Promise<Record<string, never>>;
+  enter(ctx: { forms: readonly FormBinding<any>[] }): DecisionsBindings | Promise<DecisionsBindings>;
   announce?: string;
 };
 
@@ -507,31 +508,34 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
       ...(state.announce ? { announce: state.announce } : {}),
       enter(ctx: { forms: readonly FormBinding<any>[] }) {
         const snap = { ...state.snapshot, forms: ctx.forms };
-        if (snap.testBusy) snap.testAction = runningAction(testDecisionAction, "Asking…");
-        if (snap.keyBusy === "save") snap.saveKeyAction = runningAction(saveKeyAction, "Checking…");
-        if (snap.keyBusy === "remove") snap.removeKeyAction = runningAction(removeKeyAction, "Removing…");
+        // The actions this state has running: the only buttons it may draw busy (R1's named states, item 42).
+        const running: Record<string, ActionBinding> = {};
+        if (snap.testBusy) snap.testAction = running["decisions.test"] = runningAction(testDecisionAction, "Asking…");
+        if (snap.keyBusy === "save") snap.saveKeyAction = running["decisions.save-key"] = runningAction(saveKeyAction, "Checking…");
+        if (snap.keyBusy === "remove") snap.removeKeyAction = running["decisions.remove-key"] = runningAction(removeKeyAction, "Removing…");
         const keyRefusal = snap.keyRefusal;
         if (keyRefusal) snap.saveKeyAction = snapshotAction(saveKeyAction, { error: { message: keyRefusal, partial: false }, disabled: () => keyRefusal });
         const keyRemoveError = snap.keyRemoveError;
         if (keyRemoveError) snap.removeKeyAction = snapshotAction(removeKeyAction, { error: { message: keyRemoveError, partial: false }, disabled: () => keyRemoveError });
         setDecisionOverride(snap);
         state.edit?.(ctx.forms);
-        if (!state.save && !state.announce) return {};
-        return (async () => {
+        const bindings: DecisionsBindings = Object.keys(running).length ? { actions: running } : {};
+        if (!state.save && !state.announce) return bindings;
+        return (async (): Promise<DecisionsBindings> => {
           if (state.announce) {
             announce(state.announce);
             // The live region's polite announcement lands a microtask after announce().
             await new Promise((r) => setTimeout(r, 0));
           }
-          if (!state.save) return {};
+          if (!state.save) return bindings;
           // The saved-with-notes banner (DEC-006): a staged save whose write answers with the server's notes.
           const form = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
-          if (!form) return {};
+          if (!form) return bindings;
           const values = Object.fromEntries((form.spec.settings as readonly string[]).map((id) => [id, form.field(id as never).saved()]));
           (form.spec as { write: unknown }).write = async () => ({ ok: true, read: { values, tags: false }, notes: state.save });
           (form.field("decisions.attention" as never) as unknown as { pick(v: unknown): void }).pick(true);
           await form.save();
-          return {};
+          return bindings;
         })();
       },
     },

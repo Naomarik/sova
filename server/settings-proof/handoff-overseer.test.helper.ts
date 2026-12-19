@@ -87,8 +87,9 @@ export const OPTIONS: HandOffTestOptions = {
     // is a decide item (server/attention.ts sessionItems). The start reads the digest's act items alone: the run note's
     // cleared blockers (overseer-run-note.ts runNote, input.act). So no arrangement of this world can change the record;
     // the Overseer meets the stall in a turn's sova_attention answer (overseer-tools.ts, deps.digest), proven where the
-    // Decisions screen's proof reads the digest.
-    "decisions.attention × overseer changes the record": { provenIn: "server/settings-proof/decisions.test.ts", why: "the stall is a decide item, read only by a turn's sova_attention" },
+    // Decisions screen's proof reads the digest as that answer does: with no list of its own, through its ~3 s memo, which
+    // a save drops (bindings/decisions.test.helper.ts, the overseer place; its engine is the proveOnePlace each place runs).
+    "decisions.attention × overseer changes the record": { provenIn: "server/settings-proof/decisions.test.ts", why: "the stall is a decide item, read only by a turn's sova_attention, through the digest's memo" },
     // The size is read per message by the memory engine (server/chat-manager.ts, the chat's memory choice at each
     // message), never at the start. Its declaration names the same moment (next-message) and the same `by`
     // (chat-manager.ts, overseer.ts) as overseer.memory, which the start does carry (the loadout's memory), so the

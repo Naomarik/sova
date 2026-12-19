@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { MeshSettings, SummarizerSettings } from "../../shared/protocol";
-import { acceptMeshSave, meshChanges, meshDirty, meshDraft, meshDraftIssue, meshDraftOf, resetMeshDraft, sameMesh, setMeshDraft, setMeshSaved } from "./mesh-draft";
+import type { SummarizerSettings } from "../../shared/protocol";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
+import { policyDraft, setPolicyDraft, setPolicySaved } from "./model-policy-draft";
 import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
 import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decision-draft";
 import "./alignment-draft";
+import "./mesh-draft";
 import "./model-policy-draft";
 import "./overseer-draft";
 import "./profiles-draft";
@@ -71,13 +72,13 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
 test("dirtyForms names what holds edits; resetAllDrafts forgets every form", () => {
   resetAllDrafts();
   assert.deepEqual(dirtyForms(), []);
-  const saved: MeshSettings = { hostLabel: "laptop", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null };
-  setMeshSaved(saved);
+  const saved = { ...EMPTY_POLICY };
+  setPolicySaved(saved);
   assert.deepEqual(dirtyForms(), [], "loaded, unedited: nothing held");
-  setMeshDraft({ ...meshDraft()!, hostLabel: "desk" });
-  assert.deepEqual(dirtyForms().map((f) => f.label), ["Mesh"]);
+  setPolicyDraft({ ...saved, disabledProviders: ["zai"] });
+  assert.deepEqual(dirtyForms().map((f) => f.label), ["Models"]);
   resetAllDrafts();
-  assert.equal(meshDraft(), null);
+  assert.equal(policyDraft(), null);
   assert.deepEqual(dirtyForms(), []);
 });
 
@@ -126,26 +127,6 @@ test("summaries: a slot the user left alone follows the file; Save waits for a w
   assert.ok(summarizerComplete({ primary: haiku, fallback: null }));
 });
 
-test("mesh: a save sends only the fields and sync categories that changed; a blank name can't be saved", () => {
-  const saved: MeshSettings = { hostLabel: "laptop", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null, loginKinds: "all" };
-  const d = meshDraftOf(saved);
-  assert.deepEqual(meshChanges(d, saved), {});
-  assert.ok(sameMesh({ ...d, hostLabel: " laptop ", frontDoor: "  " }, saved), "spaces alone are no change");
-  assert.deepEqual(meshChanges({ ...d, hostLabel: " desk ", sync: { ...d.sync, themes: false } }, saved), { hostLabel: "desk", sync: { themes: false } });
-  assert.deepEqual(meshChanges({ ...d, frontDoor: "https://sova.example" }, saved), { frontDoor: "https://sova.example" });
-  assert.deepEqual(meshChanges({ ...d, loginKinds: "api-keys" }, saved), { loginKinds: "api-keys" });
-  assert.deepEqual(meshChanges(meshDraftOf({ ...saved, frontDoor: "https://x" }), { ...saved, frontDoor: "https://x" }), {});
-  assert.deepEqual(meshChanges({ ...meshDraftOf({ ...saved, frontDoor: "https://x" }), frontDoor: "" }, { ...saved, frontDoor: "https://x" }), { frontDoor: null }, "cleared: null");
-  assert.equal(meshDraftIssue({ ...d, hostLabel: "  " }), "This host needs a name.");
-  assert.equal(meshDraftIssue(d), null);
-  resetMeshDraft();
-  setMeshSaved(saved);
-  setMeshDraft({ ...meshDraft()!, hostLabel: "desk" });
-  assert.equal(meshDirty(), true);
-  acceptMeshSave({ ...saved, hostLabel: "desk" });
-  assert.equal(meshDirty(), false);
-  resetMeshDraft();
-});
 
 test("the footer's forms follow the rail: Frame's page list order, then name within a screen", async () => {
   const { PAGES } = await import("./settings/pages/index");

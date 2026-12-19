@@ -85,7 +85,6 @@ await import("./alignment-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
-const mesh = await import("./mesh-draft");
 const policy = await import("./model-policy-draft");
 const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
@@ -369,22 +368,6 @@ const ROWS: Row[] = [
       perConversation: { valid: "200", invalid: ["", "0", "201"] },
       fileMb: { valid: "1", invalid: ["", "0", "26"] },
       assistant: { valid: { model: "zai/glm-5.3", thinking: "high" } },
-    },
-  },
-  {
-    label: "Mesh",
-    load: async () => mesh.setMeshSaved(await api.getMeshSettings()),
-    draft: () => mesh.meshDraft(),
-    setDraft: mesh.setMeshDraft,
-    expand: ["sync"],
-    fields: {
-      hostLabel: { valid: "test-box", invalid: ["", "   "] },
-      "sync.settings": { valid: false },
-      "sync.themes": { valid: false },
-      "sync.extensions": { valid: false },
-      "sync.logins": { valid: false },
-      frontDoor: { valid: "" },
-      loginKinds: { valid: "api-keys" },
     },
   },
   {

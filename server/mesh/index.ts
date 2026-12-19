@@ -38,7 +38,7 @@ import { type ListenerDeps, PeerListener } from "./listener";
 import { addressIdentity, identityMode } from "./address-identity";
 import { REFUSED_HEADER } from "./hello";
 import { getIdentity, setIdentity, type TailnetStatus } from "./localapi";
-import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, readPeers, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
+import { defaultSelfId, type HomeBinding, nextLabelAt, type PeerEntry, type PeersConfig, peerPort, peerUrl, peersFile, meshInForce, type MeshInForce, readPeers, SYNC_CATEGORIES, validatePeers, writePeers } from "./peers";
 import { clickProofFor, takeClick } from "./click-proof";
 import { localRequest, PROXIED_HEADER, peerSocketRoute, RELAYED_HEADER, proxyTail, proxyPeer, upgradePeerSocket } from "./proxy";
 import { fetchPeer, setLanClients } from "./dial";
@@ -367,6 +367,29 @@ export function readMeshSettings(config: PeersConfig | null = rt.config): MeshLo
     ...(c.self.serveUrl ? { serveUrl: c.self.serveUrl } : {}),
     ...(loginKinds ? { loginKinds } : {}),
     ...(pinned ? { loginKindsPinned: true as const } : {}),
+  };
+}
+
+/**
+ * GET /api/mesh/settings: Settings → Mesh's row read, through the peers store's one read point (`meshInForce`), with
+ * each setting's value in force beside the settings the Mesh page reads (its front-door order and exclusions).
+ */
+export function meshSettingsRead(): MeshLocalSettings & { inForce: MeshInForce } {
+  const f = meshInForce();
+  const { loginKinds: _kinds, loginKindsPinned: _pinned, ...rest } = readMeshSettings();
+  return {
+    ...rest,
+    hostLabel: f["mesh.host-name"].value ?? rest.hostLabel,
+    sync: {
+      settings: f["mesh.sync-settings"].value,
+      themes: f["mesh.sync-themes"].value,
+      extensions: f["mesh.sync-extensions"].value,
+      logins: f["mesh.sync-logins"].value,
+    },
+    frontDoor: f["mesh.front-door"].value,
+    ...(f["mesh.subscriptions"].value === "api-keys" ? { loginKinds: "api-keys" as const } : {}),
+    ...(f["mesh.subscriptions"].why === "overridden" ? { loginKindsPinned: true as const } : {}),
+    inForce: f,
   };
 }
 
@@ -1091,7 +1114,7 @@ export function meshRoutes(app: Hono): void {
     }
   });
   app.get("/api/mesh/sessions", async (c) => c.json(meshEnabled() ? await meshSessions(parseLabelPairs(c.req.query("labels"))) : { peers: [] }));
-  app.get("/api/mesh/settings", (c) => c.json(readMeshSettings()));
+  app.get("/api/mesh/settings", (c) => c.json(meshSettingsRead()));
   app.put("/api/mesh/settings", putSettings);
   // Generated only, from local state: no Tailscale call (this node's name is the one the listener
   // already learnt, while on), no file written.

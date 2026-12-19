@@ -318,7 +318,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       ["general", "Sessions in Recent", () => box("#recent-count")],
       ["decisions", "Exclusions", () => box("#decisions-exclusions")],
       ["summaries", "Session titles' minutes", () => box("#session-titles-interval")],
-      ["mesh", "the host's name", () => box("#mesh-host-label")],
     ];
     for (const [tab, what, get] of boxes) {
       await open(tab, get);
@@ -341,16 +340,5 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Hand-off defaults", true);
   });
 
-  test("Mesh: the host's name saves; a blank one waits", async () => {
-    const name = () => box("#mesh-host-label");
-    await open("mesh", name);
-    await name().fill("test-box");
-    await save("Mesh");
-    await open("mesh", name);
-    assert.equal(await name().inputValue(), "test-box");
-    await name().fill("");
-    await until("Mesh's problem in the footer", async () => /Mesh|name/.test(await status()));
-    assert.equal(await saveButton().isDisabled(), true);
-  });
 
 });

@@ -18,6 +18,5 @@ export const NOT_PLACES: Record<string, { why: string; only?: readonly string[] 
       "if (body.loginKinds !== undefined) next.loginKinds = body.loginKinds;",
     ],
   },
-  "src/components/MeshSettings.tsx": { why: "Settings → Mesh's own form: shows and saves the host's name, the sync switches, the login kinds and the front door" },
-  "src/lib/mesh-draft.ts": { why: "Settings → Mesh's form's draft: what the footer saves" },
+  "src/lib/settings-forms/mesh.ts": { why: "Settings → Mesh's own form: reads the row's GET (the peers store's read point) and saves the host's name, the sync switches, the login kinds and the front door" },
 };

@@ -41,7 +41,6 @@ const decisionForm = await import("../src/lib/decision-form");
 const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
 const links = await import("../src/lib/public-links");
-const meshDraft = await import("../src/lib/mesh-draft");
 const { MB } = await import("../shared/baton");
 
 type Json = any;
@@ -92,10 +91,27 @@ function ruled(rule: Rule): Pick<Limit, "name" | "rule" | "takes" | "refuses"> {
   }
   throw new Error(`no edges for a ${rule.kind} rule (${rule.label}): give takes and refuses`);
 }
-const fresh = { mesh: await get("/api/mesh/settings"), overseer: await get("/api/settings/overseer"), baton: await get("/api/baton/settings"), titles: await get("/api/settings/session-titles"), subagents: await get("/api/settings/subagents"), decisions: await get("/api/settings/decisions"), push: await get("/api/push"), links: await get("/api/public-links") };
+const fresh = { overseer: await get("/api/settings/overseer"), baton: await get("/api/baton/settings"), titles: await get("/api/settings/session-titles"), subagents: await get("/api/settings/subagents"), decisions: await get("/api/settings/decisions"), push: await get("/api/push"), links: await get("/api/public-links") };
 const subLimits = await import("../shared/subagent-limits");
 const profileLimits = await import("../shared/profile-limits");
 const meshLimits = await import("../shared/mesh-limits");
+// The screen's own form field (src/lib/settings-forms/mesh.ts): the same check its row makes before Save.
+const { createForm } = await import("../src/lib/settings-kit/form");
+const { plainCells } = await import("../src/lib/settings-kit/cells");
+const { MESH_FORM } = await import("../src/lib/settings-forms/mesh");
+const meshForm = createForm(MESH_FORM, async (path, init) => {
+  const headers = new Headers(init?.headers);
+  for (const [k, v] of Object.entries(pageHeaders())) headers.set(k, v);
+  return app.request(path, { ...init, headers });
+}, plainCells);
+await meshForm.load();
+const meshFieldProblem = (id: "mesh.host-name" | "mesh.front-door", v: string): string | null => {
+  const f = meshForm.field(id);
+  f.input(v);
+  const problem = f.problem();
+  meshForm.discard();
+  return problem;
+};
 const pushLimits = await import("../shared/push-limits");
 const linkLimits = await import("../shared/public-links-limits");
 const outreachLimits = await import("../shared/outreach-limits");
@@ -338,7 +354,7 @@ const LIMITS: Limit[] = [
   {
     ...ruled(meshLimits.HOST_LABEL_RULE),
     refuses: ["", "   ", "n".repeat(81)],
-    client: (v) => meshDraft.meshDraftIssue({ ...meshDraft.meshDraftOf(fresh.mesh), hostLabel: v as string }),
+    client: (v) => meshFieldProblem("mesh.host-name", v as string),
     server: (v) => putStatus("/api/mesh/settings", { hostLabel: v }),
   },
   {
@@ -346,7 +362,7 @@ const LIMITS: Limit[] = [
     rule: meshLimits.FRONT_DOOR_RULE,
     takes: ["", "https://sova.example.ts.net", "http://10.0.0.1:4800"],
     refuses: ["not a url", "ftp://x.example.com", "https://x.example.com/path"],
-    client: (v) => meshDraft.meshDraftIssue({ ...meshDraft.meshDraftOf(fresh.mesh), frontDoor: v as string }),
+    client: (v) => meshFieldProblem("mesh.front-door", v as string),
     server: (v) => putStatus("/api/mesh/settings", { frontDoor: v === "" ? null : v }),
   },
 ];

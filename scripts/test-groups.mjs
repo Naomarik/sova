@@ -194,7 +194,19 @@ export const GROUPS = [
       "shared/*-limits.ts",
       "server/forms-browser.test.helper.ts",
       "server/settings-browser-temp.test.helper.ts",
+      // The one Chrome file's typing check reads its test-only fixture page and the helper that bundles it.
+      "server/typing-fixture/**",
+      "server/typing-fixture-build.test.helper.ts",
       "src/components/*Settings*.tsx",
+      // The one Chrome file's own frame stylesheet and trap, and the find, kit, pages, forms and declarations it drives.
+      "src/components/*Settings*.css",
+      "src/lib/trap-focus.ts",
+      "src/lib/settings/**",
+      "src/lib/settings-kit/**",
+      "src/lib/settings-pages/**",
+      "src/lib/settings-forms/**",
+      "shared/settings/**",
+      "shared/settings-kit/**",
       // Settings' own parts whose names don't say so (wave 1 of the form kit).
       "src/components/HoursFields.tsx",
       "src/components/WorkerSlotRow.tsx",

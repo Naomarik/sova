@@ -14,6 +14,7 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const selectRow = await importSsr(new URL("../components/form/choice-select.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const listRow = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const cc = await importSsr(new URL("../components/form/composite-choice.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
@@ -42,7 +43,7 @@ test("item 141: a choice row drawn as a select names the page's 'Not read yet.' 
     as: "select" as const,
     choices: { "16": { label: "8–16 KB" }, "32": { label: "16–32 KB" }, "64": { label: "32–64 KB" }, "128": { label: "64–128 KB" }, "256": { label: "128–256 KB" } },
   };
-  const out = html(() => rows.ChoiceRow({ field: field as never, copy: copy as never }));
+  const out = html(() => selectRow.ChoiceSelectRow({ field: field as never, copy: copy as never }));
   assert.match(out, /<select[^>]*\sdisabled/);
   assertOffNamed(out, "settings-memory-not-read", "select choice row");
   // The radio-card form of the same row names it on every radio.

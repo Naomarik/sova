@@ -17,7 +17,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { CompositeGridCopy, FieldBinding } from "../../../shared/settings-kit";
-import { fillTemplate } from "../../lib/settings-kit/actions";
+import { fillTemplate } from "../../lib/settings-kit/action-state";
 import { columnsFromTops, gridNextIndex, gridTabStop } from "../../lib/settings-kit/grid-keyboard";
 import { checkOption, chooseComposite, type CompositeOption } from "./composite-choice";
 import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";

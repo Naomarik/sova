@@ -18,6 +18,7 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const selectRow = await importSsr(new URL("../components/form/choice-select.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -71,7 +72,7 @@ const optionMarks = (out: string): { mark: string; label: string; selected: bool
 test("item 24: a choice row drawn as a select lists its choices as <option>s marked <id>#<key> and draws the chosen option's hint under the box", async () => {
   const form = await formWith(128);
   const field = form.field(ID) as never;
-  const out = html(() => rows.ChoiceRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
+  const out = html(() => selectRow.ChoiceSelectRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
   assert.match(out, /<fieldset class="field row-choice row-select" data-item="memory\.size-uniichat"/);
   assert.ok(!out.includes('type="radio"'), "a select row draws no radio cards");
   const options = optionMarks(out);
@@ -83,7 +84,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   assert.equal(hintOf(out), SIZE_LINES.uniichat(128), "the chosen option's plain-data hint is drawn under the box");
   // Picking another choice changes the chosen option and the hint that follows it.
   (form.field(ID) as { pick(v: unknown): void }).pick(64);
-  const after = html(() => rows.ChoiceRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
+  const after = html(() => selectRow.ChoiceSelectRow({ field, copy: memoryCopy(), values: VALUES[ID] }));
   assert.deepEqual(
     optionMarks(after).filter((o) => o.selected).map((o) => o.mark),
     [`${ID}#64`],
@@ -92,7 +93,7 @@ test("item 24: a choice row drawn as a select lists its choices as <option>s mar
   // A chosen option with no hint falls back to the row's static hint.
   const bare = { as: "select" as const, hint: "Static line.", choices: { "16": { label: "Small" }, "32": { label: "Big" } } };
   const plain = await formWith(32);
-  assert.equal(hintOf(html(() => rows.ChoiceRow({ field: plain.field(ID) as never, copy: { ...bare, choices: { 16: { label: "Small" }, 32: { label: "Big" } } } as never }))), "Static line.");
+  assert.equal(hintOf(html(() => selectRow.ChoiceSelectRow({ field: plain.field(ID) as never, copy: { ...bare, choices: { 16: { label: "Small" }, 32: { label: "Big" } } } as never }))), "Static line.");
 });
 
 test("item 24 (MEM-015): each declared size's hint, and the outside size's label and hint (96 and 90), equal today's sizeLabel and SIZE_LINES.uniichat exactly", async () => {
@@ -100,12 +101,12 @@ test("item 24 (MEM-015): each declared size's hint, and the outside size's label
     const form = await formWith(n);
     const copy = memoryCopy();
     assert.equal((copy.choices as Record<string, { hint?: string }>)[String(n)]!.hint, SIZE_LINES.uniichat(n), `${n}: declared choice hint equals today's SIZE_LINES.uniichat`);
-    const out = html(() => rows.ChoiceRow({ field: form.field(ID) as never, copy, values: VALUES[ID] }));
+    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy, values: VALUES[ID] }));
     assert.equal(hintOf(out), SIZE_LINES.uniichat(n), `${n}: drawn hint equals today's sentence`);
   }
   for (const n of [96, 90]) {
     const form = await formWith(n);
-    const out = html(() => rows.ChoiceRow({ field: form.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }));
+    const out = html(() => selectRow.ChoiceSelectRow({ field: form.field(ID) as never, copy: memoryCopy(), values: VALUES[ID] }));
     const options = optionMarks(out);
     const outside = options.find((o) => o.mark === `${ID}#outside`);
     assert.ok(outside, `${n}: an outside stored size is listed as its own option`);
@@ -135,20 +136,20 @@ test("item 24: a missing template value throws naming the setting and placeholde
   const field = form.field(ID) as never;
   const copy = { ...memoryCopy(), outsideHint: "About {range} in {tokens} tokens ({missing})." };
   assert.throws(
-    () => html(() => rows.ChoiceRow({ field, copy, values: VALUES[ID] })),
+    () => html(() => selectRow.ChoiceSelectRow({ field, copy, values: VALUES[ID] })),
     /settings kit: memory\.size-uniichat's outside hint needs a value for \{missing\}: pass values/,
   );
   const noOutside = { as: "select" as const, choices: memoryCopy().choices } as RowCopy<number>;
-  assert.throws(() => html(() => rows.ChoiceRow({ field, copy: noOutside })), /memory\.size-uniichat has a stored value outside its choices: give copy\.outside/);
+  assert.throws(() => html(() => selectRow.ChoiceSelectRow({ field, copy: noOutside })), /memory\.size-uniichat has a stored value outside its choices: give copy\.outside/);
   // No outsideHint template: the row's static hint is drawn for the outside value.
   const noHint = { ...memoryCopy(), outsideHint: undefined, hint: "Static line." } as RowCopy<number>;
-  assert.equal(hintOf(html(() => rows.ChoiceRow({ field, copy: noHint, values: VALUES[ID] }))), "Static line.");
+  assert.equal(hintOf(html(() => selectRow.ChoiceSelectRow({ field, copy: noHint, values: VALUES[ID] }))), "Static line.");
 });
 
 test("item 24: R1 reads the screen's values export by name (R1Parts.values) and PageView passes it to a select row's outside templates", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const helper = new URL("./settings-kit/r1-drawers.test.helper.tsx", import.meta.url);
-  const screen = await r1.loadR1Screen("memory", { component: helper, words: "ROW_WORDS", values: "ROW_VALUES" });
+  const screen = await r1.loadR1Screen("memory", { component: helper, words: "ROW_WORDS", values: "ROW_VALUES", rowDrawers: "ROW_DRAWERS" });
   assert.equal(typeof screen.values?.[ID], "function", "R1 reads the screen's values export");
   await assert.rejects(
     () => r1.loadR1Screen("memory", { component: helper, words: "ROW_WORDS", values: "NO_SUCH_VALUES" }),
@@ -157,13 +158,13 @@ test("item 24: R1 reads the screen's values export by name (R1Parts.values) and 
   const form = await formWith(96);
   const page = { screen: "memory", sections: [{ id: "sizes", items: [{ row: ID, copy: memoryCopy() }] }] } as never;
   // The values prop is handed through to the row's outside templates: the option and hint name 96 as today's code does.
-  const out = html(() => screen.PageView({ page, forms: [form], words: screen.words, values: screen.values } as never));
+  const out = html(() => screen.PageView({ page, forms: [form], words: screen.words, values: screen.values, rowDrawers: screen.rowDrawers } as never));
   assert.ok(out.includes(`data-item="${ID}#outside"`), "the outside option is drawn");
   assert.ok(out.includes(sizeLabel("uniichat", 96)), "its label is filled from the screen's values");
   assert.ok(out.includes("48–96 KB is about 12,000–24,000 tokens"), "its hint is filled from the screen's values");
   // Without the values prop the outside hint's placeholders throw, naming the setting and placeholder.
   assert.throws(
-    () => html(() => screen.PageView({ page, forms: [form], words: screen.words } as never)),
+    () => html(() => screen.PageView({ page, forms: [form], words: screen.words, rowDrawers: screen.rowDrawers } as never)),
     /settings kit: memory\.size-uniichat's outside label needs a value for \{range\}: pass values/,
   );
 });

@@ -1,0 +1,70 @@
+/**
+ * The read points' rule (rule R3; shared/settings-kit/read-point.ts `ReadPoints`, the registry in
+ * read-points.test.helper.ts). For every store the declarations name:
+ *  - a store that keeps a non-secret setting has a registered read point, or waits with a reason; one that keeps none
+ *    needs neither, and a pending reason for it is stale;
+ *  - a registered read point is its store's owner's export (`by` names STORES[store].owner and a function it exports),
+ *    and it answers exactly that store's declared settings, no more and no fewer, but those waiting with a reason; each
+ *    answer is an InForce (value, stored, why);
+ *  - nothing waits that its read point already answers, or that isn't its store's.
+ * A setting's store isn't in its type, so only this test holds a read point to its store. And every kind of hand-off
+ * (HANDOFF_KINDS) has its record test, which runs the kit's handOffProblems and the build-twice check over it.
+ */
+import "../testing/scratch-agent-dir.ts";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { HANDOFF_KINDS } from "../../shared/settings-kit/read-point";
+import { isSetting, settingsList, STORES, type Setting, type StoreId } from "../../shared/settings";
+import { PENDING_SETTINGS, PENDING_STORES, READ_POINTS } from "./read-points.test.helper";
+
+const declared = settingsList().filter((d): d is Setting => isSetting(d) && !d.secret);
+const settingsOf = (store: string) => declared.filter((d) => d.store === store).map((d) => d.id).sort();
+const stores = Object.keys(STORES) as StoreId[];
+
+describe("every store has its one read point, or waits with a reason", () => {
+  test("a store that keeps a setting is registered or pending; one that keeps none is neither", () => {
+    const missing = stores.filter((s) => settingsOf(s).length > 0 && !READ_POINTS[s] && !PENDING_STORES[s]);
+    assert.deepEqual(missing, [], "register its read point in read-points.test.helper.ts READ_POINTS, or say why it waits (PENDING_STORES)");
+    const stale = stores.filter((s) => (READ_POINTS[s] || PENDING_STORES[s]) && settingsOf(s).length === 0);
+    assert.deepEqual(stale, [], "a store that keeps no setting needs no read point");
+    assert.deepEqual(stores.filter((s) => READ_POINTS[s] && PENDING_STORES[s]), [], "a registered store doesn't wait");
+    assert.deepEqual(Object.keys(PENDING_STORES).filter((s) => !(s in STORES)), [], "pending stores are declared stores");
+  });
+
+  for (const store of stores) {
+    const point = READ_POINTS[store];
+    if (!point) continue;
+    test(`${store}: ${point.by} answers exactly its store's settings`, async () => {
+      const [file, name] = point.by.split("#") as [string, string];
+      assert.equal(file, (STORES[store] as { owner: string }).owner, "the read point is the store's owner's");
+      const mod = (await import(`../../${file}`)) as Record<string, unknown>;
+      assert.equal(typeof mod[name], "function", `${file} exports the function ${name}`);
+      const answer = (await point.read()) as Record<string, { value?: unknown; why?: unknown }>;
+      const want = settingsOf(store).filter((id) => !PENDING_SETTINGS[id as keyof typeof PENDING_SETTINGS]);
+      assert.deepEqual(Object.keys(answer).sort(), want);
+      for (const [id, a] of Object.entries(answer)) assert.ok(a && "value" in a && typeof a.why === "string", `${id}: an InForce (value, stored, why)`);
+    });
+  }
+
+  test("a pending setting is its registered store's, and its read point doesn't answer it", async () => {
+    for (const id of Object.keys(PENDING_SETTINGS)) {
+      const d = declared.find((x) => x.id === id);
+      assert.ok(d, `${id} is a declared setting`);
+      const point = READ_POINTS[d.store as StoreId];
+      assert.ok(point, `${id}: its store ${d.store} has a read point (else the whole store waits)`);
+      assert.ok(!(id in ((await point.read()) as object)), `${id}: ${point.by} answers it now: take it out of PENDING_SETTINGS`);
+    }
+  });
+});
+
+describe("every kind of hand-off has its record test", () => {
+  test("each kind's file registers its HandOff with the generated test (handOffTests: the kit's rule, build twice, each setting)", () => {
+    const missing = HANDOFF_KINDS.filter((k) => {
+      const file = join(import.meta.dirname, `handoff-${k}.test.ts`);
+      return !existsSync(file) || !new RegExp(`kind:\\s*"${k}"`).test(readFileSync(file, "utf8")) || !/\bhandOffTests\(/.test(readFileSync(file, "utf8"));
+    });
+    assert.deepEqual(missing, [], "server/settings-proof/handoff-<kind>.test.ts declares the kind's HandOff and calls handOffTests with it");
+  });
+});

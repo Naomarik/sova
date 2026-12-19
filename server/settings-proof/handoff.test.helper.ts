@@ -24,6 +24,7 @@ import type { HandOff, HandOffWorld, Json } from "../../shared/settings-kit/read
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { edgesOf, isActionBinding, isPending, valuesOf, type ProofEnv, type SettingBinding } from "./engine.test.helper";
 import { restoreFile, snapshotFile, writeKey } from "./store-io.test.helper";
+import { handOffProblems } from "../../src/lib/settings-kit/handoff-rules.test.helper";
 
 /** A setting's relation to one kind of hand-off. */
 export interface Case {
@@ -198,6 +199,10 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     return s;
   })());
   const { obliged, others } = casesOf(h);
+
+  test(`${h.kind}: its names pass the kit's rule (each carried module and by's file exist, by's export is a function)`, async () => {
+    assert.deepEqual(await handOffProblems(h), []);
+  });
 
   test(`${h.kind}: two builds over an unchanged world are the same record`, async () => {
     const { world } = await once();

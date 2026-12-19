@@ -216,9 +216,10 @@ const { PAGE } = await import("./settings-pages/themes");
 const { noteThemeList, resetThemeList, THEMES_WORDS } = await import("./themes-source");
 const { clearTheme, clearTypography, setTextSize } = await import("./theme");
 const { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, THEMES_DIR } = await import("./themes-fixtures.test.helper");
+import type { FormBinding as FormBindingOf, SettingIdsOf, Transport } from "../../shared/settings-kit";
 type ThemeList = import("../../shared/protocol").ThemeList;
-type Transport = import("../../shared/settings-kit").Transport;
-type FormBinding = import("../../shared/settings-kit").FormBinding;
+type Ids = SettingIdsOf<"themes">;
+type Form = FormBindingOf<Ids>;
 
 const shimMod = (await import(shimUrl)) as {
   insert: (parent: El, accessor: () => unknown) => void;
@@ -228,7 +229,7 @@ const pageMod = (await import(pathToFileURL(compile(join(ROOT, "src/components/f
   PageView: (props: Record<string, unknown>) => unknown;
 };
 const screenMod = (await import(pathToFileURL(compile(join(ROOT, "src/lib/themes-screen.tsx"))).href)) as {
-  themesScreen: (forms: readonly FormBinding[], t?: Transport) => Record<string, any>;
+  themesScreen: (forms: readonly Form[], t?: Transport) => Record<string, unknown>;
 };
 
 const transport: Transport = async () => new Response("{}");
@@ -269,7 +270,7 @@ const lightId = (): string | null => storedTheme()?.light?.id ?? null;
 
 let root: El | null = null;
 let disposeRoot: (() => void) | null = null;
-let form: FormBinding | null = null;
+let form: Form | null = null;
 let writes = 0;
 
 /** Back to a fresh browser: no stored theme or fonts, Medium, no list. */
@@ -285,7 +286,7 @@ function fresh(): void {
 }
 
 /** Mount the real Themes page (PageView + themesScreen editors) over the list, with the form loaded. */
-async function mount(list: ThemeList): Promise<{ root: El; form: FormBinding }> {
+async function mount(list: ThemeList): Promise<{ root: El; form: Form }> {
   fresh();
   const f = createForm(THEMES_FORM, transport, solidCells);
   await f.load();
@@ -439,7 +440,7 @@ test("a click picks once; Left/Right wrap; Home/End reach the first and last usa
     const keys = keysOf("dark");
     assert.deepEqual(keys, ["dark", "dracula", "d1", "d2", "d3", "d4"], "six usable dark cards; the broken file is not one");
     assert.equal(darkId(), null, "nothing stored yet");
-    const checkedRadio = (slot: "dark" | "light") => all(byMark(r, `themes.${slot}`)[0]!, (x) => x.tag === "input" && x.checked)[0];
+    const checkedRadio = (slot: "dark" | "light") => all(byMark(r, `themes.${slot}`)[0]!, (x) => x.tag === "input" && !!x.checked)[0];
     assert.ok(checkedRadio("dark"), "the built-in Dark is checked");
     assert.ok(checkedRadio("light"), "the built-in Light is checked");
 

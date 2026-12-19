@@ -14,7 +14,7 @@ import { detectInstall, realProbe, type InstallInfo } from "./install-kind";
 import { diskAheadOf, type DiskAhead } from "./disk-ahead";
 import { UpdatesManager, UpdatesRefusal } from "./manager";
 import { installRunner, type UpgradePlan } from "./runner";
-import { checksOffIn, updatesFilePath } from "./state";
+import { checksOffIn } from "./state";
 
 /**
  * The Updates routes. Reading is any gated caller's; checking, saving the settings, upgrading and
@@ -112,7 +112,7 @@ function diskAhead(): Promise<DiskAhead | null> {
 export function updates(): UpdatesManager {
   if (manager) return manager;
   manager = new UpdatesManager({
-    file: updatesFilePath(),
+    file: join(stateRoot(), "updates.json"),
     jobsDir: join(stateRoot(), "updates", "jobs"),
     repo: repoUrlOf(process.env),
     checksOff: checksOffIn(process.env),

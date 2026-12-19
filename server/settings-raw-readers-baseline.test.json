@@ -192,6 +192,9 @@
   "team-briefing": {
     "shared/protocol.ts": 4
   },
+  "updates": {
+    "server/updates/routes.ts": 1
+  },
   "voice-settings": {
     "pi-config/extensions/claude-code/accounts.ts": 1,
     "pi-config/extensions/command-palette/test.mjs": 2,

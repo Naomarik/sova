@@ -1,11 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import type { UpdateCheck, UpdateJob, UpdateReleaseList, UpdateSource, UpdatesSettings } from "../../shared/protocol";
 import { validBranchName } from "../../shared/branch-name";
-import { inForce } from "../../shared/settings/in-force";
-import { GENERAL } from "../../shared/settings/general";
-import type { InForceOf } from "../../shared/settings-kit/read-point";
-import { stateRoot } from "../state-root";
 
 /**
  * `<stateRoot>/updates.json`: the Updates form, when the last check ran and what it
@@ -25,12 +21,6 @@ export interface UpdatesFile {
 }
 
 export const DEFAULT_SETTINGS: UpdatesSettings = { source: { kind: "stable" }, autoCheck: true, autoUpgrade: false };
-
-/** The updates file's path: `<stateRoot>/updates.json`. */
-export const updatesFilePath = (): string => join(stateRoot(), "updates.json");
-
-/** Settings → General's read point answer for the Updates form: each value, what is stored and why. */
-export type UpdatesInForce = InForceOf<"general.update-source" | "general.auto-check" | "general.auto-upgrade">;
 
 /** A day: the automatic check's cadence. */
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -66,53 +56,26 @@ export const sameSource = (a: UpdateSource, b: UpdateSource): boolean =>
 export const sourceLabel = (s: UpdateSource): string => (s.kind === "stable" ? "Stable" : s.kind === "master" ? "master" : s.kind === "release" ? s.tag : s.branch);
 
 export function readUpdatesFile(path: string): UpdatesFile {
-  const raw = rawUpdates(path);
-  const point = updatesSettingsInForce(path, raw);
+  let raw: Record<string, unknown> = {};
+  try {
+    const v = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v)) raw = v as Record<string, unknown>;
+  } catch {
+    // missing or unreadable: the defaults
+  }
   const check = raw.lastCheck as UpdateCheck | undefined;
   const up = raw.lastUpgrade as UpdatesFile["lastUpgrade"] | undefined;
   const rel = raw.releases as UpdateReleaseList | undefined;
   const ha = raw.holdAfter as UpdatesFile["holdAfter"] | undefined;
   return {
-    source: point["general.update-source"].value as UpdateSource,
-    autoCheck: point["general.auto-check"].value,
-    autoUpgrade: point["general.auto-upgrade"].value,
+    source: parseSource(raw.source) ?? DEFAULT_SETTINGS.source,
+    autoCheck: typeof raw.autoCheck === "boolean" ? raw.autoCheck : DEFAULT_SETTINGS.autoCheck,
+    autoUpgrade: typeof raw.autoUpgrade === "boolean" ? raw.autoUpgrade : DEFAULT_SETTINGS.autoUpgrade,
     lastCheck: check && typeof check === "object" && typeof check.at === "string" && !Number.isNaN(Date.parse(check.at)) ? check : null,
     lastUpgrade: up && typeof up === "object" && typeof up.id === "string" ? up : null,
     releases: rel && typeof rel === "object" && typeof rel.at === "string" && Array.isArray(rel.releases) ? rel : null,
     holdAfter: ha && typeof ha === "object" && typeof ha.job === "string" && typeof ha.from === "string" && typeof ha.to === "string" ? ha : null,
   };
-}
-
-/** The file's object as stored, or {} when missing, unreadable or not an object. */
-function rawUpdates(path: string): Record<string, unknown> {
-  try {
-    const v = JSON.parse(readFileSync(path, "utf8")) as unknown;
-    if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
-  } catch {
-    // missing or unreadable: the defaults
-  }
-  return {};
-}
-
-/** The three settings in force over one read of the file, through the shared in-force rule (pure). */
-function pointOf(raw: Record<string, unknown>): UpdatesInForce {
-  return {
-    "general.update-source": inForce(GENERAL["general.update-source"], { doc: raw, parse: (v) => parseSource(v) ?? undefined }),
-    "general.auto-check": inForce(GENERAL["general.auto-check"], { doc: raw }),
-    "general.auto-upgrade": inForce(GENERAL["general.auto-upgrade"], { doc: raw }),
-  };
-}
-
-/**
- * The one read point of Settings → General's Updates form (rule R3): general.update-source, general.auto-check and
- * general.auto-upgrade from <state root>/updates.json, read afresh at every call through the shared in-force rule. A
- * valid source is stored (trimmed as parseSource reads it); a missing or invalid source holds the default Stable; a
- * boolean autoCheck/autoUpgrade is stored, else its default (on / off). `doc` is a caller's own single read of the
- * file (readUpdatesFile hands its parsed document, so the settings and the internal records can't disagree); without
- * it the file is read fresh. readUpdatesFile answers its settings through the same read.
- */
-export function updatesSettingsInForce(path: string = updatesFilePath(), doc?: Record<string, unknown>): UpdatesInForce {
-  return pointOf(doc ?? rawUpdates(path));
 }
 
 export function writeUpdatesFile(path: string, file: UpdatesFile): void {

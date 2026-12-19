@@ -9,6 +9,7 @@ import { setting, type Screen, type Setting } from "../../shared/settings/declar
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { optionsFromProblem } from "./settings-kit/options-from";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { knowDeclarations } from "./settings-kit/declarations";
@@ -177,6 +178,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}, legacy?:
         saved: () => saved[id] as never,
         inForce: () => undefined,
         atOnce: () => null,
+        options: () => [] as never,
         problem: () => {
           if (state.raw !== null && rule) {
             const c = check(fieldRule!, state.raw);
@@ -983,5 +985,71 @@ describe("R2 generator: an own-confirm form saves through the held confirm", () 
       (err: Error) => err.message.includes(`not proven: ${id} read back, because the save waits for ${WAIT_NOTE}`),
       "a save that waits with no commit finished must fail naming what is not proven",
     );
+  });
+});
+
+describe("R2 generator: optionsFrom — a choice's options from another setting's live value (item 142)", () => {
+  test("R2 seeds the source first, builds the valid edges from its live elements, and refuses a value outside it in the field's own words", async () => {
+    const setsDecl = setting<unknown[]>({
+      id: "organizations.r2-sets",
+      kind: "composite",
+      label: "R2 sets",
+      default: [{ id: "one", name: "One" }],
+      store: "baton",
+      key: "r2Sets",
+      save: "staged",
+      followers,
+    });
+    const fromDecl = setting<{ id: string; name: string } | null>({
+      id: "organizations.r2-from",
+      kind: "choice",
+      label: "R2 from",
+      optionsFrom: { setting: "organizations.r2-sets", key: "id", label: "name" },
+      default: null,
+      store: "baton",
+      key: "r2From",
+      save: "staged",
+      followers,
+    });
+    knowDeclarations({ "organizations.r2-sets": setsDecl, "organizations.r2-from": fromDecl });
+    const decls = [setsDecl, fromDecl];
+    const store = new Map<string, unknown>([["organizations.r2-sets", [{ id: "one", name: "One" }]], ["organizations.r2-from", null]]);
+    const readValues = () => Object.fromEntries(decls.map((d) => [d.id, store.has(d.id) ? store.get(d.id) : d.default]));
+    const transport: Transport = async (_path, init) => {
+      if ((init?.method ?? "GET") === "GET") return Response.json({ values: readValues() });
+      const next = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      const chosen = next["organizations.r2-from"] as { id?: unknown } | null;
+      const sets = ((next["organizations.r2-sets"] ?? store.get("organizations.r2-sets")) as { id?: unknown }[] | undefined) ?? [];
+      if (chosen !== null && !sets.some((s) => s.id === chosen?.id)) {
+        return Response.json({ ok: false, outcome: "refused", message: optionsFromProblem(fromDecl), setting: "organizations.r2-from", partial: false, status: 400 } satisfies WriteAnswer<any>, { status: 400 });
+      }
+      for (const [id, value] of Object.entries(next)) store.set(id, value);
+      return Response.json({ ok: true, read: { values: readValues() } } satisfies WriteAnswer<any>);
+    };
+    let seeded = 0;
+    const world: R2World = {
+      makeForm: (spec) => createForm(spec, transport, plainCells) as FormBinding<any> as never,
+      transport,
+      readOwner: (id) => (store.has(id) ? store.get(id) : decls.find((d) => d.id === id)!.default),
+      remove: (id) => void store.delete(id),
+      seedSource: async (decl, form) => {
+        seeded++;
+        assert.equal(decl.id, "organizations.r2-from");
+        // The source seeded away from its read value: the generated options are the seeded sets.
+        const source = form.field("organizations.r2-sets" as never) as unknown as { pick(v: unknown): void };
+        source.pick([{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }]);
+        await form.save();
+      },
+    };
+    const spec = stubSpec(decls, "organizations", "Organizations");
+    for (const c of R2_CHECKS) if (r2Applies(c, fromDecl, world)) await c.run(fromDecl, spec, world);
+    assert.ok(seeded > 0, "R2 seeded the source before building the options' edges");
+    const stored = store.get("organizations.r2-from");
+    assert.ok(
+      [{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }].some((s) => isDeepStrictEqual(stored, s)),
+      `the saved pick is one of the seeded sets, not ${JSON.stringify(stored)}`,
+    );
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, fromDecl, world), false, "a choice row types no raw text");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, fromDecl, world), true, "a value outside the source is always refused");
   });
 });

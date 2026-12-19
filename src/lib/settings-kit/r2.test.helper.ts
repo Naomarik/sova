@@ -30,6 +30,7 @@ import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
 import { createForm, type FormOptions } from "./form";
 import { createHeld } from "./held";
+import { optionsFromLabel, optionsFromProblem, optionsFromValue } from "./options-from";
 
 /** One generated input edge of a setting, classified by the declaration's own rule or choice list. */
 export interface R2Edge {
@@ -312,6 +313,7 @@ function modelEdges(decl: Setting<any>): R2Edge[] {
  * limits; `samples` are the owner's declared valid values (OWNERS[id].samples) for a text with no rule of its own.
  */
 export function r2Edges(decl: Setting<any>, samples: readonly unknown[] = []): R2Edge[] {
+  if (decl.optionsFrom) throw new Error(`r2: ${decl.id}: its options come from ${decl.optionsFrom.setting}'s live value: build its edges from the form's source value (optionsFromEdges)`);
   switch (decl.kind) {
     case "switch":
       return ordered([false, true].map((v) => ({ pick: v, valid: true, value: v, why: `picked ${String(v)}` })), decl.default);
@@ -411,11 +413,51 @@ export interface R2World {
    * box is an edge (accounts.pool-keeper: the pool's keeper device id is the mesh's, not a sample the owner lists).
    */
   samplesOf?(id: SettingOnlyId): readonly unknown[];
+  /**
+   * Item 142: seeds an `optionsFrom` choice's source setting before its edges are read (Keyboard's keyboard.sets), so
+   * the generated options are the seeded ones. Left out, the form's own read value of the source is used.
+   */
+  seedSource?(decl: Setting<any>, form: FormBinding<any>): void | Promise<void>;
 }
 
 /** A setting's generated edges in this world: its declaration's, with the owner's samples for a text with no rule. */
 function edgesOf(decl: Setting<any>, world?: R2World): R2Edge[] {
   return r2Edges(decl, world?.samplesOf?.(decl.id as SettingOnlyId) ?? []);
+}
+
+/**
+ * Item 142: an `optionsFrom` choice's edges, from the source setting's live value in `form`: one valid edge per source
+ * element (the element's `{ [key], [label] }` pick), then one value the source doesn't hold (refused by the field in
+ * its own words, the server in the same words).
+ */
+function optionsFromEdges(decl: Setting<any>, sourceValue: unknown): R2Edge[] {
+  const of = decl.optionsFrom!;
+  const elements = Array.isArray(sourceValue) ? sourceValue : [];
+  const valid: R2Edge[] = elements.map((el) => {
+    const value = optionsFromValue(of, el);
+    return { pick: value, valid: true, value, why: `option ${shown(optionsFromLabel(of, el))}` };
+  });
+  const bad: Record<string, unknown> = { [of.key]: "__r2_not_in_source__", [of.label]: "Not in the source" };
+  const outside: R2Edge = { pick: bad, probe: bad, valid: false, why: `not in the source: ${shown(bad)}`, message: optionsFromProblem(decl) };
+  return ordered([...valid, outside], decl.default);
+}
+
+/** The source setting's live value in `form` (item 142): an array of elements, read from the form that holds both. */
+function sourceValueOf(decl: Setting<any>, form: FormBinding<any>): unknown {
+  const of = decl.optionsFrom!;
+  const ids = form.spec.settings as readonly string[];
+  assert.ok(ids.includes(of.setting), `${decl.id}: its optionsFrom names ${of.setting}, which isn't in its form`);
+  return form.field(of.setting as SettingOnlyId).value();
+}
+
+/**
+ * A setting's edges in this world, given its loaded form: for `optionsFrom`, the source is seeded (`world.seedSource`)
+ * and its live value read; every other declaration's are generated from its declaration alone.
+ */
+async function edgesIn(decl: Setting<any>, world: R2World, form: FormBinding<any>): Promise<R2Edge[]> {
+  if (!decl.optionsFrom) return edgesOf(decl, world);
+  await world.seedSource?.(decl, form);
+  return optionsFromEdges(decl, sourceValueOf(decl, form));
 }
 
 /** A store's older file, read while the store's own file is missing (model-policy's subagents/settings.json). */
@@ -573,7 +615,7 @@ async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world:
     const n = nd;
     if (!nf.shown() || nf.disabled() !== null) continue;
     const keep = keeps.get(nid) ?? [];
-    const candidates = edgesOf(n, world).filter(
+    const candidates = (await edgesIn(n, world, form)).filter(
       (e) =>
         e.valid &&
         (e.input !== undefined || e.pick !== undefined) &&
@@ -739,7 +781,7 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "raw",
     title: (id) => `${id}: keeps every half-typed raw string as typed`,
-    applies: (decl, world) => edgesOf(decl, world).some((e) => e.input !== undefined),
+    applies: (decl, world) => decl.optionsFrom === undefined && edgesOf(decl, world).some((e) => e.input !== undefined),
     async run(decl, spec, world) {
       const typed = edgesOf(decl, world).filter((e) => e.input !== undefined);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
@@ -763,11 +805,11 @@ export const R2_CHECKS: readonly R2Check[] = [
     title: (id) => `${id}: the field's limits are the shared rule's (every edge)`,
     applies: () => true,
     async run(decl, spec, world) {
-      const edges = edgesOf(decl, world);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
         await prepareConditions(decl, form, world);
+        const edges = await edgesIn(decl, world, form);
         const f = declOfForm(decl, form, rowKey);
         for (const edge of edges) {
           if (edge.input === undefined && edge.pick === undefined) continue; // server-only malformed value: refusal check
@@ -782,6 +824,15 @@ export const R2_CHECKS: readonly R2Check[] = [
               assert.equal(f.problem(), shared.message, `${decl.id}: the field's problem for ${edge.why} is not the shared rule's own words`);
               if (decl.kind === "list") assert.deepEqual(f.value(), edge.pick, `${decl.id}: a picked list stays in the draft while its rule refuses it`);
               else assert.equal(f.value(), undefined, `${decl.id}: the field parses ${edge.why} while its rule refuses it`);
+            }
+          } else if (decl.optionsFrom) {
+            // Item 142: a source option is picked clean; a value the source doesn't hold is the field's own sentence.
+            if (edge.valid) {
+              assert.equal(f.problem(), null, `${decl.id}: the field refuses ${edge.why}: ${f.problem()}`);
+              assert.deepEqual(f.value(), edge.value, `${decl.id}: the field's value for ${edge.why} is not the picked option`);
+            } else {
+              assert.equal(f.problem(), edge.message, `${decl.id}: the field's problem for ${edge.why} is not the field's own words`);
+              assert.deepEqual(f.value(), edge.value ?? edge.pick, `${decl.id}: the field's value for ${edge.why} is not the picked value`);
             }
           } else if (edge.valid) {
             assert.equal(f.problem(), null, `${decl.id}: the field refuses ${edge.why}: ${f.problem()}`);
@@ -800,7 +851,6 @@ export const R2_CHECKS: readonly R2Check[] = [
     title: (id) => `${id}: a valid value saves and the owner reads it back`,
     applies: () => true,
     async run(decl, spec, world) {
-      const valid = edgesOf(decl, world).filter((e) => e.valid);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       if (rowKey !== undefined) await seedRowValue(decl, world, rowKey, decl.default);
       const form = await loadedForm(decl, spec, world);
@@ -811,6 +861,9 @@ export const R2_CHECKS: readonly R2Check[] = [
         const ownConfirm = spec.save === "own-confirm";
         // P2: neighbours away from their defaults first, so a save that resets one is seen.
         const neighbours = await seedNeighbours(decl, form, world, rowKey);
+        // Item 142: an optionsFrom choice's edges are the source's live elements (seeded first), after seeding.
+        const valid = (await edgesIn(decl, world, form)).filter((e) => e.valid);
+        assert.ok(valid.length > 0, `${decl.id}: no valid edge among its options (its source holds no elements)`);
         for (const edge of valid) {
           await prepareConditions(decl, form, world);
           applyEdge(f, edge);
@@ -824,7 +877,7 @@ export const R2_CHECKS: readonly R2Check[] = [
               const nd = form.field(nid).decl as Setting<any>;
               const nf = bindingOf(nd, form, n.rowKey);
               if (!nf.shown() || nf.disabled() !== null) continue;
-              const candidates = edgesOf(nd, world).filter(
+              const candidates = (await edgesIn(nd, world, form)).filter(
                 (e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.value) && !isDeepStrictEqual(e.value, nf.saved()),
               );
               for (const cand of candidates) {
@@ -918,13 +971,13 @@ export const R2_CHECKS: readonly R2Check[] = [
   {
     key: "refusal",
     title: (id) => `${id}: a refused value is refused in the field's own words`,
-    applies: (decl, world) => edgesOf(decl, world).some((e) => !e.valid),
+    applies: (decl, world) => decl.optionsFrom !== undefined || edgesOf(decl, world).some((e) => !e.valid),
     async run(decl, spec, world) {
-      const invalid = edgesOf(decl, world).filter((e) => !e.valid);
       const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
       const form = await loadedForm(decl, spec, world);
       try {
         await prepareConditions(decl, form, world);
+        const invalid = (await edgesIn(decl, world, form)).filter((e) => !e.valid);
         const f = declOfForm(decl, form, rowKey);
         /** The write's value for the setting: for a per-row store, the record keyed by row with this row's value. */
         const written = (fresh: Awaited<ReturnType<FormSpec<any>["read"]>>, value: unknown): unknown =>
@@ -996,15 +1049,15 @@ export const R2_CHECKS: readonly R2Check[] = [
       const rowKey = R2_ROW_KEY;
       const otherKey = R2_SECOND_ROW_KEY;
       const id = decl.id as SettingOnlyId;
-      const valid = edgesOf(decl, world).filter((e) => e.valid && (e.pick !== undefined || e.input !== undefined));
-      assert.ok(valid.length > 0, `${decl.id}: no valid edge to save for one row`);
-      const edge = valid.find((e) => !isDeepStrictEqual(e.value, decl.default)) ?? valid[0]!;
-      const otherValue = valid.find((e) => !isDeepStrictEqual(e.value, edge.value))?.value ?? decl.default;
       await seedRowValue(decl, world, rowKey, decl.default);
-      await seedRowValue(decl, world, otherKey, otherValue);
       const form = await loadedForm(decl, spec, world);
       try {
         await prepareConditions(decl, form, world);
+        const valid = (await edgesIn(decl, world, form)).filter((e) => e.valid && (e.pick !== undefined || e.input !== undefined));
+        assert.ok(valid.length > 0, `${decl.id}: no valid edge to save for one row`);
+        const edge = valid.find((e) => !isDeepStrictEqual(e.value, decl.default)) ?? valid[0]!;
+        const otherValue = valid.find((e) => !isDeepStrictEqual(e.value, edge.value))?.value ?? decl.default;
+        await seedRowValue(decl, world, otherKey, otherValue);
         const f = declOfForm(decl, form, rowKey);
         applyEdge(f, edge);
         assert.equal(f.problem(), null, `${decl.id}: valid edge ${edge.why} has a problem: ${f.problem()}`);

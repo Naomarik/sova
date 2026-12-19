@@ -1179,10 +1179,10 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
   const named = await r1.drawNamedStates(screen, page, specs, html);
   const held = named.find((n) => n.name === "visit-held")!;
   assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
-  assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
   // Leaving the screen still clears it (item 92 stays green): the visit's end is given the page's own actions.
   endVisit([], [screen.actions!["general.check-now"]!]);
-  assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+  assert.equal((screen.actions?.["general.check-now"]! as import("../../shared/settings-kit").ButtonBinding).error(), null);
 });
 
 test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {

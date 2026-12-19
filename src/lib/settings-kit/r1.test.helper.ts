@@ -27,12 +27,13 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageAction, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { announcement, unannounce } from "../ui-state";
 import { clearActionConfirms } from "./actions";
+import { optionsFromElements, optionsFromKey, optionsFromLabel } from "./options-from";
 import { plainCells } from "./cells";
 import { createForm, createHeld, same, type ScreenFormOptions } from "./form";
 import type { OfferRead } from "../../components/form/model-catalog";
@@ -132,7 +133,8 @@ export interface ProvenBy {
 /** The bindings a named state draws with, over the screen's own fake transport: each replaces the screen's own. */
 export interface R1Bindings {
   facts?: Record<string, FactBinding>;
-  actions?: Record<string, ButtonBinding>;
+  /** The screen's actions map (its button bindings; a row-raised confirm's binding may sit here too, item 142). */
+  actions?: Record<string, PageAction>;
   views?: Record<string, (ctx?: unknown) => unknown>;
   /** Probe fact answers for page-level conditions (item 115), replacing the screen's `probe` export in this state. */
   probe?: (id: string) => unknown;
@@ -187,7 +189,7 @@ export interface R1Screen {
     rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
     values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
-    actions?: Record<string, ButtonBinding>;
+    actions?: Record<string, PageAction>;
     offer?: OfferRead;
     probe?: (id: string) => unknown;
   }) => unknown;
@@ -204,7 +206,7 @@ export interface R1Screen {
   rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
   values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
-  actions?: Record<string, ButtonBinding>;
+  actions?: Record<string, PageAction>;
   options?: ScreenFormOptions;
   offer?: OfferRead;
   probe?: (id: string) => unknown;
@@ -1153,16 +1155,16 @@ export async function drawNamedStates(
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[] }[]> {
   const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly PageAction[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
   };
   // A named state opens a confirm by calling its binding's press with an ask that waits (item 65): each state starts
   // with no confirm open on the actions seen so far, as a fresh visit does.
-  const seenActions: ButtonBinding[] = Object.values(actions ?? {});
+  const seenActions: PageAction[] = Object.values(actions ?? {});
   for (const [name, state] of Object.entries(states ?? {})) {
     const forms = formsOver(specs, {}, options);
     for (const f of forms) await f.load();
@@ -1196,7 +1198,7 @@ export async function drawNamedStates(
       }),
     );
     // The buttons this state has running: the only things it may draw busy.
-    const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
+    const running = new Set(Object.entries(all).flatMap(([id, a]) => ("running" in a && a.running() ? [id] : [])));
     named.push({ name, out, marks: marksOf(out), running, spoken, forms, actions: Object.values(all) });
   }
   return named;
@@ -1396,7 +1398,7 @@ type ChoiceCopy = {
  * option labels); a radio of a setting the editor doesn't declare, or outside its region, is still outside. Each
  * problem is one line.
  */
-export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string): string[] {
+export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string, sourceOf?: (settingId: string) => unknown): string[] {
   const problems: string[] = [];
   const cards: string[] = [];
   const cardOf = (el: string) => {
@@ -1424,6 +1426,56 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
     if (!d || !isSetting(d)) continue;
     const copy = (it as { copy?: ChoiceCopy }).copy;
     const none = copy?.none;
+    // Item 142: a choice whose options come from another setting's live value (`optionsFrom`): its drawn options are
+    // checked against that source's value in this state (read forms), each option marked <id>#<key> and labelled by the
+    // element's label field; no static choice words, no options the source doesn't hold.
+    if (d.kind === "choice" && d.optionsFrom) {
+      const of = d.optionsFrom;
+      const expected: [string, string][] = optionsFromElements(sourceOf?.(of.setting)).map((el) => [optionsFromKey(of, el), optionsFromLabel(of, el)]);
+      if (copy?.choices !== undefined) problems.push(`${it.row}: names static choice words for a setting whose options come from ${of.setting}`);
+      const rowEl = elementsOf(ready, it.row as string)[0] ?? "";
+      if (copy?.as === "select") {
+        const drawn = [...rowEl.matchAll(/<option\b[^>]*>[\s\S]*?<\/option>/g)].map((m) => m[0]);
+        const marks = new Map<string, string>();
+        for (const o of drawn) {
+          const m = /\sdata-item="([^"]*)"/.exec(o)?.[1];
+          if (m && m.startsWith(`${it.row}#`)) marks.set(m.slice(it.row.length + 1), o);
+        }
+        for (const [key, label] of expected) {
+          const o = marks.get(key);
+          if (!o) {
+            problems.push(`${it.row}#${key}: an optionsFrom select row doesn't draw the option "${label}" from ${of.setting}`);
+            continue;
+          }
+          const said = textOf(o);
+          if (said !== label) problems.push(`${it.row}#${key}: option says "${said}", not "${label}" (from ${of.setting})`);
+          marks.delete(key);
+        }
+        for (const key of marks.keys()) problems.push(`${it.row}#${key}: draws an option the source ${of.setting} doesn't hold`);
+        const hintText = copy.hint ?? "";
+        if (hintText && !textOf(rowEl).includes(hintText)) problems.push(`${it.row}: a select row doesn't draw its hint "${hintText}"`);
+        continue;
+      }
+      const byMark = new Map<string, string>();
+      for (const card of elementsByClass(rowEl, "choice")) {
+        const mark = /\sdata-item="([^"]*)"/.exec(card)?.[1];
+        if (mark && mark.startsWith(`${it.row}#`)) byMark.set(mark.slice(it.row.length + 1), card);
+      }
+      for (const [key, label] of expected) {
+        const card = byMark.get(key) ?? elementsOf(ready, `${it.row}#${key}`)[0];
+        if (!card) {
+          problems.push(`${it.row}#${key}: an optionsFrom choice row doesn't draw the option "${label}" from ${of.setting}`);
+          continue;
+        }
+        cards.push(card);
+        const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
+        const { name } = accessibleOf(ready, radio, card);
+        if (name !== label) problems.push(`${it.row}#${key}: named "${name}", not "${label}" (from ${of.setting})`);
+        byMark.delete(key);
+      }
+      for (const key of byMark.keys()) problems.push(`${it.row}#${key}: draws an option the source ${of.setting} doesn't hold`);
+      continue;
+    }
     if (d.kind === "model" && none?.form === "switch") {
       // A switch-form none draws no None / A model cards: its toggle is named by the switch's label.
       const toggle = elementsOf(ready, `${it.row}#none`)[0];
@@ -1791,7 +1843,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
  * its yes button and its cancel button (marks `<id>#<part>` inside the group), and every declared action drawn inside
  * the group (a confirmAction) must be labelled from its declaration. Each problem is one line.
  */
-export function confirmProblems(screen: Screen, out: string, actions: readonly ButtonBinding[]): string[] {
+export function confirmProblems(screen: Screen, out: string, actions: readonly PageAction[]): string[] {
   const problems: string[] = [];
   const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const action of actions) {
@@ -1838,29 +1890,47 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly B
  * carries a button whose accessible name is that label (a running button, aria-busy, may show its busy word). A mark
  * with no button, or named otherwise, is red. Each problem is one line.
  */
-export function partLabelProblems(screen: Screen, states: readonly string[], decls: readonly Decl[] = settingsList()): string[] {
+export function partLabelProblems(screen: Screen, states: readonly string[], decls: readonly Decl[] = settingsList(), bindings: readonly PageAction[] = []): string[] {
   const problems = new Set<string>();
-  const parts = new Map<string, string>();
+  const templates = new Map<string, readonly string[]>();
+  /** The filled labels the state's own bindings give each mark (createActionPart's values, item 142). */
+  const filled = new Map<string, Set<string>>();
   for (const d of decls) {
     if (!d.id.startsWith(`${screen}.`)) continue;
-    const list = (d as { parts?: readonly { key: string; label: string }[] }).parts;
+    const list = (d as { parts?: readonly { key: string; label: string; variants?: readonly string[] }[] }).parts;
     if (!list) continue;
-    for (const p of list) parts.set(`${d.id}#${p.key}`, p.label);
+    for (const p of list) templates.set(`${d.id}#${p.key}`, [p.label, ...(p.variants ?? [])]);
   }
-  if (parts.size === 0) return [];
+  for (const b of bindings) {
+    const decl = b.decl as { id?: string; label?: string; of?: unknown };
+    if (typeof decl.id !== "string" || typeof decl.label !== "string" || !templates.has(decl.id) || !("of" in (b.decl as object))) continue;
+    if (!filled.has(decl.id)) filled.set(decl.id, new Set());
+    filled.get(decl.id)!.add(decl.label);
+  }
+  if (templates.size === 0) return [];
+  /** Whether `name` is `template` filled: each `{…}` placeholder replaced by non-empty words with no braces. */
+  const filledMatches = (template: string, name: string): boolean => {
+    const parts = template.split(/\{[^{}]+\}/);
+    if (parts.length === 1) return name === template;
+    return new RegExp(`^${parts.map(escapeRe).join("[^{}]+")}$`).test(name);
+  };
   for (const out of states) {
-    for (const [mark, label] of parts) {
+    for (const [mark, list] of templates) {
       for (const el of elementsOf(out, mark)) {
         const btnTag = /<button\b[^>]*>/.exec(el)?.[0];
         if (!btnTag) {
-          problems.add(`${mark}: draws no button for the declared part (${label})`);
+          problems.add(`${mark}: draws no button for the declared part (${list[0]})`);
           continue;
         }
         if (/\saria-busy="true"/.test(btnTag)) continue;
         const at = el.indexOf(btnTag);
         const btn = at >= 0 ? (elementAt(el, at) ?? btnTag) : btnTag;
         const name = accessibleOf(el, btnTag, btn).name;
-        if (name !== label) problems.add(`${mark}: named "${name}", not the declared part label "${label}"`);
+        const exact = filled.get(mark);
+        // Item 142: a part's label may be a template filled through 101's values (or a declared variant): the drawn name
+        // must equal a filled instance of the label or a variant (the filled labels its bindings carry included).
+        const ok = (exact?.has(name) ?? false) || list.some((t) => filledMatches(t, name));
+        if (!ok) problems.add(`${mark}: named "${name}", not the declared part label "${list[0]}"${list.length > 1 ? ` (or a declared variant: ${list.slice(1).join(" / ")})` : ""}`);
       }
     }
   }
@@ -2146,12 +2216,18 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
     // description; every radio the page draws is one of these cards. A model row's switch-form none checks its #none
     // toggle's name instead.
-    fail(choiceCardProblems(screen, page, ready), `${screen}: choice cards and the radios drawn outside them`);
+    fail(
+      choiceCardProblems(screen, page, ready, (id) => {
+        const form = readyForms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+        return form ? form.field(id as never).value() : undefined;
+      }),
+      `${screen}: choice cards and the radios drawn outside them`,
+    );
     // Item 120: a part-pick button's accessible name is the plain-data label in the page editor's copy, in every state
     // that draws it (never a screen literal).
     fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
     // Item 52: a declared part button's words are its declaration's part label.
-    fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose words aren't their declaration's part label`);
+    fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)], settingsList(), [...Object.values(actions ?? {}), ...named.flatMap((n) => n.actions)]), `${screen}: part buttons whose words aren't their declaration's part label`);
     // Item 93: a switch list draws one switch per item, marked <id>#<item> and named by the declaration's filled template.
     const allStateOuts = [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)];
     fail(

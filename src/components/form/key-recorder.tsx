@@ -14,8 +14,9 @@
  * are Settings → Keyboard's words today.
  */
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import type { RowBinding } from "../../../shared/settings-kit";
+import type { ConfirmQuestion, RowBinding, RowConfirmBinding, RowConfirmCopy } from "../../../shared/settings-kit";
 import { formatChord } from "../../lib/key-bindings";
+import { RowConfirm } from "./row-confirm";
 import { IDLE, isListening, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
 import { keyPlatform } from "../../lib/type-anywhere";
 import { announce } from "../../lib/ui-state";
@@ -76,6 +77,53 @@ export const KEY_RECORDER_WORDS = {
 
 type WordKey = keyof typeof KEY_RECORDER_WORDS;
 
+/**
+ * What a row raises its confirm with (item 142): the confirm's question words (from the declaration's `confirmBy`),
+ * the yes button's words and optional words and marks (`RowConfirmCopy`). null: pick the chord at once.
+ */
+export interface KeyRecorderConfirmAsk {
+  question: ConfirmQuestion;
+  /** The yes button's visible words ("Use It Anyway", "Reset Anyway", "Swap Keys", "Use It Here"). */
+  yes: string;
+  /** Words and part marks, as RowConfirm's copy. */
+  parts?: NonNullable<RowConfirmCopy["parts"]>;
+  name?: string;
+}
+
+/**
+ * A confirm the row raises before picking a recorded chord (item 142: Keyboard's judged key confirm, asked from
+ * keyboard.sets' `confirmBy` recordingQuestion). `binding` is made by createRowConfirm over the declaration; `ask`
+ * judges a recorded chord: answers the confirm's words when the person must decide, or null to pick it straight away.
+ * One ask at a time (ask-once); on yes the row calls `onConfirmed(chord)` when given, else `field.pick(chord)`.
+ */
+export interface KeyRecorderConfirm {
+  binding: RowConfirmBinding;
+  ask(chord: string): KeyRecorderConfirmAsk | null;
+  /** Confirmed: the screen applies the chord (its own rule). Left out, the row picks it through `field.pick`. */
+  onConfirmed?(chord: string): void;
+  /** Cancelled (the person, or the visit's end closing the confirm). */
+  onCancel?(): void;
+}
+
+/**
+ * Item 142: raises a recorded chord's confirm on `confirm.binding` — one ask at a time (ask-once: nothing when one is
+ * already open), calling `onYes` when the person agrees and `confirm.onCancel` when they refuse or the visit's end
+ * closes it; `onDone` runs either way. Answers whether it raised one.
+ */
+export function raiseRecordedConfirm(confirm: KeyRecorderConfirm, spec: KeyRecorderConfirmAsk, onYes: () => void, onDone?: () => void): boolean {
+  if (confirm.binding.asking() !== null) return false;
+  void confirm.binding.ask(spec.question).then((reply) => {
+    try {
+      const yes = typeof reply === "boolean" ? reply : reply.yes;
+      if (yes) onYes();
+      else confirm.onCancel?.();
+    } finally {
+      onDone?.();
+    }
+  });
+  return true;
+}
+
 /** Plain-data placeholders: `{name}` takes `values[name]`, anything else is left as written. */
 const fill = (text: string, values: Readonly<Record<string, string>>): string => text.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
 
@@ -88,6 +136,8 @@ export function KeyRecorderRow(props: {
    * while idle. A screen keeps its own controls (today's "No Key" and Reset show only while recording) off it.
    */
   onRecording?: (recording: boolean) => void;
+  /** A confirm the row raises before picking a recorded chord (item 142: Keyboard's judged key confirm). */
+  confirm?: KeyRecorderConfirm;
 }) {
   const field = props.field;
   const id = field.decl.id;
@@ -102,6 +152,7 @@ export function KeyRecorderRow(props: {
   const describedBy = rowDescribedBy(field, fid, why);
   const chord = (): string | null => (field.value() as string | null | undefined) ?? null;
   const [capture, setCapture] = createSignal<KeyCapture>(IDLE);
+  const [asking, setAsking] = createSignal<KeyRecorderConfirmAsk | null>(null);
   const recording = () => capture().state === "listening";
   const held = (): string | null => {
     const c = capture();
@@ -137,8 +188,27 @@ export function KeyRecorderRow(props: {
         break;
       case "record": {
         // The chord it already has: nothing to save, and today's words say so.
-        if (outcome.chord === chord()) announce(fill(word("keeps"), { label: field.decl.label, key: fmt(outcome.chord) }));
-        else field.pick(outcome.chord);
+        if (outcome.chord === chord()) {
+          announce(fill(word("keeps"), { label: field.decl.label, key: fmt(outcome.chord) }));
+          break;
+        }
+        // Item 142: a judged chord asks first through the kit's confirm (same marks as a ButtonRow's); ask-once: a
+        // second record while one is open asks nothing again.
+        const c = props.confirm;
+        const spec = c?.ask(outcome.chord) ?? null;
+        if (!c || !spec) {
+          field.pick(outcome.chord);
+          break;
+        }
+        if (raiseRecordedConfirm(
+          c,
+          spec,
+          () => {
+            if (c.onConfirmed) c.onConfirmed(outcome.chord);
+            else field.pick(outcome.chord);
+          },
+          () => setAsking(null),
+        )) setAsking(spec);
         break;
       }
     }
@@ -226,6 +296,15 @@ export function KeyRecorderRow(props: {
             {buttonText()}
           </button>
         </div>
+        <Show when={props.confirm && asking()}>
+          {(a) => (
+            <RowConfirm
+              binding={props.confirm!.binding}
+              confirmLabel={a().yes}
+              copy={{ ...(a().parts ? { parts: a().parts } : {}), ...(a().name !== undefined ? { name: a().name } : {}) }}
+            />
+          )}
+        </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />

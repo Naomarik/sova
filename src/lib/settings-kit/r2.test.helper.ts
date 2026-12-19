@@ -251,6 +251,44 @@ async function prepareOwnerDefault(decl: Setting<any>, world: R2World): Promise<
   await world.remove(decl.id as SettingOnlyId);
 }
 
+/** A form's save as its screen sends it: an own-confirm form through its hold's open confirm, any other its save. */
+async function sendForm(form: FormBinding<any>): Promise<SaveOutcome> {
+  if (form.spec.save !== "own-confirm") return form.save();
+  const held = createHeld(form);
+  assert.ok(held.begin(), `${form.label}: the screen's confirm didn't open (waits: ${held.waits()})`);
+  return held.confirm();
+}
+
+/**
+ * Every other setting of the form set to a valid value that isn't its default, and saved once, so a save that puts a
+ * neighbour back (a whole-file write that drops an untouched key) is seen: each neighbour's owner must then keep it.
+ * Settings a condition of `decl` names are left to the condition. Answers the neighbours and the values they hold.
+ */
+async function seedNeighbours(decl: Setting<any>, form: FormBinding<any>, world: R2World): Promise<Map<SettingOnlyId, unknown>> {
+  const conditions = new Set([decl.visibleWhen?.setting, decl.enabledWhen?.setting].filter(Boolean));
+  const seeded = new Map<SettingOnlyId, unknown>();
+  for (const nid of form.spec.settings as readonly SettingOnlyId[]) {
+    if (nid === decl.id || conditions.has(nid)) continue;
+    const nf = form.field(nid) as FieldBinding<any>;
+    const n = nf.decl as Setting<any>;
+    if (n.kind === "composite" || n.kind === "list" || n.kind === "model") continue;
+    const edge = r2Edges(n).find((e) => e.valid && (e.input !== undefined || e.pick !== undefined) && !isDeepStrictEqual(e.value, n.default) && !isDeepStrictEqual(e.value, nf.saved()));
+    if (!edge) continue;
+    applyEdge(nf, edge);
+    if (nf.problem() !== null || !nf.shown() || nf.disabled() !== null) {
+      form.discard();
+      continue;
+    }
+    seeded.set(nid, edge.value);
+  }
+  if (form.dirty()) {
+    const out = await sendForm(form);
+    assert.equal(out.status, "saved", `${decl.id}: seeding its neighbours (${[...seeded.keys()].join(", ")}) answered ${shown(out)}`);
+  }
+  for (const [nid, v] of seeded) assert.deepEqual(await world.readOwner(nid), v, `${decl.id}: the seeded neighbour ${nid} isn't stored`);
+  return seeded;
+}
+
 /** An immediate form saves as the field changes; wait for that in-flight save before changing it again or discarding. */
 async function quiesce(form: FormBinding<any>): Promise<void> {
   if (form.spec.save === "immediate" && form.saving()) await form.save();
@@ -351,6 +389,8 @@ export const R2_CHECKS: readonly R2Check[] = [
         const f = declOfForm(decl, form);
         const id = decl.id as SettingOnlyId;
         const ownConfirm = spec.save === "own-confirm";
+        // P2: neighbours away from their defaults first, so a save that resets one is seen.
+        const neighbours = await seedNeighbours(decl, form, world);
         for (const edge of valid) {
           await prepareConditions(decl, form);
           applyEdge(f, edge);
@@ -403,6 +443,10 @@ export const R2_CHECKS: readonly R2Check[] = [
             }
           }
           assert.deepEqual(f.saved(), edge.value, `${decl.id}: after saving ${edge.why}, the form's saved value is ${shown(f.saved())}`);
+          for (const [nid, v] of neighbours) {
+            const now = await world.readOwner(nid);
+            assert.deepEqual(now, v, `${decl.id}: saving ${edge.why} reset its neighbour ${nid} to ${shown(now)}, not ${shown(v)}`);
+          }
           form.discard();
         }
       } finally {

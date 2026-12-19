@@ -32,6 +32,8 @@ interface Breaks {
   saveWritesNothing?: boolean;
   /** The server refuses in other words than the shared rule's. */
   refusalOtherWords?: boolean;
+  /** The write drops every key it didn't change back to its default (a whole-file write that omits untouched keys). */
+  resetNeighbours?: boolean;
 }
 
 const choiceSentence = (decl: Setting<any>): string => `${decl.label} must be one of ${(decl.choices ?? []).map(String).join(", ")}.`;
@@ -74,7 +76,11 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         return Response.json({ ok: false, outcome: "refused", message, setting: id, partial: false, status: 400 } satisfies WriteAnswer<any>, { status: 400 });
       }
     }
-    for (const [id, value] of Object.entries(next)) store.set(id, value);
+    const was = values();
+    for (const [id, value] of Object.entries(next)) {
+      if (breaks.resetNeighbours && isDeepStrictEqual(value, was[id])) store.delete(id);
+      else store.set(id, value);
+    }
     return Response.json({ ok: true, read: { values: values() } } satisfies WriteAnswer<any>);
   };
 
@@ -402,6 +408,12 @@ describe("R2 generator: each planned break turns its named test red", () => {
   test("a refusal with other words → '<id>: a refused value is refused in the field's own words'", async () => {
     const failed = await runChecks(NUM, stubWorld([NUM], { refusalOtherWords: true }));
     assert.ok(failed.includes(title("refusal", NUM)), `expected the refusal-words check red; failed: ${failed.join("; ")}`);
+  });
+  test("a save that resets a neighbour of its form → '<id>: a valid value saves and the owner reads it back'", async () => {
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    const spec = stubSpec([CHOICE, SWITCH], screenOf(CHOICE.id), "R2 pair");
+    await valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH]));
+    await assert.rejects(valid.run(CHOICE, spec, stubWorld([CHOICE, SWITCH], { resetNeighbours: true })), /reset its neighbour organizations\.r2-switch/);
   });
   test("no sound check turns red for the same declaration", async () => {
     assert.deepEqual(await runChecks(NUM, stubWorld([NUM])), []);

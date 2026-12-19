@@ -73,7 +73,8 @@ async function refused(box: ReturnType<Page["locator"]>, text: string, label: st
   assert.match(said, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${label}: the footer doesn't name the form: "${said}"`);
   assert.equal(await saveButton().isDisabled(), true, `${label}: Save Changes is enabled over "${text}"`);
 }
-const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label });
+/** A checkbox, or a Settings kit switch row (role="switch", src/components/form/rows.tsx): either is checked or not. */
+const checkbox = (label: string | RegExp) => dialog().getByRole("checkbox", { name: label }).or(dialog().getByRole("switch", { name: label }));
 const box = (sel: string) => dialog().locator(sel);
 /** A group's Reset to Defaults: in the Overseer group's fieldset, else beside its section heading. */
 const resetIn = (heading: string) =>

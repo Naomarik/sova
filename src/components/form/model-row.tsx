@@ -17,6 +17,8 @@
  * contract's RowCopy.picker ("worker" | "pick" | "ref").
  */
 import { createSignal, For, onMount, Show, type JSX } from "solid-js";
+import { isServer } from "solid-js/web";
+import { liveDelegateOptions } from "../../lib/claude-catalog";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
 import type { RowProps } from "../../../shared/settings-kit";
@@ -64,7 +66,10 @@ function RowFrame(props: {
 /** Backend + Model + Effort over Delegate's options (WorkerChoice, or null = none chosen yet). */
 function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined }) {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
-  const options = () => delegateOptions();
+  // In the page: the live list (src/lib/claude-catalog.ts), read again when the Claude list changes, so a new model
+  // shows without reopening the tab. A string render reads the seeded catalogue instead, and fetches nothing.
+  const live = isServer ? null : liveDelegateOptions()[0];
+  const options = () => (live ? (live.error ? undefined : live()) : undefined) ?? delegateOptions();
   const info = () => ({ backends: delegateBackends() ?? [] });
   const choice = (): DraftChoice => value() ?? { backend: (info().backends[0]?.id ?? "claude-code") as DelegateBackendId, model: "", effort: "" };
   const pick = (next: DraftChoice) => props.field.pick(next);

@@ -116,6 +116,21 @@ test("the sections are the brief's, in order, and every hint is today's, timing 
   assert.ok(!/When work begins|How a plan reads|Added to a plan/.test(out), "none of J's sample captions");
 });
 
+test("the options' names and one-line descriptions are today's, in order; the legends and switch labels are today's", async () => {
+  const { form } = await loaded();
+  const out = render(form);
+  const options = [...out.matchAll(/<span class="choice-title">([^<]*)<\/span>(?:<span class="choice-desc">([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(options, [
+    ["Eager", "Opens an alignment card for any request that implies work, and leans toward asking first."],
+    ["Careful", "Opens one when you want something changed; questions get their answer in chat."],
+    ["Project manager", "Screens, wording and behaviour only; no code. Technical detail folded into notes."],
+    ["Simplified", "Short sentences in everyday words, fewer items."],
+    ["Technical", "Files, code and technical trade-offs in the plan."],
+  ]);
+  assert.deepEqual([...out.matchAll(/<legend class="[^"]*">([^<]+)</g)].map((m) => m[1]!.trim()), ["Eagerness", "Writing style", "Visuals"]);
+  for (const label of ["Draw when it helps", "Adversarial review"]) assert.ok(out.includes(`<span class="toggle-title">${label}`), label);
+});
+
 test("Reset Alignment to Defaults stages Plan choices' defaults only; Adversarial review keeps its value", async () => {
   const { s, form } = await loaded({ align: { style: "simplified", visuals: true, eagerness: "careful" }, review: true });
   const items: readonly object[] = (PAGE.sections as readonly { items: readonly object[] }[]).flatMap((x) => x.items);

@@ -9,4 +9,8 @@ await r1Render("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
   words: "ALIGNMENT_WORDS",
   views: "ALIGNMENT_VIEWS",
+  unquoted: {
+    "ALN-002": { Alignment: "the form's name in the dialog's footer (Unsaved: Alignment), drawn by the footer, not the page" },
+    "ALN-014": { default: "the stored value of Technical, never shown" },
+  },
 });

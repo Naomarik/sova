@@ -25,7 +25,7 @@ import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, ScreenForm, S
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
-import { createForm } from "./form";
+import { createForm, createHeld } from "./form";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CACHE_DIR = join(ROOT, ".cache", "settings-kit-ssr");
@@ -41,6 +41,11 @@ export interface R1Parts {
   views?: string;
   /** The export name of its editors by page editor name (PageView's `editors`), when its page names an editor. */
   editors?: string;
+  /**
+   * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
+   * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
+   */
+  unquoted?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
 export interface R1Screen {
@@ -296,7 +301,8 @@ function defaultsOf(spec: FormSpec<any>): FormRead<any> {
 }
 
 /** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
-function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: "fail" }): FormSpec<any> {
+type WriteMode = "fail" | "partial" | "hang";
+function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
@@ -305,12 +311,14 @@ function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: "fail" }):
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
+      if (mode.write === "partial") return { ok: false, outcome: "failed", message: "r1: one part didn't land", partial: true };
+      if (mode.write === "hang") return new Promise<never>(() => {});
       return { ok: true, read: defaultsOf(spec) };
     }) as FormSpec<any>["write"],
   };
 }
 
-function makeForms(screen: Screen, mode: { read?: "fail"; write?: "fail" } = {}): FormBinding<any>[] {
+function makeForms(screen: Screen, mode: { read?: "fail"; write?: WriteMode } = {}): FormBinding<any>[] {
   const specs = FORMS[screen] as readonly ScreenForm<Screen>[] | undefined;
   assert.ok(specs, `r1: ${screen} has no forms`);
   return specs.map((spec) => createForm(fakeSpec(spec, mode), NO_TRANSPORT, plainCells) as unknown as FormBinding<any>);
@@ -382,11 +390,67 @@ function makeDirty(forms: readonly FormBinding<any>[]): boolean {
   return false;
 }
 
+/** A form's save as its screen sends it: an own-confirm form through its hold's open confirm, any other its save. */
+function sendOf(form: FormBinding<any>): ReturnType<FormBinding<any>["save"]> {
+  if (form.saves !== "own-confirm") return form.save();
+  const held = createHeld(form);
+  assert.ok(held.begin(), `r1: ${form.label}'s confirm doesn't open over a valid edit`);
+  return held.confirm();
+}
+
+/** Every element carrying `data-item="<mark>"`, whole (its tag through its matching close), in a string render. */
+export function elementsOf(out: string, mark: string): string[] {
+  const found: string[] = [];
+  const needle = `data-item="${mark}"`;
+  for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+    const start = out.lastIndexOf("<", at);
+    const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
+    if (!name) continue;
+    if (/^(input|br|img|hr|meta|link)$/i.test(name)) {
+      found.push(out.slice(start, out.indexOf(">", at) + 1));
+      continue;
+    }
+    const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
+    tag.lastIndex = start;
+    let depth = 0;
+    let end = out.length;
+    for (let m = tag.exec(out); m; m = tag.exec(out)) {
+      depth += m[1] ? -1 : 1;
+      if (depth === 0) {
+        end = m.index + m[0].length;
+        break;
+      }
+    }
+    found.push(out.slice(start, end));
+  }
+  return found;
+}
+
+/** What a piece of a render says: tags dropped, entities read, spaces collapsed. */
+export const textOf = (html: string): string =>
+  html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** The words a parity item quotes ("…"), from its text before the inventory's notes. */
+const quotesOf = (text: string): string[] => [...text.split(" — ")[0]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+
+/** Every control in a render (input, button, select, textarea), and whether it is off. */
+const controlsOf = (out: string): { tag: string; off: boolean }[] =>
+  [...out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)].map((m) => ({ tag: m[0], off: /\sdisabled(?:=""|\s|>|\/)/.test(m[0]) }));
+
 const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 interface ParityItem {
   to: string | null;
+  text?: string;
 }
 
 /** The parity items of one screen (shared/settings/parity.json: `to` is a declaration, a part, or a frame part). */
@@ -439,10 +503,27 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.ok(makeDirty(failedForms), `r1: ${screen}: no drawn field can be changed to show the save-failed state`);
     const failing = failedForms.find((f) => f.dirty() && f.problem() === null);
     assert.ok(failing, `r1: ${screen}: no dirty form after the edit`);
-    const outcome = await failing.save();
+    const outcome = await sendOf(failing);
     assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
     assert.ok(failing.error() !== null, `r1: ${screen}: the failed save set no form error`);
     const saveFailed = render(failedForms);
+
+    // Saving: a valid edit whose write is still in flight.
+    const savingForms = makeForms(screen, { write: "hang" });
+    for (const f of savingForms) await f.load();
+    showConditionalRows(savingForms);
+    assert.ok(makeDirty(savingForms), `r1: ${screen}: no drawn field can be changed to show the saving state`);
+    const inFlight = savingForms.find((f) => f.dirty() && f.problem() === null)!;
+    void sendOf(inFlight);
+    const saving = render(savingForms);
+
+    // Saved in part: one part landed, the rest didn't.
+    const partForms = makeForms(screen, { write: "partial" });
+    for (const f of partForms) await f.load();
+    showConditionalRows(partForms);
+    assert.ok(makeDirty(partForms), `r1: ${screen}: no drawn field can be changed to show the partial state`);
+    await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
+    const partial = render(partForms);
 
     const where: Record<string, Set<string>> = {
       [`frame:${screen}#loading`]: reading,
@@ -462,6 +543,34 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.match(readFailed, new RegExp(escapeRe(words.readFailed)), `${screen}: the read-failed banner lacks its words`);
     assert.match(readFailed, /Nothing was changed\./);
     assert.match(saveFailed, /Couldn't save the change\./, `${screen}: the save-failed banner lacks its title`);
+    assert.match(textOf(elementsOf(saveFailed, `frame:${screen}#save-error`).join(" ")), /Your saved setting is unchanged\./, `${screen}: a save that landed nothing says so`);
+
+    // A save that landed in part never says the saved setting is unchanged.
+    const partBanner = textOf(elementsOf(partial, `frame:${screen}#save-error`).join(" "));
+    assert.match(partBanner, /Couldn't save the change\./, `${screen}: the partial save shows no banner`);
+    assert.ok(!/unchanged/.test(partBanner), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner}`);
+
+    // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
+    const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
+    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
+    if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
+
+    // Each item's quoted words are inside its marked element, in the state it shows in.
+    const renders: Record<string, string> = {
+      [`frame:${screen}#load-error`]: readFailed,
+      [`frame:${screen}#save-error`]: saveFailed,
+    };
+    const ready = render(readyForms);
+    const unsaid: string[] = [];
+    for (const [id, it] of items) {
+      if (!it.to || !it.text) continue;
+      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
+      for (const q of quotesOf(it.text)) {
+        if (parts.unquoted?.[id]?.[q]) continue;
+        if (!inside.includes(q)) unsaid.push(`${id} → ${it.to}: "${q}"`);
+      }
+    }
+    assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
   });
 }
 

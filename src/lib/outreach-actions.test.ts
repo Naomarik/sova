@@ -439,6 +439,10 @@ test("a peer switched off and on again is not an unsaved change: the list compar
   part.pick(false);
   part.pick(true);
   assert.equal(form.dirty(), false, "back to the same peers (in another order) is no change");
+  const first = form.part("outreach.accept-from" as never, peerPart("nA", "A") as never) as unknown as { pick(v: boolean): void };
+  first.pick(false);
+  first.pick(true);
+  assert.equal(form.dirty(), false, "the first peer switched off and on again is no change either");
   const p = form.part("outreach.accept-from" as never, ACCEPT_MODE as never) as unknown as { value(): unknown };
   assert.equal(p.value(), undefined, "some peers check neither named mode");
 });

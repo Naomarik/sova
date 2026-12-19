@@ -1,5 +1,8 @@
+import { createSignal } from "solid-js";
 import type { DecisionKeyInfo, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../../shared/protocol";
 import { RECONCILE_DEFAULT } from "../../../shared/decisions";
+import { sameChoice } from "../delegate-form";
+import { noWarnings, placeWarnings, type PlacedWarnings } from "../decision-form";
 import { DECISIONS } from "../../../shared/settings/decisions";
 import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { knowDeclarations } from "../settings-kit/declarations";
@@ -13,6 +16,17 @@ type Ids = Exclude<SettingIdsOf<"decisions">, "decisions.jev-key">;
 
 /** Settings → Decisions' one staged read and write: `decisions.json` through its owner's route. */
 const URL = "/api/settings/decisions";
+
+/**
+ * The last save's notes placed by section (decision-form.ts `placeWarnings`): the fallback's under its row
+ * (DEC-030), the features' under the switches (DEC-037), and the rest — notes that name no section — are the form's
+ * own save notes, which the page shows as "Saved, with notes." (DEC-006).
+ */
+const [warnings, setWarnings] = createSignal<PlacedWarnings>(noWarnings());
+export { warnings as decisionWarnings };
+export function clearDecisionWarnings(): void {
+  setWarnings(noWarnings());
+}
 
 /** What the read carries besides the values: the retired `features.tags` switch, kept in the file as it was. */
 interface DecisionsRead extends FormRead<Ids> {
@@ -58,7 +72,9 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   };
   const a = await route<DecisionSaveResult>(t, URL, { method: "PUT", body });
   if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
-  return { ok: true, read: readOf(a.body.settings), notes: a.body.warnings };
+  const placed = placeWarnings(warnings(), a.body.warnings ?? [], !sameChoice((fresh as DecisionsRead).values["decisions.fallback"] as never, next["decisions.fallback"] as never));
+  setWarnings(placed);
+  return { ok: true, read: readOf(a.body.settings), notes: placed.other };
 }
 
 /**

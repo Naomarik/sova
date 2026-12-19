@@ -2,9 +2,9 @@ import { createSignal } from "solid-js";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSettingsInfo, DecisionChainStatus, DelegateOptions } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, FormSpec, SaveFailure } from "../../shared/settings-kit";import { DECISIONS } from "../../shared/settings/decisions";
 import { getDecisionOptions, getDecisionSettings } from "./api";
-import { keyAfterProbe, keyInputIssue } from "./decision-form";
+import { keyAfterProbe, keyInputIssue, type PlacedWarnings } from "./decision-form";
 import { joinFooter } from "./settings-draft";
-import { DECISIONS_FORM, DECISIONS_KEY_FORM, putKey } from "./settings-forms/decisions";
+import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings, putKey } from "./settings-forms/decisions";
 import { createAction } from "./settings-kit/actions";
 import { createForm, type FormOptions } from "./settings-kit/form";
 import { route } from "./settings-kit/http";
@@ -50,14 +50,10 @@ const [options, setOptions] = createSignal<DelegateOptions | undefined>(undefine
 const [optionsFailed, setOptionsFailed] = createSignal(false);
 const [probe, setProbe] = createSignal<DecisionProbeResult | null>(null);
 const [probeError, setProbeError] = createSignal<string | null>(null);
-/** The last successful staged save's notes; WAITING ON KIT for FormBinding's last-save notes to land. */
-const [notes, setNotes] = createSignal<readonly string[]>([]);
+/** The last save's notes by section (DEC-030, DEC-037), from the staged form's own write. */
+export { clearDecisionWarnings, decisionWarnings };
 
-export { info as decisionInfo, options as decisionOptions, optionsFailed as decisionOptionsFailed, probe as decisionProbe, probeError as decisionProbeError, notes as decisionNotes };
-
-export function setDecisionNotes(next: readonly string[]): void {
-  setNotes(next);
-}
+export { info as decisionInfo, options as decisionOptions, optionsFailed as decisionOptionsFailed, probe as decisionProbe, probeError as decisionProbeError };
 
 /** Read GET /api/settings/decisions afresh; a failed read leaves the last answer (the forms' banner says why). */
 export async function readDecisionInfo(): Promise<void> {
@@ -94,7 +90,7 @@ export interface DecisionOverride {
   optionsFailed?: boolean;
   probe?: DecisionProbeResult | null;
   probeError?: string | null;
-  notes?: readonly string[] | null;
+  notes?: PlacedWarnings | null;
   formError?: SaveFailure | null;
   keyEditing?: boolean;
   keyConfirm?: string | null;

@@ -10,4 +10,6 @@ await r1Render("decisions", {
   words: "DECISIONS_WORDS",
   views: "DECISIONS_VIEWS",
   editors: "DECISIONS_EDITORS",
+  options: "DECISIONS_FORM_OPTIONS",
+  states: "DECISIONS_STATES",
 });

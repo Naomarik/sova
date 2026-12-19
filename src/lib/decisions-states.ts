@@ -9,7 +9,7 @@ import type {
   WorkerChoice,
 } from "../../shared/protocol";
 import type { FormBinding } from "../../shared/settings-kit";
-import { REMOVE_KEY_QUESTION } from "./decision-form";
+import { noWarnings, REMOVE_KEY_QUESTION, type PlacedWarnings } from "./decision-form";
 import type { DecisionOverride } from "./decisions-draft";
 
 /**
@@ -79,7 +79,12 @@ export interface DecisionStateData {
   snapshot: DecisionOverride;
   /** Edits the screen's forms (already read) before drawing: typed text, a pick, an invalid list. */
   edit?: (forms: readonly FormBinding<any>[]) => void;
+  /** Puts the forms through a save before drawing (the saved-with-notes banner, DEC-006): the server's notes. */
+  save?: readonly string[];
 }
+
+/** One section's notes: `placeWarnings`' own shape. */
+const placed = (notes: Partial<PlacedWarnings>): PlacedWarnings => ({ ...noWarnings(), ...notes });
 
 const staged = (forms: readonly FormBinding<any>[]) => forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
 const keyForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev-key"));
@@ -97,13 +102,17 @@ const pickFallback = (v: WorkerChoice | null) => (forms: readonly FormBinding<an
 const typeKey = (raw: string) => (forms: readonly FormBinding<any>[]) => {
   looseField(keyForm(forms), "decisions.jev-key").input(raw);
 };
+const pickJev = (on: boolean) => (forms: readonly FormBinding<any>[]) => {
+  looseField(staged(forms), "decisions.jev").pick(on);
+};
 
 /** One probe-result state per failure word DEC-023 lists, so every drawn failure phrase is covered. */
 const FAILURE_STATES: readonly [string, DecisionProviderIdForProbe, DecisionFailure][] = [
   ["rate-limit", "jev", "rate-limit"],
   ["timeout", "jev", "timeout"],
   ["network", "jev", "network"],
-  ["auth", "claude-code", "auth"],
+  ["auth", "jev", "auth"],
+  ["auth-other", "claude-code", "auth"],
   ["quota", "jev", "quota"],
   ["overloaded", "jev", "overloaded"],
   ["server", "jev", "server"],
@@ -126,6 +135,11 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
     shows: ["decisions.chain#unavailable", "decisions.fallback#suggested"],
     snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
   },
+  "saved-notes": {
+    shows: ["frame:decisions#save-notes"],
+    snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
+    save: ["Open chats pick the new choices up at their next message."],
+  },
   answering: {
     shows: [],
     snapshot: { info: info({ key: KEY_OK, chain: READY_CHAIN(), settings: { ...SETTINGS, features: { attention: false, tags: false, reconcile: true } } }), options: OPTIONS, optionsFailed: false },
@@ -133,6 +147,7 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
   "jev-off": {
     shows: [],
     snapshot: { info: info({ settings: { ...SETTINGS, jev: { enabled: false } }, key: KEY_OK, chain: NO_CHAIN() }), options: OPTIONS, optionsFailed: false },
+    edit: pickJev(false),
   },
   "jev-rejected": {
     shows: [],
@@ -275,7 +290,7 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
       info: info({ key: KEY_OK, chain: READY_CHAIN() }),
       options: OPTIONS,
       optionsFailed: false,
-      notes: ["Fallback model: haiku is off by policy", "Not verified, because pi couldn't list its models (offline): Fallback model"],
+      notes: placed({ fallback: ["haiku is off by policy", "Not verified, because pi couldn't list its models (offline): Fallback model"] }),
     },
     edit: pickFallback(HAIKU),
   },
@@ -314,7 +329,7 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
       info: info({ key: KEY_OK, chain: READY_CHAIN() }),
       options: OPTIONS,
       optionsFailed: false,
-      notes: ["Nothing can answer. The features stay unavailable and send nothing until one is."],
+      notes: placed({ features: ["Nothing can answer. The features stay unavailable and send nothing until one is."] }),
     },
   },
   "exclusions-invalid": {

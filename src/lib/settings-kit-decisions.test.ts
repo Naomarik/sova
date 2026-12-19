@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
-import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
+import { clearDecisionWarnings, DECISIONS_FORM, DECISIONS_KEY_FORM, decisionWarnings } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import type { Transport } from "../../shared/settings-kit";
@@ -87,13 +87,15 @@ test("saving writes the whole decisions file, keeping the retired tags value and
   assert.ok(!form.dirty());
 });
 
-test("messageLabels is left out while off, and the server's warnings are the form's save notes", async () => {
+test("messageLabels is left out while off; the server's notes split by section: features under the switches, the rest the form's save notes", async () => {
   const { s, form } = await loaded({ features: { attention: true, tags: false, reconcile: false, messageLabels: true } });
-  s.warnings = ["Nothing can answer. The features stay unavailable and send nothing until one is."];
+  const featureNote = "Nothing can answer. The features stay unavailable and send nothing until one is.";
+  s.warnings = [featureNote, "Open chats pick it up at their next message."];
   form.field("decisions.message-labels").pick(false);
   const out = await form.save();
   assert.equal(out.status, "saved");
-  assert.deepEqual(out.status === "saved" && out.notes, s.warnings);
+  assert.deepEqual(out.status === "saved" && out.notes, ["Open chats pick it up at their next message."], "notes that name no section stay the form's save notes (DEC-006)");
+  assert.deepEqual(decisionWarnings().features, [featureNote], "the features' note is placed under the switches (DEC-037)");
   assert.equal("messageLabels" in s.puts[0]!.features, false, "off is absent, as the file keeps it");
   assert.equal(s.puts[0]!.features.reconcile, false, "reconcile off is written as false, not dropped");
 });

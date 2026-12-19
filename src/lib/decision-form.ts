@@ -203,3 +203,32 @@ export function offeredSuggestions(suggestions: WorkerChoice[], options: Delegat
     return !!m && m.efforts.includes(s.effort) && !m.denied;
   });
 }
+
+/** The last save's notes, placed under the section each is about (DEC-006, DEC-030, DEC-037). */
+export interface PlacedWarnings {
+  fallback: string[];
+  features: string[];
+  other: string[];
+}
+
+export const noWarnings = (): PlacedWarnings => ({ fallback: [], features: [], other: [] });
+
+const FALLBACK_LABEL = "Fallback model: ";
+
+/**
+ * Sorts the server's notes: the fallback's own ("Fallback model: …", shown without the label under that row, and
+ * "Not verified, because …: Fallback model"), the features' ("… The features stay unavailable …"), and the rest
+ * ("Saved, with notes."). The fallback's notes come only with a changed fallback, so they stay until the next save
+ * that changes it; the rest are the server's view at every save and are replaced by each.
+ */
+export function placeWarnings(prev: PlacedWarnings, warnings: readonly string[], fallbackChanged: boolean): PlacedWarnings {
+  const next = noWarnings();
+  for (const w of warnings) {
+    if (w.startsWith(FALLBACK_LABEL)) next.fallback.push(w.slice(FALLBACK_LABEL.length));
+    else if (w.startsWith("Not verified") && w.endsWith("Fallback model")) next.fallback.push(w);
+    else if (w.includes("The features stay unavailable")) next.features.push(w);
+    else next.other.push(w);
+  }
+  if (!fallbackChanged && next.fallback.length === 0) next.fallback = prev.fallback;
+  return next;
+}

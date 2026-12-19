@@ -25,7 +25,7 @@ const { PageView, words, views, editors } = await loadR1Screen("decisions", {
   editors: "DECISIONS_EDITORS",
 });
 type ScreenModule = {
-  DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> }>>;
+  DECISIONS_STATES: Readonly<Record<string, { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): Record<string, never> | Promise<Record<string, never>> }>>;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 
@@ -82,7 +82,7 @@ async function loadedForms(): Promise<readonly FormBinding<any>[]> {
 
 async function renderState(name?: string): Promise<{ out: string; forms: readonly FormBinding<any>[] }> {
   const forms = await loadedForms();
-  if (name) screen.DECISIONS_STATES[name]!.enter({ forms });
+  if (name) await screen.DECISIONS_STATES[name]!.enter({ forms });
   else setDecisionOverride({ forms });
   const out = html(() => PageView({ page: PAGE, forms, words, views, editors }));
   return { out, forms };

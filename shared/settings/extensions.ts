@@ -91,6 +91,7 @@ export const EXTENSIONS = screen("extensions", {
     words: ["Keep", "Also delete its data"],
     confirm: "Remove {title}? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.",
     confirmBy: { module: "shared/extension-questions.ts", name: "removeQuestion" },
+    confirmOptions: [{ key: "delete-data", label: "Also delete its data" }],
     store: "extensions",
     effects: [
       { context: "extensions", when: "at-once", note: "its program stops, its key stops working, its approval and link trust go; its data too when asked", by: ["server/extension-loader.ts"] },

@@ -1,3 +1,4 @@
 import type { Reader } from "../reader.test.helper";
 
-export const READER: Reader[] = [{ module: "overseer-store", names: ["readOverseerSettings", "pairNotesSetting", "parseSettings", "patchOverseerSettings"] }];
+// This store has no owner reader in this scan.
+export const READER: Reader[] | undefined = undefined;

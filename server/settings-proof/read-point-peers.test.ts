@@ -275,7 +275,7 @@ describe("a damaged peers.json never hands out default settings beside the peer 
     loginKinds: "api-keys",
   });
   const GOOD = { hostLabel: "Stored Name", sync: { settings: false, themes: false, extensions: false, logins: false }, frontDoor: "https://door-a.example", loginKinds: "api-keys" } as const;
-  const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string }) => ({
+  const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string | null }) => ({
     hostLabel: s.hostLabel,
     sync: s.sync,
     frontDoor: s.frontDoor,

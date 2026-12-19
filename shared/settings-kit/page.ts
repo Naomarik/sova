@@ -37,10 +37,13 @@ type IdsOfKind<S extends Screen, K extends "action" | "fact"> = { [I in OwnIds<S
 export const ROW_KINDS = ["switch", "choice", "number", "text", "list", "model"] as const;
 
 /**
- * A parity target inside the screen: a frame part (`frame:<screen>#<part>`), a part of one of its declarations, or one
- * of its declared actions by its own id (a page-only button the kit draws, such as a reset).
+ * A parity target inside the screen: a frame part (`frame:<screen>#<part>`) or a part of one of its declarations
+ * (`<id>#<part>`). A view's parts are these only; a declared action's bare id is a reset's part (change 5,
+ * `ResetPartOf`).
  */
-export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}` | IdsOfKind<S, "action">;
+export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}`;
+/** A reset's part: as `PartOf`, or one of the screen's declared actions by its own id (Alignment's reset). */
+export type ResetPartOf<S extends Screen> = PartOf<S> | IdsOfKind<S, "action">;
 
 /**
  * Addresses a way in may open at, inside an item: a link, a search hit or an opener brings that item, or the part of
@@ -65,18 +68,22 @@ export type PageItem<S extends Screen> =
   | { button: IdsOfKind<S, "action">; hint?: string }
   /**
    * A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings
-   * (field.ts `EditorProps`), with the page's words for it by part.
+   * (field.ts `EditorProps`), with the page's words for it by part. `actions`: the declared buttons whose marks
+   * the editor draws inside it (each counted for its section, and R1 checks each is drawn inside the editor, and
+   * that no other action's mark is).
    */
-  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>> } & Addressed)
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>>; actions?: readonly IdsOfKind<S, "action">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
-  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: PartOf<S> }
+  | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**
    * A part of the screen's own that changes nothing (a sample, a list of what elsewhere overrides these, with
-   * links), drawn by the screen's component under the parity parts it names.
+   * links), drawn by the screen's component under the parity parts it names. `facts`: the declared read-only facts
+   * whose marks the view draws (each counted for its section, and R1 checks each is drawn inside the view's parts,
+   * and that no other fact's mark is, unless the view's parts already name it).
    */
-  | ({ view: string; parts: readonly PartOf<S>[] } & Addressed);
+  | ({ view: string; parts: readonly PartOf<S>[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed);
 
 /**
  * A section of a page. `id` is its address within the screen (a way in may open at it); `title` is drawn as the

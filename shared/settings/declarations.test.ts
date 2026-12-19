@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { defaultConfig } from "../../pi-config/extensions/topic-outline/config.ts";
 import { describe, test } from "node:test";
 import {
   CONTEXTS,
@@ -83,7 +84,19 @@ describe("every declaration", () => {
     for (const d of all) for (const c of [d.visibleWhen, d.enabledWhen]) if (c) assert.ok(declOf(c.setting), `${d.id} depends on ${c.setting}`);
   });
 
-  test("two settings never share one key of one store", () => {
+  test("summaries.line-models' default carries each summarizer's limit from topic-outline's defaultConfig (item 76)", () => {
+  const d = declOf("summaries.line-models")!;
+  assert.ok(isSetting(d), "summaries.line-models is a declared setting");
+  const def = d.default as { primary: { timeoutMs?: number; maxBudgetUsd?: number }; fallback: { timeoutMs?: number; maxBudgetUsd?: number } | null };
+  for (const [i, model] of [def.primary, def.fallback].entries()) {
+    const built = defaultConfig().summarizers[i]!;
+    assert.equal(model?.timeoutMs, built.timeoutMs, `summarizer ${i}'s timeoutMs is defaultConfig's`);
+    assert.equal(model?.maxBudgetUsd, built.maxBudgetUsd, `summarizer ${i}'s maxBudgetUsd is defaultConfig's`);
+  }
+  assert.equal(declOf("summaries.line-models") && (d as { setElsewhere?: { by: string[] } }).setElsewhere?.by[0], "server/sova-settings.ts", "the summaries.limits card sets the limits");
+});
+
+test("two settings never share one key of one store", () => {
     const seen = new Map<string, string>();
     for (const d of all.filter(isSetting)) {
       const at = `${d.store}:${d.key}`;
@@ -110,6 +123,9 @@ describe("the factories refuse a declaration that isn't one", () => {
     assert.throws(() => setting({ ...base, id: "Decisions" }), /isn't a declaration id/);
     assert.throws(() => setting({ ...base, id: "nowhere.x" }), /names no screen/);
     assert.throws(() => fact({ id: "decisions.z", label: " ", source: "probe" }), /no label/);
+    assert.throws(() => fact({ id: "decisions.z", label: "Z", searchLabel: " ", source: "probe" }), /blank searchLabel/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", searchLabel: "" }), /blank searchLabel/);
+    assert.ok(fact({ id: "decisions.z", label: "Z", searchLabel: "Zed", source: "probe" }));
   });
   test("this browser's page alone can't follow a value kept anywhere else", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);

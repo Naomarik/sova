@@ -5,7 +5,7 @@
  * `session-titles-settings.json`, one per host), with the sweep that names them.
  */
 import { latestClaude } from "../../pi-config/extensions/claude-code/catalog.ts";
-import type { SummarizerSettings, WorkerChoice } from "../protocol";
+import type { SummarizerChoice, WorkerChoice } from "../protocol";
 import { TITLE_RULES } from "../session-title-limits";
 import { action, fact, screen, setting, type Followers } from "./declare";
 
@@ -20,22 +20,42 @@ const TITLE_MODELS: Followers = [
 
 const PRIMARY: WorkerChoice = { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" };
 
+/** One model of the summary line, with its own limit in topic-outline.json's entry (timeoutMs, maxBudgetUsd). */
+export interface SummaryLineModel extends SummarizerChoice {
+  timeoutMs?: number;
+  maxBudgetUsd?: number;
+}
+
+/**
+ * The summary line's chain, `summarizers` in topic-outline.json: the primary and the fallback, each with its own
+ * timeout and budget when set (the composite's members; the Create chat's `summaries.limits` card sets the limits).
+ */
+export interface SummaryLineSettings {
+  primary: SummaryLineModel;
+  fallback: SummaryLineModel | null;
+}
+
 export const SUMMARIES = screen("summaries", {
-  "summaries.line-models": setting<SummarizerSettings>({
+  "summaries.line-models": setting<SummaryLineSettings>({
     id: "summaries.line-models",
     kind: "composite",
     label: "Summary line",
     words: ["summary model", "primary", "fallback", "branch summaries", "topic outline"],
-    default: { primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash" }, fallback: { backend: "claude-code", model: latestClaude("sonnet").id } },
+    // Today's defaultConfig (pi-config/extensions/topic-outline/config.ts): each model's timeout and budget included.
+    default: {
+      primary: { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", timeoutMs: 60_000 },
+      fallback: { backend: "claude-code", model: latestClaude("sonnet").id, timeoutMs: 45_000, maxBudgetUsd: 0.05 },
+    },
     // The chain is a list the extension filters (an entry it can't run is skipped): its primary and fallback are the first two it keeps.
     ownerParse: true,
     store: "topic-outline",
     key: "summarizers",
     save: "staged",
     resolves: { overridden: "a trusted project's own .pi/topic-outline.json" },
+    setElsewhere: { where: "a Create chat's Sova settings card (summaries.limits)", by: ["server/sova-settings.ts"] },
     followers: [
-      { context: "summaries", when: "next-session", note: "the summary line of sessions started afterwards, here and in pi in the terminal", by: ["pi-config/extensions/topic-outline/index.ts", "pi-config/extensions/topic-outline/config.ts"] },
-      { context: "merge-queue", when: "at-once", note: "its next branch summary", by: ["server/merge-queue/branch-summaries.ts"] },
+      { context: "summaries", when: "next-session", note: "the summary line of sessions started afterwards and each model's time and budget limit, here and in pi in the terminal", by: ["pi-config/extensions/topic-outline/index.ts", "pi-config/extensions/topic-outline/config.ts"] },
+      { context: "merge-queue", when: "at-once", note: "its next branch summary and each model's time and budget limit", by: ["server/merge-queue/branch-summaries.ts"] },
     ],
   }),
   "summaries.titles-on": setting<boolean>({

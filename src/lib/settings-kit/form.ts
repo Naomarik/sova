@@ -24,6 +24,12 @@ export interface FormOptions {
    * every object has one, so a check for it would always pass.)
    */
   outside?(id: string): unknown;
+  /**
+   * Why the whole form can't be changed now, in the screen's words, or null: something its own read reports that no
+   * declaration says (Merge Queue: the project file has an uncommitted edit, or a save waits for a branch's check).
+   * Every field is disabled with it; an edit held for the screen's own confirm (held.ts) won't open or send then.
+   */
+  locked?(): string | null;
 }
 
 type AnyValues = Record<string, unknown>;
@@ -285,6 +291,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           shown: () => holds(decl.visibleWhen),
           disabled: () => {
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
+            const lock = opts.locked?.() ?? null;
+            if (lock) return lock;
             if (spec.save !== "immediate" && saving.get()) return "Saving…";
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },

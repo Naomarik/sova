@@ -11,7 +11,15 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "general.compress-work": { store: "browser-compress-work", pick: (s) => s, samples: ["true", "false"] },
   "general.summary-line": { store: "browser-show-summaries", pick: (s) => s, samples: ["true", "false"] },
   "general.hover-details": { store: "browser-row-hover-card", pick: (s) => s, samples: ["true", "false"] },
-  "general.chat-homes": { store: "web", pick: (s) => s.storage.chatHomes },
+  "general.chat-homes": {
+    store: "web",
+    pick: (s) => s.storage.chatHomes,
+    // server/web-settings.ts reads it through inForce (webInForce). By hand: on unless a version 1 file stores false.
+    expect: (doc) => {
+      const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+      return !(obj(doc) && doc.version === 1 && obj(doc.storage) && doc.storage.chatHomes === false);
+    },
+  },
   // The owner's reader (server/process-priority.ts readWorkerNice) reads workerNice from settings.json when its
   // version is 1, as the in-force rule's requires does; SOVA_WORKER_NICE is the override, not stored.
   "general.worker-priority": {

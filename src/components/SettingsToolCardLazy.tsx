@@ -25,7 +25,7 @@ export const settingsCardReady = (): Promise<void> => cardCode.load("card").then
 
 /**
  * A card's height before its code comes, from what the transcript already says, part by part as the card draws
- * (measured in Chrome, server/forms-settings-card-browser.integration.test.ts): its border, head and foot, the body's
+ * (measured in Chrome, server/forms-dialog-frame-browser.integration.test.ts): its border, head and foot, the body's
  * padding, then each body part (the why line, where it lands, and a list group per kind of row: a label and a line
  * per row) with the gap between parts. A label that wraps on a phone adds a line it can't know.
  */

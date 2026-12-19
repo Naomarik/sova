@@ -11,6 +11,7 @@ import { SCREENS, type Screen, type Setting } from "../../shared/settings/declar
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
 import { FORMS, FORM_TO_COME } from "./settings-forms/index";
+import { FORM_TO_COME as FRAME_FORM_TO_COME } from "./settings/form-to-come";
 import { PAGES } from "./settings-pages/index";
 import { rebuiltScreens, screenComponent } from "./settings-kit/rebuilt.test.helper";
 
@@ -41,6 +42,11 @@ export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: 
 // Item 80: an editor declares the actions it draws (its screen's declared buttons); a view the facts it draws.
 export const EDITOR_ACTIONS: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["alignment.reset"] }] }] };
 export const VIEW_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version"] }] }] };
+export const VIEW_ACTIONS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.check-now"] }] }] };
+// @ts-expect-error a view's actions are its screen's declared buttons, never a setting or a fact
+export const VIEW_ACTION_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.version"] }] }] };
+// @ts-expect-error nor another screen's button
+export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["alignment.reset"] }] }] };
 // @ts-expect-error an editor's actions are its screen's declared buttons, never another screen's
 export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
 // @ts-expect-error a view's facts are its screen's declared facts, never a setting
@@ -167,6 +173,11 @@ test("every address a way in opens today is on its screen's page", () => {
 });
 
 test("FORM_TO_COME only shrinks, and each entry is a placeholder editor an address alone opens", () => {
+  // Kit's forms index re-exports the frame's form-to-come module: one source, never a copy.
+  const index = readFileSync(join(import.meta.dirname, "settings-forms/index.ts"), "utf8");
+  assert.match(index, /export \{ FORM_TO_COME \} from "\.\.\/settings\/form-to-come";/, "settings-forms/index.ts must re-export FORM_TO_COME from ../settings/form-to-come");
+  assert.doesNotMatch(index, /profiles\.helpers/, "FORM_TO_COME's entries live in src/lib/settings/form-to-come.ts, never copied into the forms index");
+  assert.equal(FORM_TO_COME, FRAME_FORM_TO_COME, "Kit's forms index and the frame's module are the same list");
   // The list is pinned: an entry added to escape the forms rule or the R1 render test fails here, and an entry taken
   // off (its form came) is a one-line edit of this list. Never add one without the main chat's word.
   const ALLOWED = ["profiles.helpers"];

@@ -77,6 +77,9 @@ test("a section is hidden only when every item it draws is, and unavailable only
   // Item 80: an editor's declared actions and a view's declared facts are placed in their section too.
   assert.deepEqual(sectionIds([{ editor: "e", settings: ["general.summary-line"], actions: ["general.check-now"] }] as never), ["general.summary-line", "general.check-now"]);
   assert.deepEqual(sectionIds([{ view: "v", parts: [], facts: ["general.version"] }] as never), ["general.version"]);
+  // Item 80's addition: a view's declared actions are placed in its section too (Summaries' shorten titles).
+  assert.deepEqual(sectionIds([{ view: "v", parts: [], actions: ["general.check-now"] }] as never), ["general.check-now"]);
+  assert.deepEqual(sectionIds([{ view: "v", parts: [], facts: ["general.version"], actions: ["general.check-now"] }] as never), ["general.version", "general.check-now"]);
   const all = { shown: () => true, unavailable: () => null };
   assert.deepEqual(sectionState(section, all), {});
   assert.deepEqual(sectionState(section, { ...all, shown: (id) => id !== "organizations.photos" }), {}, "one shown item shows the section");

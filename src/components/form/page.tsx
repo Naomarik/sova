@@ -82,14 +82,23 @@ export const saveFailedBody = (failure: SaveFailure, w: ResolvedFormWords): stri
 export const pageSaysSaveError = (form: FormBinding<any>): boolean =>
   form.error() !== null && !(form.saves === "immediate" && (form.spec.settings as readonly string[]).some((id) => form.field(id as never).atOnce()?.state === "failed"));
 
+/** What a page hands its own views: its forms, and whether it is reading them now (item 22). */
+export interface ViewContext {
+  forms: readonly FormBinding<any>[];
+  /** True while any form is being read (not read yet and no read error): a view's own control waits then. */
+  reading: () => boolean;
+}
+/** A screen's own part that saves nothing, drawn from the page's context. `() => JSX.Element` still fits. */
+export type View = (ctx: ViewContext) => JSX.Element;
+
 export interface PageViewProps<S extends Screen> {
   page: Page<S>;
   /** The screen's forms, made by createForm from its FormSpecs. Every drawn setting is in one. */
   forms: readonly FormBinding<any>[];
   /** The banners' words: the screen's, or each form's own (PageWords). */
   words: PageWords;
-  /** The screen's own parts that save nothing, by the page's `view` name. */
-  views?: Readonly<Record<string, () => JSX.Element>>;
+  /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
+  views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
   editors?: Readonly<Record<string, EditorDraw<any>>>;
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
@@ -164,7 +173,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   if ("view" in item) {
     const draw = props.view.views?.[item.view];
     if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
-    return addressed(draw());
+    return addressed(draw({ forms, reading: pageReading(forms) }));
   }
   if ("editor" in item) {
     // One editor saves with one form: the form that holds all its settings.
@@ -302,9 +311,12 @@ function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; sc
   );
 }
 
+/** Whether the page is reading its forms now: a form not read yet and with no read error. */
+const pageReading = (forms: readonly FormBinding<any>[]) => () => forms.some((f) => !f.loaded() && f.loadError() === null);
+
 export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element {
   const screen = props.page.screen;
-  const loading = () => props.forms.some((f) => !f.loaded() && !f.loadError());
+  const loading = pageReading(props.forms);
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={props.page.intro}>

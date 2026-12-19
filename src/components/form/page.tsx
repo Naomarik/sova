@@ -70,12 +70,12 @@ export type PageViewWords<F extends readonly FormBinding<any>[]> = F extends rea
 export const readFailedPageOf = (words: PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 /**
- * The one failed-read banner's title: the page's `readFailedPage` on a page with more than one form, else the first
- * failed form's own `readFailed`.
+ * The one failed-read banner's title: the page's `readFailedPage` when two or more forms failed (item 85b); when
+ * exactly one form's read failed, that form's own `readFailed` words (even on a page with several forms).
  */
-export const readFailedTitle = (words: PageWords, forms: readonly FormBinding<any>[]): string => {
-  if (forms.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, forms[0]!).readFailed;
-  return formWordsFor(words, forms[0]!).readFailed;
+export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<any>[]): string => {
+  if (failed.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, failed[0]!).readFailed;
+  return formWordsFor(words, failed[0]!).readFailed;
 };
 
 /** The failed-read banner's body: each failed form's reason and its unchanged words, once each (a shared reason once). */
@@ -242,9 +242,18 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
+  // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
+  // drawn without a title, and a name the screen doesn't supply throws as any named view does.
+  const suffix = () => {
+    if (s.suffix === undefined) return null;
+    const draw = props.view.views?.[s.suffix];
+    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${s.suffix}, which the screen doesn't draw`);
+    return draw({ forms: props.view.forms, reading: pageReading(props.view.forms) });
+  };
   const title = (t: string) => (
     <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
       {t}
+      {s.suffix !== undefined ? suffix() : null}
     </h3>
   );
   return (
@@ -289,7 +298,7 @@ function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWord
       <div data-item={`frame:${props.screen}#load-error`}>
         <Banner
           tone="error"
-          title={readFailedTitle(props.words, props.forms)}
+          title={readFailedTitle(props.words, failed())}
           body={readFailedBodies(props.words, failed())}
           action={
             <button type="button" class="button button-sm" onClick={tryAgainFailed(props.forms)}>
@@ -303,16 +312,37 @@ function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWord
 }
 
 /**
- * A form's failed save, and what a landed save's server said, after the sections. A save that landed in part never
- * says the saved setting is unchanged (as Experimental's banner already says it).
+ * Whether a drawn row of this page says a failed save's reason itself: the failure names a setting (`SaveFailure.setting`)
+ * and that setting's page row is drawn (shown) with the row's own `refused` words. The page's banner then keeps its
+ * title alone; one no drawn row says stays in the banner with its reason and the unchanged sentence.
  */
-function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; screen: Screen }): JSX.Element {
+export function rowSaysRefusal<S extends Screen>(page: Page<S>, forms: readonly FormBinding<any>[], failure: SaveFailure): boolean {
+  const id = failure.setting;
+  if (id === undefined) return false;
+  const items = <T extends PageItem<S>>(list: readonly T[]): T[] => list.flatMap((it) => ("group" in it ? [it, ...items((it as unknown as { items: readonly T[] }).items)] : [it]));
+  const item = items(page.sections.flatMap((s) => s.items)).find((it) => "row" in it && it.row === id);
+  if (!item || !("row" in item)) return false;
+  if (!(item.copy as { refused?: string } | undefined)?.refused) return false;
+  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  return form ? form.field(id as never).shown() : false;
+}
+
+/**
+ * A form's failed save, and what a landed save's server said, after the sections. A save that landed in part never
+ * says the saved setting is unchanged (as Experimental's banner already says it). A refusal a drawn row says itself
+ * (`rowSaysRefusal`) keeps the banner's title alone.
+ */
+function SaveLines(props: { form: FormBinding<any>; words: ResolvedFormWords; screen: Screen; page: Page<any>; forms: readonly FormBinding<any>[] }): JSX.Element {
   return (
     <>
       <Show when={pageSaysSaveError(props.form) && props.form.error()}>
         {(err) => (
           <div data-item={`frame:${props.screen}#save-error`}>
-            <Banner tone="error" title={props.words.saveFailed} body={saveFailedBody(err(), props.words)} />
+            <Banner
+              tone="error"
+              title={props.words.saveFailed}
+              body={rowSaysRefusal(props.page, props.forms, err()) ? undefined : saveFailedBody(err(), props.words)}
+            />
           </div>
         )}
       </Show>
@@ -370,7 +400,7 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
       <ReadingScope screen={screen} reading={loading} failed={() => view.forms.some((f) => f.loadError() !== null)}>
         <For each={view.page.sections}>{(s, i) => <SectionView section={s} view={view} line={i() === 0 ? loading : undefined} />}</For>
       </ReadingScope>
-      <For each={view.forms}>{(form) => <SaveLines form={form} words={formWordsFor(view.words, form)} screen={screen} />}</For>
+      <For each={view.forms}>{(form) => <SaveLines form={form} words={formWordsFor(view.words, form)} screen={screen} page={view.page} forms={view.forms} />}</For>
     </div>
   );
 }

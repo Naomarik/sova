@@ -394,6 +394,21 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
+test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
+  const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+  const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", view(), [drawnView]), ["view v: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), ["<p>nothing</p>"]), ["view v: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView, drawnView]), [], "one state drawing it is enough");
+});
+
 test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
   const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
   const { announcement } = await import("./ui-state");

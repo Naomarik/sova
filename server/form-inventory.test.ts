@@ -250,9 +250,10 @@ const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> 
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
 };
 
-/** Native `<button>` elements in a comment-stripped source text. */
+/** Native `<button>` elements without a `data-local` name in a comment-stripped source text: a named local button
+ * belongs to LOCAL_BUTTONS, not to the shrink-only interim list. */
 function rawButtons(text: string): number {
-  return [...text.matchAll(/<button\b/g)].length;
+  return rawButtonLocals(text).filter((b) => b.name === null).length;
 }
 
 /** What is wrong with the kit-drawn screens' raw button counts against the shrink-only interim list (empty when all is well). */
@@ -580,7 +581,10 @@ test("item 88: raw buttons waiting on kit work stay in the shrink-only BUTTON_IN
   assert.deepEqual(interimProblems({ [general]: 9 }, BUTTON_INTERIMS), [`${general}: listed 10, draws 9`]);
   assert.deepEqual(interimProblems({ "src/components/Other.tsx": 3 }, BUTTON_INTERIMS), ["src/components/Other.tsx: 3 raw <button>"]);
   assert.deepEqual(interimProblems({}, BUTTON_INTERIMS), [], "a file not yet kit-drawn is dormant in the interim list");
-  // The real tree: the interim counts match the kit-drawn screens' raw buttons.
+  // A named screen-local button belongs to LOCAL_BUTTONS; the interim scan counts only unnamed raw buttons.
+  assert.equal(rawButtons(`<button type="button" data-local="Copy Path">Copy Path</button>`), 0);
+  assert.equal(rawButtons(`<button type="button">Go</button>`), 1);
+  // The real tree: the interim counts match the kit-drawn screens' unnamed raw buttons.
   assert.deepEqual(kitDrawnInterimProblems(), []);
 });
 

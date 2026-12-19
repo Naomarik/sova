@@ -142,6 +142,32 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     kind: "input",
   },
   {
+    file: "src/components/FolderPicker.tsx",
+    name: "Show hidden folders",
+    why: "view-only browser preference of the folder picker itself (sova:show-hidden-folders, kept in this browser; no settings screen declares it): shows or hides hidden folders in this picker and the New Session recent lists; changes no setting value, draft or server state",
+    kind: "input",
+  },
+  {
+    file: "src/components/FolderPicker.tsx",
+    name: "Folder crumb",
+    why: "view-only navigation: opens the ancestor folder whose breadcrumb was pressed; changes the folder this visit browses, no setting, draft or server write",
+  },
+  {
+    file: "src/components/FolderPicker.tsx",
+    name: "Folder home",
+    why: "view-only navigation: Home (Start on a remote target) returns the picker to the starting/configured folder view; changes no setting, draft or server state",
+  },
+  {
+    file: "src/components/FolderPicker.tsx",
+    name: "Recent",
+    why: "view-only navigation: switches the picker between the folder list and the recent folders list (pressing again returns); changes no setting, draft or server state",
+  },
+  {
+    file: "src/components/FolderPicker.tsx",
+    name: "Use This Folder",
+    why: "view-only close: closes the picker with the folder already reported through onPick as it was browsed; it fills no field itself, changes no setting value or draft and sends no write",
+  },
+  {
     file: "src/components/SearchSettings.tsx",
     name: "Copy Path",
     why: "Search's Copy Path beside the Stored in path copies the settings file path to the clipboard (J-150, addition #14); view-only, saves nothing",

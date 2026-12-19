@@ -270,7 +270,7 @@ export function FolderPicker(props: {
                         </span>
                       }
                     >
-                      <button type="button" class="folder-crumb" title={c.path} onClick={() => open(c.path)}>
+                      <button type="button" class="folder-crumb" data-local="Folder crumb" title={c.path} onClick={() => open(c.path)}>
                         {c.label}
                       </button>
                     </Show>
@@ -283,6 +283,7 @@ export function FolderPicker(props: {
         <button
           type="button"
           class="button button-ghost"
+          data-local="Folder home"
           title={props.remote ? `The folder ${props.remote.name} is set to start in` : undefined}
           onClick={() => setView({ kind: "folder", path: undefined })}
         >
@@ -291,6 +292,7 @@ export function FolderPicker(props: {
         <button
           type="button"
           class="button button-ghost"
+          data-local="Recent"
           aria-pressed={view().kind === "recent" ? "true" : "false"}
           onClick={() => (view().kind === "recent" ? up() : setView({ kind: "recent" }))}
         >
@@ -359,11 +361,11 @@ export function FolderPicker(props: {
 
       <div class="folder-picker-foot">
         <label class="folder-picker-hidden">
-          <input type="checkbox" checked={showHiddenFolders()} onChange={(e) => setShowHiddenFolders(e.currentTarget.checked)} />
+          <input type="checkbox" data-local="Show hidden folders" checked={showHiddenFolders()} onChange={(e) => setShowHiddenFolders(e.currentTarget.checked)} />
           Show hidden folders
         </label>
         <span class="modal-spacer" />
-        <button type="button" class="button" onClick={() => props.onClose()}>
+        <button type="button" class="button" data-local="Use This Folder" onClick={() => props.onClose()}>
           Use This Folder
         </button>
       </div>

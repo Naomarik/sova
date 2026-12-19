@@ -328,11 +328,15 @@ export type RowCopy<T> = {
 } & (null extends T
   ? {
       /**
-       * A model setting that may hold none: a two-way choice before its picker. `none` (`<id>#none`) picks none; `some`
-       * (`<id>#model`) opens the picker, and nothing is picked until a whole choice is (the model row's own state).
-       * Words only.
+       * A model setting that may hold none: how its row offers "none".
+       * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
+       *   picker, nothing picked until a whole choice is (the row's own state).
+       * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
+       *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
+       *   cards' `some` does (the model row's own behaviour, no half-made value): the value stays null until a whole
+       *   model is picked, and turning it off picks null.
        */
-      none?: { none: OptionCopy; some: OptionCopy };
+      none?: { form?: "cards"; none: OptionCopy; some: OptionCopy } | { form: "switch"; label: string; offLine: string };
     }
   : { none?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });

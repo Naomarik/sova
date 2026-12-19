@@ -81,11 +81,16 @@ export const INSTALL_FILES: readonly string[] = ["package.json", "pnpm-lock.yaml
 /** Docs, tests and test helpers (`*.test.helper.*`, loaded only by tests): none is code the server or the page runs. */
 const DOC_OR_TEST = /\.md$|\.test\.(?:helper\.)?[cm]?[jt]sx?$/;
 
+/** Test-only fixture pages whose folder doesn't say test: the one Chrome file builds `server/typing-fixture/` in its own
+ *  bundle (server/typing-fixture-build.test.helper.ts). The server and the page never load it, and
+ *  scripts/bundle-size.ts's fixtureInBuild fails a production build that holds it. */
+const TEST_ONLY_SERVER_FIXTURE = /^server\/typing-fixture\//;
+
 /** A changed file that needs the server restarted: server-side code (server/, shared/, pi-config/, migrations/, the src/
  *  files the server imports), the packages and the toolchain; never the page alone, docs or tests. */
 export function needsRestart(file: string): boolean {
   if (INSTALL_FILES.includes(file)) return true;
-  if (DOC_OR_TEST.test(file)) return false;
+  if (DOC_OR_TEST.test(file) || TEST_ONLY_SERVER_FIXTURE.test(file)) return false;
   return /^(?:server|shared|pi-config|migrations)\//.test(file) || SERVER_SRC_IMPORTS.includes(file);
 }
 

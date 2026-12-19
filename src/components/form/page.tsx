@@ -369,19 +369,10 @@ function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
   return view.facts?.[id]?.decl ?? view.actions?.[id]?.decl;
 }
 
-/** Every declaration the page knows (forms' settings, facts, actions), for the screen head's scope. */
+/** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
 function pageDecls(view: PageViewProps<any>): Decl[] {
   const out: Decl[] = [];
-  const seen = new Set<string>();
-  const add = (d: Decl | undefined) => {
-    if (d && !seen.has(d.id)) {
-      seen.add(d.id);
-      out.push(d);
-    }
-  };
-  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) add(f.field(id as SettingOnlyId).decl);
-  for (const fact of Object.values(view.facts ?? {})) add(fact.decl);
-  for (const action of Object.values(view.actions ?? {})) add(action.decl);
+  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) out.push(f.field(id as SettingOnlyId).decl);
   return out;
 }
 

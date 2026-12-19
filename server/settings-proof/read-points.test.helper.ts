@@ -10,7 +10,7 @@
  *
  * Test-side only: nothing in the product reads this list. `read` calls the owner's export itself, never a copy.
  */
-import type { ReadPoints } from "../../shared/settings-kit/read-point";
+import type { InForceOf, ReadPoints } from "../../shared/settings-kit/read-point";
 import type { SettingId, StoreId } from "../../shared/settings";
 import { alignInForce } from "../align-settings";
 import { authInForce } from "../harness/pi/sign-in";
@@ -24,12 +24,22 @@ import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
 import { pushInForce } from "../push-store";
 import { sessionTitleInForce } from "../session-titles-settings";
-import { reviewInForce } from "../web-settings";
+import { webInForce } from "../web-settings";
+import { searchInForce } from "../web/local-service";
+import { agentRoot } from "../state-root";
+import { teamBriefingInForce } from "../../pi-config/extensions/subagents/briefing.ts";
+import { alignWorkerCardInForce } from "../../pi-config/extensions/mode/align-worker-card.ts";
 
 export const READ_POINTS: ReadPoints = {
   // Every field of the file, with no profile (a chat's profile is the read point's own argument).
   align: { by: "server/align-settings.ts#alignInForce", read: () => alignInForce(null) },
-  // Adversarial review's entry, by its id: the file's one setting with a read point so far.
+  // Every setting of Sova's settings.json.
+  web: { by: "server/web-settings.ts#webInForce", read: () => webInForce() },
+  // Settings → Search's search-settings.json.
+  "search-settings": { by: "server/web/local-service.ts#searchInForce", read: () => searchInForce() },
+  // The two files Settings → Experimental keeps beside the agent dir's root, each owned by the extension that reads it.
+  "team-briefing": { by: "pi-config/extensions/subagents/briefing.ts#teamBriefingInForce", read: (): InForceOf<"experimental.team-briefing" | "experimental.briefing-mode"> => teamBriefingInForce(agentRoot()) },
+  "align-worker-card": { by: "pi-config/extensions/mode/align-worker-card.ts#alignWorkerCardInForce", read: (): InForceOf<"experimental.plan-to-workers"> => alignWorkerCardInForce(agentRoot()) },
   // Every setting of decisions.json.
   decisions: { by: "server/decide-settings.ts#decisionsInForce", read: () => decisionsInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
@@ -54,14 +64,10 @@ export const READ_POINTS: ReadPoints = {
   "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
   // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
   "session-titles": { by: "server/session-titles-settings.ts#sessionTitleInForce", read: () => sessionTitleInForce() },
-  web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
 };
 
 /** Settings of a registered store its read point doesn't answer yet, each with why. */
-export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {
-  "general.chat-homes": "read as readWebSettings().storage.chatHomes (server/web-settings.ts chatHomesOn); its read point comes with the web store's move",
-  "experimental.antigravity": "read as readWebSettings().experimental.antigravity (server/web-settings.ts antigravityOn); its read point comes with the web store's move",
-};
+export const PENDING_SETTINGS: Partial<Record<SettingId, string>> = {};
 
 /** Why a store that keeps settings has no read point yet: the stores move to one in turn (the settings rebuild's plan). */
 const NOT_MOVED = "not moved to one read point yet: its rows still read through settings-readers.test.ts's READERS";
@@ -69,11 +75,11 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ...Object.fromEntries(
   (
     [
-      "baton", "team-briefing", "align-worker-card",
+      "baton",
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "search-settings", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "claude-accounts", "claude-pool", "browser-accounts-tab", "mcp-list", "mcp-rows", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

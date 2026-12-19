@@ -1,7 +1,4 @@
-// A new chat's place is read through chat-homes/place.ts, which reads the chat homes switch itself.
 import type { Reader } from "../reader.test.helper";
 
-export const READER: Reader[] = [
-    { module: "web-settings", names: ["readWebSettings", "antigravityOn", "chatHomesOn"] },
-    { module: "chat-homes/place", names: ["newChatPlace", "createNewChatFile", "newChatPlacer"] },
-  ];
+// One read point (rule R3): server/settings-proof/read-point-web.test.ts scans its readers (settings-readers.test.ts READ_POINTS).
+export const READER: Reader[] | undefined = undefined;

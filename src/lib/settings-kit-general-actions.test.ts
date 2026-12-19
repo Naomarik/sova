@@ -231,6 +231,16 @@ function textAt(out: string, mark: string): string {
   return out.slice(start).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** The opener button's own words inside the row marked data-item="<mark>" (Kit 125: the row root carries the mark,
+ * around the opener and its inline confirm; the root's hidden why line is not the button's words). */
+function buttonAt(out: string, mark: string): string {
+  const at = out.indexOf(`data-item="${mark}"`);
+  assert.ok(at >= 0, `no element marked ${mark}`);
+  const m = /<button\b[^>]*>([\s\S]*?)<\/button>/.exec(out.slice(at));
+  assert.ok(m, `no button inside ${mark}`);
+  return m[1]!.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 /** The first input tag inside the element started by data-item="<mark>". */
 function inputAt(out: string, mark: string): string {
   const at = out.indexOf(`data-item="${mark}"`);
@@ -375,7 +385,7 @@ test("Upgrade and Go Back ask today's questions; only their own button posts; Re
   await Promise.all(forms.map((f) => f.load()));
   const screen = helper.screenOver(forms, t);
   const page = () => render(forms, screen);
-  assert.match(page(), /data-item="general\.upgrade"[^>]*>Upgrade to v0\.19\.0</);
+  assert.equal(buttonAt(page(), "general.upgrade"), "Upgrade to v0.19.0");
 
   let asked: unknown = null;
   assert.deepEqual(await screen.actions.upgradeAct.press(async (q) => ((asked = q), false)), { status: "skipped", why: "clean" });
@@ -419,7 +429,7 @@ test("Upgrade and Go Back ask today's questions; only their own button posts; Re
   await Promise.all(forms3.map((f) => f.load()));
   const screen3 = helper.screenOver(forms3, back.t);
   const page3 = () => render(forms3, screen3);
-  assert.match(page3(), /data-item="general\.upgrade"[^>]*>Go Back to v0\.18\.2</);
+  assert.equal(buttonAt(page3(), "general.upgrade"), "Go Back to v0.18.2");
 
   let askedBack: unknown = null;
   assert.deepEqual(await screen3.actions.upgradeAct.press(async (q) => ((askedBack = q), false)), { status: "skipped", why: "clean" });
@@ -563,6 +573,8 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
   const screen = helper.screenOver(forms, t);
   const page = () => render(forms, screen);
   const cpuForm = formOf(forms, "Agents' CPU");
+  // Render before the save: the editor binds its parts first, so a save records the parts it wrote.
+  page();
   cpuForm.field("general.agent-cpu" as never).input("4");
   for (let i = 0; i < 40 && !calls.some((c) => c.path === "/api/settings/agent-cpu" && c.method === "PUT"); i++) await new Promise((r) => setTimeout(r, 0));
   assert.equal(cpuForm.saving(), true, "the save is in flight");
@@ -597,6 +609,9 @@ test("Agents' CPU switch and cores box are both off while their save runs, with 
   await Promise.all(forms2.map((f) => f.load()));
   const screen2 = helper.screenOver(forms2, failing.t);
   const cpuForm2 = formOf(forms2, "Agents' CPU");
+  // Render before the failed save too: only parts the editor bound are recorded as written, so without this the
+  // "not repeated on the part" assertions below are vacuous (removing the wrapper's atOnce stays green).
+  render(forms2, screen2);
   cpuForm2.field("general.agent-cpu" as never).input("4");
   for (let i = 0; i < 40 && !failing.calls.some((c) => c.path === "/api/settings/agent-cpu" && c.method === "PUT"); i++) await new Promise((r) => setTimeout(r, 0));
   releasePut(json({ error: "disk full" }, 500));
@@ -620,7 +635,7 @@ test("today's Starting… busy text and the Upgrade and Go Back Cancel labels ar
   void screen.actions.upgradeAct.press(async () => true);
   for (let i = 0; i < 40 && !screen.actions.upgradeAct.running(); i++) await Promise.resolve();
   assert.equal(screen.actions.upgradeAct.running(), true, "the upgrade apply is in flight");
-  assert.equal(textAt(render(forms, screen), "general.upgrade"), "Starting…", "Upgrade's trigger says Starting… while it starts");
+  assert.equal(buttonAt(render(forms, screen), "general.upgrade"), "Starting…", "Upgrade's trigger says Starting… while it starts");
 
   // Go Back: the same busy word while its apply request is held.
   reset();
@@ -631,7 +646,7 @@ test("today's Starting… busy text and the Upgrade and Go Back Cancel labels ar
   void screen2.actions.upgradeAct.press(async () => true);
   for (let i = 0; i < 40 && !screen2.actions.upgradeAct.running(); i++) await Promise.resolve();
   assert.equal(screen2.actions.upgradeAct.running(), true, "the going-back apply is in flight");
-  assert.equal(textAt(render(forms2, screen2), "general.upgrade"), "Starting…", "Go Back's trigger says Starting… while it starts");
+  assert.equal(buttonAt(render(forms2, screen2), "general.upgrade"), "Starting…", "Go Back's trigger says Starting… while it starts");
 
   // Upgrade's open confirm: today's question, Upgrade Now and Cancel; the cancel button is marked general.upgrade#cancel and says Cancel.
   reset();
@@ -694,14 +709,14 @@ test("leaving General or closing Settings resets its own temporary state: restar
       void screen.actions.restartAct.press(async () => true);
       for (let i = 0; i < 80 && !(healthCalls >= 2 && screen.actions.restartAct.running()); i++) await ticks(1);
       assert.ok(page().includes("Sova is restarting. Waiting for it to answer…"), "the restart wait is drawn before leaving");
-      assert.equal(textAt(page(), "general.restart"), "Restarting…", "the button says Restarting… while waiting");
+      assert.equal(buttonAt(page(), "general.restart"), "Restarting…", "the button says Restarting… while waiting");
       let stop = helper.openGeneral();
       await ticks();
       stop();
       stop = helper.openGeneral();
       await ticks();
       assert.equal(page().includes("Sova is restarting. Waiting for it to answer…"), false, "a new visit starts with no restart wait");
-      assert.equal(textAt(page(), "general.restart"), "Restart Sova", "the button is Restart Sova again, not Restarting…");
+      assert.equal(buttonAt(page(), "general.restart"), "Restart Sova", "the button is Restart Sova again, not Restarting…");
       // The old visit's wait answers with a new start time: it must not revive the old visit.
       releaseHealth(json({ startedAt: ISO_LATER }));
       await ticks(20);
@@ -762,7 +777,7 @@ test("Done is the per-placement label on the move dialog's cancel-preview Button
   noteChatsFolder(doneFolder);
   const screen = helper.screenOver(forms, t);
   const page = () => render(forms, screen);
-  assert.equal(textAt(page(), "general.move-chats#cancel-preview"), "Done", "the finished dialog's button says Done");
+  assert.equal(buttonAt(page(), "general.move-chats#cancel-preview"), "Done", "the finished dialog's button says Done");
   assert.equal(page().includes(">Cancel</button>"), false, "not Cancel in the finished dialog");
   await screen.actions.cancelPreviewAct.press(async () => true);
   assert.equal(page().includes('data-item="general.move-chats#confirm"'), false, "Done closes the finished dialog");
@@ -777,7 +792,7 @@ test("Done is the per-placement label on the move dialog's cancel-preview Button
   await Promise.all(forms2.map((f) => f.load()));
   const screen2 = helper.screenOver(forms2, t);
   const out = render(forms2, screen2);
-  assert.equal(textAt(out, "general.move-chats#cancel-preview"), "Cancel", "before the move starts the same part says Cancel");
+  assert.equal(buttonAt(out, "general.move-chats#cancel-preview"), "Cancel", "before the move starts the same part says Cancel");
 });
 
 test("opening the move dialog again starts fresh (per-item reset): an old preview error and picking state are gone", async () => {

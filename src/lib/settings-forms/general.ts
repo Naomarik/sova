@@ -209,6 +209,9 @@ export const UPDATES_FORM: FormSpec<UpdatesIds> & { readonly screen: "general" }
 export const GENERAL_FORM_OPTIONS: ScreenFormOptions = (spec) =>
   spec === AGENT_CPU_FORM
     ? {
+        // Kit item 11: the declared availability condition (agent-cpu holds unless this computer's answer says not). The
+        // server's own why stays the screen's reason through locked(), as today.
+        available: (when) => (when === "agent-cpu" ? agentCpuInfo()?.available !== false : true),
         locked: () => {
           const s = agentCpuInfo();
           return s && !s.available ? (s.why ?? "This computer can't limit the agents' CPU.") : null;

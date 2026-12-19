@@ -214,7 +214,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
     const forms: FormBinding<any>[] = [];
     for (const spec of FORMS.general) {
       const t: Transport = async (path) => (spec === c.form ? new Response(JSON.stringify({ error: "boom" }), { status: 500 }) : ok(path));
-      const form = createForm(spec, t, plainCells);
+      const form = createForm(spec, t, plainCells, GENERAL_FORM_OPTIONS(spec, () => []));
       await form.load();
       forms.push(form);
     }
@@ -234,7 +234,7 @@ test("each server-backed form's failed read draws its own read-failed words in i
     const forms: FormBinding<any>[] = [];
     for (const spec of FORMS.general) {
       const t: Transport = async (path) => (failed.has(spec) ? new Response(JSON.stringify({ error: "boom" }), { status: 500 }) : ok(path));
-      const form = createForm(spec, t, plainCells);
+      const form = createForm(spec, t, plainCells, GENERAL_FORM_OPTIONS(spec, () => []));
       await form.load();
       forms.push(form);
     }

@@ -168,6 +168,30 @@ test("R1 makes a screen's forms with its own form options (R1Parts.options): one
   assert.ok(row.includes(OPTIONS_LOCKED), "the Review row doesn't say why its form is locked");
 });
 
+test("R1 while a form saves: its own controls and the page's save are off; every other form's stay on, unless the screen's options lock them", async () => {
+  const { loadR1Screen, formsOver, controlsWhileEachSaves, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const component = new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "OPTIONS_WORDS", options: "OPTIONS_FORM_OPTIONS" });
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: "alignment", sections: [{ id: "both", title: "Both forms", items: OPTIONS_SPECS.flatMap((s) => s.settings.map((row) => ({ row }))) }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words })) as never).replace(/<!--[\s\S]*?-->/g, "");
+  // Each form in flight in turn. With the screen's options, the Review form is locked while the align file saves, and
+  // its controls follow the lock. Without them, nothing locks it, and its controls stay on.
+  for (const options of [screen.options, undefined]) {
+    const r = await controlsWhileEachSaves(() => formsOver(OPTIONS_SPECS, { write: "hang" }, options), draw);
+    assert.equal(r.states, 2, "each staged form is put in flight once");
+    assert.deepEqual(r.problems, [], options ? "with the screen's lock" : "with no lock");
+  }
+  // A page-level save button: off while a form saves, and only a save or discard button counts.
+  const [file] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  const on = `<button type="button" class="button">Save Changes</button>`;
+  assert.deepEqual(savingControlProblems(`<div>${on}</div>`, [file!], file!), [`the page's Save Changes is on while Align file saves: <button type="button" class="button">`]);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button" disabled>Save Changes</button></div>`, [file!], file!), []);
+  assert.deepEqual(savingControlProblems(`<div><button type="button" class="button">Open Log</button></div>`, [file!], file!), [], "a view's own button is its screen's to check");
+});
+
 /**
  * The page in each state R1 reads banners in, drawn by `screen`'s PageView over forms of these specs with these words,
  * and R1's answer about them, reading each form's sentences through the screen's own export (`R1Screen.sentencesOf`).

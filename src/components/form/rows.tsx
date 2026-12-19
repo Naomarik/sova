@@ -38,36 +38,55 @@ const keyOf = (value: unknown): string => (value === null ? "null" : String(valu
 export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
 
 /**
- * The word a changed row carries (J-008): dot and word, never a bar or an underline. Hidden from the label's name
- * (the row's name stays its label); the control names it in aria-describedby (`changedId`), which still reads it.
+ * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
+ * label's name, so the row's name stays its label. The control names the plain word (`changedId`, visually hidden)
+ * in its aria-describedby, which still reads it: "Changed" as written, never the chip's styled capitals.
  */
 export function ChangedMark(props: { fid: string }) {
   return (
-    <span class="chip row-changed" id={changedId(props.fid)} aria-hidden="true">
-      <i class="chip-dot" aria-hidden="true" />
-      Changed
-    </span>
+    <>
+      <span class="chip row-changed" aria-hidden="true">
+        <i class="chip-dot" aria-hidden="true" />
+        Changed
+      </span>
+      <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
+        Changed
+      </span>
+    </>
   );
 }
 
 /** The id of a row's Changed word, for its control's aria-describedby. */
 export const changedId = (fid: string): string => `${fid}-changed`;
 
+/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
+export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
+/** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
+export const rowReading = (field: FieldBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
+
+/** The page's line, for a control's aria-describedby while its form reads; else nothing. */
+export const readingId = (field: FieldBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
+
 /**
  * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
- * "Not read yet." once (PageView) and the row draws nothing there, so it keeps its final height. The control is
- * still off then (`field.disabled()` answers "Not read yet.").
+ * "Not read yet." once (PageView) and each control names that line as its description; the row draws nothing
+ * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
+ * After a failed read the page's banner says why.
  */
 export function rowWhy(field: FieldBinding<any>): () => string | null {
   return () => (field.form.loaded() ? field.disabled() : null);
 }
 
-/** A row's root while the screen reads: busy, for screen readers only. */
-export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (field.form.loaded() ? undefined : "true");
+/** A row's root while its form reads, and only then: busy, for screen readers only. */
+export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
 
-/** A row's description ids: why it is off, its problem, that it changed, its hint. */
-export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null): () => string {
-  return () => [why() && `${fid}-why`, field.problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`].filter(Boolean).join(" ");
+/** A row's description ids: the page's reading line, why it is off, its problem, that it changed, its hint. */
+export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
+  return () =>
+    [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`]
+      .filter(Boolean)
+      .join(" ");
 }
 
 /**
@@ -146,7 +165,8 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const fid = `setting-${id}`;
   const problem = () => field.problem();
   const why = rowWhy(field);
-  const describedBy = rowDescribedBy(field, fid, why);
+  // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
+  const describedBy = rowDescribedBy(field, fid, why, { reading: false });
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];
@@ -173,6 +193,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     checked={Object.is(field.value(), value)}
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
+                    aria-describedby={readingId(field) || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
@@ -228,7 +249,7 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
       return field.disabled() !== null;
     },
     get describedBy() {
-      return [why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
+      return [readingId(field), why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
     onInput: (raw: string) => field.input(raw),
   };

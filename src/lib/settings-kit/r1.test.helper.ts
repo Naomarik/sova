@@ -424,6 +424,12 @@ export function elementsOf(out: string, mark: string): string[] {
   return found;
 }
 
+/** The element with this id, whole, in a string render; null when there is none. */
+export function elementById(out: string, id: string): string | null {
+  const at = out.indexOf(` id="${id}"`);
+  return at < 0 ? null : elementAt(out, out.lastIndexOf("<", at));
+}
+
 /** A piece of a render with every aria-hidden subtree taken out: what a name or a description is computed over. */
 export function withoutHidden(out: string): string {
   for (let m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out); m; m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out)) {
@@ -539,6 +545,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
     const partial = render(partForms);
 
+    const ready = render(readyForms);
     const where: Record<string, Set<string>> = {
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: marksOf(readFailed),
@@ -569,18 +576,42 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
 
-    // While the forms are read, the page says "Not read yet." once; each drawn row is busy for screen readers only
-    // and draws no line of its own, so it keeps its final height.
+    // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen
+    // readers only and draws no line of its own (so it keeps its final height), and every control off then names the
+    // page's line as its description, so a switch says why it is off.
     const settingIds = (forms: readonly FormBinding<any>[]) => forms.flatMap((f) => f.spec.settings as readonly string[]);
+    const lineId = `settings-${screen}-not-read`;
     const readingOut = render(makeForms(screen));
     const notRead = textOf(readingOut).split("Not read yet.").length - 1;
     assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
-    const readingRows = settingIds(readyForms).flatMap((id) => elementsOf(readingOut, id).slice(0, 1).map((el) => [id, el] as const));
+    assert.equal(textOf(elementById(readingOut, lineId) ?? ""), "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
+    const rowsOf = (out: string) => settingIds(readyForms).flatMap((id) => elementsOf(out, id).slice(0, 1).map((el) => [id, el] as const));
+    const busy = (el: string) => /^<[^>]*\saria-busy="true"/.test(el);
+    const readingRows = rowsOf(readingOut);
     assert.ok(readingRows.length > 0, `${screen}: no row drawn while reading`);
-    const idle = readingRows.filter(([, el]) => !/^<[^>]*\saria-busy="true"/.test(el)).map(([id]) => id);
-    assert.deepEqual(idle, [], `${screen}: rows not aria-busy while reading`);
+    assert.deepEqual(readingRows.filter(([, el]) => !busy(el)).map(([id]) => id), [], `${screen}: rows not aria-busy while reading`);
+    const undescribed = controlsOf(readingOut)
+      .filter((c) => c.off && !new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`).test(c.tag))
+      .map((c) => c.tag);
+    assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    // Busy only while the read runs: never once read, never after a failed read (the banner says why).
+    for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
+      assert.deepEqual(rowsOf(out).filter(([, el]) => busy(el)).map(([id]) => id), [], `${screen}: rows still aria-busy when ${state}`);
+      assert.ok(!out.includes(`aria-describedby="${lineId}`) && !new RegExp(`aria-describedby="[^"]*\\s${escapeRe(lineId)}`).test(out), `${screen}: a control names the reading line when ${state}`);
+    }
+    // The line's box is there in every state, inside the first section's head (a row its title already takes), so
+    // nothing moves when the read lands; it is empty once read.
+    for (const [state, out] of [["reading", readingOut], ["read", ready], ["read failed", readFailed], ["save failed", saveFailed], ["saving", saving], ["saved in part", partial]] as const) {
+      assert.equal(out.split(`id="${lineId}"`).length - 1, 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
+      const head = /<section\b[^>]*>\s*(<div class="sec-head">)/.exec(out);
+      assert.ok(head, `${screen}: the first section has no head when ${state}`);
+      const headEl = elementAt(out, head.index + head[0].length - head[1]!.length) ?? "";
+      assert.ok(headEl.includes(`id="${lineId}"`), `${screen}: the reading line isn't in the first section's head when ${state}`);
+      if (state !== "reading") assert.equal(textOf(elementById(out, lineId) ?? ""), "", `${screen}: the reading line says something when ${state}`);
+    }
 
-    // A row's name is its label, changed or not: the Changed word describes the control, never names it.
+    // A row's name is its label, changed or not: the Changed word describes the control, never names it, and the
+    // description is the plain word (visually hidden), never the chip's styled text.
     const changedForms = makeForms(screen);
     for (const f of changedForms) await f.load();
     showConditionalRows(changedForms);
@@ -589,7 +620,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const changed = changedForms.flatMap((f) => (f.spec.settings as readonly string[]).filter((id) => f.field(id as SettingOnlyId).dirty()));
     const misnamed: string[] = [];
     let changedChecked = 0;
-    for (const [state, out, forms] of [["read", render(readyForms), readyForms], ["changed", changedOut, changedForms]] as const) {
+    for (const [state, out, forms] of [["read", ready, readyForms], ["changed", changedOut, changedForms]] as const) {
       for (const id of settingIds(forms)) {
         const row = elementsOf(out, id)[0];
         if (!row) continue;
@@ -598,8 +629,10 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         if (name !== label) misnamed.push(`${state}: ${id} is named "${name}", not "${label}"`);
         if (state === "changed" && changed.includes(id)) {
           assert.match(textOf(row), /Changed/, `${screen}: the changed row ${id} draws no Changed word`);
-          const word = /<[^>]*\sid="([^"]+)"[^>]*>\s*(?:<[^>]*>\s*)*Changed/.exec(row)?.[1];
-          assert.ok(word && new RegExp(`aria-describedby="[^"]*\\b${escapeRe(word)}\\b`).test(row), `${screen}: the changed row ${id}'s control isn't described by its Changed word`);
+          const described = [...row.matchAll(/\saria-describedby="([^"]*)"/g)].flatMap((m) => m[1]!.split(" ")).map((ref) => elementById(row, ref) ?? "");
+          const word = described.find((el) => textOf(el) === "Changed");
+          assert.ok(word, `${screen}: the changed row ${id}'s control isn't described by its Changed word`);
+          assert.ok(/^<[^>]*\sclass="(?:[^"]*\s)?visually-hidden[\s"]/.test(word) && !/^<[^>]*\sclass="[^"]*\bchip\b/.test(word), `${screen}: the changed row ${id}'s description is the styled chip, not the plain word: ${word}`);
           changedChecked++;
         }
       }
@@ -612,7 +645,6 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#load-error`]: readFailed,
       [`frame:${screen}#save-error`]: saveFailed,
     };
-    const ready = render(readyForms);
     const unsaid: string[] = [];
     for (const [id, it] of items) {
       if (!it.to || !it.text) continue;

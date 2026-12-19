@@ -51,6 +51,10 @@ describe("every field row while the screen reads", () => {
       assert.doesNotMatch(out, /Not read yet|row-why/);
       assert.ok(/<(input|textarea)\b/.test(out) && !/<(input|textarea)\b(?![^>]*\sdisabled)[^>]*>/.test(out), "every control is off");
       assert.doesNotMatch(out, /aria-describedby="[^"]*-why/);
+      // Each control names the page's one line instead, so it says why it is off.
+      const line = `settings-${field.form.screen}-not-read`;
+      const controls = [...out.matchAll(/<(?:input|textarea)\b[^>]*>/g)].map((m) => m[0]);
+      assert.ok(controls.length > 0 && controls.every((c) => c.includes(`aria-describedby="${line}`)), `every control names #${line} first`);
     });
   }
 });
@@ -76,7 +80,7 @@ describe("switch row", () => {
     const field = await bindForTest("alignment.visuals", { stored: false, picked: true });
     const out = html(() => rows.SwitchRow({ field }));
     assert.match(out, /<input[^>]*\schecked[\s>]/);
-    assert.match(out, /<span class="chip row-changed" id="setting-alignment\.visuals-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.visuals-changed" aria-hidden="true">Changed<\/span>/);
     // The word describes the switch and stays out of its name (the label).
     assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-changed setting-alignment.visuals-hint");
     assert.doesNotMatch(out, /is-changed|underline/);
@@ -150,7 +154,7 @@ describe("choice row", () => {
     const field = await bindForTest("alignment.eagerness", { stored: "eager", picked: "careful" });
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.match(out, /Changed/);
-    assert.match(out, /<span class="chip row-changed" id="setting-alignment\.eagerness-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.eagerness-changed" aria-hidden="true">Changed<\/span>/);
     assert.match(out, /<fieldset[^>]*aria-describedby="setting-alignment\.eagerness-changed setting-alignment\.eagerness-hint"/);
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
   });

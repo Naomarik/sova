@@ -35,7 +35,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { ChangedMark, changedId, RowLines, rowBusy, rowWhy, type LinesCopy } from "./rows";
+import { ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
 function RowFrame(props: {
@@ -283,7 +283,7 @@ export function ModelRow<T>(props: RowProps<T>) {
   });
   const problem = () => field.problem();
   const why = rowWhy(field);
-  const describedBy = () => [problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`, why() && `${fid}-why`].filter(Boolean).join(" ");
+  const describedBy = rowDescribedBy(field, fid, why);
   return (
     <Show when={field.shown()}>
       <RowFrame

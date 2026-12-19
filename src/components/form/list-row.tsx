@@ -52,6 +52,7 @@ export function ListRow(props: RowProps<string[]>) {
                   class="button button-sm button-ghost"
                   disabled={off()}
                   aria-label={`Remove ${field.decl.label} ${i + 1}`}
+                  aria-describedby={describedBy()}
                   onClick={() => set(items().filter((_, j) => j !== i))}
                 >
                   Remove

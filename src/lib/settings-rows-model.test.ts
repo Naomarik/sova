@@ -86,7 +86,7 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
     const changedField = await bindForTest("memory.summarizer", { stored: haiku, picked: sonnet });
     assert.equal(changedField.dirty(), true);
     const changed = html(() => rows.ModelRow({ field: changedField, copy: { picker: "worker" } }));
-    assert.match(changed, /<span class="chip row-changed" id="setting-memory\.summarizer-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(changed, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-memory\.summarizer-changed" aria-hidden="true">Changed<\/span>/);
     assert.match(changed, /aria-describedby="setting-memory\.summarizer-changed setting-memory\.summarizer-hint"/);
 
     const problem = "Choose a model.";

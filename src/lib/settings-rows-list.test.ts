@@ -54,7 +54,7 @@ describe("list row", () => {
     const field = await bindForTest("decisions.exclusions", { stored: [], picked: ["~/work", "/opt", ""] });
     assert.equal(field.dirty(), true);
     const out = html(() => rows.ListRow({ field }));
-    assert.match(out, /<span class="chip row-changed" id="setting-decisions\.exclusions-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-decisions\.exclusions-changed" aria-hidden="true">Changed<\/span>/);
     assert.equal(count(out, /class="input input-mono"/g), 3);
   });
 

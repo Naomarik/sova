@@ -17,7 +17,7 @@ import { Banner } from "../ui";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
-import { ButtonRow, ChoiceRow, FactRow, NumberRow, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, FactRow, NumberRow, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
@@ -114,7 +114,13 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     const fields = item.reset.map((id) => fieldOf(forms, id));
     return (
       <div class="cluster" data-item={item.part}>
-        <button type="button" class="button button-ghost" disabled={fields.some((f) => f.disabled() !== null)} onClick={() => fields.forEach((f) => f.toDefault())}>
+        <button
+          type="button"
+          class="button button-ghost"
+          disabled={fields.some((f) => f.disabled() !== null)}
+          aria-describedby={fields.some(rowReading) ? readLineId(props.view.page.screen) : undefined}
+          onClick={() => fields.forEach((f) => f.toDefault())}
+        >
           {item.label}
         </button>
       </div>
@@ -123,20 +129,41 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit doesn't draw yet (${Object.keys(item)[0]})`);
 }
 
-function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S> }): JSX.Element {
+/**
+ * The page's one "Not read yet." line (rule: once per page, never under each row), in the first section's head
+ * beside its title. Its box is there in every state, empty once read, in a row the title already takes, so nothing
+ * moves when the read lands. Every control names it (`readLineId`) as its description while its form reads.
+ */
+function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
+  return (
+    <span class="field-hint" role="status" id={readLineId(props.screen)} data-item={props.loading ? `frame:${props.screen}#loading` : undefined}>
+      {props.loading ? "Not read yet." : ""}
+    </span>
+  );
+}
+
+function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
+  const title = (t: string) => (
+    <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} tabindex="-1">
+      {t}
+    </h3>
+  );
   return (
     <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
-      <Show when={s.title}>
-        {(title) => (
-          <div class="sec-head">
-            <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} tabindex="-1">
-              {title()}
-            </h3>
-            <span class="sec-scope scope" data-when="" />
-          </div>
-        )}
+      <Show when={s.title || props.line}>
+        <div class="sec-head">
+          <Show when={props.line} fallback={title(s.title!)}>
+            {(line) => (
+              <div class="cluster">
+                <Show when={s.title}>{(t) => title(t())}</Show>
+                <ReadLine screen={screen} loading={line()()} />
+              </div>
+            )}
+          </Show>
+          <span class="sec-scope scope" data-when="" />
+        </div>
       </Show>
       <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
       <div class="sec-body stack-5">
@@ -181,13 +208,8 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
           </p>
         )}
       </Show>
-      {/* Once for the page while it reads: the rows draw no line of their own then (only aria-busy), so they keep their final height. */}
-      <Show when={loading()}>
-        <p class="field-hint" role="status" data-item={`frame:${screen}#loading`}>
-          Not read yet.
-        </p>
-      </Show>
-      <For each={props.page.sections}>{(s) => <SectionView section={s} view={props} />}</For>
+      {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
+      <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
       <For each={props.forms}>{(form) => <FormFailures form={form} words={props.words} screen={screen} />}</For>
     </div>
   );

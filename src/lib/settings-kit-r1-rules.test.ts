@@ -1183,6 +1183,30 @@ test("desk 2 (c): R1's named states tick once before each state's enter, so the 
   assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
 });
 
+test("item 122: R1 checks a confirmBy action both ways: the asking state's lines are checked, and a null builder's press runs with no confirm drawn", async () => {
+  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
+  const { createAction } = await import("./settings-kit/actions");
+  const { plainCells } = await import("./settings-kit/cells");
+  const transport = (async () => Response.json({})) as never;
+  const decl = (await import("../../shared/settings/index")).SETTINGS["outreach.reconnect"];
+  // A named state whose press asked nothing (the builder answered null): it ran, no confirm is open, and R1 has nothing to demand.
+  const made = createAction(decl, async () => ({ status: "saved", notes: [] }), transport, plainCells, { question: () => null });
+  let asked = 0;
+  assert.deepEqual(await made.press(async () => (asked++, true)), { status: "saved", notes: [] });
+  assert.equal(asked, 0);
+  assert.equal(made.asking(), null, "null builder: no confirm open");
+  const plain = '<div class="field row-button" data-row="outreach.reconnect" data-item="outreach.reconnect"><button type="button" class="button">Reconnect Now</button></div>';
+  assert.deepEqual(confirmProblems("outreach", plain, [made]), []);
+  // The asking state (the builder's lines): R1 checks every line and the group; a missing line or group is red.
+  const lines = ["WhatsApp blocked this account.", "Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too."];
+  const blocked = createAction(decl, async () => ({ status: "saved", notes: [] }), transport, plainCells, { question: () => lines });
+  void blocked.press(() => new Promise(() => {}));
+  const good = `<div class="field row-button" data-row="outreach.reconnect" data-item="outreach.reconnect"><div class="confirm" role="group" aria-label="Reconnect Now?" data-item="outreach.reconnect#confirm"><p>${lines[0]}</p><p>${lines[1]}</p><div class="confirm-actions"><button type="button" class="button" data-item="outreach.reconnect#now">Reconnect Now</button><button type="button" class="button button-ghost" data-item="outreach.reconnect#cancel">Cancel</button></div></div></div>`;
+  assert.deepEqual(confirmProblems("outreach", good, [blocked]), []);
+  assert.deepEqual(confirmProblems("outreach", good.replace(`<p>${lines[0]}</p>`, ""), [blocked]), [`confirm outreach.reconnect: its question line "${lines[0]}" isn't drawn inside the confirm group`]);
+  assert.deepEqual(confirmProblems("outreach", plain, [blocked]), ['confirm outreach.reconnect: its confirm group (role="group" marked outreach.reconnect#<part>) isn\'t drawn']);
+});
+
 test("item 65: R1 confirms an open confirm draws every question line, its own yes and cancel buttons, and a confirmAction labelled from its declaration", async () => {
   const { confirmProblems } = await import("./settings-kit/r1.test.helper");
   const { createAction } = await import("./settings-kit/actions");

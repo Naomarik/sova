@@ -1101,6 +1101,23 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.match(gateInput, /\saria-disabled="true"/, "the gate box is aria-disabled while the action runs");
   });
 
+  test("item 122: ButtonRow over a confirmBy action whose builder answers null presses straight through and draws no confirm group", async () => {
+    const decl = SETTINGS["outreach.reconnect"];
+    let ran = 0;
+    const action = createAction(decl, async () => (ran++, { status: "saved", notes: [] }), (async () => Response.json({})) as Transport, plainCells, { question: () => null });
+    const before = html(() => rows.ButtonRow({ action }));
+    assert.match(before, />Reconnect Now<\/button>/);
+    assert.doesNotMatch(before, /class="confirm"|role="group"/, "no confirm is drawn before the press");
+    let asked = 0;
+    const out = await action.press(async () => (asked++, true));
+    assert.deepEqual(out, { status: "saved", notes: [] });
+    assert.equal(asked, 0, "the builder answered null: nothing asked");
+    assert.equal(ran, 1, "the press ran");
+    const after = html(() => rows.ButtonRow({ action }));
+    assert.doesNotMatch(after, /class="confirm"|role="group"/, "no confirm was opened");
+    assert.equal(action.asking(), null);
+  });
+
   test("item 125: ButtonRow's root carries the action's mark around the opener and its inline confirm; the opener keeps a part mark or none", async () => {
     const { elementsOf, textOf } = await import("./settings-kit/r1.test.helper");
     const action = createAction(SETTINGS["outreach.unlink"], async () => ({ status: "saved", notes: [] }), (async () => new Response("{}")) as Transport, plainCells);

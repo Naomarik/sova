@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SETTINGS } from "../../shared/settings/index";
-import type { Transport } from "../../shared/settings-kit";
+import type { FormSpec, Transport } from "../../shared/settings-kit";
+import { createForm } from "./settings-kit/form";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
@@ -343,6 +344,27 @@ describe("text row", () => {
     // What was typed is drawn, so the box shows the keys pressed (hidden by the password box).
     const typed = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
     assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), "jev_live_1");
+  });
+
+  test("a secret that is also pinned draws only what was typed, never its value in force", async () => {
+    // A secret part of a composite, pinned by its own read point (a part pins whenever its read point says overridden).
+    const LEAK = "env_token_x";
+    const GW = "public-links.gateway" as const;
+    const spec: FormSpec<typeof GW> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [GW],
+      read: async () => ({ values: { [GW]: null }, inForce: { [GW]: { value: { token: LEAK }, why: "overridden", stored: null, from: "Set by SOVA_X." } } }) as never,
+      write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    await form.load();
+    const part = form.part(GW, { key: "token", label: "Token", kind: "text", secret: true, inForce: (w) => (w ? { ...w, value: (w.value as { token: string }).token, stored: undefined } : undefined) });
+    assert.equal(part.disabled(), "Set by SOVA_X.", "pinned");
+    assert.doesNotMatch(html(() => rows.TextRow({ field: part as never })), new RegExp(LEAK), "never its value in force");
+    part.input("typed_1");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), "typed_1", "what was typed is drawn");
   });
 
   test("a setting with nothing of its own here shows the wider value it follows as its placeholder; else the page's", async () => {

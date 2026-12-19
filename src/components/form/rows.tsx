@@ -324,7 +324,8 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     rule: field.decl.rule,
     ...(after ? { after, afterClass: "num-line" } : {}),
     get value() {
-      // A secret's box draws only what was typed into it; a setting pinned by this host draws its in-force value.
+      // In this order: a secret draws only what was typed (never a stored or in-force value); a pinned row its value
+      // in force; any other what the field says.
       if (secret) return typedOf(field) ?? "";
       return rowPinned(field) ? textOf(field.decl, field.inForce()!.value) : field.text();
     },

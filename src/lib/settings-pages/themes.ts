@@ -35,11 +35,13 @@ export const PAGE = {
     {
       id: "dark-themes",
       title: "Dark themes",
+      suffix: "dark-count",
       items: [{ editor: "dark-themes", settings: ["themes.dark"] }],
     },
     {
       id: "light-themes",
       title: "Light themes",
+      suffix: "light-count",
       items: [{ editor: "light-themes", settings: ["themes.light"] }],
     },
     {

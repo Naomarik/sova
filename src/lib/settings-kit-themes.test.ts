@@ -163,7 +163,11 @@ test("the sections are the brief's, in order, with today's hints, the count and 
   const form = await loaded();
   const out = render(form);
   assert.deepEqual([...out.matchAll(/data-section="([^"]+)"/g)].map((m) => m[1]), ["appearance", "dark-themes", "light-themes", "theme-files", "typography"]);
-  assert.deepEqual([...out.matchAll(/<h3 class="sec-title"[^>]*>([^<]+)</g)].map((m) => m[1]), ["Appearance", "Dark themes", "Light themes", "Theme files", "Typography"]);
+  assert.deepEqual(
+    [...out.matchAll(/<h3 class="sec-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!)),
+    ["Appearance", "Dark themes · 2", "Light themes · 2", "Theme files", "Typography"],
+    "the PAGE titles stay, with the live count on their heading line (Kit 59)",
+  );
   assert.doesNotMatch(out, /frame:themes#intro/, "no lead line");
   for (const hint of [
     "Auto follows your system's light or dark setting.",
@@ -175,11 +179,27 @@ test("the sections are the brief's, in order, with today's hints, the count and 
   const notes = elementsOf(out, "themes.mode#showing").map(textOf);
   assert.ok(notes.includes("Showing now"), "the list showing says Showing now");
   assert.ok(notes.includes("Shows in Light mode"), "the other list says when it shows");
-  assert.match(out, /· 2/, "the dark list's count under its heading");
+  assert.match(out, />Dark themes · 2<\/h3>/, "the dark list's count rides its heading");
   await tick();
   assert.match(textOf(elementsOf(render(form), "themes.files")[0]!), /Theme files 4 themes loaded/);
   assert.match(textOf(elementsOf(out, "themes.files#folder")[0]!), /Drop a \.json file in /);
   assert.match(out, /Copy Path/);
+});
+
+test("Dark themes and Light themes carry their live '· {n}' count inside the section heading (Kit 59 suffix)", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR]);
+  noteThemeList(served);
+  const form = await loaded();
+  const headingsOf = (out: string) => [...out.matchAll(/<h3 class="sec-title"[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => textOf(m[1]!));
+  const out = render(form);
+  assert.deepEqual(headingsOf(out), ["Appearance", "Dark themes · 2", "Light themes · 2", "Theme files", "Typography"], "the count sits on the heading line");
+  assert.doesNotMatch(out, />· \d+<\/span>/, "no separate two-line count under the heading remains");
+  // The count follows the live list answer; the showing note stays under the heading beside the list.
+  noteThemeList(listOf([DARK_BUILTIN, LIGHT_BUILTIN, DRACULA, SOLAR, { ...DRACULA, id: "dracula-2", name: "Dracula 2" }]));
+  const next = render(form);
+  assert.deepEqual(headingsOf(next), ["Appearance", "Dark themes · 3", "Light themes · 2", "Theme files", "Typography"]);
+  assert.equal(elementsOf(next, "themes.mode#showing").length, 2, "both lists keep the showing note");
 });
 
 test("the theme cards are read-only, carry today's card facts and marks, and the selected card is checked", async () => {

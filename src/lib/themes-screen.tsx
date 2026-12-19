@@ -41,7 +41,8 @@ const metaLine = (t: ThemeInfo) => {
 /**
  * One theme list (Dark themes or Light themes): read-only cards as today's screen drew them (name, meta, 5 swatches,
  * Aa/0x1F sample in the faces the theme would wear, the check on the list's pick, broken files kept with their reason,
- * the dropped-pick notice), plus the count and the "Showing now" / "Shows in …" note under the section heading.
+ * the dropped-pick notice), plus the "Showing now" / "Shows in …" note under the section heading. The count "· {n}"
+ * rides on the heading line through the page's Kit 59 suffix views.
  */
 function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.Element {
   const form = props.field.form as unknown as FormBinding<any>;
@@ -69,7 +70,7 @@ function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.E
         {slotLabel(props.slot)}
       </span>
       <p class="field-hint">
-        <span>{`· ${rows().length}`}</span> <span data-item="themes.mode#showing">{note()}</span>
+        <span data-item="themes.mode#showing">{note()}</span>
       </p>
       <Show when={dropped()}>
         {(d) => {
@@ -253,7 +254,11 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
     "light-themes": (p) => <ThemeCards field={(p.fields as Record<string, FieldBinding<any>>)["themes.light"]!} slot="light" />,
   };
 
+  const listCount = (slot: ThemeBase): string => ` · ${(themeList()?.themes ?? []).filter((t) => t.base === slot).length}`;
+
   const views = {
+    "dark-count": () => listCount("dark"),
+    "light-count": () => listCount("light"),
     "theme-files": themeFiles,
     "theme-files-folder": themeFilesFolder,
     preview,

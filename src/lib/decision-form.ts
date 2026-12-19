@@ -1,3 +1,5 @@
+import { JEV_KEY_RULE } from "../../shared/decision-limits";
+import { problemOf } from "../../shared/form-rules";
 import { namedModel } from "../../shared/fireworks";
 import type {
   DecisionChainStatus,
@@ -59,17 +61,11 @@ export function unansweredIssue(d: DecisionDraft, key: DecisionKeyInfo): string 
   return unavailableLine(d.jev.enabled, key);
 }
 
-/** A key as pasted: trimmed; 20 to 512 characters with no spaces, like the server's own rule. */
 /** What Remove Key asks before it deletes the stored key: shown beside a second Remove Key and Cancel, the press sent only by the second. */
 export const REMOVE_KEY_QUESTION = "The stored key is deleted from this machine. Jev stays switched on but can't answer until you save another.";
 
-export function keyInputIssue(text: string): string | null {
-  const t = text.trim();
-  if (!t) return "Paste a key.";
-  if (/\s/.test(t)) return "A key has no spaces.";
-  if (t.length < 20 || t.length > 512) return "That doesn't look like a Jev key.";
-  return null;
-}
+/** A key as pasted: trimmed; 20 to 512 characters with no spaces, the server's own rule (shared JEV_KEY_RULE). */
+export const keyInputIssue = (text: string): string | null => problemOf(JEV_KEY_RULE, text);
 
 /**
  * What a Test Decisions result says about the stored key: Jev answering proves it works, and Jev failing with `auth`

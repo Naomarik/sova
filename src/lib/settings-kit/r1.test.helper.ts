@@ -63,6 +63,19 @@ export interface R1Parts {
    * reach: a service off, checking, running; a part a fact or an action shows only after it ran.
    */
   states?: string;
+  /**
+   * Parity items that are pure behaviour, with nothing drawn (a trailing slash dropped on save, an order that never
+   * counts as an edit), by item id: the test that proves each one, as a file from the project root and the test's own
+   * title. R1 looks for no mark for these. It checks that the file holds a test with that title, and that the item's
+   * mark is drawn nowhere (a drawn item is proven by its mark).
+   */
+  provenBy?: Readonly<Record<string, ProvenBy>>;
+}
+
+/** The test that proves a behaviour-only parity item: its file (from the project root) and its own title. */
+export interface ProvenBy {
+  file: string;
+  test: string;
 }
 
 /** The bindings a named state draws with, over the screen's own fake transport: each replaces the screen's own. */
@@ -619,7 +632,12 @@ export function unsaidWords(text: string, texts: readonly string[], exempt: read
  * state's), and in every named state that draws its mark. A quoted word found in none of them is unsaid.
  */
 export function textsOfMark(to: string, own: string, named: readonly string[]): string[] {
-  return [own, ...named].flatMap((out) => elementsOf(out, to).map(textOf));
+  return [own, ...named].flatMap((out) => elementsOf(out, to).flatMap((el) => [textOf(el), ...placeholdersOf(el)]));
+}
+
+/** The placeholder words of every box in an element: text a person sees in an empty box, so a quote may match them. */
+export function placeholdersOf(el: string): string[] {
+  return [...el.matchAll(/<(?:input|textarea)\b[^>]*\splaceholder="([^"]*)"/g)].map((m) => textOf(m[1]!)).filter(Boolean);
 }
 
 /**
@@ -689,10 +707,41 @@ export function missingMarks(
   frameDraws: ReadonlySet<string>,
   /** The marks of the screen's named states (`R1State`): an item one of them draws is found there too. */
   named: readonly ReadonlySet<string>[] = [],
+  /** Behaviour-only items a test proves (`R1Parts.provenBy`): no mark is looked for. */
+  proven: ReadonlySet<string> = new Set(),
 ): string[] {
   return items
+    .filter(([id]) => !proven.has(id))
     .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !(where[it.to] ?? drawn).has(it.to) && !named.some((m) => m.has(it.to!))))
     .map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
+}
+
+/**
+ * What is wrong with a screen's `provenBy` list, one line each:
+ * - an id that isn't one of the screen's parity items;
+ * - a file that doesn't exist, or holds no test (`test(` or `it(`) with exactly that title;
+ * - an item whose mark is drawn in some state (`marks`): it is proven by its mark, so it comes off the list.
+ * `read` gives a file's text by its path from the project root (the project's own files by default).
+ */
+export function provenByProblems(
+  items: readonly (readonly [string, ParityItem])[],
+  provenBy: Readonly<Record<string, ProvenBy>>,
+  marks: readonly ReadonlySet<string>[],
+  read: (file: string) => string | null = (file) => (existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8") : null),
+): string[] {
+  const problems: string[] = [];
+  for (const [id, by] of Object.entries(provenBy)) {
+    const it = items.find(([i]) => i === id)?.[1];
+    if (!it) {
+      problems.push(`${id}: no such parity item on this screen`);
+      continue;
+    }
+    const text = read(by.file);
+    if (text === null) problems.push(`${id}: ${by.file} doesn't exist`);
+    else if (!new RegExp(`\\b(?:test|it)\\(\\s*(["'\`])${escapeRe(by.test)}\\1`).test(text)) problems.push(`${id}: ${by.file} has no test "${by.test}"`);
+    if (it.to && marks.some((m) => m.has(it.to!))) problems.push(`${id}: ${it.to} is drawn, so its mark proves it: take it off provenBy`);
+  }
+  return problems;
 }
 
 /** The parity items of one screen (shared/settings/parity/<screen>.json, gathered: `to` is a declaration, a part, or a frame part). */
@@ -981,8 +1030,12 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const frameDraws = frameDrawnParts();
     const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
     assert.deepEqual(both, [], `r1: frame: parts both the frame (FRAME_DRAWS) and the kit (src/components/form/) mark`);
-    const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks));
+    const proven = new Set(Object.keys(parts.provenBy ?? {}));
+    const missing = missingMarks(screen, items, drawn, where, frameDraws, named.map((n) => n.marks), proven);
     assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
+    // Behaviour-only items: each one's test is where the screen says, and none of them is drawn after all.
+    const everyMark = [drawn, ...Object.values(where), ...named.map((n) => n.marks), marksOf(saving), marksOf(partial)];
+    assert.deepEqual(provenByProblems(items, parts.provenBy ?? {}, everyMark), [], `${screen}: provenBy entries that don't hold`);
     const stateMarks: Record<string, Set<string>> = {
       [`frame:${screen}#form`]: drawn,
       [`frame:${screen}#loading`]: reading,
@@ -999,6 +1052,10 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
+    // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
+    const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
+    const readBanner = readFailed.indexOf(`data-item="frame:${screen}#load-error"`);
+    assert.ok(firstSection < 0 || (readBanner >= 0 && readBanner < firstSection), `${screen}: the read-failed banner is drawn below the first section`);
     // Every banner sentence as this screen says it (page.tsx formWordsOf: its own words, else the kit's).
     assert.deepEqual(
       bannerProblems(screen, {
@@ -1125,7 +1182,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     };
     const unsaid: string[] = [];
     for (const [id, it] of items) {
-      if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null) continue;
+      if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null || parts.provenBy?.[id]) continue;
       const inside = textsOfMark(it.to, renders[it.to] ?? ready, named.filter((n) => n.marks.has(it.to!)).map((n) => n.out));
       for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }

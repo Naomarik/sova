@@ -2,14 +2,16 @@
 // when a row draws one, and until it comes the row holds a placeholder at the card's estimated height, so the first
 // card shows with no layout jump: the row after it stays where it was when the card replaces the placeholder.
 // The card's code is held back (page.route) so the placeholder is seen; each card shape is measured at desktop and
-// phone width against settingsCardEstimate.
+// phone width against settingsCardEstimate. A failed load says so; Try Again imports the code afresh, draws the card
+// and puts focus on its title.
+// For now its own file: it folds into the one Chrome file for the Settings kit and frame when that is written.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import type { SettingsCardView, SettingsToolDetails } from "../shared/project-settings";
-import { formsBrowser } from "./forms-browser.test.helper";
+import { formsBrowser, until } from "./forms-browser.test.helper";
 
 const h = formsBrowser({ width: 1440, height: 960 });
 
@@ -90,5 +92,29 @@ describe("the Settings change card in a browser", { timeout: 180_000, skip: h.sk
       }
     }
     assert.deepEqual(jumps, []);
+  });
+
+  test("a failed load offers Try Again; Try Again imports the card's code afresh, draws the card and focuses its title", async () => {
+    const { page, s } = h;
+    await page.setViewportSize({ width: 1440, height: 960 });
+    const path = seed(s.agentDir, SHAPES[0]!.details);
+    // The card's code can't be fetched until the failure shows; then it can, and only Try Again may ask for it.
+    let failing = true;
+    let asked = 0;
+    await page.route(/SettingsChangeCard[^/]*\.js$/, (route) => (failing ? route.abort() : (asked++, route.continue())));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/s/${encodeURIComponent(path)}`);
+    await page.locator("[data-settings-card-failed]").waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator("[data-settings-card]").count(), 0, "no card while its code failed");
+    failing = false;
+    await page.waitForTimeout(500);
+    assert.equal(asked, 0, "nothing asks for the code again on its own");
+    await page.locator("[data-settings-card-retry]").click();
+    const drawn = page.locator("[data-settings-card]");
+    await drawn.waitFor({ timeout: 30_000 });
+    assert.ok(asked >= 1, "Try Again asked for the card's code again");
+    assert.equal(await page.locator("[data-settings-card-failed]").count(), 0);
+    await until("focus lands on the card's title", () => drawn.locator(".card-title").evaluate((el) => el === document.activeElement), 5_000, () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? "none"));
+    await page.unroute(/SettingsChangeCard[^/]*\.js$/);
   });
 });

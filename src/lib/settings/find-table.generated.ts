@@ -267,7 +267,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "profiles": [["profiles","",0,["profiles.helpers"]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [],
-  "decisions": [["jev-classifier","Jev classifier",1,["decisions.jev","decisions.test"]],["secret-key","Secret key",1,["decisions.jev-key"]],["fallback","Fallback",1,["decisions.fallback"]],["features","Features",1,["decisions.attention","decisions.reconcile","decisions.message-labels"]],["never-send","Never send",1,["decisions.never-send-tui","decisions.exclusions"]]],
+  "decisions": [["jev-classifier","Jev classifier",1,["decisions.jev","decisions.jev-status","decisions.test"]],["secret-key","Secret key",1,["decisions.jev-key","decisions.save-key","decisions.remove-key"]],["fallback","Fallback",1,["decisions.fallback","decisions.chain"]],["features","Features",1,["decisions.attention","decisions.reconcile","decisions.message-labels"]],["never-send","Never send",1,["decisions.never-send-tui","decisions.exclusions"]]],
   "summaries": [],
   "memory": [],
   "organizations": [],

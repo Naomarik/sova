@@ -19,7 +19,7 @@ export const PAGE = {
       items: [
         { view: "jev-about", parts: ["decisions.jev#about"] },
         { row: "decisions.jev" },
-        { view: "jev-status", parts: [] },
+        { view: "jev-status", parts: ["decisions.jev-status#list"], facts: ["decisions.jev-status"] },
         { button: "decisions.test" },
         { view: "test-result", parts: ["decisions.test#result"] },
       ],
@@ -27,14 +27,14 @@ export const PAGE = {
     {
       id: "secret-key",
       title: "Secret key",
-      items: [{ editor: "secret-key", settings: ["decisions.jev-key"] }],
+      items: [{ editor: "secret-key", settings: ["decisions.jev-key"], actions: ["decisions.save-key", "decisions.remove-key"] }],
     },
     {
       id: "fallback",
       title: "Fallback",
       items: [
         { editor: "fallback", settings: ["decisions.fallback"] },
-        { view: "chain", parts: [] },
+        { view: "chain", parts: ["decisions.chain#line"], facts: ["decisions.chain"] },
       ],
     },
     {

@@ -29,7 +29,7 @@ import { PAGE } from "../lib/settings-pages/decisions";
 import { announce, copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
 import { PageView, type FormWords } from "./form/page";
-import { readingId, SwitchRow, TextRow } from "./form/rows";
+import { readingId, rowBusy, SwitchRow, TextRow } from "./form/rows";
 import { Banner, Chip, CopyButton } from "./ui";
 import "./DecisionSettings.css";
 
@@ -121,7 +121,7 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
       return jevChip(enabled === true, i.key, i.chain.providers.find((p) => p.id === "jev"));
     };
     return (
-      <ul class="decisions-providers">
+      <ul class="decisions-providers" data-item="decisions.jev-status#list">
         <li class="decisions-provider" data-item="decisions.jev-status">
           <Show when={chip()} fallback={<span class="decisions-provider-name">Jev</span>}>
             {(c) => (
@@ -162,9 +162,11 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
       return i ? chainLine(i.settings, i.key, i.chain) : "";
     };
     return (
-      <p class="field-hint settings-delegate-desc" data-item="decisions.chain">
-        {line()}
-      </p>
+      <div data-item="decisions.chain#line">
+        <p class="field-hint settings-delegate-desc" data-item="decisions.chain">
+          {line()}
+        </p>
+      </div>
     );
   };
 
@@ -302,7 +304,8 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
       void saveAction().press(() => Promise.resolve(true));
     };
     return (
-      <div class="stack-2">
+      <div class="stack-2" role="group" aria-labelledby="decisions-key-name" data-item="decisions.jev-key" aria-busy={rowBusy(field)}>
+        <span class="visually-hidden" id="decisions-key-name">Jev key</span>
         <Show when={env()}>
           <p class="field-hint" data-item="decisions.jev-key#from-env">
             The key comes from SOVA_JEV_KEY in the server's environment, so it can't be changed here.

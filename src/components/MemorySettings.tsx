@@ -1,3 +1,4 @@
+import type { FormBinding } from "../../shared/settings-kit";
 import { createSignal, For, onMount, Show } from "solid-js";
 import type { MemoryType } from "../../shared/protocol";
 import { tildePath } from "../lib/format";
@@ -27,11 +28,17 @@ const memoryPathShown = (): string => {
 };
 
 /** The page's one reading state, as its kit rows read it: not read yet, and the read hasn't failed. */
-const reading = (): boolean => !memoryForm.loaded() && memoryForm.loadError() === null;
+const readingOf = (form: FormBinding<any>): boolean => !form.loaded() && form.loadError() === null;
+/**
+ * The page's context as PageView passes it to a view (kit-shapes-round2 item 22): the forms the page draws (the
+ * render check's fake forms or the screen's real one) and whether any of them reads. Undefined on the page before the
+ * context arrives; the screen's own form then answers.
+ */
+type MemoryViewContext = { forms?: readonly FormBinding<any>[]; reading?: () => boolean };
+const formOf = (ctx?: MemoryViewContext): FormBinding<any> => ctx?.forms?.[0] ?? memoryForm;
+const readingOfView = (ctx?: MemoryViewContext): boolean => (ctx?.reading ? ctx.reading() : readingOf(formOf(ctx)));
 /** Why the page's controls are off now ("Not read yet." / "Saving…"), or null. */
-const busy = (): boolean => memoryForm.field("memory.summarizer").disabled() !== null;
-/** The page's "Not read yet." line, named by every control that is off while the page reads. */
-const describedBy = (): string | undefined => (reading() ? readLineId("memory") : undefined);
+const busyOf = (form: FormBinding<any>): boolean => form.field("memory.summarizer").disabled() !== null;
 
 /** One static drawing, drawn by the chat's renderer without its Source and Copy. */
 function HelpFigure(props: { drawing: HelpDrawing }) {
@@ -121,9 +128,13 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
 
 /** Memory's own parts that save nothing, by the page's view names: the help, the sizes' line and the stored-in path. */
 export const MEMORY_VIEWS = {
-  "how-it-works": () => (
+  "how-it-works": (ctx?: MemoryViewContext) => (
     <span class="memory-settings-title" data-item="memory.how-it-works#open">
-      <MemoryHelp saved={memorySavedType()} disabled={busy()} describedBy={describedBy()} />
+      <MemoryHelp
+        saved={memorySavedType()}
+        disabled={busyOf(formOf(ctx))}
+        describedBy={readingOfView(ctx) ? readLineId("memory") : undefined}
+      />
     </span>
   ),
   "sizes-applies": () => (
@@ -131,16 +142,19 @@ export const MEMORY_VIEWS = {
       {SIZE_LINES.both}
     </p>
   ),
-  "stored-in": () => (
-    <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
-      <span>
-        Stored in <code>{memoryPathShown()}</code>.
-      </span>
-      <Show when={memoryForm.loaded() && !memoryForm.saving()}>
-        <CopyButton label="Copy Path" text={() => memoryPathShown()} onCopy={(t) => copyText(t, "Copied the path.")} />
-      </Show>
-    </div>
-  ),
+  "stored-in": (ctx?: MemoryViewContext) => {
+    const form = () => formOf(ctx);
+    return (
+      <div class="settings-delegate-file memory-stored-in" data-item="frame:memory#stored-in">
+        <span>
+          Stored in <code>{memoryPathShown()}</code>.
+        </span>
+        <Show when={form().loaded() && !form().saving()}>
+          <CopyButton label="Copy Path" text={() => memoryPathShown()} onCopy={(t) => copyText(t, "Copied the path.")} />
+        </Show>
+      </div>
+    );
+  },
 };
 
 /**

@@ -207,7 +207,7 @@ export function SwitchRow(props: RowProps<boolean>) {
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
-      role={role}
+      role={role === "switch" ? "switch" : undefined}
       id={fid}
       checked={rowValue(field) === true}
       disabled={field.disabled() !== null}

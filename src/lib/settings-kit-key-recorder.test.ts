@@ -2,8 +2,8 @@
 // Keyboard rules: Escape cancels, Tab moves on, Enter keeps a held first key, a sequence waits 1.5 seconds.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { SEQUENCE_MS } from "../key-bindings";
-import { IDLE, isListening, KeyCaptureSession, SEQUENCE_WAIT_MS, showsNoKey, stepKeyCapture, type KeyCapture, type KeyCaptureClock, type KeyCaptureInput, type KeyCaptureOutcome } from "./key-recorder";
+import { SEQUENCE_MS } from "./key-bindings";
+import { IDLE, isListening, KeyCaptureSession, SEQUENCE_WAIT_MS, showsNoKey, stepKeyCapture, type KeyCapture, type KeyCaptureClock, type KeyCaptureInput, type KeyCaptureOutcome } from "./settings-kit/key-recorder";
 
 /** A plain keydown, as chordFromEvent reads it (no DOM). */
 const ev = (o: Partial<{ key: string; code: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; repeat: boolean; isComposing: boolean }> = {}) => ({

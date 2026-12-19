@@ -9,10 +9,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Context, Screen, Setting } from "../../shared/settings";
 import type { ProofEnv } from "./engine.test.helper";
+import type { ProofHook } from "./proof-files.test.helper";
 import type { StoreFiles } from "./store-io.test.helper";
 import { PARTS } from "./parts.test.helper";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { pathWithoutClaude } from "../testing/path-without-claude";
+
+/** Hooks proveScreenWithHooks hands proveScreen for the call it wraps, keyed by screen and part. */
+const stagedHooks = new Map<string, readonly ProofHook[]>();
 
 
 /**
@@ -34,6 +38,12 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
   const partsCount = screenParts.length === 0 ? 1 : Math.max(...screenParts.map(([, parts]) => parts.length));
   if (!Number.isInteger(p) || p < 0 || p >= partsCount)
     throw new Error(`proveScreen: ${screen}: part ${p} is not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
+  const hooks = stagedHooks.get(`${screen}:${p}`) ?? [];
+  for (const hook of hooks) {
+    if (!Number.isInteger(hook.part) || hook.part < 0 || hook.part >= partsCount)
+      throw new Error(`proveScreen: ${screen}: hook ${JSON.stringify(hook.name)} is for part ${hook.part}, not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
+    if (!hook.name || typeof hook.observe !== "function") throw new Error(`proveScreen: ${screen}: hook at part ${hook.part} needs a name and an observe function`);
+  }
   const split = screenParts.length > 0;
   let registered = 0;
   const { SETTINGS, isSetting, isAction } = await import("../../shared/settings");
@@ -88,5 +98,32 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
       }
     }
   }
+  for (const hook of hooks) {
+    if (hook.part !== p) continue;
+    registered++;
+    test(hook.name, async () => {
+      assert.deepEqual(await hook.observe(), hook.expected);
+    });
+  }
   if (registered === 0) throw new Error(`proveScreen: ${screen}: part ${p} registered no proofs`);
+}
+
+/**
+ * One generated proof file's call: proveScreen plus the world module's declared proof hooks for that screen part.
+ * The hooks are staged for proveScreen so their tests count toward the part's registered proofs; a screen with no
+ * hooks uses the same call with an empty list. Test code only.
+ */
+export async function proveScreenWithHooks(
+  screen: Screen,
+  part: number | undefined,
+  world: ((env: ProofEnv) => Promise<Partial<StoreFiles>>) | undefined,
+  hooks?: readonly ProofHook[],
+): Promise<void> {
+  const key = `${screen}:${part ?? 0}`;
+  if (hooks?.length) stagedHooks.set(key, hooks);
+  try {
+    await proveScreen(screen, part, world);
+  } finally {
+    stagedHooks.delete(key);
+  }
 }

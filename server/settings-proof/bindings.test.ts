@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CONTEXTS, isAction, isFact, settingsList } from "../../shared/settings";
+import { CONTEXTS, isAction, isFact, SCREENS, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
@@ -142,6 +142,62 @@ test("a setting or button proven in parts holds its contexts in exactly one part
   }
 });
 
+test("every screen in SCREENS and every part in its PARTS has a generated proof file, checked independently of the generator", async () => {
+  const { PARTS } = await import("./parts.test.helper");
+  const { PROOF_PART_FILES } = await import("./proof-files.test.helper");
+  const problems: string[] = [];
+  for (const screen of SCREENS) {
+    const entries = Object.entries(PARTS).filter(([id]) => id.startsWith(`${screen}.`));
+    const counts = [...new Set(entries.map(([, parts]) => parts.length))];
+    if (counts.length > 1) {
+      problems.push(`${screen}: its PARTS entries have different part counts (${counts.join(", ")})`);
+      continue;
+    }
+    const count = entries.length === 0 ? 1 : counts[0]!;
+    const files = count === 1 ? [`${screen}.test.ts`] : (PROOF_PART_FILES[screen] ?? []);
+    if (files.length !== count) {
+      problems.push(`${screen}: PARTS has ${count} part${count === 1 ? "" : "s"} and ${files.length} fixed proof file name${files.length === 1 ? "" : "s"} (PROOF_PART_FILES)`);
+      continue;
+    }
+    for (let part = 0; part < count; part++) {
+      const file = files[part]!;
+      if (!existsSync(join(import.meta.dirname, file))) problems.push(`${screen}: part ${part} has no generated proof file ${file}`);
+    }
+  }
+  assert.deepEqual(problems, [], "every screen and every PARTS part must have its generated proof file (checked from SCREENS and PARTS, not proofFileSpecs)");
+});
+
+test("every required world hook is exported by its screen's world module", async () => {
+  const { REQUIRED_WORLD_HOOKS } = await import("./proof-files.test.helper");
+  const { pathToFileURL } = await import("node:url");
+  const problems: string[] = [];
+  for (const [screen, required] of Object.entries(REQUIRED_WORLD_HOOKS)) {
+    const worldPath = join(import.meta.dirname, "worlds", `${screen}.test.helper.ts`);
+    if (!existsSync(worldPath)) {
+      problems.push(`${screen}: no world module worlds/${screen}.test.helper.ts`);
+      continue;
+    }
+    let hooks: readonly { part?: unknown; name?: unknown; observe?: unknown }[];
+    try {
+      const mod = (await import(pathToFileURL(worldPath).href)) as { hooks?: unknown };
+      if (!Array.isArray(mod.hooks)) {
+        problems.push(`${screen}: worlds/${screen}.test.helper.ts exports no hooks array`);
+        continue;
+      }
+      hooks = mod.hooks as typeof hooks;
+    } catch (e) {
+      problems.push(`${screen}: its world module could not be loaded: ${(e as Error).message}`);
+      continue;
+    }
+    for (const r of required ?? []) {
+      const found = hooks.find((h) => h.name === r.name && h.part === r.part);
+      if (!found) problems.push(`${screen}: its world module is missing required hook "${r.name}" (part ${r.part})`);
+      else if (typeof found.observe !== "function") problems.push(`${screen}: hook "${r.name}" has no observe function`);
+    }
+  }
+  assert.deepEqual(problems, [], "a required world hook is missing from its world module");
+});
+
 test("every screen proof file is generated from PARTS byte for byte; an edited file, dead condition, missing file, extra part or hand-written proof file is red", async () => {
   const { proofFileSpecs } = await import("./proof-files.test.helper");
   const specs = proofFileSpecs();
@@ -159,8 +215,8 @@ test("every screen proof file is generated from PARTS byte for byte; an edited f
   for (const f of readdirSync(import.meta.dirname).filter((f) => f.endsWith(".test.ts") && f !== "bindings.test.ts")) {
     if (expected.has(f)) continue;
     const text = readFileSync(join(import.meta.dirname, f), "utf8");
-    const m = /proveScreen\s*\(\s*["\x27]([a-z-]+)["\x27]/.exec(text);
-    if (/\bproveScreen\s*\(/.test(text)) problems.push(`${m ? `${m[1]}: ` : ""}unexpected hand-written proof file ${f}: every screen proof file must be generated from PARTS`);
+    const m = /proveScreen(?:WithHooks)?\s*\(\s*["\x27]([a-z-]+)["\x27]/.exec(text);
+    if (/\bproveScreen(?:WithHooks)?\s*\(/.test(text)) problems.push(`${m ? `${m[1]}: ` : ""}unexpected hand-written proof file ${f}: every screen proof file must be generated from PARTS`);
   }
   assert.deepEqual(problems, [], "generated proof files drifted from PARTS, or a part has no generated file");
 });

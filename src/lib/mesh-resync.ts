@@ -3,7 +3,7 @@
 // tests run it without a DOM. Types: shared/mesh-resync.ts.
 
 import { type MeshResync, noRecipeReason, relationRefusal, type ResyncHost, type ResyncJob, type ResyncSelf } from "../../shared/mesh-resync";
-import { selfNameOf } from "./mesh";
+import { selfNameOf } from "../../shared/mesh-access";
 
 export type { MeshResync, ResyncHost, ResyncJob, ResyncSelf } from "../../shared/mesh-resync";
 

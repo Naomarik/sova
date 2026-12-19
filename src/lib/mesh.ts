@@ -2,7 +2,7 @@ import { settingsPath } from "../../shared/settings-screen-names";
 import { providerWord } from "../../shared/fireworks";
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { MeshLoginEntry, SessionSummary, SyncCategory } from "../../shared/protocol";
-import type { MeshInfoView as MeshInfo, MeshSessionsView as MeshSessions, PeerStatusView as PeerStatus } from "../../shared/mesh-access";
+import { selfNameOf, type MeshInfoView as MeshInfo, type MeshSessionsView as MeshSessions, type PeerStatusView as PeerStatus, type SelfNaming } from "../../shared/mesh-access";
 import { hostReading, readsWithoutSending, stateCost, type HostReading } from "./mesh-compat";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { reuseUnchanged } from "./summary-diff";
@@ -46,10 +46,8 @@ export function followMeshSubscriptions(refetch: () => unknown): void {
 export const peerInfo = (id: string): PeerStatus | undefined => meshPeers().find((p) => p.id === id);
 /** What a host is called in the UI: its label, else its id. */
 export const hostLabel = (id: string): string => peerInfo(id)?.label || id;
-/** A mesh answer's own host, as little as naming it takes: its label, else its machine name. */
-type SelfNaming = { readonly self?: { readonly label?: string | null; readonly hostname?: string | null } | null };
 /** The name a mesh answer gives this host: its label, else its hostname, else "" (not yet named). */
-export const selfNameOf = (mesh: SelfNaming | null | undefined): string => mesh?.self?.label || mesh?.self?.hostname || "";
+export { selfNameOf };
 /** The name the page shows for this host: its label, else its hostname, else "This host". */
 export const selfName = (mesh: SelfNaming | null | undefined): string => selfNameOf(mesh) || "This host";
 export const selfLabel = (): string => selfName(state());

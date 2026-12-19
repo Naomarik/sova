@@ -14,9 +14,6 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
 export const meshForm = createForm(MESH_FORM, pageTransport, solidCells);
 joinFooter(meshForm);
 
-/** Whether SOVA_SYNC_LOGIN_KINDS pins "Sync subscriptions to this host" on this host. */
-export const meshSubscriptionsPinned = (): boolean => meshForm.field("mesh.subscriptions").inForce()?.why === "overridden";
-
 // The name shows on the card, in New Session and on the Mesh page: they read the mesh state, so a save refreshes it.
 createRoot(() =>
   createEffect(() => {

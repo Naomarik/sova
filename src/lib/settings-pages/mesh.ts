@@ -69,7 +69,6 @@ export const PAGE = {
                 },
               },
             },
-            { view: "pinned", parts: ["mesh.subscriptions#pinned"] },
           ],
         },
       ],

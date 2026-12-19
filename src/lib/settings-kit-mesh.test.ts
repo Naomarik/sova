@@ -17,11 +17,10 @@ import { loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-// PageView and Mesh's own words and views, from one compiled SSR graph (cached by file content).
-const { PageView, words, views } = await loadR1Screen("mesh", {
+// PageView and Mesh's own words, from one compiled SSR graph (cached by file content).
+const { PageView, words } = await loadR1Screen("mesh", {
   component: new URL("../components/MeshSettings.tsx", import.meta.url),
   words: "MESH_WORDS",
-  views: "MESH_VIEWS",
 });
 
 type Ids = SettingIdsOf<"mesh">;
@@ -199,8 +198,8 @@ const html = (f: () => unknown) =>
   renderToString(f as never)
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
-/** The page as the screen draws it (its own words and views), over a form of the test's. */
-const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words, views }));
+/** The page as the screen draws it (its own words), over a form of the test's. */
+const render = (form: FormBinding<any>) => html(() => PageView({ page: PAGE, forms: [form], words }));
 
 test("the page is the brief's: J's two sections in order, today's legend, labels, hints and placeholder", async () => {
   const { form } = await loaded();
@@ -225,10 +224,10 @@ test("the page is the brief's: J's two sections in order, today's legend, labels
   }
   assert.ok(out.includes('placeholder="https://sova.tail1234.ts.net"'));
   assert.ok(!/Public entry URL|Add a Peer|Remove Peer|Stored in|Copy Path/.test(out), "none of J's sample parts");
-  assert.ok(out.includes(PAGE.intro!.replace(/'/g, "&#39;")) || out.includes(PAGE.intro!), "today's one lead line");
+  assert.ok(out.includes("How this host appears to its peers, and what it keeps the same as them. Peers themselves are added on the Mesh page."), "today's one lead line");
 });
 
-test("the subscriptions row draws On/Off (all / api-keys) with today's state lines under their parts; pinned starts empty", async () => {
+test("the subscriptions row draws On/Off (all / api-keys) with today's state lines under their parts, and the pinned row shows the reason once", async () => {
   const { form } = await loaded();
   const out = render(form);
   const options = [...out.matchAll(/<label class="choice" data-item="([^"]+)">[\s\S]*?<span class="choice-title"[^>]*>([^<]*)<\/span><span class="choice-desc"[^>]*>([^<]*)<\/span>/g)].map((m) => [m[1], m[2], m[3]]);
@@ -240,7 +239,9 @@ test("the subscriptions row draws On/Off (all / api-keys) with today's state lin
       "Only API keys come and go. Sign-ins already here stay, but nothing refreshes or shares them, so a copy from another host can go stale.",
     ],
   ]);
-  // The kit's own pinned row: its reason line under #pinned, while our placeholder stays empty and never repeats it.
+  assert.ok(!out.includes("mesh.subscriptions#pinned"), "not pinned: the row draws no pinned mark and no placeholder");
+  assert.ok(!out.includes("Set by SOVA_SYNC_LOGIN_KINDS on this host."), "not pinned: the reason is not said");
+  // The kit's own pinned row: its reason line under #pinned, said once.
   const { form: pinnedForm } = await loaded({ pinned: true });
   assert.equal(pinnedForm.field("mesh.subscriptions").inForce()?.why, "overridden");
   const pinned = render(pinnedForm);

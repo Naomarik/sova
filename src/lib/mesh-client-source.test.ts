@@ -48,7 +48,7 @@ test("the scans read the forms they must refuse", () => {
 
 test("the host name is read only through src/lib/mesh.ts's client source across the whole client tree", () => {
   const source = readFileSync(join(ROOT, SOURCE), "utf8");
-  for (const name of ["selfNameOf", "selfName", "selfLabel"]) assert.match(source, new RegExp(`export const ${name}\\b`), `${SOURCE} exports ${name}`);
+  for (const name of ["selfNameOf", "selfName", "selfLabel"]) assert.match(source, new RegExp(`export (?:const ${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\})`), `${SOURCE} exports ${name}`);
   const offenders: string[] = [];
   for (const file of productFiles()) {
     const path = rel(file);

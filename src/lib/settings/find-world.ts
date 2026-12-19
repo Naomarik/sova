@@ -11,11 +11,13 @@ import type { VisibilityOf } from "./find-core";
 
 export type { FrameWorld, SettingsFacts } from "./find-conditions";
 
-/** The setting values and the computer's conditions every listable declaration's conditions name. */
+/**
+ * The setting values and the computer's conditions every declaration's conditions name, a secret one's too: a secret
+ * is never found, but the section that holds it is hidden or unavailable by its conditions (Decisions' key).
+ */
 export function conditionsNamed(decls: readonly Decl[] = settingsList()): { values: string[]; holds: string[] } {
-  const listable = decls.filter((d) => !d.secret);
-  const values = new Set(listable.flatMap((d) => [d.visibleWhen?.setting].filter((x): x is string => !!x)));
-  const holds = new Set(listable.flatMap((d) => [d.available?.when].filter((x): x is string => !!x)));
+  const values = new Set(decls.flatMap((d) => [d.visibleWhen?.setting].filter((x): x is string => !!x)));
+  const holds = new Set(decls.flatMap((d) => [d.available?.when].filter((x): x is string => !!x)));
   return { values: [...values].sort(), holds: [...holds].sort() };
 }
 

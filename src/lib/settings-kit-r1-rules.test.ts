@@ -90,10 +90,27 @@ test("R1 reads a box's placeholder as drawn text: a quote of it is said inside t
   const folders = await bindForTest("decisions.exclusions", { stored: ["/srv/x"] });
   const foldersOut = html(() => lists.ListRow({ field: folders, copy: { placeholder: "~/work/client" } }));
   assert.deepEqual(unsaidWords(`Folders, one per line, "~/work/client".`, textsOfMark("decisions.exclusions", foldersOut, [])), []);
-  // Only a box's placeholder: words in another attribute (a title, a label for screen readers) aren't drawn text.
-  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), ["Paste a key"]);
+  // Item 95: a title attribute inside the marked element counts as drawn text too; other attributes (a screen reader
+  // label) still don't.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), []);
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input aria-label="Paste a key"></div>`, [])), ["Paste a key"]);
   // A placeholder outside the row's mark says nothing for it.
   assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"></div><input placeholder="Paste a key">`, [])), ["Paste a key"]);
+});
+
+test("item 95: R1 counts title attributes inside the marked element, its own tag or a descendant, placeholders unescaped", () => {
+  // On the marked element's own tag (Models' At once box, a chip and a ButtonRow's button).
+  const own = `<div data-item="models.request-limits" title="How many &lt;provider&gt; requests may run at once on this device (1–999); empty for no limit"></div>`;
+  assert.deepEqual(unsaidWords(`"How many <provider> requests may run at once on this device (1–999); empty for no limit"`, textsOfMark("models.request-limits", own, [])), []);
+  // A quote's <provider> placeholder matches the provider's name written in the title.
+  const named = `<div data-item="models.request-limits" title="How many z.ai requests may run at once"></div>`;
+  assert.deepEqual(unsaidWords(`"How many <provider> requests may run at once"`, textsOfMark("models.request-limits", named, [])), []);
+  // On a descendant inside the mark (a button's own title, a chip inside a row).
+  const inside = `<div data-item="x"><button type="button" title="Check which Fireworks models this key can use now">Check Now</button></div>`;
+  assert.deepEqual(unsaidWords(`"Check which Fireworks models this key can use now"`, textsOfMark("x", inside, [])), []);
+  // Outside the mark: not the item's words.
+  const outside = `<div data-item="x"></div><span title="Check which Fireworks models this key can use now">Check Now</span>`;
+  assert.deepEqual(unsaidWords(`"Check which Fireworks models this key can use now"`, textsOfMark("x", outside, [])), ["Check which Fireworks models this key can use now"]);
 });
 
 test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {

@@ -19,8 +19,10 @@ const RUNS: Followers = [
   { context: "workers", when: "next-worker", note: "a worker's model", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/harness/pi/modes.ts"] },
   // A team's roles and members are checked against the policy at each team action (tupleCheck, policyOutcome).
   { context: "teams", when: "next-worker", note: "a team's coordinator, monitor and members: one whose model is off runs on its fallback, or is refused", by: ["pi-config/extensions/subagents/index.ts"] },
-  // startOnDefault puts a new chat on the default profile only when its model may run (modelDenial), else it starts on none.
-  { context: "new-chats", when: "next-new-chat", note: "a new chat on a default profile whose model is off starts on no profile instead", by: ["server/default-start.ts", "server/session-profile-routes.ts"] },
+  // Two gates: the start sites (default-start.ts startOnDefault, session-profile-routes.ts applyProfile) put a new chat on
+  // the default profile only when its model may run (modelDenial), and the chat's own model switch refuses it again
+  // (server/chat-manager.ts setModelRef, and its profile pick check). Else the chat starts on none.
+  { context: "new-chats", when: "next-new-chat", note: "a new chat on a default profile whose model is off starts on no profile instead", by: ["server/default-start.ts", "server/session-profile-routes.ts", "server/chat-manager.ts"] },
   { context: "accounts", when: "at-once", note: "a key's row: the models it opens that are on", by: ["server/provider-keys.ts"] },
   { context: "decisions", when: "next-check", note: "the fallback model", by: ["server/decide-runtime.ts"] },
   { context: "summaries", when: "next-message", note: "the memory summarizer and the summary line's chain", by: ["server/memory/chat.ts", "pi-config/extensions/topic-outline/summarizers/policy-gate.ts"] },

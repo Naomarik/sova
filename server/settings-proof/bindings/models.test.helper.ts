@@ -466,7 +466,7 @@ const GLOBAL_NEXT = {
   overseer: { pending: "the Overseer's model and explorer after a save of the policy: its conversation's next run and its explorer's spawn, in the Overseer's own chat process" },
   "new-chats": {
     pending:
-      "a new chat on a default profile whose model is off starts on none (server/default-start.ts startOnDefault): Team Process's start-record tests, server/settings-proof/handoff-chat.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+      "a new chat on a default profile whose model is off starts on none (server/default-start.ts startOnDefault and server/session-profile-routes.ts applyProfile at the start, server/chat-manager.ts setModelRef at the model switch): Team Process's start-record tests, server/settings-proof/handoff-chat.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
   },
   teams: TEAMS_WAITING,
   "open-chats": { pending: "a design run's model choices (server/design/*: the coordinator's design_models, reached only through a design run's ports) and describing an image for a model that can't see (the vision-delegate extension, in the chat's process)" },

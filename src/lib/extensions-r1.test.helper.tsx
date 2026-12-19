@@ -9,7 +9,7 @@ import { EXTENSIONS_SNAPSHOTS, SAMPLE_REVIEW, installedInfo } from "./extensions
 import { plainCells } from "./settings-kit/cells";
 import type { R1State, R1States } from "./settings-kit/r1.test.helper";
 
-export { EXTENSIONS_WORDS, makeExtensionsEditors, makeExtensionsViews } from "../components/ExtensionsSettings";
+export { EXTENSIONS_ACTIONS, EXTENSIONS_WORDS, makeExtensionsEditors, makeExtensionsViews } from "../components/ExtensionsSettings";
 import { makeExtensionsEditors, makeExtensionsViews } from "../components/ExtensionsSettings";
 
 /** A transport no snapshot touches: a named state puts the standing it draws without calling a route. */

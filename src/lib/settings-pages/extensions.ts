@@ -19,6 +19,10 @@ export const PAGE = {
     {
       id: "add-extension",
       items: [
+        // The review panel's primary buttons are drawn inside the add view; the page's button items place their
+        // declarations in this section for the find box (the screen binds them hidden, so no second button draws).
+        { button: "extensions.add" },
+        { button: "extensions.approve" },
         {
           view: "add",
           parts: [
@@ -68,7 +72,7 @@ export const PAGE = {
           view: "installed-top",
           parts: ["extensions.installed#when-it-applies", "extensions.installed#other-computer", "frame:extensions#empty"],
         },
-        { editor: "installed", settings: ["extensions.installed", "extensions.link-trust"] },
+        { editor: "installed", settings: ["extensions.installed", "extensions.link-trust"], actions: ["extensions.choose-folder", "extensions.program", "extensions.remove"] },
       ],
     },
     {

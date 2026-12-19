@@ -1,6 +1,7 @@
 import { createEffect, createMemo, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import type { ExtensionAsks, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
-import type { EditorProps, FieldBinding, FormBinding, SettingIdsOf } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding } from "../../shared/settings-kit";
+import { EXTENSIONS } from "../../shared/settings/extensions";
 import { getExtensionsInstalled, getUpdates } from "../lib/api";
 import { onPart, trustPart } from "../lib/extensions-parts";
 import {
@@ -28,6 +29,7 @@ import {
 } from "../lib/extensions-settings";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import { createExtensionsLive, type ExtensionsViewSource, type FolderAdd, type ReviewAdd } from "../lib/extensions-screen";
+import { createAction } from "../lib/settings-kit/actions";
 import { tildePath } from "../lib/format";
 import { ensureHome } from "../lib/home-folder";
 import { same } from "../lib/settings-kit/form";
@@ -44,6 +46,18 @@ import "./ExtensionsSettings.css";
 
 /** The words Extensions' banner says when the list can't be read (EXT-006). */
 export const EXTENSIONS_WORDS: FormWords = { readFailed: "Couldn't read the extension list.", readUnchanged: "Nothing was changed." };
+
+/**
+ * The page's button items for the two actions the review panel draws inside the add view (extensions.add "Install
+ * and Turn On", extensions.approve "Approve"): hidden here so the page places their declarations in the
+ * add-extension section for the find box without drawing a second button beside the panel's own.
+ */
+const pageButton = (decl: typeof EXTENSIONS["extensions.add"] | typeof EXTENSIONS["extensions.approve"]): ActionBinding =>
+  createAction(decl, async () => ({ status: "saved", notes: [] }), pageTransport, solidCells, { hidden: () => true, question: () => reviewTitle("install", "") });
+export const EXTENSIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = {
+  "extensions.add": pageButton(EXTENSIONS["extensions.add"]),
+  "extensions.approve": pageButton(EXTENSIONS["extensions.approve"]),
+};
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
@@ -80,7 +94,7 @@ const emphasised = (state: ExtensionRow["state"]): string | null => {
 };
 
 /** One installed extension card (EXT-046…EXT-071): its name and folder, state, two switches, toolbar and confirm. */
-function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; form: FormBinding<SettingIdsOf<"extensions">>; field: FieldBinding<unknown[]> }) {
+function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; part: EditorProps<"extensions.installed" | "extensions.link-trust">["part"]; field: FieldBinding<unknown[]> }) {
   const r = () => props.row;
   const key = () => r().key;
   const ui = () => props.source.rowUi(key());
@@ -114,13 +128,13 @@ function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: st
       </Show>
       <Show when={r().on !== undefined && !props.through}>
         <div class="exts-card-switch" data-item="extensions.installed">
-          <SwitchRow field={props.form.part("extensions.installed", onPart(r()))} />
+          <SwitchRow field={props.part("extensions.installed", onPart(r()))} />
         </div>
       </Show>
       <Show when={r().linkTrust !== undefined && !props.through}>
         <div class="exts-card-switch" data-item="extensions.link-trust">
           <SwitchRow
-            field={props.form.part("extensions.link-trust", trustPart(r()))}
+            field={props.part("extensions.link-trust", trustPart(r()))}
             copy={{ hint: "It may then add or widen links to other computers, full access included, with no dialog." }}
           />
         </div>
@@ -525,7 +539,6 @@ function OtherComputers(props: { source: ExtensionsViewSource }) {
 /** The installed cards (gate G3): one card per row over the two composites' part bindings. */
 function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"extensions.installed" | "extensions.link-trust">) {
   const p = props;
-  const form = p.fields["extensions.installed"].form as unknown as FormBinding<SettingIdsOf<"extensions">>;
   const field = p.fields["extensions.installed"];
   const info = () => p.source.answer();
   const rows = () => info()?.rows ?? [];
@@ -542,7 +555,7 @@ function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"
               {countLine(rows())}
             </p>
             <div class="exts-cards">
-              <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
+              <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} part={p.part} field={field} />}</For>
             </div>
           </Show>
         </Show>
@@ -640,5 +653,5 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
   const states = createMemo(() => source.answer()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
   createEffect(on(states, (_, before) => before !== undefined && extensionListChanged(), { defer: true }));
 
-  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} />;
+  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} actions={EXTENSIONS_ACTIONS} />;
 }

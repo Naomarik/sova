@@ -52,3 +52,24 @@ export const OPTIONS_FORM_OPTIONS: ScreenFormOptions = (spec, forms) => {
 export const IMMEDIATE_SPECS: readonly FormSpec<any>[] = [
   { screen: "general", label: "Summary line", save: "immediate", settings: ["general.summary-line"], read: unread, write: unwritten },
 ];
+
+// Item 107: a screen's live offer read, with named states driving its failure (the "couldn't check" banners follow it).
+const [offerFailed, setOfferFailed] = (await import("solid-js")).createSignal(false);
+export const OFFER_WORDS = { readFailed: "Couldn't read the test settings." };
+export const OFFER = { failed: () => offerFailed(), retry: () => undefined };
+export const OFFER_STATES = {
+  "offer-failed": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(true);
+      return {};
+    },
+  },
+  "offer-working": {
+    shows: [],
+    enter: async () => {
+      setOfferFailed(false);
+      return {};
+    },
+  },
+};

@@ -28,7 +28,7 @@ function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     if (name === "node_modules" || name.startsWith(".")) return [];
-    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper/.test(name) ? [p] : [];
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper|\.generated\.ts$/.test(name) ? [p] : []; // a generated data file (find-table.generated.ts) reads no store
   });
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

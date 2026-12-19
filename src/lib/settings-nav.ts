@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { SETTINGS_TABS, type SettingsTab } from "../../shared/settings-screen-names";
+import { parseSettingsAddress, resolveSettingsAddress, type ResolvedSettingsAddress, type SectionsOf } from "./settings/address";
 
 /**
  * Which Settings tab is open, app-wide; null = the dialog is closed. A module signal rather than
@@ -50,9 +51,10 @@ export const setSubagentSettingsPath = setSubagentPath;
 const [chatKey, setChatKey] = createSignal<string | undefined>();
 export const subagentSettingsChat = chatKey;
 
-/** A section inside a tab to bring into view once it renders ("spec": Profiles → Models → Spec writer;
-    "overseer-limits": Overseer → Limits; "server": General → Server · this machine); null = the tab's top. */
-export type SettingsSection = "spec" | "overseer-limits" | "server";
+/** A section inside a tab to bring into view once it renders, by its id in the screen's page list ("spec":
+    Profiles → Models → Spec writer; "overseer-limits": Overseer → Limits; "server": General → Server · this
+    machine); null = the tab's top. Section ids are append-only: an old link names the same section. */
+export type SettingsSection = string;
 const [section, setSection] = createSignal<SettingsSection | null>(null);
 
 /** The section the last openSettings asked for, until that section has scrolled itself into view. */
@@ -60,9 +62,16 @@ export const settingsSection = section;
 export const clearSettingsSection = (): void => {
   setSection(null);
 };
-/** Inside an open dialog (a find-box pick): bring one of today's deep-link sections into view, if `id` names one. */
-export const showSettingsSection = (id: string): void => {
-  if (id === "spec" || id === "overseer-limits" || id === "server") setSection(id);
+/** Inside an open dialog (a find-box pick): bring one of the screen's sections into view. */
+export const showSettingsSection = (id: SettingsSection): void => {
+  setSection(id);
+};
+
+/** Why the last address opened its screen rather than the section it named, for that screen; null = nothing to say. */
+const [notice, setNotice] = createSignal<{ tab: SettingsTab; text: string } | null>(null);
+export const settingsNotice = notice;
+export const clearSettingsNotice = (): void => {
+  setNotice(null);
 };
 
 /** The tab Settings is open at, or null when it's closed. */
@@ -103,20 +112,74 @@ export function openProfiles(opts: { profile?: string; path?: string; chat?: str
 
 /** Open Settings at `tab` (General by default), optionally at one of its sections, and for a
     project-scoped tab on one project (its id). Opening it changes nothing else — no mode switch. */
-export function openSettings(tab: SettingsTab = "general", at: SettingsSection | null = null, opts: { project?: string; account?: AccountTab } = {}): void {
+export function openSettings(tab: SettingsTab = "general", at: SettingsSection | null = null, opts: { project?: string; account?: AccountTab; notice?: string } = {}): void {
   setSection(at);
+  setNotice(opts.notice ? { tab, text: opts.notice } : null);
   setProject(opts.project ?? null);
   setAccountTab(opts.account ?? null);
   setOpenTab(tab);
   setTabAsk({ tab });
 }
 
-/** `#/settings/<tab>` (a Needs you row of no session, a phone notification's tap): the tab it names, else null. */
+/**
+ * Each screen's sections, as a link may name them: Kit's pages (src/lib/settings-pages/), each hidden or unavailable
+ * by Kit's sectionState. The pages carry every declaration, so they stay off the app's first load: they are read
+ * once, the first time a link names a section (loadSettingsSections), and asking before that is a mistake.
+ */
+let pageSections: SectionsOf | null = null;
+export async function loadSettingsSections(): Promise<SectionsOf> {
+  if (!pageSections) {
+    const [{ PAGES }, { sectionsOfPages }] = await Promise.all([import("./settings-pages"), import("./settings/page-sections")]);
+    pageSections ??= sectionsOfPages(PAGES);
+  }
+  return pageSections;
+}
+export const settingsSections: SectionsOf = (screen) => {
+  if (!pageSections) throw new Error("Settings sections asked for before loadSettingsSections()");
+  return pageSections(screen);
+};
+/** Whether a hash names a section, so its screen's sections must be read before it can be resolved. */
+export const settingsHashNamesSection = (hash: string): boolean => {
+  const at = parseSettingsAddress(hash, { accounts: ACCOUNT_TABS });
+  return !!at && at.section !== null;
+};
+
+/**
+ * A Settings address, resolved: `#/settings/<tab>`, `#/settings/<tab>/section/<id>`, a project's queue or a
+ * provider's account (lib/settings/address.ts). A section the screen doesn't have opens the screen, with `reason`.
+ * A hash that names a section needs loadSettingsSections() first (settingsHashNamesSection).
+ */
+export function settingsAddressFromHash(hash: string): SettingsAddress | null {
+  const at: ResolvedSettingsAddress | null = resolveSettingsAddress(hash, settingsSections, { accounts: ACCOUNT_TABS });
+  const tab = tabNamed(at?.screen);
+  if (!at || !tab) return null;
+  const account = ACCOUNT_TABS.find((t) => t === at.account);
+  return { tab, section: at.section, ...(at.project ? { project: at.project } : {}), ...(account ? { account } : {}), ...(at.reason ? { reason: at.reason } : {}) };
+}
+/**
+ * Open Settings where a resolved address points, saying its reason on the screen. Profiles' "spec" goes through
+ * openProfiles, as Configure Spec does, since the profile editor answers it only from a profile request.
+ */
+export function openSettingsAddress(at: SettingsAddress): void {
+  if (at.tab === "profiles" && at.section === "spec") {
+    openProfiles({ section: "spec" });
+    return;
+  }
+  openSettings(at.tab, at.section, { ...(at.project ? { project: at.project } : {}), ...(at.account ? { account: at.account } : {}), ...(at.reason ? { notice: at.reason } : {}) });
+}
+/** What a Settings address opens: its tab, a section in it, a project's queue or a provider's account, and why a section link stopped at the screen. */
+export interface SettingsAddress {
+  tab: SettingsTab;
+  section: SettingsSection | null;
+  project?: string;
+  account?: AccountTab;
+  reason?: string;
+}
+
+/** `#/settings/<tab>` (a Needs you row of no session, a phone notification's tap), a section in it, a project's
+    queue or a provider's account: the tab it opens, else null. */
 export function settingsTabFromHash(hash: string): SettingsTab | null {
-  const m = /^#\/settings\/([a-z-]+)$/.exec(hash);
-  if (!m && settingsProjectFromHash(hash)) return "merge-queue";
-  if (!m && settingsAccountFromHash(hash)) return "accounts";
-  return tabNamed(m?.[1]);
+  return tabNamed(parseSettingsAddress(hash, { accounts: ACCOUNT_TABS })?.screen);
 }
 
 /** A tab by its id, the retired Subagents tab's id included: its screen is Profiles now. */
@@ -135,6 +198,7 @@ export function settingsAccountFromHash(hash: string): AccountTab | null {
 
 export function closeSettings(): void {
   setTabAsk(null);
+  setNotice(null);
   setSubagentPath(undefined);
   setChatKey(undefined);
   setProfileAsk(null);

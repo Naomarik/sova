@@ -1,0 +1,163 @@
+// The Settings kit's page contract (shared/settings-kit/page.ts), its folder of pages (src/lib/settings-pages/) and
+// its folder of forms (src/lib/settings-forms/). The type checker holds what a page may say; each line below marked
+// as an expected error is a case it must refuse, so `pnpm run typecheck` fails if the contract stops refusing one. The run checks both folders are complete, and the rules the types can't hold (a declaration's kind, save kind
+// and choices aren't in its type), over every page and form.
+import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
+import { declOf } from "../../shared/settings/index";
+import type { SettingsSection } from "./settings-nav";
+import { FORMS } from "./settings-forms/index";
+import { PAGES } from "./settings-pages/index";
+
+type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
+const holds = <T extends true>(_: T): void => {};
+
+holds<Equal<ValueOf<"alignment.style">, "pm" | "simplified" | "default">>(true);
+holds<Equal<SettingIdsOf<"alignment">, "alignment.eagerness" | "alignment.style" | "alignment.visuals" | "alignment.review">>(true);
+
+const choices = { eager: { label: "Eager" }, careful: { label: "Careful" } } as const;
+export const REFUSED: Page<"alignment">[] = [
+  // @ts-expect-error a page draws only its own screen's settings
+  { screen: "alignment", sections: [{ id: "x", items: [{ row: "general.recent-count" }] }] },
+  // @ts-expect-error a choice's row gives every option's words
+  { screen: "alignment", sections: [{ id: "x", items: [{ row: "alignment.eagerness", copy: { choices: { eager: { label: "Eager" } } } }] }] },
+  // @ts-expect-error and no words for an option it doesn't have
+  { screen: "alignment", sections: [{ id: "x", items: [{ row: "alignment.eagerness", copy: { choices: { ...choices, eager2: { label: "?" } } } }] }] },
+  // @ts-expect-error a choice's row can't leave its options unnamed
+  { screen: "alignment", sections: [{ id: "x", items: [{ row: "alignment.eagerness" }] }] },
+];
+// A switch names no options.
+// @ts-expect-error a view's parts are this screen's parity targets, never another screen's
+export const OTHER_PART: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["general.recent-count#x"] }] }] };
+// @ts-expect-error a form of Alignment's names only Alignment's settings
+export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
+export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
+// @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
+export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+
+test("every screen has its page file, and the index gathers exactly those", () => {
+  const files = readdirSync(join(import.meta.dirname, "settings-pages"))
+    .filter((f) => f.endsWith(".ts") && f !== "index.ts")
+    .map((f) => f.slice(0, -3))
+    .sort();
+  assert.deepEqual(files, [...SCREENS].sort());
+  assert.deepEqual(Object.keys(PAGES).sort(), [...SCREENS].sort());
+  for (const s of SCREENS) assert.equal(PAGES[s].screen, s, `${s}'s page says it is ${PAGES[s].screen}'s`);
+});
+
+/** Every item of a page, groups opened. */
+function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
+  const out: PageItem<Screen>[] = [];
+  const walk = (items: readonly PageItem<Screen>[]) => {
+    for (const i of items) {
+      out.push(i);
+      if ("group" in i) walk(i.items);
+    }
+  };
+  for (const s of page.sections) walk(s.items);
+  return out;
+}
+const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
+const settingOf = (id: string) => declOf(id) as Setting<unknown>;
+/** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
+const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+const key = (v: unknown) => (v === null ? "null" : String(v));
+
+/**
+ * Settings a screen draws before its form exists: a G3 editor placed for its address before its screen is built.
+ * Only shrinks: an entry whose setting has a form now fails, so it can't be left stale.
+ */
+const FORM_TO_COME: Readonly<Record<string, string>> = {
+  "profiles.helpers": "Profiles' editor, placed for the spec address; its form comes with the Profiles screen (G3)",
+};
+
+test("every screen has its forms file, and the index gathers exactly those", () => {
+  const files = readdirSync(join(import.meta.dirname, "settings-forms"))
+    .filter((f) => f.endsWith(".ts") && f !== "index.ts")
+    .map((f) => f.slice(0, -3))
+    .sort();
+  assert.deepEqual(files, [...SCREENS].sort());
+  assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    const forms = FORMS[s] as readonly ScreenForm<Screen>[];
+    const inForms = forms.flatMap((f) => f.settings as readonly string[]);
+    for (const f of forms) {
+      if (f.screen !== s) bad.push(`${s}: the form ${f.label} says it is ${f.screen}'s`);
+      for (const id of f.settings as readonly string[]) {
+        const d = settingOf(id);
+        if (!d) bad.push(`${s}: the form ${f.label} names ${id}, which isn't declared`);
+        else if (d.save !== f.save) bad.push(`${s}: ${id} saves ${d.save}, its form ${f.label} ${f.save}`);
+        if (!drawn(s).includes(id)) bad.push(`${s}: the form ${f.label} holds ${id}, which its page doesn't draw`);
+      }
+    }
+    for (const id of drawn(s)) {
+      const n = inForms.filter((x) => x === id).length;
+      if (Object.hasOwn(FORM_TO_COME, id)) {
+        if (n > 0) bad.push(`${s}: ${id} has its form now: take it off FORM_TO_COME`);
+      } else if (n !== 1) bad.push(`${s}: ${id} is drawn and in ${n} forms (exactly one)`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("a row is a kind the kit draws, a model row names its picker, and a composite is drawn by an editor", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const d = settingOf(i.row);
+      if (!(ROW_KINDS as readonly string[]).includes(d.kind)) bad.push(`${s}: ${i.row} is a ${d.kind}, which no row draws (an editor does)`);
+      if (d.kind === "model" && !(i.copy as RowCopy<unknown> | undefined)?.picker) bad.push(`${s}: ${i.row} is a model row with no picker`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("a choice row's words name exactly its declared choices", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const d = settingOf(i.row);
+      if (d.kind !== "choice") continue;
+      const words = Object.keys((i.copy as RowCopy<unknown> | undefined)?.choices ?? {}).sort();
+      const declared = (d.choices ?? []).map(key).sort();
+      if (JSON.stringify(words) !== JSON.stringify(declared)) bad.push(`${s}: ${i.row} has words for [${words}], its choices are [${declared}]`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** An address's grammar: lowercase words joined by single hyphens, as a link's segment carries it. */
+const ADDRESS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+test("a setting is placed once on its page, and section ids and addresses are unique per screen and well formed", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    const placed = drawn(s);
+    for (const id of new Set(placed)) if (placed.filter((x) => x === id).length > 1) bad.push(`${s}: ${id} is placed more than once`);
+    const ids = [...pageOf(s).sections.map((x) => x.id), ...itemsOf(pageOf(s)).flatMap((i) => ("addresses" in i ? (i.addresses ?? []) : []))];
+    for (const id of new Set(ids)) if (ids.filter((x) => x === id).length > 1) bad.push(`${s}: the address ${id} is used more than once`);
+    for (const id of new Set(ids)) if (!ADDRESS.test(id)) bad.push(`${s}: the address ${JSON.stringify(id)} isn't lowercase words joined by hyphens`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** The screen each address today's openers use (src/lib/settings-nav.ts `SettingsSection`) opens. Complete by type. */
+const OPENED = { spec: "profiles", "overseer-limits": "overseer", server: "general" } as const satisfies Record<SettingsSection, Screen>;
+
+test("every address a way in opens today is on its screen's page", () => {
+  const missing = Object.entries(OPENED).filter(([address, s]) => {
+    const page = pageOf(s);
+    return !page.sections.some((x) => x.id === address) && !itemsOf(page).some((i) => "addresses" in i && i.addresses?.includes(address));
+  });
+  assert.deepEqual(missing, [], "an address the openers use was renamed or dropped: old links would open nowhere");
+});

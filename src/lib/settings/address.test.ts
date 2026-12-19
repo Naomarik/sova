@@ -7,7 +7,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SCREENS, type Screen } from "../../../shared/settings/declare";
-import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, SEED_SECTIONS, type SectionEntry, type SectionsOf } from "./address";
+import { PAGES } from "../settings-pages";
+import { formatSettingsAddress, parseSettingsAddress, resolveSettingsAddress, type SectionEntry, type SectionsOf } from "./address";
+import { sectionsOfPages } from "./page-sections";
 
 const ACCOUNTS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "fireworks", "other"] as const;
 const opts = { accounts: ACCOUNTS };
@@ -31,22 +33,20 @@ test("every screen has a plain address that round-trips without asking for secti
   }
 });
 
-test("the three section ids today's openers ask for stay on their own screens", () => {
+test("the three section ids today's openers ask for are on their own screens' pages", () => {
   // The SettingsSection values in settings-nav: openSettings("general", "server"), openProfiles({section:"spec"}),
-  // openSettings("overseer", "overseer-limits"). By hand, not from SEED_SECTIONS. SEED_SECTIONS is temporary
-  // until Kit's pages carry these sections: this test then reads the page list's sections.
-  assert.deepEqual(SEED_SECTIONS, { general: ["server"], overseer: ["overseer-limits"], profiles: ["spec"] });
-  const seeds: SectionsOf = (screen) => (SEED_SECTIONS[screen] ?? []).map((id) => ({ id }));
-  for (const [screen, ids] of Object.entries(SEED_SECTIONS) as [Screen, readonly string[]][]) {
-    for (const id of ids) {
-      const hash = formatSettingsAddress(screen, id);
-      assert.equal(hash, `#/settings/${screen}/section/${id}`);
-      assert.deepEqual(parse(hash), { screen, section: id }, hash);
-      assert.deepEqual(resolve(hash, seeds), { screen, section: id }, hash);
-    }
+  // openSettings("overseer", "overseer-limits"), each read from Kit's pages, never a second list.
+  const pages = sectionsOfPages(PAGES);
+  const owners = (id: string) => SCREENS.filter((screen) => pages(screen).some((s) => s.id === id));
+  for (const [screen, id] of [["general", "server"], ["overseer", "overseer-limits"], ["profiles", "spec"]] as const) {
+    assert.deepEqual(owners(id), [screen], `${id} is ${screen}'s alone`);
+    const hash = formatSettingsAddress(screen, id);
+    assert.equal(hash, `#/settings/${screen}/section/${id}`);
+    assert.deepEqual(parse(hash), { screen, section: id }, hash);
+    assert.deepEqual(resolve(hash, pages), { screen, section: id }, hash);
   }
-  // Every seed id is a lowercase hyphenated slug (append-only ids are written this way).
-  for (const ids of Object.values(SEED_SECTIONS)) for (const id of ids ?? []) assert.match(id, /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
+  // Every page's section id and address is a lowercase hyphenated slug, so a link can name it.
+  for (const screen of SCREENS) for (const s of pages(screen)) assert.match(s.id, /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, `${screen}: ${s.id}`);
 });
 
 test("a section address round-trips for every screen and any section-id slug", () => {

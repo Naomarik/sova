@@ -260,3 +260,8 @@ export function Choice(props: {
 export const SearchField = (props: Omit<TextFieldProps, "hideLabel" | "rule">) => (
   <TextField type="search" autocomplete="off" hideLabel afterClass="search" after={<span class="icon" style={{ "--icon": "url(/icons/search.svg)" }} aria-hidden="true" />} {...props} />
 );
+
+/** The Settings rows over declared handles (gate G1): see rows.tsx. */
+export { SwitchRow, ChoiceRow, NumberRow, TextRow, FactRow, ButtonRow } from "./rows";
+export { ListRow } from "./list-row";
+export { ModelRow } from "./model-row";

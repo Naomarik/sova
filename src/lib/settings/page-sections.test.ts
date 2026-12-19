@@ -1,0 +1,44 @@
+// The sections a link may name come from Kit's pages: each section, then the addresses its items answer to (a
+// group's included), each hidden or unavailable by Kit's sectionState in the world passed, with that state's reason.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { Page } from "../../../shared/settings-kit";
+import { SCREENS } from "../../../shared/settings/declare";
+import { PAGES } from "../settings-pages";
+import { resolveSettingsAddress } from "./address";
+import { EVERY_ITEM_SHOWN, pageSections, sectionsOfPages } from "./page-sections";
+
+const page = {
+  screen: "organizations",
+  sections: [
+    { id: "photos", title: "Photos", items: [{ row: "organizations.photos", addresses: ["photo-row"] }] },
+    { id: "about", items: [{ view: "sample", parts: [] }, { group: "More", items: [{ view: "inner", parts: [], addresses: ["inner-view"] }] }] },
+  ],
+} as unknown as Page<"organizations">;
+
+test("a page lists its sections and their items' addresses, in page order, all open when every item is shown", () => {
+  assert.deepEqual(pageSections(page), [{ id: "photos" }, { id: "photo-row" }, { id: "about" }, { id: "inner-view" }]);
+  assert.deepEqual(pageSections(page, EVERY_ITEM_SHOWN), pageSections(page));
+});
+
+test("a section and its addresses are hidden or unavailable as Kit's sectionState says, with its reason", () => {
+  const hidden = pageSections(page, { shown: () => false, unavailable: () => null });
+  assert.deepEqual(hidden.slice(0, 2), [
+    { id: "photos", hidden: true, reason: "Not shown now." },
+    { id: "photo-row", hidden: true, reason: "Not shown now." },
+  ]);
+  assert.deepEqual(hidden.slice(2), [{ id: "about" }, { id: "inner-view" }], "views alone are always shown");
+  const away = pageSections(page, { shown: () => true, unavailable: () => "Needs a GPU." });
+  assert.deepEqual(away[0], { id: "photos", unavailable: true, reason: "Needs a GPU." });
+  // The resolver stops at the screen with that reason.
+  const sections = sectionsOfPages({ ...PAGES, organizations: page }, () => ({ shown: () => true, unavailable: () => "Needs a GPU." }));
+  assert.deepEqual(resolveSettingsAddress("#/settings/organizations/section/photos", sections, { accounts: [] }), { screen: "organizations", section: null, reason: "Needs a GPU." });
+});
+
+test("no screen's page names one address twice", () => {
+  const all = sectionsOfPages(PAGES);
+  for (const screen of SCREENS) {
+    const ids = all(screen).map((s) => s.id);
+    assert.equal(new Set(ids).size, ids.length, `${screen}: ${ids.join(", ")}`);
+  }
+});

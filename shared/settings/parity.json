@@ -193,6 +193,11 @@
       "text": "#/settings/{tab} from Needs you, links or notifications opens over previous screen and restores that address, not an address bar for tab switches — saves: n/a; kept: browser; src/App.tsx:143",
       "to": "way:address.tab"
     },
+    "WAY-039": {
+      "kind": "way-in",
+      "text": "#/settings/{tab}/section/{id} opens that section of its screen; a section the screen lacks, hidden or unavailable here opens the screen with the reason — saves: n/a; kept: browser; src/lib/settings-nav.ts settingsAddressFromHash",
+      "to": "way:address.section"
+    },
     "WAY-008": {
       "kind": "way-in",
       "text": "Old subagents tab routes to Profiles; invalid tab does not name a screen — saves: n/a; kept: browser; src/lib/settings-nav.ts:134",

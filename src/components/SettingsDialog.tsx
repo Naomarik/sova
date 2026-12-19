@@ -2,7 +2,7 @@ import { createEffect, createMemo, createResource, createSignal, For, type JSX, 
 import { getClaudeCliStatus } from "../lib/api";
 import { accountSetup } from "../lib/account-setup";
 import { settingsAttention } from "../lib/updates";
-import { openSettings, settingsProject, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
+import { clearSettingsNotice, openSettings, settingsNotice, settingsProject, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { screenScope } from "../lib/settings/screen-scope";
 import { AlignmentSettings } from "./AlignmentSettings";
@@ -70,6 +70,8 @@ export function SettingsDialog(props: {
   const [tab, setTab] = createSignal<SettingsTab>(props.initialTab ?? "general");
   // An openSettings while the dialog is open (Profiles' Open Accounts) moves it to that tab.
   createEffect(on(settingsTabRequest, (ask) => ask && setTab(ask.tab), { defer: true }));
+  // A link's reason for stopping at its screen is said on that screen only, and goes once another tab opens.
+  createEffect(on(tab, (t) => settingsNotice() && settingsNotice()!.tab !== t && clearSettingsNotice(), { defer: true }));
 
   /** Close was asked for over unsaved edits on a Save-gated form: the foot asks what to do with them. */
   const [closeHeld, setCloseHeld] = createSignal(false);
@@ -398,6 +400,13 @@ function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
           </p>
         </Show>
       </div>
+      <Show when={settingsNotice()?.tab === id && settingsNotice()}>
+        {(n) => (
+          <div class="settings-page-notice">
+            <Banner tone="info" title={n().text} />
+          </div>
+        )}
+      </Show>
       {props.children}
     </div>
   );

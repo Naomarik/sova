@@ -4,8 +4,8 @@
 // stored in) over named snapshots, and the banner words. Every parity item's mark is checked by the generated R1
 // render test (src/lib/settings-kit-r1-notifications.test.ts); saving each declared setting against the real app is
 // the generated R2 suite (src/lib/settings-r2-notifications.test.ts).
-// Time (R6): 0.3-0.9 s with the kit's SSR cache warm; the first run in a fresh checkout compiles the component's
-// TSX graph for Solid's SSR build (2-5 s, cached under .cache/settings-kit-ssr by content hash).
+// Time (R6): 0.2-0.4 s fresh with the kit's SSR cache warm; the first run in a fresh checkout compiles the
+// component's TSX graph for Solid's SSR build (measured 1.0 s cold, cached under .cache/settings-kit-ssr by content).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";

@@ -168,12 +168,18 @@ test("DEC-036: while a feature switch is on and nobody can answer, its hint is t
   assert.ok(textOf(elementsOf(answerable, "decisions.reconcile")[0] ?? "").includes(reconcileHint), "the normal hint didn't come back when Jev can answer");
 });
 
-test("DEC-026: None is a kit control over the fallback field, not a static box", async () => {
-  const { out } = await renderState("fallback-chain");
-  const none = elementsOf(out, "decisions.fallback#none")[0] ?? "";
-  assert.ok(none.length > 0, "the None option is drawn");
-  assert.match(none, /<input\b[^>]*role="switch"/, "None is a control that can be picked, not a static div");
-  assert.match(textOf(none), /None/);
+test("DEC-026: the Fallback switch is Kit's switch (off at none with the off line, on with the picker under #model)", async () => {
+  const off = await renderState("default");
+  const noneOff = elementsOf(off.out, "decisions.fallback#none")[0] ?? "";
+  assert.ok(noneOff.length > 0, "the Fallback switch is drawn");
+  assert.match(noneOff, /<input\b[^>]*role="switch"/, "the Fallback switch is a kit switch");
+  assert.match(textOf(noneOff), /Fallback/);
+  const rowOff = textOf(elementsOf(off.out, "decisions.fallback")[0] ?? "");
+  assert.ok(rowOff.includes("No fallback: with None, nothing is checked when Jev is off or can't answer."), "the off line is the screen's own words");
+  assert.equal(elementsOf(off.out, "decisions.fallback#model").length, 0, "the picker is hidden while none is held");
+  const on = await renderState("fallback-chain");
+  assert.ok(elementsOf(on.out, "decisions.fallback#model").length > 0, "the picker is under #model while on");
+  assert.ok(!textOf(elementsOf(on.out, "decisions.fallback")[0] ?? "").includes("No fallback:"), "the off line is hidden while a model is held");
 });
 
 test("every named state draws all the parity targets it says it shows", async () => {

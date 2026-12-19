@@ -1,6 +1,6 @@
 import { createSignal, onCleanup } from "solid-js";
 import type { DecisionProbeResult, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
-import type { ActionBinding, FieldBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
 import type { PlacedWarnings } from "./decision-form";
 
 /**
@@ -66,24 +66,3 @@ export function createKeyAreaState(source: DecisionSource): KeyAreaState {
   return { editing, setEditing, confirm, setConfirm };
 }
 
-/**
- * The fallback model's None option as a switch over the same field binding (the interim control until Kit 47's choice
- * cards): on while the value is none; turning it on picks none (null). Turning it off while already none is a no-op —
- * a model is picked through the model row below it.
- */
-export function fallbackNoneField(field: FieldBinding<any>): FieldBinding<boolean> {
-  const f = field as unknown as { decl: FieldBinding<boolean>["decl"]; value(): unknown; saved(): unknown; pick(v: unknown): void };
-  const isNone = () => {
-    const v = f.value();
-    return (v === undefined ? f.saved() : v) === null;
-  };
-  return {
-    ...(field as unknown as FieldBinding<boolean>),
-    decl: { ...(f.decl as unknown as Record<string, unknown>), id: "decisions.fallback#none", label: "None" } as never,
-    value: () => isNone(),
-    saved: () => (f.saved() === undefined ? undefined : f.saved() === null) as never,
-    pick: (on: boolean) => {
-      if (on) f.pick(null);
-    },
-  } as unknown as FieldBinding<boolean>;
-}

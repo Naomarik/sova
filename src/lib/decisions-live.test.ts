@@ -6,7 +6,6 @@ import { test } from "node:test";
 import type { DecisionKeyInfo, DecisionProbeResult, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { createDecisionsLive } from "./decisions-draft";
-import { fallbackNoneField } from "./decisions-screen";
 import { plainCells } from "./settings-kit/cells";
 
 const HAIKU = { backend: "claude-code" as const, model: "claude-haiku-5-5", effort: "low" };
@@ -209,13 +208,10 @@ test("the live page shows a save's notes by section", async () => {
 test("a saved fallback can be set back to None (V3)", async () => {
   const { s, live } = liveFor({ doc: { fallback: HAIKU } });
   await live.open();
-  const field = live.staged.field("decisions.fallback" as never);
+  const field = live.staged.field("decisions.fallback" as never) as unknown as { value(): unknown; pick(v: unknown): void };
   assert.deepEqual(field.value(), HAIKU, "the saved model is the field's value");
-  const none = fallbackNoneField(field);
-  assert.equal(none.value(), false, "None's switch is off while a model is saved");
-  none.pick(true);
+  field.pick(null); // what the Kit Fallback switch's off does (chooseNone 'none')
   assert.equal(field.value(), null, "picking None sets the model field to none");
-  assert.equal(none.value(), true, "None's switch is on at none");
   const out = await live.staged.save();
   assert.equal(out.status, "saved");
   assert.equal(s.puts[0]!.fallback, null, "saving writes fallback null");

@@ -381,7 +381,7 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
     edit: pickFallback(HAIKU),
   },
   "fallback-chain": {
-    shows: ["decisions.chain"],
+    shows: ["decisions.chain", "decisions.fallback#model"],
     snapshot: {
       info: info({
         settings: { ...SETTINGS, fallback: HAIKU },

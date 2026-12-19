@@ -21,7 +21,7 @@ import {
   liveDecisionSource,
   openDecisionsLive,
 } from "../lib/decisions-draft";
-import { createKeyAreaState, fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { createKeyAreaState, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
@@ -420,18 +420,14 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
         <p class="field-hint settings-delegate-desc" data-item="decisions.fallback#about">
           Answers when Jev is off or can't. Its provider bills it — a local model keeps every check on this machine.
         </p>
-        {/* WAITING ON KIT 47: None as a kit switch over the same field for now so None can still be picked and saved. */}
-        <div class="choices" role="group" aria-label="Fallback model">
-          <div class="choice">
-            <SwitchRow field={fallbackNoneField(field)} />
-          </div>
-          <div class="choice" data-item="decisions.fallback#model">
-            <span class="choice-text">
-              <span class="choice-title">A model</span>
-            </span>
-            <ModelRow field={field} copy={{ picker: "worker" }} />
-          </div>
-        </div>
+        {/* Kit 47's Fallback switch: on shows the worker picker, off picks none and says our off line. */}
+        <ModelRow
+          field={field}
+          copy={{
+            picker: "worker",
+            none: { form: "switch", label: "Fallback", offLine: "No fallback: with None, nothing is checked when Jev is off or can't answer." },
+          }}
+        />
         <Show when={choice() && failed()}>
           <div data-item="decisions.fallback#options-unchecked">
             <Banner

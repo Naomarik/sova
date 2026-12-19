@@ -311,6 +311,21 @@ const LIMITS: Limit[] = [
     server: (v) => putStatus("/api/settings/decisions", { ...fresh.decisions.settings, exclusions: Array.from({ length: v as number }, (_, i) => `/srv/p${i}`) }),
   },
   {
+    // The route itself, with Jev's check stood in (it takes every key), so a key the rule takes is stored and removed.
+    rule: decisionLimits.JEV_KEY_RULE,
+    name: "Decisions Jev key (20 to 512 characters, no spaces)",
+    takes: ["x".repeat(20), ` ${"x".repeat(20)} `, "x".repeat(512)],
+    refuses: ["", "   ", "x".repeat(19), "x".repeat(513), `${"x".repeat(10)} ${"x".repeat(10)}`, `${"x".repeat(10)}\t${"x".repeat(10)}`],
+    client: (v) => decisionForm.keyInputIssue(v as string),
+    server: async (v) => {
+      const { putJevKey, deleteKey } = await import("./decide-routes");
+      const jevTakes = { jev: { checkKey: async () => ({ ok: true }) }, keyInfo: () => ({ present: true }), setKeyStatus: () => {}, chain: { resetBreakers: () => {} } };
+      const r = await putJevKey({ key: v }, jevTakes as never);
+      if (r.status === 200) deleteKey(jevTakes as never);
+      return r.status === 200 ? { ok: true } : { ok: false, error: (r.body as { error?: string }).error };
+    },
+  },
+  {
     name: "Phone Notifications quiet hours start (HH:MM, 00:00 to 23:59)",
     takes: ["00:00", "23:59"],
     refuses: ["24:00", "23:60", "7:00"],

@@ -2,7 +2,7 @@ import type { DecisionKeyInfo, DecisionProbeResult, DecisionSaveResult, Decision
 import { CLAUDE_EFFORTS, DELEGATE_BACKENDS, PI_EFFORTS, sameChoice } from "../pi-config/extensions/mode/delegate.ts";
 import { DecisionError, failureMessage, type Question } from "./decide";
 import { decisionRuntime, type DecisionRuntime } from "./decide-runtime";
-import { cleanKey, deleteJevKey, readJevKey, writeJevKey } from "./decide-secret";
+import { cleanKey, deleteJevKey, keyProblem, readJevKey, writeJevKey } from "./decide-secret";
 import { decisionDefaults, decisionsFile, decisionSuggestions, parseDecisionSettings, readDecisionSettings, writeDecisionSettings } from "./decide-settings";
 import { delegateOptions, verifySlots, type DelegateSources } from "./delegate";
 import { noteLabelSwitch } from "./message-labels";
@@ -55,8 +55,9 @@ export async function saveDecisions(body: unknown, sources: DelegateSources, rt:
 /** PUT /api/settings/decisions/key {key}: checked against Jev first; a rejected key is not stored. */
 export async function putJevKey(body: unknown, rt: DecisionRuntime = decisionRuntime()): Promise<RouteResult<DecisionKeyInfo>> {
   const raw = (body as { key?: unknown } | null)?.key;
+  const problem = keyProblem(raw);
   const key = cleanKey(raw);
-  if (!key) return { status: 400, body: { error: "Paste the whole key: 20 to 512 characters, no spaces." } };
+  if (problem !== null || key === null) return { status: 400, body: { error: problem ?? "Paste a key." } };
   if (readJevKey()?.source === "env") return { status: 409, body: { error: "SOVA_JEV_KEY is set in the server's environment; it overrides a stored key." } };
   const check = await rt.jev.checkKey(key);
   if (!check.ok && check.failure === "auth") return { status: 422, body: { present: rt.keyInfo().present, status: "rejected", message: check.message ?? "Jev rejected the key." } as DecisionKeyInfo };

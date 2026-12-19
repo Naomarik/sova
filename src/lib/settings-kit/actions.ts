@@ -24,7 +24,27 @@ export interface ActionOptions {
   question?: () => string | undefined | null;
   /** Why the button can't be pressed now (a condition of this computer), or null. */
   disabled?: () => string | null;
+  /** What the button says while it runs, in the screen's words ("Asking…"); its label otherwise. */
+  busy?: string;
+  /** True while the button doesn't apply, so its row draws nothing (Replace and Remove while Remove's question is open). */
+  hidden?: () => boolean;
 }
+
+/** How a button's row draws it beyond its declaration: its words while it runs, and whether it is left out now. */
+export interface ActionLook {
+  busy?: string;
+  hidden(): boolean;
+}
+
+/**
+ * The looks of the bindings createAction made, kept beside them: ActionBinding is the frozen contract's, so its row
+ * (ButtonRow) reads them here, never from new fields on the binding.
+ */
+const looks = new WeakMap<ActionBinding, ActionLook>();
+const plainLook: ActionLook = { hidden: () => false };
+
+/** A button's look, as its createAction options gave it; a binding made elsewhere (a test's) has the plain one. */
+export const actionLook = (binding: ActionBinding): ActionLook => looks.get(binding) ?? plainLook;
 
 export function createAction(decl: Action, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionBinding {
   if (decl.confirmBy && !opts.question) {
@@ -33,7 +53,7 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
   const running = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
 
-  return {
+  const binding: ActionBinding = {
     decl,
     async press(ask) {
       if (running.get()) return { status: "skipped", why: "busy" };
@@ -64,4 +84,6 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     error: () => error.get(),
     disabled: () => opts.disabled?.() ?? null,
   };
+  looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
+  return binding;
 }

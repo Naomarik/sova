@@ -7,8 +7,9 @@
  * Its `save` is the page's save function, one per save kind:
  * - staged, "with the footer": read afresh, rebase the edits on that read (a setting the person left alone follows
  *   the server), write unless nothing would change, and take what the server answers;
- * - immediate, "at once": each valid change saves through the same write; a change made while a save is in flight
- *   is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
+ * - immediate, "at once": each valid change saves through the same write, except what is typed into a text box,
+ *   which waits for its commit (its row's Enter, or the screen's own button: `save()`), never a save per key; a
+ *   change made while a save is in flight is saved right after it, and `save()` answers the save that carries the newest change. Each field it carries
  *   says how its own save went (`atOnce`): a picked one is off while it is written; a refused or failed one goes
  *   back to the saved value, with the server's reason.
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
@@ -340,13 +341,17 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     spec.save === "own-confirm"
       ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
       : saveNow;
-  /** After a change: an immediate form saves it, when what was typed passes. */
-  const changed = (id: string) => {
+  /**
+   * After a change: an immediate form saves it, when what was typed passes. Text typed into a box waits for its
+   * commit (`typedText`), never saved per key.
+   */
+  const changed = (id: string, typedText = false) => {
     error.set(null);
     if (u(atOnce.get)[id]) {
       const { [id]: _, ...rest } = u(atOnce.get);
       atOnce.set(rest);
     }
+    if (typedText) return;
     if (spec.save === "immediate" && u(formProblem) === null) void saveAtOnce();
   };
 
@@ -391,7 +396,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
               const p = parseTyped(decl, raw);
               if (p.ok) draft.set({ ...draft.get()!, [id]: p.value });
             });
-            changed(id);
+            changed(id, decl.kind === "text");
           },
           pick(value: unknown) {
             if (u(lockNow)) return;

@@ -18,6 +18,11 @@ interface FieldProps {
   ruleLabel?: string;
   /** A problem the form knows that no rule says (a duplicate name, a save that failed). Wins over the rule's. */
   error?: string | null;
+  /**
+   * The problem is `error` alone, and `rule` only counts ("n / most"): a Settings kit row, whose field binding
+   * already checks the rule over what was typed, so a box nobody typed in (a setting that holds none) is never red.
+   */
+  errorOnly?: boolean;
   /** The problem line's `data-item` mark (a Settings row's `<id>#problems`), when the page's parity names it. */
   errorMark?: string;
   /** Drawn beside the control, in a row of class `afterClass` (both, or neither): a live "Now: 3 of 10 running.". */
@@ -32,13 +37,13 @@ interface FieldProps {
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
   const id = p.id ?? createUniqueId();
   const hint = createMemo(() => p.hint);
-  const problem = () => p.error ?? (p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
+  const problem = () => p.error ?? (!p.errorOnly && p.rule && p.value !== undefined ? problemOf(p.rule, p.value, p.ruleLabel) : null);
   const max = () => (p.rule?.kind === "text" && p.value !== undefined ? p.rule.max : null);
   const used = () => measured(p.rule as { trim?: boolean }, p.value ?? "");
   // Getters, so the control is built once and its aria follows the value.

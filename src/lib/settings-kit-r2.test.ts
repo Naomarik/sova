@@ -425,6 +425,23 @@ describe("R2 generator: edges from the declaration", () => {
     assert.ok(edges.some((e) => !e.valid && e.input === "   "));
     assert.ok(edges.some((e) => e.valid && e.input === "  xx  " && e.value === "xx"));
   });
+  test("item 117: a text with no rule takes its typical value from its owner's samples, and an empty box holds none (null when the default is none)", () => {
+    const def = declOf("profiles.default") as Setting<any>;
+    const keeper = declOf("accounts.pool-keeper") as Setting<any>;
+    assert.equal(def.rule, undefined);
+    assert.equal(def.ownerParse, true);
+    assert.equal(keeper.rule, undefined);
+    assert.equal(keeper.ownerParse, true);
+    assert.equal(r2Exception(def), null, "a text with no rule is not exempt");
+    assert.equal(r2Exception(keeper), null, "a text with no rule is not exempt");
+    assert.deepEqual(r2Edges(def), [{ input: "", probe: "", valid: true, value: null, why: 'typed ""' }], "no owner sample: only the empty box, which holds none");
+    assert.deepEqual(
+      r2Edges(def, ["mine", "off"]).filter((e) => e.valid).map((e) => [e.input, e.value]),
+      [["mine", "mine"], ["", null]],
+      "the owner's first sample is the typical value, saved before the default's empty box; later samples are not tried",
+    );
+    assert.deepEqual(r2Edges(keeper), [{ input: "", probe: "", valid: true, value: null, why: 'typed ""' }], "accounts.pool-keeper: the keeper device id is the mesh's, not a sample the owner lists; empty holds none");
+  });
   test("a custom rule: valid and invalid probes are judged by the rule itself", () => {
     const edges = r2Edges(CUSTOM);
     assert.ok(edges.some((e) => e.valid && e.value === "ok"));
@@ -513,6 +530,42 @@ describe("R2 generator: the checks pass on a sound stub form", () => {
       if (decl.kind === "number" || decl.kind === "text") assert.ok(keys.includes("raw"), decl.id);
       else assert.ok(!keys.includes("raw"), decl.id);
     }
+  });
+});
+
+describe("R2 generator: a text with no rule over the real field model (item 117)", () => {
+  const def = declOf("profiles.default") as Setting<any>;
+  const keeper = declOf("accounts.pool-keeper") as Setting<any>;
+  /** The stub world with the real kit form and the owner's declared samples (OWNERS[id].samples). */
+  function realWorld(decls: readonly Setting<any>[], samples: Record<string, unknown[]> = {}, onTransport?: (path: string, init?: RequestInit) => void): R2World {
+    const w = stubWorld(decls);
+    const transport: Transport = async (path, init) => {
+      onTransport?.(path, init);
+      return w.transport(path, init);
+    };
+    return { ...w, transport, samplesOf: (id) => samples[id] ?? [], makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
+  }
+  test("profiles.default: a typical value its owner declares saves and reads back; an empty box holds none, read from the owner; every check passes", async () => {
+    const writes: unknown[] = [];
+    const world = realWorld([def], { [def.id]: ["mine", "off"] }, (_path, init) => {
+      if (init?.method && init.method !== "GET") writes.push((JSON.parse(String(init.body)) as Record<string, unknown>)[def.id]);
+    });
+    const spec = stubSpec([def], "profiles", "Profiles");
+    for (const c of R2_CHECKS) if (r2Applies(c, def, world)) await c.run(def, spec, world);
+    assert.deepEqual(writes, ["mine", null], "the typical value was saved, then the empty box (none); nothing for the later sample");
+    assert.equal(await world.readOwner(def.id as SettingOnlyId), null, "the owner reads none after the empty box");
+  });
+  test("accounts.pool-keeper (ownerParse, no owner sample): the only edge is its empty box, matched to what its owner reads; every check passes", async () => {
+    const writes: unknown[] = [];
+    const world = realWorld([keeper], {}, (_path, init) => {
+      if (init?.method && init.method !== "GET") writes.push((JSON.parse(String(init.body)) as Record<string, unknown>)[keeper.id]);
+    });
+    const spec = stubSpec([keeper], "accounts", "Accounts", "immediate");
+    for (const c of R2_CHECKS) if (r2Applies(c, keeper, world)) await c.run(keeper, spec, world);
+    assert.deepEqual(writes, [], "nothing is written: an empty box is already what the owner holds (none)");
+    assert.equal(await world.readOwner(keeper.id as SettingOnlyId), null, "the owner reads none");
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "raw")!, keeper, world), true);
+    assert.equal(r2Applies(R2_CHECKS.find((c) => c.key === "refusal")!, keeper, world), false, "no rule and no sample: no refused edge");
   });
 });
 

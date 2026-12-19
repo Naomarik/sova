@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, fixtureInBuild, firstLoadFiles, measureFirstLoad, measureSettings } from "./bundle-size.ts";
+import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, fixtureInBuild, firstLoadFiles, measureFirstLoad, measureSettings } from "./bundle-size.ts";
 
 function fixture() {
   const dist = mkdtempSync(join(tmpdir(), "sova-bundle-size-"));
@@ -109,4 +109,75 @@ test("the typing fixture is caught in a production build by its module name or i
   const byMarker = settingsFixture();
   writeFileSync(join(byMarker, "assets", "lazy-screen.js"), "window.__typingFixtureMount = () => {};");
   assert.deepEqual(fixtureInBuild(byMarker), ["/assets/lazy-screen.js"], "a fixture marker in an asset is caught");
+});
+
+test("any module under server/typing-fixture/ folded into another chunk is caught, renamed or not", () => {
+  const folded = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(folded, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[] }>;
+  };
+  manifest.graph["/assets/screen.js"]!.modules = ["src/components/GeneralSettings.tsx", "server/typing-fixture/renamed-data.ts"];
+  writeFileSync(join(folded, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  assert.deepEqual(fixtureInBuild(folded), ["server/typing-fixture/renamed-data.ts"], "a fixture module folded into a screen's chunk is caught even with no marker");
+});
+
+test("the Settings frame guard catches find-facts readers in its static closure, never a lazy import()", () => {
+  assert.deepEqual(findFactsInFrame(settingsFixture()), [], "a clean build holds no fact readers in the frame");
+  const manifestOf = (dist: string) => JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as { graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }> };
+  const withReaders = settingsFixture();
+  const bad = manifestOf(withReaders);
+  bad.graph["/assets/find-facts.js"] = { module: FIND_FACTS_MODULE, modules: [FIND_FACTS_MODULE], imports: [], dynamic: [], css: [] };
+  bad.graph["/assets/frame.js"]!.imports.push("/assets/find-facts.js");
+  writeFileSync(join(withReaders, "assets", "sova-chunks.json"), JSON.stringify(bad));
+  assert.deepEqual(findFactsInFrame(withReaders), [FIND_FACTS_MODULE], "a statically imported reader chunk is caught");
+  const lazy = settingsFixture();
+  const good = manifestOf(lazy);
+  good.graph["/assets/find-facts.js"] = { module: FIND_FACTS_MODULE, modules: [FIND_FACTS_MODULE], imports: [], dynamic: [], css: [] };
+  good.graph["/assets/frame.js"]!.dynamic.push("/assets/find-facts.js");
+  writeFileSync(join(lazy, "assets", "sova-chunks.json"), JSON.stringify(good));
+  assert.deepEqual(findFactsInFrame(lazy), [], "a chunk the frame loads by import() is not in its closure");
+});
+
+test("a screen's open cost adds every recursive on-mount import() chunk, each file counted once", () => {
+  const dist = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
+  };
+  const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, modules: module ? [module] : [], imports, dynamic, css });
+  manifest.graph["/assets/screen.js"]!.dynamic = ["/assets/editor.js"];
+  manifest.graph["/assets/editor.js"] = node("src/components/Editor.tsx", ["/assets/editor-part.js"], ["/assets/editor-sub.js", "/assets/part.js"]);
+  manifest.graph["/assets/editor-part.js"] = node(null);
+  manifest.graph["/assets/editor-sub.js"] = node("src/components/EditorSub.tsx");
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  for (const file of ["editor.js", "editor-part.js", "editor-sub.js"]) writeFileSync(join(dist, "assets", file), `/* ${file} */\n`.repeat(30));
+  const load = measureSettings(dist, dist)!;
+  const screen = load.later.find((c) => c.name === "src/components/GeneralSettings.tsx")!;
+  assert.deepEqual(screen.entry.files, ["/assets/part.js", "/assets/screen.js"], "entry is the screen chunk and its static imports only");
+  assert.deepEqual(screen.onMount.files, ["/assets/editor-part.js", "/assets/editor-sub.js", "/assets/editor.js"], "the on-mount chunk, its static part, and its own on-mount chunk; the entry's part is counted once");
+  assert.deepEqual(screen.files, ["/assets/editor-part.js", "/assets/editor-sub.js", "/assets/editor.js", "/assets/part.js", "/assets/screen.js"]);
+  assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip);
+  assert.equal(new Set(screen.files).size, screen.files.length, "no file counted twice");
+});
+
+test("a dynamic import marked user-action is left out of a screen's open cost; an unmarked one counts", () => {
+  const dist = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }>;
+  };
+  const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, modules: module ? [module] : [], imports, dynamic, css });
+  manifest.graph["/assets/screen.js"] = { ...node("src/components/Screen.tsx", ["/assets/helper.js", "/assets/vendor.js", "/assets/part.js"], ["/assets/action.js", "/assets/mount.js"]), css: [] };
+  manifest.graph["/assets/action.js"] = node("src/components/Action.tsx");
+  manifest.graph["/assets/mount.js"] = node("src/components/Mount.tsx");
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  for (const file of ["action.js", "mount.js"]) writeFileSync(join(dist, "assets", file), `/* ${file} */\n`.repeat(20));
+  mkdirSync(join(dist, "src", "components"), { recursive: true });
+  writeFileSync(
+    join(dist, "src", "components", "Screen.tsx"),
+    'const onAction = () => import(/* user-action */ "./Action");\nconst onMount = () => import("./Mount");\nexport { onAction, onMount };\n',
+  );
+  const load = measureSettings(dist, dist)!;
+  const screen = load.later.find((c) => c.name === "src/components/Screen.tsx")!;
+  assert.deepEqual(screen.entry.files, ["/assets/part.js", "/assets/screen.js"]);
+  assert.deepEqual(screen.onMount.files, ["/assets/mount.js"], "only the unmarked dynamic import counts toward open; the user-action one is left out");
+  assert.ok(!screen.files.includes("/assets/action.js"));
 });

@@ -27,7 +27,7 @@ import { settingsList } from "../shared/settings/index";
 import { TYPING_FIXTURE_CASES } from "./typing-fixture/data";
 import { typingFixtureBundle } from "./typing-fixture-build.test.helper";
 import { formsBrowser, keepsFocus, until } from "./forms-browser.test.helper";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 
 const h = formsBrowser({ width: 1440, height: 960 });
 const skip = h.skip;
@@ -109,6 +109,23 @@ async function untilReadable(tab: string): Promise<void> {
     const panel = document.querySelector<HTMLElement>(`#settings-panel-${t}`);
     return !!panel && !panel.querySelector('[aria-busy="true"]');
   }, tab, { timeout: 15_000, polling: "raf" });
+}
+
+/** Mounts the test-only typing fixture page inside the open General panel; its bundle is built and cached. */
+async function mountTypingFixture(): Promise<Locator> {
+  await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 });
+  const bundle = await typingFixtureBundle();
+  await page.evaluate(() => {
+    const panel = document.querySelector<HTMLElement>("#settings-panel-general")!;
+    const root = document.createElement("div");
+    root.id = "typing-fixture-root";
+    panel.appendChild(root);
+  });
+  await page.addScriptTag({ path: bundle });
+  await page.evaluate(() => (window as unknown as { TypingFixture: { mount(root: HTMLElement): void } }).TypingFixture.mount(document.getElementById("typing-fixture-root")!));
+  const fixture = page.locator("#typing-fixture-root");
+  await fixture.locator("#settings-alignment-typing").waitFor({ timeout: 15_000 });
+  return fixture;
 }
 
 /** Every visible target in the dialog that is under 44px, and the inline text links exempt by name. The exemption is
@@ -1128,18 +1145,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     // fixture as its own test-only bundle (never in the app) and mounts it inside the open General panel, over the
     // real dialog and kit rows.
     await open("general");
-    await page.locator("#settings-panel-general").getByText("Chat homes").waitFor({ timeout: 15_000 });
-    const bundle = await typingFixtureBundle();
-    await page.evaluate(() => {
-      const panel = document.querySelector<HTMLElement>("#settings-panel-general")!;
-      const root = document.createElement("div");
-      root.id = "typing-fixture-root";
-      panel.appendChild(root);
-    });
-    await page.addScriptTag({ path: bundle });
-    await page.evaluate(() => (window as unknown as { TypingFixture: { mount(root: HTMLElement): void } }).TypingFixture.mount(document.getElementById("typing-fixture-root")!));
-    const fixture = page.locator("#typing-fixture-root");
-    await fixture.locator("#settings-alignment-typing").waitFor({ timeout: 15_000 });
+    const fixture = await mountTypingFixture();
     await untilReadable("general");
     const push = (patch: Record<string, unknown>) =>
       page.evaluate(async (p) => {
@@ -1208,5 +1214,84 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await push({ "overseer.model": "mock/other" });
     assert.equal(await picker.inputValue(), "mock/other", "the model picker didn't show the pushed ref");
     assert.ok(await sameFocused(pickerEl), "the model picker lost its element or focus following a pushed ref");
+  });
+
+  test("a kit switch and a kit button keep focus through their own write and work again once it lands", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("general");
+    const switchWaits: (() => void)[] = [];
+    const actionWaits: (() => void)[] = [];
+    let switchWrites = 0;
+    let actionWrites = 0;
+    await page.route("**/__kit119/switch", async (route) => {
+      switchWrites++;
+      const body = route.request().postDataJSON() as { value: boolean };
+      await new Promise<void>((resolve) => switchWaits.push(resolve));
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value: body.value }) });
+    });
+    await page.route("**/__kit119/action", async (route) => {
+      actionWrites++;
+      await new Promise<void>((resolve) => actionWaits.push(resolve));
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    try {
+      const fixture = await mountTypingFixture();
+      await untilReadable("general");
+      const sameFocused = (el: import("playwright-core").ElementHandle | null) => el!.evaluate((e) => e.isConnected && document.activeElement === e);
+
+      // Immediate switch: Space starts its write; held open, the switch is aria-disabled (not disabled) and keeps
+      // focus; a second Space after it lands moves it and starts the next write.
+      const switchBox = fixture.locator('[data-item="general.context-approval"] input[type="checkbox"]');
+      await switchBox.waitFor({ state: "attached", timeout: 15_000 });
+      await until("the kit switch is enabled", () => switchBox.evaluate((e) => !(e as HTMLInputElement).disabled && e.getAttribute("aria-disabled") !== "true"), 10_000);
+      await switchBox.focus();
+      const switchEl = await switchBox.elementHandle();
+      const before = await switchBox.isChecked();
+      const firstWrite = page.waitForRequest((r) => r.url().endsWith("/__kit119/switch"));
+      await page.keyboard.press("Space");
+      await firstWrite;
+      await until("the switch's own write runs with the switch aria-disabled and focused", () => switchBox.evaluate((e, prev) => (e as HTMLInputElement).checked !== prev && e.getAttribute("aria-disabled") === "true" && !(e as HTMLInputElement).disabled && document.activeElement === e, before), 10_000);
+      assert.equal(switchWrites, 1, "one switch write is in flight");
+      await until("the switch route holds the write", async () => switchWaits.length === 1, 10_000);
+      switchWaits.shift()!();
+      await until("the switch's write lands, focus still on it", () => switchBox.evaluate((e) => e.getAttribute("aria-disabled") === null && document.activeElement === e), 10_000);
+      const moved = await switchBox.isChecked();
+      const secondWrite = page.waitForRequest((r) => r.url().endsWith("/__kit119/switch"));
+      await page.keyboard.press("Space");
+      await secondWrite;
+      await until("the second Space moves the switch and starts its own next write, still focused", () => switchBox.evaluate((e, prev) => (e as HTMLInputElement).checked !== prev && e.getAttribute("aria-disabled") === "true" && document.activeElement === e, moved), 10_000);
+      await until("the second switch route holds the write", async () => switchWaits.length === 1, 10_000);
+      switchWaits.shift()!();
+      await until("the second switch write lands", () => switchBox.evaluate((e) => e.getAttribute("aria-disabled") === null), 10_000);
+      assert.ok(await sameFocused(switchEl), "the switch kept its element and focus through both writes");
+
+      // ButtonRow press: its action held open, the button is aria-disabled (not disabled) and keeps focus; after it
+      // lands a second Space presses it again.
+      const button = fixture.locator('[data-item="general.fixture-press"]');
+      await button.waitFor({ state: "attached", timeout: 10_000 });
+      await until("the fixture button is enabled", () => button.evaluate((e) => !(e as HTMLButtonElement).disabled && e.getAttribute("aria-disabled") === null), 10_000);
+      await button.focus();
+      const buttonEl = await button.elementHandle();
+      const firstPress = page.waitForRequest((r) => r.url().endsWith("/__kit119/action"));
+      await page.keyboard.press("Space");
+      await firstPress;
+      await until("the button's action runs with the button aria-disabled and focused", () => button.evaluate((e) => e.getAttribute("aria-disabled") === "true" && e.getAttribute("aria-busy") === "true" && !(e as HTMLButtonElement).disabled && document.activeElement === e), 10_000);
+      assert.equal(actionWrites, 1, "one button action is in flight");
+      await until("the action route holds the press", async () => actionWaits.length === 1, 10_000);
+      actionWaits.shift()!();
+      await until("the button's action lands, focus still on it", () => button.evaluate((e) => e.getAttribute("aria-disabled") === null && e.getAttribute("aria-busy") === null && document.activeElement === e), 10_000);
+      const secondPress = page.waitForRequest((r) => r.url().endsWith("/__kit119/action"));
+      await page.keyboard.press("Space");
+      await secondPress;
+      await until("the button can be pressed again after its action", () => button.evaluate((e) => e.getAttribute("aria-disabled") === "true" && document.activeElement === e), 10_000);
+      await until("the second action route holds the press", async () => actionWaits.length === 1, 10_000);
+      actionWaits.shift()!();
+      await until("the button's second action lands", () => button.evaluate((e) => e.getAttribute("aria-disabled") === null), 10_000);
+      assert.equal(actionWrites, 2, "the second press ran the action again");
+      assert.ok(await sameFocused(buttonEl), "the button kept its element and focus through both actions");
+    } finally {
+      await page.unroute("**/__kit119/switch");
+      await page.unroute("**/__kit119/action");
+    }
   });
 });

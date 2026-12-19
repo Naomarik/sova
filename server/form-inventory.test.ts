@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+import { LOCAL_BUTTONS } from "../src/lib/settings-kit/local-buttons.test.helper";
 import { PAGES } from "../src/lib/settings-pages/index";
 import { KIT_DRAWN } from "../src/lib/settings/kit-drawn";
 
@@ -236,13 +237,11 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
 });
 
 /**
- * Screen-local buttons (item 88): a kit-drawn screen draws buttons through kit rows and declared actions (ButtonRow).
- * A raw `<button>` with no declaration is a real view-only local button (opens a card, cancels a local form, copies a
- * path), and belongs in this REGISTRY: it carries a literal `data-local="<name>"` and the entry below names its file,
- * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
- * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
+ * Screen-local buttons (item 88) live as shared plain data in src/lib/settings-kit/local-buttons.test.helper.ts:
+ * `{ file, name, why }` entries naming the screen source that draws a literal `data-local="<name>"` button, checked
+ * both ways here (every data-local button drawn in a kit-drawn screen has an entry with a non-empty why, and every
+ * entry is drawn somewhere) and read by R1 (item 145) from the same array, never a copy.
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,

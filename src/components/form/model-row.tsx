@@ -33,9 +33,13 @@ import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
-import type { OptionCopy, RowCopy, RowDrawer, RowProps } from "../../../shared/settings-kit";
-import { effortSelectOptions, modelSelectOptions, withModel, type DraftChoice } from "../../lib/delegate-form";
-import { loadModels, thinkingLevelsFor } from "../../lib/models";
+import type { ModelRefPick, ModelWords, OptionCopy, RowCopy, RowDrawer, RowProps } from "../../../shared/settings-kit";
+import { effortSelectOptions, modelSelectOptions, withModel, type DraftChoice, type SelectOption } from "../../lib/delegate-form";
+import { loadModels, modelByRef, modelList, thinkingLevelsFor } from "../../lib/models";
+import { refLabel } from "../../lib/model-names";
+import { claudeName as claudeModelName } from "../../../pi-config/extensions/claude-code/catalog.ts";
+import { CLAUDE_CODE_PROVIDER } from "../../../shared/account-setup.ts";
+import { THINKING_LEVELS } from "../../../shared/profiles.ts";
 import { loadModelPolicy } from "../../lib/model-policy";
 import { pickWithModel } from "../../lib/model-pick";
 import { Banner } from "../ui";
@@ -98,6 +102,31 @@ function RowFrame(props: {
 /** A reason as one sentence: closed with a period unless it already ends in one (or "?"). */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
+/**
+ * A worker row's plain-data words over delegate-form's options (item 113): each suffix delegate-form adds after a
+ * model's name is replaced when the screen gives its own (plain data; left out, Delegate's wording stays).
+ */
+function wordedOptions(options: readonly SelectOption[], words: ModelWords | undefined): SelectOption[] {
+  if (!words) return [...options];
+  const swap = (label: string, from: string, to: string | undefined): string | null => (to !== undefined && label.endsWith(from) ? label.slice(0, -from.length) + to : null);
+  return options.map((o) => {
+    const label = swap(o.label, " — off for subagents", words.offForSubagents) ?? swap(o.label, " — not verified", words.notVerified) ?? swap(o.label, " — not offered", words.notOffered) ?? o.label;
+    return label === o.label ? o : { ...o, label };
+  });
+}
+
+/**
+ * A chat model change's effort (today's Profiles rule, src/components/SubagentProfilesSettings.tsx:346-350): a level
+ * kept when the new model takes it (or its levels are unknown: `levels` undefined), "" when the model doesn't take
+ * it or no level was set yet (""), null when the model is cleared or the effort was the model's own (null).
+ */
+export function nextChatEffort(nextRef: string, prev: string | null | undefined, levels: readonly string[] | undefined): string | null {
+  if (!nextRef) return null;
+  if (prev && (!levels || levels.includes(prev))) return prev;
+  if (prev !== null && prev !== undefined) return "";
+  return null;
+}
+
 /** The live list of Delegate's options, one read for every worker row on screen (src/components/form/shared-read.ts). */
 const liveOptions = sharedRead(() => liveDelegateOptions());
 type LiveOptions = ReturnType<typeof liveDelegateOptions>;
@@ -124,11 +153,19 @@ export interface ModelRowProps<T> extends RowProps<T> {
 }
 
 /** Backend + Model + Effort over Delegate's options (WorkerChoice, or null = none chosen yet). */
-function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined; live: LiveOptions | null }) {
+function WorkerPicker(props: {
+  field: RowProps<unknown>["field"];
+  fid: string;
+  problem: string | null;
+  describedBy: string | undefined;
+  live: LiveOptions | null;
+  words?: ModelWords;
+}) {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
   const live = props.live;
   const options = () => (live ? (live[0].error ? undefined : live[0]()) : undefined) ?? delegateOptions();
   const info = () => ({ backends: delegateBackends() ?? [] });
+  const word = <K extends keyof ModelWords>(key: K, fallback: string): string => (props.words?.[key] as string | undefined) ?? fallback;
   // Browsing stays local until a whole choice is picked: a backend or an effort alone stages nothing.
   const [browsingBackend, setBrowsingBackend] = createSignal<string | null>(null);
   const [browsingEffort, setBrowsingEffort] = createSignal<string | null>(null);
@@ -184,10 +221,10 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
       >
         <Show when={!model()}>
           <option value="" selected disabled>
-            {options() ? "Choose a model" : "Checking…"}
+            {options() ? word("choose", "Choose a model") : word("checking", "Checking…")}
           </option>
         </Show>
-        <For each={modelSelectOptions(options(), choice())}>
+        <For each={wordedOptions(modelSelectOptions(options(), choice()), props.words)}>
           {(o) => (
             <option value={o.value} selected={o.value === model()} title={o.title}>
               {o.label}
@@ -207,7 +244,7 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
       >
         <Show when={!choice().effort}>
           <option value="" selected disabled>
-            Choose
+            {word("chooseEffort", "Choose")}
           </option>
         </Show>
         <For each={levels()}>{(effortLevel) => <option value={effortLevel} selected={effortLevel === choice().effort}>{effortLevel}</option>}</For>
@@ -324,47 +361,105 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
   );
 }
 
-/** A model ref string (or null = pi's default) over the model list, grouped by provider. */
-function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined }) {
-  const ref = () => (props.field.value() as string | null | undefined) ?? "";
+/**
+ * A model ref string (or null = pi's default) over the model list, grouped by provider; or, when the value is a
+ * ModelRefPick pair (item 113: Profiles' "This chat model" and "This chat effort"), also its effort select over the
+ * model's thinking levels. Words are plain data (`words`: own model first, Claude Code suffix, "Its default", labels);
+ * left out, the kit's own wording stays (Overseer's "pi's default" / "(not available)").
+ */
+function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; problem: string | null; describedBy: string | undefined; words?: ModelWords }) {
+  const raw = () => props.field.value();
+  const pair = (): ModelRefPick | null => (raw() !== null && typeof raw() === "object" ? (raw() as ModelRefPick) : null);
+  const ref = () => (pair() ? (pair()!.model ?? "") : ((raw() as string | null | undefined) ?? ""));
+  const thinking = (): string | null => {
+    const p = pair();
+    if (!p) return null;
+    return p.thinking === undefined ? null : p.thinking;
+  };
   const groups = () => providerGroups();
   const listed = () => groups().some((g) => g.models.some((m) => m.ref === ref()));
   const off = () => controlOff(props.field);
+  const words = () => props.words;
+  // A Claude Code model reads "<name> · Claude Code" when the screen gives the plain-data suffix.
+  const claudeLabel = (provider: string, m: { id: string; label: string }): string =>
+    provider === CLAUDE_CODE_PROVIDER && words()?.claudeCode !== undefined ? `${claudeModelName(m.id) ?? m.id}${words()!.claudeCode}` : m.label;
+  // An out-of-list saved ref stays listed: today's Profiles labels it by refLabel; without words the kit says not available.
+  const outsideLabel = (): string => (words()?.keepOwn !== undefined || words()?.claudeCode !== undefined ? refLabel(ref()) : `${ref()} (not available)`);
+  const pickRef = (v: string) => {
+    const p = pair();
+    if (!p) {
+      props.field.pick(v === "" ? null : v);
+      return;
+    }
+    const levels = v !== "" && modelByRef(v) ? modelByRef(v)!.thinkingLevels : undefined;
+    props.field.pick({ model: v === "" ? null : v, thinking: nextChatEffort(v, p.thinking, levels) } as never);
+  };
+  const levels = (): readonly string[] => modelList()?.find((m) => m.ref === ref())?.thinkingLevels ?? [...THINKING_LEVELS];
+  const pickThinking = (v: string) => {
+    const p = pair();
+    if (!p) return;
+    props.field.pick({ model: p.model, thinking: v === "default" ? null : v } as never);
+  };
   return (
-    <Select
-      id={`${props.fid}-model`}
-      aria-invalid={props.problem ? "true" : undefined}
-      describedBy={props.describedBy}
-      label="Model"
-      data-item={`${props.field.decl.id}#value`}
-      selectClass="text-mono"
-      value={ref()}
-      disabled={off().disabled}
-      aria-disabled={off().ariaDisabled}
-      onChange={(v) => props.field.pick(v === "" ? null : v)}
-    >
-      <option value="" selected={ref() === ""}>
-        pi&#39;s default
-      </option>
-      <Show when={ref() !== "" && !listed()}>
-        <option value={ref()} selected title={ref()}>
-          {ref()} (not available)
+    <>
+      <Select
+        id={`${props.fid}-model`}
+        aria-invalid={props.problem ? "true" : undefined}
+        describedBy={props.describedBy}
+        label={words()?.modelLabel ?? "Model"}
+        data-item={`${props.field.decl.id}#value`}
+        selectClass="text-mono"
+        value={ref()}
+        disabled={off().disabled}
+        aria-disabled={off().ariaDisabled}
+        onChange={(v) => pickRef(v)}
+      >
+        <option value="" selected={ref() === ""}>
+          {words()?.keepOwn ?? "pi's default"}
         </option>
+        <Show when={ref() !== "" && !listed()}>
+          <option value={ref()} selected title={ref()}>
+            {outsideLabel()}
+          </option>
+        </Show>
+        <For each={groups()}>
+          {(g) => (
+            <optgroup label={g.label}>
+              <For each={g.models}>
+                {(m) => (
+                  <option value={m.ref} selected={m.ref === ref()} title={m.ref}>
+                    {claudeLabel(g.provider, m)}
+                  </option>
+                )}
+              </For>
+            </optgroup>
+          )}
+        </For>
+      </Select>
+      <Show when={pair()}>
+        <Select
+          id={`${props.fid}-effort`}
+          aria-invalid={props.problem ? "true" : undefined}
+          describedBy={props.describedBy}
+          label={words()?.effortLabel ?? "Effort"}
+          data-item={`${props.field.decl.id}#effort`}
+          value={thinking() === "" ? "" : (thinking() ?? "default")}
+          disabled={off().ariaDisabled !== "true" && (off().disabled || !ref())}
+          aria-disabled={off().ariaDisabled === "true" || off().disabled || !ref() ? "true" : undefined}
+          onChange={(v) => pickThinking(v)}
+        >
+          <Show when={thinking() === ""}>
+            <option value="" selected disabled>
+              {words()?.chooseEffort ?? "Choose"}
+            </option>
+          </Show>
+          <option value="default" selected={thinking() === null}>
+            {words()?.effortDefault ?? "Model default"}
+          </option>
+          <For each={levels()}>{(level) => <option value={level} selected={level === thinking()}>{level}</option>}</For>
+        </Select>
       </Show>
-      <For each={groups()}>
-        {(g) => (
-          <optgroup label={g.label}>
-            <For each={g.models}>
-              {(m) => (
-                <option value={m.ref} selected={m.ref === ref()} title={m.ref}>
-                  {m.label}
-                </option>
-              )}
-            </For>
-          </optgroup>
-        )}
-      </For>
-    </Select>
+    </>
   );
 }
 
@@ -417,6 +512,8 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const on = () => value() !== null || choosing();
   const showPicker = () => none === undefined || on();
   const choose = (which: "none" | "some") => chooseNone(field as RowProps<unknown>["field"], which, setChoosing);
+  // copy.unusable: the plain-data warning state (SUM-019), drawn under the row while the screen passes it.
+  const unusable = () => copy()?.unusable;
   // copy.unchecked: the warn banner while the options list couldn't be read and the value isn't none.
   const unchecked = () => copy()?.unchecked;
   const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
@@ -534,6 +631,13 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         atOnce={<AtOnceLines field={field} fid={fid} />}
         after={
           <>
+            <Show when={unusable()}>
+              {(u) => (
+                <div data-item={`${u().of ?? id}#unusable`}>
+                  <Banner tone="warn" title={u().title} body={u().body} />
+                </div>
+              )}
+            </Show>
             <Show when={uncheckedNow()}>
               {(u) => <UncheckedBanner id={id} copy={u()} failed retry={retryOptions} disabled={off()} describedBy={readingId(field) || undefined} />}
             </Show>
@@ -548,11 +652,11 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         }
       >
         {picker === "worker" ? (
-          <WorkerPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} live={live} />
+          <WorkerPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} live={live} words={copy()?.words} />
         ) : picker === "pick" ? (
           <PickPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
         ) : (
-          <RefPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} />
+          <RefPicker field={field as RowProps<unknown>["field"]} fid={fid} problem={problem()} describedBy={describedBy()} words={copy()?.words} />
         )}
       </RowFrame>
     </Show>

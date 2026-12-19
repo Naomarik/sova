@@ -39,7 +39,9 @@ const HELPERS: Followers = [
     context: "workers",
     when: "next-worker",
     note: "Delegate's four routes and their fallbacks, by the work a worker is given",
-    by: ["pi-config/extensions/subagents/index.ts", "server/modes/engine.ts", "server/playbook-runs/env.ts"],
+    // A worker reaches the helper profile only through its chat being told the routes (server/modes/engine.ts
+    // recomputeRoutes); the subagents extension reads the profile only on team paths (the teams follower below).
+    by: ["server/modes/engine.ts", "server/playbook-runs/env.ts"],
   },
   {
     context: "teams",

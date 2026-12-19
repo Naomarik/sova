@@ -242,9 +242,18 @@ function ReadLine(props: { screen: Screen; loading: boolean }): JSX.Element {
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
+  // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
+  // drawn without a title, and a name the screen doesn't supply throws as any named view does.
+  const suffix = () => {
+    if (s.suffix === undefined) return null;
+    const draw = props.view.views?.[s.suffix];
+    if (!draw) throw new Error(`settings kit: ${screen}'s page names the view ${s.suffix}, which the screen doesn't draw`);
+    return draw({ forms: props.view.forms, reading: pageReading(props.view.forms) });
+  };
   const title = (t: string) => (
     <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} data-item={`frame:${screen}#section-${s.id}`} tabindex="-1">
       {t}
+      {s.suffix !== undefined ? suffix() : null}
     </h3>
   );
   return (

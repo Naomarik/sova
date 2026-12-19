@@ -283,7 +283,7 @@
       "to": "public-links.route#unreadable"
     },
     "PUB-057": {
-      "kind": "confirm",
+      "kind": "fact",
       "text": "“Turn on public links?” free Cloudflare links can open anywhere; nothing public before consent — saves: n/a; kept: host; src/components/OpensAt.tsx:329",
       "to": "public-links.turn-on#confirm"
     },

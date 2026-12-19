@@ -423,7 +423,7 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
 });
 
-test("a fact says nothing of its own while its page's read failed: the banner alone says the server's text (item 58)", async () => {
+test("a fact says nothing of its own while its page's read failed: the banner says the screen's own words only, never the server's or the fact's text (items 58, 118)", async () => {
   const { elementsOf, failingFacts, rawOutsideBanner, R1_FACT_RAW, R1_READ_FAILED, formsOver } = await import("./settings-kit/r1.test.helper");
   const { FORMS } = await import("./settings-forms/index");
   const forms = formsOver(FORMS.alignment, { read: "fail" });

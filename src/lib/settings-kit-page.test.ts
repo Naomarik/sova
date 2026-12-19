@@ -117,8 +117,8 @@ test("several forms fail to read: ONE load-error banner for the page, titled by 
   const out = html(() => kit.PageView({ page, forms: [formA, formB], words }));
   assert.equal(out.split('data-item="frame:alignment#load-error"').length - 1, 1, "one banner for the page");
   assert.equal(banner(out, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "the page's own readFailedPage title");
-  assert.match(banner(out, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
-  assert.match(banner(out, "frame:alignment#load-error")?.body ?? "", /The Sova settings file is unreadable\. Nothing was changed\./);
+  assert.equal(banner(out, "frame:alignment#load-error")?.body, "Nothing was changed.", "the screen's own unchanged words only, never the server's text");
+  assert.ok(!out.includes("The align file is unreadable") && !out.includes("The Sova settings file is unreadable"), "no server text reached the banner");
   assert.equal((out.match(/>Try Again<\/button>/g) ?? []).length, 1, "one Try Again");
   // Try Again reads every failed form again; once both reads land the banner is gone.
   a.s.readFails = null;
@@ -143,7 +143,7 @@ test("item 85b: with exactly ONE failed form the banner takes that form's own re
   const one = html(() => kit.PageView({ page, forms: [formA, formB], words }));
   assert.equal(one.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
   assert.equal(banner(one, "frame:alignment#load-error")?.title, "Couldn't read the alignment settings.", "one failed form: that form's own title, never the page title");
-  assert.match(banner(one, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
+  assert.equal(banner(one, "frame:alignment#load-error")?.body, "Nothing was changed.", "the screen's own unchanged words only, never the server's text");
   // The second form also failing: now two failed, the page's own readFailedPage is the title.
   b.s.readFails = "The Sova settings file is unreadable";
   await formB.load();
@@ -152,7 +152,7 @@ test("item 85b: with exactly ONE failed form the banner takes that form's own re
   assert.equal(banner(two, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "two failed forms: the page's readFailedPage title");
 });
 
-test("two forms failing with the same reason: the one banner says it once", async () => {
+test("two forms failing: the one banner says its unchanged words once, never the server's reasons", async () => {
   const a = fakeServer({ "alignment.visuals": false });
   const b = fakeServer({ "alignment.eagerness": "eager" });
   a.s.readFails = "The settings file is unreadable";
@@ -163,7 +163,24 @@ test("two forms failing with the same reason: the one banner says it once", asyn
   const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
   const out = html(() => kit.PageView({ page, forms: [formA, formB], words: { readFailed: "Couldn't read the alignment settings.", readFailedPage: "Couldn't load the alignment settings." } }));
   const body = banner(out, "frame:alignment#load-error")?.body ?? "";
-  assert.equal(body.split("The settings file is unreadable.").length - 1, 1, `one copy of a shared reason: ${body}`);
+  assert.equal(body, "Nothing was changed.", "one copy of the unchanged words");
+  assert.ok(!out.includes("The settings file is unreadable"), "no server reason drew");
+});
+
+test("item 118: the read-failed banner says the screen's own declared words only, never the server's error text", async () => {
+  const a = fakeServer({ "alignment.visuals": false });
+  const secret = "EACCES: permission denied, open '/secret/place/mcp.json'";
+  a.s.readFails = secret;
+  const form = createForm(specOf(["alignment.visuals"], "staged", a.s), a.t, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), secret, "the form keeps the server's reason for its own state");
+  const out = render(ALIGN, form, { readFailed: "Couldn't read the MCP servers." });
+  assert.equal(banner(out, "frame:alignment#load-error")?.title, "Couldn't read the MCP servers.");
+  assert.equal(banner(out, "frame:alignment#load-error")?.body, "Nothing was changed.");
+  assert.ok(!out.includes(secret), "the server's error text reached the banner");
+  assert.ok(!out.includes("EACCES") && !out.includes("mcp.json") && !out.includes("permission denied"), "any part of the server's text reached the page");
+  const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
+  assert.deepEqual(banner(own, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read your profiles.", body: "Your profiles are unchanged." });
 });
 
 test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
@@ -199,17 +216,18 @@ test("item 59: a titled section draws its live suffix view inside the same headi
   assert.match(probe, /Sources · 1 read/);
 });
 
-test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
+test("a failed read: its banner is the page's first part, in the screen's own words only (never the server's), with Try Again", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });
   s.readFails = "The settings file is unreadable";
   const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
   await form.load();
   const out = render(ALIGN, form);
-  assert.deepEqual(banner(out, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read the test settings.", body: "The settings file is unreadable. Nothing was changed." });
+  assert.deepEqual(banner(out, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read the test settings.", body: "Nothing was changed." });
+  assert.ok(!out.includes("The settings file is unreadable"), "the server's reason is not drawn");
   assert.ok(out.indexOf("frame:alignment#load-error") < out.indexOf("data-section="), "above the sections");
   assert.match(out, /<button[^>]*>Try Again<\/button>/);
   const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
-  assert.equal(banner(own, "frame:alignment#load-error")?.body, "The settings file is unreadable. Your profiles are unchanged.");
+  assert.equal(banner(own, "frame:alignment#load-error")?.body, "Your profiles are unchanged.");
 });
 
 test("a failed save: after the sections, in the kit's words or the screen's own", async () => {
@@ -270,7 +288,7 @@ test("a titled section's heading draws its mark frame:<screen>#section-<id>; an 
   assert.doesNotMatch(bare, /<h3 class="sec-title"/);
 });
 
-test("no answer at all (a fetch TypeError): the banners say Sova's own sentence, never the browser's \"Failed to fetch\"", async () => {
+test("no answer at all (a fetch TypeError): the banners say Sova's own words, never the browser's \"Failed to fetch\"", async () => {
   const { UNREACHABLE } = await import("./settings-kit/http");
   assert.equal(UNREACHABLE, "The Sova server isn't reachable.", "the app's own words (src/lib/api.ts)");
   const { s, t } = fakeServer({ "alignment.visuals": false });
@@ -282,8 +300,8 @@ test("no answer at all (a fetch TypeError): the banners say Sova's own sentence,
   const form = createForm(specOf(["alignment.visuals"], "staged", s), offline, plainCells);
   await form.load();
   const read = render(ALIGN, form);
-  assert.deepEqual(banner(read, "frame:alignment#load-error")?.body, "The Sova server isn't reachable. Nothing was changed.");
-  assert.ok(!read.includes("Failed to fetch"), "the browser's words reached the read banner");
+  assert.deepEqual(banner(read, "frame:alignment#load-error")?.body, "Nothing was changed.");
+  assert.ok(!read.includes("Failed to fetch") && !read.includes("The Sova server isn't reachable."), "only the screen's own words reached the read banner");
   // Read, then the server goes away before the save.
   down = false;
   await form.load();

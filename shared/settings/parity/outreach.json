@@ -390,12 +390,12 @@
     "OUT-078": {
       "kind": "option",
       "text": "“No other host” clears allowed peers — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
-      "to": "outreach.accept-from#none"
+      "to": "outreach.accept-from#mode#none"
     },
     "OUT-079": {
       "kind": "option",
       "text": "“All peers” disables individual checkboxes — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
-      "to": "outreach.accept-from#all"
+      "to": "outreach.accept-from#mode#all"
     },
     "OUT-080": {
       "kind": "option",

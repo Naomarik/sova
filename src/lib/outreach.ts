@@ -1,14 +1,13 @@
 import { createSignal } from "solid-js";
-import { labelProblem, routeEntryId, type LocalNumber, type OrgSenderView, type OutreachFile, type OutreachInfo, type OutreachPatch, type SenderEntry, type SenderLinkView, type SenderList, type SenderRoute, type SenderStatus } from "../../shared/outreach";
+import type { OrgSenderView, OutreachFile, OutreachInfo, OutreachPatch, SenderEntry, SenderLinkView, SenderList, SenderState, SenderStatus } from "../../shared/outreach";
+import { relativeIn, stampTime } from "./format";
 import { problemOf } from "../../shared/form-rules";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
-import { relativeIn, stampTime } from "./format";
-import { createDraftStore } from "./settings-draft";
 
 /**
- * Settings → Outreach (§app.settings-dialog/outreach): the API client, the staged Sender and Accept
- * sends from (settings-draft.ts: saved by the dialog's Save Changes), and the words for the sender's
- * state. Main listener only, so plain fetches, not api.ts's peer-routed `request`.
+ * Settings → Outreach (§app.settings-dialog/outreach): the API client, what the screen knows now (the last answer's
+ * info, the senders list, the selected sender and the linking flow), and the words for the sender's state. Main
+ * listener only, so plain fetches, not api.ts's peer-routed `request`.
  */
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -62,14 +61,14 @@ export const numberWords = (n: { label?: string; me?: string }): string => [n.la
 /** The phone number a pairing code is for: digits only, country code first. */
 export const PHONE_DIGITS = /^\d{7,15}$/;
 
-/** Unlink This Number asks first (src/components/SenderLink.tsx's banner), then wants this word typed before Unlink Number. */
+/** Unlink This Number asks first (the warning banner), then wants this word typed before Unlink Number. */
 export const UNLINK_QUESTION = {
   title: "Unlinking logs this device out of WhatsApp and deletes its keys on this host.",
   body: "Sending from this number stops until you link a phone again; the chats on the phone stay.",
 } as const;
 export const UNLINK_WORD = "UNLINK";
 
-/** Reconnect Now on a sender WhatsApp blocked asks first (src/components/OutreachSettings.tsx's banner), above Reconnect Anyway. */
+/** Reconnect Now on a sender WhatsApp blocked asks first (the warning banner), above Reconnect Anyway. */
 export const BLOCKED_RECONNECT_QUESTION = {
   title: "WhatsApp blocked this account.",
   body: "Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
@@ -78,67 +77,97 @@ export const BLOCKED_RECONNECT_QUESTION = {
 /** The senders this host can use (§app.outreach/sender-list). */
 export const getSenders = () => call<SenderList>("/api/outreach/senders", { cache: "no-store" }).then((l) => l.senders);
 
-export interface OutreachDraft {
-  /** The default sender's entry id (`local`, `local:<name>`, `peer:<StableID>`), or "off". */
-  sender: string;
-  /** This host's own optional socket (while it is the default). */
-  socket: string;
-  /** Numbers added on this host. */
-  numbers: LocalNumber[];
-  /** The operator's labels, by entry id ("" or absent: none). */
-  labels: Record<string, string>;
-  acceptFrom: "all" | string[];
+// ---- what the screen knows now (module state: the section unmounts with its tab) -------------------------
+
+const [info, setInfo] = createSignal<OutreachInfo | null>(null);
+/** The last GET or PUT answer: the sender's live state, peers, protected paths, warnings and the default selection. */
+export const outreachInfo = info;
+/** An answer arrived (a form's read or save, a live read, a control's answer): what the screen knows now. */
+export const noteOutreachInfo = (next: OutreachInfo | null): void => {
+  setInfo(next);
+};
+export const setOutreachInfo = noteOutreachInfo;
+
+const [managed, setManaged] = createSignal<string | null>(null);
+/** The number whose state and controls the Manage section shows (null: the default the server selected). */
+export { managed, setManaged };
+
+const [adding, setAdding] = createSignal(false);
+/** The Add a Number form is open. */
+export { adding, setAdding };
+
+const [confirmBlocked, setConfirmBlocked] = createSignal(false);
+/** The blocked-account warning is open above Reconnect Anyway / Cancel. */
+export { confirmBlocked, setConfirmBlocked };
+
+const [codeEntry, setCodeEntry] = createSignal(false);
+/** The pairing-code phone number form is open. */
+export { codeEntry, setCodeEntry };
+
+const [phoneError, setPhoneError] = createSignal<string | null>(null);
+/** "Country code first, digits only: 7 to 15." while the phone field holds something else (on submit). */
+export { phoneError, setPhoneError };
+
+const [linkView, setLinkView] = createSignal<SenderLinkView | null>(null);
+/** The newest link state (QR, pairing code, linked, ended), from the start's answer and the once-a-second read. */
+export { linkView, setLinkView };
+
+const [linkError, setLinkError] = createSignal<string | null>(null);
+/** An inline link or unlink error the screen drew itself (never the server's text twice). */
+export { linkError, setLinkError };
+
+const [unlinked, setUnlinked] = createSignal<string | null>(null);
+/** "The number is unlinked." or the sender's own sentence, after an unlink. */
+export { unlinked, setUnlinked };
+
+const [unlinkConfirming, setUnlinkConfirming] = createSignal(false);
+/** The Unlink This Number warning and typed confirm are open. */
+export { unlinkConfirming, setUnlinkConfirming };
+
+const [lastRead, setLastRead] = createSignal("");
+/** The time of the last answer from the server: "Refreshes every 5 seconds. Last: <time>." */
+export { lastRead, setLastRead };
+
+export interface OutreachSendersState {
+  list: SenderEntry[];
+  loading: boolean;
+  error: string | null;
 }
+const [senders, setSenders] = createSignal<OutreachSendersState>({ list: [], loading: true, error: null });
+/** The roster this host and its peers offer (§app.outreach/sender-list), read on open, after a save and on Check Again. */
+export const outreachSenders = senders;
+export const noteOutreachSenders = (next: Partial<OutreachSendersState>): void => {
+  setSenders((s) => ({ ...s, ...next }));
+};
 
-export function outreachDraftOf(f: OutreachFile): OutreachDraft {
-  const s = f.sender;
-  return {
-    sender: routeEntryId(s) ?? "off",
-    socket: typeof s === "object" && "local" in s ? (s.local.socket ?? "") : "",
-    numbers: (f.numbers ?? []).map((n) => ({ ...n })),
-    labels: { ...(f.labels ?? {}) },
-    acceptFrom: f.acceptFrom === "all" ? "all" : [...f.acceptFrom],
-  };
-}
-
-export function routeOf(d: Pick<OutreachDraft, "sender" | "socket">): SenderRoute {
-  if (d.sender === "local") return { local: d.socket.trim() ? { socket: d.socket.trim() } : {} };
-  if (d.sender.startsWith("local:")) return { number: { id: d.sender.slice("local:".length) } };
-  if (d.sender.startsWith("peer:")) return { via: { nodeId: d.sender.slice("peer:".length) } };
-  return "off";
-}
-
-/** The labels as saved: trimmed, empty ones dropped. */
-export const labelsOf = (d: Pick<OutreachDraft, "labels">): Record<string, string> =>
-  Object.fromEntries(Object.entries(d.labels).flatMap(([k, v]) => (v.trim() ? [[k, v.trim()]] : [])));
-
-const sameAccept = (a: "all" | string[], b: "all" | string[]) => (a === "all" || b === "all" ? a === b : a.length === b.length && [...a].sort().join() === [...b].sort().join());
-const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const sortedKeys = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-
-export const sameOutreach = (d: OutreachDraft, f: OutreachFile): boolean =>
-  sameJson(routeOf(d), f.sender) &&
-  sameAccept(d.acceptFrom, f.acceptFrom) &&
-  sameJson(d.numbers, f.numbers ?? []) &&
-  sameJson(sortedKeys(labelsOf(d)), sortedKeys(f.labels ?? {}));
-
-/** Why the draft can't be saved, or null. */
-export function outreachProblem(d: OutreachDraft): string | null {
-  if (d.sender === "local" && problemOf(SOCKET_RULE, d.socket)) return problemOf(SOCKET_RULE, d.socket);
-  for (const n of d.numbers) {
-    const why = problemOf(NUMBER_NAME_RULE, n.id) ?? (problemOf(SOCKET_RULE, n.socket || "-") && `${n.id}: the socket path must be absolute.`);
-    if (why) return why;
+/** Reads the roster again; a failure is the list's own line ("The list of senders can't be read. Check Again to retry."). */
+export async function loadOutreachSenders(): Promise<void> {
+  setSenders((s) => ({ ...s, loading: true, error: null }));
+  try {
+    const list = await getSenders();
+    setSenders({ list, loading: false, error: null });
+  } catch (err) {
+    setSenders({ list: [], loading: false, error: err instanceof Error ? err.message : String(err) });
   }
-  if (new Set(d.numbers.map((n) => n.id)).size !== d.numbers.length) return "Two numbers have the same name.";
-  if (new Set(d.numbers.map((n) => n.socket)).size !== d.numbers.length) return "Two numbers use the same socket.";
-  if (d.sender.startsWith("local:") && !d.numbers.some((n) => `local:${n.id}` === d.sender)) return "The default number was removed: pick another default.";
-  for (const [id, label] of Object.entries(d.labels)) {
-    const why = label.trim() ? labelProblem(label) : null;
-    if (why) return why;
-    void id;
-  }
-  return null;
 }
+
+/** Resets the screen's own state (rule R1's named states call it before each state, so none leaks into another). */
+export function resetOutreachUi(): void {
+  setInfo(null);
+  setManaged(null);
+  setAdding(false);
+  setConfirmBlocked(false);
+  setCodeEntry(false);
+  setPhoneError(null);
+  setLinkView(null);
+  setLinkError(null);
+  setUnlinked(null);
+  setUnlinkConfirming(false);
+  setLastRead("");
+  setSenders({ list: [], loading: false, error: null });
+}
+
+// ---- the sender's words ---------------------------------------------------------------------------------
 
 /** When the next automatic attempt is: "2:32 PM, in 12m" (with the day when it isn't today). */
 const nextTry = (retryAt: string, now: number) => {
@@ -185,18 +214,51 @@ export function senderWords(s: Pick<SenderStatus, "state" | "why" | "retryAt" | 
   }
 }
 
-/** The figures under the state: since when, the number, sends and automatic reconnects against their limits. */
-export function senderFacts(s: SenderStatus, now = Date.now()): string[] {
-  const out: string[] = [];
-  if (s.since && s.state !== "open" && s.state !== "off") out.push(`Since ${stampTime(s.since, now)}`);
-  if (s.me) out.push(`Number ${s.me}`);
-  if (s.usage && s.limits) out.push(`Sends: ${s.usage.hour} of ${s.limits.perHour} this hour, ${s.usage.day} of ${s.limits.perDay} in 24 h`);
-  if (s.reconnects) out.push(`Automatic reconnects: ${s.reconnects.hour} of ${s.reconnects.perHour} this hour, ${s.reconnects.day} of ${s.reconnects.perDay} in 24 h`);
-  return out;
+/** The part of the sender's state mark: `outreach.sender#state-<part>` (OUT-031…OUT-042). */
+export function senderStatePart(s: Pick<SenderStatus, "state" | "paused" | "retryAt">): string {
+  switch (s.state) {
+    case "off":
+      return "state-off";
+    case "unreachable":
+      return "state-unreachable";
+    case "open":
+      return s.paused ? "state-paused" : "state-connected";
+    case "connecting":
+      return s.retryAt ? "state-reconnecting" : "state-connecting";
+    case "linking":
+      return "state-linking";
+    case "unpaired":
+      return "state-not-paired";
+    case "logged-out":
+      return "state-logged-out";
+    case "replaced":
+      return "state-replaced";
+    case "blocked":
+      return "state-blocked";
+    case "down":
+      return "state-down";
+  }
 }
 
+/** One figure under the state, with its parity part (`outreach.sender#<part>`). */
+export interface SenderFact {
+  part: "since" | "phone-number" | "sends-used" | "reconnects-used";
+  text: string;
+}
+/** The figures under the state: since when, the number, sends and automatic reconnects against their limits. */
+export function senderFactLines(s: SenderStatus, now = Date.now()): SenderFact[] {
+  const out: SenderFact[] = [];
+  if (s.since && s.state !== "open" && s.state !== "off") out.push({ part: "since", text: `Since ${stampTime(s.since, now)}` });
+  if (s.me) out.push({ part: "phone-number", text: `Number ${s.me}` });
+  if (s.usage && s.limits) out.push({ part: "sends-used", text: `Sends: ${s.usage.hour} of ${s.limits.perHour} this hour, ${s.usage.day} of ${s.limits.perDay} in 24 h` });
+  if (s.reconnects) out.push({ part: "reconnects-used", text: `Automatic reconnects: ${s.reconnects.hour} of ${s.reconnects.perHour} this hour, ${s.reconnects.day} of ${s.reconnects.perDay} in 24 h` });
+  return out;
+}
+/** The same figures as plain lines (the old shape). */
+export const senderFacts = (s: SenderStatus, now = Date.now()): string[] => senderFactLines(s, now).map((f) => f.text);
+
 /** The states with a linked device: Unlink This Number clears it, logged out included (§app.outreach/sender-link). */
-const LINKED: ReadonlySet<SenderStatus["state"]> = new Set(["open", "connecting", "down", "replaced", "blocked", "logged-out"]);
+const LINKED: ReadonlySet<SenderState> = new Set(["open", "connecting", "down", "replaced", "blocked", "logged-out"]);
 
 /**
  * Which of the sender's controls this page offers now (§app.outreach/sender-controls, /sender-link).
@@ -228,38 +290,16 @@ export function senderUse(s: SenderStatus): string | null {
   return `${s.usage.day} of ${s.limits.perDay} sent in 24 h, ${s.usage.hour} of ${s.limits.perHour} this hour`;
 }
 
-/** The draft's choice for an entry of the list (the default), and whether the draft has picked it. */
-export const entryChoice = (e: SenderEntry): Pick<OutreachDraft, "sender"> => ({ sender: e.id });
-export const entryPicked = (e: SenderEntry, d: OutreachDraft | null | undefined): boolean => !!d && d.sender === e.id;
-
-const [info, setInfo] = createSignal<OutreachInfo | null>(null);
-export const outreachInfo = info;
-export const setOutreachInfo = setInfo;
-
-const store = createDraftStore<OutreachDraft, OutreachFile, OutreachInfo>({
-  tab: "outreach",
-  label: "Outreach",
-  toDraft: outreachDraftOf,
-  same: sameOutreach,
-  problem: (d) => {
-    const p = outreachProblem(d);
-    return p ? `Outreach: ${p}` : null;
-  },
-  write: async (d) => {
-    const next = await putOutreach({ sender: routeOf(d), acceptFrom: d.acceptFrom, numbers: d.numbers, labels: labelsOf(d) });
-    setInfo(next);
-    return { saved: next.file, result: next };
-  },
-  onReset: () => setInfo(null),
-});
-
-/** A GET answer arrived: the draft store follows it. */
-export function acceptOutreachInfo(next: OutreachInfo): void {
-  setInfo(next);
-  store.setSaved(next.file);
+/** A sender's own name, before the operator's label: This host, the added number's name, or the peer's. */
+export function baseLabel(id: string, peers: { nodeId: string; label: string }[]): string {
+  if (id === "local") return "This host";
+  if (id.startsWith("local:")) return id.slice("local:".length);
+  const nodeId = id.slice("peer:".length);
+  return peers.find((p) => p.nodeId === nodeId)?.label ?? nodeId;
 }
 
-export const outreachDraft = store.draft;
-export const setOutreachDraft = store.setDraft;
-export const outreachSaving = store.saving;
-export const outreachSaveError = store.error;
+/** The add form's rules, checked for its two buttons (the same words the server refuses in). */
+export const newNumberProblem = (name: string, socket: string): string | null =>
+  problemOf(NUMBER_NAME_RULE, name) ?? (socket.trim() ? problemOf(SOCKET_RULE, socket) : "The socket path must be absolute.");
+
+export type { OutreachFile };

@@ -1,0 +1,334 @@
+// Run: pnpm test -- src/lib/settings-kit-outreach.test.ts
+// R6: first run in a fresh checkout compiles the screen's TSX for Solid's SSR build (0.6-0.9 s, the shared PageView
+// graph, cached by content hash in .cache/settings-kit-ssr); later runs reuse it. The rest is in-memory forms.
+// Settings → Outreach on the Settings kit: its two forms (src/lib/settings-forms/outreach.ts) driven through
+// createForm over a fake /api/outreach server, the composites' parts (src/lib/outreach-parts.ts), the page's words,
+// and the screen's own named states (src/components/OutreachSettings.states.tsx) for the behaviour the generated R2
+// suite (settings-r2-outreach: the paused switch) cannot cover.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { OutreachFile, OutreachInfo, OutreachPatch, SenderStatus } from "../../shared/outreach";
+import type { Transport } from "../../shared/settings-kit";
+import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { newNumberProblem, senderActions, senderFactLines, senderStatePart, senderWords } from "./outreach";
+import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, outreachProblem, outreachValuesOf } from "./settings-forms/outreach";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { elementsOf, formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
+import { FORMS } from "./settings-forms/index";
+import { PAGE } from "./settings-pages/outreach";
+import "./settings-kit/all-declarations.test.helper";
+
+const screen = await loadR1Screen("outreach", {
+  component: new URL("../components/OutreachSettings.tsx", import.meta.url),
+  words: "OUTREACH_WORDS",
+  views: "OUTREACH_VIEWS",
+  editors: "OUTREACH_EDITORS",
+  states: "OUTREACH_STATES",
+});
+
+const ST: SenderStatus = { state: "open", me: "…400" };
+const FILE: OutreachFile = { version: 1, sender: { local: {} }, acceptFrom: [], paused: false };
+
+type Fail = { status: number; error: string };
+/** The one route (/api/outreach), as the server answers it: GET info, PUT a patch and answer info. */
+function server(init: { file?: Partial<OutreachFile>; info?: Partial<OutreachInfo>; fail?: Fail | null } = {}) {
+  const s = {
+    file: { ...FILE, ...(init.file ?? {}) } as OutreachFile,
+    info: init.info ?? {},
+    puts: [] as string[],
+    fail: init.fail ?? null,
+  };
+  const answer = (): OutreachInfo => ({
+    file: s.file,
+    sender: ST,
+    protected: [],
+    sandboxWarning: null,
+    peers: [],
+    ...s.info,
+  });
+  const t: Transport = async (path, req) => {
+    if (!path.startsWith("/api/outreach")) return new Response("no route", { status: 404 });
+    if (req?.method === "PUT") {
+      const body = JSON.parse(String(req.body)) as OutreachPatch & { paused?: boolean };
+      s.puts.push(JSON.stringify(body));
+      if (s.fail) return Response.json({ error: s.fail.error }, { status: s.fail.status });
+      if (body.paused !== undefined) s.file = { ...s.file, paused: body.paused };
+      else {
+        s.file = {
+          ...s.file,
+          ...(body.sender !== undefined ? { sender: body.sender } : {}),
+          ...(body.acceptFrom !== undefined ? { acceptFrom: body.acceptFrom } : {}),
+          ...(body.numbers !== undefined ? { numbers: body.numbers } : {}),
+          ...(body.labels !== undefined ? { labels: body.labels } : {}),
+        };
+      }
+    }
+    return Response.json(answer());
+  };
+  return { s, t };
+}
+
+async function loaded(file?: Partial<OutreachFile>, info?: Partial<OutreachInfo>) {
+  const { s, t } = server({ file, info });
+  const form = createForm(OUTREACH_FORM, t, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), null);
+  return { s, t, form };
+}
+
+const pick = (form: any, id: string, v: unknown) => (form.field(id) as { pick(x: unknown): void }).pick(v);
+const part = (form: any, id: string, spec: unknown) => form.part(id, spec);
+
+test("the staged form reads the file and saves sender, acceptFrom, numbers and labels whole; labels trimmed, empty dropped", async () => {
+  const { s, form } = await loaded({ sender: { local: {} }, numbers: [{ id: "office", socket: "/srv/wa/office.sock" }], labels: { local: " Front desk " }, acceptFrom: ["nDESK"] });
+  assert.deepEqual(outreachValuesOf(s.file), {
+    "outreach.sender": { local: {} },
+    "outreach.numbers": [{ id: "office", socket: "/srv/wa/office.sock" }],
+    "outreach.labels": { local: " Front desk " },
+    "outreach.accept-from": ["nDESK"],
+  });
+  part(form, "outreach.labels", labelPart("local")).input("Lobby");
+  part(form, "outreach.sender", SENDER_SOCKET).input("/srv/wa/sender.sock");
+  pick(form, "outreach.accept-from", "all");
+  assert.ok(form.dirty());
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(JSON.parse(s.puts[0]!), {
+    sender: { local: { socket: "/srv/wa/sender.sock" } },
+    acceptFrom: "all",
+    numbers: [{ id: "office", socket: "/srv/wa/office.sock" }],
+    labels: { local: "Lobby" },
+  });
+  assert.ok(!form.dirty());
+  assert.equal((form.field("outreach.labels").value() as Record<string, string>).local, "Lobby");
+});
+
+test("a refused save keeps the edits in the server's words and the saved values", async () => {
+  const { s, form } = await loaded();
+  s.fail = { status: 400, error: "sender.local.socket must be an absolute path" };
+  part(form, "outreach.sender", SENDER_SOCKET).input("/srv/wa/sender.sock");
+  const out = await form.save();
+  assert.equal(out.status, "refused");
+  assert.equal(form.error()?.message, s.fail.error);
+  assert.ok(form.dirty(), "the edit waits");
+  s.puts.length = 0;
+  s.fail = null;
+  await form.save();
+  assert.equal(s.file.sender && typeof s.file.sender === "object" && "local" in s.file.sender ? s.file.sender.local.socket : null, "/srv/wa/sender.sock");
+});
+
+test("the problems are today's sentences, the same the server's strict parse refuses in", () => {
+  const base = outreachValuesOf(FILE);
+  assert.equal(outreachProblem(base), null);
+  assert.equal(outreachProblem({ ...base, "outreach.sender": { local: { socket: "relative.sock" } } }), "The socket path must be absolute.");
+  assert.equal(outreachProblem({ ...base, "outreach.numbers": [{ id: "Sales!", socket: "/srv/a.sock" }] }), "A number's name is lowercase letters, digits and dashes, at most 32.");
+  assert.equal(outreachProblem({ ...base, "outreach.numbers": [{ id: "office", socket: "relative.sock" }] }), "office: the socket path must be absolute.");
+  assert.equal(
+    outreachProblem({ ...base, "outreach.numbers": [{ id: "sales", socket: "/srv/a.sock" }, { id: "sales", socket: "/srv/b.sock" }] }),
+    "Two numbers have the same name.",
+  );
+  assert.equal(
+    outreachProblem({ ...base, "outreach.numbers": [{ id: "a", socket: "/srv/a.sock" }, { id: "b", socket: "/srv/a.sock" }] }),
+    "Two numbers use the same socket.",
+  );
+  assert.equal(outreachProblem({ ...base, "outreach.sender": { number: { id: "sales" } } }), "The default number was removed: pick another default.");
+  assert.equal(outreachProblem({ ...base, "outreach.labels": { local: "Call 5550001234" } }), "A label can't hold a phone number: use a name, like Office.");
+  assert.equal(outreachProblem({ ...base, "outreach.labels": { local: "x".repeat(25) } }), "Label can be at most 24 characters.");
+});
+
+test("the sender's socket part keeps what is typed, carries the shared rule's words, blocks Save, and saves absolute", async () => {
+  const { s, form } = await loaded({ sender: { local: {} } });
+  const socket = part(form, "outreach.sender", SENDER_SOCKET);
+  socket.input("relative.sock");
+  assert.equal(socket.text(), "relative.sock", "kept exactly as typed");
+  assert.equal(socket.problem(), "The socket path must be absolute.");
+  assert.equal(form.problem(), "Outreach: The socket path must be absolute.");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  assert.deepEqual(s.puts, []);
+  form.discard();
+  assert.equal(socket.problem(), null);
+  socket.input("/srv/wa/sender.sock");
+  assert.equal(form.problem(), null);
+  await form.save();
+  assert.deepEqual(s.file.sender, { local: { socket: "/srv/wa/sender.sock" } });
+});
+
+test("a label part trims its value, an empty label drops it, and a phone number or over-long label is refused", async () => {
+  const { s, form } = await loaded({ labels: {} });
+  const label = part(form, "outreach.labels", labelPart("local"));
+  label.input(" Office ");
+  assert.equal(label.value(), "Office");
+  assert.equal((form.field("outreach.labels").value() as Record<string, string>).local, "Office");
+  label.input("+971 50 123 4567");
+  assert.equal(label.problem(), "A label can't hold a phone number: use a name, like Office.");
+  assert.equal(form.problem(), "Outreach: A label can't hold a phone number: use a name, like Office.");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  label.input("Office");
+  await form.save();
+  assert.deepEqual(s.file.labels, { local: "Office" });
+  label.input("");
+  assert.equal(label.problem(), null);
+  assert.deepEqual(form.field("outreach.labels").value(), {});
+});
+
+test("accept-from: No other host empties the list, All peers holds all, a peer's switch adds and removes it", async () => {
+  const { s, form } = await loaded({ sender: { local: {} }, acceptFrom: ["nDESK"] });
+  const mode = part(form, "outreach.accept-from", ACCEPT_MODE);
+  const desk = part(form, "outreach.accept-from", peerPart("nDESK", "Desk"));
+  const other = part(form, "outreach.accept-from", peerPart("nOTHER", "Other"));
+  assert.equal(mode.value(), undefined, "a list of some peers checks neither named mode");
+  assert.equal(desk.value(), true);
+  assert.equal(other.value(), false);
+  other.pick(true);
+  assert.deepEqual(form.field("outreach.accept-from").value(), ["nDESK", "nOTHER"]);
+  mode.pick("all");
+  assert.equal(form.field("outreach.accept-from").value(), "all");
+  assert.equal(desk.value(), false, "All peers: the individual switches are unchecked");
+  mode.pick("none");
+  assert.deepEqual(form.field("outreach.accept-from").value(), []);
+  mode.pick("all");
+  await form.save();
+  assert.equal(s.file.acceptFrom, "all");
+});
+
+test("local fields never dirty the staged form or block Save Changes", async () => {
+  const { form } = await loaded();
+  part(form, "outreach.numbers", NEW_NAME).input("Sales!");
+  part(form, "outreach.numbers", NEW_SOCKET).input("not/absolute");
+  part(form, "outreach.sender", SENDER_PHONE).input("12");
+  part(form, "outreach.sender", SENDER_UNLINK_CONFIRM).input("un");
+  assert.equal(form.dirty(), false);
+  assert.equal(form.problem(), null);
+  assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
+});
+
+test("the add number's check takes lowercase names up to 32, never starting with a dash, and an absolute socket", () => {
+  assert.equal(newNumberProblem("sales", "/srv/wa/sales.sock"), null);
+  assert.equal(newNumberProblem(`a${"-".repeat(31)}`, "/srv/wa/a.sock"), null);
+  assert.match(newNumberProblem("Sales", "/srv/wa/s.sock") ?? "", /lowercase letters, digits and dashes, at most 32/);
+  assert.match(newNumberProblem("-x", "/srv/wa/s.sock") ?? "", /lowercase letters/);
+  assert.match(newNumberProblem(`a${"b".repeat(32)}`, "/srv/wa/s.sock") ?? "", /at most 32/);
+  assert.match(newNumberProblem("sales", "relative.sock") ?? "", /absolute/);
+});
+
+test("pause all sending is its own immediate form: it writes only paused, and a refusal says so on the field", async () => {
+  const { s, t } = server();
+  const form = createForm(OUTREACH_PAUSED_FORM, t, plainCells);
+  await form.load();
+  form.field("outreach.paused").pick(true);
+  assert.ok(form.field("outreach.paused").atOnce()?.state === "saving" || form.saving());
+  await form.save();
+  assert.deepEqual(s.puts, ['{"paused":true}']);
+  assert.equal(s.file.paused, true);
+  assert.ok(!form.dirty());
+  s.fail = { status: 400, error: "paused must be true or false" };
+  form.field("outreach.paused").pick(false);
+  await form.save();
+  assert.equal(form.error()?.message, s.fail.error);
+  assert.equal(form.field("outreach.paused").atOnce()?.state, "failed");
+  assert.equal(form.field("outreach.paused").value(), true, "back to the saved value");
+});
+
+test("the screen's failures say today's words, never the kit's", () => {
+  const words = screen.words as unknown as Record<string, string>;
+  assert.equal(words.readFailed, "Outreach settings can't be read.");
+  assert.equal(words.saveFailed, "Outreach wasn't saved:");
+  assert.equal(words.readUnchanged, "");
+  assert.equal(words.saveUnchanged, "");
+});
+
+test("the page has J's three sections in order: Sender numbers, the manage card (unheaded) and Defaults", () => {
+  assert.equal(PAGE.screen, "outreach");
+  assert.equal(PAGE.intro, "Send a person their gathering link on WhatsApp, from a sender that holds your number.");
+  assert.deepEqual(
+    (PAGE.sections as readonly { id: string; title?: string }[]).map((s) => [s.id, s.title ?? null]),
+    [
+      ["sender-numbers", "Sender numbers"],
+      ["manage", null],
+      ["defaults", "Defaults"],
+    ],
+  );
+});
+
+const { renderToString } = await import("solid-js/web");
+/** The page in one of the screen's named states, as R1 draws it. */
+async function drawn(state: string): Promise<string> {
+  const forms = formsOver(FORMS.outreach as never);
+  for (const f of forms) await f.load();
+  const b = await screen.states![state]!.enter({ forms });
+  return renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors })) as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+}
+
+test("the roster: today's hint, the Default chip on the chosen row, Manage absent on the selected sender, the refresh line", async () => {
+  const out = await drawn("default this host");
+  const text = textOf(out);
+  assert.ok(text.includes("The default sends for every organization that doesn't pick its own number in its settings. A message never moves to another number."));
+  const row = elementsOf(out, "outreach.sender#row")[0]!;
+  assert.match(textOf(row), /This host/);
+  assert.match(textOf(row), /Default/);
+  assert.match(textOf(row), /Connected/);
+  const selectedRow = out.slice(0, out.indexOf('data-item="outreach.sender#manage"'));
+  assert.equal((selectedRow.match(/data-item="outreach.sender#manage"/g) ?? []).length, 0, "Manage is absent on the selected sender");
+  assert.equal((out.match(/data-item="outreach\.sender#manage"/g) ?? []).length, 2, "Manage on each other saved sender (office and the peer)");
+  assert.match(text, /Refreshes every 5 seconds\. Last: 12:00:00\./);
+  assert.ok(text.includes("Another sender") === false, "the add form is closed");
+  assert.equal(elementsOf(out, "outreach.numbers#add").length, 1);
+});
+
+test("the add form: Name and Socket are kit rows under 'Add a Number'; Add Number is enabled only with both valid", async () => {
+  const out = await drawn("add form open");
+  const form = elementsOf(out, "outreach.numbers")[0]!;
+  assert.match(textOf(form), /Add a Number/);
+  assert.match(textOf(form), /Name/);
+  assert.match(textOf(form), /Socket/);
+  assert.ok(textOf(form).includes("docs/outreach/whatsapp.md"));
+  const stage = /<button[^>]*data-item="outreach\.numbers#stage"[^>]*>/.exec(out)?.[0] ?? "";
+  assert.ok(stage.length > 0 && !/\sdisabled(?:=""|\s|>)/.test(stage), "valid name and socket: Add Number is on");
+  assert.equal((out.match(/data-item="outreach\.numbers#cancel"/g) ?? []).length, 1, "Cancel once");
+});
+
+test("accept-from: the two named options, a checked switch per selected peer, and every switch off while All peers", async () => {
+  const mixed = await drawn("accept mixed");
+  assert.match(textOf(elementsOf(mixed, "outreach.accept-from")[0]!), /Accept sends from/);
+  const desk = /<li[^>]*>(?:(?!<\/li>)[\s\S])*?Desk(?:(?!<\/li>)[\s\S])*?<\/li>/.exec(elementsOf(mixed, "outreach.accept-from#peer")[0]!)?.[0] ?? "";
+  assert.match(desk, /<input[^>]*type="checkbox"[^>]*checked/);
+  const all = await drawn("accept all");
+  const inputs = [...elementsOf(all, "outreach.accept-from#peer")[0]!.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(inputs.length, 2);
+  assert.ok(inputs.every((i) => /\sdisabled(?:=""|\s|>)/.test(i)), "All peers disables every peer switch");
+});
+
+test("the link flow draws today's states: the pairing form's sentence, the unlink warning and its typed word, and Unlink Number off until UNLINK", async () => {
+  const pairing = await drawn("pairing code invalid");
+  assert.match(textOf(elementsOf(pairing, "outreach.link-phone#problems")[0]!), /Country code first, digits only: 7 to 15\./);
+  const confirm = await drawn("unlink confirm");
+  assert.match(textOf(elementsOf(confirm, "outreach.unlink#input")[0]!), /Type UNLINK to confirm/);
+  assert.match(textOf(elementsOf(confirm, "outreach.unlink#confirm")[0]!), /Unlinking logs this device out of WhatsApp and deletes its keys on this host\./);
+  const unlinkButton = (out: string) => /<button[^>]*data-item="outreach\.unlink"[^>]*>/.exec(out)?.[0] ?? "";
+  assert.match(unlinkButton(confirm), /\sdisabled(?:=""|\s|>)/, "Unlink Number is off until UNLINK is typed");
+  const ready = await drawn("unlink ready");
+  assert.doesNotMatch(unlinkButton(ready), /\sdisabled(?:=""|\s|>)/, "Unlink Number is on once UNLINK is typed");
+  const failed = await drawn("link failed");
+  assert.match(textOf(elementsOf(failed, "outreach.link-phone#failed")[0]!), /The sender didn't answer\./);
+});
+
+test("the sender's words and parts: every state's chip, the facts' order, and the controls offered", () => {
+  const at = (h: number, m: number) => new Date(2026, 9, 9, h, m).toISOString();
+  assert.equal(senderWords({ state: "off" }).chip, "Off");
+  assert.equal(senderStatePart({ state: "open", paused: true }), "state-paused");
+  assert.equal(senderStatePart({ state: "connecting", retryAt: at(14, 20) }), "state-reconnecting");
+  assert.equal(senderStatePart({ state: "connecting" }), "state-connecting");
+  const facts = senderFactLines(
+    { state: "down", since: at(14, 5), me: "…111", usage: { hour: 1, day: 4 }, limits: { gapS: 3, perHour: 20, perDay: 60 }, reconnects: { hour: 3, day: 3, perHour: 3, perDay: 10 } },
+    new Date(2026, 9, 9, 14, 20).getTime(),
+  );
+  assert.deepEqual(
+    facts.map((f) => f.part),
+    ["since", "phone-number", "sends-used", "reconnects-used"],
+  );
+  assert.deepEqual(senderActions({ selected: "local", sender: { state: "unpaired" } }), { reconnect: false, pause: "pause", start: false, link: true, unlink: false });
+  assert.deepEqual(senderActions({ selected: "local", sender: { state: "blocked", paused: true } }).reconnect, "blocked");
+  assert.equal(senderActions({ selected: "peer:n", sender: { state: "down" } }).pause, null);
+});

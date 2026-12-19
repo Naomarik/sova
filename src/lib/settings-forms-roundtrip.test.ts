@@ -87,7 +87,6 @@ const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
 const mesh = await import("./mesh-draft");
 const policy = await import("./model-policy-draft");
-const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
 const limits = await import("./provider-limits-draft");
 const links = { ...(await import("./public-links")), ...(await import("./public-links-draft")) };
@@ -420,19 +419,6 @@ const ROWS: Row[] = [
     draft: () => links.visitorLoggingDraft(),
     setDraft: links.setVisitorLoggingDraft,
     fields: { logVisitors: { valid: true }, forwardIp: { valid: true } },
-  },
-  {
-    label: "Outreach",
-    load: async () => outreach.acceptOutreachInfo(await outreach.getOutreach()),
-    draft: () => outreach.outreachDraft(),
-    setDraft: outreach.setOutreachDraft,
-    fields: {
-      sender: { elsewhere: "a local sender is probed on its socket and unit", invalid: [] },
-      socket: { elsewhere: "probed", with: { sender: "local" }, invalid: ["relative.sock"] },
-      numbers: { elsewhere: "probed", invalid: [[{ id: "Work!", socket: "/run/test/w.sock" }], [{ id: "work", socket: "relative.sock" }], [{ id: "a", socket: "/s" }, { id: "a", socket: "/t" }]] },
-      labels: { elsewhere: "a label names a sender entry, and every entry is probed" },
-      acceptFrom: { valid: "all" },
-    },
   },
   // Last: the providers it turns off would refuse the model picks of the forms above.
   {

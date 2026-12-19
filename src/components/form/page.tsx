@@ -17,7 +17,7 @@ import { Banner } from "../ui";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
-import { ButtonRow, ChoiceRow, FactRow, NumberRow, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
@@ -209,7 +209,9 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
         )}
       </Show>
       {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
-      <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
+      <ReadingScope screen={screen} reading={loading}>
+        <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
+      </ReadingScope>
       <For each={props.forms}>{(form) => <FormFailures form={form} words={props.words} screen={screen} />}</For>
     </div>
   );

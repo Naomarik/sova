@@ -18,7 +18,7 @@
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createSignal, For, Show } from "solid-js";
+import { createContext, createSignal, For, Show, useContext, type JSX } from "solid-js";
 import type {
   ActionBinding,
   ButtonRowProps,
@@ -61,6 +61,17 @@ export const changedId = (fid: string): string => `${fid}-changed`;
 
 /** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
 export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
+/**
+ * The page's reading state for rows that have no form of their own (a button row): its screen, for the line's id,
+ * and whether any of its forms reads now. PageView provides it; a row drawn alone reads as never reading.
+ */
+const PageReading = createContext<{ screen: string; reading: () => boolean } | null>(null);
+
+/** Draws its children inside a page's reading state (PageView; a test draws a button row in it). */
+export function ReadingScope(props: { screen: string; reading: () => boolean; children: JSX.Element }): JSX.Element {
+  return <PageReading.Provider value={{ screen: props.screen, reading: props.reading }}>{props.children}</PageReading.Provider>;
+}
 
 /** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
 export const rowReading = (field: FieldBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
@@ -184,6 +195,8 @@ export function ChoiceRow<T>(props: RowProps<T>) {
               const key = keyOf(value);
               const copy = words(value);
               const part = copy?.part ?? key;
+              // The radio's name is the card's title only; its sentence is its description, not part of its name.
+              const oid = `${fid}-${key}`;
               return (
                 <label class="choice" data-item={`${id}#${part}`}>
                   <input
@@ -193,13 +206,22 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     checked={Object.is(field.value(), value)}
                     disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
-                    aria-describedby={readingId(field) || undefined}
+                    aria-labelledby={`${oid}-title`}
+                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
                   <span class="choice-text">
-                    <span class="choice-title">{copy?.label ?? key}</span>
-                    <Show when={copy?.hint}>{(hint) => <span class="choice-desc">{hint()}</span>}</Show>
+                    <span class="choice-title" id={`${oid}-title`}>
+                      {copy?.label ?? key}
+                    </span>
+                    <Show when={copy?.hint}>
+                      {(hint) => (
+                        <span class="choice-desc" id={`${oid}-desc`}>
+                          {hint()}
+                        </span>
+                      )}
+                    </Show>
                   </span>
                 </label>
               );
@@ -348,8 +370,14 @@ export function ButtonRow(props: ButtonRowProps) {
   const press = () => {
     void action.press(ask);
   };
+  // While its page reads and it is off, it waits as a field row does: it names the page's one "Not read yet." line,
+  // draws no why line of its own, and its row is busy until the read ends.
+  const page = useContext(PageReading);
+  const reading = () => page !== null && page.reading() && action.disabled() !== null;
+  const why = () => (reading() ? null : action.disabled());
+  const whyId = `action-${id}-why`;
   return (
-    <div class="field row-button" data-row={id}>
+    <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
       <div class="cluster">
         <button
           type="button"
@@ -357,6 +385,7 @@ export function ButtonRow(props: ButtonRowProps) {
           data-item={id}
           disabled={action.disabled() !== null || action.running()}
           aria-busy={action.running() ? "true" : undefined}
+          aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
           onClick={press}
         >
           {action.decl.label}
@@ -387,7 +416,13 @@ export function ButtonRow(props: ButtonRowProps) {
           </span>
         )}
       </Show>
-      <Show when={action.disabled()}>{(why) => <span class="field-hint row-why">{why()}</span>}</Show>
+      <Show when={why()}>
+        {(w) => (
+          <span class="field-hint row-why" id={whyId}>
+            {w()}
+          </span>
+        )}
+      </Show>
     </div>
   );
 }

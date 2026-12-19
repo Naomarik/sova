@@ -21,7 +21,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
@@ -430,6 +430,29 @@ export function elementById(out: string, id: string): string | null {
   return at < 0 ? null : elementAt(out, out.lastIndexOf("<", at));
 }
 
+/** Every element whose class list has this class, whole, in a string render. */
+export function elementsByClass(out: string, cls: string): string[] {
+  return [...out.matchAll(new RegExp(`<[a-zA-Z][^>]*\\sclass="(?:[^"]*\\s)?${cls}(?:\\s[^"]*)?"[^>]*>`, "g"))].map((m) => elementAt(out, m.index!) ?? m[0]);
+}
+
+/** A page's items, groups opened. */
+function itemsOf(items: readonly PageItem<Screen>[]): PageItem<Screen>[] {
+  return items.flatMap((it) => ("group" in it ? itemsOf(it.items) : [it]));
+}
+
+/**
+ * A control's name and description, as a browser computes them over a string render (for what the kit draws): the
+ * name from aria-labelledby, else aria-label, else its wrapping label's text (`label`); the description from
+ * aria-describedby. aria-hidden parts of a wrapping label are left out; a referenced element counts whole.
+ */
+export function accessibleOf(out: string, control: string, label: string): { name: string; description: string } {
+  const refs = (attr: string) => (new RegExp(`\\s${attr}="([^"]*)"`).exec(control)?.[1] ?? "").split(" ").filter(Boolean);
+  const textOfRefs = (ids: string[]) => ids.map((id) => textOf(elementById(out, id) ?? "")).filter(Boolean).join(" ");
+  const labelledBy = refs("aria-labelledby");
+  const name = labelledBy.length ? textOfRefs(labelledBy) : (/\saria-label="([^"]*)"/.exec(control)?.[1] ?? textOf(withoutHidden(label)));
+  return { name, description: textOfRefs(refs("aria-describedby")) };
+}
+
 /** A piece of a render with every aria-hidden subtree taken out: what a name or a description is computed over. */
 export function withoutHidden(out: string): string {
   for (let m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out); m; m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out)) {
@@ -594,9 +617,12 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       .filter((c) => c.off && !new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`).test(c.tag))
       .map((c) => c.tag);
     assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
-    // Busy only while the read runs: never once read, never after a failed read (the banner says why).
+    // No row of any kind (a field, a button) draws a why line of its own while the page reads.
+    assert.deepEqual(elementsByClass(readingOut, "row-why"), [], `${screen}: rows draw their own why line while reading`);
+    // Busy only while the read runs: never once read, never after a failed read (the banner says why), on any row.
     for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
       assert.deepEqual(rowsOf(out).filter(([, el]) => busy(el)).map(([id]) => id), [], `${screen}: rows still aria-busy when ${state}`);
+      assert.deepEqual([...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), [], `${screen}: something still aria-busy when ${state}`);
       assert.ok(!out.includes(`aria-describedby="${lineId}`) && !new RegExp(`aria-describedby="[^"]*\\s${escapeRe(lineId)}`).test(out), `${screen}: a control names the reading line when ${state}`);
     }
     // The line's box is there in every state, inside the first section's head (a row its title already takes), so
@@ -639,6 +665,30 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     }
     assert.ok(changedChecked > 0, `r1: ${screen}: no changed row drawn to check its name`);
     assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
+
+    // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
+    // description; every radio the page draws is one of these cards.
+    const cards: string[] = [];
+    const wrong: string[] = [];
+    for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+      if (!("row" in it)) continue;
+      const d = declOf(it.row as string);
+      if (!d || !isSetting(d) || d.kind !== "choice") continue;
+      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined> } }).copy;
+      for (const value of d.choices ?? []) {
+        const key = value === null ? "null" : String(value);
+        const words = copy?.choices?.[key];
+        const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
+        if (!card) continue;
+        cards.push(card);
+        const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
+        const { name, description } = accessibleOf(ready, radio, card);
+        if (name !== (words?.label ?? key)) wrong.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
+        if ((words?.hint ?? "") !== description) wrong.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
+      }
+    }
+    assert.equal(cards.length, (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length, `${screen}: a radio drawn outside a choice card the page names`);
+    assert.deepEqual(wrong, [], `${screen}: choice cards whose radio isn't named by its title and described by its sentence`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in.
     const renders: Record<string, string> = {

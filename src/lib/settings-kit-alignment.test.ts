@@ -120,7 +120,7 @@ test("the sections are the brief's, in order, and every hint is today's, timing 
 test("the options' names and one-line descriptions are today's, in order; the legends and switch labels are today's", async () => {
   const { form } = await loaded();
   const out = render(form);
-  const options = [...out.matchAll(/<span class="choice-title">([^<]*)<\/span>(?:<span class="choice-desc">([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]]);
+  const options = [...out.matchAll(/<span class="choice-title"[^>]*>([^<]*)<\/span>(?:<span class="choice-desc"[^>]*>([^<]*)<\/span>)?/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(options, [
     ["Eager", "Opens an alignment card for any request that implies work, and leans toward asking first."],
     ["Careful", "Opens one when you want something changed; questions get their answer in chat."],

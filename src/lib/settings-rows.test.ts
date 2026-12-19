@@ -119,9 +119,11 @@ describe("choice row", () => {
     assert.equal(count(out, /<label class="choice" data-item="alignment\.eagerness#/g), 2);
     assert.match(out, /data-item="alignment\.eagerness#eager"><input[^>]*type="radio"[^>]*checked/);
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*type="radio"/);
-    assert.match(out, /<span class="choice-title">Eager<\/span>/);
-    assert.match(out, /<span class="choice-desc">Opens an alignment card for any request that implies work\.<\/span>/);
-    assert.match(out, /<span class="choice-title">Careful<\/span>/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-eager-title">Eager<\/span>/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-eager-desc">Opens an alignment card for any request that implies work\.<\/span>/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-careful-title">Careful<\/span>/);
+    // Each radio is named by its title only, and its sentence describes it.
+    assert.match(out, /<input[^>]*value="eager"[^>]*aria-labelledby="setting-alignment\.eagerness-eager-title"[^>]*aria-describedby="setting-alignment\.eagerness-eager-desc"/);
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*checked/g), 1, "exactly one radio is checked");
     assert.doesNotMatch(out, /Changed/);
   });
@@ -131,7 +133,7 @@ describe("choice row", () => {
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
     assert.doesNotMatch(out, /data-item="alignment\.eagerness#eager"><input[^>]*checked/);
-    assert.match(out, /<span class="choice-desc">Opens one when you want something changed\.<\/span>/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-careful-desc">Opens one when you want something changed\.<\/span>/);
     assert.match(out, /data-item="alignment\.eagerness#applies"/);
     assert.match(out, /Either way, nothing is built until you confirm a card\./);
   });
@@ -326,7 +328,40 @@ describe("button row", () => {
   test("disabled with why: the button waits and the reason is written", async () => {
     const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(out, "button"));
-    assert.match(out, /<span class="field-hint row-why">Updates are off on this computer\.<\/span>/);
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+    assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
+  });
+
+  // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
+  const inPage = (reading: boolean, a: ReturnType<typeof action>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "general",
+        reading: () => reading,
+        get children() {
+          return rows.ButtonRow({ action: a });
+        },
+      }),
+    );
+
+  test("while the page reads, an off button names the page's line, draws no why of its own, and its row is busy", async () => {
+    const out = inPage(true, action({ disabled: () => "Updates are off on this computer." }));
+    assert.ok(hasDisabled(out, "button"));
+    assert.match(out, /^<div[^>]*class="field row-button"[^>]*\saria-busy="true"/);
+    assert.equal(attr(out, "button", "aria-describedby"), "settings-general-not-read");
+    assert.doesNotMatch(out, /row-why|Updates are off/);
+  });
+
+  test("once the read ends (or fails), nothing is busy and the button says its own why", async () => {
+    const out = inPage(false, action({ disabled: () => "Updates are off on this computer." }));
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.doesNotMatch(out, /not-read/);
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+  });
+
+  test("a button that is on while the page reads doesn't wait", async () => {
+    const out = inPage(true, action());
+    assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
   });
 });
 

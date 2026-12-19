@@ -19,6 +19,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { PAGES } from "../src/lib/settings-pages/index";
+import { KIT_DRAWN } from "../src/lib/settings/kit-drawn";
 
 const ROOT = join(import.meta.dirname, "..");
 const KIT = "src/components/form/";
@@ -232,6 +233,42 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
     r1Bypasses(file, readFileSync(join(ROOT, file), "utf8")).map((hit) => `${file}: ${hit}`),
   );
   assert.deepEqual(bad, [], "a rebuilt settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+});
+
+/**
+ * Raw `<button>` elements a kit-drawn screen still draws itself: a kit-drawn screen draws buttons only through kit rows
+ * and declared actions (ButtonRow, the kit's own buttons). Named interims only, each with why; the list only shrinks.
+ */
+const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
+  "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+};
+
+/** Native `<button>` elements in a source text. */
+function rawButtons(text: string): number {
+  return [...text.matchAll(/<button\b/g)].length;
+}
+
+test("R1: a kit-drawn screen draws buttons only through kit rows and declared actions (named interims only shrink)", () => {
+  const files = rebuiltScreenFiles(new Set<string>(KIT_DRAWN));
+  const now: Record<string, number> = {};
+  for (const file of files) {
+    const n = rawButtons(readFileSync(join(ROOT, file), "utf8"));
+    if (n) now[file] = n;
+  }
+  const grown = Object.entries(now)
+    .filter(([f, n]) => n > (BUTTON_INTERIMS[f]?.count ?? 0))
+    .map(([f, n]) => `${f}: ${n} raw <button>${BUTTON_INTERIMS[f] ? ` (interim allows ${BUTTON_INTERIMS[f]!.count}: ${BUTTON_INTERIMS[f]!.why})` : ""}`);
+  assert.deepEqual(grown, [], "a kit-drawn screen may draw buttons only through kit rows and declared actions (ButtonRow)");
+  const stale = Object.entries(BUTTON_INTERIMS)
+    .filter(([f, e]) => Object.hasOwn(now, f) && now[f]! < e.count)
+    .map(([f, e]) => `${f}: listed ${e.count}, draws ${now[f] ?? 0}`);
+  assert.deepEqual(stale, [], "lower or remove these button interim entries: the list only shrinks");
+  // Not vacuous: the scan counts raw buttons (a fixture of each self-closing and paired form), and the kit's own rows
+  // (which draw buttons) are never in the scanned set.
+  assert.equal(rawButtons(`<button type="button">Go</button>`), 1);
+  assert.equal(rawButtons(`<div><button /></div>`), 1);
+  assert.equal(rawButtons(`<button type="button" class="button">A</button>\n<button type="button" class="button">B</button>`), 2);
+  assert.ok(!files.includes("src/components/form/rows.tsx") && !files.includes("src/components/form/page.tsx"), "the kit's own rows draw buttons and are never scanned");
 });
 
 test("R1: today's settings screens are a shrinking baseline", () => {

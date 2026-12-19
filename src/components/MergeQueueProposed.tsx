@@ -60,6 +60,10 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
   const byRequest = () => how() !== "local";
   const verb = () => (how() === "github-pr" ? "Open a PR" : how() === "gitlab-mr" ? "Open an MR" : "Push a Branch");
   const triggerLabel = () => (byRequest() ? `${verb()}…` : `Save to ${target()}…`);
+  // Kit 125 (contract change 30): the ButtonRow opener carries the action part of the label it shows (Open a PR / Open
+  // an MR / Push a Branch); the root carries merge-queue.save-project itself. The outcome link's #open-link stays on
+  // its own anchor (a local link, never a ButtonRow opener).
+  const triggerPart = () => (how() === "github-pr" ? "open-pr" : how() === "gitlab-mr" ? "open-mr" : how() === "push-branch" ? "push-branch" : undefined);
   const pressMark = () =>
     busy()
       ? "merge-queue.save-project#commit"
@@ -139,7 +143,7 @@ export function Proposed(ctx: { forms: readonly FormBinding<any>[]; reading: () 
             <button type="button" data-local="discard-changes" class="button button-sm button-ghost" data-item="merge-queue.save-project#discard" disabled={busy() || ctx.reading()} aria-describedby={ctx.reading() ? readLine : undefined} onClick={() => mergeQueueLive.discardProject()}>
               Discard Changes
             </button>
-            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} />
+            <ButtonRow action={mergeQueueLive.saveTrigger} label={triggerLabel()} part={triggerPart()} />
           </div>
         </div>
       </Show>

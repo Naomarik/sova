@@ -3,7 +3,6 @@ import type { SearchEntry } from "../lib/settings/search";
 import { FIND_LABEL, hitDesc } from "../lib/settings/find-label";
 import { chunkCache } from "../lib/settings/chunk-cache";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
-import { readSettingsFacts } from "../lib/settings/find-facts";
 import type { SettingsFacts } from "../lib/settings/find-world";
 import type { findSettings } from "../lib/settings/find-index";
 import type { SettingsTab } from "../lib/settings-nav";
@@ -105,7 +104,10 @@ export function SettingsFind(props: {
     setQuery("");
     setActive(-1);
     setOpen(true);
-    void readSettingsFacts().then(setFacts);
+    void import("../lib/settings/read-settings-facts")
+      .then((m) => m.readSettingsFacts())
+      .then(setFacts)
+      .catch(() => {});
     if (typeof index() !== "function") {
       if (index() === "failed") setIndex(null);
       findIndex.load("index").then(

@@ -7,7 +7,7 @@ import { afterEach, test } from "node:test";
 import type { Page } from "../../../shared/settings-kit";
 import { PAGES } from "../settings-pages";
 import { closeSettings, loadSettingsSections, openSettingsAddress, settingsAddressFromHash, settingsNotice, settingsOpenAt, settingsSection } from "../settings-nav";
-import { readSettingsFacts } from "./find-facts";
+import { readSettingsFacts } from "./read-settings-facts";
 import { findSettings } from "./find-index";
 
 const realFetch = globalThis.fetch;

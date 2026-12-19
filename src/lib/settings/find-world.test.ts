@@ -7,7 +7,8 @@ import type { Page } from "../../../shared/settings-kit";
 import type { Decl, Screen } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
-import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
+import { FACT_READERS } from "./find-facts";
+import { FACT_READ_MS, readSettingsFacts } from "./read-settings-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
 

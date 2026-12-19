@@ -12,12 +12,13 @@
 // server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import type { MemorySettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
+import { handEdit, pairs, setAt, still } from "./read-point.test.helper";
 import {
   choiceOf,
   defaultMemoryChoice,
@@ -48,18 +49,6 @@ const B = { backend: "claude-code", model: "claude-sonnet-4-5", effort: "low" };
 /** The values a setting can hold: a choice's own, the samples of a model. */
 const SAMPLES: Partial<Record<Id, unknown[]>> = { "memory.summarizer": [A, B], "memory.fallback": [null, A, B] };
 const valuesOf = (d: Setting): unknown[] => SAMPLES[d.id as Id] ?? [...(d.choices ?? [])];
-const pairs = (vs: unknown[]) => vs.flatMap((a) => vs.filter((b) => JSON.stringify(a) !== JSON.stringify(b)).map((b) => [a, b] as const));
-
-/** A dotted path set in a copy of a document. */
-function setAt(doc: Record<string, unknown>, key: string, v: unknown): Record<string, unknown> {
-  const out = structuredClone(doc);
-  const parts = key.split(".");
-  let at = out;
-  for (const p of parts.slice(0, -1)) at = (at[p] ??= {}) as Record<string, unknown>;
-  at[parts.at(-1)!] = v;
-  return out;
-}
-
 /** The owner's writer with one setting changed from what the row reads now. */
 function save(id: Id, v: unknown): void {
   saveMemorySettings(setAt(loadMemorySettings() as unknown as Record<string, unknown>, KEY[id], v) as unknown as MemorySettings);
@@ -86,27 +75,17 @@ function reads(id: Id): Record<string, unknown> {
 }
 const all = (id: Id, v: unknown) => Object.fromEntries(Object.keys(reads(id)).map((k) => [k, v]));
 
-/** A whole second, so a time set on the file reads back exactly. */
-const STILL = 1_700_000_000;
-const stamp = (file: string) => {
-  const s = statSync(file);
-  return { mtimeMs: s.mtimeMs, size: s.size, ino: s.ino };
-};
 /**
- * By hand: the same file rewritten in place, so that nothing a stat shows changes: the same inode, the same byte
- * length (compact JSON padded with spaces; the owner's indentation and a long model the step doesn't read free the
- * room) and the same time, set back. A reader that caches on the file's time, size or inode misses it.
+ * By hand (the shared handEdit: in place, the same inode, byte length and time; the owner's indentation and a long
+ * model the step doesn't read free the room). Too long: the room slot gives its room back.
  */
-function handEdit(key: string, v: unknown): void {
+function handEditKey(key: string, v: unknown): void {
   const file = memoryFile();
-  const before = stamp(file);
-  const doc = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  let text = JSON.stringify(setAt(doc, key, v));
-  if (text.length > before.size) text = JSON.stringify(setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v));
-  assert.ok(text.length <= before.size, `the hand edit fits the file's ${before.size} bytes: ${text}`);
-  writeFileSync(file, text.padEnd(before.size, " "));
-  utimesSync(file, STILL, STILL);
-  assert.deepEqual(stamp(file), before, "the hand edit leaves the file's time, size and inode as they were");
+  const size = statSync(file).size;
+  handEdit(file, (doc) => {
+    const next = setAt(doc, key, v);
+    return JSON.stringify(next).length <= size ? next : setAt(setAt(doc, key === "summarizer.fallback" ? "summarizer.primary" : "summarizer.fallback", key === "summarizer.fallback" ? A : null), key, v);
+  });
 }
 
 describe("memory's read point follows every write", () => {
@@ -126,9 +105,9 @@ describe("memory's read point follows every write", () => {
         save(id, a);
         assert.deepEqual(reads(id), all(id, a), "after the first save");
         save(id, b);
-        utimesSync(memoryFile(), STILL, STILL);
+        still(memoryFile());
         assert.deepEqual(reads(id), all(id, b), "after the second save");
-        handEdit(KEY[id], a);
+        handEditKey(KEY[id], a);
         assert.deepEqual(reads(id), all(id, a), "after the hand edit");
         assert.equal(memoryInForce()[id].why, "stored");
       });

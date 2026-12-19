@@ -82,6 +82,7 @@ const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
 await import("./alignment-draft");
+await import("./summaries-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
@@ -92,15 +93,10 @@ const overseer = await import("./overseer-draft");
 const limits = await import("./provider-limits-draft");
 const links = { ...(await import("./public-links")), ...(await import("./public-links-draft")) };
 const push = await import("./push-draft");
-const titles = await import("./session-title-settings-draft");
-const titleForm = await import("./session-title-settings-form");
-const { TITLE_RULES } = await import("../../shared/session-title-limits");
 const { PAIR_NOTES_MAX } = await import("../../shared/overseer-limits");
 const profiles = await import("./profiles-draft");
 /** The first library half's id in the Profiles draft. */
 const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
-const summarizer = await import("./summarizer-draft");
-const summarizerForm = await import("./summarizer-form");
 const updates = await import("./updates-draft");
 
 type Json = any;
@@ -310,34 +306,6 @@ const ROWS: Row[] = [
     },
   },
   {
-    label: "Session titles",
-    load: async () => titles.setTitleSettingsSaved((await api.getSessionTitleSettings()).settings),
-    draft: () => titles.titleSettingsDraft(),
-    setDraft: titles.setTitleSettingsDraft,
-    fields: {
-      version: { fixed: "the file's version" },
-      enabled: { valid: false },
-      intervalMinutes: { valid: num(1440), invalid: [typed(""), typed("1e"), typed("0"), typed("1.5"), num(1441)] },
-      quietMinutes: { valid: num(0), invalid: [typed(""), typed("a5"), typed("-1"), num(1441)] },
-      primary: { valid: pick("claude-code", "claude-haiku-5-5", "low"), invalid: [pick("claude-code", "", "low")] },
-      fallback: { valid: null },
-    },
-    defaults: async () => (await api.getSessionTitleSettings()).defaults,
-    resets: [{ name: "Session titles", apply: (_d, def) => titleForm.toTitleDraft(def), spoil: { intervalMinutes: typed("1e") } }],
-  },
-  {
-    label: "Summaries",
-    load: async () => summarizer.setSummarizerSaved((await api.getSummarizerSettings()).settings),
-    draft: () => summarizer.summarizerDraft(),
-    setDraft: summarizer.setSummarizerDraft,
-    fields: {
-      primary: { valid: { backend: "claude-code", model: "claude-haiku-5-5" }, invalid: [{ backend: "pi", model: "" }] },
-      fallback: { valid: null, invalid: [{ backend: "pi", model: "" }] },
-    },
-    defaults: async () => (await api.getSummarizerSettings()).defaults,
-    resets: [{ name: "Summaries", apply: (_d, def) => summarizerForm.cloneSummarizer(def), spoil: { primary: { backend: "pi", model: "" } } }],
-  },
-  {
     label: "Memory",
     load: async () => memory.setMemorySaved((await api.getMemorySettings()).settings),
     draft: () => memory.memoryDraft(),
@@ -455,6 +423,8 @@ describe("the table covers every Save-gated form and every field of each", () =>
     // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
     assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
     assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
+    // Summaries' two forms are the kit's: src/lib/settings-forms/summaries.ts, proved by settings-kit-summaries and R2.
+    for (const label of ["Summaries", "Session titles"]) assert.ok(gatedForms().some((f) => f.kit && f.label === label), `${label} is the kit's`);
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {
@@ -570,8 +540,6 @@ const NUMBER_BOXES: NumberBox[] = [
   { label: "Overseer", path: "settings.pairNotesEachWay", max: PAIR_NOTES_MAX, reset: "Limits" },
   { label: "Request limits", path: "zai", max: 999, blankOk: true },
   { label: "Request limits", path: "ollama-cloud", max: 999, blankOk: true },
-  { label: "Session titles", path: "intervalMinutes", max: TITLE_RULES.intervalMinutes.max, reset: "Session titles" },
-  { label: "Session titles", path: "quietMinutes", max: TITLE_RULES.quietMinutes.max, reset: "Session titles" },
   { label: "Hand-off defaults", path: "messagesMax", max: 1000 },
   { label: "Hand-off defaults", path: "perMessage", max: 8 },
   { label: "Hand-off defaults", path: "mb", max: 10 },

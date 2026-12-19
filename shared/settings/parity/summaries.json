@@ -4,7 +4,7 @@
   "items": {
     "SUM-001": {
       "kind": "fact",
-      "text": "Heading \"Summary line\"; intro \"A small model writes the line under each session's title as the session goes. Pick it, and a fallback for when it can't run. A change applies to sessions started afterwards, here and in pi in the terminal.\" and \"This model also writes the merge queue's branch summaries.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:76-98",
+      "text": "Intro: \"A small model writes the line under each session's title as the session goes. Pick it, and a fallback for when it can't run. A change applies to sessions started afterwards, here and in pi in the terminal.\" and \"This model also writes the merge queue's branch summaries.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:76-98",
       "to": "frame:summaries#intro"
     },
     "SUM-002": {
@@ -34,7 +34,7 @@
     },
     "SUM-007": {
       "kind": "fact",
-      "text": "\"Your file lists <n> more model(s) after these 2.\" \"They still run in order. A change here keeps only the 2 shown.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:117",
+      "text": "\"Your file lists <n> more models after these 2.\" \"They still run in order. A change here keeps only the 2 shown.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:117",
       "to": "summaries.line-models#beyond"
     },
     "SUM-008": {
@@ -74,7 +74,7 @@
     },
     "SUM-015": {
       "kind": "fact",
-      "text": "Heading \"Session titles\"; intro \"A small model can name each session from what it became. The pencil on a section's heading names its unnamed sessions now; the switch below names new ones as they settle.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:60-79",
+      "text": "Intro: \"A small model can name each session from what it became. The pencil on a section's heading names its unnamed sessions now; the switch below names new ones as they settle.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:60-79",
       "to": "frame:summaries#intro"
     },
     "SUM-016": {
@@ -161,6 +161,21 @@
       "kind": "state",
       "text": "Session titles model choices respect global model policy, not the subagent switches — saves: n/a; kept: computer; src/lib/session-title-settings-form.test.ts:44",
       "to": "summaries.titles-primary#policy"
+    },
+    "SUM-033": {
+      "kind": "fact",
+      "text": "Heading \"Summary line\" — saves: n/a; kept: n/a; src/lib/settings-pages/summaries.ts (the Summary line section's heading)",
+      "to": "frame:summaries#section-summary-line"
+    },
+    "SUM-034": {
+      "kind": "fact",
+      "text": "Heading \"Session titles\" — saves: n/a; kept: n/a; src/lib/settings-pages/summaries.ts (the Session titles section's heading)",
+      "to": "frame:summaries#section-session-titles"
+    },
+    "SUM-035": {
+      "kind": "fact",
+      "text": "\"Your file lists <n> more model after these 2.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:117",
+      "to": "summaries.line-models#beyond"
     }
   },
   "dropped": {}

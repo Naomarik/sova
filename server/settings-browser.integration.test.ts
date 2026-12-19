@@ -280,23 +280,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await saveButton().isDisabled(), true);
   });
 
-  test("Summaries: Session titles' minutes save, a half-typed one is red as typed, Reset to Defaults recovers", async () => {
-    const interval = () => box("#session-titles-interval");
-    await open("summaries", interval);
-    await interval().fill("10");
-    await save("Session titles");
-    await open("summaries", interval);
-    assert.equal(await interval().inputValue(), "10");
-    for (const t of ["", "1e", "0", "1441"]) await refused(interval(), t, "Session titles");
-    for (const t of ["-3", "2.5", "1e"]) await refused(interval(), t, "Session titles", true);
-    await resetIn("Session titles").click();
-    await until("Reset to Defaults clears every red box", async () => (await dialog().locator('[aria-invalid="true"]').count()) === 0);
-    await save("Session titles");
-    await open("summaries", interval);
-    assert.equal(await interval().inputValue(), "5");
-    assert.equal(await resetIn("Session titles").isDisabled(), true, "Session titles' Reset to Defaults is enabled at the defaults");
-  });
-
   test("Memory: a summary size saves, and Reset to Defaults puts it back", async () => {
     const size = () => box("#memory-size-zoomable");
     await open("memory", size);
@@ -317,7 +300,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
       ["general", "Sessions in Recent", () => box("#recent-count")],
       ["decisions", "Exclusions", () => box("#decisions-exclusions")],
-      ["summaries", "Session titles' minutes", () => box("#session-titles-interval")],
       ["mesh", "the host's name", () => box("#mesh-host-label")],
     ];
     for (const [tab, what, get] of boxes) {

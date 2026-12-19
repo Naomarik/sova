@@ -156,7 +156,7 @@ try {
     ["Overseer", dialog.locator(".overseer-advanced")],
     ["Notifications", dialog.locator("#settings-push-title")],
     ["Decisions", dialog.locator("#decisions-exclusions")],
-    ["Summaries", dialog.locator("#settings-summaries-title")],
+    ["Summaries", dialog.locator("#settings-summaries-summary-line-title")],
     ["Memory", dialog.locator("#settings-memory-title")],
     ["Hand-off defaults", dialog.locator("#settings-orgs-title")],
     ["Merge Queue", dialog.locator("#settings-mq-title")],
@@ -210,16 +210,12 @@ try {
     await shot("dialog-dirty-mesh");
   });
 
-  await check("Summaries tab: each form ends in its Stored in line, and its Reset to Defaults sits in its heading", async () => {
-    await openTab("Summaries", dialog.locator("#settings-summaries-title"));
-    // Two forms: Summary line and Session titles.
-    for (const name of ["Summary line", "Session titles"]) {
-      const form = dialog.getByLabel(name);
-      await form.locator(".settings-delegate-file").waitFor({ state: "visible", timeout: 20000 });
-      eq(await form.getByRole("button", { name: "Reset to Defaults" }).count(), 1, `${name}: Reset to Defaults`);
-      const inHead = await form.locator(".settings-type-head").getByRole("button", { name: "Reset to Defaults" }).count();
-      eq(inHead, 1, `${name}: Reset to Defaults sits in the section heading`);
-    }
+  await check("Summaries tab: each section shows its Stored in line and its Reset to Defaults", async () => {
+    await openTab("Summaries", dialog.locator("#settings-summaries-summary-line-title"));
+    // Two sections: Summary line and Session titles, each with a kit Reset to Defaults and a Stored in line.
+    eq(await dialog.locator('[data-item="summaries.line-models#reset"] button').count(), 1, "Summary line: Reset to Defaults");
+    eq(await dialog.locator('[data-item="summaries.titles-primary#reset"] button').count(), 1, "Session titles: Reset to Defaults");
+    eq(await dialog.locator('[data-item="frame:summaries#stored-in"]').count(), 2, "both Stored in lines");
     await shot("dialog-summaries-dirty");
   });
 

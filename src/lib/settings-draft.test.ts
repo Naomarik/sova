@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { MeshSettings, SummarizerSettings } from "../../shared/protocol";
+import type { MeshSettings } from "../../shared/protocol";
 import { acceptMeshSave, meshChanges, meshDirty, meshDraft, meshDraftIssue, meshDraftOf, resetMeshDraft, sameMesh, setMeshDraft, setMeshSaved } from "./mesh-draft";
 import { EMPTY_POLICY, rebasePolicy, samePolicy, setModelEnabled, setProviderEnabled, type ModelPolicy } from "./model-policy";
 import { createDraftStore, dirtyForms, footerStatus, formNames, gatedForms, resetAllDrafts, saveRebased } from "./settings-draft";
-import { rebaseSummarizer, sameSummarizer, summarizerComplete } from "./summarizer-form";
 // Every Save-gated form's store, so the registry below is the app's whole registry.
 import "./decision-draft";
 import "./alignment-draft";
 import "./model-policy-draft";
 import "./overseer-draft";
 import "./profiles-draft";
-import "./summarizer-draft";
+import "./summaries-draft";
 
 interface Doc {
   a: number;
@@ -60,7 +59,7 @@ test("the registry: every server-backed tab has a gated form, the browser-local 
   const real = gatedForms().filter((f) => !f.label.startsWith("Test"));
   assert.deepEqual(
     real.map((f) => `${f.tab}:${f.label}`),
-    ["models:Models", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Summaries", "mesh:Mesh"],
+    ["models:Models", "profiles:Profiles", "alignment:Alignment", "overseer:Overseer", "decisions:Decisions", "summaries:Session titles", "summaries:Summaries", "mesh:Mesh"],
   );
   assert.equal(formNames([]), "");
   assert.equal(formNames([{ label: "Models" }]), "Models");
@@ -113,18 +112,6 @@ test("model policy: the same rules in any order or case; a rebase keeps the TUI'
   assert.deepEqual(rebasePolicy(off, p({ disabledModels: ["openai/a"] }), p({ disabledModels: ["openai/a"] })), off);
 });
 
-test("summaries: a slot the user left alone follows the file; Save waits for a whole, distinct chain", () => {
-  const haiku = { backend: "claude-code" as const, model: "haiku" };
-  const glm = { backend: "pi" as const, model: "zai/glm-5.3" };
-  const base: SummarizerSettings = { primary: haiku, fallback: null };
-  const fresh: SummarizerSettings = { primary: haiku, fallback: glm };
-  const mine: SummarizerSettings = { primary: { backend: "pi", model: "zai/glm-5.2" }, fallback: null };
-  assert.deepEqual(rebaseSummarizer(mine, base, fresh), { primary: mine.primary, fallback: glm });
-  assert.ok(sameSummarizer(rebaseSummarizer(base, base, fresh), fresh));
-  assert.ok(!summarizerComplete({ primary: { backend: "pi", model: "" }, fallback: null }), "a blank model");
-  assert.ok(!summarizerComplete({ primary: haiku, fallback: haiku }), "a fallback that is its own primary");
-  assert.ok(summarizerComplete({ primary: haiku, fallback: null }));
-});
 
 test("mesh: a save sends only the fields and sync categories that changed; a blank name can't be saved", () => {
   const saved: MeshSettings = { hostLabel: "laptop", sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null, loginKinds: "all" };

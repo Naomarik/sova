@@ -1,8 +1,12 @@
-// The Settings kit's hand-off record contract (shared/settings-kit/read-point.ts `HandOff`). The type checker holds
-// it: each @ts-expect-error line below is a case it must refuse, so `pnpm run typecheck` fails if it stops refusing one.
+// The Settings kit's contracts the page files don't exercise: the hand-off record (shared/settings-kit/read-point.ts
+// `HandOff`) and the bindings' brand (field.ts). The type checker holds them: each @ts-expect-error line below is a
+// case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type HandOff } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type EditorProps, type FieldBinding, type HandOff, type InForce } from "../../shared/settings-kit";
+import { SETTINGS } from "../../shared/settings/index";
+import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
+import { bindForTest } from "./settings-kit/testing";
 
 const ok: HandOff<{ review: boolean }> = {
   kind: "chat",
@@ -20,11 +24,50 @@ export const REFUSED: HandOff[] = [
   { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: [], build: async () => null },
   // @ts-expect-error base values are declared settings'
   { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "alignment.nope": true }, build: async () => null },
+  // @ts-expect-error it hands settings to at least one place
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: [], carries: ["server/chat-manager.ts"], build: async () => null },
+  // @ts-expect-error base values are settings', never a button's
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "search.start": 1 }, build: async () => null },
+  // @ts-expect-error each base value is its own setting's type
+  { kind: "chat", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], base: { "alignment.review": "yes" }, build: async () => null },
   // @ts-expect-error a kind of hand-off that isn't listed
   { kind: "browser", by: "server/chat-manager.ts#launchRecord", contexts: ["new-chats"], carries: ["server/chat-manager.ts"], build: async () => null },
 ];
 // @ts-expect-error a record is plain JSON: a Date would compare by more than its bytes
 export const NOT_JSON: HandOff<{ at: Date }> = { ...ok, build: async () => ({ at: new Date() }) };
+
+// @ts-expect-error a field binding is made by a form, never by hand
+export const HAND_MADE: FieldBinding<boolean> = { decl: SETTINGS["alignment.review"], form: null as never, text: () => "", value: () => true, saved: () => true, inForce: () => undefined, problem: () => null, dirty: () => false, shown: () => true, disabled: () => null, input: () => {}, pick: () => {}, toDefault: () => {} };
+// A field's read point is its own setting's: a switch's says a boolean.
+export const inForceOfSwitch = (f: FieldBinding<boolean>): InForce<boolean> | undefined => f.inForce();
+// @ts-expect-error and not another type's
+export const inForceWrong = (f: FieldBinding<boolean>): InForce<string> | undefined => f.inForce();
+// An editor gets one binding per setting it names, each of its own type.
+export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
+  p.fields["alignment.review"].value(),
+  p.fields["alignment.style"].value(),
+];
+
+test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
+  const f = await bindForTest("general.recent-count", { typed: "1e" });
+  assert.equal(f.text(), "1e");
+  assert.equal(f.value(), undefined);
+  assert.ok(f.problem(), "a half-typed number is a problem");
+  assert.equal(f.dirty(), true);
+  const unread = await bindForTest("alignment.review", { loaded: false });
+  assert.equal(unread.disabled(), "Not read yet.");
+});
+
+test("a hand-off's names are files, and its builder is an exported function", async () => {
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "src/lib/settings-kit/form.ts#createForm", carries: ["src/lib/settings-kit/form.ts"] }), []);
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "no/such.ts#nothing", carries: ["no/such/file.ts"] }), [
+    "chat: it carries no/such/file.ts, which isn't a file",
+    "chat: it is built by no/such.ts, which isn't a file",
+  ]);
+  assert.deepEqual(await handOffProblems({ kind: "chat", by: "src/lib/settings-kit/form.ts#nothing", carries: ["src/lib/settings-kit/form.ts"] }), [
+    "chat: src/lib/settings-kit/form.ts exports no function nothing",
+  ]);
+});
 
 test("the hand-off kinds are the five separate processes, in order", () => {
   assert.deepEqual([...HANDOFF_KINDS], ["chat", "worker", "team-member", "claude-code", "overseer"]);

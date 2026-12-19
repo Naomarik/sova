@@ -13,7 +13,7 @@
  */
 import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Values } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { declOf } from "../../../shared/settings/index";
 
@@ -60,6 +60,16 @@ export function parseTyped(decl: Setting<unknown>, raw: string): { ok: true; val
   throw new Error(`settings kit: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
 }
 
+/**
+ * A list's problem: its rule checks the items one per line (a list's rule is over its lines, as its box once held
+ * them, shared/decision-limits.ts). A list is picked whole, never typed, so its value stays the draft meanwhile.
+ */
+export function listProblem(decl: Setting<unknown>, value: unknown): string | null {
+  if (!decl.rule || !Array.isArray(value)) return null;
+  const r = check(decl.rule, value.join("\n"));
+  return r.ok ? null : r.message;
+}
+
 const settingOf = (id: string): Setting<unknown> => {
   const d = declOf(id);
   if (!d || d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a declared setting`);
@@ -96,9 +106,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     return p.ok ? p.value : undefined;
   };
   const problemOf = (id: string): string | null => {
+    const decl = decls.get(id)!;
     const raw = typed.get()[id];
-    if (raw === undefined) return null;
-    const p = parseTyped(decls.get(id)!, raw);
+    if (raw === undefined) return decl.kind === "list" ? listProblem(decl, draft.get()?.[id]) : null;
+    const p = parseTyped(decl, raw);
     return p.ok ? null : p.message;
   };
   const holds = (c: Condition | undefined): boolean => {
@@ -118,7 +129,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const p = problemOf(id);
       if (p) return `${spec.label}: ${p}`;
     }
-    return null;
+    // Across fields, once each passes its own rule: over the draft as it would be saved.
+    if (!spec.check || draft.get() === null) return null;
+    const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
+    return across ? `${spec.label}: ${across}` : null;
   };
   const dirty = (): boolean => ids.some(fieldDirty);
 
@@ -242,7 +256,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const fields = new Map<string, FieldBinding<unknown>>();
-  const form: FormBinding<Ids> = {
+  // The one place a form and its fields are made: the brand is set here, by the casts, and nowhere else.
+  const form = {
     spec,
     screen: spec.screen,
     label: spec.label,
@@ -258,7 +273,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           text: () => typed.get()[id] ?? textOf(decl, draft.get()?.[id] ?? readValues()?.[id]),
           value: () => valueNow(id),
           saved: () => readValues()?.[id],
-          inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]>,
+          inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
           shown: () => holds(decl.visibleWhen),
@@ -291,7 +306,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           toDefault() {
             f!.pick(decl.default);
           },
-        };
+        } as Unbranded<FieldBinding<unknown>> as FieldBinding<unknown>;
         fields.set(id, f);
       }
       return f as never;
@@ -319,6 +334,6 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       error.set(null);
       loadError.set(null);
     },
-  };
+  } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
   return form;
 }

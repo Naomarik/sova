@@ -7,3 +7,4 @@ export type * from "./page";
 export type * from "./field";
 export type * from "./read-point";
 export { HANDOFF_KINDS } from "./read-point";
+export { ROW_KINDS } from "./page";

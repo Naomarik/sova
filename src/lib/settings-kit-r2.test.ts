@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, WriteAnswer } from "../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2";
 
 const followers = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
@@ -106,7 +106,8 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         if (state.picked) return state.pickValue;
         return saved[id];
       };
-      f = {
+      // A mutant model, made by hand on purpose (the brand stops only product code): it casts as createForm does.
+      f = ({
         decl,
         get form() {
           return form as unknown as FormBinding;
@@ -153,12 +154,15 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
           state.picked = true;
           state.pickValue = decl.default;
         },
-      };
+      } as Unbranded<FieldBinding<any>> as FieldBinding<any>);
       bindings.set(id, f);
       return f;
     };
-    const form: FormBinding<Ids> = {
+    const form = {
       spec,
+      screen: spec.screen,
+      label: spec.label,
+      saves: spec.save,
       field: (id) => fieldOf(id as string) as never,
       async load() {
         const read = await spec.read(transport);
@@ -230,7 +234,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         lastError = null;
         states.clear();
       },
-    };
+    } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
     return form;
   };
 
@@ -308,7 +312,30 @@ describe("R2 generator: edges from the declaration", () => {
     const edges = r2Edges(SCALED);
     assert.ok(edges.some((e) => e.valid && e.input === "10" && e.value === 10_000));
     assert.ok(edges.some((e) => e.valid && e.input === "3" && e.value === 3000));
-    assert.ok(edges.some((e) => !e.valid && e.input === "11"));
+    const over = edges.find((e) => !e.valid && e.input === "11");
+    assert.ok(over);
+    assert.equal(over.probe, 11_000, "the refusal probe sends stored units (11 × scale), not the typed text");
+    assert.equal(edges.find((e) => !e.valid && e.input === "1e")?.probe, "1e", "a half-typed string has no stored value and goes as typed");
+  });
+  test("organizations.photo-mb (the lead's risk check): typed MB reaches the write as bytes, never as typed", async () => {
+    const photos = declOf("organizations.photos") as Setting<any>;
+    const photoMb = declOf("organizations.photo-mb") as Setting<any>;
+    const scale = photoMb.scale!;
+    const world = stubWorld([photos, photoMb]);
+    const writes: Array<Record<string, unknown>> = [];
+    const base = stubSpec([photos, photoMb], screenOf(photoMb.id), "Hand-off defaults");
+    const spec: FormSpec<any> = {
+      ...base,
+      async write(t, next, fresh) {
+        writes.push({ ...(next as Record<string, unknown>) });
+        return base.write(t, next, fresh);
+      },
+    };
+    await R2_CHECKS.find((c) => c.key === "refusal")!.run(photoMb, spec, world);
+    const over = r2Edges(photoMb).find((e) => !e.valid && e.input === "11")!;
+    assert.equal(over.probe, 11 * scale, `photo-mb's typed "11" must reach the write as ${11 * scale} bytes (11 MB), not 11 bytes or the text`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 11 * scale), `the write body for typed "11": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
+    assert.ok(writes.some((w) => w[photoMb.id] === 0), `the write body for typed "0": ${JSON.stringify(writes.map((w) => w[photoMb.id]))}`);
   });
   test("text: min, max, over-long, blank when required, and trim measured as trimmed", () => {
     const edges = r2Edges(TEXT);

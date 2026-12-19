@@ -238,3 +238,43 @@ test("a choice takes only its declared choices", async () => {
   form.field(id).pick("simplified");
   assert.equal(form.field(id).value(), "simplified");
 });
+
+test("a list is picked whole: its declared rule checks its lines, its value stays the draft, and Save waits for it", async () => {
+  const id = "decisions.exclusions" as const;
+  const decl = declOf(id) as Setting<string[]>;
+  const { state, t } = fakeServer({ [id]: [] });
+  const form = createForm(specOf([id], "staged", "Decisions"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  const bad = ["", ""].concat("x".repeat(5000)); // whatever its rule refuses, found by the rule itself
+  const refused = problemOf(decl.rule!, bad.join("\n"));
+  assert.ok(refused, "the sample is one the rule refuses");
+  f.pick(bad);
+  assert.equal(f.problem(), refused, "the rule's own words, over the lines");
+  assert.deepEqual(f.value(), bad, "the items stay, so the row keeps drawing them");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  f.pick(["~/docs"]);
+  assert.equal(f.problem(), null);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.doc[id], ["~/docs"]);
+});
+
+test("a problem across fields: checked once each field passes its own rule, said as the form's, and Save waits", async () => {
+  const { state, t } = fakeServer(orgDoc(), mbRule);
+  const spec: FormSpec<Org> = {
+    ...specOf(ORG, "staged"),
+    check: (next) => (next["organizations.messages-max"] < 10 && next["organizations.photos"] ? "Photos need at least 10 messages." : null),
+  };
+  const form = createForm(spec, t, plainCells);
+  await form.load();
+  form.field("organizations.messages-max").input("5");
+  assert.equal(form.problem(), "Hand-off defaults: Photos need at least 10 messages.");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  form.field("organizations.photo-mb").input("1e");
+  assert.equal(form.problem(), `Hand-off defaults: ${problemOf(BATON_RULES.mb, "1e")}`, "a field's own problem first");
+  form.field("organizations.photo-mb").input("5");
+  form.field("organizations.photos").pick(false);
+  assert.equal(form.problem(), null);
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(state.doc["organizations.messages-max"], 5);
+});

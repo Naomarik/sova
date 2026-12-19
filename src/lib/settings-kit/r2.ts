@@ -41,6 +41,12 @@ export interface R2Edge {
   valid: boolean;
   /** For a valid edge: the parsed value the field holds and the owner reads back (stored units, scaled). */
   value?: unknown;
+  /**
+   * What the refusal probe sends through the FormSpec's write (`Values`, the declaration's own stored units): a
+   * scaled number's typed whole number is converted to stored units (typed × scale), so the server checks the same
+   * value a save would carry; a half-typed string has no stored value and goes as typed.
+   */
+  probe?: unknown;
   /** How the edge is shown in a failure message. */
   why: string;
   /** For an invalid edge of a rule-bearing setting: the shared rule's own sentence. */
@@ -80,8 +86,11 @@ function numberEdges(decl: Setting<any>): R2Edge[] {
   add(String(rule.max + 1));
   const edges: R2Edge[] = raws.map((raw) => {
     const c = check(rule, raw);
-    if (c.ok) return { input: raw, valid: true, value: c.value === null ? null : c.value * scale, why: `typed ${shown(raw)}` };
-    return { input: raw, valid: false, why: `typed ${shown(raw)}`, message: c.message };
+    // The FormSpec's write takes stored units: a typed whole number becomes typed × scale (the lead's risk
+    // check on organizations.photo-mb: typed "11" MB must reach the server as 11 MB in bytes, never 11 bytes).
+    const probe = /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) * scale : raw;
+    if (c.ok) return { input: raw, probe, valid: true, value: c.value === null ? null : c.value * scale, why: `typed ${shown(raw)}` };
+    return { input: raw, probe, valid: false, why: `typed ${shown(raw)}`, message: c.message };
   });
   return ordered(edges, decl.default);
 }
@@ -137,8 +146,8 @@ function textEdges(decl: Setting<any>): R2Edge[] {
   }
   const edges: R2Edge[] = raws.map((raw) => {
     const c = check(rule, raw);
-    if (c.ok) return { input: raw, valid: true, value: c.value, why: `typed ${shown(raw)}` };
-    return { input: raw, valid: false, why: `typed ${shown(raw)}`, message: c.message };
+    if (c.ok) return { input: raw, probe: raw, valid: true, value: c.value, why: `typed ${shown(raw)}` };
+    return { input: raw, probe: raw, valid: false, why: `typed ${shown(raw)}`, message: c.message };
   });
   if (!edges.some((e) => e.valid)) throw new Error(`r2: ${decl.id}: no valid edge from its rule (add a sample)`);
   if (!edges.some((e) => !e.valid)) throw new Error(`r2: ${decl.id}: no invalid edge from its rule (add a sample)`);
@@ -160,7 +169,7 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
       const bads = ["__r2_not_a_choice__", ""].filter((c) => !choices.some((x) => Object.is(x, c)));
       // Never fed through `field.pick`: the kit refuses an outside value as a programming error, so the server's
       // refusal of it is tested through the FormSpec's write alone.
-      const bad: R2Edge[] = bads.map((c) => ({ server: c, valid: false, why: `not a choice: ${shown(c)}` }));
+      const bad: R2Edge[] = bads.map((c) => ({ server: c, probe: c, valid: false, why: `not a choice: ${shown(c)}` }));
       return ordered([...valid, ...bad], decl.default);
     }
     case "number":
@@ -397,7 +406,8 @@ export const R2_CHECKS: readonly R2Check[] = [
           }
           // The server's own write: the same page write, with the value the rule or choices refuse.
           const fresh = await spec.read(world.transport);
-          const next = { ...fresh.values, [decl.id]: edge.input !== undefined ? edge.input : edge.pick } as typeof fresh.values;
+          const probe = edge.probe !== undefined ? edge.probe : edge.input !== undefined ? edge.input : edge.pick;
+          const next = { ...fresh.values, [decl.id]: probe } as typeof fresh.values;
           const answer = await spec.write(world.transport, next, fresh);
           assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
           if (answer.ok === false) {

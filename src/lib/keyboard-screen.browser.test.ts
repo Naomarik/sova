@@ -55,7 +55,8 @@ const winListeners = new Map<string, Set<(e: unknown) => void>>();
     winListeners.get(type)?.delete(fn);
   },
 };
-const pressWindowKey = (key: string, code: string, opts: { altKey?: boolean; shiftKey?: boolean } = {}): void => {
+const pressWindowKey = (key: string, code: string, opts: { altKey?: boolean; shiftKey?: boolean } = {}): { prevented: boolean } => {
+  let prevented = false;
   const ev = {
     key,
     code,
@@ -65,10 +66,13 @@ const pressWindowKey = (key: string, code: string, opts: { altKey?: boolean; shi
     shiftKey: !!opts.shiftKey,
     repeat: false,
     isComposing: false,
-    preventDefault() {},
+    preventDefault() {
+      prevented = true;
+    },
     stopImmediatePropagation() {},
   };
   for (const fn of [...(winListeners.get("keydown") ?? [])]) fn(ev);
+  return { prevented };
 };
 type KSet = { id: string; name: string; defaults: Record<string, unknown>; overrides: Record<string, string | null> };
 let serverSets: KSet[] = [];
@@ -307,6 +311,55 @@ test("R1: clicking No Key while recording keeps it through the focus change and 
     await until("the row says No key", () => textOf(rowButton(root, "session.new")).includes("No key"));
     assert.equal(puts, 1, "exactly one PUT for No Key");
     assert.equal(byMark(root, "keyboard.sets#no-key").length, 0, "No Key hides once the row has no key");
+    const saved = (form.field("keyboard.sets" as never) as unknown as { value(): KSet[] }).value()[0]!;
+    assert.equal(saved.overrides["session.new"], null);
+  } finally {
+    dispose();
+  }
+});
+
+test("T1: Tab from the key button lands on No Key and Enter saves it with one PUT", { timeout: 20_000 }, async () => {
+  serverSets = [{ ...DEFAULT_SET, overrides: { ...DEFAULT_SET.overrides } }];
+  revision = 0;
+  puts = 0;
+  stored.clear();
+  const transport = ((path: string, init?: RequestInit) => globalThis.fetch(path, init)) as import("../../shared/settings-kit").Transport;
+  const form = makeKeyboardForm(transport, solidCells);
+  await form.load();
+  const sc = screenMod.keyboardScreen([form], transport, solidCells, {});
+  const root: DomNode = { kind: "el", tag: "root", props: {}, children: [], parent: null, id: "", value: "" };
+  doc.setRoot(root);
+  doc.activeElement = null;
+  const dispose = solid.createRoot((d) => {
+    shimMod.insert(root, () =>
+      sc.renderKeyRows(
+        form.field("keyboard.sets" as never),
+        (id: string, spec: unknown) => form.part(id as never, spec as never),
+      ),
+    );
+    return d;
+  });
+  try {
+    await tick();
+    const keyBtn = rowButton(root, "session.new");
+    mouseClick(doc, keyBtn);
+    await until("recording starts", () => keyBtn.props!["aria-pressed"] === true);
+    await until("No Key drawn while recording", () => byMark(root, "keyboard.sets#no-key").length > 0);
+    const noKeyBtn = findAll(byMark(root, "keyboard.sets#no-key")[0]!, (n) => n.tag === "button")[0]!;
+    // Tab: the recorder's window keydown listener sees Tab (moves on, not taken), then the browser moves focus
+    // from the key button to the next tabbable control, No Key: focusout (relatedTarget No Key) and focusin fire.
+    const tab = pressWindowKey("Tab", "Tab");
+    assert.equal(tab.prevented, false, "Tab is not taken from the browser");
+    noKeyBtn.focus!();
+    assert.equal(doc.activeElement, noKeyBtn, "Tab lands focus on No Key");
+    assert.equal(byMark(root, "keyboard.sets#no-key").length, 1, "No Key stays drawn while focus is on it");
+    // Enter on the focused No Key button activates it (click) and saves one PUT.
+    const enter = keyDown(noKeyBtn, "Enter");
+    assert.equal(enter.defaultPrevented, false, "Enter is not taken from the button");
+    if (contains(root, noKeyBtn)) click(noKeyBtn);
+    await until("Enter on No Key saves one PUT", () => puts === 1, 5000);
+    await until("the row says No key", () => textOf(rowButton(root, "session.new")).includes("No key"));
+    assert.equal(puts, 1, "exactly one PUT for No Key");
     const saved = (form.field("keyboard.sets" as never) as unknown as { value(): KSet[] }).value()[0]!;
     assert.equal(saved.overrides["session.new"], null);
   } finally {

@@ -103,6 +103,14 @@ const SMALL = new Set(["a", "an", "and", "the", "to", "or", "of", "in", "on", "f
 /** Words a Title Case button keeps lower case, past its first word. */
 const titleCase = (s: string) => s.replace(/\b([a-z])([a-z']*)/g, (w, c: string, rest: string, at: number) => (at > 0 && SMALL.has(w) ? w : c.toUpperCase() + rest));
 const keysWord = (n: number) => `${n} ${n === 1 ? "key" : "keys"}`;
+/** Whether a focus target is (inside) the row's No Key ButtonRow, walking parents in both DOM and shim nodes. */
+function insideNoKey(node: Node | null): boolean {
+  for (let cur = node as (Node & { parent?: Node | null }) | null; cur; cur = ((cur as { parentNode?: Node | null }).parentNode ?? (cur as { parent?: Node | null }).parent ?? null) as (Node & { parent?: Node | null }) | null) {
+    if ((cur as HTMLElement).getAttribute?.("data-item") === "keyboard.sets#no-key") return true;
+  }
+  return false;
+}
+
 /** "A", "A and B", "A, B, and C". */
 const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
 export interface KeyboardState {
@@ -257,8 +265,14 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       cancelRowConfirms(); // another row's confirm closes without moving focus or stopping this recording
       setRecordingRow(id);
     } else {
-      if (recordingRow() === id) setRecordingRow(null);
       if (stoppingRow() === id) setStoppingRow(null);
+      // The recorder's focus-out runs before the row's own focus-out (which may move focus to No Key): clear the
+      // recording on the next microtask, once the row's handler has kept No Key for the click/Tab landing.
+      if (recordingRow() === id) {
+        queueMicrotask(() => {
+          if (recordingRow() === id) setRecordingRow(null);
+        });
+      }
     }
   };
   let seenSet = `${activeSetId() ?? ""} ${keysReadOnly()}`;
@@ -909,7 +923,14 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                             class="list-row kb-row"
                             onFocusIn={() => setFocusedRow(id)}
                             onFocusOut={(e) => {
-                              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                              const next = e.relatedTarget as Node | null;
+                              // Tab from the key button to No Key (or a pointer click on it): keep No Key through the
+                              // recorder's focus-out, even if the row already redrew before this bubbled handler ran.
+                              if (insideNoKey(next)) {
+                                setNoKeyHit(id);
+                                return;
+                              }
+                              if (e.currentTarget.contains(next)) return;
                               if (focusedRow() === id) setFocusedRow(null);
                               setNoKeyHit((h) => (h === id ? null : h));
                             }}
@@ -1049,7 +1070,10 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     setRecording: (id: KeyId | null) => {
       if (id === null) {
         const cur = recordingRow();
-        if (cur !== null) recordingChange(cur, false);
+        if (cur !== null) {
+          setRecordingRow(null);
+          if (stoppingRow() === cur) setStoppingRow(null);
+        }
       } else recordingChange(id, true);
     },
     recordingChange,

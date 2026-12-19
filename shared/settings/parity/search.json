@@ -1,0 +1,122 @@
+{
+  "screen": "search",
+  "prefix": "SRC",
+  "items": {
+    "SRC-001": {
+      "kind": "way-in",
+      "text": "Search tab or #/settings/search — saves: n/a; kept: browser; src/lib/settings-nav.ts:8",
+      "to": "frame:search#way-in"
+    },
+    "SRC-002": {
+      "kind": "fact",
+      "text": "“How chats search the web and read links on this computer. Search uses Exa by default and needs nothing installed.” — saves: n/a; kept: computer; src/lib/search-settings.ts:10",
+      "to": "frame:search#intro"
+    },
+    "SRC-003": {
+      "kind": "state",
+      "text": "Intro alone before first answer; refresh every 5 seconds, faster while visible and starting, building or checking; preserve last good data on errors — saves: n/a; kept: computer; src/components/SearchSettings.tsx:32",
+      "to": "frame:search#loading"
+    },
+    "SRC-004": {
+      "kind": "warning",
+      "text": "“Couldn't read the search settings.” with reason if no data — saves: n/a; kept: computer; src/components/SearchSettings.tsx:75",
+      "to": "frame:search#load-error"
+    },
+    "SRC-005": {
+      "kind": "control",
+      "text": "“Local search service” off by default; on, fall back here when Exa is busy and use it for Read. Container uses about 150 to 300 MB while running; switch unavailable during write — saves: at once; kept: computer; src/components/SearchSettings.tsx:81",
+      "to": "search.local-service"
+    },
+    "SRC-006": {
+      "kind": "state",
+      "text": "Announces “Local search service on.” or “Local search service off.” and refreshes standing — saves: n/a; kept: browser; src/components/SearchSettings.tsx:51",
+      "to": "search.local-service#announce"
+    },
+    "SRC-007": {
+      "kind": "warning",
+      "text": "Switch reverts on failure; “Couldn't turn the local search service on/off.” plus reason — saves: n/a; kept: browser; src/components/SearchSettings.tsx:54",
+      "to": "search.local-service#failed"
+    },
+    "SRC-008": {
+      "kind": "state",
+      "text": "“Off”: nothing runs; Exa only, plain reader — saves: n/a; kept: computer; src/lib/search-settings.ts:36",
+      "to": "search.local-service#off"
+    },
+    "SRC-009": {
+      "kind": "state",
+      "text": "“On”: starts at first search or read needing it, keeps running — saves: n/a; kept: computer; src/lib/search-settings.ts:49",
+      "to": "search.local-service#on"
+    },
+    "SRC-010": {
+      "kind": "state",
+      "text": "“Checking”: checking container engine — saves: n/a; kept: computer; src/lib/search-settings.ts:49",
+      "to": "search.local-service#checking"
+    },
+    "SRC-011": {
+      "kind": "state",
+      "text": "“Building”: image from reviewed source; first build takes a minute or two — saves: n/a; kept: computer; src/lib/search-settings.ts:39",
+      "to": "search.local-service#building"
+    },
+    "SRC-012": {
+      "kind": "state",
+      "text": "“Starting”: starting container — saves: n/a; kept: computer; src/lib/search-settings.ts:41",
+      "to": "search.local-service#starting"
+    },
+    "SRC-013": {
+      "kind": "state",
+      "text": "“Running”: names container, this computer only — saves: n/a; kept: computer; src/lib/search-settings.ts:43",
+      "to": "search.local-service#running"
+    },
+    "SRC-014": {
+      "kind": "warning",
+      "text": "“Can't start”: no usable engine or reported reason; Exa only until resolved — saves: n/a; kept: computer; src/lib/search-settings.ts:46",
+      "to": "search.local-service#cant-start"
+    },
+    "SRC-015": {
+      "kind": "button",
+      "text": "“Try Again” starts service only when on, unable to start and not busy; disabled while saving — saves: action; kept: computer; src/components/SearchSettings.tsx:86",
+      "to": "search.start"
+    },
+    "SRC-016": {
+      "kind": "warning",
+      "text": "“Couldn't start the local search service.” plus reason — saves: n/a; kept: computer; src/components/SearchSettings.tsx:64",
+      "to": "search.start#failed"
+    },
+    "SRC-017": {
+      "kind": "fact",
+      "text": "“Container engine”: Docker or Podman and version if selected — saves: n/a; kept: computer; src/lib/search-settings.ts:55",
+      "to": "search.engine"
+    },
+    "SRC-018": {
+      "kind": "state",
+      "text": "“Not checked yet” before inspection — saves: n/a; kept: computer; src/lib/search-settings.ts:56",
+      "to": "search.engine#not-checked"
+    },
+    "SRC-019": {
+      "kind": "warning",
+      "text": "“None found. Install Docker or Podman.” — saves: n/a; kept: computer; src/lib/search-settings.ts:57",
+      "to": "search.engine#none"
+    },
+    "SRC-020": {
+      "kind": "state",
+      "text": "Found engines named, to be tried when enabled; otherwise per-engine missing/unusable reason or “no answer” — saves: n/a; kept: computer; src/lib/search-settings.ts:59",
+      "to": "search.engine#found"
+    },
+    "SRC-021": {
+      "kind": "fact",
+      "text": "Each source’s label and role; “Available” or “Not available” with reason if known — saves: n/a; kept: computer; src/components/SearchSettings.tsx:103",
+      "to": "search.sources"
+    },
+    "SRC-022": {
+      "kind": "fact",
+      "text": "Each program name, “Reads …”, “Found” or “Not found” — saves: n/a; kept: computer; src/components/SearchSettings.tsx:123",
+      "to": "search.helpers"
+    },
+    "SRC-023": {
+      "kind": "fact",
+      "text": "“Saved in” and file path — saves: n/a; kept: computer; src/components/SearchSettings.tsx:136",
+      "to": "frame:search#stored-in"
+    }
+  },
+  "dropped": {}
+}

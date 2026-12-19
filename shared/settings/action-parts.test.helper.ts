@@ -6,16 +6,15 @@
  * Cancel Download, Open a PR): PARTS_OF_ACTIONS lists those, for the action's binding to name. A button that only changes the page (Show, Cancel, a filter, a form's
  * draft the footer then saves) is on LOCAL_PARTS instead, each reviewed against the code with why.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { declOf, isAction, isSetting } from "./index";
+import { readParity } from "./parity-files.test.helper";
 
 interface Item {
   kind: string;
   text: string;
   to: string | null;
 }
-const items = (JSON.parse(readFileSync(join(import.meta.dirname, "parity.json"), "utf8")) as { items: Record<string, Item> }).items;
+const items = readParity().items;
 
 /** Reviewed: buttons on a setting's or an action's part that change only the page, by item id. */
 export const LOCAL_PARTS: Readonly<Record<string, string>> = {

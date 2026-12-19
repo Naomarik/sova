@@ -1,0 +1,67 @@
+{
+  "screen": "experimental",
+  "prefix": "EXP",
+  "items": {
+    "EXP-001": {
+      "kind": "way-in",
+      "text": "Experimental tab or #/settings/experimental — saves: n/a; kept: browser; src/lib/settings-nav.ts:8",
+      "to": "frame:experimental#way-in"
+    },
+    "EXP-002": {
+      "kind": "state",
+      "text": "“Unfinished features, off until you turn them on.” intro before load; fields unavailable while saving — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:490",
+      "to": "frame:experimental#intro"
+    },
+    "EXP-003": {
+      "kind": "warning",
+      "text": "“Couldn't read the experimental settings.” “Nothing was changed.” — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:494",
+      "to": "frame:experimental#load-error"
+    },
+    "EXP-004": {
+      "kind": "button",
+      "text": "“Try Again” reloads switches — saves: action; kept: computer; src/components/SettingsDialog.tsx:498",
+      "to": "frame:experimental#load-error"
+    },
+    "EXP-005": {
+      "kind": "control",
+      "text": "“Antigravity (Google)” off; Google AI plan via installed signed-in program for chats, workers and teams. Model list refreshes after save and again when newly enabled — saves: footer; kept: computer; src/components/SettingsDialog.tsx:509",
+      "to": "experimental.antigravity"
+    },
+    "EXP-006": {
+      "kind": "warning",
+      "text": "Google can suspend access, terms interpretation not confirmed. Google’s program runs replies, never retries; no background jobs — saves: n/a; kept: computer; src/lib/experimental-draft.ts:36",
+      "to": "experimental.antigravity#warning"
+    },
+    "EXP-007": {
+      "kind": "control",
+      "text": "“Team briefing” off, chat writes tasks. On, new team members wait for coordinator’s briefs — saves: footer; kept: computer; src/components/SettingsDialog.tsx:525",
+      "to": "experimental.team-briefing"
+    },
+    "EXP-008": {
+      "kind": "control",
+      "text": "“How the coordinator briefs” only while enabled, preserved when off, existing team keeps initial order — saves: footer; kept: computer; src/components/SettingsDialog.tsx:538",
+      "to": "experimental.briefing-mode"
+    },
+    "EXP-009": {
+      "kind": "option",
+      "text": "“All at once” default, all briefs in first coordinator turn — saves: footer; kept: computer; src/lib/experimental-draft.ts:58",
+      "to": "experimental.briefing-mode#all"
+    },
+    "EXP-010": {
+      "kind": "option",
+      "text": "“One at a time” brief as needed, later members may wait — saves: footer; kept: computer; src/lib/experimental-draft.ts:59",
+      "to": "experimental.briefing-mode#one"
+    },
+    "EXP-011": {
+      "kind": "control",
+      "text": "“Hand a chat's plan to its workers” off; worker gets only brief. On, each worker starts with agreed plan and row identifies that plan — saves: footer; kept: computer; src/components/SettingsDialog.tsx:550",
+      "to": "experimental.plan-to-workers"
+    },
+    "EXP-012": {
+      "kind": "warning",
+      "text": "“Couldn't save the experimental settings.” reason and previous choice unchanged; partial save reports earlier successes if plan hand-off write alone failed — saves: n/a; kept: computer; src/components/SettingsDialog.tsx:563",
+      "to": "frame:experimental#save-error"
+    }
+  },
+  "dropped": {}
+}

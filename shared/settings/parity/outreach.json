@@ -1,0 +1,437 @@
+{
+  "screen": "outreach",
+  "prefix": "OUT",
+  "items": {
+    "OUT-001": {
+      "kind": "way-in",
+      "text": "Outreach tab, #/settings/outreach or sending a WhatsApp invitation — saves: n/a; kept: host; src/components/SendOnWhatsApp.tsx:150",
+      "to": "frame:outreach#way-in"
+    },
+    "OUT-002": {
+      "kind": "fact",
+      "text": "“Send a person their gathering link on WhatsApp, from a sender that holds your number.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:183",
+      "to": "frame:outreach#intro"
+    },
+    "OUT-003": {
+      "kind": "warning",
+      "text": "“Outreach settings can't be read.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:185",
+      "to": "frame:outreach#load-error"
+    },
+    "OUT-004": {
+      "kind": "warning",
+      "text": "“outreach.json is ignored until it is fixed:” plus problem — saves: n/a; kept: host; src/components/OutreachSettings.tsx:187",
+      "to": "outreach.sender#file-ignored"
+    },
+    "OUT-005": {
+      "kind": "control",
+      "text": "Default radio selection for organizations without their own choice; draft controls disabled until loaded and while saving — saves: footer; kept: host; src/components/OutreachSettings.tsx:191",
+      "to": "outreach.sender"
+    },
+    "OUT-006": {
+      "kind": "option",
+      "text": "“This host” local sender — saves: footer; kept: host; src/components/OutreachSettings.tsx:205",
+      "to": "outreach.sender#this-host"
+    },
+    "OUT-007": {
+      "kind": "option",
+      "text": "Each additional number on this host — saves: footer; kept: host; src/components/OutreachSettings.tsx:205",
+      "to": "outreach.sender#number"
+    },
+    "OUT-008": {
+      "kind": "option",
+      "text": "Each sender advertised by a peer — saves: footer; kept: host; src/components/OutreachSettings.tsx:205",
+      "to": "outreach.sender#peer"
+    },
+    "OUT-009": {
+      "kind": "fact",
+      "text": "Number if known, label, “Default” for chosen sender, status for saved available sender, socket when known — saves: n/a; kept: host; src/components/OutreachSettings.tsx:211",
+      "to": "outreach.sender#row"
+    },
+    "OUT-010": {
+      "kind": "state",
+      "text": "Pending sender says “Added when you save.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:221",
+      "to": "outreach.numbers#pending"
+    },
+    "OUT-011": {
+      "kind": "warning",
+      "text": "“No sender answers on this host.” for missing sender; unavailable reason or “Not reachable.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:223",
+      "to": "outreach.sender#not-answering"
+    },
+    "OUT-012": {
+      "kind": "button",
+      "text": "“Manage” selects a saved sender to inspect without making it default, absent on selected sender — saves: action; kept: host; src/components/OutreachSettings.tsx:234",
+      "to": "outreach.sender#manage"
+    },
+    "OUT-013": {
+      "kind": "button",
+      "text": "“Remove Number” drops an unsaved number from draft — saves: action; kept: host; src/components/OutreachSettings.tsx:239",
+      "to": "outreach.numbers#remove-unsaved"
+    },
+    "OUT-014": {
+      "kind": "control",
+      "text": "“Socket” when This host chosen: blank uses sender’s own sova/whatsapp/sender.sock, otherwise absolute path — saves: footer; kept: host; src/components/OutreachSettings.tsx:247",
+      "to": "outreach.sender"
+    },
+    "OUT-015": {
+      "kind": "state",
+      "text": "“Asking this host and its peers for their senders…” when loading an empty list — saves: n/a; kept: host; src/components/OutreachSettings.tsx:261",
+      "to": "frame:outreach#loading"
+    },
+    "OUT-016": {
+      "kind": "option",
+      "text": "“Off” no sending — saves: footer; kept: host; src/components/OutreachSettings.tsx:264",
+      "to": "outreach.sender#off"
+    },
+    "OUT-017": {
+      "kind": "button",
+      "text": "“Add a Number” shows inline form for another local sender — saves: action; kept: host; src/components/OutreachSettings.tsx:272",
+      "to": "outreach.numbers#add"
+    },
+    "OUT-018": {
+      "kind": "fact",
+      "text": "Separate sender home and socket required per number; guide reference — saves: n/a; kept: host; src/components/OutreachSettings.tsx:278",
+      "to": "outreach.numbers#about"
+    },
+    "OUT-019": {
+      "kind": "control",
+      "text": "“Name” required, 1–32 lowercase letters, digits or dashes, cannot start with dash — saves: footer; kept: host; src/components/OutreachSettings.tsx:279",
+      "to": "outreach.numbers"
+    },
+    "OUT-020": {
+      "kind": "control",
+      "text": "“Socket” required absolute path for added number — saves: footer; kept: host; src/components/OutreachSettings.tsx:284",
+      "to": "outreach.numbers"
+    },
+    "OUT-021": {
+      "kind": "button",
+      "text": "“Add Number” stages valid nonempty name and socket for footer save — saves: action; kept: host; src/components/OutreachSettings.tsx:293",
+      "to": "outreach.numbers#stage"
+    },
+    "OUT-022": {
+      "kind": "button",
+      "text": "“Cancel” leaves add form — saves: action; kept: host; src/components/OutreachSettings.tsx:296",
+      "to": "outreach.numbers#cancel"
+    },
+    "OUT-023": {
+      "kind": "warning",
+      "text": "“The list of senders can't be read. Check Again to retry.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:302",
+      "to": "outreach.sender#list-unreadable"
+    },
+    "OUT-024": {
+      "kind": "warning",
+      "text": "Invalid edits display error at list end and prevent footer save — saves: n/a; kept: host; src/components/OutreachSettings.tsx:304",
+      "to": "frame:outreach#field-problems"
+    },
+    "OUT-025": {
+      "kind": "warning",
+      "text": "“Two numbers have the same name.” — saves: n/a; kept: host; src/lib/outreach.ts:119",
+      "to": "outreach.numbers#same-name"
+    },
+    "OUT-026": {
+      "kind": "warning",
+      "text": "“Two numbers use the same socket.” — saves: n/a; kept: host; src/lib/outreach.ts:120",
+      "to": "outreach.numbers#same-socket"
+    },
+    "OUT-027": {
+      "kind": "warning",
+      "text": "Removed default needs a new choice — saves: n/a; kept: host; src/lib/outreach.ts:121",
+      "to": "outreach.sender#default-removed"
+    },
+    "OUT-028": {
+      "kind": "control",
+      "text": "“Label” optional, trimmed, up to 24 characters, defaults to base name. “A short name for this number, like Office. Never the number itself.” — saves: footer; kept: host; src/components/OutreachSettings.tsx:319",
+      "to": "outreach.labels"
+    },
+    "OUT-029": {
+      "kind": "button",
+      "text": "“Remove Number” stages removal of additional local number, not the running sender; disabled for current default — saves: action; kept: host; src/components/OutreachSettings.tsx:332",
+      "to": "outreach.numbers#remove"
+    },
+    "OUT-030": {
+      "kind": "warning",
+      "text": "“It is the default: make another number the default first.” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:335",
+      "to": "outreach.numbers#remove-default"
+    },
+    "OUT-031": {
+      "kind": "state",
+      "text": "“Off” nothing sent from host — saves: n/a; kept: host; src/lib/outreach.ts:144",
+      "to": "outreach.sender#state-off"
+    },
+    "OUT-032": {
+      "kind": "warning",
+      "text": "“Not reachable” with reason or no answer — saves: n/a; kept: host; src/lib/outreach.ts:146",
+      "to": "outreach.sender#state-unreachable"
+    },
+    "OUT-033": {
+      "kind": "state",
+      "text": "“Paused” still connected, refusing every send — saves: n/a; kept: host; src/lib/outreach.ts:149",
+      "to": "outreach.sender#state-paused"
+    },
+    "OUT-034": {
+      "kind": "state",
+      "text": "“Connected” sends go at once — saves: n/a; kept: host; src/lib/outreach.ts:150",
+      "to": "outreach.sender#state-connected"
+    },
+    "OUT-035": {
+      "kind": "state",
+      "text": "“Reconnecting” reason and next try time — saves: n/a; kept: host; src/lib/outreach.ts:152",
+      "to": "outreach.sender#state-reconnecting"
+    },
+    "OUT-036": {
+      "kind": "state",
+      "text": "“Connecting” reason or connecting to WhatsApp — saves: n/a; kept: host; src/lib/outreach.ts:153",
+      "to": "outreach.sender#state-connecting"
+    },
+    "OUT-037": {
+      "kind": "state",
+      "text": "“Linking” waiting for phone — saves: n/a; kept: host; src/lib/outreach.ts:155",
+      "to": "outreach.sender#state-linking"
+    },
+    "OUT-038": {
+      "kind": "warning",
+      "text": "“Not paired” link a phone here or on sender’s own host — saves: n/a; kept: host; src/lib/outreach.ts:158",
+      "to": "outreach.sender#state-not-paired"
+    },
+    "OUT-039": {
+      "kind": "warning",
+      "text": "“Logged out” unlink and relink locally or on sender’s host — saves: n/a; kept: host; src/lib/outreach.ts:162",
+      "to": "outreach.sender#state-logged-out"
+    },
+    "OUT-040": {
+      "kind": "warning",
+      "text": "“Replaced” another copy took over, stop it before reconnecting — saves: n/a; kept: host; src/lib/outreach.ts:165",
+      "to": "outreach.sender#state-replaced"
+    },
+    "OUT-041": {
+      "kind": "warning",
+      "text": "“Blocked” refusal and pause details — saves: n/a; kept: host; src/lib/outreach.ts:168",
+      "to": "outreach.sender#state-blocked"
+    },
+    "OUT-042": {
+      "kind": "warning",
+      "text": "“Down” next retry time and reason, or manual reconnect required — saves: n/a; kept: host; src/lib/outreach.ts:170",
+      "to": "outreach.sender#state-down"
+    },
+    "OUT-043": {
+      "kind": "fact",
+      "text": "“Since” when known, except connected or off — saves: n/a; kept: host; src/lib/outreach.ts:178",
+      "to": "outreach.sender#since"
+    },
+    "OUT-044": {
+      "kind": "fact",
+      "text": "Number when known — saves: n/a; kept: host; src/lib/outreach.ts:179",
+      "to": "outreach.sender#phone-number"
+    },
+    "OUT-045": {
+      "kind": "fact",
+      "text": "Sends used and limit this hour and in 24 h when known — saves: n/a; kept: host; src/lib/outreach.ts:180",
+      "to": "outreach.sender#sends-used"
+    },
+    "OUT-046": {
+      "kind": "fact",
+      "text": "Automatic reconnects used and limits for hour and day when known — saves: n/a; kept: host; src/lib/outreach.ts:181",
+      "to": "outreach.sender#reconnects-used"
+    },
+    "OUT-047": {
+      "kind": "button",
+      "text": "“Reconnect Now” for down, replaced, automatic wait or locally blocked; one attempt outside automatic limit. “Reconnecting…” until done — saves: action; kept: host; src/components/OutreachSettings.tsx:377",
+      "to": "outreach.reconnect"
+    },
+    "OUT-048": {
+      "kind": "confirm",
+      "text": "“WhatsApp blocked this account.” Reconnecting risks permanent ban; waiting a day or more safer — saves: n/a; kept: host; src/components/OutreachSettings.tsx:354",
+      "to": "outreach.reconnect#confirm"
+    },
+    "OUT-049": {
+      "kind": "button",
+      "text": "“Reconnect Anyway” tries once despite block — saves: action; kept: host; src/components/OutreachSettings.tsx:359",
+      "to": "outreach.reconnect#anyway"
+    },
+    "OUT-050": {
+      "kind": "button",
+      "text": "Cancel blocked reconnect — saves: action; kept: host; src/components/OutreachSettings.tsx:362",
+      "to": "outreach.reconnect#cancel"
+    },
+    "OUT-051": {
+      "kind": "button",
+      "text": "“Pause Sender” only on answering local sender; refuses all hosts, leaves connection up — saves: action; kept: host; src/components/OutreachSettings.tsx:386",
+      "to": "outreach.pause-sender"
+    },
+    "OUT-052": {
+      "kind": "button",
+      "text": "“Resume Sender” restores accepted hosts on paused local sender — saves: action; kept: host; src/components/OutreachSettings.tsx:386",
+      "to": "outreach.pause-sender#resume"
+    },
+    "OUT-053": {
+      "kind": "button",
+      "text": "“Start Sender” once for unreachable local sender with installed inactive or failed unit; “Starting…”; shows command, never stops or restarts it — saves: action; kept: host; src/components/OutreachSettings.tsx:402",
+      "to": "outreach.start-sender"
+    },
+    "OUT-054": {
+      "kind": "button",
+      "text": "“Check Again” refreshes standing and sender information — saves: action; kept: host; src/components/OutreachSettings.tsx:411",
+      "to": "outreach.check"
+    },
+    "OUT-055": {
+      "kind": "warning",
+      "text": "Sender control error shows reason; competing actions wait while busy — saves: n/a; kept: host; src/components/OutreachSettings.tsx:415",
+      "to": "outreach.sender#control-failed"
+    },
+    "OUT-056": {
+      "kind": "button",
+      "text": "“Link a Phone” for unpaired local sender, “Starting…” until ready, disabled when busy — saves: action; kept: host; src/components/SenderLink.tsx:202",
+      "to": "outreach.link-phone"
+    },
+    "OUT-057": {
+      "kind": "button",
+      "text": "“Use a Pairing Code Instead” opens phone number form — saves: action; kept: host; src/components/SenderLink.tsx:205",
+      "to": "outreach.link-phone#pairing-code"
+    },
+    "OUT-058": {
+      "kind": "control",
+      "text": "“The phone's number” example 15550001234; country code first, 7–15 digits only — saves: action; kept: host; src/components/SenderLink.tsx:220",
+      "to": "outreach.link-phone#input"
+    },
+    "OUT-059": {
+      "kind": "warning",
+      "text": "“Country code first, digits only: 7 to 15.” for invalid input — saves: n/a; kept: host; src/components/SenderLink.tsx:98",
+      "to": "outreach.link-phone#problems"
+    },
+    "OUT-060": {
+      "kind": "button",
+      "text": "“Get Pairing Code” requests code, “Asking…” while busy — saves: action; kept: host; src/components/SenderLink.tsx:231",
+      "to": "outreach.link-phone#get-code"
+    },
+    "OUT-061": {
+      "kind": "button",
+      "text": "“Cancel” returns to QR option — saves: action; kept: host; src/components/SenderLink.tsx:235",
+      "to": "outreach.link-phone#cancel-code"
+    },
+    "OUT-062": {
+      "kind": "state",
+      "text": "“Waiting for the sender's QR code…” then scannable code, refreshed periodically — saves: n/a; kept: host; src/components/SenderLink.tsx:143",
+      "to": "outreach.link-phone#qr"
+    },
+    "OUT-063": {
+      "kind": "state",
+      "text": "“Waiting for the pairing code…” then readable code with digits spoken separately — saves: n/a; kept: host; src/components/SenderLink.tsx:153",
+      "to": "outreach.link-phone#code"
+    },
+    "OUT-064": {
+      "kind": "fact",
+      "text": "WhatsApp → Settings → Linked devices → Link a Device; scan QR or use code on phone identified by ending digits — saves: n/a; kept: host; src/components/SenderLink.tsx:163",
+      "to": "outreach.link-phone#how"
+    },
+    "OUT-065": {
+      "kind": "warning",
+      "text": "“Keep this code private: it links your number.” — saves: n/a; kept: host; src/components/SenderLink.tsx:167",
+      "to": "outreach.link-phone#private"
+    },
+    "OUT-066": {
+      "kind": "button",
+      "text": "“Cancel” ends linking and announces cancellation — saves: action; kept: host; src/components/SenderLink.tsx:171",
+      "to": "outreach.link-phone#cancel"
+    },
+    "OUT-067": {
+      "kind": "state",
+      "text": "“Linked: number ending {digits}.” on success — saves: n/a; kept: host; src/components/SenderLink.tsx:178",
+      "to": "outreach.link-phone#linked"
+    },
+    "OUT-068": {
+      "kind": "warning",
+      "text": "Stop reason or “Linking stopped.” and “Nothing is linked. Try again when the phone is at hand.” — saves: n/a; kept: host; src/components/SenderLink.tsx:183",
+      "to": "outreach.link-phone#stopped"
+    },
+    "OUT-069": {
+      "kind": "button",
+      "text": "“Try Again” only if linking allowed, disabled while busy — saves: action; kept: host; src/components/SenderLink.tsx:188",
+      "to": "outreach.link-phone#try-again"
+    },
+    "OUT-070": {
+      "kind": "button",
+      "text": "“Unlink This Number” on linked local sender including logged out; opens warning — saves: action; kept: host; src/components/SenderLink.tsx:248",
+      "to": "outreach.unlink#open"
+    },
+    "OUT-071": {
+      "kind": "confirm",
+      "text": "“Unlinking logs this device out of WhatsApp and deletes its keys on this host.” Sending stops until linked again; phone chats stay — saves: n/a; kept: host; src/components/SenderLink.tsx:256",
+      "to": "outreach.unlink#confirm"
+    },
+    "OUT-072": {
+      "kind": "control",
+      "text": "“Type UNLINK to confirm” exact case — saves: action; kept: host; src/components/SenderLink.tsx:260",
+      "to": "outreach.unlink#input"
+    },
+    "OUT-073": {
+      "kind": "button",
+      "text": "“Unlink Number” only after exact match and when idle; “Unlinking…” while working — saves: action; kept: host; src/components/SenderLink.tsx:266",
+      "to": "outreach.unlink"
+    },
+    "OUT-074": {
+      "kind": "button",
+      "text": "“Cancel” aborts unlink — saves: action; kept: host; src/components/SenderLink.tsx:269",
+      "to": "outreach.unlink#cancel"
+    },
+    "OUT-075": {
+      "kind": "state",
+      "text": "Unlinked reason or “The number is unlinked.” — saves: n/a; kept: host; src/components/SenderLink.tsx:277",
+      "to": "outreach.unlink#unlinked"
+    },
+    "OUT-076": {
+      "kind": "warning",
+      "text": "Link or unlink errors shown inline — saves: n/a; kept: host; src/components/SenderLink.tsx:278",
+      "to": "outreach.link-phone#failed"
+    },
+    "OUT-077": {
+      "kind": "control",
+      "text": "“Accept sends from” only with local default, including additional local number — saves: footer; kept: host; src/components/OutreachSettings.tsx:422",
+      "to": "outreach.accept-from"
+    },
+    "OUT-078": {
+      "kind": "option",
+      "text": "“No other host” clears allowed peers — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
+      "to": "outreach.accept-from#none"
+    },
+    "OUT-079": {
+      "kind": "option",
+      "text": "“All peers” disables individual checkboxes — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
+      "to": "outreach.accept-from#all"
+    },
+    "OUT-080": {
+      "kind": "option",
+      "text": "One switch per peer labeled by name, checked for selected list — saves: footer; kept: host; src/components/OutreachSettings.tsx:437",
+      "to": "outreach.accept-from#peer"
+    },
+    "OUT-081": {
+      "kind": "control",
+      "text": "“Pause all sending from this host” independent of default and sender pause, disabled while loading or pausing — saves: at once; kept: host; src/components/OutreachSettings.tsx:452",
+      "to": "outreach.paused"
+    },
+    "OUT-082": {
+      "kind": "warning",
+      "text": "Host pause error banner with reason — saves: n/a; kept: host; src/components/OutreachSettings.tsx:453",
+      "to": "outreach.paused#failed"
+    },
+    "OUT-083": {
+      "kind": "fact",
+      "text": "“Protected paths” list when present, “Hidden from the Overseer's file tools:” — saves: n/a; kept: host; src/components/OutreachSettings.tsx:457",
+      "to": "outreach.sender#protected-paths"
+    },
+    "OUT-084": {
+      "kind": "warning",
+      "text": "Sandbox warning when supplied — saves: n/a; kept: host; src/components/OutreachSettings.tsx:464",
+      "to": "outreach.sender#sandbox"
+    },
+    "OUT-085": {
+      "kind": "warning",
+      "text": "Links stay in WhatsApp history and anyone with phone access can open them; sender installation guide path — saves: n/a; kept: host; src/components/OutreachSettings.tsx:467",
+      "to": "outreach.sender#history-warning"
+    },
+    "OUT-086": {
+      "kind": "warning",
+      "text": "“Outreach wasn't saved:” plus reason — saves: n/a; kept: host; src/components/OutreachSettings.tsx:469",
+      "to": "frame:outreach#save-error"
+    }
+  },
+  "dropped": {}
+}

@@ -5,9 +5,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { SCREENS, placesOf, settingsList } from "../../shared/settings";
+import { PARITY_FILE_SCREENS, parityFiles, readParity } from "../../shared/settings/parity-files.test.helper";
 import { readRegistry, registryFiles } from "./registry.test.helper";
 
 const read = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as T;
+
+test("shared/settings/parity has one file per screen and shell/ways", () => {
+  assert.deepEqual(parityFiles(), [...PARITY_FILE_SCREENS].sort().map((s) => `${s}.json`));
+});
 
 for (const name of ["pending", "none", "restart"] as const)
   test(`settings-proof/${name} has one file per screen`, () => {
@@ -20,6 +25,5 @@ test("the settings registries hold today's totals", () => {
   assert.equal(readRegistry("pending", "pending").length, 123, "pending places");
   assert.equal(readRegistry("none", "none").length, 123, "reviewed {none} places");
   assert.equal(readRegistry("restart", "restart").length, 3, "reviewed restart places");
-  const parity = read<{ items: Record<string, unknown> }>("../../shared/settings/parity.json");
-  assert.equal(Object.keys(parity.items).length, 1257, "parity inventory items");
+  assert.equal(Object.keys(readParity().items).length, 1257, "parity inventory items");
 });

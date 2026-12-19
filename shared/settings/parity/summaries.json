@@ -1,0 +1,167 @@
+{
+  "screen": "summaries",
+  "prefix": "SUM",
+  "items": {
+    "SUM-001": {
+      "kind": "fact",
+      "text": "Heading \"Summary line\"; intro \"A small model writes the line under each session's title as the session goes. Pick it, and a fallback for when it can't run. A change applies to sessions started afterwards, here and in pi in the terminal.\" and \"This model also writes the merge queue's branch summaries.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:76-98",
+      "to": "frame:summaries#intro"
+    },
+    "SUM-002": {
+      "kind": "state",
+      "text": "Form, footer name \"Summaries\"; saved on top of a fresh read of the file, so a row the terminal changed meanwhile and you didn't touch keeps the terminal's pick; only the two models are written, the file's other settings stay — saves: footer; kept: computer, ~a/topic-outline.json, shared with pi in the terminal; takes effect in sessions started afterwards; src/lib/summarizer-draft.ts:29, src/components/SummarizerSettings.tsx:33-41, shared/sova-settings-reference.ts:84",
+      "to": "frame:summaries#form"
+    },
+    "SUM-003": {
+      "kind": "fact",
+      "text": "\"These are the built-in models.\" beside the heading while the file names none and nothing is unsaved — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:80",
+      "to": "summaries.line-models#built-in"
+    },
+    "SUM-004": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\": fills both rows with the built-in models (pi's deepseek-v4.1-flash on Ollama Cloud, then Claude Code's current Sonnet) in the unsaved form; disabled at the defaults, while saving, or while the file can't be read — saves: footer; kept: n/a; src/components/SummarizerSettings.tsx:83, server/topic-outline-settings.ts:29",
+      "to": "summaries.line-models#reset"
+    },
+    "SUM-005": {
+      "kind": "warning",
+      "text": "\"Couldn't load the summary settings.\" \"Nothing was changed.\", \"Try Again\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:100",
+      "to": "frame:summaries#load-error"
+    },
+    "SUM-006": {
+      "kind": "warning",
+      "text": "\"The summary settings file can't be read.\" + reason + \"Sessions use the built-in models until it's fixed, and saving here is off so the file isn't overwritten.\"; every control is disabled and the footer says \"Summaries can't be saved: its file can't be read.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:108, src/lib/summarizer-draft.ts:34",
+      "to": "summaries.line-models#unreadable"
+    },
+    "SUM-007": {
+      "kind": "fact",
+      "text": "\"Your file lists <n> more model(s) after these 2.\" \"They still run in order. A change here keeps only the 2 shown.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:117",
+      "to": "summaries.line-models#beyond"
+    },
+    "SUM-008": {
+      "kind": "state",
+      "text": "\"Checking which models each backend offers…\" while the lists load — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:124",
+      "to": "summaries.line-models#checking"
+    },
+    "SUM-009": {
+      "kind": "warning",
+      "text": "\"Couldn't check which models are offered.\" \"Your saved choices stay, marked not verified.\", \"Check Again\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:129",
+      "to": "summaries.line-models#options-unchecked"
+    },
+    "SUM-010": {
+      "kind": "control",
+      "text": "Primary row: select \"Backend\" (Claude Code, pi) and select \"Model\"; no Effort; changing the backend blanks the model and Save waits for one; the model list marks a model the policy turned off \" — turned off\" and a saved one not listed \" — not verified\" or \" — not offered\"; empty choice reads \"Choose a model\" or \"Checking…\" — saves: footer; kept: ~a/topic-outline.json; src/components/SummarizerSettings.tsx:189-248, src/lib/summarizer-form.ts:99-106",
+      "to": "summaries.line-models"
+    },
+    "SUM-011": {
+      "kind": "control",
+      "text": "Switch \"Fallback\": on adds a second row starting on the primary's backend with no model; off shows \"No fallback: when the primary can't run, the line isn't updated until it can.\" — saves: footer; kept: same; src/components/SummarizerSettings.tsx:150-160",
+      "to": "summaries.line-models"
+    },
+    "SUM-012": {
+      "kind": "warning",
+      "text": "Under a row, one of: \"Choose a model.\", \"Same as the primary. Choose another model, or no fallback.\", \"<why it is off>, so summaries skip it.\", \"Not verified: <backend> couldn't list its models.\", \"Not verified: <model> is not in Sova's Claude catalog. It will still be used.\", \"Not verified: <provider> models exist only in sessions started with that provider on.\", \"<model> isn't offered by <backend>, so it's skipped.\" — saves: n/a; kept: n/a; src/lib/summarizer-form.ts:113-137",
+      "to": "summaries.line-models#row-problems"
+    },
+    "SUM-013": {
+      "kind": "warning",
+      "text": "\"Couldn't save the summary model.\" + reason + \"Your saved choice is unchanged.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:176",
+      "to": "frame:summaries#save-error"
+    },
+    "SUM-014": {
+      "kind": "fact",
+      "text": "\"Stored in <path>, shared with pi in the terminal. Its other settings stay as they are.\" — saves: n/a; kept: n/a; src/components/SummarizerSettings.tsx:179",
+      "to": "frame:summaries#stored-in"
+    },
+    "SUM-015": {
+      "kind": "fact",
+      "text": "Heading \"Session titles\"; intro \"A small model can name each session from what it became. The pencil on a section's heading names its unnamed sessions now; the switch below names new ones as they settle.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:60-79",
+      "to": "frame:summaries#intro"
+    },
+    "SUM-016": {
+      "kind": "state",
+      "text": "Form, footer name \"Session titles\" — saves: footer; kept: computer, ~s/session-titles-settings.json, one per host; takes effect at the sweep's next run; src/lib/session-title-settings-draft.ts:12, shared/sova-settings-reference.ts:86",
+      "to": "frame:summaries#form"
+    },
+    "SUM-017": {
+      "kind": "button",
+      "text": "\"Reset to Defaults\": on, every 5 minutes, after 5 quiet minutes, pi's deepseek-v4.1-flash at effort off, fallback Claude Code's current Sonnet at low — saves: footer; kept: n/a; src/components/SessionTitleSettings.tsx:65, server/session-titles-settings.ts:21",
+      "to": "summaries.titles-primary#reset"
+    },
+    "SUM-018": {
+      "kind": "warning",
+      "text": "\"Couldn't load the session title settings.\" \"Nothing was changed.\", \"Try Again\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:81",
+      "to": "frame:summaries#load-error"
+    },
+    "SUM-019": {
+      "kind": "warning",
+      "text": "\"Neither title model can run right now.\" \"Primary: <why>. Fallback: <why>.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:50-55, :89",
+      "to": "summaries.titles-primary#unusable"
+    },
+    "SUM-020": {
+      "kind": "warning",
+      "text": "\"Couldn't check which models are offered.\" \"Your saved choices stay, marked not verified.\", \"Check Again\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:90",
+      "to": "summaries.titles-primary#options-unchecked"
+    },
+    "SUM-021": {
+      "kind": "control",
+      "text": "Switch \"Name sessions automatically\", default on; hint \"Names each session once, from its summary line, after it has been quiet for the time below. A title you or the Overseer set is never changed.\" — saves: footer; kept: ~s/session-titles-settings.json; src/components/SessionTitleSettings.tsx:102",
+      "to": "summaries.titles-on"
+    },
+    "SUM-022": {
+      "kind": "control",
+      "text": "Number box \"Check every (minutes)\": whole number 1 to 1,440, default 5; hint \"How often the sweep looks for sessions to name.\" (rule label \"Minutes between checks\") — saves: footer; kept: same; src/components/SessionTitleSettings.tsx:112, shared/session-title-limits.ts",
+      "to": "summaries.titles-interval"
+    },
+    "SUM-023": {
+      "kind": "control",
+      "text": "Number box \"After quiet for (minutes)\": whole number 0 to 1,440, default 5; hint \"A session is named once nothing was written in it for this long.\" (rule label \"Quiet minutes\") — saves: footer; kept: same; src/components/SessionTitleSettings.tsx:121, shared/session-title-limits.ts",
+      "to": "summaries.titles-quiet"
+    },
+    "SUM-024": {
+      "kind": "control",
+      "text": "Primary worker row (Backend, Model, Effort); a denied pick says \"… Naming uses the fallback, or the session keeps its title.\" — saves: footer; kept: same; src/components/SessionTitleSettings.tsx:131",
+      "to": "summaries.titles-primary"
+    },
+    "SUM-025": {
+      "kind": "control",
+      "text": "Switch \"Fallback\": on adds a fallback row; off shows \"No fallback: when the primary can't run, sessions keep their titles until it can.\" — saves: footer; kept: same; src/components/SessionTitleSettings.tsx:143-151",
+      "to": "summaries.titles-fallback"
+    },
+    "SUM-026": {
+      "kind": "warning",
+      "text": "Footer problems: \"Choose a primary model.\", \"Choose an effort for the primary model.\", \"Choose a fallback model, or no fallback.\", \"Choose an effort for the fallback model.\", \"The fallback is the same as the primary. Choose another model, or no fallback.\" — saves: n/a; kept: n/a; src/lib/session-title-settings-form.ts:46-60",
+      "to": "frame:summaries#field-problems"
+    },
+    "SUM-027": {
+      "kind": "warning",
+      "text": "\"Couldn't save the session title settings.\" + reason + \"Your saved choice is unchanged.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:169",
+      "to": "frame:summaries#save-error"
+    },
+    "SUM-028": {
+      "kind": "button",
+      "text": "\"Shorten Long Titles\" (\"Shortening <n> titles…\" while it runs): renames this host's long automatic, Overseer and older titles with the saved models, at once and outside the form; disabled when none is long or while it runs — saves: action; kept: computer; src/components/SessionTitleSettings.tsx:187-219",
+      "to": "summaries.shorten-titles"
+    },
+    "SUM-029": {
+      "kind": "fact",
+      "text": "Under it: after a press \"Shortened <done> of <n> titles.\" (+ \" <left> couldn't be shortened.\"); the count \"No title is longer than <max> characters.\" or \"<n> titles are longer than <max> characters.\"; then \"Renames automatic, Overseer and older titles with the saved models. Titles you typed are never changed.\" — saves: n/a; kept: n/a; src/lib/auto-title.ts:207-221, src/components/SessionTitleSettings.tsx:221",
+      "to": "summaries.long-titles"
+    },
+    "SUM-030": {
+      "kind": "warning",
+      "text": "\"Couldn't shorten the titles.\" + reason — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:226",
+      "to": "summaries.shorten-titles#failed"
+    },
+    "SUM-031": {
+      "kind": "fact",
+      "text": "\"Stored in <path>. Each host names its own sessions with its own settings.\" — saves: n/a; kept: n/a; src/components/SessionTitleSettings.tsx:173",
+      "to": "frame:summaries#stored-in"
+    },
+    "SUM-032": {
+      "kind": "state",
+      "text": "Session titles model choices respect global model policy, not the subagent switches — saves: n/a; kept: computer; src/lib/session-title-settings-form.test.ts:44",
+      "to": "summaries.titles-primary#policy"
+    }
+  },
+  "dropped": {}
+}

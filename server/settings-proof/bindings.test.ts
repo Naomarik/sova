@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
+import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, restartEntry, restartPlaces, type Bound } from "./engine.test.helper";
 import { readRegistry } from "./registry.test.helper";
@@ -72,9 +73,9 @@ test("every follower of every declaration, bound or not, names a module of its o
 });
 
 test("a setting or button that asks first has its confirmation in today's Settings and in its proof; one that doesn't has neither", () => {
-  // Each declared question is an item of the parity inventory (shared/settings/parity.json, kind "confirm"),
+  // Each declared question is an item of the parity inventory (shared/settings/parity/<screen>.json, kind "confirm"),
   // mapped to "<id>#confirm", on every screen whose items are mapped: the declaration holds today's screen's.
-  const parity = JSON.parse(readFileSync(new URL("../../shared/settings/parity.json", import.meta.url), "utf8")) as { screens: Record<string, string>; items: Record<string, { kind: string; to: string | null }> };
+  const parity = readParity();
   const unmapped: string[] = JSON.parse(readFileSync(new URL("../../shared/settings/undeclared.json", import.meta.url), "utf8")).screens;
   const asking = settingsList().filter((d) => confirmOf(d));
   const shown = new Set(Object.values(parity.items).filter((i) => i.kind === "confirm").map((i) => i.to));

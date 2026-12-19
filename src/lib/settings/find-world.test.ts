@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { declOf } from "../../../shared/settings/index";
-import { FACT_READERS, readSettingsFacts } from "./find-facts";
+import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 
 test("the conditions the listable declarations name are Team briefing's switch and this computer's CPU limit", () => {
@@ -46,4 +46,13 @@ test("a fact whose read fails stays unknown; the others are kept", async () => {
     holds: { c: async () => true, d: async () => Promise.reject(new Error("down")) },
   });
   assert.deepEqual(facts, { values: { a: 1 }, holds: { c: true } });
+});
+
+test("a fact whose read hangs counts as unknown after its time, and the others are kept: the read never waits on it", async () => {
+  assert.equal(FACT_READ_MS, 2000, "two seconds per read");
+  const hung = () => new Promise<never>(() => {});
+  const started = Date.now();
+  const facts = await readSettingsFacts({ values: { a: async () => 1, b: hung }, holds: { c: async () => true, d: hung } }, 50);
+  assert.deepEqual(facts, { values: { a: 1 }, holds: { c: true } });
+  assert.ok(Date.now() - started < 1000, "settled at the timeout, not later");
 });

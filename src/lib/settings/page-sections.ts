@@ -10,7 +10,7 @@ import type { Screen } from "../../../shared/settings/declare";
 import { sectionIds, sectionState, type SectionState, type SectionWorld } from "../settings-kit/section";
 import type { SectionEntry, SectionsOf } from "./address";
 import type { SearchSection, SectionsOf as SearchSectionsOf } from "./search";
-import { FORM_TO_COME } from "../settings-forms/index";
+import { FORM_TO_COME } from "./form-to-come";
 import { kitDraws } from "./kit-drawn";
 import { settingsWorld, type SettingsFacts } from "./find-world";
 

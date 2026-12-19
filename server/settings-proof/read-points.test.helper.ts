@@ -35,7 +35,6 @@ import { queueSwitchInForce } from "../merge-queue/switch";
 import { scanLevelInForce } from "../merge-queue/scan-level";
 import { modelsInForce } from "../merge-queue/models";
 import { contextApprovalInForce } from "../context-approval-setting";
-import { agentCpuInForce } from "../agent-cpu";
 import { outreachInForce } from "../outreach/settings";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
@@ -87,8 +86,6 @@ export const READ_POINTS: ReadPoints = {
   "merge-queue-models": { by: "server/merge-queue/models.ts#modelsInForce", read: () => modelsInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
   // Settings → General's context-approval switch: <state root>/context-approval.json's allowWithoutAsking.
   "context-approval": { by: "server/context-approval-setting.ts#contextApprovalInForce", read: () => contextApprovalInForce() },
-  // Settings → General's agents' CPU ceiling: <state root>/agent-cpu.json's maxCores.
-  "agent-cpu": { by: "server/agent-cpu.ts#agentCpuInForce", read: () => agentCpuInForce() },
   // Settings → Outreach's file: <state root>/outreach.json's six settings.
   outreach: { by: "server/outreach/settings.ts#outreachInForce", read: () => outreachInForce() },
   // Settings → Merge Queue's project values: the working .sova/project.json's merge section, parsed whole.
@@ -133,7 +130,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "baton",
       "memory",
       "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "updates", "peers", "public-links", "visitor-logging", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

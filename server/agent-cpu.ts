@@ -4,9 +4,6 @@ import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { agentCoresRule, type AgentCpuHold, type AgentCpuState } from "../shared/agent-cpu";
 import { check } from "../shared/form-rules";
-import { inForce } from "../shared/settings/in-force";
-import { GENERAL } from "../shared/settings/general";
-import type { InForceOf } from "../shared/settings-kit/read-point";
 import { macCpu, type MacCpu } from "./agent-cpu-mac";
 import { AGENTS_CPU_WEIGHT, CHECKS_CPU_WEIGHT, HELD_SHARE, heldQuotaPercent, REAL_NAMES, REAL_TREE, SLICE_ENV, sliceTree, type SliceTree } from "./agent-slices";
 import { yourClickRefusal } from "./page-only";
@@ -106,63 +103,6 @@ export function ownUnit(cgroup: string | null): string | null {
 const msg = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const log = (line: string) => console.log(`[agent-cpu] ${line}`);
 
-/** Settings → General's read point answer for the agents' CPU ceiling: its value, what is stored and why. */
-export type AgentCpuInForce = InForceOf<"general.agent-cpu">;
-
-/** A stored ceiling as only its owner reads it: null is explicitly no ceiling; a whole number ≥ 1 is stored; anything else holds nothing. */
-const parseMaxCores = (raw: unknown): number | null | undefined => {
-  if (raw === null) return null;
-  return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? raw : undefined;
-};
-
-/** One read of the file: the parsed document and the trouble the saved() warning names, if any. */
-function readState(file: string): { doc: unknown; trouble?: string } {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return { doc: undefined };
-    return { doc: null, trouble: `unreadable (${msg(err)})` };
-  }
-  let v: unknown;
-  try {
-    v = JSON.parse(text);
-  } catch {
-    return { doc: null, trouble: "holds no whole maxCores" };
-  }
-  const raw = (v as { maxCores?: unknown } | null)?.maxCores;
-  if (raw === null || raw === undefined) return { doc: v };
-  if (typeof raw === "number" && Number.isInteger(raw) && raw >= 1) return { doc: v };
-  return { doc: v, trouble: "holds no whole maxCores" };
-}
-
-const pointOf = (state: { doc: unknown }): AgentCpuInForce => ({
-  "general.agent-cpu": inForce(GENERAL["general.agent-cpu"], { doc: state.doc, parse: parseMaxCores }),
-});
-
-/**
- * The one read point of Settings → General's agents' CPU ceiling (rule R3): general.agent-cpu from
- * <state root>/agent-cpu.json, read afresh at every call through the shared in-force rule. A whole number of cores ≥ 1
- * is stored; an explicit null is a stored none; no file holds the default null (off); a file that is unreadable or holds
- * no whole number counts as off with the saved() warning. AgentCpu.saved() answers through the same read.
- */
-export function agentCpuInForce(file: string = agentCpuPath()): AgentCpuInForce {
-  const state = readState(file);
-  if (state.trouble) log(`${file} ${state.trouble}; no ceiling`);
-  return pointOf(state);
-}
-
-/** Write the saved ceiling (cores) or remove it (null): the owner's writer. */
-export function writeAgentCpuFile(max: number | null, file: string = agentCpuPath()): void {
-  if (max === null) {
-    rmSync(file, { force: true });
-    return;
-  }
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ maxCores: max }, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
-}
 /** A refusal or failure of a change, with the status the route answers. */
 export class AgentCpuError extends Error {
   constructor(
@@ -395,7 +335,22 @@ export class AgentCpu {
 
   /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */
   saved(): number | null {
-    return agentCpuInForce(this.file())["general.agent-cpu"].value;
+    let text: string;
+    try {
+      text = readFileSync(this.file(), "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") log(`${this.file()} unreadable (${msg(err)}); no ceiling`);
+      return null;
+    }
+    try {
+      const v = (JSON.parse(text) as { maxCores?: unknown } | null)?.maxCores;
+      if (v === null || v === undefined) return null;
+      if (typeof v === "number" && Number.isInteger(v) && v >= 1) return v;
+    } catch {
+      /* below */
+    }
+    log(`${this.file()} holds no whole maxCores; no ceiling`);
+    return null;
   }
 
   async state(): Promise<AgentCpuState> {
@@ -715,7 +670,16 @@ export class AgentCpu {
   }
 
   private write(max: number | null): void {
-    writeAgentCpuFile(max, this.file());
+    const file = this.file();
+    if (max === null) {
+      rmSync(file, { force: true });
+      this.known = { max: null };
+      return;
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify({ maxCores: max }, null, 2)}\n`, { mode: 0o600 });
+    renameSync(tmp, file);
     this.known = { max };
   }
 

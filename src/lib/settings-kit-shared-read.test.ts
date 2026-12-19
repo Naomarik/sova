@@ -1,11 +1,11 @@
-// One live read per screen (src/lib/settings-kit/shared-read.ts): the worker picker's rows share the live model list,
+// One live read per screen (src/components/form/shared-read.ts): the worker picker's rows share the live model list,
 // so a screen with many worker rows makes one request, not one per row (the review desk's count before Profiles).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { onCleanup } from "solid-js";
-import { sharedRead } from "./settings-kit/shared-read";
+import { sharedRead } from "../components/form/shared-read";
 
 test("rows on one screen share one read; the last row to go disposes of it; the next screen reads afresh", () => {
   let reads = 0;

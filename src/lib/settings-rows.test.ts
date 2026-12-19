@@ -33,6 +33,32 @@ const eagerCopy = {
   },
 };
 
+describe("every field row while the screen reads", () => {
+  // The page says "Not read yet." once; a row draws no line of its own (it keeps its final height), its control is
+  // off, and its root is busy for screen readers only.
+  const cases = [
+    ["switch", () => bindForTest("alignment.visuals", { loaded: false }), (field: any) => rows.SwitchRow({ field })],
+    ["choice", () => bindForTest("alignment.eagerness", { loaded: false }), (field: any) => rows.ChoiceRow({ field, copy: eagerCopy })],
+    ["number", () => bindForTest("general.recent-count", { loaded: false }), (field: any) => rows.NumberRow({ field })],
+    ["text", () => bindForTest("mesh.host-name", { loaded: false }), (field: any) => rows.TextRow({ field })],
+  ] as const;
+  for (const [kind, bind, draw] of cases) {
+    test(`${kind}: busy, off, and no line of its own`, async () => {
+      const field = await bind();
+      assert.equal(field.disabled(), "Not read yet.");
+      const out = html(() => draw(field));
+      assert.match(out, /^<[^>]*\saria-busy="true"/, "the row's root is busy");
+      assert.doesNotMatch(out, /Not read yet|row-why/);
+      assert.ok(/<(input|textarea)\b/.test(out) && !/<(input|textarea)\b(?![^>]*\sdisabled)[^>]*>/.test(out), "every control is off");
+      assert.doesNotMatch(out, /aria-describedby="[^"]*-why/);
+      // Each control names the page's one line instead, so it says why it is off.
+      const line = `settings-${field.form.screen}-not-read`;
+      const controls = [...out.matchAll(/<(?:input|textarea)\b[^>]*>/g)].map((m) => m[0]);
+      assert.ok(controls.length > 0 && controls.every((c) => c.includes(`aria-describedby="${line}`)), `every control names #${line} first`);
+    });
+  }
+});
+
 describe("switch row", () => {
   test("default: label, switch off, hint as #applies with the when placeholder, no changed word", async () => {
     const field = await bindForTest("alignment.visuals", { stored: false });
@@ -54,7 +80,9 @@ describe("switch row", () => {
     const field = await bindForTest("alignment.visuals", { stored: false, picked: true });
     const out = html(() => rows.SwitchRow({ field }));
     assert.match(out, /<input[^>]*\schecked[\s>]/);
-    assert.match(out, /<span class="chip row-changed"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.visuals-changed" aria-hidden="true">Changed<\/span>/);
+    // The word describes the switch and stays out of its name (the label).
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-changed setting-alignment.visuals-hint");
     assert.doesNotMatch(out, /is-changed|underline/);
   });
 
@@ -91,9 +119,11 @@ describe("choice row", () => {
     assert.equal(count(out, /<label class="choice" data-item="alignment\.eagerness#/g), 2);
     assert.match(out, /data-item="alignment\.eagerness#eager"><input[^>]*type="radio"[^>]*checked/);
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*type="radio"/);
-    assert.match(out, /<span class="choice-title">Eager<\/span>/);
-    assert.match(out, /<span class="choice-desc">Opens an alignment card for any request that implies work\.<\/span>/);
-    assert.match(out, /<span class="choice-title">Careful<\/span>/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-eager-title">Eager<\/span>/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-eager-desc">Opens an alignment card for any request that implies work\.<\/span>/);
+    assert.match(out, /<span class="choice-title" id="setting-alignment\.eagerness-careful-title">Careful<\/span>/);
+    // Each radio is named by its title only, and its sentence describes it.
+    assert.match(out, /<input[^>]*value="eager"[^>]*aria-labelledby="setting-alignment\.eagerness-eager-title"[^>]*aria-describedby="setting-alignment\.eagerness-eager-desc"/);
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*checked/g), 1, "exactly one radio is checked");
     assert.doesNotMatch(out, /Changed/);
   });
@@ -103,7 +133,7 @@ describe("choice row", () => {
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
     assert.doesNotMatch(out, /data-item="alignment\.eagerness#eager"><input[^>]*checked/);
-    assert.match(out, /<span class="choice-desc">Opens one when you want something changed\.<\/span>/);
+    assert.match(out, /<span class="choice-desc" id="setting-alignment\.eagerness-careful-desc">Opens one when you want something changed\.<\/span>/);
     assert.match(out, /data-item="alignment\.eagerness#applies"/);
     assert.match(out, /Either way, nothing is built until you confirm a card\./);
   });
@@ -126,7 +156,8 @@ describe("choice row", () => {
     const field = await bindForTest("alignment.eagerness", { stored: "eager", picked: "careful" });
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.match(out, /Changed/);
-    assert.match(out, /<span class="chip row-changed">/);
+    assert.match(out, /<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span><span class="visually-hidden" id="setting-alignment\.eagerness-changed" aria-hidden="true">Changed<\/span>/);
+    assert.match(out, /<fieldset[^>]*aria-describedby="setting-alignment\.eagerness-changed setting-alignment\.eagerness-hint"/);
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
   });
 
@@ -175,7 +206,8 @@ describe("number row", () => {
     const out = html(() => rows.NumberRow({ field }));
     assert.equal(attr(out, "input", "value"), "1e");
     assert.equal(attr(out, "input", "aria-invalid"), "true");
-    assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-hint setting-general.recent-count-error");
+    // Typed differs from the saved: it changed, so its Changed word describes the box too.
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-changed setting-general.recent-count-hint setting-general.recent-count-error");
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-general\.recent-count-error">Sessions in Recent must be a whole number from 3 to 20\.<\/span>/);
   });
@@ -256,11 +288,65 @@ describe("fact row", () => {
   });
 
   test("loading says Reading…, and an error says why", async () => {
-    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true }) }));
-    assert.match(loading, /<span class="field-hint row-loading" aria-busy="true">Reading…<\/span>/);
+    const loading = html(() => rows.FactRow({ fact: fact({ loading: () => true, text: () => null }) }));
+    assert.match(loading, /<span class="fact-value"><span class="field-hint row-loading">Reading…<\/span><\/span>/);
     assert.doesNotMatch(loading, /Kept per chat/);
-    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes." }) }));
-    assert.match(failed, /<span class="field-error" role="alert">Couldn't read the notes\.<\/span>/);
+    const failed = html(() => rows.FactRow({ fact: fact({ error: () => "Couldn't read the notes.", text: () => null }) }));
+    assert.match(failed, /<span class="fact-value"><span class="field-error" role="alert">Couldn't read the notes\.<\/span><\/span>/);
+  });
+
+  // A fact in a page (ReadingScope stands in for PageView), the page's form reading or not.
+  const inPage = (reading: boolean, f: ReturnType<typeof fact>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "memory",
+        reading: () => reading,
+        get children() {
+          return rows.FactRow({ fact: f, hint: "Read only." });
+        },
+      }),
+    );
+  const states = {
+    "page and fact reading": inPage(true, fact({ loading: () => true, text: () => null })),
+    "fact reading": inPage(false, fact({ loading: () => true, text: () => null })),
+    "read": inPage(false, fact()),
+    "nothing to say": inPage(false, fact({ text: () => null })),
+    "read failed": inPage(false, fact({ error: () => "Couldn't read the notes.", text: () => null })),
+  };
+  const SLOT = /<span class="fact-value">((?:(?!<\/?span[\s>])[\s\S]|<span\b[^>]*>[^<]*<\/span>)*)<\/span>/;
+
+  test("the row keeps its height: one value slot, never empty, in every state, and nothing else changes", async () => {
+    const frames = new Set<string>();
+    for (const [state, out] of Object.entries(states)) {
+      assert.equal(out.split('class="fact-value"').length - 1, 1, `${state}: one value slot`);
+      const slot = SLOT.exec(out);
+      assert.ok(slot && slot[1]!.length > 0, `${state}: the value slot is empty: ${out}`);
+      frames.add(out.replace(SLOT, "<slot>").replace(/\saria-busy="true"/, ""));
+    }
+    assert.equal(frames.size, 1, `the row's frame differs between states:\n${[...frames].join("\n")}`);
+  });
+
+  test("busy only while the fact's own read runs", async () => {
+    for (const [state, out] of Object.entries(states)) {
+      const busy = state === "page and fact reading" || state === "fact reading";
+      assert.equal((out.match(/aria-busy="true"/g) ?? []).length, busy ? 1 : 0, `${state}: busy ${busy ? "once, on the row" : "nowhere"}`);
+      if (busy) assert.match(out, /^<div[^>]*class="field row-fact"[^>]*\saria-busy="true"/);
+    }
+  });
+
+  test("while the page's form reads but the fact has already read, the fact isn't busy and says its value", async () => {
+    const out = inPage(true, fact());
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+  });
+
+  test("while the page's form also reads and the fact has nothing yet, only the page's line speaks; then its own Reading…", async () => {
+    const both = states["page and fact reading"];
+    assert.doesNotMatch(both, /Reading…|Not read yet/);
+    assert.equal(SLOT.exec(both)?.[1], "\u00a0");
+    assert.match(states["fact reading"], /Reading…/);
+    // A fact that has its value says it, whatever the page does.
+    assert.match(inPage(true, fact()), /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
   });
 });
 
@@ -296,7 +382,40 @@ describe("button row", () => {
   test("disabled with why: the button waits and the reason is written", async () => {
     const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(out, "button"));
-    assert.match(out, /<span class="field-hint row-why">Updates are off on this computer\.<\/span>/);
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+    assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
+  });
+
+  // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
+  const inPage = (reading: boolean, a: ReturnType<typeof action>) =>
+    html(() =>
+      rows.ReadingScope({
+        screen: "general",
+        reading: () => reading,
+        get children() {
+          return rows.ButtonRow({ action: a });
+        },
+      }),
+    );
+
+  test("while the page reads, an off button names the page's line, draws no why of its own, and its row is busy", async () => {
+    const out = inPage(true, action({ disabled: () => "Updates are off on this computer." }));
+    assert.ok(hasDisabled(out, "button"));
+    assert.match(out, /^<div[^>]*class="field row-button"[^>]*\saria-busy="true"/);
+    assert.equal(attr(out, "button", "aria-describedby"), "settings-general-not-read");
+    assert.doesNotMatch(out, /row-why|Updates are off/);
+  });
+
+  test("once the read ends (or fails), nothing is busy and the button says its own why", async () => {
+    const out = inPage(false, action({ disabled: () => "Updates are off on this computer." }));
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.doesNotMatch(out, /not-read/);
+    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+  });
+
+  test("a button that is on while the page reads doesn't wait", async () => {
+    const out = inPage(true, action());
+    assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
   });
 });
 

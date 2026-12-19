@@ -13,6 +13,7 @@ import { Figure } from "../vis/Figure";
 import { viewFor } from "../vis/Visual";
 import { PageView, type FormWords } from "./form/page";
 import { MODEL_ROW_DRAWER } from "./form/model-row";
+import { CHOICE_SELECT_DRAWER } from "./form/choice-select";
 import { HelpPopover } from "./HelpPopover";
 import { CopyButton } from "./ui";
 
@@ -23,8 +24,11 @@ export const MEMORY_WORDS: FormWords = {
   saveUnchanged: "Your saved choice is unchanged.",
 };
 
-/** Memory's page row drawers (Kit item 138): ModelRow for its two model rows, in this screen's own chunk. */
-export const MEMORY_ROW_DRAWERS = { model: MODEL_ROW_DRAWER };
+/**
+ * Memory's page row drawers, in this screen's own chunk: ModelRow for its two model rows (Kit item 138) and the
+ * choice-select row for its two size selects (Kit item 147).
+ */
+export const MEMORY_ROW_DRAWERS = { model: MODEL_ROW_DRAWER, select: CHOICE_SELECT_DRAWER };
 
 /** Memory's select-row templates (Kit item 24): the range and token figures MEM-015's outside size names. */
 export const MEMORY_VALUES = {

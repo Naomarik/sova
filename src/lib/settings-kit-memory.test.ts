@@ -222,13 +222,14 @@ test("the screen's one form joins the footer under its name", async () => {
   assert.deepEqual(gatedForms().filter((f) => f.tab === "memory").map((f) => f.label), ["Memory"], "Memory's staged form is in the footer registry");
 });
 
-test("the screen component passes PageView its row drawers and live offer; its help tab is the named local button (Kit 138/107/88)", async () => {
+test("the screen component passes PageView its row drawers and live offer; its help tab is the named local button (Kit 138/147/107/88)", async () => {
   const screen = (await import(pathToFileURL(compileSsr(new URL("../components/MemorySettings.tsx", import.meta.url).pathname)).href)) as {
     MemorySettings: () => unknown;
-    MEMORY_ROW_DRAWERS: { model?: unknown };
+    MEMORY_ROW_DRAWERS: { model?: unknown; select?: unknown };
     MEMORY_VALUES: Record<string, (v: unknown) => Record<string, string>>;
   };
   assert.ok(screen.MEMORY_ROW_DRAWERS.model, "the screen module exports the model drawer");
+  assert.ok(screen.MEMORY_ROW_DRAWERS.select, "and the choice-select drawer for its two size selects");
   assert.equal(screen.MEMORY_VALUES["memory.size-uniichat"]!(96).range, "48–96 KB");
   // SSR of the component itself: onMount does not run, so it reads nothing and draws its page over its form.
   const out = html(() => screen.MemorySettings());

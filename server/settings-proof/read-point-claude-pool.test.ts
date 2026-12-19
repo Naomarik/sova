@@ -7,9 +7,11 @@
 // and inode, read. A cached answer anywhere on the path fails at the second save or the hand edit. Then what is stored
 // and why: a missing, unreadable or refused document (not JSON, another version, bad stamps or records) holds the
 // defaults; a valid document, a null keeper, empty order and empty logins included, is stored; each directory's file is
-// its own. Then the scans: only the owner opens claude-pool.json (the self-contained builtin-profiles path named with
-// why); callers of the read side are declared places or named non-readers; poolAgent() callers are places of the pooled
-// logins or show-only.
+// its own. PoolAgent.doc() answers through claudePoolInForce (the same read, never a private one). Then the scans: only
+// the owner opens claude-pool.json (the self-contained builtin-profiles path named with why); callers of the read side,
+// including those of the connected-accounts reader (builtin-profiles readAccountsAt) that reads the pool list for
+// claudeFable, are declared places or named non-readers; poolAgent() callers are places of the pooled logins or
+// show-only.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +22,7 @@ import { emptyDoc, newPoolLogin, parseDoc, reg, type PoolDoc, type PoolLogin } f
 import { PoolAgent, claudePoolInForce, poolDocPath, type ClaudePoolInForce } from "../claude-pool/agent";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
+import { reachableBody } from "./function-body.test.helper";
 
 type Id = keyof ClaudePoolInForce;
 const ID_KEEPER = "accounts.pool-keeper";
@@ -191,7 +194,7 @@ const PER: Record<string, { names: string[]; why: string }> = {};
 /** Product modules that name claude-pool.json outside the owner, and why none of them opens the document. */
 const NAMES_FILE: Record<string, string> = {
   "shared/settings/stores.ts": "the store's declaration",
-  "pi-config/extensions/subagents/builtin-profiles.ts": "pi-config stays self-contained: computes the pool list file's path for the connected-accounts check; receiver-builtin-profiles proves it",
+  "pi-config/extensions/subagents/builtin-profiles.ts": "pi-config stays self-contained: reads the pool list itself for the connected-accounts check (the logins a linked computer may lend, claudeFable); readAccountsAt's callers are scanned beside the owner's",
 };
 /** Callers that take a name of the read side without reading the pool document. */
 const NOT_READERS: Record<string, string> = {
@@ -212,9 +215,15 @@ const sources = productSources();
 const declared = settingsList().filter((d) => (isSetting(d) || isAction(d)) && d.store === "claude-pool");
 const named = new Set(declared.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
 const loginsPlaces = new Set(placesOf(SETTINGS.find((d) => d.id === ID_LOGINS)!).flatMap((p) => p.by ?? []));
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => m !== OWNER);
-/** Every read of the owner's read side answers the three settings of one document. */
-const READERS: Record<string, (use: Use) => readonly Id[]> = Object.fromEntries(READ_POINT.map((n) => [n, () => IDS]));
+/** The extension's connected-accounts reader reads the pool list only for claudeFable; a caller that takes just `.claude` does not follow the pool. */
+const EXT_MODULE = "pi-config/extensions/subagents/builtin-profiles";
+const EXT_READS = ["readAccountsAt"];
+const callers = () => [...new Set([...importersOf(sources, OWNER_MODULE, READ_POINT), ...importersOf(sources, EXT_MODULE, EXT_READS)])].filter((m) => m !== OWNER).sort();
+/** Every read of the owner's read side answers the three settings of one document; readAccountsAt reads the pooled logins only. */
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  ...Object.fromEntries(READ_POINT.map((n) => [n, () => IDS])),
+  readAccountsAt: (use) => ("field" in use && use.field === "claude" ? [] : [ID_LOGINS]),
+};
 
 describe("the Claude login pool has one read point", () => {
   test("only the owner reaches the owner's readers or opens claude-pool.json", () => {
@@ -228,8 +237,10 @@ describe("the Claude login pool has one read point", () => {
 
   test("every caller of the owner's read side is a place a declaration names, a show-only module, or a named non-reader", () => {
     const found = callers();
-    assert.deepEqual(found.filter((m) => !named.has(m) && !SHOW_ONLY[m] && !NOT_READERS[m]), [], "a module that follows the Claude login pool is one of its places: add it to the follower's by");
-    for (const m of ["server/claude-pool/index.ts", "server/claude-accounts.ts", "server/claude-pool/pool-test-fixtures.ts"]) assert.ok(found.includes(m), `${m} calls the read side`);
+    assert.deepEqual(found.filter((m) => !named.has(m) && !SHOW_ONLY[m] && !SHOW_ONLY_POOL[m] && !NOT_READERS[m]), [], "a module that follows the Claude login pool is one of its places: add it to the follower's by");
+    for (const m of ["server/claude-pool/index.ts", "server/claude-accounts.ts", "server/claude-pool/pool-test-fixtures.ts", "server/account-setup.ts"])
+      assert.ok(found.includes(m), `${m} calls the read side`);
+    assert.ok(importersOf(sources, EXT_MODULE, EXT_READS).includes("server/account-setup.ts"), "the scan follows readAccountsAt's callers beside the owner's");
   });
 
   test("every poolAgent() caller that reads the document is a place of the pooled logins or show-only", () => {
@@ -244,11 +255,18 @@ describe("the Claude login pool has one read point", () => {
       .filter((m) => !SHOW_ONLY[m] && !NOT_READERS[m])
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = src.found.filter((i) => i.from === OWNER_MODULE || i.from === EXT_MODULE).flatMap((i) => i.names);
         return readsThrough(src.text, READERS, taken)
           .filter((id) => !named.has(m))
           .map((id) => `${m}: ${id}`);
       });
     assert.deepEqual(stray, [], "a module that reads the Claude login pool is one of its places");
+  });
+
+  test("PoolAgent.doc() answers through claudePoolInForce, never opening the file on its own", () => {
+    const source = readFileSync(join(import.meta.dirname, "..", "..", "server", "claude-pool", "agent.ts"), "utf8");
+    const body = reachableBody(source, "doc", ["claudePoolInForce"]);
+    assert.match(body, /claudePoolInForce\(/, "PoolAgent.doc() calls the read point");
+    assert.ok(!/readFileSync|JSON\.parse|readPoolDocument\(/.test(body), `PoolAgent.doc() opens no file itself or through a helper:\n${body}`);
   });
 });

@@ -7,6 +7,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { VoiceCalibrationSummary, VoiceDecodeSettings } from "../../shared/protocol";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
+import { voicePaths } from "./install";
 import { catalogModel, DEFAULT_MODEL, HOTWORDS, PROMPT_SENTENCE } from "./pins";
 
 /** What an uncalibrated device sends: greedy, temperature 0 with whisper's 0.2 fallback, the
@@ -71,15 +73,16 @@ export function normalizeDecode(raw: unknown): VoiceDecodeSettings {
   };
 }
 
-export function readSettings(file: string): VoiceSettingsFile {
+/** The file as read afresh: whether it is a usable version 1 document, its raw object and the normalized settings. */
+function readSettingsState(file: string): { valid: boolean; raw?: Record<string, unknown>; value: VoiceSettingsFile } {
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(file, "utf8"));
   } catch {
-    return empty();
+    return { valid: false, value: empty() };
   }
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<VoiceSettingsFile>;
-  if (r.version !== 1) return empty();
+  if (r.version !== 1) return { valid: false, value: empty() };
   const out = empty();
   if (typeof r.activeModel === "string" && catalogModel(r.activeModel)) out.activeModel = r.activeModel;
   for (const [id, m] of Object.entries(r.models ?? {})) if (catalogModel(id) && m && typeof m === "object") out.models[id] = m;
@@ -100,7 +103,37 @@ export function readSettings(file: string): VoiceSettingsFile {
       perModel,
     };
   }
-  return out;
+  return { valid: true, raw: raw as Record<string, unknown>, value: out };
+}
+
+export function readSettings(file: string): VoiceSettingsFile {
+  return readSettingsState(file).value;
+}
+
+/** The voice settings file, as server/voice/install.ts's voice paths place it (SOVA_VOICE_DIR, else the state root). */
+export const voiceSettingsFile = (): string => voicePaths().settingsFile;
+
+/** Settings → Voice's read point answer: the model in use and each device's decoding settings, what is stored and why. */
+export type VoiceSettingsInForce = InForceOf<"voice.model" | "voice.device-settings">;
+
+/**
+ * The one read point of Settings → Voice's file (rule R3): `voice.model` and `voice.device-settings` in force, read
+ * afresh at every call through readSettingsState. A valid version 1 file naming a catalog model stores it (the choice is
+ * stored); otherwise the default model is in force. A valid file with a devices key stores its normalized device map
+ * (an empty one included); no file, another version or no devices key is the default {}. readSettings, activeModelId,
+ * calibration, models and service answer through the same read.
+ */
+export function voiceSettingsInForce(file: string = voiceSettingsFile()): VoiceSettingsInForce {
+  const state = readSettingsState(file);
+  const model = state.value.activeModel as VoiceSettingsInForce["voice.model"]["value"] | undefined;
+  const modelAnswer: VoiceSettingsInForce["voice.model"] = model !== undefined
+    ? { value: model, why: "stored", stored: model }
+    : { value: DEFAULT_MODEL.id as VoiceSettingsInForce["voice.model"]["value"], why: "default", stored: undefined };
+  const devices = state.value.devices as VoiceSettingsInForce["voice.device-settings"]["value"];
+  const devicesAnswer: VoiceSettingsInForce["voice.device-settings"] = state.valid && state.raw !== undefined && Object.hasOwn(state.raw, "devices")
+    ? { value: devices, why: "stored", stored: devices }
+    : { value: {}, why: "default", stored: undefined };
+  return { "voice.model": modelAnswer, "voice.device-settings": devicesAnswer };
 }
 
 function modelRecord(e: Partial<DeviceModelRecord>): DeviceModelRecord {
@@ -126,9 +159,9 @@ export function updateSettings<T>(file: string, fn: (s: VoiceSettingsFile) => T)
 
 export const hasSettingsFile = (file: string) => existsSync(file);
 
-/** The model the host dictates with: settings.json's, or the default. */
+/** The model the host dictates with: settings.json's, or the default — the read point's value. */
 export function activeModelId(file: string): string {
-  return readSettings(file).activeModel ?? DEFAULT_MODEL.id;
+  return voiceSettingsInForce(file)["voice.model"].value;
 }
 
 /** A device's settings for a model, or the defaults (unknown device, or not calibrated on it). */

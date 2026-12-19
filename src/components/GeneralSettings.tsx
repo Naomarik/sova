@@ -181,8 +181,8 @@ export function RecentCountEditor(p: EditorProps<"general.recent-count">): JSX.E
 /** Agents' CPU: the one declared ceiling, drawn as its switch and (when on) its number, both parts of its field. */
 export function AgentCpuEditor(p: EditorProps<"general.agent-cpu">): JSX.Element {
   const field = p.fields["general.agent-cpu"];
-  const form = field.form as unknown as FormBinding<any>;
-  const part = <P,>(spec: PartSpec<number | null, P>): PartBinding<P> => form.part("general.agent-cpu" as never, spec as never as never) as unknown as PartBinding<P>;
+  const form = field.form;
+  const part = <P,>(spec: PartSpec<number | null, P>): PartBinding<P> => p.part("general.agent-cpu", spec);
   const enabled = part(CPU_ENABLED);
   const cores = part(CPU_CORES);
   const info = (): AgentCpuState | null => (form.loaded() ? agentCpuInfo() : null);
@@ -233,8 +233,8 @@ const SOURCE_OPTIONS = [
  */
 export function UpdateSourceEditor(p: EditorProps<"general.update-source">): JSX.Element {
   const field = p.fields["general.update-source"];
-  const form = field.form as unknown as FormBinding<any>;
-  const part = <P,>(spec: PartSpec<any, P>): PartBinding<P> => form.part("general.update-source", spec as never) as unknown as PartBinding<P>;
+  const form = field.form;
+  const part = <P,>(spec: PartSpec<any, P>): PartBinding<P> => p.part("general.update-source", spec as never);
   const value = () => field.value() ?? { kind: "stable" };
   const kind = () => value().kind;
   const tag = () => (kind() === "release" ? (value().tag ?? "") : "");
@@ -932,7 +932,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                           <Show
                             when={restartPhase() === "confirm"}
                             fallback={
-                              <div class="button-row">
+                              <div class="button-row" data-item="general.restart#action">
                                 <button
                                   type="button"
                                   class="button"
@@ -1100,9 +1100,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
                     <Show
                       when={confirming()}
                       fallback={
-                        <button type="button" class="button button-primary" data-item="general.upgrade" disabled={busyUpgrade()} onClick={() => setConfirming(true)}>
-                          {offerLabelOf(tgt(), st())}
-                        </button>
+                        <div data-item="general.upgrade#offer">
+                          <button type="button" class="button button-primary" data-item="general.upgrade" disabled={busyUpgrade()} onClick={() => setConfirming(true)}>
+                            {offerLabelOf(tgt(), st())}
+                          </button>
+                        </div>
                       }
                     >
                       <Show
@@ -1208,7 +1210,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
 
               <div class="settings-updates-actions stack-2">
                 <div data-item={checkNow.error() ? "general.check-now#error" : undefined}>
-                  <ButtonRow action={checkNow} />
+                  <div data-item="general.check-now#action">
+                    <ButtonRow action={checkNow} />
+                  </div>
                 </div>
                 <Show when={st().notesAvailable}>
                   <div class="cluster">

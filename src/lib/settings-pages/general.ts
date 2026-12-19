@@ -62,6 +62,7 @@ export const PAGE = {
         {
           view: "chats-folder",
           facts: ["general.chats-folder"],
+          actions: ["general.move-chats"],
           parts: [
             "general.chats-folder#path",
             "general.chats-folder#missing",
@@ -104,9 +105,11 @@ export const PAGE = {
         {
           view: "server",
           facts: ["general.server", "general.version"],
+          actions: ["general.restart"],
           parts: [
             "general.server#line",
             "general.version#line",
+            "general.restart#action",
             "general.restart#confirm",
             "general.restart#now",
             "general.restart#cancel",
@@ -125,7 +128,10 @@ export const PAGE = {
       items: [
         {
           view: "updates",
+          actions: ["general.check-now", "general.upgrade"],
           parts: [
+            "general.upgrade#offer",
+            "general.check-now#action",
             "general.check-now#status",
             "general.version#withdrawn",
             "general.version#held-withdrawn",

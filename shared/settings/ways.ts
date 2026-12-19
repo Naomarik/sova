@@ -62,7 +62,7 @@ export const WAYS: readonly WayIn[] = [
   way({ id: "address.accounts-provider", kind: "address", label: "#/settings/accounts/<provider>", opens: ["accounts"], at: ["account"], by: ["src/lib/settings-nav.ts", "src/lib/settings/address.ts"] }),
   way({ id: "overseer.navigate", kind: "overseer", label: "The Overseer's settings:<tab> targets", opens: ["any"], at: ["spec"], by: ["src/lib/overseer.ts", "server/overseer-tools.ts"] }),
   way({ id: "owner-card.assistant", kind: "address", label: "An owner card's assistant link with no default model", opens: ["organizations"], by: ["src/components/OwnerCardAssistant.tsx"] }),
-  way({ id: "provider-keys", kind: "opener", label: "Provider keys' links to Mesh and Models", opens: ["mesh", "models"], by: ["src/lib/accounts-key-row.tsx", "src/lib/accounts-part-fireworks.tsx"] }),
+  way({ id: "provider-keys", kind: "opener", label: "Provider keys' links to Mesh and Models", opens: ["mesh", "models"], by: ["src/components/ProviderKeys.tsx"] }),
   way({ id: "merge-queue-summary", kind: "opener", label: "A project's queue summary", opens: ["merge-queue"], at: ["project"], by: ["src/components/settings/MergeQueueSummary.tsx"] }),
   way({ id: "connect-account", kind: "opener", label: "An account connection card", opens: ["accounts"], at: ["account"], by: ["src/components/ConnectAccountCard.tsx"] }),
   way({ id: "blocked-send", kind: "opener", label: "A chat's send blocked for its account", opens: ["accounts"], at: ["account"], by: ["src/components/ChatView.tsx"] }),

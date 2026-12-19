@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { AutoTitleOutcome, DelegateOptions, SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { createSummariesLive, SUMMARIES_FORM_OPTIONS } from "./summaries-draft";
-import { setSummariesInfo, type SummariesLiveState, type SummariesModelList } from "./summaries-state";
+import { setSummariesInfo, summariesInfoNow, titlesInfoNow, type SummariesLiveState, type SummariesModelList } from "./summaries-state";
 import { SESSION_TITLES_FORM, SUMMARY_LINE_FORM } from "./settings-forms/summaries";
 import { plainCells } from "./settings-kit/cells";
 import "./settings-kit/all-declarations.test.helper";
@@ -346,10 +346,14 @@ test("live factory: opening the tab clears the last visit's Shorten result, runn
   await live.pressShorten();
   assert.equal(live.shortenAction.error()?.message, "The model couldn't answer.", "the failed press left its reason on the action");
   s.dryFail = { status: 500, error: "The model couldn't answer." };
+  s.summarizerFail = true;
+  s.titlesFail = true;
   await live.open();
   assert.equal(seen().shortenDone, null);
   assert.equal(seen().longCount, null, "a count that can't be read leaves nothing stale behind");
   assert.equal(live.longTitlesFact.text(), null);
+  assert.equal(summariesInfoNow(), null, "the failed reopen leaves no stale summary line path");
+  assert.equal(titlesInfoNow(), null, "the failed reopen leaves no stale titles path");
 });
 
 test("live factory: a save error on a form is gone after leaving and reopening, and the unsaved edit stays (Kit item 92)", async () => {

@@ -547,6 +547,22 @@ export interface PartPickButtonProps<T> {
 }
 
 /**
+ * A part-save button's props (item 126): a button bound to a field (or a part of a composite) that saves its typed
+ * value through its form (`field.form.save()`): Accounts' Save Name over a login's label part, Decisions' Save Key
+ * over the key. It is off while the field has a problem, is unchanged, is disabled (`field.disabled()`) or its form
+ * is saving; while its own form saves it is aria-disabled and ignores a press (item 119). A landed save calls
+ * `onSaved` (Accounts closes its rename box). `label` is plain data read on each render (a screen may pass a
+ * reactive busy word, "Checking…" while the form saves). Own module, not the shared page chunk (lazy).
+ */
+export interface PartSaveButtonProps<P> {
+  field: RowBinding<P>;
+  /** Its visible words and accessible name, plain data, read on each render ("Save Name", "Save Key"). */
+  label: string;
+  /** Called once a save lands (`status: "saved"`), never on a refusal or failure. */
+  onSaved?: () => void;
+}
+
+/**
  * A bespoke editor's props (gate G3): one field binding per setting its page item names, from the same form, and
  * the page's words for it by part. Never a raw value and a handler: an editor changes a value only through its
  * fields' `input` and `pick`, so its save, its problems and its proof are the form's.

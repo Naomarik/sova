@@ -1004,6 +1004,7 @@ test("item 120: R1's controls-while-saving check lets a part-pick button stay of
   const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
   const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  for (const f of [file!, review!]) await f.load();
   const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
   const offPick = `<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>Use This Model</button>`;
   assert.deepEqual(savingControlProblems(inRow(offPick), [file!], review!), [], "off for its own reason while another form saves");
@@ -1015,6 +1016,25 @@ test("item 120: R1's controls-while-saving check lets a part-pick button stay of
   assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" aria-disabled="true">Use This Model</button>`), [file!], file!), []);
   assert.deepEqual(savingControlProblems(inRow(offPick), [file!], file!), [
     'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>',
+  ]);
+});
+
+test("item 126: R1's controls-while-saving check lets a part-save button stay off while unchanged or invalid and another form saves, and holds it to aria-disabled while its own form saves", async () => {
+  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  for (const f of [file!, review!]) await f.load();
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const offSave = `<button type="button" class="button" data-part-save="alignment.eagerness" disabled>Save Name</button>`;
+  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], review!), [], "off for its own reason (unchanged/invalid) while another form saves");
+  assert.deepEqual(savingControlProblems(inRow(offSave.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
+  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness">Save Name</button>`), [file!], file!), [
+    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button" data-part-save="alignment.eagerness">',
+  ]);
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness" aria-disabled="true">Save Name</button>`), [file!], file!), []);
+  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], file!), [
+    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button" data-part-save="alignment.eagerness" disabled>',
   ]);
 });
 

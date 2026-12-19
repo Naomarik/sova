@@ -1510,9 +1510,10 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
       else if (nativeOff) problems.push(`${owner.id} (${inFlight.label}) uses native disabled while its own form saves (aria-disabled keeps focus): ${m[0]}`);
       continue;
     }
-    // A part-pick button (item 120) carries its own reason to be off (its value, the screen's `disabled`), which does
-    // not change because another form saves: only its own write's rule above applies to it.
-    if (/\sdata-part-pick=/.test(m[0])) continue;
+    // A part-pick button (item 120) or a part-save button (item 126) carries its own reason to be off (its value,
+    // the screen's `disabled`), which does not change because another form saves: only its own write's rule above
+    // applies to it.
+    if (/\sdata-part-(?:pick|save)=/.test(m[0])) continue;
     const lockedNow = owner.binding.disabled();
     if (off && lockedNow === null) problems.push(`${owner.id} (${owner.form.label}) is off while another form, ${inFlight.label}, saves: ${m[0]}`);
   }

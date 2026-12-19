@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal, For, type JSX, Match, onCleanup, Show, Switch } from "solid-js";
 import type { UsageBalance, UsageClaudeLogin, UsageInsight, UsageProvider, UsageWindow } from "../../shared/protocol";
 import { refreshUsage } from "../lib/api";
@@ -259,7 +260,7 @@ function LoginChips(props: { l: UsageClaudeLogin; now: number; reading: UsagePro
         <button
           type="button"
           class="button button-sm button-ghost"
-          title="Opens Settings → Accounts → Claude."
+          title={`Opens ${settingsPath("accounts")} → Claude.`}
           onClick={() => openSettings("accounts", null, { account: "claude" })}
         >
           Open Settings
@@ -456,7 +457,7 @@ function UsageBody(props: {
             <Show when={usageSummary(data(), props.now, props.claudeLogin)}>{(lead) => <p class="usage-lead">{lead()}</p>}</Show>
             {/* macOS: Claude Code's own login is in a keychain this server can't read (§app.claude-logins/macos-keychain). */}
             <Show when={data().claudeOwnLoginUnreadable}>
-              <p class="usage-note">On macOS, add your Claude login under Settings → Accounts → Claude.</p>
+              <p class="usage-note">On macOS, add your Claude login under {settingsPath("accounts")} → Claude.</p>
             </Show>
             <UsageGroups data={data()} now={props.now} />
           </>

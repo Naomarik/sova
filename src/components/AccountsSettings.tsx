@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginIdentity, ClaudeLoginRow, ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin, HandedOverLogin } from "../../shared/protocol";
 import {
@@ -802,7 +803,7 @@ export function AccountsSettingsSection() {
                   </ol>
                   {/* macOS: Claude Code's own login is in a keychain this server can't read (§app.claude-logins/macos-keychain). */}
                   <Show when={i().claudeOwnLoginUnreadable}>
-                    <p class="field-hint">On macOS, add your Claude login under Settings → Accounts → Claude.</p>
+                    <p class="field-hint">On macOS, add your Claude login under {settingsPath("accounts")} → Claude.</p>
                   </Show>
                 </>
               )}

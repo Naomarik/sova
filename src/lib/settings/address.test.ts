@@ -24,7 +24,8 @@ test("every screen has a plain address that round-trips without asking for secti
 
 test("the three section ids today's openers ask for stay on their own screens", () => {
   // The SettingsSection values in settings-nav: openSettings("general", "server"), openProfiles({section:"spec"}),
-  // openSettings("overseer", "overseer-limits"). By hand, not from SEED_SECTIONS.
+  // openSettings("overseer", "overseer-limits"). By hand, not from SEED_SECTIONS. SEED_SECTIONS is temporary
+  // until builder a's page list carries these sections: this test then reads pageOf(screen).sections.
   assert.deepEqual(SEED_SECTIONS, { general: ["server"], overseer: ["overseer-limits"], profiles: ["spec"] });
   const seeds: SectionsOf = (screen) => (SEED_SECTIONS[screen] ?? []).map((id) => ({ id }));
   for (const [screen, ids] of Object.entries(SEED_SECTIONS) as [Screen, readonly string[]][]) {

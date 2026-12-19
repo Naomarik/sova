@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack, type JSX } from "solid-js";
 import { namedModel } from "../../shared/fireworks";
 import { releaseControl } from "../lib/release-control";
@@ -1055,7 +1056,7 @@ export function Composer(props: {
                     </span>
                   }
                 >
-                  <button type="button" class="run-status-link run-status-memory" title={`${m().text} Opens Settings → Memory.`} onClick={() => openSettings("memory")}>
+                  <button type="button" class="run-status-link run-status-memory" title={`${m().text} Opens ${settingsPath("memory")}.`} onClick={() => openSettings("memory")}>
                     <span class="run-status-words">{m().text}</span>
                   </button>
                 </Show>
@@ -1105,7 +1106,7 @@ export function Composer(props: {
                       <button
                         type="button"
                         class={`run-status-link run-status-running text-num${leadClass(part)}`}
-                        title="Sessions the Overseer started or messaged that are working now, of its limit. Opens Settings → Overseer → Limits."
+                        title={`Sessions the Overseer started or messaged that are working now, of its limit. Opens ${settingsPath("overseer")} → Limits.`}
                         onClick={() => openSettings("overseer", "overseer-limits")}
                       >
                         {r().running} of {r().cap} running

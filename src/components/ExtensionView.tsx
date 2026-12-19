@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createResource, createSignal, onCleanup, Show, untrack, useContext } from "solid-js";
 import { getDrawingRuns, getExtensionCardsTrust, setCardTrust, setDrawingRuns } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
@@ -182,7 +183,7 @@ export function ExtensionView(props: {
         <div class="center-fill">
           <div class="empty">
             <p class="empty-title">No extension named “{props.id}” is on.</p>
-            <p class="empty-body">Extensions are in Settings → Extensions. This one is off, or isn't on this computer's list.</p>
+            <p class="empty-body">Extensions are in {settingsPath("extensions")}. This one is off, or isn't on this computer's list.</p>
             <a class="button empty-action" href="#/">
               Back to Sessions
             </a>

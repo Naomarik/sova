@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal } from "solid-js";
 import { namedModel } from "../../shared/fireworks";
 import type { ModelInfo } from "../../shared/protocol";
@@ -46,7 +47,7 @@ const has = (list: string[], value: string) => list.some((entry) => entry.toLowe
 export const providerEnabled = (policy: ModelPolicy, provider: string) => !has(policy.disabledProviders, provider);
 
 /** Why a chat on a model that is off can't send. */
-export const modelOffLine = (ref: string): string => `${namedModel(ref)} is turned off in Settings → Models. Pick another model, then send this again.`;
+export const modelOffLine = (ref: string): string => `${namedModel(ref)} is turned off in ${settingsPath("models")}. Pick another model, then send this again.`;
 
 /** May subagents use this provider? A globally disabled provider never can. */
 export const providerSubagentEnabled = (policy: ModelPolicy, provider: string) =>

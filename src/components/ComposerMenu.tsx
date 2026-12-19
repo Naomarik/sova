@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createMemo, createSignal, Index, Match, onCleanup, onMount, Show, Switch, type Accessor } from "solid-js";
 import { ensureModels, thinkingLevelsFor } from "../lib/models";
 import { modelSummaryLine } from "../lib/effort";
@@ -225,7 +226,7 @@ export function ComposerMenu(props: {
       icon: "settings",
       label: "Manage Logins",
       disabled: false,
-      title: "Opens Settings → Accounts, where you pin a login to a device or return it.",
+      title: `Opens ${settingsPath("accounts")}, where you pin a login to a device or return it.`,
       run: () => {
         close(true);
         openSettings("accounts", null, { account: "claude" });

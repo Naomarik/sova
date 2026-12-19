@@ -31,9 +31,11 @@ export interface SectionEntry {
 export type SectionsOf = (screen: Screen) => readonly SectionEntry[];
 
 /**
- * The deep-link sections today's openers already ask for (`openSettings`'s `SettingsSection`), by
- * screen: `general/server`, `overseer/overseer-limits`, `profiles/spec`. Their page lists carry these
- * ids; like every section id they are append-only, since old links name them.
+ * TEMPORARY, until builder a's page list with sections is in the trunk: the deep-link sections today's
+ * openers already ask for (`openSettings`'s `SettingsSection`), by screen: `general/server`,
+ * `overseer/overseer-limits`, `profiles/spec`. The page list is the one registry of sections; its
+ * files carry these ids, and like every section id they are append-only, since old links name them.
+ * When the page list lands, this table goes: the tests read `pageOf(screen).sections` instead.
  */
 export const SEED_SECTIONS: Readonly<Partial<Record<Screen, readonly string[]>>> = {
   general: ["server"],

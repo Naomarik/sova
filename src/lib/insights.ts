@@ -1,6 +1,7 @@
 // Presentation rules for the insights surfaces (docs/insights-research.md "## UX"): labels,
 // status words and chips, derived from the /api/insights/* payloads. No fetching here.
 
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { AgentsInsight, TeamEvent, TeamInfo, TeamMember, UsageAuth, UsageBalance, UsageClaudeLogin, UsageInsight, UsageProvider, UsageWindow } from "../../shared/protocol";
 import type { Tone } from "../components/ui";
 import { accountGroups, type LoginFacts, loginName } from "./claude-login-groups";
@@ -122,7 +123,7 @@ export function providerChip(p: UsageProvider, now?: number): { tone?: Tone; tex
 
 const signIn = (id: UsageProvider["id"]) => (id === "openai" ? "pi /login" : "claude /login");
 /** OpenAI's sign-in lives in Settings → Accounts (§app.openai-login): its notes point there, not to a terminal. */
-const OPENAI_SIGN_IN = "under Settings → Accounts";
+const OPENAI_SIGN_IN = `under ${settingsPath("accounts")}`;
 const keyWord = (id: UsageProvider["id"]) => (id === "zai" ? "API key" : "key");
 
 /** A note or caption: `lead`, then `code` in `<code>`, then `rest`. */
@@ -398,7 +399,7 @@ export function claudeLoginStanding(l: UsageClaudeLogin, now: number, reading: U
   if (s.state === "auth") return { tone: "error", text: "Sign in again", ...(s.message ? { title: s.message } : {}) };
   const full = fullWindow(reading, now);
   if (full) return { tone: "warn", text: `Limited until ${stampTime(full.until, now)}`, title: `Its ${windowLabel(full.w)} window is used up` };
-  if (!l.enabled) return { text: "Off", title: "Never chosen automatically (Settings → Accounts)" };
+  if (!l.enabled) return { text: "Off", title: `Never chosen automatically (${settingsPath("accounts")})` };
   return { tone: "success", text: "Ready" };
 }
 

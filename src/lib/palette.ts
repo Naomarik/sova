@@ -9,6 +9,7 @@
 // The active row is held by its key, never its place: a list that refreshes under it (a session
 // moving up in Recent, a new one) leaves the same row active, or none once it's gone (`activeIndexOf`).
 
+import { settingsPath, type SettingsTab } from "../../shared/settings-screen-names";
 import { CHAT_REASON } from "../commands/chat-acts";
 
 /** What a row stands for. Each kind has its tab and its group. */
@@ -120,7 +121,7 @@ export function viewRows(f: ViewFacts): PaletteRow[] {
     view("mesh", "Mesh", { keyId: "go.mesh", terms: "hosts peers" }),
     view("settings", "Settings", { keyId: "settings.open" }),
     ...f.settingsTabs.map((t) =>
-      view(`settings:${t.id}`, `Settings → ${t.label}`, { keyId: `settings-tab.${t.id}`, ...(t.id === "keyboard" ? { terms: "keys shortcuts edit keys" } : {}) }),
+      view(`settings:${t.id}`, settingsPath(t.id as SettingsTab), { keyId: `settings-tab.${t.id}`, ...(t.id === "keyboard" ? { terms: "keys shortcuts edit keys" } : {}) }),
     ),
     ...(f.extensions ?? []).map((x) => view(`ext:${x.id}`, x.title, { desc: "extension" })),
     ...(f.chatOpen ? f.detailsTabs.map((t, i) => view(`details:${t.id}`, `Session details → ${t.label}`, { desc: "this chat", keyId: detailsTabKey(i) })) : []),

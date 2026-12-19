@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { copyLink } from "../lib/copy-link";
 import { PREVIEW_PURPOSE_MAX } from "../../shared/preview-links";
@@ -210,7 +211,7 @@ export function PreviewsCard(props: { projectId: string; /** Archived: its copie
         <SharingOffNote />
       </Show>
       <Show when={address() && !address()!.url && !tunnelMode() && !sharingOffHere()}>
-        <Banner tone="info" title="Preview links aren't set up." body={address()!.message ?? "Set a preview address in Settings → Public links on the gateway."} />
+        <Banner tone="info" title="Preview links aren't set up." body={address()!.message ?? `Set a preview address in ${settingsPath("public-links")} on the gateway.`} />
       </Show>
       <Show when={list().length > 0}>
         <ul class="list previews-list">

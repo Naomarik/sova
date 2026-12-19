@@ -2,6 +2,7 @@
 // worktrees and the operator's Merge and Remove, and the commit a promotion makes. Pure rules the
 // panel renders, so they run under tsx --test.
 
+import { settingsPath } from "../../shared/settings-screen-names";
 import type { PromoteResult } from "../../shared/decisions";
 import { codingModeWords, type CodingModeNow, type CodingSession, type CodingWorktree } from "../../shared/project-overseer";
 import type { SessionSummary } from "../../shared/protocol";
@@ -14,8 +15,8 @@ export function codingModeHint(now: CodingModeNow): { before: string; mode: stri
   // names none (an older server's Off) gets no name: the line says the default profile instead.
   const profile = now.profile ?? (now.subagents ? { id: now.subagents.id, name: now.subagents.name } : null);
   return !profile || profile.id === "off"
-    ? { before: "Coding sessions start on this computer's default profile, in ", mode, after: ". Make Default in Settings → Profiles changes it." }
-    : { before: `Coding sessions start on ${profile.name}, in `, mode, after: ": this computer's default profile. Make Default in Settings → Profiles changes it." };
+    ? { before: "Coding sessions start on this computer's default profile, in ", mode, after: `. Make Default in ${settingsPath("profiles")} changes it.` }
+    : { before: `Coding sessions start on ${profile.name}, in `, mode, after: `: this computer's default profile. Make Default in ${settingsPath("profiles")} changes it.` };
 }
 
 // ---- coding sessions and their worktrees ------------------------------------------------------------

@@ -1,3 +1,4 @@
+import { settingsPath } from "../../shared/settings-screen-names";
 import { createEffect, createResource, onMount, Show } from "solid-js";
 import { BATON_RULES } from "../../shared/baton-limits";
 import { getBatonSettings } from "../lib/api";
@@ -36,7 +37,7 @@ export function BatonSettingsSection() {
     const m = modelByRef(ref);
     if (!m) return "This host can't run this model: organizations that follow it aren't ready.";
     const policy = modelPolicy();
-    if (policy && !modelEnabled(policy, ref)) return "Settings → Models turned this model off: organizations that follow it aren't ready.";
+    if (policy && !modelEnabled(policy, ref)) return `${settingsPath("models")} turned this model off: organizations that follow it aren't ready.`;
     if (m.input && !m.input.includes("image")) return "This model can't see photos: owners who follow it won't get an attach button.";
     return null;
   };

@@ -53,11 +53,13 @@ function fakeServer() {
     puts: [] as unknown[],
     fail: null as { status: number; error: string } | null,
     getFails: false,
+    hold: null as Promise<void> | null,
   };
   const t: Transport = async (path, req) => {
     if (path !== "/api/settings/search") return new Response("no route", { status: 404 });
     if (s.getFails) return Response.json({ error: "The server isn't reachable." }, { status: 500 });
     if (req?.method === "PUT") {
+      await s.hold;
       const body = JSON.parse(String(req.body)) as { localService: boolean };
       s.puts.push(body);
       if (s.fail) return Response.json({ error: s.fail.error }, { status: s.fail.status });
@@ -147,6 +149,8 @@ test("every local-service state draws its own chip, line and parity mark; the ov
     assert.ok(textOf(status).startsWith(word), `${name}: chip word ${word} (got ${textOf(status).slice(0, 40)})`);
     assert.match(textOf(status), line, `${name}: line`);
   }
+  assert.match(textOf(await renderState("off", form)), /Local search service off\./);
+  assert.match(textOf(await renderState("on", form)), /Local search service on\./);
   const running = await renderState("running", form);
   assert.match(running, /role="status"[^>]*>[\s\S]*?Working/, "all four sources available is Working");
   assert.match(textOf(running), /Agents can search the web, and every source is available\./);
@@ -162,7 +166,7 @@ test("the container engine row carries its label, value and state mark", async (
   const cases: [string, string, RegExp][] = [
     ["engine-not-checked", "search.engine#not-checked", /Not checked yet/],
     ["engine-none", "search.engine#none", /None found\. Install Docker or Podman\./],
-    ["engine-found", "search.engine#found", /Docker found\. Sova tries it when you turn this on\./],
+    ["engine-found", "search.engine#found", /Docker can't be used \(no answer\) · Podman isn't installed/],
   ];
   for (const [name, mark, value] of cases) {
     const out = await renderState(name, form);
@@ -173,13 +177,45 @@ test("the container engine row carries its label, value and state mark", async (
   }
 });
 
-test("the switch's and Try Again's failure lines carry their words and marks; Try Again shows only when the service can't start", async () => {
-  const form = await loadedForm();
-  const failed = await renderState("failed", form);
+test("the switch's failure comes from the kit's immediate row: it reverts, is off while saving, and says the switch's sentence", async () => {
+  const { s, t } = fakeServer();
+  const form = createForm(SEARCH_FORM, t, plainCells);
+  await form.load();
+  const field = form.field("search.local-service");
+
+  // Refused: back to off (reverted), atOnce failed, the row draws the failure under #failed.
+  s.fail = { status: 409, error: "The settings file is locked." };
+  field.pick(true);
+  const refused = await form.save();
+  assert.equal(refused.status, "refused");
+  assert.equal(field.value(), false, "the draft goes back to the saved value");
+  assert.equal(field.saved(), false);
+  assert.equal(field.atOnce()?.state, "failed");
+  assert.equal(form.error()?.message, "Couldn't turn the local search service on. The settings file is locked.");
+  const views = screen.makeSearchViews(screen.snapshotSource(SEARCH_SNAPSHOTS.failed!));
+  const failed = html(() => PageView({ page: PAGE, forms: [form], words, views }));
   assert.ok(marksIn(failed).has("search.local-service#failed"));
-  assert.match(textOf(failed), /Couldn't turn the local search service on\. The disk is full\./);
+  const failedLine = /<span[^>]*data-item="search\.local-service#failed"[^>]*>([\s\S]*?)<\/span>/.exec(failed)?.[1] ?? "";
+  assert.match(textOf(failedLine), /Couldn't turn the local search service on\. The settings file is locked\./);
   assert.ok(!marksIn(failed).has("search.start"), "no Try Again while off");
 
+  // Picked: off ("Saving…") while its own write runs, then saved.
+  s.fail = null;
+  let release!: () => void;
+  s.hold = new Promise((r) => (release = r));
+  field.pick(true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(field.atOnce()?.state, "saving");
+  assert.equal(field.disabled(), "Saving…");
+  release();
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(field.atOnce()?.state, "saved");
+  assert.equal(field.saved(), true);
+  s.hold = null;
+});
+
+test("Try Again shows only when the service can't start; its failure carries the words and mark", async () => {
+  const form = await loadedForm();
   const cantStart = await renderState("cant-start", form);
   assert.ok(marksIn(cantStart).has("search.start"));
   const button = /<button[^>]*data-item="search\.start"[^>]*>([^<]*)<\/button>/.exec(cantStart);
@@ -217,6 +253,7 @@ test("Sources and Helper programs are today's rows with their chips and reasons;
     assert.ok(textOf(off).includes(words), `helper row: ${words}`);
   }
   assert.ok(marksIn(off).has("search.engine#found"));
+  assert.match(textOf(off), /Docker found\. Sova tries it when you turn this on\./);
 
   assert.ok(marksIn(off).has("frame:search#stored-in"));
   assert.match(textOf(off), /Stored in/);
@@ -254,11 +291,21 @@ test("every parity item except the frame's way-in is found by its mark across th
   const failed = createForm(SEARCH_FORM, failing, plainCells);
   await failed.load();
   for (const m of marksIn(html(() => PageView({ page: PAGE, forms: [failed], words, views })))) found.add(m);
+  // The switch's failure: its own form fails the write, and the kit row draws #failed.
+  const refusedServer = fakeServer();
+  refusedServer.s.fail = { status: 409, error: "The settings file is locked." };
+  const refusedForm = createForm(SEARCH_FORM, refusedServer.t, plainCells);
+  await refusedForm.load();
+  refusedForm.field("search.local-service").pick(true);
+  await refusedForm.save();
+  const refusedViews = screen.makeSearchViews(screen.snapshotSource(SEARCH_SNAPSHOTS.failed!));
+  for (const m of marksIn(html(() => PageView({ page: PAGE, forms: [refusedForm], words, views: refusedViews })))) found.add(m);
   const missing = parityItemsOf("search")
     .filter(([, it]) => it.to !== null && it.to !== "frame:search#way-in")
     .filter(([, it]) => !found.has(it.to!))
     .map(([id, it]) => `${id} → ${it.to}`);
   assert.deepEqual(missing, [], "parity items missing their data-item mark");
-  // The default views export renders the off state (the R1 generator's ready render until its per-state hook).
-  assert.ok(marksIn(html(() => PageView({ page: PAGE, forms: [form], words, views: defaultViews }))).has("search.local-service#off"));
+  // The default views export has no standing yet (so the read state draws no Copy Path or Try Again while reading);
+  // the named states cover every data mark.
+  assert.ok(!marksIn(html(() => PageView({ page: PAGE, forms: [form], words, views: defaultViews }))).has("search.local-service#off"));
 });

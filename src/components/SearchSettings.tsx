@@ -1,6 +1,6 @@
-import { createEffect, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { SearchSettingsInfo } from "../../shared/protocol";
-import type { ActionBinding, SaveOutcome } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, SaveOutcome } from "../../shared/settings-kit";
 import { SEARCH } from "../../shared/settings/search";
 import { getSearchSettings } from "../lib/api";
 import { createPoll } from "../lib/poll";
@@ -84,17 +84,13 @@ function LocalState(props: { source: SearchViewSource }) {
         const local = () => it().local;
         return (
           <div class="search-local-state">
-            <div class="search-local-status" role="status" aria-live="polite" data-item="search.local-service#announce">
+            <div class="search-local-status" role="status" aria-live="polite">
               <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
               <span class="search-local-line">{localLine(local())}</span>
             </div>
-            <Show when={props.source.formError()}>
-              {(err) => (
-                <p class="field-error" role="alert" data-item="search.local-service#failed">
-                  {err().message}
-                </p>
-              )}
-            </Show>
+            <span class="visually-hidden" data-item="search.local-service#announce">
+              {props.source.announcement() ?? ""}
+            </span>
           </div>
         );
       }}
@@ -271,7 +267,7 @@ export function snapshotSource(snapshot: SearchSnapshot): SearchViewSource {
   if (snapshot.startError) void action.press(async () => true);
   return {
     info: () => snapshot.info,
-    formError: () => (snapshot.formError ? { message: snapshot.formError, partial: false, setting: "search.local-service" } : null),
+    announcement: () => snapshot.announcement ?? null,
     action,
     copy: async () => true,
   };
@@ -300,12 +296,15 @@ export function SearchSettings() {
   onCleanup(() => clearInterval(fast));
 
   // A saved switch change announces itself as today's screen did and refreshes the standing.
+  const [announcement, setAnnouncement] = createSignal<string | null>(null);
   let previous: boolean | undefined;
   createEffect(() => {
     const saved = field.saved();
     if (saved === undefined) return;
     if (previous !== undefined && saved !== previous) {
-      announce(switchedAnnouncement(saved));
+      const words = switchedAnnouncement(saved);
+      setAnnouncement(words);
+      announce(words);
       poll.refetch();
     }
     previous = saved;
@@ -337,10 +336,7 @@ export function SearchSettings() {
 
   const source: SearchViewSource = {
     info: poll.data,
-    formError: () => {
-      const err = form.error();
-      return err && (!err.setting || err.setting === "search.local-service") ? err : null;
-    },
+    announcement,
     action,
     copy: (text) => copyText(text, "Path copied."),
   };
@@ -353,8 +349,72 @@ export function SearchSettings() {
   );
 }
 
-/** The screen's named states (rule R1's per-state render): one snapshot per state a parity item shows in. */
-export const SEARCH_STATES = SEARCH_SNAPSHOTS;
+type SearchR1Bindings = { views: Readonly<Record<string, () => JSX.Element>> };
+type SearchR1State = { shows: readonly string[]; enter(ctx: { forms: readonly FormBinding<any>[] }): SearchR1Bindings | Promise<SearchR1Bindings> };
 
-/** Views for the screen's default (off) state, as the R1 generator takes them until its per-state hook is wired. */
-export const SEARCH_VIEWS = makeSearchViews(snapshotSource(SEARCH_SNAPSHOTS.off!));
+const stateViews = (name: string): SearchR1Bindings => ({ views: makeSearchViews(snapshotSource(SEARCH_SNAPSHOTS[name]!)) });
+
+/**
+ * The screen's named states (rule R1's per-state render, kit-shapes-round2 §6): keyed by parity target, each naming
+ * the marks it draws and returning the bindings (views over its snapshot) to draw with. The default read state uses
+ * SEARCH_VIEWS (the off state); these cover every state beyond it.
+ */
+export const SEARCH_STATES: Readonly<Record<string, SearchR1State>> = {
+  "search.local-service#off": {
+    shows: [
+      "search.local-service",
+      "search.local-service#off",
+      "search.local-service#announce",
+      "search.engine",
+      "search.engine#found",
+      "search.sources",
+      "search.helpers",
+      "frame:search#stored-in",
+    ],
+    enter: () => stateViews("off"),
+  },
+  "search.local-service#on": { shows: ["search.local-service#on"], enter: () => stateViews("on") },
+  "search.local-service#checking": { shows: ["search.local-service#checking"], enter: () => stateViews("checking") },
+  "search.local-service#building": { shows: ["search.local-service#building"], enter: () => stateViews("building") },
+  "search.local-service#starting": { shows: ["search.local-service#starting"], enter: () => stateViews("starting") },
+  "search.local-service#running": { shows: ["search.local-service#running"], enter: () => stateViews("running") },
+  "search.local-service#cant-start": { shows: ["search.local-service#cant-start"], enter: () => stateViews("cant-start") },
+  "search.local-service#failed": {
+    shows: ["search.local-service#failed"],
+    async enter({ forms }) {
+      // The screen's own immediate write fails as a refusal does: the form goes back to off and the kit's row
+      // draws the failure under search.local-service#failed.
+      const form = forms[0]!;
+      (form.spec as { write: unknown }).write = async () => ({
+        ok: false,
+        outcome: "failed",
+        message: "Couldn't turn the local search service on. The disk is full.",
+        setting: "search.local-service",
+        partial: false,
+      });
+      const field = form.field("search.local-service" as never) as { pick(value: unknown): void };
+      field.pick(true);
+      await form.save();
+      return stateViews("failed");
+    },
+  },
+  "search.engine#not-checked": { shows: ["search.engine#not-checked"], enter: () => stateViews("engine-not-checked") },
+  "search.engine#none": { shows: ["search.engine#none"], enter: () => stateViews("engine-none") },
+  "search.engine#found": { shows: ["search.engine#found"], enter: () => stateViews("engine-found") },
+  "search.start": { shows: ["search.start"], enter: () => stateViews("cant-start") },
+  "search.start#failed": {
+    shows: ["search.start#failed", "search.start"],
+    async enter() {
+      const bindings = stateViews("start-failed");
+      // Try Again's action sets its error after its press settles (one turn of the microtask/timer queue).
+      await new Promise((r) => setTimeout(r, 0));
+      return bindings;
+    },
+  },
+};
+
+/**
+ * Views for the R1 generator's read/reading/read-failed renders: no standing yet, so neither the stored-in Copy Path
+ * nor Try Again is drawn while the page reads. SEARCH_STATES supplies every data state's marks and views.
+ */
+export const SEARCH_VIEWS = makeSearchViews(snapshotSource({}));

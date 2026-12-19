@@ -60,8 +60,8 @@ const info = (over: { local: LocalSearchState; sources?: SearchSourceInfo[] }): 
 const CANT_START_WHY = "no container engine found: install Docker or podman";
 
 export const SEARCH_SNAPSHOTS: Readonly<Record<string, SearchSnapshot>> = {
-  off: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }) },
-  on: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true) }) },
+  off: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }), announcement: "Local search service off." },
+  on: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true) }), announcement: "Local search service on." },
   checking: { info: info({ local: local({ on: true, phase: "ready", busy: true, ...DOCKER }), sources: sources(true) }) },
   building: { info: info({ local: local({ on: true, phase: "building", busy: true, ...DOCKER }), sources: sources(false) }) },
   starting: { info: info({ local: local({ on: true, phase: "starting", busy: true, ...DOCKER }), sources: sources(false) }) },
@@ -69,12 +69,24 @@ export const SEARCH_SNAPSHOTS: Readonly<Record<string, SearchSnapshot>> = {
   "cant-start": { info: info({ local: local({ on: true, phase: "cant-start", why: CANT_START_WHY, engine: null, engines: ENGINES_NONE }), sources: sources(false) }) },
   // The live region that announces the switch's saved value is drawn in every data state (`#announce`); this
   // state names it on its own for the parity table.
-  announce: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true, true, true) }) },
-  // The switch failed to turn on: it reverts to off and the failure line shows.
-  failed: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }), formError: "Couldn't turn the local search service on. The disk is full." },
+  announce: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true, true, true) }), announcement: "Local search service on." },
+  // The switch failed to turn on: it reverts to off; the kit row draws the failure under search.local-service#failed.
+  failed: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }) },
   "engine-not-checked": { info: info({ local: local({ on: false, phase: "off", engine: null, engines: null }) }) },
   "engine-none": { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_NONE }), sources: sources(false, true, false) }) },
-  "engine-found": { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }) },
+  "engine-found": {
+    info: info({
+      local: local({
+        on: false,
+        phase: "off",
+        engine: null,
+        engines: [
+          { kind: "docker", state: "no-access" },
+          { kind: "podman", state: "missing" },
+        ],
+      }),
+    }),
+  },
   "start-failed": {
     info: info({ local: local({ on: true, phase: "cant-start", why: CANT_START_WHY, engine: null, engines: ENGINES_NONE }), sources: sources(false) }),
     startError: "Couldn't start the local search service. Cannot connect to the Docker daemon.",

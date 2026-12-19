@@ -1,5 +1,5 @@
 import type { AlignSettingsInfo, WebSettings } from "../../../shared/protocol";
-import type { FormRead, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { readRoute, route, type RouteAnswer } from "../settings-kit/http";
 
 type Ids = SettingIdsOf<"alignment">;
@@ -34,7 +34,9 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
     alignChanged
       ? route<AlignSettingsInfo>(t, ALIGN, {
           method: "PUT",
-          body: { version: 1, style: next["alignment.style"], visuals: next["alignment.visuals"], ...(next["alignment.eagerness"] === "careful" ? { eagerness: "careful" } : {}) },
+          // Eager is written as no field (the bytes an older device accepts); every other value — Careful, or a value
+          // the form should never carry — goes to the server, which refuses an outside choice in its own words.
+          body: { version: 1, style: next["alignment.style"], visuals: next["alignment.visuals"], ...(next["alignment.eagerness"] === "eager" ? {} : { eagerness: next["alignment.eagerness"] }) },
         })
       : null,
     reviewChanged ? route<WebSettings>(t, WEB, { method: "PUT", body: { alignment: { review: next["alignment.review"] } } }) : null,
@@ -55,14 +57,15 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   return { ok: true, read: { values: valuesOf(alignNow, reviewNow) } };
 }
 
-/** Settings → Alignment's forms (shared/settings-kit/field.ts `ScreenForm`): one staged form, "Alignment". */
-export const FORMS: readonly ScreenForm<"alignment">[] = [
-  {
-    screen: "alignment",
-    label: "Alignment",
-    save: "staged",
-    settings: ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"],
-    read,
-    write,
-  },
-];
+/** Alignment's one staged form, typed by its settings (the screen makes it from this). */
+export const ALIGNMENT_FORM: FormSpec<Ids> & { readonly screen: "alignment" } = {
+  screen: "alignment",
+  label: "Alignment",
+  save: "staged",
+  settings: ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"],
+  read,
+  write,
+};
+
+/** Settings → Alignment's forms (shared/settings-kit/field.ts `ScreenForm`). */
+export const FORMS: readonly ScreenForm<"alignment">[] = [ALIGNMENT_FORM];

@@ -1,7 +1,7 @@
 import { setProfileStartAdopt } from "./lib/profile-start";
 import { deliverStranded, handOverWhenGoing } from "./lib/chat-outbox";
 import { chatCourier } from "./lib/chat-courier";
-import { loadAlignment } from "./lib/alignment-draft";
+import { loadAdversarialReview } from "./lib/align-review";
 import { batch, createComponent, createEffect, createMemo, createResource, createSignal, lazy, Match, on, onCleanup, Show, Switch, untrack, type Component } from "solid-js";
 import { sharingOffHere } from "./lib/public-links";
 import { createStore, reconcile } from "solid-js/store";
@@ -297,7 +297,7 @@ function createMediaQuery(query: string) {
 
 export function App() {
   // Settings → Alignment's saved review switch gates parts of the UI (adversarial review): read once.
-  loadAlignment();
+  loadAdversarialReview();
   // What an earlier page couldn't hand the server as it went (a reload or a closed tab while its chat
   // started) goes now (§chat.transcript/send-while-starting).
   deliverStranded(chatCourier);

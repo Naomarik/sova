@@ -195,6 +195,69 @@
 .settings-modal .mq-choice:has(input:checked) { border-color: var(--color-accent); }
 .settings-modal .settings-theme-broken:hover { border-color: var(--color-border); }
 
+/* A screen the kit draws (src/components/form/page.tsx, rows.tsx), in J's look: sections split by a hairline,
+   a heading with its scope at the far end; a group or a choice is a fieldset with no box of its own; a
+   switch's row runs the panel's width; a choice card has one even 1px outline, the accent's and a tint when
+   chosen, a round radio with a dot, and hover changes the outline only. */
+.settings-modal .sec { padding: var(--space-5) 0; border-top: var(--stroke-thin) solid var(--color-border); }
+.settings-modal .sec:first-of-type { border-top: 0; padding-top: var(--space-2); }
+.settings-modal .sec:last-child { padding-bottom: 0; }
+.settings-modal .sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-s); line-height: 1.35; letter-spacing: -0.01em; font-weight: var(--fw-semibold); }
+.settings-modal .sec-title:focus-visible { outline-offset: 4px; }
+.settings-modal .sec-scope { font-size: var(--fs-caption); color: var(--color-ink-2); }
+.settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
+.settings-modal .sec-body > * { min-width: 0; }
+.settings-modal fieldset.row-choice,
+.settings-modal fieldset.row-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal .row-choice > .field-label,
+.settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+.settings-modal .rows { display: grid; gap: var(--space-2); }
+.settings-modal .field.setrow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  min-height: var(--tap-min);
+}
+.settings-modal .setrow > .toggle { flex: 1 1 auto; }
+.settings-modal .setrow .toggle-text { flex: 1 1 180px; cursor: pointer; }
+.settings-modal .setrow .field-hint { flex-basis: 100%; }
+.settings-modal .choices { display: grid; gap: var(--space-2); }
+.settings-modal .choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  padding: 10px 14px;
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  position: relative;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.settings-modal .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.settings-modal .choice .toggle-box { margin-top: 2px; border-radius: var(--r-full); display: grid; place-items: center; }
+.settings-modal .choice .toggle-box::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+.settings-modal .choice:hover { border-color: var(--color-border-strong); }
+.settings-modal .choice:has(input:checked) { background: var(--color-accent-tint); border-color: var(--color-accent); }
+.settings-modal .choice input:checked + .toggle-box { background: var(--color-surface); border-color: var(--color-accent); }
+.settings-modal .choice input:checked + .toggle-box::after { background: var(--color-accent); }
+.settings-modal .choice input:focus-visible + .toggle-box { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.settings-modal .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.settings-modal .choice-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.settings-modal .choice-title { font-weight: var(--fw-medium); }
+.settings-modal .choice-desc { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.settings-modal .row-choice > .field-hint { display: block; margin-top: var(--space-2); }
+
 /* Folded: the sheet. One sideways strip of screen names with each group's short name inline, a rule
    where a group starts; the strip scrolls, the sheet never does. Every target stays 44px. */
 @media (max-width: 767px) {

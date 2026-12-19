@@ -7,6 +7,7 @@
  */
 import { settingsPath } from "../../shared/settings-screen-names";
 import { createSignal } from "solid-js";
+import { getWebSettings } from "./api";
 import type { AlignDocInfo, AlignReviewEntryInfo, AlignReviewPhaseInfo } from "../../shared/protocol";
 
 /**
@@ -100,3 +101,15 @@ export const planReviewRunning = (doc: Pick<AlignDocInfo, "review">): boolean =>
 /** Under a review button: what a review is. */
 export const REVIEW_ABOUT = "An independent reviewer reads it and reports problems. It can't change code or run anything.";
 export const NO_REVIEWER = `No reviewer is set for this chat's profile (${settingsPath("profiles")} → Reviewer).`;
+
+/**
+ * At startup: the saved review switch reaches what it gates in Settings (the Reviewer section) and,
+ * for a chat whose server doesn't say its own flag, the card (§chat.alignment-review/flag).
+ * Unreadable leaves it off.
+ */
+export function loadAdversarialReview(): void {
+  getWebSettings().then(
+    (s) => setAdversarialReview(s.alignment?.review === true),
+    () => setAdversarialReview(false),
+  );
+}

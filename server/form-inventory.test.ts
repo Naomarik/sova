@@ -91,7 +91,6 @@ test("every exemption still matches a control (one that matches none comes off t
 const R1_BASELINE: Record<string, number> = {
   "src/components/AccountsSettings.tsx": 7,
   "src/components/AgentCpuSettings.tsx": 2,
-  "src/components/AlignmentSettings.tsx": 4,
   "src/components/BatonSettings.tsx": 3,
   "src/components/ChatStorageSetting.tsx": 1,
   "src/components/ContextApprovalSetting.tsx": 1,

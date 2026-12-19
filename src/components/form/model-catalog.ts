@@ -2,8 +2,9 @@
  * The catalogue the model row reads (gate G2), from the same sources today's Settings screens use:
  * - the model list (src/lib/models.ts, GET /api/models), filtered by the model policy
  *   (src/lib/model-policy.ts `usableModels`) and named by src/lib/model-names.ts `listNames`;
- * - Delegate's options and backend labels (GET /api/settings/delegate/options and /api/settings/delegate),
- *   kept in one small cache the worker picker reads through delegate-form.ts's own pure helpers.
+ * - Delegate's options: in the page the worker picker reads the live list (src/lib/claude-catalog.ts
+ *   `liveDelegateOptions`, current when the Claude list changes); the cache here holds only what a string render
+ *   and its tests seed. The backends' labels (GET /api/settings/delegate) are read once, on mount.
  *
  * Nothing is fetched during a string render: rows load from onMount. Tests seed the two caches with
  * `loadModels(fake)` (models.ts) and `loadDelegateCatalog(fakeOptions, fakeBackends)`.
@@ -11,7 +12,7 @@
 import { createSignal } from "solid-js";
 import { providerWord } from "../../../shared/fireworks";
 import type { DelegateBackendId, DelegateOptions, ModelInfo } from "../../../shared/protocol";
-import { getDelegateOptions, getDelegateSettings } from "../../lib/api";
+import { getDelegateSettings } from "../../lib/api";
 import { ensureModelPolicy, usableModels } from "../../lib/model-policy";
 import { listNames } from "../../lib/model-names";
 import { ensureModels, modelList } from "../../lib/models";
@@ -26,20 +27,18 @@ let loading: Promise<void> | null = null;
 export const delegateOptions = options;
 export const delegateBackends = backends;
 
-/** Seed or refresh the worker picker's catalogue (Delegate's options and the backends' labels). */
-export async function loadDelegateCatalog(
-  fetchOptions: () => Promise<DelegateOptions> = getDelegateOptions,
-  fetchBackends: () => Promise<{ backends: Backends }> = getDelegateSettings,
-): Promise<void> {
+/** Seed the worker picker's catalogue for a string render or a test (Delegate's options and the backends' labels). */
+export async function loadDelegateCatalog(fetchOptions: () => Promise<DelegateOptions>, fetchBackends: () => Promise<{ backends: Backends }>): Promise<void> {
   const [o, s] = await Promise.all([fetchOptions(), fetchBackends()]);
   setOptions(() => o);
   setBackends(() => s.backends);
 }
 
-/** Read the worker catalogue once, on mount (never during a string render). */
+/** Read the backends' labels once, on mount (never during a string render); the options are the live list's. */
 export function ensureDelegateCatalog(): void {
-  if (options() !== undefined && backends() !== undefined) return;
-  loading ??= loadDelegateCatalog()
+  if (backends() !== undefined) return;
+  loading ??= getDelegateSettings()
+    .then((s) => void setBackends(() => s.backends))
     .catch(() => undefined)
     .finally(() => {
       loading = null;

@@ -13,7 +13,7 @@
  */
 import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { declOf } from "../../../shared/settings/index";
 
@@ -24,6 +24,12 @@ export interface FormOptions {
    * every object has one, so a check for it would always pass.)
    */
   outside?(id: string): unknown;
+  /**
+   * Why the whole form can't be changed now, in the screen's words, or null: something its own read reports that no
+   * declaration says (Merge Queue: the project file has an uncommitted edit, or a save waits for a branch's check).
+   * Every field is disabled with it; an edit held for the screen's own confirm (held.ts) won't open or send then.
+   */
+  locked?(): string | null;
 }
 
 type AnyValues = Record<string, unknown>;
@@ -95,6 +101,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /** Bumped by `reset`: an answer to a read or save made before it changes nothing after it. */
   let generation = 0;
   const u = cells.untracked;
+  const lockNow = (): string | null => opts.locked?.() ?? null;
 
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
 
@@ -188,6 +195,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     try {
       const fresh = await spec.read(transport);
       if (gen !== generation) return { status: "saved", notes: [] };
+      // The fresh read may have locked it (a save began waiting, an edit appeared in the folder): send nothing.
+      const lockedNow = u(lockNow);
+      if (lockedNow) {
+        // Take the read as a load does: the edits stay edits, every field left alone follows the server.
+        u(() => settle(fresh, base, {}));
+        return { status: "refused", message: lockedNow, partial: false };
+      }
       const next = rebased(fresh, sent, base);
       if (ids.every((id) => same(next[id], (fresh.values as AnyValues)[id]))) {
         u(() => settle(fresh, sent, typedAtStart));
@@ -200,6 +214,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
         return { status: "saved", notes: a.notes ?? [] };
       }
       error.set({ message: a.message, partial: a.partial, ...(a.setting ? { setting: a.setting } : {}) });
+      if (a.partial) {
+        // Part of it landed: the read takes what the server has now, so a field that landed is no longer an edit and
+        // the rest stay edits. A read that fails here leaves the last one.
+        const now = await spec.read(transport).catch(() => null);
+        if (now && gen === generation) u(() => settle(now, readValues(), typed.get()));
+      }
       return { status: a.outcome, message: a.message, ...(a.setting ? { setting: a.setting } : {}), partial: a.partial, ...(a.status ? { http: a.status } : {}) };
     } catch (err) {
       const message = (err instanceof Error ? err.message : String(err)).replace(/\.$/, "");
@@ -214,6 +234,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     u(() => {
       if (read.get() === null || draft.get() === null) return { status: "skipped", why: "not-loaded" };
       if (!dirty()) return { status: "skipped", why: "clean" };
+      // Locked (the screen's own read says the store can't be written now): refused in the lock's words, nothing sent.
+      const lock = lockNow();
+      if (lock) return { status: "refused", message: lock, partial: false };
       if (formProblem() !== null) return { status: "skipped", why: "invalid" };
       return null;
     });
@@ -249,6 +272,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   }
 
   const saveNow = (): Promise<SaveOutcome> => (spec.save === "immediate" ? saveAtOnce() : saveStaged());
+  /** An own-confirm form's public save sends nothing: its write is its hold's alone (createHeld below). */
+  const publicSave =
+    spec.save === "own-confirm"
+      ? (): Promise<SaveOutcome> => Promise.reject(new Error(`settings kit: ${spec.label} saves by its screen's own confirm: send it through its hold (createHeld), never form.save()`))
+      : saveNow;
   /** After a change: an immediate form saves it, when what was typed passes. */
   const changed = () => {
     error.set(null);
@@ -279,10 +307,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           shown: () => holds(decl.visibleWhen),
           disabled: () => {
             if (read.get() === null) return loadError.get() ?? "Not read yet.";
+            const lock = opts.locked?.() ?? null;
+            if (lock) return lock;
             if (spec.save !== "immediate" && saving.get()) return "Saving…";
             return holds(decl.enabledWhen) ? null : decl.enabledWhen!.because;
           },
           input(raw: string) {
+            if (u(lockNow)) return;
             u(() => {
               if (draft.get() === null) return;
               parseTyped(decl, raw); // a picked kind throws here: it has no box
@@ -293,6 +324,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             changed();
           },
           pick(value: unknown) {
+            if (u(lockNow)) return;
             u(() => {
               if (draft.get() === null) return;
               if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
@@ -318,7 +350,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     problem: formProblem,
     saving: () => saving.get(),
     error: () => error.get(),
-    save: saveNow,
+    save: publicSave,
     discard() {
       error.set(null);
       const r = u(readValues);
@@ -335,5 +367,97 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       loadError.set(null);
     },
   } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
+  if (spec.save === "own-confirm") HELD.set(form, { save: saveStaged, locked: lockNow, cells });
   return form;
+}
+
+/**
+ * Each own-confirm form's real save, its lock and its cells, kept where only `createHeld` reaches them: the form's
+ * public `save` sends nothing, so the write goes out only through the screen's own confirm.
+ */
+const HELD = new WeakMap<object, { save: () => Promise<SaveOutcome>; locked: () => string | null; cells: Cells; hold?: Held }>();
+
+/** Why the confirm can't open now. */
+export type HeldWait = "not-loaded" | "clean" | "invalid" | "locked" | "busy";
+
+/**
+ * An own-confirm form's hold (gate G4; held.ts says how a screen uses it). One per form: the page and the proof that
+ * share a form share its hold, with the form's own lock.
+ */
+export interface Held {
+  readonly form: FormStatus;
+  /** The confirm is open, and still could be sent. */
+  confirming(): boolean;
+  /** Why it can't open (or be sent) now, or null when it can. */
+  waits(): HeldWait | null;
+  /** Open the confirm; false, and nothing opens, while it waits. */
+  begin(): boolean;
+  /** Close it; the edits stay. */
+  cancel(): void;
+  /**
+   * Send the form's save, only while the confirm is open (otherwise it throws: a stray handler can't commit). Locked
+   * meanwhile: closed, refused in the lock's words, nothing sent. Saved: closed, `said` holds the server's notes.
+   * Refused or failed: it stays open.
+   */
+  confirm(): Promise<SaveOutcome>;
+  /** What the last save that landed said, until the next edit or confirm. */
+  said(): readonly string[] | null;
+  /** Discard: the edits go and the confirm closes, so a new edit never finds it open (the close-hold's discard). */
+  discard(): void;
+}
+
+export function createHeld(form: FormBinding<any>): Held {
+  const entry = HELD.get(form);
+  if (!entry) throw new Error(`settings kit: ${form.label} saves ${form.saves}: only an own-confirm form made by createForm has a hold`);
+  if (entry.hold) return entry.hold;
+  const { cells, locked } = entry;
+  const open = cells.cell(false);
+  const said = cells.cell<readonly string[] | null>(null);
+  const waits = (): HeldWait | null => {
+    if (!form.loaded()) return "not-loaded";
+    if (form.saving()) return "busy";
+    if (locked()) return "locked";
+    if (!form.dirty()) return "clean";
+    if (form.problem() !== null) return "invalid";
+    return null;
+  };
+  const hold: Held = {
+    form,
+    confirming: () => open.get() && (waits() === null || form.saving()),
+    waits,
+    begin() {
+      if (cells.untracked(waits) !== null) return false;
+      said.set(null);
+      open.set(true);
+      return true;
+    },
+    cancel() {
+      open.set(false);
+    },
+    async confirm(): Promise<SaveOutcome> {
+      if (!cells.untracked(open.get)) throw new Error(`settings kit: ${form.label}'s confirm isn't open: begin() first`);
+      const lock = cells.untracked(locked);
+      if (lock) {
+        open.set(false);
+        return { status: "refused", message: lock, partial: false };
+      }
+      const w = cells.untracked(waits);
+      if (w !== null && w !== "locked") return { status: "skipped", why: w };
+      const out = await entry.save();
+      if (out.status === "saved") {
+        open.set(false);
+        said.set(out.notes);
+      } else if (out.status === "refused" && cells.untracked(locked)) open.set(false);
+      return out;
+    },
+    // An edit after a landed save makes what it said old news.
+    said: () => (form.dirty() ? null : said.get()),
+    discard() {
+      open.set(false);
+      said.set(null);
+      form.discard();
+    },
+  };
+  entry.hold = hold;
+  return hold;
 }

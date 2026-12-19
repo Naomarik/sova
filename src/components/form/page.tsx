@@ -1,0 +1,193 @@
+/**
+ * Settings kit: a screen's page drawn from its declarations (shared/settings-kit/page.ts). Each section, in order,
+ * with its title; each row through the kit row its setting's declared kind picks, over its form's field binding; the
+ * screen's own views and editors by name. A page item the screen hasn't given a part for throws: nothing is drawn
+ * from anywhere else (rule R1).
+ *
+ * Marks: the page root `frame:<screen>#form`, the intro `frame:<screen>#intro`, while a form is read a polite
+ * status `frame:<screen>#loading` (each row says it waits, too), each form's read and save failures
+ * `frame:<screen>#load-error` and `#save-error`, a section `data-section="<id>"`, an item's address
+ * `data-address`. The where-and-when line of a section heading is the frame's (`span.sec-scope[data-when]`, empty
+ * until its words function lands).
+ */
+import { For, Match, Show, Switch, type JSX } from "solid-js";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { Screen } from "../../../shared/settings/declare";
+import { Banner } from "../ui";
+import { Editor, type EditorDraw } from "./editor";
+import { ListRow } from "./list-row";
+import { ModelRow } from "./model-row";
+import { ButtonRow, ChoiceRow, FactRow, NumberRow, SwitchRow, TextRow } from "./rows";
+
+/** A reason as one sentence. */
+const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+
+/** The words a form's failures are said in, on this screen. */
+export interface FormWords {
+  /** "Couldn't read the alignment settings." */
+  readFailed: string;
+}
+
+export interface PageViewProps<S extends Screen> {
+  page: Page<S>;
+  /** The screen's forms, made by createForm from its FormSpecs. Every drawn setting is in one. */
+  forms: readonly FormBinding<any>[];
+  words: FormWords;
+  /** The screen's own parts that save nothing, by the page's `view` name. */
+  views?: Readonly<Record<string, () => JSX.Element>>;
+  /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
+  editors?: Readonly<Record<string, EditorDraw<any>>>;
+  /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
+  facts?: Readonly<Record<string, FactBinding>>;
+  /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts). */
+  actions?: Readonly<Record<string, ActionBinding>>;
+}
+
+/** The field of `id` from the one form that holds it. */
+export function fieldOf(forms: readonly FormBinding<any>[], id: SettingOnlyId): FieldBinding<unknown> {
+  const form = forms.find((f) => (f.spec.settings as readonly string[]).includes(id));
+  if (!form) throw new Error(`settings kit: ${id} is drawn but in none of the screen's forms`);
+  return form.field(id);
+}
+
+/** A setting's row, by its declared kind. */
+function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown> }): JSX.Element {
+  const kind = props.field.decl.kind;
+  const p = props as never;
+  switch (kind) {
+    case "switch":
+      return SwitchRow(p);
+    case "choice":
+      return ChoiceRow(p);
+    case "number":
+      return NumberRow(p);
+    case "text":
+      return TextRow(p);
+    case "list":
+      return ListRow(p);
+    case "model":
+      return ModelRow(p);
+    default:
+      throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
+  }
+}
+
+function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<S> }): JSX.Element {
+  const item = props.item as PageItem<Screen>;
+  const forms = props.view.forms;
+  const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
+  if ("row" in item) return addressed(<Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} />);
+  if ("fact" in item) {
+    const fact = props.view.facts?.[item.fact];
+    if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
+    return addressed(<FactRow fact={fact} hint={item.hint} />);
+  }
+  if ("button" in item) {
+    const action = props.view.actions?.[item.button];
+    if (!action) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the button ${item.button}, which the screen doesn't bind`);
+    return addressed(<ButtonRow action={action} hint={item.hint} />);
+  }
+  if ("group" in item) {
+    return addressed(
+      <fieldset class="field row-group">
+        <legend class="legend">{item.group}</legend>
+        <Show when={item.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
+        <div class="rows">
+          <For each={item.items}>{(inner) => <Item item={inner} view={props.view as PageViewProps<Screen>} />}</For>
+        </div>
+      </fieldset>,
+    );
+  }
+  if ("view" in item) {
+    const draw = props.view.views?.[item.view];
+    if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the view ${item.view}, which the screen doesn't draw`);
+    return addressed(draw());
+  }
+  if ("editor" in item) {
+    // One editor saves with one form: the form that holds all its settings.
+    const form = forms.find((f) => item.settings.every((id) => (f.spec.settings as readonly string[]).includes(id)));
+    if (!form) throw new Error(`settings kit: the editor ${item.editor}'s settings aren't all in one of the screen's forms`);
+    return addressed(<Editor item={item} form={form} editors={props.view.editors ?? {}} />);
+  }
+  if ("reset" in item) {
+    // Stages each named setting's default, as any edit: Save Changes writes them.
+    const fields = item.reset.map((id) => fieldOf(forms, id));
+    return (
+      <div class="cluster" data-item={item.part}>
+        <button type="button" class="button button-ghost" disabled={fields.some((f) => f.disabled() !== null)} onClick={() => fields.forEach((f) => f.toDefault())}>
+          {item.label}
+        </button>
+      </div>
+    );
+  }
+  throw new Error(`settings kit: ${props.view.page.screen}'s page has an item the kit doesn't draw yet (${Object.keys(item)[0]})`);
+}
+
+function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S> }): JSX.Element {
+  const s = props.section;
+  const screen = props.view.page.screen;
+  return (
+    <section class="sec" data-section={s.id} id={`settings-${screen}-${s.id}`} aria-labelledby={s.title ? `settings-${screen}-${s.id}-title` : undefined}>
+      <Show when={s.title}>
+        {(title) => (
+          <div class="sec-head">
+            <h3 class="sec-title" id={`settings-${screen}-${s.id}-title`} tabindex="-1">
+              {title()}
+            </h3>
+            <span class="sec-scope scope" data-when="" />
+          </div>
+        )}
+      </Show>
+      <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
+      <div class="sec-body stack-5">
+        <For each={s.items}>{(item) => <Item item={item} view={props.view} />}</For>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * A form's read and save failures, in the screen's words and the server's. A save that landed in part never says
+ * the saved setting is unchanged (as Experimental's banner already says it).
+ */
+function FormFailures(props: { form: FormBinding<any>; words: FormWords; screen: Screen }): JSX.Element {
+  return (
+    <>
+      <Show when={props.form.loadError()}>
+        <div data-item={`frame:${props.screen}#load-error`}>
+          <Banner tone="error" title={props.words.readFailed} body="Nothing was changed." />
+        </div>
+      </Show>
+      <Show when={props.form.error()}>
+        {(err) => (
+          <div data-item={`frame:${props.screen}#save-error`}>
+            <Banner tone="error" title="Couldn't save the change." body={err().partial ? sentence(err().message) : `${sentence(err().message)} Your saved setting is unchanged.`} />
+          </div>
+        )}
+      </Show>
+    </>
+  );
+}
+
+export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element {
+  const screen = props.page.screen;
+  const loading = () => props.forms.some((f) => !f.loaded() && !f.loadError());
+  return (
+    <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
+      <Show when={props.page.intro}>
+        {(intro) => (
+          <p class="settings-intro" data-item={`frame:${screen}#intro`}>
+            {intro()}
+          </p>
+        )}
+      </Show>
+      <Show when={loading()}>
+        <p class="visually-hidden" role="status" data-item={`frame:${screen}#loading`}>
+          Reading the settings.
+        </p>
+      </Show>
+      <For each={props.page.sections}>{(s) => <SectionView section={s} view={props} />}</For>
+      <For each={props.forms}>{(form) => <FormFailures form={form} words={props.words} screen={screen} />}</For>
+    </div>
+  );
+}

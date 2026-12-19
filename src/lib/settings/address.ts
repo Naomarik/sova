@@ -16,7 +16,9 @@
  *
  * Pure, DOM- and Solid-free: the app, the server and the tests load it.
  */
-import { SCREENS, type Screen } from "../../../shared/settings/declare";
+// The screen list from the import-free name table (the same 22 as declare.ts SCREENS), so a link is parsed on the
+// app's first load without the declarations.
+import { SETTINGS_TABS as SCREENS, type SettingsTab as Screen } from "../../../shared/settings-screen-names";
 
 /** One section of a screen, as its page list declares it. `id` is append-only. */
 export interface SectionEntry {

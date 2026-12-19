@@ -1,0 +1,131 @@
+// Run: pnpm test -- src/lib/settings-rows-editor.test.ts
+// The Settings kit's Editor host (src/components/form/editor.tsx): a bespoke editor drawn from a page
+// `editor` item over a real FormBinding (src/lib/settings-kit/form.ts), rendered with Solid's SSR
+// build (src/lib/align-card-ssr.mjs). The host hands the editor EditorProps with one live field
+// binding per item setting and the page's copy; an unknown editor key throws; picking through the
+// editor's field changes the form and shows in the rows.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import type { EditorProps, FormRead, FormSpec } from "../../shared/settings-kit";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { renderToString } = await import("solid-js/web");
+const host = await importSsr(new URL("../components/form/editor.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+
+type Ids = "alignment.eagerness" | "alignment.review";
+const values = (): FormRead<Ids> => ({ values: { "alignment.eagerness": "eager", "alignment.review": false } });
+const spec: FormSpec<Ids> = {
+  screen: "alignment",
+  label: "Probe",
+  save: "staged",
+  settings: ["alignment.eagerness", "alignment.review"],
+  read: async () => values(),
+  write: async (_t, next) => ({ ok: true, read: { values: next } }),
+};
+const noTransport = async () => {
+  throw new Error("no transport");
+};
+const eagernessCopy = {
+  choices: {
+    eager: { label: "Eager", hint: "Opens a card." },
+    careful: { label: "Careful", hint: "Only when you ask." },
+  },
+};
+
+describe("editor host", () => {
+  test("builds EditorProps from the form and the item: one live binding per setting, the page's copy, and draws the named editor", async () => {
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    let seen: EditorProps<Ids> | undefined;
+    const out = html(() =>
+      host.Editor({
+        item: {
+          editor: "probe",
+          settings: ["alignment.eagerness", "alignment.review"] as const,
+          copy: { intro: "Bespoke words for this editor." },
+        },
+        form,
+        editors: {
+          probe: (p: EditorProps<Ids>) => {
+            seen = p;
+            return rows.SwitchRow({ field: p.fields["alignment.review"], copy: { hint: p.copy?.intro } });
+          },
+        },
+      }),
+    );
+    assert.ok(seen, "the named editor was drawn");
+    assert.deepEqual(Object.keys(seen!.fields).sort(), ["alignment.eagerness", "alignment.review"]);
+    assert.equal(seen!.fields["alignment.review"], form.field("alignment.review"), "the binding is the form's own");
+    assert.equal(seen!.fields["alignment.eagerness"], form.field("alignment.eagerness"));
+    assert.deepEqual(seen!.copy, { intro: "Bespoke words for this editor." });
+    assert.match(out, /data-item="alignment\.review"/);
+    assert.match(out, /Draw when it helps|Adversarial review/);
+    assert.match(out, /Bespoke words for this editor\./);
+    assert.doesNotMatch(out, /Changed/);
+  });
+
+  test("an editor changes a value only through its fields: a pick reaches the form and the next draw shows it", async () => {
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    const draw = (p: EditorProps<Ids>) =>
+      rows.ChoiceRow({
+        field: p.fields["alignment.eagerness"],
+        copy: { ...eagernessCopy, hint: p.copy?.note },
+      });
+    const item = { editor: "probe", settings: ["alignment.eagerness"] as const, copy: { note: "Pick one." } };
+    let seen!: EditorProps<Ids>;
+    const editors = {
+      probe: (p: EditorProps<Ids>) => {
+        seen = p;
+        return draw(p);
+      },
+    };
+    const before = html(() => host.Editor({ item, form, editors }));
+    assert.match(before, /data-item="alignment\.eagerness#eager"><input[^>]*checked/);
+    assert.doesNotMatch(before, /Changed/);
+    seen.fields["alignment.eagerness"].pick("careful");
+    assert.equal(form.field("alignment.eagerness").value(), "careful");
+    assert.equal(form.dirty(), true);
+    const after = html(() => host.Editor({ item, form, editors }));
+    assert.match(after, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
+    assert.match(after, /Changed/);
+  });
+
+  test("only the item's settings become fields; an editor key the screen doesn't supply throws", async () => {
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    let seen: EditorProps<Ids> | undefined;
+    html(() =>
+      host.Editor({
+        item: { editor: "probe", settings: ["alignment.review"] as const },
+        form,
+        editors: {
+          probe: (p: EditorProps<Ids>) => {
+            seen = p;
+            return rows.SwitchRow({ field: p.fields["alignment.review"] });
+          },
+        },
+      }),
+    );
+    assert.deepEqual(Object.keys(seen!.fields), ["alignment.review"]);
+    assert.equal(seen!.copy, undefined);
+    assert.throws(
+      () =>
+        host.Editor({
+          item: { editor: "missing", settings: ["alignment.review"] as const },
+          form,
+          editors: {},
+        }),
+      /no editor "missing" on this screen/,
+    );
+  });
+});

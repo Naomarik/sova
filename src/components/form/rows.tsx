@@ -52,7 +52,8 @@ export function ChangedMark() {
 export function RowLines(props: { id: string; copy?: LinesCopy }) {
   return (
     <>
-      <span class="row-applies" data-item={`${props.id}#applies`}>
+      {/* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */}
+      <span class="row-applies" data-item={props.copy?.hint ? `${props.id}#applies` : undefined}>
         <Show when={props.copy?.hint}>{(hint) => <>{hint()} </>}</Show>
         <span class="row-when" data-when={props.id} />
       </span>

@@ -81,7 +81,7 @@ after(() => {
 const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
-const alignment = await import("./alignment-draft");
+await import("./alignment-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
@@ -227,18 +227,6 @@ const ROWS: Row[] = [
           return { ...cur, [k]: { ...cur[k], alignment: { eagerness: "careful" } } };
         },
       },
-    },
-  },
-  {
-    label: "Alignment",
-    load: async () => alignment.setAlignmentSaved(await alignment.readAlignment()),
-    draft: () => alignment.alignmentDraft(),
-    setDraft: alignment.setAlignmentDraft,
-    fields: {
-      eagerness: { valid: "careful" },
-      style: { valid: "simplified" },
-      visuals: { valid: true },
-      review: { valid: true },
     },
   },
   {
@@ -464,7 +452,9 @@ const ROWS: Row[] = [
 describe("the table covers every Save-gated form and every field of each", () => {
   before(() => resetAllDrafts());
   test("one row per registered form, and no row for a form that isn't registered", () => {
-    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().map((f) => f.label).sort());
+    // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
+    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {

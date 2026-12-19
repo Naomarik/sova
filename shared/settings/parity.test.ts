@@ -101,15 +101,29 @@ const feedsAction = (item: Item): boolean => /saves: action; kept: /.test(item.t
  */
 const ALSO_HOLDS: Record<string, { ids: readonly string[]; why: string }> = {
   "THM-006": { ids: ["themes.dark"], why: "src/components/SettingsDialog.tsx: one single-choice list per base, Light's and Dark's; the item names both" },
+  "MSH-012": {
+    ids: ["mesh.on"],
+    why: "src/components/MeshSettings.tsx:76 (today: the subscriptions Toggle shows only with `meshOn() && draft()?.sync.logins`); shared/settings/mesh.ts declares mesh.on as the visibleWhen that hides the sync rows while the mesh is off",
+  },
 };
+/** Whether a declaration id is a visibleWhen condition fact (item 11: a probe fact shown only by hiding what depends on it). */
+const visibleWhenCondition = (id: string): boolean => settingsList().some((d) => d.visibleWhen?.setting === id);
+/** Why `ids` can't be held by a control mapped to `to`, or null. */
+function heldProblem(to: string, ids: readonly string[]): string | null {
+  const screen = to.split(".")[0];
+  const bad = ids.filter((o) => {
+    const d = declOf(o);
+    return o === to || o.split(".")[0] !== screen || !d || !(isSetting(d) || visibleWhenCondition(o));
+  });
+  return bad.length ? bad.join(", ") : null;
+}
 /** Why an ALSO_HOLDS row is wrong, or null. */
 function alsoProblem(id: string, item: Item | undefined): string | null {
   const also = ALSO_HOLDS[id];
   if (!also) return null;
   if (!item || item.kind !== "control" || !item.to || item.to.includes("#") || item.to.includes(":")) return "only a control mapped to a setting holds others";
-  const screen = item.to.split(".")[0];
-  const bad = also.ids.filter((o) => o === item.to || o.split(".")[0] !== screen || !declOf(o) || !isSetting(declOf(o)!));
-  return bad.length || !also.why.trim() ? `holds what it can't: ${bad.join(", ") || "no why"}` : null;
+  const bad = heldProblem(item.to, also.ids);
+  return bad || !also.why.trim() ? `holds what it can't: ${bad || "no why"}` : null;
 }
 /** Whether an item holds the setting `id`: a control mapped to it (or reviewed as holding it too), or a button that chooses it or sets its order. */
 const holds = (t: Item, id: string, itemId?: string): boolean =>
@@ -214,6 +228,11 @@ test("each item reviewed as two controls is a control mapped to a setting, holdi
   assert.ok(alsoProblem("THM-006", control("general.recent-count")), "another screen's");
   assert.ok(holds(control("themes.light"), "themes.dark", "THM-006"));
   assert.ok(!holds(control("themes.light"), "themes.dark", "THM-007"));
+  // A control may also hold a visibleWhen condition fact (item 11: mesh.on), never another fact or a setting it doesn't name.
+  assert.equal(heldProblem("mesh.subscriptions", ["mesh.on"]), null);
+  assert.equal(heldProblem("mesh.subscriptions", ["general.version"]), "general.version", "a fact no visibleWhen names is held by nothing");
+  assert.equal(heldProblem("mesh.subscriptions", ["public-links.route"]), "public-links.route", "another screen's fact");
+  assert.ok(holds(control("mesh.subscriptions"), "mesh.on", "MSH-012"));
 });
 
 test("a button that does something on a setting's or an action's part is its binding's to prove, unless reviewed as only the page's", () => {

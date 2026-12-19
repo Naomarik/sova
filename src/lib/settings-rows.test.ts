@@ -10,7 +10,7 @@ import { SETTINGS } from "../../shared/settings/index";
 import type { Transport } from "../../shared/settings-kit";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
-import { bindForTest } from "./settings-kit/testing.test.helper";
+import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -304,6 +304,30 @@ describe("text row", () => {
     assert.doesNotMatch(plain, /type="password"|spellcheck/);
   });
 
+  test("a secret's box draws only what was typed: never the stored key, a draft or the value it follows", async () => {
+    const LEAK = "jev_live_x";
+    // A binding whose text, draft value and read point all hold the stored key (as a leaky read would hand it).
+    const leaky = await bindForTest("decisions.jev-key", {}, {
+      text: () => LEAK,
+      value: () => LEAK,
+      saved: () => LEAK,
+      inForce: () => ({ value: LEAK, why: "inherited", stored: LEAK, from: "the server's environment" }),
+    });
+    const out = html(() => rows.TextRow({ field: leaky, copy: { placeholder: "Paste a key" } }));
+    assert.doesNotMatch(out, new RegExp(LEAK));
+    assert.equal(attr(out, "input", "value"), "");
+    assert.equal(attr(out, "input", "placeholder"), "Paste a key", "its placeholder is the page's, never the key it follows");
+    // A key its owner holds is never read back, so never drawn.
+    const stored = await bindForTest("decisions.jev-key", { stored: LEAK });
+    assert.doesNotMatch(html(() => rows.TextRow({ field: stored })), new RegExp(LEAK));
+    // A value picked into the draft (never typed) isn't drawn either.
+    const picked = await bindForTest("decisions.jev-key", { picked: LEAK });
+    assert.doesNotMatch(html(() => rows.TextRow({ field: picked })), new RegExp(LEAK));
+    // What was typed is drawn, so the box shows the keys pressed (hidden by the password box).
+    const typed = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
+    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), "jev_live_1");
+  });
+
   test("a setting with nothing of its own here shows the wider value it follows as its placeholder; else the page's", async () => {
     const inherited = () => ({ value: "atlas-host", why: "inherited", stored: undefined, from: "this host's id" });
     const follows = await bindForTest("mesh.host-name", { stored: null }, { inForce: inherited });
@@ -321,7 +345,8 @@ describe("text row", () => {
     assert.equal(key.form.saving(), false);
     const out = await rows.commitText(key);
     assert.equal(out?.status, "saved");
-    assert.equal(key.saved(), "jev_live_1", "the commit saved what was typed");
+    assert.equal(ownerHolds(key), "jev_live_1", "the commit saved what was typed");
+    assert.equal(key.saved(), "", "a key is never read back");
     assert.equal(rows.commitText(key), null, "nothing left to commit");
     const red = await bindForTest("decisions.jev-key", { stored: "", typed: "x" }, { problem: () => "That doesn't look like a Jev key." });
     assert.equal(rows.commitText(red), null, "a red box commits nothing");

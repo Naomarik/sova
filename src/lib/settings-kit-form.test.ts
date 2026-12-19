@@ -320,6 +320,43 @@ test("immediate: a refused change goes back to the saved value, the field says w
   assert.equal(bform.field(n).atOnce()?.state, "failed");
 });
 
+test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {
+  const key = "public-links.account-token" as const;
+  const LEAK = "cf_live_x";
+  // The read itself: the form stays unread, and its error names the setting, never the value.
+  const leaky = fakeServer({ [key]: LEAK });
+  const form = createForm(specOf([key], "staged", "Public links"), leaky.t, plainCells);
+  await form.load();
+  assert.match(form.loadError() ?? "", /public-links\.account-token is a secret/);
+  assert.doesNotMatch(form.loadError() ?? "", new RegExp(LEAK));
+  assert.equal(form.field(key).text(), "");
+  assert.equal(form.field(key).saved(), undefined);
+  // The read a save makes first: nothing is sent.
+  const later = fakeServer({ [key]: "" });
+  const saving = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  await saving.load();
+  saving.field(key).input("cf_new");
+  later.state.doc[key] = LEAK;
+  const out = await saving.save();
+  assert.equal(out.status, "failed");
+  assert.equal(later.state.writes.length, 0);
+  assert.doesNotMatch(JSON.stringify(out), new RegExp(LEAK));
+  // The value it follows (the read point) is the secret's too.
+  const inForce = createForm(
+    { ...specOf([key], "staged", "Public links"), read: async () => ({ values: { [key]: "" }, inForce: { [key]: { value: LEAK, why: "inherited", stored: undefined } } }) as never },
+    leaky.t,
+    plainCells,
+  );
+  await inForce.load();
+  assert.match(inForce.loadError() ?? "", /is a secret/);
+  // Its default is taken.
+  const fine = createForm(specOf([key], "staged", "Public links"), later.t, plainCells);
+  later.state.doc[key] = "";
+  await fine.load();
+  assert.equal(fine.loadError(), null);
+  assert.equal(fine.field(key).disabled(), null);
+});
+
 test("a form refuses what can't be: a setting of another save kind, a condition outside it with no lookup, a typed switch, a pick that isn't a choice", () => {
   const { t } = fakeServer({});
   assert.throws(() => createForm(specOf(["organizations.messages-max"], "immediate"), t, plainCells), /saves staged, but its form Hand-off defaults saves immediate/);

@@ -309,15 +309,89 @@ test("immediate: a refused change goes back to the saved value, the field says w
   assert.equal(state.writes.length, 0);
   f.pick(false);
   assert.equal(f.atOnce(), null, "a change after the failure clears it (nothing to save: the value is the saved one)");
-  // A box's refused value goes back too, what was typed with it.
+  // A box's refused value goes back in its draft; what was typed stays, and a retry sends that same text (item 86).
   const n = "general.recent-count" as const;
   const box = fakeServer({ [n]: 5 }, { [n]: (v) => (v === 9 ? "Recent is capped at 8 on this host." : null) });
   const bform = createForm(specOf([n], "immediate", "Recent"), box.t, plainCells);
   await bform.load();
   bform.field(n).input("9");
   await bform.save();
-  assert.equal(bform.field(n).text(), "5", "the box shows the saved value again");
+  assert.equal(bform.field(n).text(), "9", "what was typed stays in the box after a refusal");
+  assert.equal(bform.field(n).value(), 9, "and what a retry sends is the kept text");
+  assert.equal(bform.field(n).dirty(), true, "the refused edit still waits to be saved");
   assert.equal(bform.field(n).atOnce()?.state, "failed");
+});
+
+test("item 86: a secret box after a 422 keeps what was typed and a retry sends exactly that; a landed save and discard clear it", async () => {
+  const key = "decisions.jev-key" as const;
+  // A key the shared rule takes (JEV_KEY_RULE: 20 to 512 characters, no spaces).
+  const KEY = "jev_live_0123456789abcdef";
+  const REFUSAL = "Jev didn't accept that key, so it wasn't saved.";
+  const rules: Record<string, (v: unknown) => string | null> = { [key]: (v) => (v === KEY ? REFUSAL : null) };
+  const server = fakeServer({ [key]: "" }, rules);
+  const spec = specOf([key], "immediate", "Jev key");
+  const read = spec.read;
+  // A secret's read and its write's answer never hand back the value: the default stands (field.ts 49(2)).
+  spec.read = async (t) => ({ values: { [key]: "" } as Values<typeof key> });
+  const write = spec.write;
+  spec.write = async (t, next, fresh) => {
+    const a = await write(t, next, fresh);
+    return a.ok ? { ok: true, read: { values: { [key]: "" } as Values<typeof key> } } : a;
+  };
+  void read;
+  const form = createForm(spec, server.t, plainCells);
+  await form.load();
+  const f = form.field(key);
+  f.input(KEY);
+  const refused = await form.save();
+  assert.equal(refused.status, "refused");
+  assert.equal(f.text(), KEY, "the box still holds what was typed after a 422");
+  assert.equal(f.value(), KEY, "what a retry would send is the same text");
+  assert.equal(f.dirty(), true, "the refused key still waits to be saved");
+  assert.deepEqual(f.atOnce(), { state: "failed", failure: { message: REFUSAL, partial: false } });
+  assert.equal(server.state.writes.length, 0, "a refusal sent nothing to write");
+  // Retry with the server accepting: it sends exactly the kept text, and landing clears it from the box.
+  rules[key] = () => null;
+  const retried = await form.save();
+  assert.equal(retried.status, "saved");
+  assert.deepEqual(server.state.writes, [{ [key]: KEY }], "the retry sent exactly the kept text");
+  assert.equal(f.text(), "", "a landed save clears the typed text (the secret's default shows)");
+  assert.equal(form.dirty(), false);
+  // Typed again, then discarded: the typed text goes too.
+  f.input(KEY);
+  assert.equal(f.text(), KEY);
+  form.discard();
+  assert.equal(f.text(), "", "discard clears the typed text");
+  assert.equal(form.dirty(), false);
+});
+
+test("item 92: a successful form.load() clears a prior save error and failed at-once states; the draft and its Changed mark stay", async () => {
+  // Staged: a refused save keeps the edit; a successful reload clears the error, the edit stays dirty.
+  const id = "alignment.style" as const;
+  const { t } = fakeServer({ [id]: "pm" }, { [id]: (v) => (v === "default" ? "Not that one." : null) });
+  const form = createForm(specOf([id], "staged", "Alignment"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  f.pick("default");
+  assert.equal((await form.save()).status, "refused");
+  assert.equal(form.error()?.message, "Not that one.");
+  assert.equal(f.dirty(), true);
+  await form.load();
+  assert.equal(form.error(), null, "a successful load clears the prior save error");
+  assert.equal(f.value(), "default", "the draft stays");
+  assert.equal(f.dirty(), true, "Changed stays, so Save is still offered");
+  // Immediate: a failed pick's row marker clears on a successful load too.
+  const n = "general.summary-line" as const;
+  const box = fakeServer({ [n]: false }, { [n]: (v) => (v === true ? "Summary lines are off on this host." : null) });
+  const iform = createForm(specOf([n], "immediate", "Summary line"), box.t, plainCells);
+  await iform.load();
+  const g = iform.field(n);
+  g.pick(true);
+  assert.equal((await iform.save()).status, "refused");
+  assert.equal(g.atOnce()?.state, "failed");
+  await iform.load();
+  assert.equal(g.atOnce(), null, "the failed at-once marker clears on a successful load");
+  assert.equal(iform.error(), null);
 });
 
 test("a read that hands a secret anything but its default is refused: the form isn't read, a save sends nothing, and no box holds the key", async () => {

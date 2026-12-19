@@ -6,6 +6,7 @@
 // Every field binding is made by a real form (src/lib/settings-kit/testing.ts bindForTest).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
@@ -206,6 +207,9 @@ describe("choice row", () => {
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.doesNotMatch(out, /checked/);
     assert.match(out, /aria-invalid="true"/);
+    // Every radio is invalid and described by the problem line (the fieldset too).
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-alignment\.eagerness-error"/g), 2, "each radio's description names the problem line");
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-alignment\.eagerness-error" data-item="alignment\.eagerness#problems">Pick one of the options\.<\/span>/);
   });
@@ -236,6 +240,45 @@ describe("choice row", () => {
     const ownOut = html(() => rows.ChoiceRow({ field: own, copy: eagerCopy }));
     assert.match(ownOut, /<input[^>]*value="eager"[^>]*checked/);
     assert.doesNotMatch(ownOut, /#pinned/);
+  });
+});
+
+describe("part rows' errors (item 91)", () => {
+  /** A form over one composite (public-links.gateway), whose parts are bound through the form as an editor does. */
+  async function gatewayForm() {
+    const GW = "public-links.gateway" as const;
+    const spec: FormSpec<typeof GW> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [GW],
+      read: async () => ({ values: { [GW]: null } }) as never,
+      write: async () => ({ ok: true, read: { values: { [GW]: null } } }) as never,
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+    await form.load();
+    return { form, GW };
+  }
+
+  test("a text part's invalid text: aria-invalid on the box and aria-describedby pointing at its problem line", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "url", label: "Public address", kind: "text", rule: { kind: "text", label: "Public address", min: 1, max: 10, trim: true } });
+    part.input("x".repeat(11));
+    assert.equal(part.problem(), "Public address can be at most 10 characters.");
+    const out = html(() => rows.TextRow({ field: part as never }));
+    assert.equal(attr(out, "input", "aria-invalid"), "true");
+    assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-public-links\.gateway#url-error/, "the box's description names its problem line");
+    assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#url-error" data-item="public-links.gateway#url#problems">Public address can be at most 10 characters.</span>`), `the problem line exists under the part's mark: ${out}`);
+  });
+
+  test("a choice part's problem: every radio is aria-invalid and described by the part's problem line", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "accept", label: "Accept links from", kind: "choice", choices: ["all", "some"] });
+    const bad = { ...part, problem: () => "Pick who may send links." } as never;
+    const out = html(() => rows.ChoiceRow({ field: bad, copy: { choices: { all: { label: "All hosts" }, some: { label: "These hosts" } } } as never }));
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
+    assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-public-links\.gateway#accept-error"/g), 2, "each radio's description names the part's problem line");
+    assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#accept-error" data-item="public-links.gateway#accept#problems">Pick who may send links.</span>`), `the problem line is marked under the part: ${out}`);
   });
 });
 
@@ -305,6 +348,34 @@ describe("text row", () => {
     assert.equal(attr(out, "input", "aria-invalid"), "true");
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-mesh\.host-name-error" data-item="mesh\.host-name#problems">This host needs a name\.<\/span>/);
+  });
+
+  test("the Jev key's own rule draws its three sentences inside the key's row (decisions.jev-key); the valid JEV_KEY draws none", async () => {
+    // JEV_KEY_RULE (shared/decision-limits.ts), the same rule the server's PUT checks: trimmed, no spaces, 20 to 512.
+    const cases = [
+      ["   ", "Paste a key."],
+      ["jev live key", "A key has no spaces."],
+      ["jev_live_x", "That doesn't look like a Jev key."],
+    ] as const;
+    for (const [typed, sentence] of cases) {
+      const field = await bindForTest("decisions.jev-key", { typed });
+      assert.equal(field.problem(), sentence, `typed ${JSON.stringify(typed)}`);
+      const out = html(() => rows.TextRow({ field }));
+      assert.match(out, /<div class="row-text" data-item="decisions\.jev-key"/, "the key's own row mark");
+      assert.equal(attr(out, "input", "aria-invalid"), "true");
+      assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-decisions\.jev-key-error/);
+      assert.equal(count(out, /class="field-error"/g), 1, "one sentence under the box");
+      assert.ok(out.includes(`<span class="field-error" id="setting-decisions.jev-key-error" data-item="decisions.jev-key#problems">${sentence}</span>`), `the problem inside the key's row: ${sentence}`);
+      const rowAt = out.indexOf('data-item="decisions.jev-key"');
+      assert.ok(rowAt >= 0 && out.indexOf('data-item="decisions.jev-key#problems"') > rowAt, "the problem is drawn inside the row's mark, not elsewhere");
+    }
+    // A key the rule takes carries no problem and no invalid mark; the box never echoes a stored key.
+    const good = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(good.problem(), null);
+    const ok = html(() => rows.TextRow({ field: good }));
+    assert.doesNotMatch(ok, /data-item="decisions\.jev-key#problems"/);
+    assert.equal(attr(ok, "input", "aria-invalid"), undefined);
+    assert.equal(attr(ok, "input", "value"), JEV_KEY, "what was typed shows in the password box (hidden)");
   });
 
   test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
@@ -528,11 +599,18 @@ describe("button row", () => {
     assert.match(out, /<span class="field-error" role="alert">Couldn't check for updates\. Nothing changed\.<\/span>/);
   });
 
-  test("disabled with why: the button waits and the reason is written", async () => {
+  test("disabled with why: the button waits, its reason its accessible description only (no visible line, so no layout shift)", async () => {
     const out = html(() => rows.ButtonRow({ action: action({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(out, "button"));
-    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
     assert.equal(attr(out, "button", "aria-describedby"), "action-general.check-now-why");
+    assert.match(out, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/, "the reason is drawn for screen readers only");
+    assert.doesNotMatch(out, /class="field-hint row-why"/, "no visible line");
+    // A button held because another action runs: off, and its reason is the description alone.
+    const held = html(() => rows.ButtonRow({ action: action({ disabled: () => "Another action is running." }) }));
+    assert.ok(hasDisabled(held, "button"));
+    assert.equal(attr(held, "button", "aria-describedby"), "action-general.check-now-why");
+    assert.match(held, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Another action is running\.<\/span>/);
+    assert.doesNotMatch(held, /class="field-hint row-why"/);
   });
 
   // While its page reads, an off button waits as a field row does (ReadingScope stands in for PageView).
@@ -559,7 +637,7 @@ describe("button row", () => {
     const out = inPage(false, action({ disabled: () => "Updates are off on this computer." }));
     assert.doesNotMatch(out, /aria-busy/);
     assert.doesNotMatch(out, /not-read/);
-    assert.match(out, /<span class="field-hint row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
+    assert.match(out, /<span class="visually-hidden row-why" id="action-general\.check-now-why">Updates are off on this computer\.<\/span>/);
   });
 
   test("a button made with its screen's look: its busy words while it runs, and nothing drawn while it doesn't apply", async () => {
@@ -591,6 +669,46 @@ describe("button row", () => {
   test("a button that is on while the page reads doesn't wait", async () => {
     const out = inPage(true, action());
     assert.doesNotMatch(out, /aria-busy|aria-describedby|\sdisabled(?:=""|\s|>)/);
+  });
+});
+
+describe("confirm options", () => {
+  const options = [
+    { key: "delete-data", label: "Also delete its data", default: false },
+    { key: "keep-copy", label: "Keep a copy", default: true },
+  ];
+
+  test("each option is a checkbox labelled with the declared words, inside label.confirm-option marked <id>#<key>, checked by default or the value given", async () => {
+    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
+    assert.equal(boxes.length, 2, `one label per option: ${out}`);
+    assert.match(boxes[0]!, /^<label class="confirm-option" data-item="extensions\.remove#delete-data">/);
+    assert.match(boxes[0]!, /<input[^>]*type="checkbox"/);
+    assert.doesNotMatch(boxes[0]!, /checked/, "off unless its default or value says on");
+    assert.match(boxes[0]!, /Also delete its data/);
+    assert.match(boxes[1]!, /^<label class="confirm-option" data-item="extensions\.remove#keep-copy">/);
+    assert.match(boxes[1]!, /checked/, "checked by its default");
+    assert.match(boxes[1]!, /Keep a copy/);
+    const changed = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: { "delete-data": true, "keep-copy": false }, onChange: () => {} }));
+    assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
+    assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
+    const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
+    assert.equal((waiting.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 2, "busy: every box waits");
+    assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
+  });
+
+  test("a button row draws no option before its confirm asks", async () => {
+    const probe = declareAction({
+      id: "extensions.probe-confirm",
+      label: "Remove",
+      confirm: "Remove it?",
+      confirmOptions: options,
+      effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+    });
+    const made = createAction(probe, async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
+    const out = html(() => rows.ButtonRow({ action: made }));
+    assert.match(out, />Remove<\/button>/);
+    assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
   });
 });
 

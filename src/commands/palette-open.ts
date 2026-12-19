@@ -1,6 +1,5 @@
 // The command palette's opening (§app.command-palette/opening): Ctrl/⌘+K anywhere (the key table's
-// `palette.open` row, bound in App), a chat composer's "+", which opens it on that composer's own
-// chat at the Actions tab, and the rename key (`session.rename`, commands/app-keys), which opens it
+// `palette.open` row, bound in App), and the rename key (`session.rename`, commands/app-keys), which opens it
 // straight on its title field for that chat. The palette itself is a file of its own the browser fetches on first use;
 // this tiny module is what its openers set, so nothing that opens it imports the palette's code.
 
@@ -41,9 +40,9 @@ export interface PaletteHost extends ShellHost {
 }
 
 export interface PaletteRequest {
-  /** The chat its chat actions act on: a "+"'s own composer's; null: the chat on screen (the focused pane). */
+  /** The chat its chat actions act on; null: the chat on screen (the focused pane). */
   path: string | null;
-  /** What `Esc` and the scrim give focus back to: the "+" it was opened from, or what had focus at Ctrl/⌘+K. */
+  /** What `Esc` and the scrim give focus back to: what had focus at Ctrl/⌘+K (or the rename key). */
   trigger: HTMLElement | null;
   /** The tab it opens at. */
   tab: PaletteTab;
@@ -60,9 +59,6 @@ export const paletteRequest = request;
 export const openPalette = (opts: { path?: string | null; trigger?: HTMLElement | null; tab?: PaletteTab; rename?: string } = {}): void => {
   setRequest({ path: opts.path ?? null, trigger: opts.trigger ?? null, tab: opts.tab ?? "all", ...(opts.rename ? { rename: opts.rename } : {}) });
 };
-
-/** Opens it from a composer's `plus`, on that composer's chat, at the Actions tab. */
-export const openPaletteFrom = (path: string, trigger: HTMLElement): void => openPalette({ path, trigger, tab: "actions" });
 
 export const closePalette = (): void => {
   setRequest(null);

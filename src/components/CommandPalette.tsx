@@ -72,8 +72,7 @@ type Mode = { kind: "list" } | { kind: "rename"; path: string } | { kind: "sets"
 
 /**
  * The command palette (§app/command-palette): every session, project, view and action, searched from
- * one field; opened by Ctrl/⌘+K anywhere, by a composer's "+" (at Actions, on that chat) and by the rename key
- * (straight on that chat's title field). Loaded
+ * one field; opened by Ctrl/⌘+K anywhere and by the rename key (straight on that chat's title field). Loaded
  * on its first opening (App's `lazy`), so nothing here runs before.
  */
 export default function CommandPalette(props: { request: PaletteRequest; host: PaletteHost; onClose(): void }) {
@@ -94,7 +93,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
 
   // ---- what the rows read --------------------------------------------------------------------
 
-  /** The chat the chat actions act on: a "+"'s own, else the one on screen. */
+  /** The chat the chat actions act on: the request's own, else the one on screen. */
   const chatPath = () => props.request.path ?? props.host.current();
   const sessionOf = (path: string | null): SessionSummary | undefined => (path ? props.host.sessions()?.find((s) => s.path === path) : undefined);
 
@@ -177,7 +176,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
   // ---- closing ---------------------------------------------------------------------------------
 
   /**
-   * Closed: focus back to what had it when it opened (the "+", or the page at Ctrl/⌘+K). Opened over another dialog
+   * Closed: focus back to what had it when it opened (at Ctrl/⌘+K, or the rename key). Opened over another dialog
    * (Settings, Worktrees), focus goes back into that dialog: to what had it there, else the dialog itself.
    */
   const dismiss = () => {

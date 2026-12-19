@@ -186,7 +186,7 @@ export const REASON = {
   narrow: "On a narrow screen the sessions list is its own page.",
 } as const;
 
-/** The actions' own copy (§design.copy-deck/composer-flyout for the four that were the "+" rows). */
+/** The actions' own copy (§design.copy-deck/composer-flyout for the four the "+" menu shares, lib/plus-menu). */
 export const ACTION_COPY = {
   startSession: "New session",
   details: "Session details",

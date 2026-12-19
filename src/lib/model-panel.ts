@@ -23,6 +23,10 @@ export interface FlyoutRow {
   popup?: boolean;
   /** Why the row can't do what it usually does, said to assistive technology on the row itself (aria-describedby). */
   reason?: string;
+  /** Why it can't act, shown under its label (a `.popover-item-detail` row) and named as its description. */
+  desc?: string;
+  /** The "+" menu: a separator goes before this row. */
+  sepBefore?: boolean;
   checked?: boolean;
   busy?: boolean;
   disabled: boolean;

@@ -9,8 +9,10 @@ import type { ChatClaudeLogin, ClaudeAccountsInfo, SandboxInfo } from "../../sha
 import { ModelPicker, type ModelControl } from "./ModelMenu";
 import { modelPanelRows, type FlyoutRow } from "./ModelPickButton";
 import { usePaneId } from "../lib/pane-scope";
-import { bindKey, withKey } from "../commands/keys";
-import { paletteRequest } from "../commands/palette-open";
+import { bindKey } from "../commands/keys";
+import { toggleThinking, toggleToolCalls } from "../commands/app-keys";
+import { hideThinking, hideTools } from "../lib/ui-state";
+import { PLUS_COPY, plusRows } from "../lib/plus-menu";
 import { Icon } from "./ui";
 import { openSettings } from "../lib/settings-nav";
 import { EffortRing } from "./EffortRing";
@@ -56,10 +58,9 @@ export interface LoginControl {
   cancel(): void;
 }
 
-/** The flyout's panels: the indicator's model panel, the model menu's picker the model panel
-    opens, the login label's login panel, and the sandbox shield's panel. The "+" button opens the
-    command palette instead, at Actions (§app.command-palette/opening). */
-export type FlyoutPanel = "model" | "picker" | "login" | "sandbox";
+/** The flyout's panels: the "+" button's short menu, the indicator's model panel, the model menu's
+    picker the model panel opens, the login label's login panel, and the sandbox shield's panel. */
+export type FlyoutPanel = "plus" | "model" | "picker" | "login" | "sandbox";
 
 /** What the composer gets on mount so a second trigger — the model indicator — can open
     this one popover, anchored above itself. */
@@ -78,8 +79,9 @@ type Row = FlyoutRow;
 
 /**
  * The composer's `plus` button and its flyout: one native popover anchored ABOVE whatever opened
- * it, in the model menu's visual family. The ghost `plus` button opens the command palette on this
- * chat, not the flyout (§chat.composer/composer-flyout). The composer's model indicator opens the
+ * it, in the model menu's visual family. The ghost `plus` button opens the **plus** panel, a short menu
+ * (Attach images, Playbooks, then the Hide tool calls and Hide thinking toggles); the full list of
+ * actions stays on Ctrl/⌘+K's command palette. The composer's model indicator opens the
  * **model** panel (the Model row and this model's Thinking ladder); the Model row opens the model
  * menu's **picker**, which comes back to the model panel. The Claude login label, where shown, opens
  * the **login** panel, and the sandbox shield the **sandbox** panel. Ctrl/⌘+P opens the picker.
@@ -87,8 +89,14 @@ type Row = FlyoutRow;
 export function ComposerMenu(props: {
   /** The composer is disabled (TUI-live, connecting, reconnecting): nothing here acts. */
   disabled: boolean;
-  /** The `plus` button pressed: opens the command palette on this chat, anchored to nothing. */
-  onPlus(trigger: HTMLButtonElement): void;
+  /** The chat this composer writes to: the Hide toggles are its view preferences. */
+  path: string;
+  /** Why the composer takes nothing now (its reason line's words), or null: Attach images and Playbooks say it. */
+  reason: string | null;
+  /** Opens the composer's file picker, synchronously: a phone opens a picker only from the gesture itself. */
+  onAttach(): void;
+  /** A Sova chat's Playbooks dialog; absent in a watch view, which can't send one. */
+  onPlaybooks?: () => void;
   /** Chat sessions only: the model picker's controls. */
   model?: ModelControl | null;
   /** Chat sessions only: this session's thinking ladder. */
@@ -111,7 +119,7 @@ export function ComposerMenu(props: {
   const [open, setOpen] = createSignal(false);
   /** The element the popover is measured from: the "+" trigger, or whatever opened it. */
   const [anchor, setAnchor] = createSignal<HTMLElement | null>(null);
-  const [panel, setPanel] = createSignal<FlyoutPanel>("model");
+  const [panel, setPanel] = createSignal<FlyoutPanel>("plus");
   const [active, setActive] = createSignal(0);
 
   const host = useHostScope();
@@ -143,6 +151,43 @@ export function ComposerMenu(props: {
       },
     }));
   });
+
+  /** The "+" button's panel (lib/plus-menu): Attach images first. A toggle ticks in place and the menu stays open;
+      the other two close it before they act. */
+  const plusMenuRows = createMemo<Row[]>(() =>
+    plusRows({
+      off: props.reason,
+      playbooks: !!props.onPlaybooks,
+      hideTools: hideTools(props.path),
+      hideThinking: hideThinking(props.path),
+    }).map((r) => ({
+      id: r.id,
+      role: r.role,
+      icon: r.icon,
+      label: r.label,
+      checked: r.checked,
+      disabled: r.reason !== null,
+      desc: r.reason ?? undefined,
+      sepBefore: r.sepBefore,
+      run: () => {
+        if (r.reason !== null) return;
+        switch (r.id) {
+          case "attach":
+            props.onAttach(); // first, before anything else runs: the picker needs this gesture
+            close(true);
+            trigger.focus(); // not the textarea: on a phone that raises the keyboard over the picker
+            return;
+          case "playbooks":
+            close(true); // the Playbooks dialog gives focus back to this button when it closes
+            return props.onPlaybooks?.();
+          case "hide-tools":
+            return toggleToolCalls(props.path); // stays open: the check is the feedback
+          case "hide-thinking":
+            return toggleThinking(props.path);
+        }
+      },
+    })),
+  );
 
   /** The indicator's panel: what the composer's model indicator says, and how to change it (the
       rows are shared with the Project Assistant's model control, ModelPickButton.tsx). */
@@ -236,7 +281,7 @@ export function ComposerMenu(props: {
 
   /** The panel in front, which is the only list rendered — and so the keyboard's whole order. */
   const rows = createMemo<Row[]>(() =>
-    panel() === "model" ? modelRows() : panel() === "login" ? loginRows() : sandboxRows(),
+    panel() === "plus" ? plusMenuRows() : panel() === "model" ? modelRows() : panel() === "login" ? loginRows() : sandboxRows(),
   );
 
   /** Rows of one section, each with its index in `rows()` — the keyboard's order. */
@@ -315,6 +360,12 @@ export function ComposerMenu(props: {
     window.visualViewport?.removeEventListener("resize", onResize);
   });
 
+  /** Open by the "+", closed by it again. A popover's light dismiss beats the click to it, so a pointer press reads
+      the state it had at press time; a keyboard activation (`detail` 0) never saw that dismiss. Only its own panel
+      counts: Ctrl/⌘+P's picker anchors to the "+" too, and a press there opens the menu. */
+  const plusOpen = () => open() && anchor() === trigger && panel() === "plus";
+  let plusOpenAtPress = false;
+
   const onListKeyDown = (e: KeyboardEvent) => {
     const n = rows().length;
     if (n === 0) return;
@@ -335,6 +386,7 @@ export function ComposerMenu(props: {
   const Item = (p: { r: Row; index: number }) => (
     <div
       class="popover-item composer-flyout-item"
+      classList={{ "popover-item-detail": !!p.r.desc }}
       role={p.r.role}
       id={paneId(`composer-flyout-${p.r.id}`)}
       tabindex={active() === p.index ? 0 : -1}
@@ -342,7 +394,15 @@ export function ComposerMenu(props: {
       aria-haspopup={p.r.popup ? "true" : undefined}
       aria-disabled={p.r.disabled ? "true" : undefined}
       aria-busy={p.r.busy ? "true" : undefined}
-      aria-describedby={[p.r.describe ? paneId("composer-reason") : "", p.r.reason ? paneId(`composer-flyout-${p.r.id}-reason`) : ""].filter(Boolean).join(" ") || undefined}
+      aria-describedby={
+        [
+          p.r.describe ? paneId("composer-reason") : "",
+          p.r.reason ? paneId(`composer-flyout-${p.r.id}-reason`) : "",
+          p.r.desc ? paneId(`composer-flyout-${p.r.id}-desc`) : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
       title={p.r.title}
       onClick={() => {
         setActive(p.index);
@@ -354,7 +414,16 @@ export function ComposerMenu(props: {
         <Icon name="check" small class="popover-item-check" />
       </Show>
       <Show when={p.r.ring}>{(level) => <EffortRing level={level()} />}</Show>
-      <span class="composer-flyout-label">{p.r.label}</span>
+      <Show when={p.r.desc} fallback={<span class="composer-flyout-label">{p.r.label}</span>}>
+        {(desc) => (
+          <span class="popover-item-text">
+            <span class="popover-item-label">{p.r.label}</span>
+            <span class="popover-item-desc" id={paneId(`composer-flyout-${p.r.id}-desc`)}>
+              {desc()}
+            </span>
+          </span>
+        )}
+      </Show>
       <Show when={p.r.busy}>
         <span class="live-dot" />
       </Show>
@@ -394,13 +463,15 @@ export function ComposerMenu(props: {
         type="button"
         class="button button-icon button-ghost composer-menu-trigger"
         id={paneId("composer-menu-trigger")}
-        aria-label="More Actions"
-        title={withKey("More Actions", "palette.open")}
-        aria-haspopup="dialog"
-        aria-expanded={paletteRequest()?.trigger === trigger ? "true" : "false"}
-        onClick={() => {
-          close(true); // the palette takes focus; nothing goes back to a flyout trigger
-          props.onPlus(trigger);
+        aria-label={PLUS_COPY.trigger}
+        title={PLUS_COPY.trigger}
+        aria-haspopup="menu"
+        aria-controls={paneId("composer-flyout")}
+        aria-expanded={plusOpen() ? "true" : "false"}
+        onPointerDown={() => (plusOpenAtPress = plusOpen())}
+        onClick={(e) => {
+          if (e.detail > 0 ? plusOpenAtPress : plusOpen()) close();
+          else openMenu("plus");
         }}
       >
         <Icon name="plus" />
@@ -428,6 +499,21 @@ export function ComposerMenu(props: {
         }}
       >
         <Switch>
+          {/* The "+" button's short menu: Attach images and Playbooks, then the two view toggles. */}
+          <Match when={panel() === "plus"}>
+            <div class="model-menu-list composer-flyout-list composer-flyout-plus" role="menu" aria-label={PLUS_COPY.menu} onKeyDown={onListKeyDown}>
+              <Index each={pick(() => true)}>
+                {(x) => (
+                  <>
+                    <Show when={x().r.sepBefore}>
+                      <div class="popover-sep" role="separator" />
+                    </Show>
+                    <Item r={x().r} index={x().index} />
+                  </>
+                )}
+              </Index>
+            </div>
+          </Match>
           <Match when={panel() === "picker"}>
             <Show when={props.model}>
               {(control) => (

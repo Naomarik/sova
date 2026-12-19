@@ -1,5 +1,6 @@
 // R6: the first run in a fresh checkout compiles the screen's TSX for Solid's SSR build (shared kit compile); later
-// runs reuse .cache/settings-kit-ssr by content hash.
+// runs reuse .cache/settings-kit-ssr by content hash. The E2 card-row render compiles form/rows.tsx once per run
+// (align-card-ssr, uncached): a fresh run stays under 2 s, a cold compile can reach about 2 s.
 // Settings → Extensions on the Settings kit: its one immediate form (src/lib/settings-forms/extensions.ts) driven
 // through createForm over a fake server of the list route and the on/off and link-trust routes. Both settings are
 // composites drawn by the screen's G3 editors, which R2's generator exempts ("composite editor: hand-written over its
@@ -16,6 +17,15 @@ import { createExtensionsLive } from "./extensions-screen";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { EXTENSIONS_FORM, installedChanges, installedEntries, installedValueOf, trustChanges, trustValueOf } from "./settings-forms/extensions";
+
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { renderToString } = await import("solid-js/web");
+const rowComponents = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
 
 /** One row on the fake host's list. */
 const row = (over: Partial<ExtensionRow> & { key: string; state: ExtensionRow["state"] }): ExtensionRow => ({
@@ -248,4 +258,34 @@ test("Remove's declared option reaches DELETE: the default sends deleteData fals
   live.source.replyConfirm("pg", true);
   await second;
   assert.ok(s.posts.includes('DELETE /api/extensions/pg {"deleteData":true}'), "checked, the option is true on the route");
+});
+
+test("E2: a switch's failed or landed save shows on its own card only, never another extension's", async () => {
+  const notes = row({ key: "notes", title: "Notes", state: "running", on: true });
+  const tasks = row({ key: "tasks", title: "Tasks", state: "running", on: true });
+  const { s, form } = await loaded([notes, tasks]);
+  const notesSwitch = form.part("extensions.installed", onPart(notes));
+  const tasksSwitch = form.part("extensions.installed", onPart(tasks));
+  const cardRows = () => ({
+    notes: html(() => rowComponents.SwitchRow({ field: notesSwitch })),
+    tasks: html(() => rowComponents.SwitchRow({ field: tasksSwitch })),
+  });
+
+  // Notes' switch fails: only Notes' row says why.
+  s.fail = { match: "/notes/off", status: 500, error: "The disk is full." };
+  form.field("extensions.installed").pick([{ id: "notes", off: true }, { id: "tasks", off: false }]);
+  assert.equal((await settle(form)).status, "failed");
+  const failed = cardRows();
+  assert.match(failed.notes, /The disk is full\./, "Notes' row shows its failed save");
+  assert.doesNotMatch(failed.tasks, /The disk is full\./, "Tasks' row shows no other extension's failure");
+  assert.doesNotMatch(failed.tasks, /#failed|role="alert"/, "Tasks' row has no failure line or alert");
+
+  // A later save that lands on Notes: only Notes' row says "Saved."; Tasks' row shows neither the failure nor "Saved.".
+  s.fail = null;
+  form.field("extensions.installed").pick([{ id: "notes", off: true }, { id: "tasks", off: false }]);
+  assert.equal((await settle(form)).status, "saved");
+  const landed = cardRows();
+  assert.match(landed.notes, /Saved\./, "Notes' row shows the save landed");
+  assert.doesNotMatch(landed.tasks, /Saved\./, "Tasks' row shows no other switch's save");
+  assert.doesNotMatch(landed.tasks, /The disk is full\.|#failed/, "Tasks' row shows neither line");
 });

@@ -22,7 +22,7 @@ import { EXTENSIONS_BINDINGS } from "./bindings/extensions.test.helper";
 import { ACCOUNTS_BINDINGS } from "./bindings/accounts.test.helper";
 import { MESH_BINDINGS } from "./bindings/mesh.test.helper";
 import { PUBLIC_LINKS_BINDINGS } from "./bindings/public-links.test.helper";
-import { THEMES_BINDINGS } from "./bindings/themes.test.helper";
+import { THEMES_ACTIONS, THEMES_BINDINGS } from "./bindings/themes.test.helper";
 import { KEYBOARD_BINDINGS } from "./bindings/keyboard.test.helper";
 import { GENERAL_BINDINGS } from "./bindings/general.test.helper";
 import { VOICE_BINDINGS } from "./bindings/voice.test.helper";
@@ -56,6 +56,7 @@ export const SERVER_BINDINGS: Table = {
   ...MESH_BINDINGS,
   ...PUBLIC_LINKS_BINDINGS,
   ...THEMES_BINDINGS,
+  ...THEMES_ACTIONS,
   ...KEYBOARD_BINDINGS,
   ...GENERAL_BINDINGS,
   ...MERGE_QUEUE_BINDINGS,
@@ -71,8 +72,6 @@ export const SERVER_BINDINGS: Table = {
   ...MODELS_BINDINGS,
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "themes.theme-fonts": pending("a button: its effect and refusal"),
-  "themes.refresh": pending("a button: its effect and refusal"),
   "voice.setup": pending("a button: its effect and refusal"),
   "voice.cancel-setup": pending("a button: its effect and refusal"),
   "voice.repair": pending("a button: its effect and refusal"),

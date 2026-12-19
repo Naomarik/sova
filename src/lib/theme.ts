@@ -30,6 +30,10 @@ import {
   type Typography,
   typographyProperties,
 } from "./typography";
+import type { Transport } from "../../shared/settings-kit";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
+import type { InForce } from "../../shared/settings/in-force";
+import { route } from "./settings-kit/http";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { THEME_KEY } from "./theme-prepaint";
 
@@ -123,8 +127,8 @@ export function checkedThemeId(slot: ThemeBase, themes: readonly ThemeInfo[]): s
   return themes.some((t) => t.id === builtin && t.replacesBuiltin) ? null : builtin;
 }
 
-/** Every property a theme can write — what `clearTheme` removes, so no key of the previous
-    theme outlives it. `removeProperty` on one that was never set is a no-op. */
+/** Every property a theme can write — what `clearTheme` removes, so no property of the previous
+    theme outlives it. `removeProperty` on one that is unset is a no-op. */
 const ALL_PROPERTIES = Object.values(CSS_PROPERTY);
 
 /**
@@ -191,6 +195,8 @@ function paint(): void {
   const base = shownBase();
   const theme = pickOf(base);
   const tokens = theme?.tokens ?? {};
+  // No document (a unit proof or a headless store read): the signals and the stored record still change.
+  if (typeof document === "undefined") return;
   const root = document.documentElement;
   // Clear first: the theme being taken off may have set a key this one doesn't, and a leftover
   // would be a value from a theme nobody is wearing.
@@ -260,16 +266,20 @@ function setMetaThemeColor(value: string): void {
   if (meta && value) meta.setAttribute("content", value);
 }
 
+/** A plain JSON object (not null, not an array): the guard every stored record is read through. */
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+/** A stored token map is kept verbatim (the theme file's own check ran at read); anything non-object is empty. */
+const isThemeTokens = (v: unknown): v is ThemeTokens => v !== null && typeof v === "object";
+
 /** One stored pick, validated as the single theme always was: a non-empty id, a base, a token
     map. A pick standing on the other base is no pick (each section lists its own base only). */
 function readPick(value: unknown, slot: ThemeBase): StoredTheme | null {
-  if (!value || typeof value !== "object") return null;
-  const parsed = value as Partial<StoredTheme>;
-  if (typeof parsed.id !== "string" || !parsed.id) return null;
-  const base: ThemeBase = parsed.base === "light" ? "light" : "dark";
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== "string" || !value.id) return null;
+  const base: ThemeBase = value.base === "light" ? "light" : "dark";
   if (base !== slot) return null;
-  const tokens = parsed.tokens && typeof parsed.tokens === "object" ? (parsed.tokens as ThemeTokens) : {};
-  return { id: parsed.id, base, tokens };
+  const tokens: ThemeTokens = isThemeTokens(value.tokens) ? value.tokens : {};
+  return { id: value.id, base, tokens };
 }
 
 const EMPTY: StoredThemes = { v: 2, mode: DEFAULT_THEME_MODE, light: null, dark: null };
@@ -293,8 +303,8 @@ function readStoredThemes(): { record: StoredThemes; migrated: boolean } {
 export function parseStoredThemes(raw: string | null): { record: StoredThemes; migrated: boolean } {
   try {
     if (!raw) return { record: EMPTY, migrated: false };
-    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== "object") return { record: EMPTY, migrated: false };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return { record: EMPTY, migrated: false };
     if (parsed.v === undefined && "id" in parsed) {
       const base: ThemeBase = parsed.base === "light" ? "light" : "dark";
       const pick = readPick(parsed, base);
@@ -302,7 +312,8 @@ export function parseStoredThemes(raw: string | null): { record: StoredThemes; m
       return { record: { ...EMPTY, mode: base, [base]: pick }, migrated: true };
     }
     if (parsed.v !== 2) return { record: EMPTY, migrated: false };
-    const mode: ThemeMode = parsed.mode === "light" || parsed.mode === "auto" || parsed.mode === "dark" ? parsed.mode : DEFAULT_THEME_MODE;
+    const rawMode = parsed.mode;
+    const mode: ThemeMode = rawMode === "light" || rawMode === "auto" || rawMode === "dark" ? rawMode : DEFAULT_THEME_MODE;
     return { record: { v: 2, mode, light: readPick(parsed.light, "light"), dark: readPick(parsed.dark, "dark") }, migrated: false };
   } catch {
     // A blocked, full or hand-edited localStorage means the default theme, never a broken boot.
@@ -372,6 +383,169 @@ export function pickTheme(theme: StoredTheme): void {
   if (droppedTheme()?.slot === theme.base) setDroppedTheme(null);
   saveThemes((record) => withPick(record, theme.base, theme));
   if (theme.base === shownBase()) paint();
+}
+
+/**
+ * Make `theme` (or null: the base's built-in) its base's pick and persist it, the way Settings → Themes'
+ * form write does. A non-null pick clears that list's fallback notice; painting waits for the base
+ * it belongs to, as pickTheme does.
+ */
+export function setThemePick(slot: ThemeBase, theme: StoredTheme | null): void {
+  setPick(slot, theme);
+  if (theme && droppedTheme()?.slot === slot) setDroppedTheme(null);
+  saveThemes((record) => withPick(record, slot, theme));
+  if (slot === shownBase()) paint();
+}
+
+/** The stored record's values, read fresh from storage (Settings → Themes' form read): mode and the two picks. */
+export function readThemeRecord(): { mode: ThemeMode; light: StoredTheme | null; dark: StoredTheme | null } {
+  const { record } = readStoredThemes();
+  return { mode: record.mode, light: record.light, dark: record.dark };
+}
+
+// ---- The three browser stores' one read points (rule R3): each reads localStorage afresh through its declaration.
+
+/** The parsed JSON document a key holds (undefined when nothing, or not a JSON object, is stored). */
+function storedJson(key: string): Record<string, unknown> | undefined {
+  try {
+    const raw = readKey(localStorage, key);
+    if (!raw) return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** One stored pick as read: null for an explicit null pick, a StoredTheme for a valid object on `slot`, else undefined. */
+function storedPick(value: unknown, slot: ThemeBase): StoredTheme | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  if (typeof value.id !== "string" || !value.id) return undefined;
+  const base: ThemeBase = value.base === "light" ? "light" : "dark";
+  if (base !== slot) return undefined;
+  const tokens: ThemeTokens = isThemeTokens(value.tokens) && !Array.isArray(value.tokens) ? value.tokens : {};
+  return { id: value.id, base, tokens };
+}
+
+type ThemeModeValue = InForceOf<"themes.mode">["themes.mode"]["value"];
+type ThemePickValue = InForceOf<"themes.light">["themes.light"]["value"];
+type TextFaceValue = InForceOf<"themes.text-font">["themes.text-font"]["value"];
+type CodeFaceValue = InForceOf<"themes.code-font">["themes.code-font"]["value"];
+type TextSizeValue = InForceOf<"themes.text-size">["themes.text-size"]["value"];
+
+const pickForce = (stored: StoredTheme | null | undefined): InForce<ThemePickValue> =>
+  stored === undefined ? { value: null, why: "default", stored: undefined } : { value: stored, why: "stored", stored };
+
+/** A stored text face, as its declaration's choices name it (null is Theme default; anything else is no choice). */
+function textFaceOf(raw: unknown): TextFaceValue | undefined {
+  switch (raw) {
+    case null:
+      return null;
+    case "inter":
+    case "source-sans-3":
+    case "atkinson-hyperlegible-next":
+    case "ibm-plex-sans":
+    case "noto-sans":
+      return raw;
+    default:
+      return undefined;
+  }
+}
+
+/** A stored code face, as its declaration's choices name it (null is Theme default; anything else is no choice). */
+function codeFaceOf(raw: unknown): CodeFaceValue | undefined {
+  switch (raw) {
+    case null:
+      return null;
+    case "jetbrains-mono":
+    case "fira-code":
+    case "ibm-plex-mono":
+    case "source-code-pro":
+      return raw;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The browser-theme store's one read point: themes.mode, themes.light and themes.dark, read fresh from localStorage
+ * through their declarations (older single-theme records keep their base's pick and mode). The form's row read
+ * (src/lib/settings-forms/themes.ts valuesNow) reads through it.
+ */
+export function themeInForce(): InForceOf<"themes.mode" | "themes.light" | "themes.dark"> {
+  const d = storedJson(THEME_KEY);
+  const old = d !== undefined && d.v === undefined && "id" in d;
+  const oldBase: ThemeBase = d?.base === "light" ? "light" : "dark";
+  const oldPick = old ? storedPick(d, oldBase) : undefined;
+  let mode: ThemeModeValue | undefined;
+  if (d !== undefined) {
+    if (d.v === 2) mode = d.mode === "light" || d.mode === "dark" || d.mode === "auto" ? d.mode : undefined;
+    else if (old) mode = oldPick ? oldBase : undefined;
+  }
+  const pickOf = (slot: ThemeBase): StoredTheme | null | undefined => {
+    if (d === undefined) return undefined;
+    if (d.v === 2) {
+      if (!(slot in d)) return undefined;
+      const raw = d[slot];
+      if (raw === null) return null;
+      return storedPick(raw, slot) ?? undefined;
+    }
+    if (old && oldBase === slot) return oldPick && oldPick.base === slot ? oldPick : undefined;
+    return undefined;
+  };
+  return {
+    "themes.mode":
+      mode === undefined
+        ? { value: DEFAULT_THEME_MODE, why: "default", stored: undefined }
+        : { value: mode, why: "stored", stored: mode },
+    "themes.light": pickForce(pickOf("light")),
+    "themes.dark": pickForce(pickOf("dark")),
+  };
+}
+
+/** The browser-typography store's one read point: themes.text-font and themes.code-font read afresh from localStorage. */
+export function typographyInForce(): InForceOf<"themes.text-font" | "themes.code-font"> {
+  const d = storedJson(TYPOGRAPHY_KEY);
+  const textPresent = d !== undefined && "text" in d;
+  const codePresent = d !== undefined && "mono" in d;
+  const text = textPresent ? textFaceOf(d.text) : undefined;
+  const code = codePresent ? codeFaceOf(d.mono) : undefined;
+  return {
+    "themes.text-font": text === undefined ? { value: null, why: "default", stored: undefined } : { value: text, why: "stored", stored: text },
+    "themes.code-font": code === undefined ? { value: null, why: "default", stored: undefined } : { value: code, why: "stored", stored: code },
+  };
+}
+
+/** The browser-text-size store's one read point: themes.text-size, one plain value, read afresh from localStorage. */
+export function textSizeInForce(): InForceOf<"themes.text-size"> {
+  let raw: unknown;
+  try {
+    raw = readKey(localStorage, TEXT_SIZE_KEY);
+  } catch {
+    raw = null;
+  }
+  const size: TextSizeValue | undefined = raw === "small" || raw === "medium" || raw === "large" ? raw : undefined;
+  return {
+    "themes.text-size": size === undefined ? { value: DEFAULT_TEXT_SIZE, why: "default", stored: undefined } : { value: size, why: "stored", stored: size },
+  };
+}
+
+/** Whether the system asks for light, as the painted store last read it (the list note under Auto). */
+export function systemPrefersLight(): boolean {
+  return systemLight();
+}
+
+/**
+ * Read the theme list again and reconcile the picks against it: GET /api/themes, then reconcileTheme
+ * (a pick whose file is gone, broken or on the other base falls back to its built-in, and a pick whose
+ * file changed is re-cached). Settings → Themes' Refresh, its list poll and its Try Again call this.
+ */
+export async function refreshThemes(t: Transport): Promise<ThemeList> {
+  const answer = await route<ThemeList>(t, "/api/themes");
+  if (!answer.ok) throw new Error(answer.message);
+  reconcileTheme(answer.body);
+  return answer.body;
 }
 
 /** Back to the starting setup, the `?theme=default` reset: the record removed, so Dark mode with

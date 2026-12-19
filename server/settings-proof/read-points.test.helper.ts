@@ -38,6 +38,7 @@ import { claudePoolInForce } from "../claude-pool/agent";
 import { sessionProfilesInForce } from "../profiles-store";
 import { defaultProfileInForce } from "../default-profile";
 import { voiceSettingsInForce } from "../voice/settings";
+import { textSizeInForce, themeInForce, typographyInForce } from "../../src/lib/theme";
 import { mergeDefInForce } from "../../shared/project-contract";
 import { strategyInForce } from "../merge-queue/strategy";
 import { queueSwitchInForce } from "../merge-queue/switch";
@@ -112,6 +113,10 @@ export const READ_POINTS: ReadPoints = {
   "merge-def": { by: "shared/project-contract.ts#mergeDefInForce", read: () => mergeDefInForce(process.cwd()) as unknown as InForceOf<"merge-queue.land" | "merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches" | "merge-queue.scan" | "merge-queue.checks" | "merge-queue.reuse" | "merge-queue.review"> },
   // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
   "voice-settings": { by: "server/voice/settings.ts#voiceSettingsInForce", read: () => voiceSettingsInForce() },
+  // Settings → Themes' browser stores: each reads localStorage afresh through its declaration (src/lib/theme.ts).
+  "browser-theme": { by: "src/lib/theme.ts#themeInForce", read: () => themeInForce() },
+  "browser-typography": { by: "src/lib/theme.ts#typographyInForce", read: () => typographyInForce() },
+  "browser-text-size": { by: "src/lib/theme.ts#textSizeInForce", read: () => textSizeInForce() },
   // Settings → Profiles' default: the chosen profile id of <state root>/default-profile.json.
   "default-profile": { by: "server/default-profile.ts#defaultProfileInForce", read: () => defaultProfileInForce() as unknown as InForceOf<"profiles.default"> },
   // Settings → Profiles' helper library: the profiles list of <agent dir>/subagent-profiles.json.
@@ -152,8 +157,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "outreach", "browser-theme", "browser-typography",
-      "browser-text-size", "browser-keyboard-set",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "outreach", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

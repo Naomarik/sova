@@ -258,6 +258,22 @@ test("reconcileTheme re-applying an edited theme keeps the pick on top", () => {
   assert.equal(style.get("--font-body"), fontById("text", "noto-sans")!.stack);
 });
 
+test("reconcileTheme: an unreadable folder keeps the pick, and an edited theme re-applies with the font overrides kept", () => {
+  reset();
+  setTypography({ text: "noto-sans", mono: "fira-code" });
+  pickTheme({ id: "dracula", base: "dark", tokens: { bg: "#282a36" } });
+  // An unreadable folder alone (built-ins only, and it says so) never drops the pick.
+  reconcileTheme(list([info({ id: "dark", name: "Dark", tokens: {} })], "EACCES: permission denied"));
+  assert.equal(activeThemeId(), "dracula");
+  assert.equal(droppedTheme(), null);
+  assert.equal(style.get("--color-bg"), "#282a36");
+  // The next readable list has the edited file: its tokens re-apply, and both font overrides stay on top.
+  reconcileTheme(list([info({ tokens: { bg: "#111111", "font-body": '"Other", sans-serif', "font-mono": '"Other Mono", monospace' } })]));
+  assert.equal(style.get("--color-bg"), "#111111");
+  assert.equal(style.get("--font-body"), fontById("text", "noto-sans")!.stack);
+  assert.equal(style.get("--font-mono"), fontById("mono", "fira-code")!.stack);
+});
+
 test("boot: the stored pick is painted before first paint even with no stored theme", () => {
   reset();
   store.set(TYPOGRAPHY_KEY, JSON.stringify({ text: "ibm-plex-sans", mono: "ibm-plex-mono" }));
@@ -265,6 +281,26 @@ test("boot: the stored pick is painted before first paint even with no stored th
   assert.match(style.get("--font-body")!, /^"IBM Plex Sans"/);
   assert.match(style.get("--font-mono")!, /^"IBM Plex Mono"/);
   assert.equal(attributes.has("data-theme"), false, "no theme stored: still the built-in dark");
+});
+
+test("boot: fonts and text size reach the root before the first render, an unknown font is the theme's and a bad size is Medium", () => {
+  reset();
+  store.set(TYPOGRAPHY_KEY, JSON.stringify({ text: "ibm-plex-sans", mono: "ibm-plex-mono" }));
+  store.set(TEXT_SIZE_KEY, "large");
+  // applyStoredTheme is what main.tsx runs synchronously before render().
+  applyStoredTheme();
+  assert.match(style.get("--font-body")!, /^"IBM Plex Sans"/);
+  assert.match(style.get("--font-mono")!, /^"IBM Plex Mono"/);
+  assert.equal(style.get("--fs-body"), "15.5px");
+  // A stored value that names no bundled font is the theme's own; an unknown size is Medium (nothing written).
+  store.set(TYPOGRAPHY_KEY, JSON.stringify({ text: "not-a-font", mono: "not-a-font" }));
+  store.set(TEXT_SIZE_KEY, "gigantic");
+  applyStoredTheme();
+  assert.equal(style.has("--font-body"), false);
+  assert.equal(style.has("--font-mono"), false);
+  assert.deepEqual(typography(), { text: null, mono: null });
+  assert.equal(style.has("--fs-body"), false);
+  assert.equal(textSize(), "medium");
 });
 
 test("boot: a stored value that isn't a catalogue id is no pick at all", () => {

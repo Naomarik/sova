@@ -1,12 +1,3 @@
 {
-  "pending": [
-    "themes.theme-fonts",
-    "themes.refresh",
-    "themes.mode × page × opened",
-    "themes.light × page × opened",
-    "themes.dark × page × opened",
-    "themes.text-font × page × opened",
-    "themes.code-font × page × opened",
-    "themes.text-size × page × opened"
-  ]
+  "pending": []
 }

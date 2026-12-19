@@ -7,7 +7,8 @@
  * (src/lib/theme-prepaint.ts prepaintTheme, the script index.html runs first). The system asks for light, so Auto wears
  * light. Page modules are imported when a place first acts.
  */
-import type { SettingBinding } from "../engine.test.helper";
+import type { ActionBinding, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
+import type { Transport } from "../../../shared/settings-kit";
 import { FS_DEFAULT, fontById } from "../../../src/lib/typography";
 
 /** One document's root, as the page writes it: its attribute and custom properties. */
@@ -71,7 +72,12 @@ async function prepainted(property?: string): Promise<{ base: string; value?: st
 }
 /** A page loaded before the save: what its pre-paint put on, kept. */
 const loadedBefore = (property?: string) => ({ take: () => prepainted(property), observe: async (h: unknown) => h });
-const OTHER_TAB = { pending: "another tab of this browser, repainted by its storage event: the page's modules load once per process here" } as const;
+/**
+ * A page already open (the `page × opened` places: mode, picks, fonts, size): its reactive reads follow the client
+ * source's signals at once (src/lib/themes-page-open.browser.test.ts proves them held before the save and read again
+ * after it); here the window's root, which the store repaints on every save, is taken before and read again after.
+ */
+const openPage = <O,>(observe: () => Promise<O>) => ({ take: observe, observe: () => observe() });
 
 type Pick = { id: string; base: "light" | "dark"; tokens: Record<string, string> };
 const SURFACE = "--color-surface";
@@ -91,7 +97,7 @@ const atOnce = (seam: string, property: string | undefined, expect: (v: any) => 
   seam,
   observe: () => worn(property),
   expect,
-  opened: OTHER_TAB,
+  opened: openPage(() => worn(property)),
 });
 const beforeFirstPaint = (property: string | undefined, expect: (v: any) => unknown) => ({
   seam: "src/lib/theme-prepaint.ts prepaintTheme (index.html's first script): the next page's root before its first frame",
@@ -150,14 +156,90 @@ export const THEMES_BINDINGS = {
     places: {
       page: {
         seam: "src/lib/theme.ts setTextSize → paint: this window's root, its body text against the default scale",
-        observe: async () => {
-          const w = await worn("--fs-body");
-          const px = w.value === undefined ? undefined : parseFloat(w.value);
-          return px === undefined ? "the default scale" : px < FS_DEFAULT.body! ? "smaller" : px > FS_DEFAULT.body! ? "larger" : "the same size, written";
-        },
+        observe: () => wornSize(),
         expect: (v: "small" | "medium" | "large") => (v === "small" ? "smaller" : v === "large" ? "larger" : "the default scale"),
-        opened: OTHER_TAB,
+        opened: openPage(wornSize),
       },
     },
   },
 } satisfies Record<string, SettingBinding>;
+
+/** The body size on this window's root, against the default scale. */
+async function wornSize(): Promise<string> {
+  const w = await worn("--fs-body");
+  const px = w.value === undefined ? undefined : parseFloat(w.value);
+  return px === undefined ? "the default scale" : px < FS_DEFAULT.body! ? "smaller" : px > FS_DEFAULT.body! ? "larger" : "the same size, written";
+}
+
+/** What this window wears of one theme's tokens and faces, and the dropped-pick notice: the Refresh effect. */
+async function wornRefresh(): Promise<{ surface: string; dropped: string | null }> {
+  await page();
+  const root = theWindow();
+  return { surface: root.style.get("--color-surface") ?? "built-in", dropped: (await page()).droppedTheme()?.id ?? null };
+}
+let refreshFile = "";
+
+/**
+ * Themes' two declared buttons, pressed as the screen presses them:
+ * - Refresh: GET /api/themes again (server/themes.ts listThemes) through src/lib/theme.ts refreshThemes and its
+ *   reconcileTheme: a picked user theme whose file was removed falls back to the built-in Dark and the notice names it.
+ * - Use Theme Fonts: src/lib/theme.ts clearTypography: both faces leave the window's root and the theme's own faces
+ *   from the picked theme are back.
+ */
+export const THEMES_ACTIONS = {
+  "themes.refresh": {
+    press: async (env: ProofEnv) => {
+      if (refreshFile) (await import("node:fs")).rmSync(refreshFile, { force: true });
+      const { refreshThemes } = await import("../../../src/lib/theme");
+      const t: Transport = (path, init) => env.request(path, init);
+      await refreshThemes(t);
+      return new Response("{}");
+    },
+    places: {
+      page: {
+        seam: "src/lib/theme.ts refreshThemes (GET /api/themes, the server/themes.ts listThemes answer, then reconcileTheme): the list read again, a pick whose file is gone back on its built-in, the notice naming it",
+        arrange: async () => {
+          await fresh();
+          const { mkdirSync, writeFileSync } = await import("node:fs");
+          const { join } = await import("node:path");
+          const { userThemesDir } = await import("../../themes");
+          const dir = userThemesDir();
+          mkdirSync(dir, { recursive: true });
+          refreshFile = join(dir, "proof-refresh.json");
+          writeFileSync(refreshFile, JSON.stringify({ name: "Proof Refresh", extends: "dark", colors: { bg: "#123456", surface: "#123456" } }));
+          const t = await page();
+          t.pickTheme({ id: "proof-refresh", base: "dark", tokens: { surface: "#123456" } });
+          return undefined;
+        },
+        observe: async () => wornRefresh(),
+        before: { surface: "#123456", dropped: null },
+        after: { surface: "built-in", dropped: "proof-refresh" },
+      } satisfies EffectProof<{ surface: string; dropped: string | null }>,
+    },
+  },
+  "themes.theme-fonts": {
+    press: async () => {
+      (await page()).clearTypography();
+      return new Response("{}");
+    },
+    places: {
+      page: {
+        seam: "src/lib/theme.ts clearTypography (what Use Theme Fonts calls): both font overrides taken off the window's root, the picked theme's own faces back",
+        arrange: async () => {
+          await fresh();
+          const t = await page();
+          t.pickTheme({ id: "proof-fonts", base: "dark", tokens: { "font-body": '"Iosevka", sans-serif', "font-mono": '"Iosevka Mono", monospace' } });
+          t.setTypography({ text: "inter", mono: "fira-code" });
+          return undefined;
+        },
+        observe: async () => {
+          await page();
+          const root = theWindow();
+          return { body: root.style.get("--font-body") ?? "", mono: root.style.get("--font-mono") ?? "" };
+        },
+        before: { body: fontById("text", "inter")!.stack, mono: fontById("mono", "fira-code")!.stack },
+        after: { body: '"Iosevka", sans-serif', mono: '"Iosevka Mono", monospace' },
+      } satisfies EffectProof<{ body: string; mono: string }>,
+    },
+  },
+} satisfies Record<string, ActionBinding>;

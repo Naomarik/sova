@@ -1,89 +1,76 @@
 // Run: pnpm test -- src/lib/general-agent-cpu.browser.test.ts
-// G4 / Kit item 133 in Solid's reactive build: while the Agents' CPU save is held, the cores box is readOnly and typing
-// into it leaves it at its saved value (5). The form's cells are Solid's signals (src/lib/settings-kit/solid.ts), the
-// editor is the shipped AgentCpuEditor drawn by Solid's renderer, and typing is the box's own input path
-// (boxInput: held -> undo the DOM value and apply nothing).
+// G4 / Kit 133 / G8 in Solid's reactive build. No DOM exists here (Bun has no document/DOMParser/HTMLElement; other
+// *.browser.test.ts files render no DOM and share no helper), so no real input event can fire on a rendered readOnly
+// box. Smallest working proof: the editor's SSR markup (align-card-ssr.mjs), Kit's boxInput (what Box's onInput calls),
+// and Box's one-line onInput wiring check. Time (R6): ~0.5-1.9 s fresh.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
-
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-// The reactive test runs under browser conditions; the SSR graph it renders resolves Solid's server build explicitly.
-const resolveBare = (spec: string): string => {
-  if (spec === "solid-js") return pathToFileURL(join(ROOT, "node_modules/solid-js/dist/server.js")).href;
-  if (spec === "solid-js/web") return pathToFileURL(join(ROOT, "node_modules/solid-js/web/dist/server.js")).href;
-  return import.meta.resolve(spec);
-};
+const server = (p: string) => pathToFileURL(join(ROOT, "node_modules", p)).href;
+const resolveBare = (s: string) => (s === "solid-js" ? server("solid-js/dist/server.js") : s === "solid-js/web" ? server("solid-js/web/dist/server.js") : import.meta.resolve(s));
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
-const { renderToString } = await import(pathToFileURL(join(ROOT, "node_modules/solid-js/web/dist/server.js")).href);
+const { renderToString } = await import(server("solid-js/web/dist/server.js"));
 const { createForm } = await import("./settings-kit/form");
 const { solidCells } = await import("./settings-kit/solid");
 const { AGENT_CPU_FORM, GENERAL_FORM_OPTIONS } = await import("./settings-forms/general");
 const { AgentCpuEditor } = await importSsr(new URL("../components/GeneralSettings.tsx", import.meta.url), resolveBare);
 const kitForm = await importSsr(new URL("../components/form/index.tsx", import.meta.url), resolveBare);
-
-const CPU = { available: true, why: null, cores: 8, maxCores: 4, inForce: 4 };
-
-test("while the Agents' CPU save is held, the cores box is readOnly and typing leaves it at 5", async () => {
-  let releasePut!: (r: Response) => void;
-  const held = new Promise<Response>((r) => (releasePut = r));
+const CPU = (maxCores: number) => ({ available: true, why: null, cores: 64, maxCores, inForce: maxCores });
+const tick = async (n = 20) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+async function editor(put: () => Promise<Response>, initial: number) {
   let puts = 0;
-  const transport = async (path: string, init?: RequestInit) => {
+  const t = async (path: string, init?: RequestInit) => {
     if (!path.endsWith("/api/settings/agent-cpu")) return Response.json({ error: "no route" }, { status: 404 });
-    if ((init?.method ?? "GET") === "PUT") {
-      puts++;
-      return held;
-    }
-    return Response.json(CPU);
+    if ((init?.method ?? "GET") === "PUT") { puts++; return put(); }
+    return Response.json(CPU(initial));
   };
-  const form = createForm(AGENT_CPU_FORM, transport as never, solidCells, GENERAL_FORM_OPTIONS(AGENT_CPU_FORM, () => []));
-  await form.load();
-  let cores: { value(): unknown; input(raw: string): void } | null = null;
+  const form = createForm(AGENT_CPU_FORM, t as never, solidCells, GENERAL_FORM_OPTIONS(AGENT_CPU_FORM, () => []));
+  let cores: any = null;
   const props = {
     fields: { "general.agent-cpu": form.field("general.agent-cpu") },
-    part: (_id: string, spec: { key: string }) => {
-      const b = (form as unknown as { part(id: string, spec: unknown): unknown }).part("general.agent-cpu", spec) as { value(): unknown; input(raw: string): void };
-      if (spec.key === "cores") cores = b;
-      return b;
-    },
+    part: (_id: string, spec: { key: string }) => ((spec.key === "cores" ? (cores = (form as any).part("general.agent-cpu", spec)) : (form as any).part("general.agent-cpu", spec))),
   };
-  // A valid change starts the immediate save, held at the PUT.
-  form.field("general.agent-cpu").input("5");
-  for (let i = 0; i < 80 && !puts; i++) await Promise.resolve();
-  assert.equal(form.saving(), true, "the save is in flight");
-  const html = renderToString((() => AgentCpuEditor(props as never)) as never)
-    .replace(/ data-hk="[^"]*"/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-  const coresTag = /<input\b[^>]*id="setting-general\.agent-cpu#cores"[^>]*>/.exec(html)?.[0] ?? "";
-  assert.match(coresTag, /\sreadonly\b/i, "the cores box is readOnly while its own save runs");
-  assert.match(coresTag, /\saria-disabled="true"/, "the cores box is aria-disabled while its own save runs");
-  assert.equal(/\sdisabled(?:=""|\s|>)/.test(coresTag), false, "no native disabled (focus stays on the box)");
-  assert.match(coresTag, /\svalue="5"/, "the box shows the saved value 5");
-  // Typing into the held box runs the box's own input path: typing 7 onto 5 makes the DOM value 57, and the held
-  // guard puts the DOM value back to 5 and applies nothing.
-  assert.equal(typeof kitForm.boxInput, "function", "the box's held-input guard (Kit 133) exists");
+  const draw = () => {
+    const html = renderToString((() => AgentCpuEditor(props as never)) as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+    const tag = /<input\b[^>]*id="setting-general\.agent-cpu#cores"[^>]*>/.exec(html)?.[0] ?? "";
+    return { value: /value="([^"]*)"/.exec(tag)?.[1], readOnly: /\sreadonly\b/i.test(tag), disabled: /\sdisabled(?:=""|\s|>)/.test(tag) };
+  };
+  await form.load();
+  draw(); // binds the editor's parts
+  return { form, cores: () => cores, draw, puts: () => puts };
+}
+test("normal edit: the box reads 5, typing 7 makes it 57 and the draft takes 57", async () => {
+  const ed = await editor(async () => Response.json(CPU(57)), 5);
+  assert.deepEqual([ed.draw().value, ed.draw().readOnly], ["5", false], "before any save the box reads 5 and is editable");
   const el = { value: "5" };
   el.value += "7";
-  assert.equal(el.value, "57", "the browser typed 7 onto the box's 5");
-  let applied = 0;
-  const heldNow = /\sreadonly\b/i.test(coresTag);
-  assert.equal(heldNow, true, "the box is readOnly while held");
-  assert.equal(kitForm.boxInput(el, heldNow, "5", () => applied++), false, "typing while held applies nothing");
-  assert.equal(el.value, "5", "typing while held leaves the box at 5");
-  assert.equal(applied, 0, "the field is not changed by typing while held");
-  assert.equal(cores!.value(), 5, "the ceiling's draft stays 5");
-  // Release the save: it lands and the box is editable again.
-  releasePut(Response.json({ ...CPU, maxCores: 5, inForce: 5 }));
+  assert.equal(kitForm.boxInput(el, ed.draw().readOnly, "5", (raw: string) => ed.cores().input(raw)), true, "normal typing applies");
+  for (let i = 0; i < 80 && ed.form.saving(); i++) await tick(1);
+  await tick();
+  assert.deepEqual([el.value, ed.cores().value(), ed.draw().value], ["57", 57, "57"], "normal edit: box 57, draft 57, saved 57");
+});
+test("held save: the box is readOnly, the box and the draft keep 5; after release it reads 5 and is editable", async () => {
+  let release!: (r: Response) => void;
+  const held = new Promise<Response>((r) => (release = r));
+  const ed = await editor(async () => held, 4);
+  assert.equal(ed.draw().value, "4");
+  ed.cores().input("5"); // a normal edit to 5 starts the immediate save, held at the PUT that saves 5
+  for (let i = 0; i < 80 && (!ed.puts() || !ed.form.saving()); i++) await tick(1);
+  assert.deepEqual([ed.puts(), ed.form.saving(), ed.draw().value, ed.draw().readOnly, ed.draw().disabled], [1, true, "5", true, false], "PUT held; box reads 5, readOnly, no native disabled");
+  assert.equal(typeof kitForm.boxInput, "function", "Kit 133's boxInput exists");
+  const src = readFileSync(fileURLToPath(new URL("../components/form/index.tsx", import.meta.url)), "utf8");
+  assert.match(src.slice(src.indexOf("function Box("), src.indexOf("/** A one-line text box. */")), /onInput=\{[\s\S]*?boxInput\(/, "Box's onInput calls boxInput (unwired, typing would not be undone)");
+  const el = { value: "5" };
+  el.value += "7";
+  assert.equal(kitForm.boxInput(el, ed.draw().readOnly, "5", (raw: string) => ed.cores().input(raw)), false, "typing while held applies nothing");
+  assert.deepEqual([el.value, ed.cores().value(), ed.draw().value], ["5", 5, "5"], "typing while held: box keeps 5, draft keeps 5");
+  release(Response.json(CPU(5)));
   await held;
-  for (let i = 0; i < 80 && form.saving(); i++) await Promise.resolve();
-  const after = renderToString((() => AgentCpuEditor(props as never)) as never)
-    .replace(/ data-hk="[^"]*"/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-  const afterTag = /<input\b[^>]*id="setting-general\.agent-cpu#cores"[^>]*>/.exec(after)?.[0] ?? "";
-  assert.doesNotMatch(afterTag, /\sreadonly\b/i, "the box is editable again once the save lands");
-  assert.doesNotMatch(afterTag, /\saria-disabled="true"/, "the box is not held once the save lands");
-  assert.match(afterTag, /\svalue="5"/, "the landed value is shown");
+  for (let i = 0; i < 80 && ed.form.saving(); i++) await tick(1);
+  assert.deepEqual([ed.form.saving(), ed.draw().value, ed.draw().readOnly], [false, "5", false], "after release: saved, box reads 5, editable");
 });

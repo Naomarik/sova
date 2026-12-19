@@ -201,6 +201,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
       },
       saving: () => false,
       error: () => lastError,
+      said: () => null,
       async save(): Promise<SaveOutcome> {
         if (!loaded) return { status: "skipped", why: "not-loaded" };
         if (form.problem()) return { status: "skipped", why: "invalid" };

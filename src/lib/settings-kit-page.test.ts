@@ -1,0 +1,126 @@
+// The Settings kit's page banners (src/components/form/page.tsx), rendered with Solid's SSR build over real forms
+// (src/lib/settings-kit/form.ts) on a fake server: a failed read at the top with its reason, a failed save in the
+// screen's words or the kit's, "Saved, with notes." while a landed save's notes stand, and an immediate form that
+// says its failure on the row only.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FormBinding, FormRead, FormSpec, Page, SettingOnlyId, Transport, Values } from "../../shared/settings-kit";
+import { plainCells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { readRoute, route } from "./settings-kit/http";
+import "./settings-kit/all-declarations.test.helper";
+
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { renderToString } = await import("solid-js/web");
+const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+
+const html = (f: () => unknown) =>
+  renderToString(f as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+
+/** A server holding one document; `refuse` refuses a write in those words, `notes` are what a landed write says. */
+function fakeServer(doc: Record<string, unknown>) {
+  const s = { doc: { ...doc }, readFails: null as string | null, refuse: null as string | null, notes: [] as string[] };
+  const t: Transport = async (_path, init) => {
+    if (!init?.method) return s.readFails ? Response.json({ error: s.readFails }, { status: 500 }) : Response.json(s.doc);
+    if (s.refuse) return Response.json({ error: s.refuse }, { status: 400 });
+    s.doc = JSON.parse(String(init.body));
+    return Response.json(s.doc);
+  };
+  return { s, t };
+}
+
+function specOf<Ids extends SettingOnlyId>(ids: readonly Ids[], save: FormSpec<Ids>["save"], s: { notes: string[] }): FormSpec<Ids> {
+  const toRead = (doc: Record<string, unknown>): FormRead<Ids> => ({ values: Object.fromEntries(ids.map((id) => [id, doc[id]])) as Values<Ids> });
+  return {
+    screen: ids[0]!.slice(0, ids[0]!.indexOf(".")) as FormSpec<Ids>["screen"],
+    label: "Test form",
+    save,
+    settings: ids,
+    read: async (t) => toRead(await readRoute<Record<string, unknown>>(t, "/api/x")),
+    async write(t, next) {
+      const a = await route<Record<string, unknown>>(t, "/api/x", { method: "PUT", body: next });
+      return a.ok ? { ok: true, read: toRead(a.body), notes: [...s.notes] } : { ok: false, outcome: a.outcome, message: a.message, partial: false, status: a.status };
+    },
+  };
+}
+
+const ALIGN: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
+const GENERAL: Page<"general"> = { screen: "general", sections: [{ id: "lines", title: "Lines", items: [{ row: "general.summary-line" }] }] };
+const render = (page: Page<any>, form: FormBinding<any>, words: object = { readFailed: "Couldn't read the test settings." }) =>
+  html(() => kit.PageView({ page, forms: [form], words }));
+/** The banner under a mark: its tone, title and body. */
+const banner = (out: string, mark: string) => {
+  const m = new RegExp(`<div data-item="${mark}"><div class="banner banner-(\\w+)"[^>]*>.*?<p class="banner-title">(.*?)</p>(?:<p class="banner-body">(.*?)</p>)?`).exec(out);
+  return m ? { tone: m[1], title: m[2], body: m[3] } : null;
+};
+
+async function staged() {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  await form.load();
+  return { s, form };
+}
+
+test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  s.readFails = "The settings file is unreadable";
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  await form.load();
+  const out = render(ALIGN, form);
+  assert.deepEqual(banner(out, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read the test settings.", body: "The settings file is unreadable. Nothing was changed." });
+  assert.ok(out.indexOf("frame:alignment#load-error") < out.indexOf("data-section="), "above the sections");
+  assert.match(out, /<button[^>]*>Try Again<\/button>/);
+  const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
+  assert.equal(banner(own, "frame:alignment#load-error")?.body, "The settings file is unreadable. Your profiles are unchanged.");
+});
+
+test("a failed save: after the sections, in the kit's words or the screen's own", async () => {
+  const { s, form } = await staged();
+  s.refuse = "Visuals can't change while a card is open";
+  form.field("alignment.visuals").pick(true);
+  await form.save();
+  const out = render(ALIGN, form);
+  assert.deepEqual(banner(out, "frame:alignment#save-error"), { tone: "error", title: "Couldn't save the change.", body: "Visuals can't change while a card is open. Your saved setting is unchanged." });
+  assert.ok(out.indexOf("frame:alignment#save-error") > out.lastIndexOf("data-section="), "below the sections");
+  const own = render(ALIGN, form, { readFailed: "x", saveFailed: "Couldn't save the experimental settings.", saveUnchanged: "Your experiments are unchanged." });
+  assert.deepEqual(banner(own, "frame:alignment#save-error"), {
+    tone: "error",
+    title: "Couldn't save the experimental settings.",
+    body: "Visuals can't change while a card is open. Your experiments are unchanged.",
+  });
+});
+
+test("Saved, with notes.: a warning, one line per note, while nothing is unsaved; none for a save that said nothing", async () => {
+  const { s, form } = await staged();
+  s.notes = ["Open chats pick it up at their next message.", "The align mode reloads."];
+  form.field("alignment.visuals").pick(true);
+  await form.save();
+  const out = render(ALIGN, form);
+  assert.deepEqual(banner(out, "frame:alignment#save-notes"), {
+    tone: "warn",
+    title: "Saved, with notes.",
+    body: "Open chats pick it up at their next message.<br>The align mode reloads.",
+  });
+  assert.ok(out.indexOf("frame:alignment#save-notes") > out.lastIndexOf("data-section="), "below the sections");
+  form.field("alignment.visuals").pick(false);
+  assert.doesNotMatch(render(ALIGN, form), /#save-notes/, "an edit makes it old news");
+  s.notes = [];
+  await form.save();
+  assert.doesNotMatch(render(ALIGN, form), /#save-notes/, "landed, and said nothing");
+});
+
+test("an immediate form says a failed change on its row (<id>#failed) and draws no page save-error banner", async () => {
+  const { s, t } = fakeServer({ "general.summary-line": false });
+  const form = createForm(specOf(["general.summary-line"], "immediate", s), t, plainCells);
+  await form.load();
+  s.refuse = "Summary lines are off on this host";
+  form.field("general.summary-line").pick(true);
+  await form.save();
+  assert.equal(form.error()?.message, "Summary lines are off on this host", "the form holds the failure");
+  const out = render(GENERAL, form);
+  assert.match(out, /data-item="general\.summary-line#failed"[^>]*>Summary lines are off on this host\.</, "said on the row");
+  assert.doesNotMatch(out, /#save-error/, "and not again on the page");
+});

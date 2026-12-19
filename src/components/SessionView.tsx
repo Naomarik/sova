@@ -300,8 +300,11 @@ export function SessionView(props: {
   createEffect(on(transportChat, (id) => void (id && lookForTransport(id, true))));
   const liveTransport = () => liveTransportOf(transportChat());
 
-  /** The single-session view's head, unchanged: the whole width of the main column. */
+  /** The single-session view's head, unchanged: the whole width of the main column. The labels extensions show on
+      sessions (lib/label-show) are its own last line, under the row and across the head's whole width: in the row,
+      beside chips that never shrink, they got only what the title block had left. None, no line, today's head. */
   const FullHead = () => (
+    <>
     <header class="session-head">
       {props.lead}
       <div class="session-head-main">
@@ -335,8 +338,6 @@ export function SessionView(props: {
             </span>
           </Show>
         </p>
-        {/* The labels extensions show on sessions (lib/label-show): each with its name, under the folder; none, no line. */}
-        <HeadLabels items={shownLabels()} />
         <TransportHeadStatus t={liveTransport()} onOpen={() => openTransport(path)} />
       </div>
       {/* The chat's project, first of the head's actions: its page, on the host that holds the chat. */}
@@ -385,6 +386,9 @@ export function SessionView(props: {
         <Icon name="info" />
       </button>
     </header>
+    {/* Each label with its name, under the title, folder and chips; none, no line. */}
+    <HeadLabels items={shownLabels()} />
+    </>
   );
 
   return (

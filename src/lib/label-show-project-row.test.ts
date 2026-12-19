@@ -95,3 +95,24 @@ test("the record's labels pass the same checks as every row's: no line for none,
   assert.deepEqual(lines(drawTab([coding()])), []);
   assert.deepEqual(lines(drawTab([coding({ labels: { boxes: { project: "web\u202eshop" }, other: { project: "nope" } } })])), []);
 });
+
+test("each row kind says \"No branch\" exactly when it shows no labels line and has no branch", () => {
+  const listedAs = (labels?: Record<string, Record<string, string>>): SessionSummary =>
+    ({ id: "c-1", path: "/state/sessions/c.jsonl", cwd: "/work/web-shop", title: "Fix the rounding", createdAt: "2026-02-01T00:00:00.000Z", lastActiveAt: "2026-02-01T00:00:00.000Z", model: null, project: { projectId: "p-1", projectName: "web-shop", kind: "coding", operator: true }, ...(labels ? { labels } : {}) }) as SessionSummary;
+  const LABELS = { boxes: { project: "web-shop" } };
+  for (const labelled of [false, true])
+    for (const branch of [null, "fix-rounding"]) {
+      const labels = labelled ? LABELS : undefined;
+      // The record alone (a row the session list doesn't hold), and the session list's own row of it (the board's row).
+      for (const [kind, html] of [
+        ["record", drawTab([coding({ branch, ...(labels ? { labels } : {}) })])],
+        ["listed", drawTab([coding({ branch })], [listedAs(labels)])],
+      ] as const) {
+        const what = `${kind} ${JSON.stringify({ labelled, branch })}`;
+        assert.match(html, /Fix the rounding/, what);
+        assert.equal(html.includes("board-act-details"), kind === "listed", `${what}: the board's row has Session details, the record's has none`);
+        assert.equal(lines(html).length, labelled ? 1 : 0, what);
+        assert.equal(html.includes("No branch"), !labelled && !branch, what);
+      }
+    }
+});

@@ -78,7 +78,10 @@ export interface ProjectRowParts {
 /** A turn in flight as this tab knows it, newer than the list (the sidebar's rule). */
 export const busyOf = (s: BoardRow["session"]) => !s.live && !!(localRunning()[s.path] ?? s.busy);
 
-export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group: BoardGroupKey; page?: ProjectRowParts; whereLine?: string }) {
+/** The board's third line, given whether the row shows an extension's labels (agents-board `whereLine`). */
+export type WhereLineOf = (labels: boolean) => string;
+
+export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group: BoardGroupKey; page?: ProjectRowParts; whereLine?: WhereLineOf }) {
   const r = () => props.row;
   const s = () => r().session;
   const now = () => props.ctx.now;
@@ -125,6 +128,10 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   const why = () => ((props.page ? props.page.needsYou : r().state === "needs-you") ? r().reason : null);
   /** The labels its extensions ask Sova to show, any host's row (lib/label-show). */
   const shownLabels = rowLabelItems(useContext(LabelShowContext), s);
+  /** The row shows a labels line: then Sova's own "No project" and "No branch" stay off it, decided from the very items
+      the line draws, so they go the moment the labels arrive and come back when they go. */
+  const labelled = () => shownLabels().length > 0;
+  const where = () => props.whereLine?.(labelled()) ?? "";
   /** The title link covers the row, so its hover carries the labels' names and whose they are too. */
   const titleHover = () => {
     const base = s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title;
@@ -181,13 +188,13 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           <Show
             when={props.page}
             fallback={
-              <Show when={host()} fallback={<SessionLine kind="by" text={props.whereLine} title={s().cwd} class="board-where" />}>
+              <Show when={host()} fallback={<SessionLine kind="by" text={where()} title={s().cwd} class="board-where" />}>
                 {/* Another host's session: its host first, drawn as the session list draws it, then where it belongs. */}
                 {(h) => (
                   <span class="psess-by board-where board-where-host">
                     <HostMark host={h()} />
                     <span class="board-where-text" title={s().cwd}>
-                      {props.whereLine}
+                      {where()}
                     </span>
                   </span>
                 )}
@@ -222,6 +229,7 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           path={s().path}
           cwd={s().cwd}
           tracked={(b) => !host() && !!s().branches?.some((x) => x.branch === b && x.exists)}
+          quietEmpty={labelled()}
           onChanged={() => (props.page ? props.page.onBranchesChanged() : props.ctx.onRefresh(s().path))}
         />
       }

@@ -66,7 +66,7 @@ const draw = (path: string): string =>
       onRefresh() {},
       onArchiveChanged() {},
     };
-    return solid.createComponent(SessionBoardRow as never, { row: row(path), ctx, group: "ready", whereLine: "sova" } as never);
+    return solid.createComponent(SessionBoardRow as never, { row: row(path), ctx, group: "ready", whereLine: () => "sova" } as never);
   })
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[^>]*-->/g, "");

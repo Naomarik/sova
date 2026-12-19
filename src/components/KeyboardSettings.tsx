@@ -45,9 +45,19 @@ export function KeyboardSettingsSection() {
   createEffect(() => {
     if (keyChangeRequest() && _form.loaded()) LIVE.pursueKeyChange();
   });
+  // Reset All Keys' kit confirm: Cancel returns focus to its opener (KEY-040), as today's own confirm did.
+  let wasAskingReset = false;
+  createEffect(() => {
+    const a = LIVE.actions["keyboard.reset-all"]!;
+    const asking = a.asking() !== null;
+    if (wasAskingReset && !asking && !a.running() && typeof document !== "undefined") {
+      queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all"] button') as HTMLElement | null)?.focus?.());
+    }
+    wasAskingReset = asking;
+  });
   onCleanup(() => {
     LIVE.reset();
     _form.reset();
   });
-  return <PageView page={PAGE} forms={[_form]} words={KEYBOARD_WORDS} views={KEYBOARD_VIEWS} editors={KEYBOARD_EDITORS} />;
+  return <PageView page={PAGE} forms={[_form]} words={KEYBOARD_WORDS} views={KEYBOARD_VIEWS} editors={KEYBOARD_EDITORS} actions={LIVE.actions} />;
 }

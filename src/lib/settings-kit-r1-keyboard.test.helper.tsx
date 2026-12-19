@@ -62,7 +62,7 @@ function state(
       fresh();
       const sc = keyboardScreen(forms as FormBinding<any>[], pageTransport, plainCells);
       await enter(forms, sc);
-      return {};
+      return { actions: sc.actions };
     },
   };
 }

@@ -326,44 +326,63 @@ test("the set actions: a new set copies the set in force and picks it here, rena
   assert.equal(form.error(), null);
 });
 
-test("delete asks once with today's sentence, Cancel sends nothing, and Delete Set removes it and falls back to the first set", async () => {
+test("delete is a Kit ButtonRow over keyboard.delete-set with Kit's confirm: asks once with today's sentence, Cancel sends nothing, and Delete Set removes it and falls back to the first set", async () => {
   const { s, form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
   field(form, "keyboard.set").pick({ id: "laptop", name: "Laptop" });
   await form.save();
-  render(form);
-  sc.openDelete();
-  const asking = render(form);
+  const out = render(form);
+  assert.match(elementsOf(out, "keyboard.delete-set")[0] ?? "", /class="[^"]*\brow-button\b[^"]*"/, "Delete Set is a Kit ButtonRow");
+  const b = sc.actions["keyboard.delete-set"]!;
   const question = "Laptop and the 1 key you chose in it go away. Your other sets stay.";
-  assert.equal(textOf(asking).split(question).length - 1, 1, "exactly one question shows");
-  assert.ok(!asking.includes("{the set"), "the declaration's template is never shown");
-  assert.equal(textOf(elementsOf(asking, "keyboard.delete-set#confirm")[0] ?? "").split(question).length - 1, 1, "the question is inside its confirm mark");
-  sc.cancelConfirm();
-  await new Promise((r) => setTimeout(r, 10));
+  const asks: string[] = [];
+  const declined = await b.press(async (q) => {
+    asks.push(typeof q === "string" ? q : q.join(" "));
+    return false;
+  });
+  assert.equal(declined.status, "skipped");
+  assert.deepEqual(asks, [question], "exactly one question, today's sentence (never the declaration's template)");
   assert.equal(s.puts.length, 0, "Cancel sends nothing");
-  assert.equal(sc.confirming(), null);
-  sc.openDelete();
-  await sc.confirmDelete();
+  assert.equal(b.asking(), null);
+  // The kit confirm group: mark keyboard.delete-set#confirm, the question inside it, Delete Set / Cancel buttons.
+  void b.press(() => new Promise<never>(() => {}));
+  await new Promise((r) => setTimeout(r, 0));
+  const group = elementsOf(render(form), "keyboard.delete-set#confirm")[0] ?? "";
+  assert.ok(group.includes('role="group"'), "the kit's confirm group");
+  assert.ok(textOf(group).includes(question), "the question is inside its confirm mark");
+  assert.ok(textOf(group).includes("Delete Set") && textOf(group).includes("Cancel"));
+  assert.ok(!group.includes("{the set"), "the declaration's template is never shown");
+  (await import("./settings-kit/actions")).clearActionConfirms([b]);
+  const confirmed = await b.press(async () => true);
+  assert.equal(confirmed.status, "saved");
   assert.equal(s.puts.length, 1, "Delete Set sends one request");
   assert.deepEqual(s.puts[0]!.sets.map((x) => x.id), ["default"]);
   assert.equal(ks.currentPick(), null, "this browser falls back to the first set");
-  assert.equal(sc.confirming(), null);
   assert.equal(await said(), "Deleted the set Laptop. Default is in force in this browser now.");
 });
 
-test("Reset All Keys asks once with today's counts, Cancel sends nothing, confirming resets and Undo gives the keys back", async () => {
+test("Reset All Keys is a Kit ButtonRow over keyboard.reset-all with Kit's confirm: asks once with today's counts, Cancel sends nothing, confirming resets and Undo gives the keys back", async () => {
   const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
-  render(form);
-  sc.openResetAll();
-  const asking = render(form);
+  const out = render(form);
+  assert.match(elementsOf(out, "keyboard.reset-all")[0] ?? "", /class="[^"]*\brow-button\b[^"]*"/, "Reset All Keys is a Kit ButtonRow");
+  const b = sc.actions["keyboard.reset-all"]!;
   const question = "Every key in Default goes to Sova's defaults: the 1 you chose. Your other sets stay. To keep a copy of these keys, use New Set first.";
-  assert.equal(textOf(asking).split(question).length - 1, 1, "exactly one question shows");
-  assert.ok(!asking.includes("{what goes"), "the declaration's template is never shown");
-  assert.equal(textOf(elementsOf(asking, "keyboard.reset-all#confirm")[0] ?? "").split(question).length - 1, 1);
-  sc.cancelConfirm();
-  await new Promise((r) => setTimeout(r, 10));
+  const asks: string[] = [];
+  const declined = await b.press(async (q) => {
+    asks.push(typeof q === "string" ? q : q.join(" "));
+    return false;
+  });
+  assert.equal(declined.status, "skipped");
+  assert.deepEqual(asks, [question], "exactly one question, today's counts (never the declaration's template)");
   assert.equal(s.puts.length, 0, "Cancel sends nothing");
-  sc.openResetAll();
-  await sc.confirmResetAll();
+  void b.press(() => new Promise<never>(() => {}));
+  await new Promise((r) => setTimeout(r, 0));
+  const group = elementsOf(render(form), "keyboard.reset-all#confirm")[0] ?? "";
+  assert.ok(group.includes('role="group"'));
+  assert.ok(textOf(group).includes(question));
+  assert.ok(!group.includes("{what goes"));
+  (await import("./settings-kit/actions")).clearActionConfirms([b]);
+  const confirmed = await b.press(async () => true);
+  assert.equal(confirmed.status, "saved");
   assert.equal(s.puts.length, 1);
   assert.deepEqual(s.puts[0]!.sets[0]!.overrides, {}, "every key is back on today's defaults");
   assert.equal(await said(), "Every key in Default is on Sova's defaults now.");

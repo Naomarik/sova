@@ -28,7 +28,7 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
-import type { ActionBinding, ActionPartBinding, ButtonBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow } from "../components/form/key-recorder";
 import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, TextField } from "../components/form";
@@ -86,7 +86,7 @@ import {
   STALE_LINE,
   undoableReset,
 } from "./keyboard-sets";
-import { createAction, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, type ActionRun } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { solidCells } from "./settings-kit/solid";
@@ -111,24 +111,6 @@ const titleCase = (s: string) => s.replace(/\b([a-z])([a-z']*)/g, (w, c: string,
 const keysWord = (n: number) => `${n} ${n === 1 ? "key" : "keys"}`;
 /** "A", "A and B", "A, B, and C". */
 const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
-/** A binding whose question is today's filled template, read when the confirm opens (Kit 101 fills values at creation). */
-function withLiveConfirm<B extends ButtonBinding>(inner: B, live: () => string): B {
-  return {
-    ...inner,
-    press: (ask) => inner.press((_q, options, gate) => ask(live(), options, gate)),
-    asking: () => {
-      const a = inner.asking();
-      if (!a) return null;
-      return {
-        ...a,
-        get question() {
-          return live();
-        },
-      };
-    },
-  };
-}
-
 /** The part of Delete Set's declared confirm template this set fills: "... go" or "... goes". */
 const deletePhrase = (s: KeyboardSet): string => deleteQuestion(s).replace(/ away\. Your other sets stay\.$/, "");
 /** The part of Reset All Keys' declared confirm template this set fills (without the shared ending). */
@@ -175,10 +157,6 @@ export interface KeyboardState {
   nameKeyDown(e: { key: string; stopPropagation?(): void; preventDefault?(): void }): void;
   openDelete(): void;
   openResetAll(): void;
-  cancelConfirm(): void;
-  confirmDelete(): Promise<void>;
-  resetAll(): Promise<void>;
-  confirmResetAll(): Promise<void>;
   undoAll(): Promise<void>;
   showThem(): void;
   showAll(): void;
@@ -219,7 +197,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   // ---- temporary per-item state ----
   const [naming, setNaming] = createSignal<Naming | null>(null);
-  const [confirming, setConfirming] = createSignal<"delete" | "reset-all" | null>(null);
+
   const [focusedRow, setFocusedRow] = createSignal<KeyId | null>(null);
   const [recordingRow, setRecordingRow] = createSignal<KeyId | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
@@ -231,16 +209,20 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     if (typeof document === "undefined") return;
     (document.querySelector(`[data-item="keyboard.sets#${id}"] button`) as HTMLElement | null)?.focus?.();
   };
-  let resetAllButton: HTMLButtonElement | undefined;
   const focusId = (id: string) => {
     if (typeof document !== "undefined") queueMicrotask(() => document.getElementById(id)?.focus());
+  };
+  /** Focus the Reset All Keys opener (Kit's confirm cancel drops focus otherwise). */
+  const focusResetAll = (): void => {
+    if (typeof document === "undefined") return;
+    queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all"] button') as HTMLElement | null)?.focus?.());
   };
 
   const resetAllState = (): void => {
     setFocusedRow(null);
     setRecordingRow(null);
     setNaming(null);
-    setConfirming(null);
+    clearActionConfirms(Object.values(actions));
     setJudged(null);
     setOnly(null);
     setQuery("");
@@ -381,14 +363,21 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   // ---- the declared actions, run through the form ----
   const act = (id: keyof typeof KEYBOARD, run: ActionRun, opts: { hidden?: () => boolean } = {}): ActionBinding => {
     if (o.actions?.[id]) return o.actions[id]!;
-    const values = id === "keyboard.delete-set" ? { "the set and the keys you chose in it": "" } : id === "keyboard.reset-all" ? { "what goes to Sova's defaults": "" } : undefined;
-    const inner = createAction(KEYBOARD[id] as never, run, transport, cells, {
-      disabled: () => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : keysReadOnly() ? NEWER_LINE : null),
+    const values: Readonly<Record<string, string>> | undefined =
+      id === "keyboard.delete-set" ? { "the set and the keys you chose in it": "" } : id === "keyboard.reset-all" ? { "what goes to Sova's defaults": "" } : undefined;
+    // Kit 101 fills a declared template at creation; the question option gives the same words from live values at ask time.
+    const question = id === "keyboard.delete-set" ? () => deleteQuestion(set()) : id === "keyboard.reset-all" ? () => resetAllQuestion(set(), mac) : undefined;
+    return createAction(KEYBOARD[id] as never, run, transport, cells, {
+      disabled: () => {
+        if (!form.loaded()) return form.loadError() === null ? "Not read yet." : "Your keyboard sets couldn't be read.";
+        if (keysReadOnly()) return NEWER_LINE;
+        if (id === "keyboard.reset-all" && !canResetAll(set())) return `Every key in ${set().name} is Sova's default, on every system.`;
+        return null;
+      },
+      ...(question ? { question } : {}),
       ...(values ? { values } : {}),
       ...(opts.hidden ? { hidden: opts.hidden } : {}),
     });
-    const live = id === "keyboard.delete-set" ? () => deleteQuestion(set()) : id === "keyboard.reset-all" ? () => resetAllQuestion(set(), mac) : null;
-    return live ? withLiveConfirm(inner, live) : inner;
   };
 
   const actions: Record<string, ActionBinding> = {};
@@ -462,15 +451,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       if (c?.document.sets.some((x) => x.id === s.id)) {
         pickField().pick(oldPick);
         await form.save();
-      } else if (keysReadOnly()) setConfirming(null);
+      }
       return out.status === "refused" || out.status === "failed" ? out : skipped;
     }
-    setConfirming(null);
     const now = activeSet(c!.document, pickId());
     announce(`Deleted the set ${s.name}. ${now.name} is in force in this browser now.`);
     return done;
   };
-  let questionKept = "";
   const resetAllRun: ActionRun = async () => {
     const d = doc();
     const s = set();
@@ -485,7 +472,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       const c = confirmedSets();
       if (!c || !same(c.document.sets, next)) return skipped; // stale or newer: its notice says what happened
       offerResetUndo(s);
-      setConfirming(null);
       announce(`Every key in ${s.name} is on Sova's defaults now.`);
       return done;
     } finally {
@@ -507,12 +493,10 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   const startNew = (): void => {
     syncSet();
-    setConfirming(null);
     setNaming({ mode: "new", text: "", error: null });
   };
   const startRename = (): void => {
     syncSet();
-    setConfirming(null);
     setNaming({ mode: "rename", text: set().name, error: null });
   };
   const submitName = async (): Promise<void> => {
@@ -533,28 +517,18 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       void submitName();
     }
   };
+  /** Open a kit confirm from the factory (R1 named states and tests): a press whose ask waits. The UI's ButtonRow asks. */
   const openDelete = (): void => {
     syncSet();
     if (deleteRefusal(doc())) return;
     setNaming(null);
-    setConfirming("delete");
+    void actions["keyboard.delete-set"]!.press(() => new Promise<never>(() => {}));
   };
   const openResetAll = (): void => {
     syncSet();
     if (!canResetAll(set())) return;
     setNaming(null);
-    setConfirming("reset-all");
-  };
-  const cancelConfirm = (): void => {
-    const was = confirming();
-    setConfirming(null);
-    if (was === "reset-all") resetAllButton?.focus();
-  };
-  const confirmDelete = async (): Promise<void> => {
-    await actions["keyboard.delete-set"]!.press(() => Promise.resolve(true));
-  };
-  const confirmResetAll = async (): Promise<void> => {
-    await actions["keyboard.reset-all"]!.press(() => Promise.resolve(true));
+    void actions["keyboard.reset-all"]!.press(() => new Promise<never>(() => {}));
   };
   const undoAll = async (): Promise<void> => {
     syncSet();
@@ -572,7 +546,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     } else {
       offerResetUndo(before);
     }
-    resetAllButton?.focus();
+    focusResetAll();
   };
 
   const showThem = (): void => {
@@ -624,12 +598,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     return `Couldn't save that. ${err.message} Nothing changed.`;
   };
   const noticeMark = (text: string): string | undefined => (text === DAMAGED_LINE ? "keyboard.sets#damaged" : text === STALE_LINE ? "keyboard.sets#stale" : undefined);
-  const resetQuestion = (): string => {
-    if (resetting() && questionKept) return questionKept;
-    questionKept = resetAllQuestion(set(), mac);
-    return questionKept;
-  };
-
   const renderPick = (field: FieldBinding<KeyboardSetPick | null>): JSX.Element => (
     <fieldset class="field row-group kb-set" data-item="keyboard.set" aria-busy={rowBusy(field)}>
       <legend class="legend">Keyboard set</legend>
@@ -741,19 +709,27 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
               <Icon name="pencil" small />
               Rename Set
             </button>
-            {/* Unavailable, it stays in the Tab order with its reason under the row (aria-disabled, as elsewhere). */}
-            <button
-              type="button"
-              class="button button-sm button-destructive"
-              title={deleteRefusal(doc()) ?? "Delete this set"}
-              data-item="keyboard.delete-set"
-              aria-disabled={deleteRefusal(doc()) ? "true" : undefined}
-              disabled={busyLock() !== null}
-              aria-describedby={described(deleteRefusal(doc()) ? "kb-delete-why" : undefined)}
-              onClick={openDelete}
+            {/* Kit 142 gap (KEY-022): ButtonRow disables natively; the last-set button stays focusable today until Kit's
+                focusable disabled ButtonRow lands, so it stays a raw, unnamed button here (known red). */}
+            <Show
+              when={deleteRefusal(doc())}
+              fallback={<ButtonRow action={actions["keyboard.delete-set"]!} look="destructive" size="sm" title="Delete this set" confirmCopy={{ name: "Delete this set" }} />}
             >
-              Delete Set
-            </button>
+              {(why) => (
+                <button
+                  type="button"
+                  class="button button-sm button-destructive"
+                  title={why()}
+                  data-item="keyboard.delete-set"
+                  aria-disabled="true"
+                  disabled={busyLock() !== null}
+                  aria-describedby={described("kb-delete-why")}
+                  onClick={openDelete}
+                >
+                  Delete Set
+                </button>
+              )}
+            </Show>
           </div>
           <Show when={deleteRefusal(doc())}>
             {(why) => (
@@ -793,19 +769,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
             </div>
           )}
         </Show>
-        <Show when={confirming() === "delete"}>
-          <div class="kb-confirm" role="group" aria-label="Delete this set" data-item="keyboard.delete-set#confirm">
-            <p>{deleteQuestion(set())}</p>
-            <div class="kb-name-actions">
-              <button type="button" class="button button-sm button-destructive" disabled={actions["keyboard.delete-set"]!.running()} onClick={() => void confirmDelete()}>
-                Delete Set
-              </button>
-              <button type="button" class="button button-sm button-ghost" onClick={cancelConfirm}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Show>
       </>
     );
   };
@@ -813,50 +776,22 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const renderResetAll = (): JSX.Element => (
     <Show when={!keysReadOnly()}>
       <div class="kb-foot" data-item="keyboard.reset-all#foot">
-        <Show
-          when={confirming() === "reset-all"}
-          fallback={
-            <>
-              <button
-                type="button"
-                class="button button-sm"
-                id="kb-reset-all"
-                data-item="keyboard.reset-all"
-                ref={(el) => (resetAllButton = el)}
-                disabled={busyLock() !== null || !canResetAll(set())}
-                aria-describedby={described()}
-                title={canResetAll(set()) ? `Put every key in ${set().name} on Sova's defaults` : `Every key in ${set().name} is Sova's default, on every system.`}
-                onClick={() => {
-                  syncSet();
-                  setNaming(null);
-                  setConfirming("reset-all");
-                  focusId("kb-reset-all");
-                }}
-              >
-                Reset All Keys
-              </button>
-              <Show when={undoableReset()?.id === set().id}>
-                <div class="kb-line">
-                  <p>{`Every key in ${set().name} is on Sova's defaults now.`}</p>
-                  <button type="button" class="button button-sm" data-item="keyboard.reset-all#undo" disabled={busyLock() !== null} aria-describedby={described()} title={`Give ${set().name} back the keys it had`} onClick={() => void undoAll()}>
-                    <Icon name="undo" small />
-                    Undo
-                  </button>
-                </div>
-              </Show>
-            </>
-          }
-        >
-          <div class="kb-confirm" id="kb-reset-all-confirm" role="group" tabindex={-1} aria-label="Reset all keys" aria-describedby="kb-reset-all-why" data-item="keyboard.reset-all#confirm">
-            <p id="kb-reset-all-why">{resetQuestion()}</p>
-            <div class="kb-name-actions">
-              <button type="button" class="button button-sm button-destructive" disabled={actions["keyboard.reset-all"]!.running() || resetting()} onClick={() => void confirmResetAll()}>
-                Reset All Keys
-              </button>
-              <button type="button" class="button button-sm button-ghost" onClick={cancelConfirm}>
-                Cancel
-              </button>
-            </div>
+        <div class="kb-reset-row">
+          <ButtonRow
+            action={actions["keyboard.reset-all"]!}
+            size="sm"
+            title={canResetAll(set()) ? `Put every key in ${set().name} on Sova's defaults` : `Every key in ${set().name} is Sova's default, on every system.`}
+            confirmCopy={{ name: "Reset all keys" }}
+          />
+        </div>
+        <Show when={undoableReset()?.id === set().id}>
+          <div class="kb-line">
+            <p>{`Every key in ${set().name} is on Sova's defaults now.`}</p>
+            {/* Kit 142 gap (keyboard.reset-all#undo, find:false): stays raw until the part is declared. */}
+            <button type="button" class="button button-sm" data-item="keyboard.reset-all#undo" disabled={busyLock() !== null} aria-describedby={described()} title={`Give ${set().name} back the keys it had`} onClick={() => void undoAll()}>
+              <Icon name="undo" small />
+              Undo
+            </button>
           </div>
         </Show>
       </div>
@@ -1100,7 +1035,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     renderResetAll,
     naming,
     setNaming,
-    confirming,
+    confirming: () => (actions["keyboard.delete-set"]!.asking() ? "delete" : actions["keyboard.reset-all"]!.asking() ? "reset-all" : null),
     judged,
     focusRow: (id: KeyId | null) => setFocusedRow(id),
     focused: focusedRow,
@@ -1121,10 +1056,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     nameKeyDown,
     openDelete,
     openResetAll,
-    cancelConfirm,
-    confirmDelete,
-    resetAll: confirmResetAll,
-    confirmResetAll,
     undoAll,
     showThem,
     showAll,

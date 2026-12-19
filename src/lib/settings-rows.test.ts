@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SETTINGS } from "../../shared/settings/index";
-import { bindForTest } from "./settings-kit/testing";
+import { bindForTest } from "./settings-kit/testing.test.helper";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");

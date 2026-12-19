@@ -11,9 +11,10 @@
  * until its words function lands).
  */
 import { For, Match, Show, Switch, type JSX } from "solid-js";
-import type { EditorProps, FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, Page, PageItem, RowCopy, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
+import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
 import { ChoiceRow, NumberRow, SwitchRow, TextRow } from "./rows";
@@ -35,7 +36,7 @@ export interface PageViewProps<S extends Screen> {
   /** The screen's own parts that save nothing, by the page's `view` name. */
   views?: Readonly<Record<string, () => JSX.Element>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
-  editors?: Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>>;
+  editors?: Readonly<Record<string, EditorDraw<any>>>;
 }
 
 /** The field of `id` from the one form that holds it. */
@@ -89,10 +90,10 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(draw());
   }
   if ("editor" in item) {
-    const draw = props.view.editors?.[item.editor];
-    if (!draw) throw new Error(`settings kit: ${props.view.page.screen}'s page names the editor ${item.editor}, which the screen doesn't draw`);
-    const fields = Object.fromEntries(item.settings.map((id) => [id, fieldOf(forms, id)]));
-    return addressed(draw({ fields, ...(item.copy ? { copy: item.copy } : {}) }));
+    // One editor saves with one form: the form that holds all its settings.
+    const form = forms.find((f) => item.settings.every((id) => (f.spec.settings as readonly string[]).includes(id)));
+    if (!form) throw new Error(`settings kit: the editor ${item.editor}'s settings aren't all in one of the screen's forms`);
+    return addressed(<Editor item={item} form={form} editors={props.view.editors ?? {}} />);
   }
   if ("reset" in item) {
     // Stages each named setting's default, as any edit: Save Changes writes them.

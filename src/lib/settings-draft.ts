@@ -119,6 +119,8 @@ export interface DraftStoreOptions<D, S, R = S> {
 export interface GatedForm {
   tab: SettingsTab;
   label: string;
+  /** Made by the Settings kit (joinFooter): proven by the kit's generated per-setting tests (src/lib/settings-r2-*.test.ts). */
+  kit?: true;
   dirty(): boolean;
   problem(): string | null;
   saving(): boolean;
@@ -184,6 +186,7 @@ export function joinFooter(form: FormStatus): void {
   registry.push({
     tab: form.screen,
     label: form.label,
+    kit: true,
     dirty: form.dirty,
     problem: form.problem,
     saving: form.saving,

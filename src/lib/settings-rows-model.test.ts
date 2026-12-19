@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { DelegateOptions, ModelInfo, WorkerChoice } from "../../shared/protocol";
 import { loadDelegateCatalog } from "../components/form/model-catalog";
-import { bindForTest } from "./settings-kit/testing";
+import { bindForTest } from "./settings-kit/testing.test.helper";
 import { loadModels } from "./models";
 
 // @ts-expect-error untyped .mjs import

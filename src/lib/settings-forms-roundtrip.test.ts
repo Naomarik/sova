@@ -81,7 +81,7 @@ after(() => {
 const api = await import("./api");
 const { teamsSeed } = await import("./subagent-editor");
 const { gatedForms, resetAllDrafts } = await import("./settings-draft");
-const alignment = await import("./alignment-draft");
+await import("./alignment-draft");
 const baton = await import("./baton-settings-draft");
 const decision = await import("./decision-draft");
 const memory = await import("./memory-settings-draft");
@@ -172,14 +172,6 @@ const typed = (s: string) => (cur: unknown) => (typeof cur === "string" ? s : /^
 const pick = (backend: string, model: string, effort: string) => ({ backend, model, effort });
 const long = (n: number) => "x".repeat(n);
 
-/** Alignment's kit form: each draft key and the setting its field binds. */
-const ALIGNMENT_KEYS = [
-  ["eagerness", "alignment.eagerness"],
-  ["style", "alignment.style"],
-  ["visuals", "alignment.visuals"],
-  ["review", "alignment.review"],
-] as const;
-
 const form = (label: string) => {
   const f = gatedForms().find((g) => g.label === label);
   assert.ok(f, `no registered form "${label}"`);
@@ -235,22 +227,6 @@ const ROWS: Row[] = [
           return { ...cur, [k]: { ...cur[k], alignment: { eagerness: "careful" } } };
         },
       },
-    },
-  },
-  {
-    // A Settings kit form (src/lib/settings-forms/alignment.ts): driven through its field bindings, the row's own
-    // way in, until the kit's generated per-setting tests (src/lib/settings-r2-*.test.ts) take its row over.
-    label: "Alignment",
-    load: () => alignment.alignmentForm.load(),
-    draft: () => (alignment.alignmentForm.loaded() ? Object.fromEntries(ALIGNMENT_KEYS.map(([k, id]) => [k, alignment.alignmentForm.field(id).value()])) : null),
-    setDraft: (d: Json) => {
-      for (const [k, id] of ALIGNMENT_KEYS) if (d[k] !== alignment.alignmentForm.field(id).value()) alignment.alignmentForm.field(id).pick(d[k] as never);
-    },
-    fields: {
-      eagerness: { valid: "careful" },
-      style: { valid: "simplified" },
-      visuals: { valid: true },
-      review: { valid: true },
     },
   },
   {
@@ -476,7 +452,9 @@ const ROWS: Row[] = [
 describe("the table covers every Save-gated form and every field of each", () => {
   before(() => resetAllDrafts());
   test("one row per registered form, and no row for a form that isn't registered", () => {
-    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().map((f) => f.label).sort());
+    // A Settings kit form is proven by its generated per-setting tests (src/lib/settings-r2-*.test.ts), not here.
+    assert.deepEqual(ROWS.map((r) => r.label).sort(), gatedForms().filter((f) => !f.kit).map((f) => f.label).sort());
+    assert.ok(gatedForms().some((f) => f.kit && f.label === "Alignment"), "Alignment is the kit's");
   });
   for (const row of ROWS) {
     test(`${row.label}: one entry per field of its real draft`, async () => {

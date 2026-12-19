@@ -1,8 +1,8 @@
 // Run: pnpm test -- src/lib/settings-kit-summaries-policy.test.ts
 // SUM-032: Session titles' and the summary line's model offers respect the global model policy only, never the
 // subagent switches. A model merely off for subagents is still a title/summary model, so neither picker marks it
-// "off for subagents". The summary-line words (summarizer-form.ts) already do; the titles row's picker waits on Kit's
-// background-job offer mode (item 61) — red until it lands.
+// "off for subagents". The summary-line words (summarizer-form.ts) already do; the titles rows use Kit's
+// background-job offer mode (item 61, copy.offer: "background" with the screen's words on the page).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DelegateOptions } from "../../shared/protocol";

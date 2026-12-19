@@ -90,13 +90,22 @@ const baseOverride = (over: SummariesOverride = {}): SummariesOverride => ({
 
 const factOf = (text: string): FactBinding => ({ decl: longTitlesFact.decl, text: () => text, loading: () => false, error: () => null });
 
-const runningShorten: ActionBinding = {
-  decl: shortenAction.decl,
-  press: async () => ({ status: "skipped", why: "busy" }),
-  running: () => true,
-  error: () => null,
-  disabled: () => null,
-};
+/** A Shorten binding in a named state: the live action's declaration with its press/running/error/disabled answers. */
+function shortenBinding(over: { running?: boolean; error?: { message: string; partial: boolean } | null; disabled?: string | null }): ActionBinding {
+  return {
+    decl: shortenAction.decl,
+    press: async () => ({ status: "skipped", why: "busy" }),
+    running: () => over.running === true,
+    error: () => over.error ?? null,
+    disabled: () => over.disabled ?? null,
+    asking: () => null,
+    typed: () => "",
+    input: () => undefined,
+  };
+}
+
+const runningShorten = shortenBinding({ running: true });
+const failedShorten = shortenBinding({ error: { message: "The model couldn't answer", partial: false } });
 
 const lineForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Summaries")!;
 const titlesFormOf = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Session titles")!;
@@ -232,6 +241,14 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
       }
     },
   }),
+  "titles-unusable": state({
+    shows: ["summaries.titles-primary#unusable"],
+    override: {
+      titlesInfo: titlesInfo({
+        unusable: { primary: "No Claude login here", fallback: "The model is turned off in Settings → Models" },
+      }),
+    },
+  }),
   "titles-interval-invalid": state({
     shows: [],
     edit: (forms) => titlesFormOf(forms).field("summaries.titles-interval").input("0"),
@@ -275,13 +292,14 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
   // ---- Shorten Long Titles and Long titles ----
   "shorten-running": state({
     shows: ["summaries.shorten-titles"],
-    override: { shortening: 3, longCount: 3 },
+    override: { shortening: 3, longCount: 3, shortenAction: runningShorten },
     actions: { "summaries.shorten-titles": runningShorten },
     facts: { "summaries.long-titles": factOf("3 titles are longer than 36 characters.") },
   }),
   "shorten-failed": state({
     shows: ["summaries.shorten-titles#failed"],
-    override: { shortenError: "The model couldn't answer." },
+    override: { shortenAction: failedShorten },
+    actions: { "summaries.shorten-titles": failedShorten },
   }),
   "long-count-none": state({
     shows: [],

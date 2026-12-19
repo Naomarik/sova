@@ -152,3 +152,21 @@ export const SESSION_TITLES_FORM: FormSpec<TitleIds> & { readonly screen: "summa
 
 /** Settings → Summaries' forms (shared/settings-kit/field.ts `ScreenForm`): Summary line and Session titles. */
 export const FORMS: readonly ScreenForm<"summaries">[] = [SUMMARY_LINE_FORM, SESSION_TITLES_FORM];
+
+/** The summary line's primary model row (SUM-010): a model part of the composite, picked whole through ModelRow. */
+export const SUMMARY_PRIMARY_PART: PartSpec<SummarizerSettings, SummarizerChoice> = {
+  key: "primary",
+  label: "Primary",
+  kind: "model",
+  read: (whole) => whole?.primary,
+  toValue: (whole, primary) => ({ ...(whole ?? { fallback: null }), primary }),
+};
+
+/** The summary line's fallback model row (SUM-010, SUM-011): drawn while the fallback is set. */
+export const SUMMARY_FALLBACK_PART: PartSpec<SummarizerSettings, SummarizerChoice> = {
+  key: "fallback",
+  label: "Fallback",
+  kind: "model",
+  read: (whole) => whole?.fallback ?? undefined,
+  toValue: (whole, fallback) => ({ ...(whole ?? { primary: { backend: "pi", model: "" } }), fallback }),
+};

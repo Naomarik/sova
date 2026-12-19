@@ -8,5 +8,7 @@ export {
   SUMMARIES_FACTS,
   SUMMARIES_FORM_OPTIONS,
   SUMMARIES_OFFER,
+  SUMMARIES_ACTIONS,
+  SUMMARIES_ROW_DRAWERS,
 } from "../components/SummariesSettings";
 export { SUMMARIES_STATES } from "./summaries-states.test.helper";

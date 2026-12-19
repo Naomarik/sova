@@ -1,4 +1,4 @@
-import type { Page } from "../../../shared/settings-kit";
+import type { ModelWords, Page } from "../../../shared/settings-kit";
 
 /**
  * Settings → Summaries' page (shared/settings-kit/page.ts), as its brief places the 32 inventory items
@@ -12,6 +12,30 @@ import type { Page } from "../../../shared/settings-kit";
  * (SUM-021…SUM-025); Shorten Long Titles and the Long titles count are drawn by the screen's views over the declared
  * action and fact (SUM-028, SUM-029).
  */
+
+/** Today's Summaries model words, plain data (src/lib/summarizer-form.ts summarizerModelOptions): the background
+ * offer's marks and empty options, for the summary line's row pickers and the title rows. */
+export const SUMMARIES_WORKER_WORDS: ModelWords = {
+  turnedOff: " — turned off",
+  notVerified: " — not verified",
+  notOffered: " — not offered",
+  choose: "Choose a model",
+  checking: "Checking…",
+};
+
+/** SUM-019's warning, read from the screen's titles info (bound by src/lib/summaries-state.ts; the page stays
+ * Solid-free). Today's condition (SessionTitleSettings.tsx:50-55): the primary can't run and the fallback is unset or
+ * can't run either — then "Primary: <why>." and, when it has one, "Fallback: <why>." */
+export interface TitlesUnusableCopy {
+  title: string;
+  body: string;
+  of: string;
+}
+let titlesUnusableCopy: (() => TitlesUnusableCopy | undefined) | null = null;
+export function setTitlesUnusableCopy(read: (() => TitlesUnusableCopy | undefined) | null): void {
+  titlesUnusableCopy = read;
+}
+
 export const PAGE = {
   screen: "summaries",
   sections: [
@@ -52,19 +76,28 @@ export const PAGE = {
           row: "summaries.titles-primary",
           copy: {
             picker: "worker",
+            offer: "background",
+            words: SUMMARIES_WORKER_WORDS,
             refused: "Naming uses the fallback, or the session keeps its title.",
             unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" },
           },
         },
         // Fallback is a switch titled "Fallback" (Kit contract 9, form: "switch"): off is today's no-fallback line.
+        // SUM-019's warning is drawn on this row (always drawn, its switch off with no fallback) and marked with the
+        // primary setting's name (of: summaries.titles-primary), as today's Session titles section says it once.
         {
           row: "summaries.titles-fallback",
           copy: {
             picker: "worker",
+            offer: "background",
+            words: SUMMARIES_WORKER_WORDS,
             none: {
               form: "switch",
               label: "Fallback",
               offLine: "No fallback: when the primary can't run, sessions keep their titles until it can.",
+            },
+            get unusable() {
+              return titlesUnusableCopy?.();
             },
           },
         },

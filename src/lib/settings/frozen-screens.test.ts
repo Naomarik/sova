@@ -2,7 +2,9 @@
 // The hand-drawn screens not yet rebuilt are frozen (decision §3): their old component takes no edit until its
 // screen is rebuilt by the kit (KIT_DRAWN, src/lib/settings/kit-drawn.ts). This keeps a content hash per frozen
 // file; a change fails until the screen is in KIT_DRAWN, or the change restores a save/reload value test (the
-// retired Chrome case) and updates the hash here in the same commit.
+// retired Chrome case) and updates the hash here in the same commit. One exception: an import-only move (the same
+// names from another module, no behaviour change) is restamped in a commit of its own that names the move, as
+// e0317cb8e restamped PublicLinksSettings.tsx after b66c163f7 moved its draft imports to lib/public-links-draft.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

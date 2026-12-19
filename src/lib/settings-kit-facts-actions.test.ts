@@ -8,7 +8,7 @@ import type { FactBinding, Page, SaveOutcome, Transport } from "../../shared/set
 import { SETTINGS } from "../../shared/settings/index";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
-import { createFact, FACT_READ_FAILED } from "./settings-kit/facts";
+import { createFact } from "./settings-kit/facts";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -21,6 +21,12 @@ const html = (f: () => unknown) =>
     .replace(/<!--[\s\S]*?-->/g, "");
 
 const okTransport: Transport = async () => Response.json({});
+
+// A fact's options are required, and `failed` with them: the kit has no failure words of its own (no kit default).
+// @ts-expect-error a fact needs its screen's options
+export const factWithoutOptions = createFact(SETTINGS["general.version"], async () => null, okTransport, plainCells);
+// @ts-expect-error and its options must say what a failed read says
+export const factWithoutWords = createFact(SETTINGS["general.version"], async () => null, okTransport, plainCells, {});
 
 test("createFact: reads through the transport at once, loading until the answer, text or error, reload again", async () => {
   const version = SETTINGS["general.version"];
@@ -37,7 +43,7 @@ test("createFact: reads through the transport at once, loading until the answer,
     if (fail) throw fail;
     return answer;
   };
-  const fact = createFact(version, read, t, plainCells);
+  const fact = createFact(version, read, t, plainCells, { failed: "Couldn't read the version." });
   assert.equal(fact.decl, version);
   assert.equal(fact.loading(), true, "starts loading as it is made");
   await fact.reload();
@@ -52,7 +58,7 @@ test("createFact: reads through the transport at once, loading until the answer,
   fail = new Error("The server isn't reachable.");
   await fact.reload();
   assert.equal(fact.loading(), false);
-  assert.equal(fact.error(), FACT_READ_FAILED, "the kit's words, never the server's");
+  assert.equal(fact.error(), "Couldn't read the version.", "the screen's words, never the server's");
   assert.equal(fact.reason(), "The server isn't reachable.");
   fail = null;
   answer = "v0.43.0 · def5678";
@@ -64,7 +70,7 @@ test("createFact: reads through the transport at once, loading until the answer,
 test("createFact: a read that answers after a newer reload is ignored", async () => {
   const pending: ((s: string | null) => void)[] = [];
   const read = () => new Promise<string | null>((resolve) => pending.push(resolve));
-  const fact = createFact(SETTINGS["general.version"], read, okTransport, plainCells);
+  const fact = createFact(SETTINGS["general.version"], read, okTransport, plainCells, { failed: "Couldn't read the version." });
   const second = fact.reload();
   const third = fact.reload();
   assert.equal(pending.length, 3, "the first read and two reloads");
@@ -182,7 +188,7 @@ const page: Page<"general"> = {
 
 test("PageView draws a page's fact and button items through the kit's rows, with their words and marks", async () => {
   const factDecl = SETTINGS["general.chats-folder"];
-  const fact = createFact(factDecl, async () => "~/sova/chats", okTransport, plainCells);
+  const fact = createFact(factDecl, async () => "~/sova/chats", okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   await fact.reload();
   const action = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const out = html(() =>
@@ -207,7 +213,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
 test("PageView: a fact still reading says Reading…, a failed one says its screen's words (never the server's), and an unbound fact or button throws", async () => {
   let release!: (s: string | null) => void;
   let pending = new Promise<string | null>((resolve) => (release = resolve));
-  const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells);
+  const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   const action = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const loading = html(() =>
     PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, actions: { "general.check-now": action } }),
@@ -231,10 +237,10 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
   await own.reload();
   assert.match(drawn(own), /<span class="field-error" role="alert">Couldn't read the chats folder\.<\/span>/);
   assert.equal(own.reason(), SERVER, "the server's text is kept for a log");
-  const plain = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells);
-  await plain.reload();
-  assert.match(drawn(plain), new RegExp(`<span class="field-error" role="alert">${FACT_READ_FAILED}</span>`));
-  for (const f of [own, plain]) assert.doesNotMatch(drawn(f), /ENOENT/, "the server's text is never drawn");
+  const other = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells, { failed: "The chats folder couldn't be read." });
+  await other.reload();
+  assert.match(drawn(other), /<span class="field-error" role="alert">The chats folder couldn't be read\.<\/span>/, "each fact says its own screen's words");
+  for (const f of [own, other]) assert.doesNotMatch(drawn(f), /ENOENT/, "the server's text is never drawn");
   assert.throws(
     () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, actions: { "general.check-now": action } })),
     /general's page draws the fact general\.chats-folder, which the screen doesn't bind/,
@@ -270,7 +276,7 @@ test("a fact can read a field's draft: an unsaved pick shows its own price, the 
     return pick?.model ? PRICES[pick.model] : undefined;
   };
   // The server prices only what is saved.
-  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Its price shows once saved.", okTransport, plainCells, { draft: priceOfPick });
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Its price shows once saved.", okTransport, plainCells, { draft: priceOfPick, failed: "Couldn't read the price." });
   await fact.reload();
   assert.equal(fact.text(), "Its price shows once saved.", "with no edit, the server's line");
   field.pick({ model: "openai/gpt-5.2" } as never);
@@ -298,7 +304,7 @@ test("a fact says nothing of its own while its page's read failed: the banner al
   const { FORMS } = await import("./settings-forms/index");
   const forms = formsOver(FORMS.alignment, { read: "fail" });
   for (const f of forms) await f.load();
-  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells);
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells, { failed: "Couldn't read how memory works." });
   await fact.reload();
   const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
   const draw = (facts: Record<string, FactBinding>) => html(() => PageView({ page: factPage, forms, words: { readFailed: "Couldn't read the memory settings." }, facts }));

@@ -3,8 +3,9 @@
 // A second module that names the same file reads its own copy, the bug behind Settings saved and then ignored on one path
 // (a mode file read beside the default profile's, a chat's mode read instead of the Overseer's saved switch). This scans
 // product code (server/, src/, shared/, pi-config/; tests left out, and the declarations in shared/settings/, which open
-// nothing) for each store's file name outside its owner (and the module a mirror store names as its writer), comments
-// left out, and counts the hits per store and file.
+// nothing) for each store's file name outside its owner, comments left out, and counts the hits per store and file. Two
+// more modules may name a store's file, each by what the store declares: a mirror store's writer (`mirror.by`), and, for a
+// store that declares `sync`, the mesh's list of the documents it carries (SYNC_LIST), which names each synced file.
 //
 // The counts are a generated snapshot, server/settings-raw-readers-baseline.test.json, with no reasons and no hand
 // classification: many hits are only the same name (settings.json, models.json, auth.json are also pi's). It only
@@ -20,6 +21,8 @@ import { STORES, STORE_IDS } from "../shared/settings";
 const ROOT = join(import.meta.dirname, "..");
 const BASELINE = join(import.meta.dirname, "settings-raw-readers-baseline.test.json");
 const PRODUCT = ["server", "src", "shared", "pi-config"];
+/** The mesh's list of the documents it carries (server/sync/docs.ts): it names the file of every store that declares `sync`. */
+const SYNC_LIST = "server/sync/docs.ts";
 const SKIP_DIRS = new Set(["node_modules", "dist", "build", ".cache", "testing"]);
 
 function files(dir: string): string[] {
@@ -56,7 +59,7 @@ function scan(): Counts {
     const store = STORES[id];
     const name = nameOf(store.file);
     if (!name) continue;
-    const owners = new Set([store.owner, ...(store.mirror ? [store.mirror.by] : [])]);
+    const owners = new Set([store.owner, ...(store.mirror ? [store.mirror.by] : []), ...(store.sync ? [SYNC_LIST] : [])]);
     const re = new RegExp(`(?<![\\w.-])${escape(name)}(?![\\w-])`, "g");
     for (const [f, text] of all) {
       if (owners.has(f)) continue;

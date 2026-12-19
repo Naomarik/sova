@@ -151,22 +151,6 @@ export async function loadOutreachSenders(): Promise<void> {
   }
 }
 
-/** Resets the screen's own state (rule R1's named states call it before each state, so none leaks into another). */
-export function resetOutreachUi(): void {
-  setInfo(null);
-  setManaged(null);
-  setAdding(false);
-  setConfirmBlocked(false);
-  setCodeEntry(false);
-  setPhoneError(null);
-  setLinkView(null);
-  setLinkError(null);
-  setUnlinked(null);
-  setUnlinkConfirming(false);
-  setLastRead("");
-  setSenders({ list: [], loading: false, error: null });
-}
-
 // ---- the sender's words ---------------------------------------------------------------------------------
 
 /** When the next automatic attempt is: "2:32 PM, in 12m" (with the day when it isn't today). */

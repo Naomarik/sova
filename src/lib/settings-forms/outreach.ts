@@ -32,12 +32,13 @@ const heard = (info: OutreachInfo): void => {
 export const labelsOf = (labels: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(labels).flatMap(([k, v]) => (v.trim() ? [[k, v.trim()]] : [])));
 
-/** The staged values the file holds, as the form reads them. */
+/** The staged values the file holds, as the form reads them: accept-from and each label's map normalized as yesterday's
+ * draft compared them (sorted peers, trimmed labels with the empty ones dropped). */
 export const outreachValuesOf = (file: OutreachFile): Values<OutreachStagedIds> => ({
   "outreach.sender": file.sender,
   "outreach.numbers": (file.numbers ?? []).map((n) => ({ ...n })),
-  "outreach.labels": { ...(file.labels ?? {}) },
-  "outreach.accept-from": file.acceptFrom === "all" ? "all" : [...file.acceptFrom],
+  "outreach.labels": labelsOf(file.labels ?? {}),
+  "outreach.accept-from": file.acceptFrom === "all" ? "all" : [...file.acceptFrom].sort(),
 });
 
 /**
@@ -68,9 +69,32 @@ export function outreachProblem(next: Values<OutreachStagedIds>): string | null 
   return null;
 }
 
+/** The route's GET in flight per transport: the screen's two forms share one read as they open. */
+const sharedRead = new WeakMap<Transport, Promise<OutreachInfo>>();
+/**
+ * One read of the screen's route for both forms: a read asked while another is on its way shares its answer, so opening
+ * the screen reads the settings once (as today), and its failure is one failure. The answer is heard once.
+ */
+export function readOutreach(t: Transport): Promise<OutreachInfo> {
+  let pending = sharedRead.get(t);
+  if (!pending) {
+    const asked = readRoute<OutreachInfo>(t, OUTREACH_ROUTE)
+      .then((info) => {
+        heard(info);
+        return info;
+      })
+      .finally(() => {
+        if (sharedRead.get(t) === asked) sharedRead.delete(t);
+      });
+    sharedRead.set(t, (pending = asked));
+  }
+  return pending;
+}
+/** A write ends the sharing first: no read asked after a save takes an answer from before it. */
+const endReadSharing = (t: Transport): void => void sharedRead.delete(t);
+
 async function read(t: Transport): Promise<FormRead<OutreachStagedIds>> {
-  const info = await readRoute<OutreachInfo>(t, OUTREACH_ROUTE);
-  heard(info);
+  const info = await readOutreach(t);
   return { values: outreachValuesOf(info.file) };
 }
 
@@ -79,6 +103,7 @@ async function read(t: Transport): Promise<FormRead<OutreachStagedIds>> {
  * whole (the labels trimmed, empty ones dropped), the other keys the file holds left as they are.
  */
 async function write(t: Transport, next: Values<OutreachStagedIds>, _fresh: FormRead<OutreachStagedIds>): Promise<WriteAnswer<OutreachStagedIds>> {
+  endReadSharing(t);
   const answer = await route<OutreachInfo>(t, OUTREACH_ROUTE, {
     method: "PUT",
     body: {
@@ -111,11 +136,11 @@ export const OUTREACH_PAUSED_FORM: FormSpec<OutreachPausedIds> & { readonly scre
   save: "immediate",
   settings: ["outreach.paused"],
   async read(t) {
-    const info = await readRoute<OutreachInfo>(t, OUTREACH_ROUTE);
-    heard(info);
+    const info = await readOutreach(t);
     return { values: { "outreach.paused": info.file.paused } };
   },
   async write(t, next) {
+    endReadSharing(t);
     const answer = await route<OutreachInfo>(t, OUTREACH_ROUTE, { method: "PUT", body: { paused: next["outreach.paused"] } });
     if (!answer.ok) return { ok: false, outcome: answer.outcome, message: answer.message, partial: false, ...(answer.status ? { status: answer.status } : {}) };
     heard(answer.body);

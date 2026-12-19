@@ -33,14 +33,6 @@ const [phone, setPhone] = createSignal("");
 const [unlinkWord, setUnlinkWord] = createSignal("");
 export const localText: Local = { newName, setNewName, newSocket, setNewSocket, phone, setPhone, unlink: unlinkWord, setUnlink: setUnlinkWord };
 
-/** Clears the screen's local fields (rule R1's named states call it before each state, so none leaks into another). */
-export function resetOutreachParts(): void {
-  setNewName("");
-  setNewSocket("");
-  setPhone("");
-  setUnlinkWord("");
-}
-
 const isLocalRoute = (w: unknown): w is { local: { socket?: string } } => !!w && typeof w === "object" && "local" in (w as object);
 
 /** This host's own optional socket, while it is the default: blank is the sender's own sova/whatsapp/sender.sock. */
@@ -151,7 +143,7 @@ export function peerPart(nodeId: string, name: string): PartSpec<unknown, boolea
       read: (w) => Array.isArray(w) && w.includes(nodeId),
       toValue: (w, on) => {
         const list = Array.isArray(w) ? (w as string[]).filter((x) => x !== nodeId) : [];
-        return on ? [...list, nodeId] : list;
+        return (on ? [...list, nodeId] : list).sort();
       },
     };
     PEERS.set(nodeId, spec);

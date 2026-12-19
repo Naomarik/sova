@@ -1,6 +1,5 @@
-import { noteOutreachInfo, setLastRead } from "./outreach";
 import { joinFooter } from "./settings-draft";
-import { followOutreachAnswers, OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
+import { OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 
@@ -13,10 +12,3 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
 export const outreachForm = createForm(OUTREACH_FORM, pageTransport, solidCells);
 export const outreachPausedForm = createForm(OUTREACH_PAUSED_FORM, pageTransport, solidCells);
 joinFooter(outreachForm);
-
-// Every answer of the route (a form's read or save) is what the screen knows now: the sender's live state, peers,
-// protected paths, warnings and the default selection.
-followOutreachAnswers((info) => {
-  noteOutreachInfo(info);
-  setLastRead(new Date().toTimeString().slice(0, 8));
-});

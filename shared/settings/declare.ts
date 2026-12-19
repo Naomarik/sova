@@ -345,6 +345,11 @@ interface SettingSpec<T> extends Common {
   default: T;
   /** The shared rule both the form and the save check (shared/form-rules.ts, a shared/*-limits.ts table). */
   rule?: Rule;
+  /**
+   * The setting refuses the empty value (item 159): allowed only on a text with no `rule`, whose field limits
+   * would otherwise draw an empty-box edge (Profiles' default profile can't be unset). Plain data, never true.
+   */
+  empty?: false;
   choices?: readonly T[];
   /**
    * A choice's options taken at render time from another setting's live value (item 142), instead of a declared
@@ -573,6 +578,10 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (projectFile !== (spec.save === "own-confirm")) throw new Error(`settings: ${spec.id} ${projectFile ? "is in a project's file and must save by its own confirm" : "saves by its own confirm but isn't in a project's file"}`);
   if (spec.setElsewhere && (!spec.setElsewhere.where.trim() || !spec.setElsewhere.by.length)) throw new Error(`settings: ${spec.id} is set elsewhere: say where, and the modules that write it`);
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
+  if (spec.empty !== undefined) {
+    if ((spec.empty as unknown) !== false) throw new Error(`settings: ${spec.id}'s empty is ${String(spec.empty)}: only empty: false is allowed`);
+    if (spec.kind !== "text" || spec.rule !== undefined) throw new Error(`settings: ${spec.id}'s empty: false: only a text with no rule may refuse the empty value`);
+  }
   if (spec.kind === "choice" && !spec.choices?.length && !spec.optionsFrom) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   if (spec.optionsFrom !== undefined) {
     if (spec.kind !== "choice") throw new Error(`settings: ${spec.id}'s optionsFrom is for a choice only`);

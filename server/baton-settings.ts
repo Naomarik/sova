@@ -11,8 +11,8 @@ import type { InForceOf } from "../shared/settings-kit/read-point";
 import { stateRoot } from "./state-root";
 
 /**
- * The host's defaults for baton sessions (§app.baton/goal-and-loadout), set in Settings →
- * Organizations: the message limit for new sessions, photos in gathering chats
+ * The host's defaults for baton sessions (§app.baton/goal-and-loadout), set in Settings → Hand-off
+ * defaults: the message limit for new sessions, photos in gathering chats
  * (§app.baton/images), which every session on this host follows from its next message, and the
  * Project Assistant's default model (`assistant`, §app.project-assistant/models). Host
  * state, like the links (never the workspace repo): a restored org keeps each session's own limit

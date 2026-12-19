@@ -50,10 +50,8 @@ const PHRASES: readonly Phrase[] = [
 
 /** Shrink-only: "Settings → Organizations" lines left in files owned elsewhere (the screen is Hand-off defaults now). */
 const BASELINE: readonly { file: string; text: string }[] = [
-  { file: "server/settings-proof/organizations.test.ts", text: "// Settings → Organizations, proven in every place that must follow it (al_1 a3; the rule is" },
   { file: "server/settings-proof/self-test.test.ts", text: "// history did, on real bindings (Settings → Organizations), and the proof must turn red for it:" },
   { file: "server/settings-proof/bindings/models.test.helper.ts", text: "/** The Project Assistant's default reply model set to PROOF_PI_MODEL, as Settings → Organizations saves it. */" },
-  { file: "server/settings-proof/bindings/organizations.test.helper.ts", text: "* Settings → Organizations, proven (shared/settings/organizations.ts). Saved the way the screen saves:" },
   { file: "shared/settings/organizations.ts", text: "* Settings → Organizations (the hand-off sessions' defaults, §app.baton/goal-and-loadout): the message limit" },
 ];
 const baselineKey = (file: string, text: string) => `${file}\0${text}`;

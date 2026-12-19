@@ -17,7 +17,7 @@ import { loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const { PageView, words, views } = await loadR1Screen("experimental", {
+const { PageView, words, views, tryAgain } = await loadR1Screen("experimental", {
   component: new URL("../components/ExperimentalSettings.tsx", import.meta.url),
   words: "EXPERIMENTAL_WORDS",
   views: "EXPERIMENTAL_VIEWS",
@@ -218,6 +218,26 @@ test("How the coordinator briefs shows by the draft switch, keeps its value whil
   form.field("experimental.team-briefing").pick(false);
   assert.ok(!form.field("experimental.briefing-mode").shown());
   assert.equal(form.field("experimental.briefing-mode").value(), "one", "turning the draft off keeps the mode's value");
+});
+
+test("a failed read shows the load error with Try Again, which reads the switches again and clears the banner", async () => {
+  const { s, t } = server({ readFails: true });
+  const form = createForm(EXPERIMENTAL_FORM, t, plainCells);
+  await form.load();
+  const failed = render(form);
+  assert.match(failed, /data-item="frame:experimental#load-error"/);
+  assert.match(failed, /Couldn't read the experimental settings\./);
+  assert.match(failed, /Nothing was changed\./);
+  assert.match(failed, /<button type="button" class="button button-sm">Try Again<\/button>/);
+  s.readFails = false;
+  tryAgain(form)();
+  for (let i = 0; i < 20 && !form.loaded(); i++) await new Promise((r) => setTimeout(r, 0));
+  assert.ok(form.loaded(), "Try Again read the form again");
+  assert.equal(form.loadError(), null);
+  const back = render(form);
+  assert.ok(!back.includes("frame:experimental#load-error"), "the banner is gone once read");
+  assert.ok(!back.includes("Try Again"));
+  assert.match(back, /data-item="experimental\.antigravity"/);
 });
 
 const realFetch = globalThis.fetch;

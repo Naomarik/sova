@@ -60,7 +60,7 @@ export const SCREEN_CHUNKS: Readonly<Record<SettingsTab, () => Promise<ScreenChu
     Promise.all([import("../OverseerSettings"), import("../../../shared/settings/overseer")]).then(([m, d]) => ({ view: () => <m.OverseerSettingsSection />, decls: own(d.OVERSEER) })),
   // The devices and settings are read when it opens.
   notifications: () =>
-    Promise.all([import("../PushSettings"), import("../../../shared/settings/notifications")]).then(([m, d]) => ({ view: () => <m.PushSettingsSection />, decls: own(d.NOTIFICATIONS) })),
+    Promise.all([import("../NotificationsSettings"), import("../../../shared/settings/notifications")]).then(([m, d]) => ({ view: () => <m.NotificationsSettings />, decls: own(d.NOTIFICATIONS) })),
   // Like Profiles: it asks the same backend discovery.
   decisions: () =>
     Promise.all([import("../DecisionSettings"), import("../../../shared/settings/decisions")]).then(([m, d]) => ({ view: () => <m.DecisionSettingsSection />, decls: own(d.DECISIONS) })),

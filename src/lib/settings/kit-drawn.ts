@@ -8,6 +8,6 @@
  */
 import type { Screen } from "../../../shared/settings/declare";
 
-export const KIT_DRAWN: ReadonlySet<Screen> = new Set<Screen>(["alignment"]);
+export const KIT_DRAWN: ReadonlySet<Screen> = new Set<Screen>(["alignment", "notifications"]);
 
 export const kitDraws = (screen: Screen): boolean => KIT_DRAWN.has(screen);

@@ -172,6 +172,7 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["merge-queue.review-model","model","Review model","model review model review model thinking same as new chats",["model","review model"],0,0,0],
   ["merge-queue.thread-model","model","Merge thread model","model merge thread model merge thread model thinking same as new chats",["model","merge thread model"],0,0,0],
   ["merge-queue.save-project","action","Save Merge Queue settings","save to target save merge queue settings open a pr open an mr push a branch save when it finishes discard changes",["save to target","save merge queue settings"],0,0,0],
+  ["merge-queue.save-project#commit","action","Save to {target}","save to target",["save to target"],0,0,0],
   ["merge-queue.setup-chat","action","Set Up with a Chat","set up with a chat change setup setup",["set up with a chat"],0,0,0],
   ["merge-queue.setup","fact","Project setup","project setup not set up how to land from origin",["project setup"],0,0,0],
   ["merge-queue.source","fact","Where Merge Queue settings come from","from target at commit where merge queue settings come from project file this computer set by sova",["from target at commit","where merge queue settings come from"],0,0,0],

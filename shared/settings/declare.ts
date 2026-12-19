@@ -238,7 +238,7 @@ export interface ActionPartSpec {
   size?: "sm";
   /** Its look beyond the plain `.button` (item 142: `"primary"` adds base.css `button-primary`); a placement's `look` overrides it. */
   look?: "destructive" | "quiet" | "primary";
-  /** No find row (only a part that shows only while something is in progress, e.g. a sign-in flow's Cancel); plain data, only `false`. */
+  /** No find row: a part shown only in a passing state (a sign-in flow's Cancel, a waiting save's Cancel Save, a confirm's Turn Off Queue) or as a variant of another (the save verbs of the other landing methods); plain data, only `false`. */
   find?: false;
 }
 

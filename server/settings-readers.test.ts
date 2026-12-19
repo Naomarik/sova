@@ -18,13 +18,21 @@ const ROOT = join(import.meta.dirname, "..");
  */
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
+  auth: "server/settings-proof/read-point-auth.test.ts",
+  web: "server/settings-proof/read-point-web.test.ts",
+  "team-briefing": "server/settings-proof/read-point-team-briefing.test.ts",
+  "align-worker-card": "server/settings-proof/read-point-align-worker-card.test.ts",
+  "search-settings": "server/settings-proof/read-point-search.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
   extensions: "server/settings-proof/read-point-extensions.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
   "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
+  overseer: "server/settings-proof/read-point-overseer.test.ts",
+  "overseer-notes": "server/settings-proof/read-point-overseer-notes.test.ts",
   push: "server/settings-proof/read-point-push.test.ts",
   "session-titles": "server/settings-proof/read-point-session-titles.test.ts",
+  "topic-outline": "server/settings-proof/read-point-topic-outline.test.ts",
   "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };
 
@@ -171,7 +179,7 @@ test("the scan itself finds the readers it should", () => {
   assert.ok(!readersOf("merge-def").includes("src/card-toolkit/commands.gen.ts"), "a verb's name in a string isn't a read");
   assert.ok(!readersOf("memory").some((m) => m.startsWith("server/outreach/")), "another folder's ./settings isn't Memory's");
   assert.ok(!readersOf("memory", true).includes("server/app.ts"), "a composition root's hand-on uses are exempt");
-  assert.ok(readersOf("topic-outline").includes("pi-config/extensions/topic-outline/index.ts"), "a pi-config module's own reader counts");
+  assert.ok(readersOf("subagent-profiles").includes("pi-config/extensions/subagents/index.ts"), "a pi-config module's own reader counts");
   assert.ok(readersOf("mode-default").includes("server/modes/engine.ts"), "a mirror's readers are found like a store's");
 });
 

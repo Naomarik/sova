@@ -3,6 +3,7 @@ import type { ActionBinding, FormBinding } from "../../shared/settings-kit";
 import { PUBLIC_LINKS } from "../../shared/settings/public-links";
 import { notePublicLinksInfo } from "../lib/public-links";
 import { pageTransport } from "../lib/settings-kit/solid";
+import { GATEWAY_PREVIEW, GATEWAY_URL } from "../lib/public-links-parts";
 import { screenOver, type ScreenOverrides } from "./PublicLinksSettings";
 
 /**
@@ -59,6 +60,13 @@ const routeTo =
     extra?.(links);
   };
 const gatewayTo = (g: Partial<ShareGatewaySetting>): Edit => routeTo("self", (l) => l.field("public-links.gateway").pick({ ...GATEWAY, ...g }));
+/** This host as the gateway, with one of its addresses typed. */
+const typed =
+  (part: typeof GATEWAY_URL, raw: string): Edit =>
+  (links) => {
+    gatewayTo({})(links);
+    links.part("public-links.gateway", part).input(raw);
+  };
 const SELF_FILE = { version: 1 as const, route: "self" as const, gateway: GATEWAY };
 const VIA = { via: { nodeId: "nVps" } };
 const VIA_ANSWER: Partial<PublicLinksInfo> = {
@@ -85,6 +93,7 @@ export const PUBLIC_LINKS_STATES = {
       "public-links.route#setup-funnel",
       "public-links.route#setup-web-server",
       "public-links.route#setup-through-another",
+      "public-links.route#setup-not-save",
       "public-links.route#until-saved",
       "public-links.setup-chat",
       "public-links.route#tunnel",
@@ -125,10 +134,10 @@ export const PUBLIC_LINKS_STATES = {
       "public-links.route#unreachable",
       "public-links.route#through-gateway",
       "public-links.gateway",
-      "public-links.gateway#front-web-server",
-      "public-links.gateway#front-caddy",
-      "public-links.gateway#accept-all",
-      "public-links.gateway#accept-these",
+      "public-links.gateway#front#front-web-server",
+      "public-links.gateway#front#front-caddy",
+      "public-links.gateway#accept#accept-all",
+      "public-links.gateway#accept#accept-these",
       "public-links.gateway#accept-host",
       "public-links.gateway#setup-steps",
       "public-links.gateway#needs-root",
@@ -165,27 +174,28 @@ export const PUBLIC_LINKS_STATES = {
     { verify: { ok: true, url: "https://share.example.com", preview: { ok: true } } },
   ),
   "this host as the gateway, edited, pinned": state(
-    ["public-links.route#not-verified", "public-links.gateway#setup-after-save", "public-links.gateway#hosts-sending-empty", "public-links.gateway#pinned", "public-links.verify#save-address-first"],
+    ["public-links.route#not-verified", "public-links.gateway#setup-after-save", "public-links.gateway#hosts-sending-empty", "public-links.gateway#public-url#pinned"],
     {
       file: SELF_FILE,
       share: { state: "configured", source: "env", publicUrl: "https://pinned.example.com" },
-      pinnedByEnv: ["SOVA_SHARE_PREVIEW_URL"],
+      pinnedByEnv: ["SOVA_SHARE_PUBLIC_URL"],
       routed: [],
     },
-    gatewayTo({ front: "vhost", publicUrl: "https://new.example.com" }),
+    gatewayTo({ front: "vhost" }),
   ),
+  "this host as the gateway, its address edited": state(["public-links.verify#save-address-first"], { file: SELF_FILE, share: { state: "configured", source: "setting", publicUrl: "https://share.example.com" } }, gatewayTo({ publicUrl: "https://new.example.com" })),
   "a Cloudflare tunnel you run": state(
     ["public-links.route#you-run-it"],
     { file: { ...SELF_FILE, gateway: { ...GATEWAY, front: "cloudflared" } }, share: { state: "configured", source: "setting", publicUrl: "https://share.example.com" } },
     gatewayTo({ front: "cloudflared" }),
   ),
-  "the gateway's public address left empty": state(["public-links.gateway#problems", "public-links.verify#save-gateway-first"], {}, gatewayTo({ publicUrl: "" })),
-  "the gateway's public address over http": state(["public-links.gateway#problems"], {}, gatewayTo({ publicUrl: "http://share.example.com" })),
-  "the gateway's public address with a path": state(["public-links.gateway#problems"], {}, gatewayTo({ publicUrl: "https://share.example.com/links" })),
-  "the gateway's public address not an address": state(["public-links.gateway#problems"], {}, gatewayTo({ publicUrl: "https://share example.com" })),
-  "the gateway's preview address not a wildcard": state(["public-links.gateway#problems"], {}, gatewayTo({ previewUrl: "https://preview.example.com" })),
+  "the gateway's public address left empty": state(["public-links.gateway#public-url#problems", "public-links.verify#save-gateway-first"], {}, typed(GATEWAY_URL, "")),
+  "the gateway's public address over http": state(["public-links.gateway#public-url#problems"], {}, typed(GATEWAY_URL, "http://share.example.com")),
+  "the gateway's public address with a path": state(["public-links.gateway#public-url#problems"], {}, typed(GATEWAY_URL, "https://share.example.com/links")),
+  "the gateway's public address not an address": state(["public-links.gateway#public-url#problems"], {}, typed(GATEWAY_URL, "https://share example.com")),
+  "the gateway's preview address not a wildcard": state(["public-links.gateway#preview-url#problems"], {}, typed(GATEWAY_PREVIEW, "https://preview.example.com")),
   "a new Cloudflare Account": state(
-    ["public-links.account", "public-links.account-token", "public-links.account-token#needed", "public-links.verify#save-account-first"],
+    ["public-links.account#ready", "public-links.account", "public-links.account-token", "public-links.account-token#needed", "public-links.verify#save-account-first"],
     {},
     routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" })),
   ),
@@ -199,7 +209,7 @@ export const PUBLIC_LINKS_STATES = {
     candidate: { route: "account", publicUrl: "https://share.example.com", savedAt: T0, failure: { reason: "It answered 502", at: T0 } },
   }),
   "through another computer, its gateway unreachable and older": state(
-    ["public-links.route#gateway-must-be-on", "public-links.route#gateway-unreachable", "public-links.route#gateway-older", "public-links.resync"],
+    ["public-links.route#gateway-must-be-on", "public-links.route#gateway-unreachable", "public-links.route#gateway-older", "public-links.route#older-gateway", "public-links.resync"],
     VIA_ANSWER,
     routeTo(VIA),
     { actions: { "public-links.resync": readyAction("public-links.resync") } },
@@ -208,6 +218,11 @@ export const PUBLIC_LINKS_STATES = {
     ["public-links.route#gateway-sleeping"],
     { ...VIA_ANSWER, share: { ...VIA_ANSWER.share!, warningCode: "sleeps", warning: "vps sleeps; links open once it wakes." }, gatewayProtocol: { theirs: 2, ours: 2 } },
     routeTo(VIA),
+  ),
+  "through a saved gateway that no longer offers": state(
+    ["public-links.route#saved-gateway-listed"],
+    { file: { version: 1, route: { via: { nodeId: "nOld" } } }, gateways: [], share: { state: "configured", source: "gateway", via: "old-mini", publicUrl: null } },
+    routeTo({ via: { nodeId: "nOld" } }),
   ),
   "through another computer, no gateway picked": state(["public-links.route#pick-gateway"], {}, routeTo({ via: { nodeId: "" } })),
   "a setup chat that failed": state(["public-links.setup-chat#failed"], {}, undefined, {

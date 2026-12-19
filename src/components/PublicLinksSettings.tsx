@@ -10,7 +10,8 @@ import { type MeshResync, resyncView } from "../lib/mesh-resync";
 import { keyOf, needsCloudflared, needsTurnOn, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
 import { gatewayBehind, gatewayBehindText, gatewayResync, PIN_OF, publicLinksInfo, sourceLabel, stateChip, WEB_SERVER_FRONTS } from "../lib/public-links";
 import { publicLinksForm, visitorLoggingForm } from "../lib/public-links-draft";
-import { gatewayProblem, normalizeUrl } from "../lib/settings-forms/public-links";
+import { normalizeUrl } from "../lib/settings-forms/public-links";
+import { ACCOUNT_PREVIEW, ACCOUNT_URL, GATEWAY_ACCEPT, GATEWAY_FRONT, GATEWAY_PORT, GATEWAY_PREVIEW, GATEWAY_URL, hostPart } from "../lib/public-links-parts";
 import { PAGE } from "../lib/settings-pages/public-links";
 import { createAction } from "../lib/settings-kit/actions";
 import { route } from "../lib/settings-kit/http";
@@ -18,7 +19,7 @@ import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { closeSettings } from "../lib/settings-nav";
 import { copyText } from "../lib/ui-state";
 import { PageView, type PageWords } from "./form/page";
-import { ButtonRow } from "./form/rows";
+import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Banner, Chip, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
@@ -576,7 +577,10 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
               </Show>
               <Show when={gatewayBehind(info())}>
                 <div data-item="public-links.route#gateway-older">
-                  <Banner tone="warn" title={gatewayBehindText(viaName()).title} body={gatewayBehindText(viaName()).body} />
+                  {/* Said only once the gateway answered, and only for no share-protocol number or a lower one (PUB-050). */}
+                  <div data-item="public-links.route#older-gateway">
+                    <Banner tone="warn" title={gatewayBehindText(viaName()).title} body={gatewayBehindText(viaName()).body} />
+                  </div>
                   {/* Kit item 16 (a button hidden by state): shown only when the host menu has a word about the gateway. */}
                   <Show when={resyncButton() || o.actions?.["public-links.resync"]}>
                     <Button action={resyncAction} />
@@ -606,6 +610,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             const r = draftRoute();
             return r === undefined || i().broken ? null : keyOf({ route: r, gateway: draftGateway() ?? i().file.gateway });
           };
+          /** A Through option for the saved gateway, listed though it no longer offers to carry links (PUB-043). */
+          const savedNotOffered = (key: OpensAtKey) => {
+            const id = viaOf(i().file.route);
+            return id !== null && key === `through:${id}` && !(i().gateways ?? []).some((g) => g.nodeId === id);
+          };
           return (
             <fieldset class="field opens-at stack-2" data-item="public-links.route">
               <legend class="field-label">Where links open</legend>
@@ -618,11 +627,16 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                         <div class={`public-links-choice opens-at-option${opt.state === "needs-setup" ? " opens-at-needs-setup" : ""}`} data-item={`public-links.route#${optionPart(opt.key)}`}>
                           <span class="public-links-choice-main">
                             <span class="public-links-choice-name">
-                              {opt.label}
+                              <Show when={savedNotOffered(opt.key)} fallback={opt.label}>
+                                <span data-item="public-links.route#saved-gateway-listed">{opt.label}</span>
+                              </Show>
                               <Show when={opt.badge}>{(b) => <span class="chip opens-at-badge">{b()}</span>}</Show>
                               <span class="opens-at-tag" data-item="public-links.route#option-state">
                                 {" "}
-                                · {opt.stateWord ?? STATE_WORDS[opt.state]}
+                                ·{" "}
+                                <Show when={opt.key === "account"} fallback={opt.stateWord ?? STATE_WORDS[opt.state]}>
+                                  <span data-item="public-links.account#ready">{opt.stateWord ?? STATE_WORDS[opt.state]}</span>
+                                </Show>
                               </span>
                             </span>
                             <span class="public-links-choice-meta">{opt.hint}</span>
@@ -630,9 +644,11 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                           </span>
                           <Show when={opt.state === "needs-setup" && opt.setup}>
                             {(kind) => (
-                              <div class="opens-at-setup stack-2" role="region" aria-label={SETUP[kind()].title} data-item={`public-links.route#${SETUP[kind()].part}`}>
-                                <p class="opens-at-setup-title">{SETUP[kind()].title}</p>
-                                <p class="field-hint">{SETUP[kind()].body}</p>
+                              <div class="opens-at-setup stack-2" role="region" aria-label={SETUP[kind()].title} data-item="public-links.route#setup-not-save">
+                                <div class="stack-2" data-item={`public-links.route#${SETUP[kind()].part}`}>
+                                  <p class="opens-at-setup-title">{SETUP[kind()].title}</p>
+                                  <p class="field-hint">{SETUP[kind()].body}</p>
+                                </div>
                                 <p class="field-hint" data-item="public-links.route#until-saved">
                                   Your links keep opening where they open now until you save this.
                                 </p>
@@ -654,106 +670,56 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
         }}
       </Show>
     ),
-    /** Cloudflare Account's addresses (PUB-065, PUB-066), read-only until the kit's part fields (its item 46). */
+    /** Cloudflare Account's addresses (PUB-065, PUB-066): two typed parts of the composite, each with its own rule. */
     account: (p: EditorProps<"public-links.account">) => (
       <Show when={info() && draftRoute() === "account"}>
-        <fieldset class="field" data-item="public-links.account">
+        <fieldset class="field stack-2" data-item="public-links.account">
           <legend class="field-label">Cloudflare Account</legend>
-          <dl class="public-links-address">
-          <dt>Public address</dt>
-          <dd>
-            <code class="text-mono public-links-url">{asAccount(p.fields["public-links.account"].value())?.publicUrl || "None"}</code>
-          </dd>
-          <dt>Preview address (optional)</dt>
-          <dd>
-            <code class="text-mono public-links-url">{asAccount(p.fields["public-links.account"].value())?.previewUrl || "None"}</code>
-          </dd>
-          </dl>
+          <TextRow field={links.part("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
+          <TextRow field={links.part("public-links.account", ACCOUNT_PREVIEW)} copy={{ placeholder: "https://*.example.com" }} />
         </fieldset>
       </Show>
     ),
     /**
-     * This host as a gateway (PUB-071…PUB-086): its addresses, front, port and who may send links, each pinned by the
-     * environment shown as such; read-only until the kit's part fields (its item 46) and env-pinned parts (item 41).
+     * This host as a gateway (PUB-071…PUB-086): its addresses, front, port and who may send links, each a part of the
+     * composite with its own rule; a part the environment pins is read-only, in the environment's words (PUB-078).
      */
-    gateway: (p: EditorProps<"public-links.gateway">) => (
+    gateway: (_p: EditorProps<"public-links.gateway">) => (
       <Show when={info() && draftRoute() === "self"}>
         {(_) => {
-          const g = () => asGateway(p.fields["public-links.gateway"].value());
-          const pinned = (field: keyof typeof PIN_OF) => (
-            <Show when={pinOf(field)}>
-              {(name) => (
-                <span class="field-hint" data-item="public-links.gateway#pinned">
-                  Set by environment ({name()}). Change it there, then restart Sova.
-                </span>
-              )}
-            </Show>
-          );
-          const accept = () => g()?.acceptFrom ?? "all";
+          const accept = () => links.part("public-links.gateway", GATEWAY_ACCEPT);
           const hosts = () => {
             const rows = meshPeers().map((peer) => ({ nodeId: peer.nodeId, name: peer.label || peer.id }));
-            const list = accept();
+            const list = draftGateway()?.acceptFrom ?? "all";
             for (const id of list === "all" ? [] : list) if (!rows.some((r) => r.nodeId === id)) rows.push({ nodeId: id, name: id });
             return rows;
           };
           return (
             <fieldset class="field stack-2" data-item="public-links.gateway">
               <legend class="field-label">Gateway on this host</legend>
-              <dl class="public-links-address">
-                <dt>Public address</dt>
-                <dd>
-                  <code class="text-mono public-links-url">{(pinOf("publicUrl") ? info()!.share.publicUrl : g()?.publicUrl) || "None"}</code>
-                  {pinned("publicUrl")}
-                </dd>
-                <dt>Preview address</dt>
-                <dd>
-                  <code class="text-mono public-links-url">{(pinOf("previewUrl") ? info()!.preview?.url : g()?.previewUrl) || "None"}</code>
-                  {pinned("previewUrl")}
-                </dd>
-                <dt>Local port</dt>
-                <dd>
-                  <code class="text-mono">{g()?.sharePort ?? 4802}</code>
-                  {pinned("sharePort")}
-                </dd>
-              </dl>
-              <Show when={WEB_SERVER_FRONTS.includes(g()?.front ?? "vhost")}>
-                <div class="public-links-row" role="group" aria-label="Front">
-                  <span class="field-label">Front</span>
-                  <For each={WEB_SERVER_FRONTS}>
-                    {(f) => (
-                      <span class="public-links-choice" data-item={`public-links.gateway#${f === "caddy" ? "front-caddy" : "front-web-server"}`}>
-                        {FRONT_LABELS[f]} · {(g()?.front ?? "vhost") === f ? "On" : "Off"}
-                      </span>
-                    )}
-                  </For>
-                </div>
+              <TextRow field={links.part("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
+              <TextRow
+                field={links.part("public-links.gateway", GATEWAY_PREVIEW)}
+                copy={{
+                  placeholder: "https://*.example.com",
+                  hint: "Optional. Preview links open each app at its own name under this domain. It needs a wildcard DNS record and certificate; the steps below say how.",
+                }}
+              />
+              <Show when={WEB_SERVER_FRONTS.includes(draftGateway()?.front ?? "vhost")}>
+                <ChoiceRow
+                  field={links.part("public-links.gateway", GATEWAY_FRONT)}
+                  copy={{ choices: { vhost: { label: FRONT_LABELS.vhost, part: "front-web-server" }, caddy: { label: FRONT_LABELS.caddy, part: "front-caddy" } } } as never}
+                />
               </Show>
-              <div class="public-links-accept" role="group" aria-label="Accept links from">
-                <span class="field-label">Accept links from</span>
-                <span class="public-links-choice" data-item="public-links.gateway#accept-all">
-                  All hosts · {accept() === "all" ? "On" : "Off"}
-                </span>
-                <span class="public-links-choice" data-item="public-links.gateway#accept-these">
-                  These hosts · {accept() === "all" ? "Off" : "On"}
-                </span>
-                <Show when={accept() !== "all"}>
-                  <ul class="public-links-accept-list">
-                    <For each={hosts()}>
-                      {(h) => (
-                        <li data-item="public-links.gateway#accept-host">
-                          {h.name} · {(accept() as string[]).includes(h.nodeId) ? "On" : "Off"}
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </Show>
-              </div>
-              <Show when={gatewayProblem(g())}>
-                {(why) => (
-                  <p class="field-error" data-item="public-links.gateway#problems">
-                    {why()}
-                  </p>
-                )}
+              <NumberRow field={links.part("public-links.gateway", GATEWAY_PORT)} />
+              <ChoiceRow
+                field={accept()}
+                copy={{ choices: { all: { label: "All hosts", part: "accept-all" }, some: { label: "These hosts", part: "accept-these" } } } as never}
+              />
+              <Show when={accept().value() === "some"}>
+                <div class="stack-2 public-links-accept-list" data-item="public-links.gateway#accept-host">
+                  <For each={hosts()}>{(h) => <SwitchRow field={links.part("public-links.gateway", hostPart(h.nodeId, h.name))} />}</For>
+                </div>
               </Show>
             </fieldset>
           );

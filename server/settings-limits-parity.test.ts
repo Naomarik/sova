@@ -40,7 +40,7 @@ const profiles = await import("../src/lib/subagent-profiles-draft");
 const decisionForm = await import("../src/lib/decision-form");
 const decision = await import("../src/lib/decision-draft");
 const push = await import("../src/lib/push-draft");
-const links = await import("../src/lib/public-links-draft");
+const links = await import("../src/lib/settings-forms/public-links");
 const meshDraft = await import("../src/lib/mesh-draft");
 const { MB } = await import("../shared/baton");
 
@@ -118,7 +118,8 @@ const outreachSave = async (patch: Json) => {
   return "error" in r ? { ok: false, error: r.error } : { ok: true };
 };
 const outreachDraft = async () => outreach.outreachDraftOf(outreachStore.readOutreachState().file);
-const linkClient = (patch: Json) => links.draftIssue({ ...links.publicLinksDraftOf(fresh.links.file), route: "self", publicUrl: "https://share.example.com", ...patch })?.text ?? null;
+// The page's own check (Public links' form, src/lib/settings-forms/public-links.ts), over the gateway as it would be saved.
+const linkClient = (patch: Json) => links.gatewayProblem({ publicUrl: "https://share.example.com", front: "vhost", sharePort: 4802, acceptFrom: "all", ...patch });
 const linkServer = (patch: Json) => putStatus("/api/public-links", { route: "self", gateway: { publicUrl: "https://share.example.com", front: "vhost", sharePort: 4802, acceptFrom: "all", ...patch } });
 const { addProfile } = await import("./profiles-store");
 const teamSeed = (await get("/api/settings/team")).defaults;
@@ -311,12 +312,13 @@ const LIMITS: Limit[] = [
   },
   {
     ...ruled(linkLimits.SHARE_PORT_RULE),
-    client: (v) => linkClient({ sharePort: String(v) }),
+    client: (v) => problemOf(linkLimits.SHARE_PORT_RULE, v) ?? linkClient({ sharePort: Number(v) }),
     server: (v) => linkServer({ sharePort: v }),
   },
   {
     ...ruled(linkLimits.INGRESS_PORT_RULE),
-    client: (v) => links.draftIssue({ ...links.publicLinksDraftOf(fresh.links.file), route: "via", viaNodeId: "n1", ingressPort: String(v) })?.text ?? null,
+    // Its declared rule, which the kit's number row parses by (R2's settings-r2-public-links holds the field's edges).
+    client: (v) => problemOf(linkLimits.INGRESS_PORT_RULE, v),
     server: (v) => putStatus("/api/public-links", { route: { via: { nodeId: "n1" } }, ingressPort: v }),
   },
   {

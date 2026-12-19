@@ -1,4 +1,4 @@
-import { acceptPublicLinksInfo } from "./public-links";
+import { acceptPublicLinksInfo, otherRead } from "./public-links";
 import { joinFooter } from "./settings-draft";
 import { followLinksAnswers, PUBLIC_LINKS_FORM, VISITOR_LOGGING_FORM } from "./settings-forms/public-links";
 import { createForm } from "./settings-kit/form";
@@ -18,3 +18,8 @@ joinFooter(visitorLoggingForm);
 // Each answer of the setting's route (the form's read, a save's) is what the app knows of public links now: the Mesh
 // card's chip, Sharing-off and the screen's address and state all follow it.
 followLinksAnswers(acceptPublicLinksInfo);
+// The setting read outside the forms (the app's start, a feed gap, the page event public_links_changed): an open
+// form reads it again, keeping its edits; one never read stays unread until its tab opens.
+otherRead.form = () => {
+  if (publicLinksForm.loaded() && !publicLinksForm.saving()) void publicLinksForm.load();
+};

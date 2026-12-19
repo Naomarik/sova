@@ -7,22 +7,28 @@
 // fails here, and so does a file that now has fewer than its baseline says (lower it with
 // WRITE_FORM_INVENTORY_SNAPSHOT=1 pnpm test -- server/form-inventory.test.ts, which never raises a count).
 //
-// It also holds rule R1 (settings methodology, section 3): on a rebuilt settings screen every control
+// It also holds rule R1 (settings methodology, section 3): on a kit-drawn settings screen every control
 // is a kit row over a field binding. A bypass is structural, not read for meaning: a hand-drawn
 // control, or any component tag written with a raw `value`, `checked`, `onInput` or `onChange` (the
-// screen's own copy of a value or its own handler, instead of the field model's). A screen is rebuilt
-// when its page (src/lib/settings-pages/<screen>.ts) has sections; its drawing files must have no
-// bypass. Today's settings screens are listed below in the shrinking baseline; each screen that moves
-// to kit rows comes off it.
+// screen's own copy of a value or its own handler, instead of the field model's). A screen is kit-drawn
+// when its panel renders Kit's PageView over its own page (src/lib/settings/kit-drawn.ts); its files are
+// the real import graph of its panel — every module under src/ it imports, transitively (item 148), never
+// a hand list — and they must have no bypass. Today's hand-drawn settings screens are listed below in
+// the shrinking baseline; each screen that moves to kit rows comes off it.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { PAGES } from "../src/lib/settings-pages/index";
+import ts from "typescript";
+import { LOCAL_BUTTONS } from "../src/lib/settings-kit/local-buttons.test.helper";
 import { KIT_DRAWN } from "../src/lib/settings/kit-drawn";
 
 const ROOT = join(import.meta.dirname, "..");
 const KIT = "src/components/form/";
+/** The kit's own modules: never scanned as screen files, and the import graph stops at them. */
+const KIT_MODULES = [KIT, "src/lib/settings-kit/"];
+const isKitModule = (file: string): boolean => KIT_MODULES.some((k) => file.startsWith(k));
 const BASELINE = join(import.meta.dirname, "form-inventory-baseline.test.json");
 
 /** Controls the kit doesn't draw, on purpose. The list only shrinks. */
@@ -90,6 +96,7 @@ test("every exemption still matches a control (one that matches none comes off t
  * off the list it is a rebuilt screen and must have no bypass.
  */
 const R1_BASELINE: Record<string, number> = {
+  "src/components/AccountsSettings.tsx": 7,
   "src/components/AgentCpuSettings.tsx": 2,
   "src/components/BatonSettings.tsx": 3,
   "src/components/ChatStorageSetting.tsx": 1,
@@ -103,10 +110,12 @@ const R1_BASELINE: Record<string, number> = {
   "src/components/McpServerRow.tsx": 4,
   "src/components/McpSettings.tsx": 1,
   "src/components/MemorySettings.tsx": 4,
+  "src/components/MeshSettings.tsx": 4,
   "src/components/ModelsSettings.tsx": 6,
   "src/components/OutreachSettings.tsx": 9,
   "src/components/OverseerSettings.tsx": 12,
   "src/components/ProfilesSettings.tsx": 10,
+  "src/components/ProviderKeys.tsx": 3,
   "src/components/PublicLinksSettings.tsx": 12,
   "src/components/PushSettings.tsx": 6,
   "src/components/SearchSettings.tsx": 1,
@@ -198,73 +207,138 @@ function r1Bypasses(file: string, text: string): string[] {
   return hits;
 }
 
-/** Screens rebuilt so far: their page (src/lib/settings-pages/<screen>.ts) has sections. */
-function rebuiltScreens(): Set<string> {
-  return new Set(Object.values(PAGES).filter((p) => p.sections.length > 0).map((p) => p.screen));
+/** The panel table: each screen's entry in src/components/settings/screens.tsx, the components it imports. */
+const SCREEN_TABLE = "src/components/settings/screens.tsx";
+
+/** Each screen's entry text in the panel table, by screen id (the same reading as src/lib/settings/kit-drawn.test.ts). */
+function panelEntries(root: string = ROOT): Map<string, string> {
+  const src = readFileSync(join(root, SCREEN_TABLE), "utf8");
+  const start = src.indexOf("export const SCREEN_CHUNKS");
+  assert.ok(start >= 0, `${SCREEN_TABLE} has its screen-chunk table`);
+  const body = src.slice(start, src.indexOf("\n};", start));
+  const out = new Map<string, string>();
+  const keys = [...body.matchAll(/^\s{2}(?:"([a-z-]+)"|([a-z]+)):\s/gm)];
+  keys.forEach((m, i) => out.set(m[1] ?? m[2]!, body.slice(m.index, keys[i + 1]?.index ?? body.length)));
+  return out;
+}
+
+/** TypeScript's own module resolution, as tsconfig reads it (no extra dependency). */
+const TS_RESOLVE: ts.CompilerOptions = {
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  module: ts.ModuleKind.ESNext,
+  target: ts.ScriptTarget.ES2022,
+  jsx: ts.JsxEmit.Preserve,
+  allowImportingTsExtensions: true,
+  noEmit: true,
+};
+const tsHost = ts.createCompilerHost(TS_RESOLVE);
+
+/** The file a relative import from `from` names under the repo's src/ (null when it doesn't resolve or isn't under src/). */
+function resolveSrcImport(root: string, from: string, spec: string): string | null {
+  if (!spec.startsWith(".")) return null;
+  const resolved = ts.resolveModuleName(spec, join(root, from), TS_RESOLVE, tsHost).resolvedModule;
+  if (!resolved) return null;
+  const rel = relative(root, resolved.resolvedFileName).replace(/\\/g, "/");
+  return rel.startsWith("src/") && /\.tsx?$/.test(rel) && !rel.endsWith(".d.ts") ? rel : null;
 }
 
 /**
- * Files that draw a rebuilt screen: a .tsx outside the kit, not one of today's baseline files, that
- * imports the kit contracts (shared/settings-kit), a rebuilt screen's page module
- * (settings-pages/<screen>), its declarations (shared/settings/<screen>), or is named for it
- * (<screen>.tsx, <screen>Settings.tsx): the screen's own component, never the kit's rows.
+ * Each named screen's real import graph (item 148): the component files its panel entry in screens.tsx imports, then
+ * every module under src/ those import, transitively (relative imports, resolved with TypeScript). It stops at the
+ * kit's own modules (src/components/form/, src/lib/settings-kit/), at everything outside src/ (shared/, pi-config/,
+ * packages), and reads no test file. A screen helper that imports no kit module directly (Models' ModelsSearch.tsx)
+ * is still in the graph: the scan is the screen's real reach, never a hand list of files.
  */
-function rebuiltScreenFiles(rebuilt: Set<string>): string[] {
-  const linked = (f: string, text: string): boolean => {
-    if (/from\s+["'][^"']*shared\/settings-kit(?:\/index)?["']/.test(text)) return true;
-    for (const s of rebuilt) {
-      const names = [s, s.replace(/-/g, "")];
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*settings-pages/${n}(?:\\.ts)?["']`).test(text))) return true;
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*shared/settings/${n}(?:\\.ts)?["']`).test(text))) return true;
-      const base = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
-      if (names.some((n) => base === `${n}.tsx` || base === `${n}settings.tsx` || base === `${n}page.tsx`)) return true;
+function screenImportGraph(root: string, screens: ReadonlySet<string>): string[] {
+  const entries = panelEntries(root);
+  const queue: string[] = [];
+  for (const screen of screens) {
+    const entry = entries.get(screen);
+    if (entry === undefined) throw new Error(`form-inventory: ${screen} has no panel entry in ${SCREEN_TABLE}`);
+    for (const m of entry.matchAll(/import\("(\.[^"]+)"\)/g)) {
+      const file = resolveSrcImport(root, SCREEN_TABLE, m[1]!);
+      if (file) queue.push(file);
     }
-    return false;
-  };
-  return files("src").filter((f) => {
-    if (f.startsWith(KIT) || !f.endsWith(".tsx") || Object.hasOwn(R1_BASELINE, f)) return false;
-    return linked(f, readFileSync(join(ROOT, f), "utf8"));
-  });
+  }
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (seen.has(file) || !file.startsWith("src/") || isKitModule(file) || /\.test\.tsx?$/.test(file)) continue;
+    seen.add(file);
+    for (const imp of ts.preProcessFile(readFileSync(join(root, file), "utf8"), true, true).importedFiles) {
+      const next = resolveSrcImport(root, file, imp.fileName);
+      if (next && !seen.has(next)) queue.push(next);
+    }
+  }
+  return [...seen].sort();
 }
 
+/** Every module under src/ the kit-drawn screens' panels reach (item 148); read once per run. */
+let kitGraphCache: string[] | null = null;
+const kitDrawnScreenGraph = (): string[] => (kitGraphCache ??= screenImportGraph(ROOT, new Set<string>(KIT_DRAWN)));
+/** The .tsx modules of that graph: the files that draw controls. */
+const kitDrawnComponents = (): string[] => kitDrawnScreenGraph().filter((f) => f.endsWith(".tsx"));
+
 test("R1: a rebuilt settings screen draws only kit rows over field bindings", () => {
-  const bad = rebuiltScreenFiles(rebuiltScreens()).flatMap((file) =>
+  const bad = kitDrawnComponents().flatMap((file) =>
     r1Bypasses(file, readFileSync(join(ROOT, file), "utf8")).map((hit) => `${file}: ${hit}`),
   );
-  assert.deepEqual(bad, [], "a rebuilt settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+  assert.deepEqual(bad, [], "a kit-drawn settings screen may draw no hand-drawn control and hold no raw value or handler: give every control a kit row over a field binding (src/components/form/)");
+});
+
+test("item 148: the bypass scan's file set is each kit-drawn screen's real import graph — transitive src modules, never kit modules, never outside src/", () => {
+  // A synthetic panel: the screen component imports a helper that imports no kit module, plus the kit and an
+  // outside-src module. The helper is found through the import graph; the kit and outside modules stay out.
+  const root = mkdtempSync(join(tmpdir(), "form-inventory-148-"));
+  try {
+    mkdirSync(join(root, "src/components/settings"), { recursive: true });
+    mkdirSync(join(root, "src/components/form"), { recursive: true });
+    mkdirSync(join(root, "src/lib"), { recursive: true });
+    mkdirSync(join(root, "shared/settings"), { recursive: true });
+    writeFileSync(
+      join(root, SCREEN_TABLE),
+      'export const SCREEN_CHUNKS = {\n  demo: () => Promise.all([import("../DemoSettings"), import("../../../shared/settings/demo")]).then(([m]) => ({ view: () => <m.DemoPanel /> })),\n};\n',
+    );
+    writeFileSync(
+      join(root, "src/components/DemoSettings.tsx"),
+      'import { PageView } from "./form/page";\nimport { PAGE } from "../lib/demo-data";\nimport { DemoHelp } from "./DemoHelp";\nimport "./DemoSettings.css";\n',
+    );
+    writeFileSync(
+      join(root, "src/components/DemoHelp.tsx"),
+      'import { TextField } from "./form";\nexport const DemoHelp = (p: { v: string; set: (v: string) => void }) => <TextField label="Help" value={p.v} onInput={p.set} />;\n',
+    );
+    writeFileSync(join(root, "src/lib/demo-data.ts"), "export const demo = 1;\n");
+    writeFileSync(join(root, "src/components/form/index.tsx"), "export const TextField = () => null;\n");
+    writeFileSync(join(root, "shared/settings/demo.ts"), "export const DEMO = {};\n");
+    const graph = screenImportGraph(root, new Set(["demo"]));
+    assert.deepEqual(graph, ["src/components/DemoHelp.tsx", "src/components/DemoSettings.tsx", "src/lib/demo-data.ts"], "the graph follows the panel component's imports transitively under src/ and stops at the kit and outside src/");
+    const help = readFileSync(join(root, "src/components/DemoHelp.tsx"), "utf8");
+    assert.deepEqual(r1Bypasses("src/components/DemoHelp.tsx", help), ["<TextField> given value, onInput"], "a raw control planted in an imported helper is a bypass");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // The real tree on this branch: every kit-drawn screen's panel component and its transitive src modules are in
+  // the graph; no kit module, no test file and nothing outside src/ is.
+  const real = kitDrawnScreenGraph();
+  const entries = panelEntries();
+  for (const screen of KIT_DRAWN) {
+    const entry = entries.get(screen);
+    assert.ok(entry !== undefined, `${screen}: its panel entry exists`);
+    const starts = [...entry!.matchAll(/import\("(\.[^"]+)"\)/g)].map((m) => resolveSrcImport(ROOT, SCREEN_TABLE, m[1]!)).filter((f): f is string => f !== null);
+    assert.ok(starts.length > 0, `${screen}: its panel entry imports its component`);
+    for (const f of starts) assert.ok(real.includes(f), `${screen}: ${f} is in its real import graph`);
+  }
+  assert.ok(real.some((f) => f.endsWith(".ts")), "the graph follows imported modules, not only .tsx files");
+  assert.ok(real.every((f) => f.startsWith("src/") && !isKitModule(f)), "no kit module and nothing outside src/ is scanned");
+  assert.ok(!real.some((f) => /\.test\.tsx?$/.test(f)), "test files are never scanned");
 });
 
 /**
- * Screen-local buttons (item 88): a kit-drawn screen draws buttons through kit rows and declared actions (ButtonRow).
- * A raw `<button>` with no declaration is a real view-only local button (opens a card, cancels a local form, copies a
- * path), and belongs in this REGISTRY: it carries a literal `data-local="<name>"` and the entry below names its file,
- * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
- * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
+ * Screen-local buttons (item 88) live as shared plain data in src/lib/settings-kit/local-buttons.test.helper.ts:
+ * `{ file, name, why }` entries naming the screen source that draws a literal `data-local="<name>"` button, checked
+ * both ways here (every data-local button drawn in a kit-drawn screen has an entry with a non-empty why, and every
+ * entry is drawn somewhere) and read by R1 (item 145) from the same array, never a copy.
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
-  // Accounts' own view-only and flow buttons (src/lib/accounts-key-row.tsx, accounts-claude-rows.tsx, accounts-claude-flow.tsx
-  // and the provider part modules under src/lib/accounts-part-*.tsx). The effectful ones (Up/Down orders, Save Name, Save Key, the two sign-in Cancels that
-  // send DELETE) are deliberately NOT here: they stay raw, a named blocking red until Kit's reorder control (Kit 123)
-  // and a kit part-save button land (coordinator 2026-12-19).
-  { file: "src/lib/accounts-claude-rows.tsx", name: "Rename Login", why: "opens the inline rename box on a login row" },
-  { file: "src/lib/accounts-rename-box.tsx", name: "Cancel Rename", why: "closes the inline rename box without saving" },
-  { file: "src/lib/accounts-claude-rows.tsx", name: "Open Mesh", why: "closes Settings and opens the Mesh page, where the Sync logins switch is" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Mesh settings", why: "opens Settings → Mesh from a key row's shared-with-mesh note" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Open Models", why: "opens Settings → Models from a key provider switched off in Models (Models Policy count)" },
-  { file: "src/lib/accounts-part-fireworks.tsx", name: "Open Models", why: "opens Settings → Models from the Fireworks check note and the no-models warning" },
-  { file: "src/lib/accounts-part-fireworks.tsx", name: "Try Again", why: "Fireworks check line's retry link, opening Models (the check's own button)" },
-  { file: "src/lib/accounts-claude-flow.tsx", name: "Copy Link", why: "copies the Claude sign-in link" },
-  { file: "src/lib/accounts-claude-flow.tsx", name: "Done Claude Sign-In", why: "closes the finished Claude add-login step" },
-  { file: "src/lib/accounts-claude-flow.tsx", name: "Close Claude Sign-In", why: "closes the failed Claude add-login step" },
-  { file: "src/lib/accounts-part-openai.tsx", name: "Copy OpenAI Link", why: "copies the OpenAI sign-in link" },
-  { file: "src/lib/accounts-part-openai.tsx", name: "Done OpenAI Sign-In", why: "closes the finished OpenAI sign-in step" },
-  { file: "src/lib/accounts-part-openai.tsx", name: "Close OpenAI Sign-In", why: "closes the failed or expired OpenAI sign-in step" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Show Key", why: "reveals a saved key on this computer for 30 seconds" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Hide Key", why: "hides a revealed key at once" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Copy Key", why: "copies a revealed key (Copied for 2 seconds)" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Replace Key", why: "shows the paste box beside the saved key" },
-  { file: "src/lib/accounts-key-row.tsx", name: "Cancel Replace", why: "closes the paste box without saving" },
-];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,
@@ -278,7 +352,6 @@ const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> 
 /** Native `<button>` elements without a `data-local` name in a comment-stripped source text: a named local button
  * belongs to LOCAL_BUTTONS, not to the shrink-only interim list. */
 function rawButtons(text: string): number {
-  // A named data-local button belongs to LOCAL_BUTTONS (Kit 88); only raw buttons waiting on kit work count here.
   return rawButtonLocals(text).filter((b) => b.name === null).length;
 }
 
@@ -293,10 +366,10 @@ function interimProblems(drawn: Record<string, number>, allowed: Readonly<Record
   return [...grown, ...stale];
 }
 
-/** The real tree: the raw button counts of the files of kit-drawn screens against BUTTON_INTERIMS. */
+/** The real tree: the raw button counts of the .tsx modules in the kit-drawn screens' import graph against BUTTON_INTERIMS. */
 function kitDrawnInterimProblems(): string[] {
   const drawn: Record<string, number> = {};
-  for (const file of rebuiltScreenFiles(new Set<string>(KIT_DRAWN))) {
+  for (const file of kitDrawnComponents()) {
     const n = rawButtons(stripComments(readFileSync(join(ROOT, file), "utf8")));
     if (n) drawn[file] = n;
   }
@@ -407,38 +480,13 @@ function localButtonProblems(
   return problems;
 }
 
-/** The real tree: the LOCAL_BUTTONS registry matches every data-local button of kit-drawn screens both ways. */
+/** The real tree: the LOCAL_BUTTONS registry matches every data-local button of the kit-drawn screens' import graph both ways. */
 function kitDrawnLocalButtonProblems(): string[] {
-  const scanned = rebuiltScreenFiles(new Set<string>(KIT_DRAWN)).map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
+  const scanned = kitDrawnComponents().map((file) => ({ file, text: readFileSync(join(ROOT, file), "utf8") }));
   return localButtonProblems(scanned, LOCAL_BUTTONS, (file) => {
     const path = join(ROOT, file);
     return existsSync(path) ? readFileSync(path, "utf8") : null;
   });
-}
-
-/**
- * The files that draw or back each kit-drawn screen: its .tsx components (rebuiltScreenFiles) and its own modules under
- * src/lib (a <screen>-screen.ts / -source.ts helper, its page and forms modules, any module importing the kit contracts
- * or the screen's page or declarations). Kit files and tests are never screen files.
- */
-function kitDrawnScreenFiles(): string[] {
-  const rebuilt = new Set<string>(KIT_DRAWN);
-  const components = rebuiltScreenFiles(rebuilt);
-  const modules = files("src").filter((f) => {
-    if (f.startsWith(KIT) || f.startsWith("src/lib/settings-kit/") || /\.test\.tsx?$/.test(f) || Object.hasOwn(R1_BASELINE, f)) return false;
-    if (f.endsWith(".tsx") || components.includes(f)) return false;
-    const text = readFileSync(join(ROOT, f), "utf8");
-    if (/from\s+["'][^"']*shared\/settings-kit(?:\/index)?["']/.test(text)) return true;
-    for (const s of rebuilt) {
-      const names = [s, s.replace(/-/g, "")];
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*settings-pages/${n}(?:\\.ts)?["']`).test(text))) return true;
-      if (names.some((n) => new RegExp(`from\\s+["'][^"']*shared/settings/${n}(?:\\.ts)?["']`).test(text))) return true;
-      const base = f.slice(f.lastIndexOf("/") + 1).toLowerCase();
-      if (names.some((n) => base.startsWith(`${n}-`) || base === `${n}.ts`)) return true;
-    }
-    return false;
-  });
-  return [...new Set([...components, ...modules])].sort();
 }
 
 /** Identifiers a source imports from shared/settings (declared objects: OUTREACH, THEMES, SETTINGS and the like). */
@@ -530,9 +578,9 @@ function castProblems(file: string, source: string): string[] {
   return problems;
 }
 
-/** The real tree: no kit-drawn screen's files or screen modules cast a value to Action or ActionBinding. */
+/** The real tree: no module in a kit-drawn screen's import graph casts a value to Action or ActionBinding. */
 function castProblemsInScreens(): string[] {
-  return kitDrawnScreenFiles().flatMap((file) => castProblems(file, readFileSync(join(ROOT, file), "utf8")));
+  return kitDrawnScreenGraph().flatMap((file) => castProblems(file, readFileSync(join(ROOT, file), "utf8")));
 }
 
 

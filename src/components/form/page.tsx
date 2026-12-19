@@ -19,7 +19,7 @@ import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
-import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/actions";
+import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/action-state";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
 import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
@@ -170,7 +170,7 @@ export interface PageViewProps<S extends Screen> {
    * row's code stays in that screen's chunk. A page drawing such a row with no matching drawer throws when PageView
    * builds the page ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
    */
-  rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer; select?: RowDrawer };
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
   facts?: Readonly<Record<string, FactBinding>>;
   /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts); a row-raised confirm's binding (item 142) may sit here too, so the visit's end and R1 see it. */
@@ -210,6 +210,18 @@ function Row(props: {
     if (!drawer) throw new Error(`PageView needs rowDrawers.${kind} for ${props.field.decl.id}`);
     const Drawer = drawer as unknown as Component<RowDrawerProps>;
     return <Drawer field={props.field} copy={props.copy} offer={props.offer} />;
+  }
+  // Items 24, 142 (147): a choice drawn as a select or with its options from another setting's live value is the
+  // screen's choice-select drawer; without it PageView throws, never a silent blank or card row.
+  if (kind === "choice") {
+    const copy = props.copy as { as?: string } | undefined;
+    const optionsFrom = (props.field.decl as { optionsFrom?: unknown }).optionsFrom !== undefined;
+    if (copy?.as === "select" || optionsFrom) {
+      const drawer = props.drawers?.select;
+      if (!drawer) throw new Error(`PageView needs rowDrawers.select for ${props.field.decl.id}`);
+      const Drawer = drawer as unknown as Component<RowDrawerProps>;
+      return <Drawer field={props.field} copy={props.copy} values={props.values} />;
+    }
   }
   const p = props as never;
   switch (kind) {

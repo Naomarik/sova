@@ -12,6 +12,7 @@ import { join, posix, resolve } from "node:path";
 import ts from "typescript";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { sharedPageBudgetCheck } from "../src/lib/settings-kit/page-budget";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -640,5 +641,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error(`bundle-size: the typing fixture is test-only, but the production build holds it (${fixtures.join(", ")}): keep server/typing-fixture/ out of the app's import graph.`);
     over = true;
   }
+  if (!sharedPageBudgetCheck(dist)) over = true;
   if (over) process.exit(1);
 }

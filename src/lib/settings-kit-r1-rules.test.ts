@@ -402,6 +402,15 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  // Item 99: an editor declares the facts it draws, checked both ways; an empty editor (or view) declaring one is red.
+  const editorFact = (facts?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnFact = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(), [drawnFact]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), ["<p>nothing</p>"]), ["editor e: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact, drawnFact]), [], "one state drawing it is enough");
+  // An empty view declaring a fact (no parts elements to draw it in) is red.
+  assert.deepEqual(declaredDrawnProblems("general", [{ view: "v", parts: [], facts: ["general.version"] }] as never, ["<p>nothing</p>"]), ['view v: declares fact general.version, whose mark isn\'t drawn inside it in any state'], "an empty view can't declare a fact it doesn't draw");
   const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
   const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
   assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");

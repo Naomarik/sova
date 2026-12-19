@@ -121,10 +121,12 @@ export interface FileSettingInForce<T> {
   stored: T | undefined;
 }
 
-/** One model of the summary line, as Settings names it. */
+/** One model of the summary line, as Settings names it: its backend and model, and its own timeoutMs and maxBudgetUsd when set (the composite's members, item 76). */
 export interface SummarizerChoice {
   backend: "claude-code" | "pi";
   model: string;
+  timeoutMs?: number;
+  maxBudgetUsd?: number;
 }
 
 /** The summary line as Settings names it: the primary kept entry and the fallback (none: null). */
@@ -136,9 +138,14 @@ export interface SummarizerSettings {
 /** Settings → Summaries' Summary line this file keeps, by its id in Sova's declarations. */
 export type LineModelsInForce = { "summaries.line-models": FileSettingInForce<SummarizerSettings> };
 
-/** The two choices a chain runs: its first kept entry, and its second or none. */
+/** The two models a chain runs: its first kept entry, and its second or none, each with its own limits when the entry has them. */
 export function lineModelsOfChain(chain: readonly SummarizerSpec[]): SummarizerSettings {
-  const choice = (s: SummarizerSpec): SummarizerChoice => ({ backend: s.backend, model: s.model });
+  const choice = (s: SummarizerSpec): SummarizerChoice => ({
+    backend: s.backend,
+    model: s.model,
+    ...(s.timeoutMs !== undefined ? { timeoutMs: s.timeoutMs } : {}),
+    ...(s.maxBudgetUsd !== undefined ? { maxBudgetUsd: s.maxBudgetUsd } : {}),
+  });
   return { primary: choice(chain[0]!), fallback: chain[1] ? choice(chain[1]) : null };
 }
 
@@ -235,15 +242,20 @@ export function saveSummarizerChain(parsed: SummarizerSettings, configDir: strin
   const used = new Set<Record<string, unknown>>();
   const modelOf = (e: Record<string, unknown>): string => (e.backend === "claude-code" ? canonicalClaudeId(e.model as string) : (e.model as string));
   const match = (e: Record<string, unknown>, choice: SummarizerChoice) => e.backend === choice.backend && modelOf(e) === choice.model;
+  const limits = (m: SummarizerChoice): Record<string, unknown> => ({
+    ...(m.timeoutMs !== undefined ? { timeoutMs: m.timeoutMs } : {}),
+    ...(m.maxBudgetUsd !== undefined ? { maxBudgetUsd: m.maxBudgetUsd } : {}),
+  });
   const entryFor = (choice: SummarizerChoice): Record<string, unknown> => {
     const kept = current.find((e) => !used.has(e) && match(e, choice));
     if (kept) {
       used.add(kept);
-      return { ...kept, model: choice.model };
+      // A kept entry keeps its own limits and fields unless the saved value sets a limit itself (the model screen sends none).
+      return { ...kept, model: choice.model, ...limits(choice) };
     }
     // A default model picked back (Reset to Defaults, or by hand) comes back as the default entry.
     const builtIn = defaults.find((e) => match(e as unknown as Record<string, unknown>, choice));
-    return builtIn ? { ...builtIn } : { backend: choice.backend, model: choice.model };
+    return builtIn ? { ...builtIn, ...limits(choice) } : { backend: choice.backend, model: choice.model, ...limits(choice) };
   };
   const summarizers = [entryFor(parsed.primary)];
   if (parsed.fallback) summarizers.push(entryFor(parsed.fallback));
@@ -257,56 +269,40 @@ export function saveSummarizerChain(parsed: SummarizerSettings, configDir: strin
   return null;
 }
 
-// ---- The Create chat's limits card: each entry's timeoutMs and maxBudgetUsd (until they are declared settings) ----
+// ---- The summary line's limits: the members of summaries.line-models the Create chat's card saves -----------------
 
-const readAny = (file: string): unknown => {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-};
-
-/** Each summarizer's timeoutMs / maxBudgetUsd as `topic-outline.json` writes them, one entry per summarizer. */
-export function readSummarizerLimits(configDir: string = agentDir()): Array<{ timeoutMs?: number; maxBudgetUsd?: number }> {
-  const all = readAny(topicOutlinePath(configDir));
-  const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-  const list = isRecord(all) && Array.isArray(all.summarizers) ? all.summarizers : [];
-  return list.map((e) => (isRecord(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => k === "timeoutMs" || k === "maxBudgetUsd")) : {}));
+/** One summarizer's limits, as the Create chat's card (summaries.limits) names them: the members timeoutMs and maxBudgetUsd of a model. */
+export interface SummaryLineLimit {
+  timeoutMs?: number;
+  maxBudgetUsd?: number;
 }
 
-/** Why a limits value can't be saved, or null; the file's chain as written decides how many entries there are. */
-export function checkSummarizerLimits(value: unknown, configDir: string = agentDir()): string | null {
-  const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-  const all = readAny(topicOutlinePath(configDir));
-  const list = isRecord(all) && Array.isArray(all.summarizers) ? all.summarizers : null;
-  if (!list) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
-  if (!Array.isArray(value) || value.length !== list.length) return `Expected ${list.length} entries, one per summarizer.`;
-  for (const e of value) {
-    if (!isRecord(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
-    for (const [k, x] of Object.entries(e)) {
-      if (k !== "timeoutMs" && k !== "maxBudgetUsd") return `"${k}" isn't a limit: timeoutMs or maxBudgetUsd.`;
-      if (typeof x !== "number" || x <= 0) return `${k} is a number above 0.`;
-    }
-  }
+/**
+ * Save each summarizer's timeoutMs / maxBudgetUsd (the members of summaries.line-models): the first two kept entries get
+ * the limits in order, each keeping its own other fields (an older limit the value leaves out is removed); entries past
+ * the second and the file's other keys stay as they are. Atomic via tmp + rename. Returns the refusal's reason when the
+ * file can't be read (never overwritten), else null.
+ */
+export function saveSummaryLineLimits(limits: readonly SummaryLineLimit[], configDir: string = agentDir()): string | null {
+  const read = readOutline(configDir);
+  if (read.state === "unreadable") return read.reason;
+  if (read.state !== "ok") return null; // no file: no chain to limit
+  const list = Array.isArray(read.data.summarizers) ? read.data.summarizers : [];
+  let used = 0;
+  const summarizers = list.map((e) => {
+    const usable = isRecord(e) && (e.backend === "claude-code" || e.backend === "pi") && typeof e.model === "string" && e.model !== "";
+    if (!usable || used >= 2) return e;
+    const lim = limits[used++] ?? {};
+    const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = e as Record<string, unknown>;
+    return { ...rest, ...(lim.timeoutMs !== undefined ? { timeoutMs: lim.timeoutMs } : {}), ...(lim.maxBudgetUsd !== undefined ? { maxBudgetUsd: lim.maxBudgetUsd } : {}) };
+  });
+  const next = { ...read.data, summarizers };
+  const file = topicOutlinePath(configDir);
+  mkdirSync(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+  renameSync(tmp, file);
   return null;
 }
 
-/** Save the limits: each entry keeps its other fields with its timeoutMs / maxBudgetUsd replaced; the file's other keys stay. */
-export function writeSummarizerLimits(value: unknown, configDir: string = agentDir()): void {
-  const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-  const file = topicOutlinePath(configDir);
-  const all = readAny(file);
-  const was = isRecord(all) ? all : {};
-  const list = Array.isArray(was.summarizers) ? was.summarizers : [];
-  const limits = (Array.isArray(value) ? value : []) as Record<string, unknown>[];
-  const summarizers = list.map((e, i) => {
-    const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = isRecord(e) ? e : {};
-    return { ...rest, ...(limits[i] ?? {}) };
-  });
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ ...was, summarizers }, null, 2)}\n`, { mode: 0o600 });
-  renameSync(tmp, file);
-}
-
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

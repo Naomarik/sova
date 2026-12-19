@@ -302,6 +302,7 @@ export function FolderPicker(props: {
         <Icon name="search" />
         <input
           ref={filterEl}
+          data-local="Filter folders"
           class="input"
           type="text"
           role="combobox"

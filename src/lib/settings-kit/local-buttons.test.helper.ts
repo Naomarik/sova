@@ -130,6 +130,12 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Chart Options",
     why: "view-only: opens the chart's options menu; changes no setting, sends no write",
   },  {
+    file: "src/components/FolderPicker.tsx",
+    name: "Filter folders",
+    why: "view-only filter: narrows the folder list already loaded to the typed text; changes no setting, saves nothing, sends no write",
+    kind: "input",
+  },
+  {
     file: "src/components/SearchSettings.tsx",
     name: "Copy Path",
     why: "Search's Copy Path beside the Stored in path copies the settings file path to the clipboard (J-150, addition #14); view-only, saves nothing",

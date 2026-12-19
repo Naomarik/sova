@@ -583,6 +583,31 @@ test("No Key clears the row, Reset puts today's default back, and both save at o
   assert.equal(await said(), "New session is on Sova's default now: Alt+N.");
 });
 
+test("a failed action's reason survives a re-read and clears when the visit ends; an open kit confirm clears too", async () => {
+  const { s, form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
+  field(form, "keyboard.set").pick({ id: "laptop", name: "Laptop" });
+  await form.save();
+  render(form);
+  const b = sc.actions["keyboard.delete-set"]!;
+  s.failPut = { status: 500, body: { error: "disk full." } };
+  const out = await b.press(async () => true);
+  assert.equal(out.status, "failed");
+  assert.equal(b.error()?.message, "disk full.");
+  await form.load();
+  assert.equal(b.error()?.message, "disk full.", "the reason survives a re-read");
+  const { clearActionConfirms, clearActionErrors } = await import("./settings-kit/actions");
+  clearActionErrors(Object.values(sc.actions));
+  clearActionConfirms(Object.values(sc.actions));
+  assert.equal(b.error(), null, "cleared when the visit ends");
+  const r = sc.actions["keyboard.reset-all"]!;
+  void r.press(() => new Promise<never>(() => {}));
+  await new Promise((res) => setTimeout(res, 0));
+  assert.ok(r.asking() !== null);
+  clearActionErrors(Object.values(sc.actions));
+  clearActionConfirms(Object.values(sc.actions));
+  assert.equal(r.asking(), null, "an open confirm clears at the visit's end");
+});
+
 test("temporary state resets when the set in force changes, when the screen is left and when it closes", async () => {
   const { form, sc } = await setup({ sets: [DEFAULT_KEYS, LAPTOP] });
   render(form);

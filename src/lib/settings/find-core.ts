@@ -45,6 +45,8 @@ export interface SearchEntry {
   readonly group: PageGroupId;
   /** The declaration's id; absent on a screen or section destination. */
   readonly id?: string;
+  /** The declaration's row a section hit opens at (a setting hit folded into its section), scrolled to and focused. */
+  readonly item?: string;
   /** What the row reads: the screen's title, the section's title, or the declaration's search label (`searchLabel`, else its `label`). */
   readonly label: string;
   /** The section's address id, when the hit is a section or a declaration a section places. */
@@ -104,7 +106,9 @@ const noSections: SectionsOf = () => [];
 
 /**
  * The whole index over a page list and its rows, in page order: each screen's destination, its sections (from the
- * injected lookup), then its listed declarations in the order the rows hold them.
+ * injected lookup), then its listed declarations in the order the rows hold them. A setting hit folds into the
+ * section's hit when the setting is the section's only item, or its label equals the section's heading: the section
+ * keeps the setting's words and names, and opens at that row (`item`). Otherwise both stay.
  */
 export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow[], opts: { sections?: SectionsOf; visibility?: VisibilityOf } = {}): readonly SearchEntry[] {
   const sectionsOf = opts.sections ?? noSections;
@@ -129,6 +133,8 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
           ]
         : [],
     );
+    // The setting rows folded into each section: their words, names and ids, in the page's row order.
+    const folded = new Map<string, { text: string[]; names: string[]; items: string[] }>();
     const own = rows.filter((r) => r[0].startsWith(`${page.id}.`)).flatMap(([id, kind, label, text, names, setElsewhere, visibleWhen, available]): SearchEntry[] => {
       // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
       // unavailable (available) one waits for the caller to say it is shown and available now.
@@ -137,6 +143,16 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
       const section = sections.find((s) => s.items.includes(id));
       // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.
       if (setElsewhere && !section) return [];
+      const sectionEntry = section && sectionEntries.find((e) => e.section === section.id);
+      const sameTitle = !!(section?.title && normalizeWords(label) === normalizeWords(section.title));
+      if (sectionEntry && section && (section.items.length === 1 || sameTitle)) {
+        const f = folded.get(section.id) ?? { text: [], names: [], items: [] };
+        f.text.push(text);
+        f.names.push(...names);
+        f.items.push(id);
+        folded.set(section.id, f);
+        return [];
+      }
       return [
         {
           kind,
@@ -151,6 +167,16 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
         },
       ];
     });
+    for (const [sectionId, f] of folded) {
+      const at = sectionEntries.findIndex((e) => e.section === sectionId);
+      if (at < 0) continue;
+      const entry = sectionEntries[at]!;
+      const titled = f.items.find((id) => {
+        const row = rows.find((r) => r[0] === id);
+        return !!row && normalizeWords(row[2]) === normalizeWords(entry.label);
+      });
+      sectionEntries[at] = { ...entry, text: tokensOf([entry.text, ...f.text]), names: namesOf([...entry.names, ...f.names]), item: titled ?? f.items[0]! };
+    }
     return [screenEntryOf(page), ...sectionEntries, ...own];
   });
 }

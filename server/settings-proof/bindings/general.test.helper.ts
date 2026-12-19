@@ -14,6 +14,11 @@ import { NOTHING_OPEN, type ProofEnv, type SettingBinding } from "../engine.test
 import type { Exec } from "../../project-services/drivers";
 import type { SessionSummary } from "../../../shared/protocol";
 import { json, PROOF_PI_BASE } from "../harness.test.helper";
+import { check } from "../../../shared/form-rules";
+import { GENERAL } from "../../../shared/settings/general";
+import { installWorkerNice, readWorkerNice } from "../../process-priority";
+import { workerNice } from "../../../pi-config/extensions/subagents/priority.ts";
+import { writeWorkerNice } from "../../web-settings";
 import { UPDATES_ACTIONS, UPDATES_BINDINGS } from "./updates.test.helper";
 import { MOVE_CHATS } from "./chats-folder.test.helper";
 
@@ -586,6 +591,27 @@ const GENERAL_SETTINGS = {
           opened: { none: "a step's place is fixed as it starts (its program runs in a scope or plainly to its end): the step running across a save is the before of the queue's next step, proven above" },
         },
       ],
+    },
+  },
+  "general.worker-priority": {
+    // Saved through the Create chat card's own writer (writeWorkerNice, what the workers.priority card's Apply calls), refusing what the declaration's rule refuses.
+    values: [0, 14, 19],
+    save: (v: number) => {
+      const r = check(GENERAL["general.worker-priority"].rule!, typeof v === "number" ? v : null);
+      if (!r.ok) return Promise.resolve(new Response(JSON.stringify({ error: r.message }), { status: 400 }));
+      writeWorkerNice(v);
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    },
+    places: {
+      workers: {
+        seam: "server/process-priority.ts readWorkerNice and installWorkerNice: the sova:worker-nice hook pi-config/extensions/subagents/priority.ts workerNice reads at each worker's start (and the renice line its tool commands take), and what readWorkerNice answers",
+        observe: async () => {
+          installWorkerNice();
+          return { readWorkerNice: readWorkerNice({}), hook: workerNice() };
+        },
+        expect: (v: number) => ({ readWorkerNice: v, hook: v }),
+        opened: { none: "the hook is read at each worker's start and each tool command (pi-config's workerNice, the sandbox prefix): nothing keeps a copy across a save" },
+      },
     },
   },
 } satisfies Record<string, SettingBinding>;

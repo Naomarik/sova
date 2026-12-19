@@ -1,7 +1,7 @@
 import { createEffect, on, onMount } from "solid-js";
 import { ORGANIZATIONS } from "../../shared/settings/organizations";
 import { organizationsForm } from "../lib/baton-settings-draft";
-import { assistantPriceFact, assistantWarning, readAssistantPrice } from "../lib/organizations-assistant";
+import { assistantWarning, priceDraft, readAssistantPrice } from "../lib/organizations-assistant";
 import { PAGE } from "../lib/settings-pages/organizations";
 import { createFact } from "../lib/settings-kit/facts";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
@@ -26,24 +26,28 @@ export const ORGANIZATIONS_VIEWS = {
 };
 
 /**
+ * The default's price (ORG-018), the declared fact: the saved pick's price line, read from the hand-off settings' own
+ * route; while the pick on screen differs from the saved one, that its price shows once saved (a draft has none yet).
+ * Read again whenever the tab opens and whenever a save changes the default.
+ */
+const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells, {
+  draft: priceDraft(pick()),
+});
+export const ORGANIZATIONS_FACTS = { "organizations.assistant-price": price };
+
+/**
  * Settings → Hand-off defaults (tab id `organizations`, §app.settings-dialog/organizations): the defaults a new
  * hand-off session starts with, photos and files in gathering chats, and the Project Assistant's default model. Drawn
  * by the Settings kit from its page (src/lib/settings-pages/organizations.ts) over its one staged form
  * (baton-settings-draft.ts), so every control is a kit row over a field binding. Read when the tab opens (the panel
  * is mounted only while its tab is): a clean form starts from what's saved, a form holding edits keeps them and
- * rebases on the read. The default's price is its declared fact, read again whenever a save changes the default.
+ * rebases on the read.
  */
 export function BatonSettingsSection() {
-  const price = createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, pageTransport, solidCells);
   createEffect(on(() => pick().saved(), () => void price.reload(), { defer: true }));
-  onMount(() => void organizationsForm.load());
-  return (
-    <PageView
-      page={PAGE}
-      forms={[organizationsForm]}
-      words={ORGANIZATIONS_WORDS}
-      views={ORGANIZATIONS_VIEWS}
-      facts={{ "organizations.assistant-price": assistantPriceFact(price, pick()) }}
-    />
-  );
+  onMount(() => {
+    void organizationsForm.load();
+    void price.reload();
+  });
+  return <PageView page={PAGE} forms={[organizationsForm]} words={ORGANIZATIONS_WORDS} views={ORGANIZATIONS_VIEWS} facts={ORGANIZATIONS_FACTS} />;
 }

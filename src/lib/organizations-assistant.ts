@@ -1,5 +1,5 @@
 import type { BatonSettings } from "../../shared/baton";
-import type { FactBinding, Transport } from "../../shared/settings-kit";
+import type { Transport } from "../../shared/settings-kit";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { priceLine } from "./assistant-price";
 import { modelEnabled, modelPolicy } from "./model-policy";
@@ -33,7 +33,5 @@ export async function readAssistantPrice(t: Transport): Promise<string | null> {
 /** What a pick on screen that isn't the saved one says instead of a price: a draft has none yet. */
 export const UNSAVED_PRICE = "Its price shows once saved.";
 
-/** The price fact as the row draws it: the saved pick's line, or, while the pick on screen differs from it, that it shows once saved. */
-export function assistantPriceFact(read: FactBinding, field: { dirty(): boolean }): FactBinding {
-  return { ...read, decl: read.decl, text: () => (field.dirty() ? UNSAVED_PRICE : read.text()) };
-}
+/** The price fact's word from the draft (createFact's `draft`): while the pick on screen isn't the saved one, that its price shows once saved. */
+export const priceDraft = (field: { dirty(): boolean }) => (): string | undefined => (field.dirty() ? UNSAVED_PRICE : undefined);

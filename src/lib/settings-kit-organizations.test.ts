@@ -14,7 +14,7 @@ import { ORGANIZATIONS } from "../../shared/settings/organizations";
 import type { ModelInfo } from "../../shared/protocol";
 import { cacheModelPolicy, EMPTY_POLICY } from "./model-policy";
 import { loadModels } from "./models";
-import { assistantPriceFact, assistantWarning, readAssistantPrice, UNSAVED_PRICE } from "./organizations-assistant";
+import { assistantWarning, priceDraft, readAssistantPrice, UNSAVED_PRICE } from "./organizations-assistant";
 import { ORGANIZATIONS_FORM } from "./settings-forms/organizations";
 import { PAGE } from "./settings-pages/organizations";
 import { plainCells } from "./settings-kit/cells";
@@ -102,8 +102,11 @@ const html = (f: () => unknown) =>
   renderToString(f as never)
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
+/** The price fact as the screen makes it (src/components/BatonSettings.tsx), over the test's server and form. */
 const priceOf = (t: Transport, form: FormBinding<any>): FactBinding =>
-  assistantPriceFact(createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, t, plainCells), form.field("organizations.assistant-model"));
+  createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, t, plainCells, {
+    draft: priceDraft(form.field("organizations.assistant-model")),
+  });
 const render = (form: FormBinding<any>, price: FactBinding) =>
   html(() => PageView({ page: PAGE, forms: [form], words, views, facts: { "organizations.assistant-price": price } } as never));
 

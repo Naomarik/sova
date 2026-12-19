@@ -9,4 +9,5 @@ await r1Render("organizations", {
   component: new URL("../components/BatonSettings.tsx", import.meta.url),
   words: "ORGANIZATIONS_WORDS",
   views: "ORGANIZATIONS_VIEWS",
+  facts: "ORGANIZATIONS_FACTS",
 });

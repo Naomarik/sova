@@ -91,6 +91,12 @@ export const viaFile =
 export interface StoreOwner {
   read: (doc: unknown) => unknown;
   base: Record<string, unknown>;
+  /**
+   * An older file the owner reads while the store's own file is missing (model-policy's `subagents/settings.json`,
+   * read by server/model-policy.ts readModelPolicy): the file under the agent dir, and the document written there
+   * that makes the store's inherited reading (Owner.inherited) hold. Left out: the store reads its one file alone.
+   */
+  legacy?: { file: string; doc: unknown };
 }
 
 
@@ -291,16 +297,18 @@ export const fieldOf =
 export const push = (pick: (s: PushSettings) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "push", pick, ...more });
 /**
  * The older helper settings file the owner reads while model-policy.json is missing: its bare lists meant "not for
- * workers". The scratch agent dir always holds one, so a missing policy is read from it.
+ * workers". The store owner declares it as its legacy file (STORE_OWNER.legacy); a world seeds it only for the
+ * inherited case — the store's own read never writes it.
  */
 export const LEGACY_POLICY = { version: 1, disabledProviders: ["legacy-provider"], disabledModels: ["legacy-provider/model"] };
-/** The policy its owner reads from a document written in its place (none: the older file is read instead). */
+/** The policy its owner reads from a document written in its place (none: its file removed, so a legacy file present is read). */
 export function policyOf(doc: unknown) {
   const file = join(agentRoot(), "model-policy.json");
-  mkdirSync(join(agentRoot(), "subagents"), { recursive: true });
-  writeFileSync(join(agentRoot(), "subagents", "settings.json"), JSON.stringify(LEGACY_POLICY));
   if (doc === undefined) rmSync(file, { force: true });
-  else writeFileSync(file, JSON.stringify(doc));
+  else {
+    mkdirSync(agentRoot(), { recursive: true });
+    writeFileSync(file, JSON.stringify(doc));
+  }
   return readModelPolicy();
 }
 export type Policy = ReturnType<typeof readModelPolicy>;

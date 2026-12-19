@@ -544,6 +544,7 @@ test("item 81: R1 gathers every failure of a run: two independent faults are bot
     component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
     words: "ALIGNMENT_WORDS",
     views: "ALIGNMENT_VIEWS",
+    rowDrawers: "ALIGNMENT_ROW_DRAWERS",
     unquoted,
   };
   const staleUnquoted = { unquoted: { ...unquoted, "ALN-001": { "not one of its quoted words": "why" } } };
@@ -560,7 +561,7 @@ test("item 81: R1 gathers every failure of a run: two independent faults are bot
   assert.ok(both.some((f) => /provenBy entries that don't hold/.test(f)), "the provenBy failure is reported");
   // A broken fixture whose connected view draws nothing: its missing mark and the quote lost with it are reported
   // too, and a mark fault plus an independent quote fault are both red in the same run.
-  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS" };
+  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS", rowDrawers: "FAULT_ROW_DRAWERS" };
   const missing = await r1Failures("alignment", { ...broken, unquoted });
   assert.ok(missing.some((f) => /parity items missing their data-item mark: ALN-006 → alignment\.eagerness#profiles/.test(f)), `the missing mark is reported: ${missing.join(" | ")}`);
   assert.ok(missing.some((f) => /parity items whose quoted words aren't inside their marked element: ALN-006/.test(f)), `the quote lost with it is reported: ${missing.join(" | ")}`);
@@ -594,7 +595,7 @@ test("R1's named states: the buttons a state has running are the ones it may dra
   const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
   const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
-  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING" });
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING", rowDrawers: "STATE_ROW_DRAWERS" });
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
@@ -1227,6 +1228,7 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
     words: "VISIT_WORDS",
     actions: "VISIT_ACTIONS",
     states: "VISIT_STATES",
+    rowDrawers: "OPTION_ROW_DRAWERS",
   });
   const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
   const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ button: "general.check-now" }] }] } as never;

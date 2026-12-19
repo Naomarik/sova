@@ -6,7 +6,13 @@ import { ALIGNMENT } from "../../../shared/settings/alignment";
 import { announce } from "../ui-state";
 import type { R1States } from "./r1.test.helper";
 
+import { TEST_BUTTON_DRAWER, TEST_FOLD_DRAWER } from "./r1-kit-drawers.test.helper";
 export const STATE_WORDS = { readFailed: "Couldn't read the alignment settings." };
+export const FOLD_STATES = {
+  closed: { shows: [], enter: () => ({}) },
+  open: { shows: [], enter: () => ({ folds: ["choices"] }) },
+};
+export const STATE_ROW_DRAWERS = { button: TEST_BUTTON_DRAWER, fold: TEST_FOLD_DRAWER };
 
 /** Sova's own review setting, as one form: the states below pick it. */
 export const STATE_SPECS: readonly FormSpec<any>[] = [

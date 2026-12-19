@@ -346,9 +346,16 @@ export function createUniversalCompiler(rootDir: string): { out: string; shimUrl
   const stub = join(OUT, "empty.mjs");
   writeFileSync(stub, "export default {};\n");
   const stubUrl = pathToFileURL(stub).href;
-  const universalUrl = import.meta.resolve("solid-js/universal");
-  const webUrl = import.meta.resolve("solid-js/web");
-  const solidUrl = import.meta.resolve("solid-js");
+  // Under Node/Bun's "node" condition these resolve to the server builds; the universal renderer needs the
+  // client builds for effects and signals to react.
+  const solidUrl = new URL("./solid.js", import.meta.resolve("solid-js")).href;
+  const webUrl = new URL("./web.js", import.meta.resolve("solid-js/web")).href;
+  const universalSrc = readFileSync(new URL("./universal.js", import.meta.resolve("solid-js/universal")), "utf8").replace(
+    /from ['"]solid-js['"]/g,
+    `from ${JSON.stringify(solidUrl)}`,
+  );
+  const universalUrl = pathToFileURL(join(OUT, "universal-client.mjs")).href;
+  writeFileSync(join(OUT, "universal-client.mjs"), universalSrc);
   const shim = join(OUT, "universal-shim.mjs");
   writeFileSync(
     shim,
@@ -478,6 +485,8 @@ export const setBoolAttribute = (node, name, value) => { node.props[name] = valu
     const locate = (spec: string, from: string): string => {
       if (spec.endsWith(".css")) return stubUrl;
       if (spec === "solid-js/web") return shimUrl;
+      if (spec === "solid-js") return solidUrl;
+      if (spec === "solid-js/store") return new URL("./store.js", import.meta.resolve("solid-js/store")).href;
       if (!spec.startsWith(".")) return import.meta.resolve(spec);
       const base = join(dirname(from), spec);
       const found = EXTS.map((e) => base + e).find((p) => existsSync(p) && statSync(p).isFile());

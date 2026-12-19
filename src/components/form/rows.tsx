@@ -264,12 +264,7 @@ export function SwitchRow(props: RowProps<boolean>) {
   const describedBy = rowDescribedBy(field, fid, why);
   const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
-  const text = () => (
-    <>
-      {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-    </>
-  );
+  const text = () => field.decl.label;
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
@@ -294,21 +289,27 @@ export function SwitchRow(props: RowProps<boolean>) {
         <Show
           when={checkbox()}
           fallback={
-            <label class="toggle toggle-switch spread">
-              <span class="toggle-text">
-                <span class="toggle-title">{text()}</span>
-              </span>
-              {control("switch")}
-              <span class="toggle-box" aria-hidden="true" />
-            </label>
+            <>
+              <label class="toggle toggle-switch spread">
+                <span class="toggle-text">
+                  <span class="toggle-title">{text()}</span>
+                </span>
+                {control("switch")}
+                <span class="toggle-box" aria-hidden="true" />
+              </label>
+              <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+            </>
           }
         >
           {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
-          <label class="toggle">
-            {control(undefined)}
-            <span class="toggle-box" aria-hidden="true" />
-            <span>{text()}</span>
-          </label>
+          <>
+            <label class="toggle">
+              {control(undefined)}
+              <span class="toggle-box" aria-hidden="true" />
+              <span>{text()}</span>
+            </label>
+            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+          </>
         </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
@@ -347,10 +348,8 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   return (
     <Show when={field.shown()}>
       <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </legend>
+        <legend class="field-label">{field.decl.label}</legend>
+        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
         <div class="choices">
           <For each={field.decl.choices ?? []}>
             {(value) => {
@@ -415,11 +414,10 @@ export function ChoiceRow<T>(props: RowProps<T>) {
 function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
   const why = rowWhy(field);
   const off = () => controlOff(field);
-  const label = (
-    <>
-      {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-    </>
+  const label = field.decl.label;
+  // The label is the name alone; Changed stays separate visible text beside it, described by the control (changedId).
+  const labelExtra = (
+    <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
   );
   const hint = <RowLines id={id} copy={copy} />;
   const after = unit !== undefined ? <span class="field-hint">{unit}</span> : undefined;
@@ -429,6 +427,7 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     id: fid,
     class: "settings-field",
     label,
+    labelExtra,
     hint,
     // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
     // placeholder; else the page's placeholder. A secret's is always the page's.

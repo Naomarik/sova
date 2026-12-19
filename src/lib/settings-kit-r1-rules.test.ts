@@ -1183,6 +1183,19 @@ test("desk 2 (c): R1's named states tick once before each state's enter, so the 
   assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
 });
 
+test("Outreach bug: R1's row name counts the whole label text, so Changed inside the label is red and outside it passes", async () => {
+  const { rowNameOf } = await import("./settings-kit/r1.test.helper");
+  const mark = '<span class="chip row-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"></i>Changed</span><span class="visually-hidden" aria-hidden="true">Changed</span>';
+  const inside = `<div class="field row-text" data-item="x"><label class="field-label" for="setting-x">Label ${mark}</label><input id="setting-x"></div>`;
+  assert.equal(rowNameOf(inside, inside), "Label Changed Changed", "Changed inside the label leaks into the row's name: red");
+  const outside = `<div class="field row-text" data-item="x"><div class="cluster"><label class="field-label" for="setting-x">Label</label>${mark}</div><input id="setting-x"></div>`;
+  assert.equal(rowNameOf(outside, outside), "Label", "Changed outside the label: the row's name is the label alone");
+  const legend = `<fieldset class="field row-choice" data-item="x"><legend class="field-label">Label ${mark}</legend></fieldset>`;
+  assert.equal(rowNameOf(legend, legend), "Label Changed Changed", "Changed inside a legend leaks too");
+  const legendOutside = `<fieldset class="field row-choice" data-item="x"><legend class="field-label">Label</legend>${mark}</fieldset>`;
+  assert.equal(rowNameOf(legendOutside, legendOutside), "Label");
+});
+
 test("item 122: R1 checks a confirmBy action both ways: the asking state's lines are checked, and a null builder's press runs with no confirm drawn", async () => {
   const { confirmProblems } = await import("./settings-kit/r1.test.helper");
   const { createAction } = await import("./settings-kit/actions");

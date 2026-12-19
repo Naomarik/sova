@@ -911,7 +911,8 @@ export function withoutHidden(out: string): string {
 /**
  * A drawn row's visible name, as a browser computes it for the kit's rows and editors: the text the row's own root
  * names in aria-labelledby (resolved in `out`, the whole render: a section's heading, or an element inside the row),
- * else the text of its first legend, label or .field-label (aria-hidden parts taken out). A group may be named by the
+ * else the text of its first legend, label or .field-label, aria-hidden parts counted too: a label's text is the
+ * label alone (Changed or any other mark stays outside the naming element). A group may be named by the
  * section heading it sits under, when that heading's words are the declaration's label.
  */
 export function rowNameOf(row: string, out: string = row): string | null {
@@ -920,7 +921,7 @@ export function rowNameOf(row: string, out: string = row): string | null {
   if (labelledBy.length) return labelledBy.map((id) => textOf(withoutHidden(elementById(out, id) ?? ""))).filter(Boolean).join(" ");
   const m = /<(?:legend|label)\b|<[a-zA-Z][a-zA-Z0-9-]*\s[^>]*class="(?:[^"]*\s)?field-label(?:\s[^"]*)?"/.exec(row);
   if (!m) return null;
-  return textOf(withoutHidden(elementAt(row, m.index) ?? ""));
+  return textOf(elementAt(row, m.index) ?? "");
 }
 
 /** What a piece of a render says: tags dropped, entities read, spaces collapsed. */

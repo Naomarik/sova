@@ -12,7 +12,8 @@
 // switch then (the repaired case, 29df171bc). Also accounts.api-keys × workers, by proveOnePlace with the binding's
 // save going through Accounts' own key route (PUT /api/settings/accounts/keys/mock for a key, DELETE for Remove Key, with the operator's page cookie):
 // a worker's own pi process reads the agent dir's auth.json at each request, so its request's Authorization header
-// is the effect; a worker started before the save follows the key saved after at its next request.
+// is the effect; a worker started before the save follows the key saved after at its next request, and a worker
+// started once key 1 is saved carries key 1 at its first request and follows each later save at its next request.
 // The team places this file used to carry (Team briefing, How the coordinator briefs) are covered in the unit tier:
 // the layer 1 record handoff-team-member.test.ts (and handoff.test.helper.ts's generated stability/undeclared checks)
 // and the layer 2 contracts receiver-subagents-teams.test.ts (experimental.team-briefing, experimental.briefing-mode)
@@ -202,17 +203,20 @@ const PLACE: PlaceProof<boolean, boolean> = {
 /** The binding's own save (Save Changes' PUT /api/settings); its in-process world (prepare) is not this server's. */
 const binding: SettingBinding = { save: EXPERIMENTAL_BINDINGS["experimental.plan-to-workers"].save, places: {} };
 
+/** How many key saves the binding has made: after the first, a second worker is started (with a key already saved). */
+let keySaves = 0;
 /** accounts.api-keys' own save: Accounts' key route for the stand-in provider — Save for a key, Remove Key (DELETE) for none. */
 const API_KEY_BINDING: SettingBinding = {
   save: async (v: Record<string, string>) => {
     const res = v.mock ? await accountsKey("PUT", v.mock) : await accountsKey("DELETE");
     if (!res.ok) throw new Error(`the key wasn't saved: ${res.status} ${await res.text()}`);
+    keySaves += 1;
     return res;
   },
   values: [{ mock: "proof-worker-key-1" }, { mock: "proof-worker-key-2" }, {}],
   places: {},
 };
-/** The one worker the accounts.api-keys proof steers at each request: the plan proof's last worker (already running before the first save), else one started now. */
+/** The worker running before any key was saved: the plan proof's last worker, else one started now. The placed check steers it, and it is the opened handle for the first save. */
 let keyWorker: Promise<Worker> | undefined;
 const theKeyWorker = () =>
   (keyWorker ??= (async () => {
@@ -220,14 +224,30 @@ const theKeyWorker = () =>
     await until(`${w.id}'s first request`, () => requestsOf(w)[0]);
     return w;
   })());
+/** A second worker, started once right after key 1 is saved (so it starts with a key already in auth.json), held from then on; its first request must carry key 1 and it is the opened handle for every later save. */
+let keyWorkerAfterKey: Promise<Worker> | undefined;
+const secondKeyWorker = () =>
+  (keyWorkerAfterKey ??= (async () => {
+    const w = await aWorker(await theChat());
+    const first = await until(`${w.id}'s first request`, () => requestsOf(w)[0]);
+    assert.equal(first.authorization, "Bearer proof-worker-key-1", "a worker started after key 1 was saved sends with that key on its first request");
+    return w;
+  })());
 /** accounts.api-keys × workers (R5 layer 3): a worker's own pi process reads the agent dir's auth.json at each request; the Authorization header is its effect (the follower's next-request moment). */
 const API_KEY_PLACE: PlaceProof<Record<string, string>, string> = {
   seam: "pi-config/extensions/subagents/index.ts agent_spawn → a worker's own pi process on the same agent dir reads auth.json at each request: the Authorization header its request to the stand-in carries (Bearer mock from models.json with no key saved)",
-  observe: async () => steeredAuthorization(await theChat(), await theKeyWorker()),
+  observe: async () => {
+    const c = await theChat();
+    const held = await theKeyWorker();
+    // After the first save, start the second worker once: a process that begins with a key already saved is checked too.
+    if (keySaves > 0) await secondKeyWorker();
+    return steeredAuthorization(c, held);
+  },
   expect: (v) => (v.mock ? `Bearer ${v.mock}` : "Bearer mock"),
-  // The same worker, started before each save, reads the key saved after at its next request.
+  // Before the first save: the worker that started before any key. After it: the worker started once key 1 was saved,
+  // held across each later save — both must follow the change at their next request.
   opened: {
-    take: async () => await theKeyWorker(),
+    take: async () => (keyWorkerAfterKey ? await keyWorkerAfterKey : await theKeyWorker()),
     observe: async (h) => steeredAuthorization(await theChat(), h as Worker),
   },
 };

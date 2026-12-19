@@ -652,7 +652,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
               tone="info"
               title={text()}
               action={
-                <button type="button" class="button button-sm button-ghost" data-item="keyboard.sets#dismiss-notice" disabled={busyLock() !== null} aria-describedby={described()} onClick={dismissNotice}>
+                <button type="button" class="button button-sm button-ghost" data-local="Dismiss Notice" data-item="keyboard.sets#dismiss-notice" disabled={busyLock() !== null} aria-describedby={described()} onClick={dismissNotice}>
                   Dismiss
                 </button>
               }
@@ -671,12 +671,12 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                 <Show
                   when={only()}
                   fallback={
-                    <button type="button" class="button button-sm" data-item="keyboard.sets#show-moved" disabled={busyLock() !== null} aria-describedby={described()} onClick={showThem}>
+                    <button type="button" class="button button-sm" data-local="Show Them" data-item="keyboard.sets#show-moved" disabled={busyLock() !== null} aria-describedby={described()} onClick={showThem}>
                       Show Them
                     </button>
                   }
                 >
-                  <button type="button" class="button button-sm" data-item="keyboard.sets#show-all" disabled={busyLock() !== null} aria-describedby={described()} onClick={showAll}>
+                  <button type="button" class="button button-sm" data-local="Show All Keys" data-item="keyboard.sets#show-all" disabled={busyLock() !== null} aria-describedby={described()} onClick={showAll}>
                     Show All Keys
                   </button>
                 </Show>
@@ -689,7 +689,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       <Show when={only() && !told()}>
         <div class="kb-line">
           <p>{narrowedLine()}</p>
-          <button type="button" class="button button-sm" data-item="keyboard.sets#show-all" disabled={busyLock() !== null} aria-describedby={described()} onClick={showAll}>
+          <button type="button" class="button button-sm" data-local="Show All Keys" data-item="keyboard.sets#show-all" disabled={busyLock() !== null} aria-describedby={described()} onClick={showAll}>
             Show All Keys
           </button>
         </div>
@@ -733,11 +733,11 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         </Show>
         <Show when={!keysReadOnly()}>
           <div class="kb-set-actions" data-item="keyboard.rename-set#cluster">
-            <button type="button" class="button button-sm" title="Make a new set from a copy of this one" data-item="keyboard.new-set#start" disabled={busyLock() !== null} aria-describedby={described()} onClick={startNew}>
+            <button type="button" class="button button-sm" title="Make a new set from a copy of this one" data-local="New Set" data-item="keyboard.new-set#start" disabled={busyLock() !== null} aria-describedby={described()} onClick={startNew}>
               <Icon name="plus" small />
               New Set
             </button>
-            <button type="button" class="button button-sm" title="Rename this set" data-item="keyboard.rename-set" disabled={busyLock() !== null} aria-describedby={described()} onClick={startRename}>
+            <button type="button" class="button button-sm" title="Rename this set" data-local="Rename Set" data-item="keyboard.rename-set" disabled={busyLock() !== null} aria-describedby={described()} onClick={startRename}>
               <Icon name="pencil" small />
               Rename Set
             </button>
@@ -782,7 +782,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                 <button type="submit" class="button button-sm button-primary" data-item={n().mode === "new" ? "keyboard.new-set" : "keyboard.rename-set"} disabled={(n().mode === "new" ? actions["keyboard.new-set"] : actions["keyboard.rename-set"])!.running()}>
                   {n().mode === "new" ? "Create Set" : "Rename Set"}
                 </button>
-                <button type="button" class="button button-sm button-ghost" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
+                <button type="button" class="button button-sm button-ghost" data-local="Cancel Naming" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
                   Cancel
                 </button>
               </div>
@@ -1023,7 +1023,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                                               <button type="button" class="button button-sm" onClick={() => void accept(id, ok())}>
                                                 {ok().chord === null ? "Reset Anyway" : "Use It Anyway"}
                                               </button>
-                                              <button type="button" class="button button-sm button-ghost" onClick={() => dismissJudged(id)}>
+                                              <button type="button" class="button button-sm button-ghost" data-local="Cancel Key Change" onClick={() => dismissJudged(id)}>
                                                 Cancel
                                               </button>
                                             </div>
@@ -1040,7 +1040,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                                               <button type="button" class="button button-sm" onClick={() => void accept(id, c())}>
                                                 {c().swaps ? "Swap Keys" : "Use It Here"}
                                               </button>
-                                              <button type="button" class="button button-sm button-ghost" onClick={() => dismissJudged(id)}>
+                                              <button type="button" class="button button-sm button-ghost" data-local="Cancel Key Change" onClick={() => dismissJudged(id)}>
                                                 Cancel
                                               </button>
                                             </div>

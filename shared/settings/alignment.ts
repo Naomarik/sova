@@ -4,7 +4,7 @@
  * Settings by Mesh), and Adversarial review, kept in Sova's own `settings.json`. A profile can set its own
  * eagerness, style and visuals, which win over these for the chats that use it.
  */
-import { screen, setting } from "./declare";
+import { action, screen, setting } from "./declare";
 
 const PROFILE = { overridden: "a profile that sets its own (Settings → Profiles, its Models part)" } as const;
 /** The align mode re-reads its eagerness and style at each turn boundary (server/modes/engine.ts). */
@@ -64,5 +64,24 @@ export const ALIGNMENT = screen("alignment", {
     oldKeys: ["experimental.adversarialReview"],
     save: "staged",
     followers: [{ context: "new-chats", when: "next-new-chat", note: "a chat's launch record carries it", by: ["server/chat-manager.ts"] }],
+  }),
+  // New in the rebuild (design J's J-093, one of al_1 a16's picks): today's screen has no reset. It keeps nothing itself:
+  // it stages the three values the footer's Save Changes then writes, as any edit, so it names no store (an action kept
+  // in a store must reach more than the page). Its effect is the page's alignment draft, src/lib/alignment-draft.ts;
+  // the kit's page (feat/settings-ui-kit: src/components/form/page.tsx, src/lib/settings-pages/alignment.ts) takes it
+  // over when it merges.
+  "alignment.reset": action({
+    id: "alignment.reset",
+    label: "Reset Alignment to Defaults",
+    // "reset" first: a list opening on "defaults" reads as an argv of macOS's defaults tool to scripts/process-probes.test.ts.
+    words: ["reset", "defaults", "eagerness", "writing style", "visuals"],
+    effects: [
+      {
+        context: "page",
+        when: "at-once",
+        note: "stages Eagerness, Writing style and Draw when it helps back to their defaults; Save Changes writes them, as any edit (Adversarial review keeps its value)",
+        by: ["src/lib/alignment-draft.ts"],
+      },
+    ],
   }),
 });

@@ -93,4 +93,7 @@ export const ALIGNMENT_BINDINGS = {
       },
     },
   },
-} satisfies Record<string, SettingBinding>;
+  // Its press stages the draft on the page alone (no store, no route): proven where the button is drawn, the kit's page on
+  // feat/settings-ui-kit (src/lib/settings-kit-alignment.test.ts), once it merges.
+  "alignment.reset": { pending: "a page-only button: it stages the alignment draft, and the kit's page that draws it is on feat/settings-ui-kit" },
+} satisfies Record<string, SettingBinding | { pending: string }>;

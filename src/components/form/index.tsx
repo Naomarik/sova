@@ -263,3 +263,4 @@ export const SearchField = (props: Omit<TextFieldProps, "hideLabel" | "rule">) =
 
 /** The Settings rows over declared handles (gate G1): see rows.tsx. */
 export { SwitchRow, ChoiceRow, NumberRow, TextRow, FactRow, ButtonRow } from "./rows";
+export { ListRow } from "./list-row";

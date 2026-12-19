@@ -33,10 +33,10 @@ import { NumberField, TextArea, TextField } from "./index";
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
 /** The copy of a page's row, loosely, for the shared parts (hint and notes). */
-type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
 
 /** The word a changed row carries (J-008): dot and word, never a bar or an underline. */
-function ChangedMark() {
+export function ChangedMark() {
   return (
     <span class="chip row-changed">
       <i class="chip-dot" aria-hidden="true" />
@@ -49,7 +49,7 @@ function ChangedMark() {
  * The hint and the when-line (its own parity part, `#applies`), then the lines a page adds
  * (`copy.notes`, each keyed by its parity part). A row draws no copy of its own.
  */
-function RowLines(props: { id: string; copy?: LinesCopy }) {
+export function RowLines(props: { id: string; copy?: LinesCopy }) {
   return (
     <>
       <span class="row-applies" data-item={`${props.id}#applies`}>

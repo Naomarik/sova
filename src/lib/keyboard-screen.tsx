@@ -205,6 +205,14 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const [stoppingRow, setStoppingRow] = createSignal<KeyId | null>(null);
   const [manualConfirm, setManualConfirm] = createSignal<{ id: KeyId; r: Extract<Recording, { kind: "clash" | "ok" }>; reset: boolean } | null>(null);
   const [noKeyHit, setNoKeyHit] = createSignal<KeyId | null>(null);
+  // Tab belongs to the browser: while a row is recording, keep the recorder's window listener from ending the
+  // recording on the Tab keydown (Chrome runs our stop's microtask before the default focus move, hiding No Key);
+  // the focus-out with its relatedTarget decides instead. Registered before any KeyRecorderRow listener.
+  const onTabKey = (e: KeyboardEvent): void => {
+    if (e.key !== "Tab" || recordingRow() === null) return;
+    e.stopImmediatePropagation();
+  };
+  if (typeof window !== "undefined") window.addEventListener("keydown", onTabKey, true);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");

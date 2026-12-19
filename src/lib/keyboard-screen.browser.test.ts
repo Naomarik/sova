@@ -26,6 +26,7 @@ import {
   installTestDom,
   keyDown,
   mouseClick,
+  tabTo,
   textOf,
   typeText,
   type DomNode,
@@ -55,6 +56,12 @@ const winListeners = new Map<string, Set<(e: unknown) => void>>();
     winListeners.get(type)?.delete(fn);
   },
 };
+const windowKeydown = (ev: { immediateStopped?: boolean } & Record<string, unknown>): void => {
+  for (const fn of [...(winListeners.get("keydown") ?? [])]) {
+    if (ev.immediateStopped) break;
+    fn(ev);
+  }
+};
 const pressWindowKey = (key: string, code: string, opts: { altKey?: boolean; shiftKey?: boolean } = {}): { prevented: boolean } => {
   let prevented = false;
   const ev = {
@@ -66,12 +73,15 @@ const pressWindowKey = (key: string, code: string, opts: { altKey?: boolean; shi
     shiftKey: !!opts.shiftKey,
     repeat: false,
     isComposing: false,
+    immediateStopped: false,
     preventDefault() {
       prevented = true;
     },
-    stopImmediatePropagation() {},
+    stopImmediatePropagation() {
+      ev.immediateStopped = true;
+    },
   };
-  for (const fn of [...(winListeners.get("keydown") ?? [])]) fn(ev);
+  windowKeydown(ev);
   return { prevented };
 };
 type KSet = { id: string; name: string; defaults: Record<string, unknown>; overrides: Record<string, string | null> };
@@ -346,12 +356,11 @@ test("T1: Tab from the key button lands on No Key and Enter saves it with one PU
     await until("recording starts", () => keyBtn.props!["aria-pressed"] === true);
     await until("No Key drawn while recording", () => byMark(root, "keyboard.sets#no-key").length > 0);
     const noKeyBtn = findAll(byMark(root, "keyboard.sets#no-key")[0]!, (n) => n.tag === "button")[0]!;
-    // Tab: the recorder's window keydown listener sees Tab (moves on, not taken), then the browser moves focus
-    // from the key button to the next tabbable control, No Key: focusout (relatedTarget No Key) and focusin fire.
-    const tab = pressWindowKey("Tab", "Tab");
-    assert.equal(tab.prevented, false, "Tab is not taken from the browser");
-    noKeyBtn.focus!();
-    await tick(); // the Tab event's task ends and microtasks (the recorder's deferred stop) run before Enter
+    // Tab in the browser's real order: the keydown reaches window listeners, then a microtask checkpoint runs
+    // (Chrome's microtasks land before the default focus move), then focus moves from the key button to No Key
+    // (focusout with relatedTarget No Key, focusin).
+    const moved = await tabTo(doc, noKeyBtn, (ev) => windowKeydown(ev as { immediateStopped?: boolean } & Record<string, unknown>));
+    assert.equal(moved, true, "Tab lands focus on No Key");
     assert.equal(doc.activeElement, noKeyBtn, "Tab lands focus on No Key");
     assert.equal(byMark(root, "keyboard.sets#no-key").length, 1, "No Key stays drawn while focus is on it");
     // Enter on the focused No Key button activates it (click) and saves one PUT.

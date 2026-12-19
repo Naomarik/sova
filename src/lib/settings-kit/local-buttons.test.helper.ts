@@ -19,6 +19,11 @@ export interface LocalButtonEntry {
 
 export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   {
+    file: "src/components/ui.tsx",
+    name: "Copy",
+    why: "copies to the clipboard; changes no setting, sends no write",
+  },
+  {
     file: "src/components/ModelsSettings.tsx",
     name: "Try Again",
     why: "view-only: reads Fireworks' last check again when it couldn't be loaded (MOD-026); no server write",

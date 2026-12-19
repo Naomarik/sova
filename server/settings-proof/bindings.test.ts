@@ -7,12 +7,13 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
+import { CONTEXTS, isAction, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, restartEntry, restartPlaces, type Bound } from "./engine.test.helper";
 import { readRegistry } from "./registry.test.helper";
+import { runtimeProofCalls } from "./proof-registration.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
 const allowed: string[] = readRegistry("pending", "pending");
@@ -106,10 +107,37 @@ test("a bound setting or button proves every button that sits as a part or a ste
   assert.deepEqual(bad, [], "a binding's parts must be exactly its setting's buttons, or its action's steps, that do something");
 });
 
-test("a setting proven in parts holds each of its contexts in exactly one part, and each part has its test file", async () => {
+test("every screen with a bound action registers at least one button proof at run time, and every split part has a live proveScreen call", async () => {
   const { PARTS } = await import("./parts.test.helper");
   const { SETTINGS } = await import("../../shared/settings");
-  const files = readdirSync(new URL(".", import.meta.url)).filter((f) => f.endsWith(".test.ts")).map((f) => readFileSync(new URL(f, import.meta.url), "utf8"));
+  const calls = await runtimeProofCalls();
+  const hasParts = (screen: string) => Object.keys(PARTS).some((id) => id.startsWith(`${screen}.`));
+  const badParts = calls
+    .filter((c) => c.part !== undefined && c.part > 0 && !hasParts(c.screen))
+    .map((c) => `${c.screen}: part ${c.part} in ${c.file} has no PARTS entry for ${c.screen}`);
+  assert.deepEqual(badParts, [], "a proveScreen part > 0 call with no PARTS entry for its screen");
+  const boundActions = (screen: string): string[] =>
+    Object.values(SETTINGS)
+      .filter((d) => d.id.startsWith(`${screen}.`) && isAction(d) && rows[d.id] !== undefined && !isPending(rows[d.id]!))
+      .map((d) => d.id);
+  const registered = new Map<string, number>();
+  for (const c of calls) {
+    const anyOnly = c.only === undefined || c.only.includes("__proof_registration_unknown__");
+    const count = boundActions(c.screen).filter((id) => (c.part === undefined || c.part === 0) && (anyOnly || c.only!.includes(id))).length;
+    registered.set(c.screen, (registered.get(c.screen) ?? 0) + count);
+  }
+  const screens = [...new Set(Object.values(SETTINGS).filter(isAction).map((d) => d.id.split(".")[0]!))].filter((s) => boundActions(s).length > 0);
+  const missing = screens
+    .filter((s) => (registered.get(s) ?? 0) === 0)
+    .map((s) => `${s}: no button proof registered at run time (${boundActions(s).length} bound action${boundActions(s).length === 1 ? "" : "s"}; ${calls.filter((c) => c.screen === s).length} live proveScreen call${calls.filter((c) => c.screen === s).length === 1 ? "" : "s"} for the screen)`);
+  assert.deepEqual(missing, [], "screens with bound actions whose proof files register no button proof at run time (a dead call or a comment does not count)");
+});
+
+test("a setting proven in parts holds each of its contexts in exactly one part, and each part has a live proveScreen call", async () => {
+  const { PARTS } = await import("./parts.test.helper");
+  const { SETTINGS } = await import("../../shared/settings");
+  // At run time, not by text: the proof files top-level calls executed by proof-registration.test.helper.ts.
+  const files = (await runtimeProofCalls()).map((c) => `proveScreen("${c.screen}", ${c.part ?? "undefined"})`);
   for (const [id, parts] of Object.entries(PARTS)) {
     const decl = (SETTINGS as Record<string, Parameters<typeof followersOf>[0]>)[id];
     assert.ok(decl, `${id}: split in parts, and not declared`);

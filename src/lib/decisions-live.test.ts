@@ -50,6 +50,7 @@ function server(o: ServerOpts = {}) {
     calls: [] as string[],
     puts: [] as DecisionSettings[],
     keyPuts: [] as string[],
+    keyFail: (o.rejectKey ? 422 : null) as 422 | 500 | null,
     warnings: [...(o.warnings ?? [])],
   };
   const info = (): DecisionSettingsInfo => infoOf(s.doc, s.key, s.chain);
@@ -71,7 +72,8 @@ function server(o: ServerOpts = {}) {
     if (path === "/api/settings/decisions/key" && method === "PUT") {
       const { key } = JSON.parse(String(req?.body)) as { key: string };
       s.keyPuts.push(key);
-      if (o.rejectKey) return Response.json({ present: false, status: "rejected", message: "invalid api key." }, { status: 422 });
+      if (s.keyFail === 422) return Response.json({ present: false, status: "rejected", message: "invalid api key." }, { status: 422 });
+      if (s.keyFail === 500) return Response.json({ error: "The server isn't reachable" }, { status: 500 });
       s.key = { present: true, last4: key.slice(-4), source: "file", status: "ok" };
       return Response.json(s.key);
     }
@@ -179,6 +181,42 @@ test("Remove Key calls DELETE, announces removed, and a failed Remove says the k
   assert.equal(bad.status, "failed");
   assert.equal(failed.live.actions.removeKey.error()?.message, "The server isn't reachable. The key is still stored.");
   assert.deepEqual(failed.announces, [], "a failed Remove announces nothing");
+});
+
+test("V2: a refused key (422) keeps the typed key in the box, and Save Key sends that same text again", async () => {
+  const { s, live, announces } = liveFor({ rejectKey: true });
+  await live.open();
+  const field = live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; text(): string };
+  const key = `ts_${"a".repeat(32)}`;
+  field.input(key);
+  const bad = await live.actions.saveKey.press(() => Promise.resolve(true));
+  assert.equal(bad.status, "refused");
+  assert.equal(field.text(), key, "the refused key stays in the box");
+  assert.deepEqual(s.keyPuts, [key], "the first Save Key sent the typed key");
+  assert.deepEqual(announces, [], "a refused key announces nothing");
+  s.keyFail = null;
+  const good = await live.actions.saveKey.press(() => Promise.resolve(true));
+  assert.equal(good.status, "saved");
+  assert.deepEqual(s.keyPuts, [key, key], "Save Key again sends the same typed text");
+  assert.deepEqual(announces, ["Jev key saved."], "the retry lands and announces");
+});
+
+test("V2: a failed key save (500) keeps the typed key in the box, and Save Key sends that same text again", async () => {
+  const { s, live, announces } = liveFor();
+  await live.open();
+  const field = live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; text(): string };
+  const key = `ts_${"a".repeat(32)}`;
+  field.input(key);
+  s.keyFail = 500;
+  const bad = await live.actions.saveKey.press(() => Promise.resolve(true));
+  assert.equal(bad.status, "failed");
+  assert.equal(field.text(), key, "the key stays in the box after a failed save");
+  assert.deepEqual(announces, [], "a failed key save announces nothing");
+  s.keyFail = null;
+  const good = await live.actions.saveKey.press(() => Promise.resolve(true));
+  assert.equal(good.status, "saved");
+  assert.deepEqual(s.keyPuts, [key, key], "Save Key again sends the same typed text");
+  assert.deepEqual(announces, ["Jev key saved."], "the retry lands and announces");
 });
 
 test("the key area is locked while the staged form saves", async () => {

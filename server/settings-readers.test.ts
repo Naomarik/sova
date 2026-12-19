@@ -31,6 +31,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "session-profiles": "server/settings-proof/read-point-session-profiles.test.ts",
   "subagent-profiles": "server/settings-proof/read-point-subagent-profiles.test.ts",
   "default-profile": "server/settings-proof/read-point-default-profile.test.ts",
+  "voice-settings": "server/settings-proof/read-point-voice-settings.test.ts",
   "claude-pool": "server/settings-proof/read-point-claude-pool.test.ts",
   "model-policy": "server/settings-proof/read-point-model-policy.test.ts",
   "mcp-list": "server/settings-proof/read-point-mcp-list.test.ts",

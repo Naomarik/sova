@@ -27,6 +27,7 @@ import { claudeAccountsInForce } from "../../pi-config/extensions/claude-code/ac
 import { claudePoolInForce } from "../claude-pool/agent";
 import { sessionProfilesInForce } from "../profiles-store";
 import { defaultProfileInForce } from "../default-profile";
+import { voiceSettingsInForce } from "../voice/settings";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -67,6 +68,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
+  // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
+  "voice-settings": { by: "server/voice/settings.ts#voiceSettingsInForce", read: () => voiceSettingsInForce() },
   // Settings → Profiles' default: the chosen profile id of <state root>/default-profile.json.
   "default-profile": { by: "server/default-profile.ts#defaultProfileInForce", read: () => defaultProfileInForce() as unknown as InForceOf<"profiles.default"> },
   // Settings → Profiles' helper library: the profiles list of <agent dir>/subagent-profiles.json.
@@ -106,7 +109,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "memory", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
-      "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
+      "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

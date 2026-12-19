@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { claudeConfigDirEnv, defaultClaudeDir } from "../pi-config/extensions/claude-code/accounts.ts";
 import { agentRoot } from "./state-root";
+import { piAuthFacts, piAuthPath } from "./harness/pi/sign-in";
 import { readKeychainCredentials, type KeychainOptions } from "../pi-config/extensions/claude-code/keychain.ts";
 import type { UsageAuth, UsageProvider } from "../shared/protocol";
 
@@ -28,7 +29,7 @@ export interface AuthStatusPaths {
 export function defaultAuthPaths(home = homedir(), claudeDir = defaultClaudeDir(), agentDir = agentRoot()): AuthStatusPaths {
   return {
     claudeCreds: join(claudeDir, ".credentials.json"),
-    piAuth: join(agentDir, "auth.json"),
+    piAuth: piAuthPath(agentDir),
     codexAuth: join(home, ".codex/auth.json"),
   };
 }
@@ -46,7 +47,6 @@ const has = (v: unknown): boolean => typeof v === "string" && v.length > 0;
 
 /** `mtimeMs` is the file's; a keychain item has none, and so no renewal time. */
 interface ClaudeFacts { expiresAt?: number; refreshExpiresAt?: number; mtimeMs?: number }
-interface PiFacts { openai?: { expiresAt?: number; email?: string }; apiKeys: UsageProvider["id"][] }
 interface CodexFacts { refreshedAt?: number }
 
 function claudeFacts(v: unknown, mtimeMs?: number): ClaudeFacts | undefined {
@@ -80,39 +80,8 @@ async function keychainFacts(credsPath: string, now: number, keychain?: Keychain
   return facts;
 }
 
-/** auth.json keys fetch.ts reads an API key from, by usage provider. */
-const API_KEY_ENTRIES: [string, UsageProvider["id"]][] = [["ollama-cloud", "ollama"], ["zai", "zai"], ["deepseek", "deepseek"]];
-
-/** The JWT claim OpenAI keeps the account's profile under. */
-const OPENAI_PROFILE_CLAIM = "https://api.openai.com/profile";
-const EMAIL = /^[^\s@]{1,128}@[^\s@]{1,253}$/;
-
-/**
- * An OpenAI access token's email (`https://api.openai.com/profile` → `email`), decoded from its
- * payload and nothing else: no signature is checked, as this is a label. Anything that isn't a
- * plain email address gives nothing.
- */
-export function emailOf(token: unknown): { email?: string } {
-  if (typeof token !== "string") return {};
-  const payload = token.split(".")[1];
-  if (!payload) return {};
-  try {
-    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    const email = isRec(claims) && isRec(claims[OPENAI_PROFILE_CLAIM]) ? claims[OPENAI_PROFILE_CLAIM].email : undefined;
-    return typeof email === "string" && EMAIL.test(email) ? { email } : {};
-  } catch {
-    return {};
-  }
-}
-
-function piFacts(v: unknown): PiFacts | undefined {
-  if (!isRec(v)) return undefined;
-  const codex = v["openai-codex"];
-  return {
-    ...(isRec(codex) && has(codex.access) ? { openai: { expiresAt: num(codex.expires), ...emailOf(codex.access) } } : {}),
-    apiKeys: API_KEY_ENTRIES.filter(([key]) => isRec(v[key]) && has(v[key].key)).map(([, id]) => id),
-  };
-}
+/** The OpenAI sign-in's email decoder lives with the auth owner (sign-in.ts); kept exported here for its callers. */
+export { emailOf } from "./harness/pi/sign-in";
 
 function codexFacts(v: unknown): CodexFacts | undefined {
   if (!isRec(v) || !isRec(v.tokens) || !has(v.tokens.access_token)) return undefined;
@@ -165,7 +134,7 @@ function oauth(source: NonNullable<UsageAuth["source"]>, t: { expiresAt?: number
 export async function readAuthStatus(paths: AuthStatusPaths = defaultAuthPaths(), now = Date.now(), keychain?: KeychainOptions): Promise<Partial<Record<UsageProvider["id"], UsageAuth>>> {
   const [claude, pi, codex] = await Promise.all([
     factsOf(paths.claudeCreds, claudeFacts).then(async (f) => f ?? (await keychainFacts(paths.claudeCreds, now, keychain))),
-    factsOf(paths.piAuth, piFacts),
+    piAuthFacts(paths.piAuth),
     factsOf(paths.codexAuth, codexFacts),
   ]);
   const out: Partial<Record<UsageProvider["id"], UsageAuth>> = {};
@@ -187,7 +156,7 @@ export interface OpenAiSignInFacts {
 
 /** pi's own OpenAI sign-in (never the Codex app's: Sova's chats can't use that one), read as readAuthStatus reads it. */
 export async function readOpenAiSignIn(paths: AuthStatusPaths = defaultAuthPaths(), now = Date.now()): Promise<OpenAiSignInFacts> {
-  const [pi, codex] = await Promise.all([factsOf(paths.piAuth, piFacts), factsOf(paths.codexAuth, codexFacts)]);
+  const [pi, codex] = await Promise.all([piAuthFacts(paths.piAuth), factsOf(paths.codexAuth, codexFacts)]);
   const o = pi?.openai;
   if (!o) return { signedIn: false, codexAppSignedIn: codex !== undefined };
   return {

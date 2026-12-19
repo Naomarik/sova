@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import type { ProviderSignIn, SignInEvent, SignInMethod, SignInOutcome } from "../shared/harness";
 import type { OpenAiAccountInfo, OpenAiLoginFlow } from "../shared/protocol";
 import { defaultAuthPaths, readOpenAiSignIn, type AuthStatusPaths } from "./auth-status";
-import { piProviderSignIn } from "./harness/pi/sign-in";
+import { piAuthPath, piProviderSignIn } from "./harness/pi/sign-in";
 import { loginKindsPin } from "./sync/logins-merge";
 import { meshEnabled, readMeshSettings } from "./mesh/index";
 import { agentRoot } from "./state-root";
@@ -101,7 +101,7 @@ export class OpenAiLoginService {
 
   constructor(options: OpenAiLoginOptions = {}) {
     this.options = options;
-    this.signIn = options.signIn ?? piProviderSignIn(() => join(agentRoot(), "auth.json"));
+    this.signIn = options.signIn ?? piProviderSignIn(piAuthPath);
     this.paths = options.paths ?? (() => defaultAuthPaths());
     this.now = options.now ?? Date.now;
     this.timeouts = { flow: FLOW_TIMEOUT_MS, shown: SHOWN_TIMEOUT_MS, finish: FINISH_TIMEOUT_MS, settle: SETTLE_TIMEOUT_MS, ...options.timeouts };

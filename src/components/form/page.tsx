@@ -13,7 +13,7 @@
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import type { ActionBinding, ButtonBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
 import type { SyncCategory } from "../../../shared/settings/stores";
 import type { WhereWord } from "../../lib/settings/where-when";
@@ -160,7 +160,7 @@ export interface PageViewProps<S extends Screen> {
   /** The screen's read-only facts, by declaration id, made by createFact (src/lib/settings-kit/facts.ts). */
   facts?: Readonly<Record<string, FactBinding>>;
   /** The screen's buttons, by declaration id, made by createAction (src/lib/settings-kit/actions.ts). */
-  actions?: Readonly<Record<string, ActionBinding>>;
+  actions?: Readonly<Record<string, ButtonBinding>>;
 }
 
 /** The field of `id` from the one form that holds it. */
@@ -353,7 +353,7 @@ function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
       const fact = view.facts?.[id];
       if (fact) return declarationShown(fact.decl, view.forms);
       const action = view.actions?.[id];
-      if (action) return declarationShown(action.decl, view.forms);
+      if (action) return declarationShown("of" in action.decl ? action.decl.of : action.decl, view.forms);
       return true;
     },
     unavailable: () => null,
@@ -366,22 +366,14 @@ const pageSyncing = (view: PageViewProps<any>): Syncing => view.syncing ?? (() =
 /** A declaration the page draws, by id: a form's field, a bound fact or a bound action. */
 function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
   for (const f of view.forms) if ((f.spec.settings as readonly string[]).includes(id)) return f.field(id as SettingOnlyId).decl;
-  return view.facts?.[id]?.decl ?? view.actions?.[id]?.decl;
+  const action = view.actions?.[id];
+  return view.facts?.[id]?.decl ?? (action ? ("of" in action.decl ? action.decl.of : action.decl) : undefined);
 }
 
-/** Every declaration the page knows (forms' settings, facts, actions), for the screen head's scope. */
+/** The page's settings declarations, for the screen head's scope (screenScope counts settings only). */
 function pageDecls(view: PageViewProps<any>): Decl[] {
   const out: Decl[] = [];
-  const seen = new Set<string>();
-  const add = (d: Decl | undefined) => {
-    if (d && !seen.has(d.id)) {
-      seen.add(d.id);
-      out.push(d);
-    }
-  };
-  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) add(f.field(id as SettingOnlyId).decl);
-  for (const fact of Object.values(view.facts ?? {})) add(fact.decl);
-  for (const action of Object.values(view.actions ?? {})) add(action.decl);
+  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) out.push(f.field(id as SettingOnlyId).decl);
   return out;
 }
 
@@ -444,7 +436,7 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
  * every action's error, are cleared; drafts, Changed marks and declarations stay (item 92). Kit-internal: PageView
  * calls it on mount and on cleanup; tests call it to end a visit.
  */
-export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ActionBinding[] = []): void {
+export function endVisit(forms: readonly FormBinding<any>[], actions: readonly ButtonBinding[] = []): void {
   for (const f of forms) clearFormSaveError(f);
   clearActionErrors(actions);
   clearActionConfirms(actions);

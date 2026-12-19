@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ConfirmAnswer, ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
-import { action as declareAction } from "../../shared/settings/declare";
+import { action as declareAction, setting as declareSetting } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
-import { createAction } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors, createAction, createActionPart } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { createFact } from "./settings-kit/facts";
 
@@ -567,4 +567,105 @@ test("item 110: a typed-word gate asks with its label/word/field; only the exact
   endVisit([], [binding]);
   assert.equal(binding.asking(), null, "the visit's end closes the confirm");
   assert.equal(binding.typed(), "", "the visit's end clears the typed text");
+});
+
+test("item 52: createActionPart makes a part of a declared action or composite setting from its declared words: its mark, label, question, press, refusal and busy; a key the declaration doesn't list throws", async () => {
+  const calls: string[] = [];
+  const transport: Transport = async (path) => {
+    calls.push(path);
+    return Response.json({});
+  };
+  const base = declareAction({
+    id: "general.check-now",
+    label: "Check Now",
+    effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }],
+    parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again", confirm: "Try again? {what}" }],
+  });
+  const settingBase = declareSetting<Record<string, unknown>>({
+    id: "decisions.parts-probe",
+    kind: "composite",
+    label: "Probe",
+    default: {},
+    store: "decisions",
+    key: "parts-probe",
+    save: "staged",
+    followers: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const,
+    parts: [{ key: "entry", label: "Use These Settings" }],
+  });
+  // A part of an action and a part of a composite setting: the mark is <base id>#<key>, the words the declaration's.
+  const cancel = createActionPart(base, "cancel", async (t) => {
+    await t("/api/cancel");
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { busy: "Canceling…", disabled: () => null });
+  assert.equal(cancel.decl.id, "general.check-now#cancel");
+  assert.equal(cancel.decl.label, "Cancel");
+  assert.equal(cancel.decl.of, base);
+  assert.equal(cancel.decl.confirm, undefined);
+  assert.equal(cancel.running(), false);
+  assert.equal(cancel.error(), null);
+  assert.equal(cancel.asking(), null);
+  const entry = createActionPart(settingBase, "entry", async () => ({ status: "saved", notes: [] }), transport, plainCells);
+  assert.equal(entry.decl.id, "decisions.parts-probe#entry");
+  assert.equal(entry.decl.label, "Use These Settings");
+  assert.equal(entry.decl.of, settingBase);
+  // A key the declaration doesn't list can't be bound.
+  assert.throws(() => createActionPart(base, "nope", async () => ({ status: "saved", notes: [] }), transport, plainCells), /general\.check-now#nope is not a declared part of general\.check-now: declare it in its parts/);
+  assert.throws(() => createActionPart(settingBase, "revert", async () => ({ status: "saved", notes: [] }), transport, plainCells), /decisions\.parts-probe#revert is not a declared part/);
+  // A part with no question runs without asking.
+  let asked = 0;
+  assert.deepEqual(await cancel.press(async () => {
+    asked++;
+    return true;
+  }), { status: "saved", notes: [] });
+  assert.equal(asked, 0, "no question, no ask");
+  assert.deepEqual(calls, ["/api/cancel"]);
+  // A part with its own question: asked as declared (its {…} filled from values), open while the answer waits, declined sends nothing.
+  const retry = createActionPart(base, "retry", async (t) => {
+    await t("/api/retry");
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { values: { what: "the check" } });
+  let seen: string | null = null;
+  const declined = retry.press(async (q) => {
+    seen = qs(q);
+    assert.equal(qs(retry.asking()!.question), "Try again? the check", "asking() holds the open confirm");
+    return false;
+  });
+  assert.deepEqual(await declined, { status: "skipped", why: "clean" });
+  assert.equal(seen, "Try again? the check");
+  assert.equal(retry.asking(), null, "the answer closes the confirm");
+  assert.deepEqual(calls, ["/api/cancel"], "declined runs nothing");
+  assert.deepEqual(await retry.press(async () => true), { status: "saved", notes: [] });
+  assert.deepEqual(calls, ["/api/cancel", "/api/retry"]);
+  // A missing template value throws when the binding is made; a refusal lands on error() and clears at the visit's end or a good run; a throw is a failure in its words.
+  assert.throws(() => createActionPart(base, "retry", async () => ({ status: "saved", notes: [] }), transport, plainCells), /general\.check-now#retry's confirm needs a value for \{what\}: pass values/);
+  const refusing = createActionPart(base, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), transport, plainCells);
+  assert.deepEqual(await refusing.press(async () => true), { status: "refused", message: "Nothing was canceled.", partial: false });
+  assert.deepEqual(refusing.error(), { message: "Nothing was canceled.", partial: false });
+  clearActionErrors([refusing]);
+  assert.equal(refusing.error(), null, "a visit's end clears the part's refusal");
+  const throwing = createActionPart(base, "cancel", async () => {
+    throw new Error("The server isn't reachable.");
+  }, transport, plainCells);
+  assert.deepEqual(await throwing.press(async () => true), { status: "failed", message: "The server isn't reachable", partial: false });
+  assert.equal(throwing.error()?.message, "The server isn't reachable");
+  // Busy skips a second press while one runs; disabled says why; the visit's end closes an open confirm.
+  let release!: () => void;
+  const hung = new Promise<void>((r) => (release = r));
+  let runs = 0;
+  const running = createActionPart(base, "cancel", async () => {
+    runs++;
+    await hung;
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { busy: "Canceling…", disabled: () => "Already canceled." });
+  assert.equal(running.disabled(), "Already canceled.");
+  const first = running.press(async () => true);
+  assert.equal(running.running(), true);
+  assert.deepEqual(await running.press(async () => true), { status: "skipped", why: "busy" });
+  release();
+  assert.deepEqual(await first, { status: "saved", notes: [] });
+  assert.equal(runs, 1);
+  void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
+  assert.ok(retry.asking());
+  clearActionConfirms([retry]);
+  assert.equal(retry.asking(), null, "the visit's end closes the part's open confirm");
 });

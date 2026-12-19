@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -363,6 +363,38 @@ export interface ActionBinding {
   input(raw: string): void;
 }
 
+/**
+ * One part of a declared action or composite setting (item 52), as a button row reads it: never an Action or a
+ * Setting, so a part can't pass for a declaration. Its mark is `<base id>#<key>` (Voice's calibration Apply on
+ * voice.device-settings#entry, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel part
+ * on accounts.add-login#cancel). The words are the base declaration's `parts` entry (declare.ts ActionPartSpec);
+ * createActionPart (src/lib/settings-kit/actions.ts) is its one maker.
+ */
+export interface ActionPartDecl {
+  readonly id: `${string}#${string}`;
+  readonly label: string;
+  /** The declaration the part belongs to: the action or setting whose id starts this mark. */
+  readonly of: Action | Setting;
+  /** Its own question, when it asks first (plain words), as the declaration's part gave it. */
+  readonly confirm?: string;
+}
+
+/** A button bound to one part of a declared action or setting, made only by `createActionPart`. */
+export interface ActionPartBinding {
+  readonly decl: ActionPartDecl;
+  /** As ActionBinding.press: asks first through `ask` when the part has a question, then runs over the transport. */
+  press(ask: (question: ConfirmQuestion, options: readonly ConfirmOptionAsk[], gate?: ConfirmGate) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
+  running(): boolean;
+  error(): SaveFailure | null;
+  disabled(): string | null;
+  asking(): ConfirmAsk | null;
+  typed(): string;
+  input(raw: string): void;
+}
+
+/** What a button row is drawn over: a declared action or a part of one. */
+export type ButtonBinding = ActionBinding | ActionPartBinding;
+
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
 export interface OptionCopy {
   label: string;
@@ -478,7 +510,7 @@ export interface FactRowProps {
   hint?: string;
 }
 export interface ButtonRowProps {
-  action: ActionBinding;
+  action: ButtonBinding;
   hint?: string;
   /**
    * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming
@@ -521,6 +553,45 @@ export interface ButtonRowProps {
   look?: "destructive" | "quiet";
   /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
   title?: string;
+}
+
+/**
+ * A part-pick button's props (item 120): a button bound to a field (or a part of a composite) that picks one value
+ * through its binding (Voice's "Use This Model" picks voice.model, marked voice.model#choose), so the form saves as
+ * usual. A press calls `field.pick(value)`. The mark `<field id>#<part>` is on the button; `label` is its visible
+ * words and (unless `name` names it when the label repeats) its accessible name, plain data from the page's copy
+ * (R1 checks the accessible name against the editor's copy word); `disabled` is the screen's own reason it can't be
+ * pressed now, plain data, or null. A value the field refuses (not one of its declared choices, or failing its rule)
+ * throws at render, so the button can never pick it. Own module, not the shared page chunk (lazy).
+ */
+export interface PartPickButtonProps<T> {
+  field: RowBinding<T>;
+  /** Its parity part: the button is marked `<field id>#<part>` (e.g. `voice.model#choose`). */
+  part: string;
+  /** The value a press picks through `field.pick(value)`. */
+  value: T;
+  /** Its visible words and accessible name, plain data ("Use This Model"). */
+  label: string;
+  /** Its accessible name when the visible label repeats across rows, plain data. */
+  name?: string;
+  /** The screen's own reason it can't be pressed now, plain data, or null. */
+  disabled?: string | null;
+}
+
+/**
+ * A part-save button's props (item 126): a button bound to a field (or a part of a composite) that saves its typed
+ * value through its form (`field.form.save()`): Accounts' Save Name over a login's label part, Decisions' Save Key
+ * over the key. It is off while the field has a problem, is unchanged, is disabled (`field.disabled()`) or its form
+ * is saving; while its own form saves it is aria-disabled and ignores a press (item 119). A landed save calls
+ * `onSaved` (Accounts closes its rename box). `label` is plain data read on each render (a screen may pass a
+ * reactive busy word, "Checking…" while the form saves). Own module, not the shared page chunk (lazy).
+ */
+export interface PartSaveButtonProps<P> {
+  field: RowBinding<P>;
+  /** Its visible words and accessible name, plain data, read on each render ("Save Name", "Save Key"). */
+  label: string;
+  /** Called once a save lands (`status: "saved"`), never on a refusal or failure. */
+  onSaved?: () => void;
 }
 
 /**

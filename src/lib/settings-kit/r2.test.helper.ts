@@ -161,14 +161,43 @@ function textEdges(decl: Setting<any>): R2Edge[] {
 /** A model setting's value shape (RowCopy.picker): a worker tuple, a model pick, or a model ref. */
 type ModelShape = "worker" | "pick" | "ref";
 
-/** Valid picks for each model shape (models the routes accept: Claude's canonical ids, a plain pi ref, a provider/model pick). */
+/**
+ * The pi models the R2 world offers (`<agent dir>/models.json`, as the proof's world does), with every thinking level:
+ * a route that checks pi's list (Decisions' and Memory's fallback, Profiles' workers) accepts these refs, so the
+ * generated model samples draw from the stub's own offered models. `ref` is provider/modelId, pi's registry shape.
+ */
+export const R2_PI_MODEL_REFS = ["zai/glm-5.3", "openai/gpt-5.2"] as const;
+
+/** The stub's `models.json`: each ref of R2_PI_MODEL_REFS in its provider, reasoning, all thinking levels. */
+export function r2PiModelsJson(): { providers: Record<string, unknown> } {
+  const providers: Record<string, { baseUrl: string; api: string; apiKey: string; models: unknown[] }> = {};
+  for (const ref of R2_PI_MODEL_REFS) {
+    const slash = ref.indexOf("/");
+    const provider = ref.slice(0, slash);
+    const id = ref.slice(slash + 1);
+    const entry = (providers[provider] ??= { baseUrl: "http://127.0.0.1:9/v1", api: "openai-completions", apiKey: "r2-key", models: [] });
+    entry.models.push({
+      id,
+      name: id,
+      reasoning: true,
+      thinkingLevelMap: { xhigh: "xhigh", max: "max" },
+      input: ["text"],
+      contextWindow: 32000,
+      maxTokens: 4000,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    });
+  }
+  return { providers };
+}
+
+/** Valid picks for each model shape: Claude's canonical ids, or one of the pi models the R2 world's stub offers. */
 const WORKER_SAMPLES: Record<string, unknown>[] = [
   { backend: "claude-code", model: "claude-haiku-5-5", effort: "low" },
   { backend: "claude-code", model: "claude-sonnet-5-5", effort: "high" },
-  { backend: "pi", model: "ollama-cloud/deepseek-v4.1-flash", effort: "off" },
+  { backend: "pi", model: R2_PI_MODEL_REFS[0], effort: "off" },
 ];
-const PICK_SAMPLES: Record<string, unknown>[] = [{ model: "zai/glm-5.3", thinking: "high" }, { model: "openai/gpt-5.2" }];
-const REF_SAMPLES: unknown[] = ["zai/glm-5.3", "openai/gpt-5.2"];
+const PICK_SAMPLES: Record<string, unknown>[] = [{ model: R2_PI_MODEL_REFS[0], thinking: "high" }, { model: R2_PI_MODEL_REFS[1] }];
+const REF_SAMPLES: unknown[] = [R2_PI_MODEL_REFS[0], R2_PI_MODEL_REFS[1]];
 /** Picks each route refuses (a bad effort, a model with no provider prefix, a bad thinking level, not a model at all). */
 const MODEL_BAD: Readonly<Record<ModelShape, unknown[]>> = {
   worker: [{ backend: "claude-code", model: "claude-haiku-5-5", effort: "nope" }, { backend: "pi", model: "no-slash", effort: "off" }, "not a model"],
@@ -816,6 +845,8 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
   const agentDir = scratchRoot("sova-settings-r2-");
   process.env.PI_CODING_AGENT_DIR = agentDir;
   mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
+  // The stub's pi models, so a generated worker/pick/ref sample is one the routes that check pi's list accept.
+  writeFileSync(join(agentDir, "models.json"), JSON.stringify(r2PiModelsJson()));
   if (needsClaudeGuard(specs)) {
     const { pathWithoutClaude } = await import("../../../server/testing/path-without-claude");
     process.env.PATH = pathWithoutClaude();

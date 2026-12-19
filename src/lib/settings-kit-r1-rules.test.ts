@@ -402,6 +402,15 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  // Item 99: an editor declares the facts it draws, checked both ways; an empty editor (or view) declaring one is red.
+  const editorFact = (facts?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnFact = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(), [drawnFact]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), ["<p>nothing</p>"]), ["editor e: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact, drawnFact]), [], "one state drawing it is enough");
+  // An empty view declaring a fact (no parts elements to draw it in) is red.
+  assert.deepEqual(declaredDrawnProblems("general", [{ view: "v", parts: [], facts: ["general.version"] }] as never, ["<p>nothing</p>"]), ['view v: declares fact general.version, whose mark isn\'t drawn inside it in any state'], "an empty view can't declare a fact it doesn't draw");
   const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
   const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
   assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
@@ -811,4 +820,44 @@ test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role a
     bannerProblems("decisions", renders(state(banner(`${reason}.`), { reason }))),
     [`a save that landed nothing doesn't say "Your saved setting is unchanged."`],
   );
+});
+
+test("item 106: a model row's switch-form none checks the #none toggle's name, not None / A model cards", async () => {
+  const { choiceCardProblems } = await import("./settings-kit/r1.test.helper");
+  const page = {
+    screen: "summaries",
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: …" } } }] }],
+  };
+  const toggle = (text: string, input = true) =>
+    `<fieldset class="field picker row-model" data-item="summaries.titles-fallback"><legend class="field-label">Fallback</legend><div class="row-none"><label class="toggle toggle-switch spread" data-item="summaries.titles-fallback#none"><span class="toggle-text"><span class="toggle-title">${text}</span></span>${input ? `<input type="checkbox" role="switch" /><span class="toggle-box" aria-hidden="true" />` : ""}</label></div></fieldset>`;
+  // Right name, no cards, no radio: passes (before the fix the switch was read as a None card: named "Fallback" not "none", and counted as a card).
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback")), []);
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Use a fallback")), ['summaries.titles-fallback#none: named "Use a fallback", not "Fallback"']);
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback", false)), ["summaries.titles-fallback#none: draws no switch"]);
+  // A radio still must be a named choice card: the switch is no card for it.
+  assert.deepEqual(choiceCardProblems("summaries", page as never, toggle("Fallback") + `<input type="radio" name="x" />`), ["summaries: a radio drawn outside a choice card the page names"]);
+  // Cards-form none is still checked: each card's radio named by its title and described by its hint.
+  const cardsPage = {
+    screen: "summaries",
+    sections: [{ id: "all", items: [{ row: "summaries.titles-fallback", copy: { picker: "worker", none: { none: { label: "None", hint: "No fallback." }, some: { label: "A model", hint: "Pick one." } } } }] }],
+  };
+  const card = (key: string, label: string, hint: string) =>
+    `<label class="choice" data-item="summaries.titles-fallback#${key}"><input type="radio" aria-labelledby="setting-summaries.titles-fallback-${key}-title" aria-describedby="setting-summaries.titles-fallback-${key}-desc" /><span class="choice-title" id="setting-summaries.titles-fallback-${key}-title">${label}</span><span class="choice-desc" id="setting-summaries.titles-fallback-${key}-desc">${hint}</span></label>`;
+  const cards = card("none", "None", "No fallback.") + card("model", "A model", "Pick one.");
+  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, cards), []);
+  assert.deepEqual(choiceCardProblems("summaries", cardsPage as never, card("none", "No model", "No fallback.") + card("model", "A model", "Pick one.")), ['summaries.titles-fallback#none: named "No model", not "None"']);
+  // A choice row's cards are still checked: a wrong sentence is red.
+  const choicePage = {
+    screen: "alignment",
+    sections: [{ id: "all", items: [{ row: "alignment.eagerness", copy: { choices: { eager: { label: "Eager", hint: "Start right away." }, careful: { label: "Careful", hint: "Ask first." } } } }] }],
+  };
+  const choiceCard = (key: string, label: string, hint: string) =>
+    `<label class="choice" data-item="alignment.eagerness#${key}"><input type="radio" aria-labelledby="setting-alignment.eagerness-${key}-title" aria-describedby="setting-alignment.eagerness-${key}-desc" /><span class="choice-title" id="setting-alignment.eagerness-${key}-title">${label}</span><span class="choice-desc" id="setting-alignment.eagerness-${key}-desc">${hint}</span></label>`;
+  assert.deepEqual(
+    choiceCardProblems("alignment", choicePage as never, choiceCard("eager", "Eager", "Start right away.") + choiceCard("careful", "Careful", "Ask first.")),
+    [],
+  );
+  assert.deepEqual(choiceCardProblems("alignment", choicePage as never, choiceCard("eager", "Eager", "Start right away.") + choiceCard("careful", "Careful", "Later.")), [
+    'alignment.eagerness#careful: described "Later.", not "Ask first."',
+  ]);
 });

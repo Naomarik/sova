@@ -11,11 +11,12 @@
  * an item's address `data-address`. The where-and-when line of a section heading is the frame's
  * (`span.sec-scope[data-when]`, empty until its words function lands).
  */
-import { For, Match, Show, Switch, type JSX } from "solid-js";
+import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
-import { same } from "../../lib/settings-kit/form";
+import { clearFormSaveError, same } from "../../lib/settings-kit/form";
+import { clearActionErrors } from "../../lib/settings-kit/actions";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -277,6 +278,16 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
   );
 }
 
+/**
+ * A page visit ends (leaving the screen or closing Settings): every form's save error and failed at-once states, and
+ * every action's error, are cleared; drafts, Changed marks and declarations stay (item 92). Kit-internal: PageView
+ * calls it on mount and on cleanup; tests call it to end a visit.
+ */
+export function endVisit(forms: readonly FormBinding<any>[]): void {
+  for (const f of forms) clearFormSaveError(f);
+  clearActionErrors();
+}
+
 /** Try Again on a read that failed: reads the form again (what its button runs). */
 export const tryAgain = (form: Pick<FormBinding<any>, "load">) => (): void => void form.load();
 
@@ -384,6 +395,10 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const view = props as unknown as PageViewProps<S>;
   const screen = view.page.screen;
   const loading = pageReading(view.forms);
+  // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
+  // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
+  onMount(() => endVisit(view.forms));
+  onCleanup(() => endVisit(view.forms));
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.intro}>

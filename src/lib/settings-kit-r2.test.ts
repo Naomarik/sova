@@ -179,6 +179,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
       label: spec.label,
       saves: spec.save,
       field: (id) => fieldOf(id as string) as never,
+      part: () => {
+        throw new Error("stub: no parts");
+      },
       async load() {
         const read = await spec.read(transport);
         saved = { ...(read.values as Record<string, unknown>) };

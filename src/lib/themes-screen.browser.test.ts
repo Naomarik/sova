@@ -297,7 +297,7 @@ async function mount(list: ThemeList): Promise<{ root: El; form: Form }> {
   doc.activeElement = null;
   disposeRoot = solid.createRoot((dispose) => {
     shimMod.insert(container, () =>
-      shimMod.createComponent(pageMod.PageView, { page: PAGE, forms: [f], words: THEMES_WORDS, views: sc.views, editors: sc.editors, facts: sc.facts, actions: sc.actions }),
+      shimMod.createComponent(pageMod.PageView, { page: PAGE, forms: [f], words: THEMES_WORDS, views: sc.views, editors: sc.editors, rowDrawers: sc.rowDrawers, facts: sc.facts, actions: sc.actions }),
     );
     return dispose;
   });

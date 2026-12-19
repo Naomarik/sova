@@ -9,11 +9,11 @@ import type { FormBinding } from "../../shared/settings-kit";
 import type { R1State } from "./settings-kit/r1.test.helper";
 import { clearTheme, clearTypography, pickTheme, reconcileTheme, setTextSize } from "./theme";
 import { noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
-import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, THEMES_WORDS, themesScreen } from "./themes-screen";
+import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_ROW_DRAWERS, THEMES_VIEWS, THEMES_WORDS, themesScreen } from "./themes-screen";
 import { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, installThemesTestDom, SOLAR, store, THEMES_DIR } from "./themes-fixtures.test.helper";
 import { pageTransport } from "./settings-kit/solid";
 
-export { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, THEMES_WORDS };
+export { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_ROW_DRAWERS, THEMES_VIEWS, THEMES_WORDS };
 
 installThemesTestDom();
 

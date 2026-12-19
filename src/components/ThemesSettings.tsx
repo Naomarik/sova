@@ -3,7 +3,7 @@ import { PAGE } from "../lib/settings-pages/themes";
 import { createPoll } from "../lib/poll";
 import { pageTransport } from "../lib/settings-kit/solid";
 import { announcementsFor, noteThemeList, noteThemeListError, THEMES_WORDS, themeFontResets, type AnnouncedThemeValues } from "../lib/themes-source";
-import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_VIEWS, themesForm } from "../lib/themes-screen";
+import { THEMES_ACTIONS, THEMES_EDITORS, THEMES_FACTS, THEMES_ROW_DRAWERS, THEMES_VIEWS, themesForm } from "../lib/themes-screen";
 import { refreshThemes } from "../lib/theme";
 import { announce } from "../lib/ui-state";
 import { PageView } from "./form/page";
@@ -59,5 +59,5 @@ export function ThemesPanel() {
     if (last) for (const words of announcementsFor(last, next)) announce(words);
     last = next;
   });
-  return <PageView page={PAGE} forms={[themesForm]} words={THEMES_WORDS} views={THEMES_VIEWS} editors={THEMES_EDITORS} facts={THEMES_FACTS} actions={THEMES_ACTIONS} />;
+  return <PageView page={PAGE} forms={[themesForm]} words={THEMES_WORDS} views={THEMES_VIEWS} editors={THEMES_EDITORS} rowDrawers={THEMES_ROW_DRAWERS} facts={THEMES_FACTS} actions={THEMES_ACTIONS} />;
 }

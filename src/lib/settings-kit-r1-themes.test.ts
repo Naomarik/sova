@@ -11,6 +11,7 @@ await r1Render("themes", {
   words: "THEMES_WORDS",
   views: "THEMES_VIEWS",
   editors: "THEMES_EDITORS",
+  rowDrawers: "THEMES_ROW_DRAWERS",
   facts: "THEMES_FACTS",
   actions: "THEMES_ACTIONS",
   states: "THEMES_STATES",

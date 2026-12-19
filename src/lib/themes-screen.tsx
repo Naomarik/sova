@@ -13,6 +13,7 @@ import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
 import type { ActionBinding, CompositeGridCopy, EditorCopy, EditorProps, FieldBinding, FormBinding, Transport, ValueOf } from "../../shared/settings-kit";
 import type { CompositeOption } from "../components/form/composite-choice";
+import { CHOICE_SELECT_DRAWER } from "../components/form/choice-select";
 import { CompositeGrid } from "../components/form/composite-grid";
 import type { FormWords } from "../components/form/page";
 import { ButtonRow } from "../components/form/rows";
@@ -29,6 +30,9 @@ import { copyText, home } from "./ui-state";
 
 export { THEMES_WORDS };
 export type { ScreenOverrides };
+
+/** The page's select-row drawer (Kit 147): the font rows (themes.text-font / themes.code-font) draw through it. */
+export const THEMES_ROW_DRAWERS = { select: CHOICE_SELECT_DRAWER };
 
 const SWATCH_KEYS = ["bg", "surface", "accent", "status-error", "ink"] as const;
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -282,7 +286,7 @@ export function themesScreen(forms: readonly FormBinding<ThemeSettingId>[], t: T
     preview,
   };
 
-  return { words: THEMES_WORDS, views, editors, facts, actions, refresh, themeFonts };
+  return { words: THEMES_WORDS, views, editors, facts, actions, rowDrawers: THEMES_ROW_DRAWERS, refresh, themeFonts };
 }
 
 // ---- The live screen's one form and its factory parts (the screen component imports these).

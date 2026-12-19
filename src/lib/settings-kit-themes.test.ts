@@ -26,6 +26,7 @@ const screen = await loadR1Screen("themes", {
   words: "THEMES_WORDS",
   views: "THEMES_VIEWS",
   editors: "THEMES_EDITORS",
+  rowDrawers: "THEMES_ROW_DRAWERS",
   facts: "THEMES_FACTS",
   actions: "THEMES_ACTIONS",
 });
@@ -61,7 +62,7 @@ async function loaded() {
 
 const pick = (form: ReturnType<typeof createForm<any>>, id: string, value: unknown) => (form.field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
 const render = (form: ReturnType<typeof createForm<any>>, actions = themesActions([form], transport).actions) =>
-  html(() => screen.PageView({ page: PAGE, forms: [form], words: screen.words, views: screen.views, editors: screen.editors, facts: screen.facts, actions } as never));
+  html(() => screen.PageView({ page: PAGE, forms: [form], words: screen.words, views: screen.views, editors: screen.editors, rowDrawers: screen.rowDrawers, facts: screen.facts, actions } as never));
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 test("one immediate form holds the six browser values; nothing stored reads as Dark, both built-ins, the theme's fonts and Medium", async () => {

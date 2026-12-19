@@ -130,6 +130,18 @@ export const editorPartOf = (p: EditorProps<"public-links.gateway">): PartBindin
 export const EDITOR_NO_PART: EditorProps<"alignment.review"> = { fields: {} as never };
 // @ts-expect-error a part's spec reads its own composite's value, as form.part does
 export const editorPartWrongWhole = (p: EditorProps<"public-links.gateway">) => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// Change 13 (item 107): the screen's live offer read reaches the editor (EditorProps.offer), and its model list's
+// "couldn't check" banner words live in the editor's copy (`copy.unchecked`, the shape RowCopy.unchecked takes).
+export const EDITOR_OFFER: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: () => true, retry: () => undefined } };
+export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
+  fields: {} as never,
+  part: (() => undefined) as never,
+  copy: { note: "x", unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } },
+};
+// @ts-expect-error an offer's failure state is a boolean function
+export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
+// @ts-expect-error an unchecked banner needs its button's words too
+export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

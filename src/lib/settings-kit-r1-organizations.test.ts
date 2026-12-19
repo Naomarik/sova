@@ -18,6 +18,7 @@ await r1Render("organizations", {
   words: "ORGANIZATIONS_WORDS",
   views: "ORGANIZATIONS_VIEWS",
   facts: "ORGANIZATIONS_FACTS",
+  rowDrawers: "ORGANIZATIONS_ROW_DRAWERS",
   unquoted: {
     "ORG-014": {
       "Choose Model": "removed with the user's OK: design J's inline model picker, Kit's shared model row on every screen, replaces the button and its dialog",

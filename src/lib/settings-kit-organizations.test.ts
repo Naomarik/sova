@@ -28,10 +28,11 @@ import { compileSsr, elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
-const { PageView, words, views } = await loadR1Screen("organizations", {
+const { PageView, words, views, rowDrawers } = await loadR1Screen("organizations", {
   component: new URL("../components/BatonSettings.tsx", import.meta.url),
   words: "ORGANIZATIONS_WORDS",
   views: "ORGANIZATIONS_VIEWS",
+  rowDrawers: "ORGANIZATIONS_ROW_DRAWERS",
 });
 
 type Fail = { route: "baton" | "assistant"; status: number; error: string };
@@ -115,7 +116,7 @@ const priceOf = (t: Transport, form: FormBinding<any>): FactBinding =>
     failed: PRICE_READ_FAILED,
   });
 const render = (form: FormBinding<any>, price: FactBinding) =>
-  html(() => PageView({ page: PAGE, forms: [form], words, views, facts: { "organizations.assistant-price": price } } as never));
+  html(() => PageView({ page: PAGE, forms: [form], words, views, rowDrawers, facts: { "organizations.assistant-price": price } } as never));
 
 test("the sections are J's, in order; the intro and every hint are today's, each box's range included", async () => {
   const { t, form } = await loaded();
@@ -209,7 +210,7 @@ async function ownScreen() {
   writeFileSync(entry, text);
   return (await import(pathToFileURL(compileSsr(entry)).href)) as {
     PageView: (props: unknown) => unknown;
-    screen: { ORGANIZATIONS_WORDS: unknown; ORGANIZATIONS_VIEWS: unknown; ORGANIZATIONS_FACTS: { "organizations.assistant-price": FactHandle } };
+    screen: { ORGANIZATIONS_WORDS: unknown; ORGANIZATIONS_VIEWS: unknown; ORGANIZATIONS_FACTS: { "organizations.assistant-price": FactHandle }; ORGANIZATIONS_ROW_DRAWERS: unknown };
     organizationsForm: FormBinding<any>;
     loadModels: typeof loadModels;
     cacheModelPolicy: typeof cacheModelPolicy;
@@ -232,7 +233,7 @@ test("the screen's own warning and price say each state's words inside their mar
     await form.load();
     await price.reload();
     const draw = () =>
-      html(() => own.PageView({ page: PAGE, forms: [form], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, facts: own.screen.ORGANIZATIONS_FACTS }));
+      html(() => own.PageView({ page: PAGE, forms: [form], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, rowDrawers: own.screen.ORGANIZATIONS_ROW_DRAWERS, facts: own.screen.ORGANIZATIONS_FACTS }));
     const said = (mark: string) => elementsOf(draw(), mark).map(textOf).join(" ").replace(/\s+/g, " ").trim();
     const WARNING = "organizations.assistant-model#warning";
     const PRICE = "organizations.assistant-price";
@@ -297,7 +298,7 @@ test("a failed price read says the screen's words in the price row, never the se
   try {
     const price = own.screen.ORGANIZATIONS_FACTS["organizations.assistant-price"];
     await price.reload();
-    const out = html(() => own.PageView({ page: PAGE, forms: [own.organizationsForm], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, facts: own.screen.ORGANIZATIONS_FACTS }));
+    const out = html(() => own.PageView({ page: PAGE, forms: [own.organizationsForm], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, rowDrawers: own.screen.ORGANIZATIONS_ROW_DRAWERS, facts: own.screen.ORGANIZATIONS_FACTS }));
     const row = elementsOf(out, "organizations.assistant-price").map(textOf).join(" ");
     assert.match(row, new RegExp(PRICE_READ_FAILED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the row says the screen's words");
     assert.ok(!out.includes("EACCES") && !out.includes("/srv/sova"), "the server's own text is never drawn");

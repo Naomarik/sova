@@ -143,10 +143,11 @@ export interface R1Words {
   readUnchanged?: string;
   saveFailed?: string;
   saveUnchanged?: string;
+  savePartial?: string;
 }
 
 /** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
-export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+export type R1Sentences = Required<Omit<R1Words, "savePartial">> & { readonly savedWithNotes: string; readonly savePartial?: string };
 
 /** A page's words (page.tsx PageWords): the screen's, or each form's own; a page with several forms carries `readFailedPage`. */
 export type R1PageWords = (R1Words | ((form: FormStatus) => R1Words)) & { readFailedPage?: string };
@@ -1513,6 +1514,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
       need(says(failed, f.sentences.saveFailed), `the save-failed banner doesn't say "${f.sentences.saveFailed}"`);
       if (f.reason) need(says(failed, asSentence(f.reason)), `the save-failed banner doesn't say the server's reason "${f.reason}"`);
       need(says(failed, f.sentences.saveUnchanged), `a save that landed nothing doesn't say "${f.sentences.saveUnchanged}"`);
+      if (f.sentences.savePartial) need(!says(failed, f.sentences.savePartial), `a save that landed nothing says "${f.sentences.savePartial}"`);
     }
   }
   // A save that landed in part never says the saved setting is unchanged.
@@ -1529,6 +1531,7 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
   } else {
     need(says(part, r.partial.sentences.saveFailed), `the partial save shows no banner saying "${r.partial.sentences.saveFailed}"`);
     need(!says(part, r.partial.sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+    if (r.partial.sentences.savePartial) need(says(part, r.partial.sentences.savePartial), `the partial save doesn't say "${r.partial.sentences.savePartial}"`);
   }
   return out;
 }

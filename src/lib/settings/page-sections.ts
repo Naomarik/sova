@@ -82,7 +82,7 @@ export const sectionsOfPages =
   (screen) =>
     pageSections(pages[screen] as Page<Screen>, world(), drawn);
 
-/** The sections a link may name under the facts the server answered (find-facts.ts): a link to a section hidden or
+/** The sections a link may name under the facts the server answered (read-settings-facts.ts): a link to a section hidden or
     unavailable now opens its screen and says why. */
 export const linkSectionsOf = (pages: Pages, facts: SettingsFacts, drawn: (screen: Screen) => boolean = kitDraws): SectionsOf => {
   const { world } = settingsWorld(facts);

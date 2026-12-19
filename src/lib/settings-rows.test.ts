@@ -800,7 +800,12 @@ describe("confirm options", () => {
     assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
     assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
     const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
-    assert.equal((waiting.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 2, "busy: every box waits");
+    const waitingBoxes = waiting.match(/<input\b[^>]*type="checkbox"[^>]*>/g) ?? [];
+    assert.equal(waitingBoxes.length, 2, "busy: two option boxes");
+    for (const box of waitingBoxes) {
+      assert.match(box, /\saria-disabled="true"/, `busy: every box waits, drawn aria-disabled: ${box}`);
+      assert.doesNotMatch(box, /\sdisabled(?=[\s/>])/, `busy: no native disabled (focus stays): ${box}`);
+    }
     assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
   });
 

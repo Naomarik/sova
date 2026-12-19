@@ -1,8 +1,3 @@
 /* Settings → Decisions (DecisionSettings.tsx). DEC-036: while a feature switch is on and nobody can answer,
    the "Unavailable: …" line replaces its hint, in the warning colour. */
 .decisions-feature-unavailable .row-hint { color: var(--status-warn); }
-
-/* V5: the Suggested model buttons are 44 px targets on a phone (the kit's button-sm is 36 px). */
-@media (max-width: 767px) {
-  .decisions-suggested .button { min-height: var(--control-md); }
-}

@@ -815,7 +815,7 @@ function baseForWrite(): { config: PeersConfig } | { error: string } {
         self: { ...base.self, label: last.self.label, home: hereHome() },
         sync: { ...last.sync },
         frontDoor: last.frontDoor,
-        ...(last.loginKinds ? { loginKinds: last.loginKinds as const } : {}),
+        ...(last.loginKinds ? { loginKinds: last.loginKinds } : {}),
       },
     };
   }

@@ -548,7 +548,6 @@ export const MESH_BINDINGS = {
           expect: (v: string | null) => v,
           opened: { pending: "a Mesh page already open shows the address it last polled until its next poll: the page's modules load once per process here" },
         },
-        { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads)", by: "src/lib/mesh-details.ts" },
       ],
       server: {
         seam: "server/auth.ts authGate (hostAllowed over the names server/auth-hosts-wiring.ts meshAuthNames hands it): a page served through the front door, answered or refused for its host",

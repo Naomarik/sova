@@ -383,9 +383,9 @@ export function measureSettings(dist: string, sourceRoot = process.cwd()): Setti
       let bestGzip = -1;
       let bestTarget = "";
       for (const target of [...candidates].sort()) {
-        // The member adds only what is not already counted: a member's static import back to the entry chunk
-        // must not walk the entry chunk's own imports and on-open groups again (it would count every member).
-        const memberFiles = openFiles([target], nextActive, new Set([...have, ...chunks]));
+        // The member adds only what is not already counted: its static import back to the entry chunk must not
+        // walk the entry chunk's own imports and on-open groups again (that would count every member).
+        const memberFiles = openFiles([target], nextActive, new Set([...have, ...chunks, ...files]));
         const memberGzip = memberFiles.reduce((n, f) => n + gz(f), 0);
         if (memberGzip > bestGzip || (memberGzip === bestGzip && target < bestTarget)) {
           bestGzip = memberGzip;

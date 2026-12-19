@@ -223,6 +223,19 @@ test("an on-open one-of group counts its largest member and that member's own cl
   assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip, "each counted file once, not the group's sum");
 });
 
+test("an on-open group member that statically imports the entry chunk counts only the largest member, once", () => {
+  const root = onOpenGroupFixture({ test: 'test("provider-parts: at most one provider editor mounts", () => {});\n' });
+  const manifestPath = join(root, "assets", "sova-chunks.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { graph: Record<string, { imports: string[] }> };
+  manifest.graph["/assets/part-a.js"]!.imports.push("/assets/screen.js");
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+  const load = measureSettings(root, root)!;
+  const screen = load.later.find((c) => c.name === "src/components/Screen.tsx")!;
+  assert.deepEqual(screen.onMount.files, ["/assets/a-part.js", "/assets/a-sub.js", "/assets/part-a.js"], "the member's static import back to the entry chunk must not walk the entry's group again");
+  assert.ok(!screen.files.includes("/assets/part-b.js") && !screen.files.includes("/assets/b-part.js"), "the smaller member and its closure are not counted");
+  assert.equal(screen.gzip, screen.entry.gzip + screen.onMount.gzip);
+});
+
 test("an on-open one-of group that is not registered is red and names what to do", () => {
   const root = onOpenGroupFixture({ registry: {}, test: 'test("provider-parts", () => {});\n' });
   assert.throws(() => measureSettings(root, root), /on-open group "provider-parts" is not registered: add "provider-parts".*scripts\/on-open-groups\.json/);

@@ -108,7 +108,7 @@ import { branchOf, joinedText, lineEntry, parsePi, readBranch } from "./harness/
 import { confirmedClicks } from "./overseer-copies";
 import { namedModel } from "../shared/fireworks";
 import type { HEntry, ToolSpec } from "../shared/harness";
-import type { ServerToolDecl } from "../shared/chat-runtime";
+import type { ServerToolDecl, SpecialSpec } from "../shared/chat-runtime";
 import { archiveWorktrees } from "./archive-worktrees";
 import { markOwned } from "./write-guard";
 import { signalTextOf, teamStallOf } from "./signals-store";
@@ -1249,47 +1249,54 @@ async function overseerFolderRule(path: string) {
   return folderRuleForSession(path);
 }
 
+/**
+ * What the Overseer's chat is started with (its special loadout): its tools, prompt, model and thinking from
+ * Settings → Overseer, its folder's decisions. The one builder of its hand-off record; the special host's `spec`
+ * is this function. Throws BusyError for a previous Overseer conversation.
+ */
+export async function overseerLoadout(path: string): Promise<SpecialSpec> {
+  const st = readOverseerState();
+  if (!st || idOf(path) !== st.current)
+    throw new BusyError("This is a previous Overseer conversation. It is read-only; the eye button opens the current one.", "busy");
+  const settings = readOverseerSettings();
+  const tools = buildOverseerTools();
+  // A new loadout: the prompt as this build opens it.
+  prompts.delete(path);
+  const prompt = promptOf(path, tools);
+  const files = overseerFileSpecs();
+  return {
+    kind: "overseer",
+    extension: "sova-overseer",
+    cwd: null,
+    tools: declsOf(path, tools),
+    customTools: declsOf(path, files),
+    allow: [...tools.map((t) => t.name), ...BUILTIN_ALLOWED, ...MEMORY_TOOLS],
+    // Its folder's list, like any chat no person watches: with asking first, what waits stays off (§chat.context-approval/unwatched).
+    loader: { append: "user-then-ours", folderRule: await overseerFolderRule(path) },
+    model: settings.model,
+    thinking: settings.thinking,
+    // Its memory, when its own switch is on (§chat.memory/overseer): the same engine as a chat's.
+    memory: true,
+    // The user's message makes the run theirs (and the caps renew) when it enters the context.
+    // Every run starts unattended, and a brief, a wake-up or an extension's message never does:
+    // read-only, on the same budget.
+    attribution: true,
+    // Its model requests are background work under a provider's request limit (§app.provider-limits/queue).
+    background: true,
+    usage: "overseer",
+    hooks: { compact: true, agentEnd: true },
+    context: "redact",
+    refuses: {},
+    saveChoice: true,
+    composerClosed: null,
+    start: { prompt: {}, append: prompt.ours() },
+  };
+}
+
 registerSpecialHost({
   kind: "overseer",
   matches: (marks) => isOverseerFile(marks),
-  async spec(path) {
-    const st = readOverseerState();
-    if (!st || idOf(path) !== st.current)
-      throw new BusyError("This is a previous Overseer conversation. It is read-only; the eye button opens the current one.", "busy");
-    const settings = readOverseerSettings();
-    const tools = buildOverseerTools();
-    // A new loadout: the prompt as this build opens it.
-    prompts.delete(path);
-    const prompt = promptOf(path, tools);
-    const files = overseerFileSpecs();
-    return {
-      kind: "overseer",
-      extension: "sova-overseer",
-      cwd: null,
-      tools: declsOf(path, tools),
-      customTools: declsOf(path, files),
-      allow: [...tools.map((t) => t.name), ...BUILTIN_ALLOWED, ...MEMORY_TOOLS],
-      // Its folder's list, like any chat no person watches: with asking first, what waits stays off (§chat.context-approval/unwatched).
-      loader: { append: "user-then-ours", folderRule: await overseerFolderRule(path) },
-      model: settings.model,
-      thinking: settings.thinking,
-      // Its memory, when its own switch is on (§chat.memory/overseer): the same engine as a chat's.
-      memory: true,
-      // The user's message makes the run theirs (and the caps renew) when it enters the context.
-      // Every run starts unattended, and a brief, a wake-up or an extension's message never does:
-      // read-only, on the same budget.
-      attribution: true,
-      // Its model requests are background work under a provider's request limit (§app.provider-limits/queue).
-      background: true,
-      usage: "overseer",
-      hooks: { compact: true, agentEnd: true },
-      context: "redact",
-      refuses: {},
-      saveChoice: true,
-      composerClosed: null,
-      start: { prompt: {}, append: prompt.ours() },
-    };
-  },
+  spec: overseerLoadout,
   async adopt(path) {
     overseerPath = path;
     serveTools(path, [...buildOverseerTools(), ...overseerFileSpecs()]);

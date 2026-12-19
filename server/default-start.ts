@@ -1,4 +1,4 @@
-import { isCapabilityNeutral, type Profile } from "../shared/profiles";
+import { isCapabilityNeutral, type JoinedProfile, type Profile } from "../shared/profiles";
 import { scratchModePatch } from "../shared/scratch-sessions";
 import { acquireChatHandle, ModeRefusedError } from "./chat-handle";
 import { resolveDefaultProfile } from "./default-profile";
@@ -47,9 +47,21 @@ const modesOf = (half: Pick<Profile, "mode" | "minorModes">): ModePatch | null =
 /** `modes`: what a default refused whole still set, so a later pick puts them back as it would a profile's. */
 type Started = { ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string; profile: string; reason: string; modes?: ModePatch };
 
-async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: string | undefined, ownProfile: boolean): Promise<Started> {
+/**
+ * What a new chat in `cwd` starts on (pure, nothing applied): this computer's default profile, its session half,
+ * and whether it is picked whole (`whole`; else its modes, model and effort and helpers alone). Null when the default
+ * has no session half (or there is none). The one decision startOnDefault applies, and a new chat's hand-off record.
+ */
+export async function defaultStartPlan(cwd: string, byOverseer: boolean): Promise<{ row: JoinedProfile; half: NonNullable<JoinedProfile["session"]>; whole: boolean } | null> {
   const d = await resolveDefaultProfile(cwd).catch(() => null);
   const half = d?.row.session;
+  if (!d || !half) return null;
+  const whole = !byOverseer || isCapabilityNeutral(half) || (half.overseerMayStart && half.approval !== "needed");
+  return { row: d.row, half, whole: whole && half.approval !== "needed" };
+}
+
+async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: string | undefined, ownProfile: boolean): Promise<Started> {
+  const plan = await defaultStartPlan(cwd, byOverseer);
   // Helpers alone (a library profile, or a seeded starter shown as Claude, which keeps its own models): nothing to
   // write. The chat follows the default's helpers, and its card is the checked one, named by them
   // (§chat.profiles/default). A built-in profile the accounts give, though nobody chose it, is picked whole, as a
@@ -57,10 +69,10 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: 
   // change model.
   // No default at all (nothing chosen, nothing connected) has no session half either: the chat keeps the model new
   // chats open on, with no helper profile.
-  if (!d || !half) return { ok: true, applied: "none" };
-  const profile = d.row.name;
-  const whole = !byOverseer || isCapabilityNeutral(half) || (half.overseerMayStart && half.approval !== "needed");
-  if (whole && half.approval !== "needed") {
+  if (!plan) return { ok: true, applied: "none" };
+  const { row, half } = plan;
+  const profile = row.name;
+  if (plan.whole) {
     const r = await applyProfile(path, { source: half.source, id: half.id }, byOverseer ? "overseer" : undefined);
     if (r.ok || !r.running) {
       // Also after a partly applied default, which may have moved the helpers before it failed.
@@ -86,7 +98,7 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: 
       else await chat.setModel(half.model).catch((e) => failed.push(`model (${String(e)})`));
     }
     if (half.thinking) await chat.setThinking(half.thinking).catch((e) => failed.push(`effort (${String(e)})`));
-    if (d.row.library && helpers === undefined) await chat.switchSubagentProfile(d.row.library.id).catch((e) => failed.push(`helpers (${String(e)})`));
+    if (row.library && helpers === undefined) await chat.switchSubagentProfile(row.library.id).catch((e) => failed.push(`helpers (${String(e)})`));
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
     return { ok: false, error: `the default profile's models weren't applied: ${why}`, profile, reason: `its models couldn't be set (${why})` };

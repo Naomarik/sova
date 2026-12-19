@@ -14,7 +14,7 @@ import {
 } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PLACES, STORES, STORE_IDS, type SyncCategory } from "../../../shared/settings/stores";
-import { SAVE_WORDS, WHEN_CLASSES, saveWord, storeOfDecl, whereOf, whereWord, whenLine } from "./where-when";
+import { SAVE_ICONS, SAVE_WORDS, WHEN_CLASSES, saveIcon, saveWord, storeOfDecl, whereOf, whereWord, whenLine } from "./where-when";
 
 const all = settingsList();
 const placeWords = new Set<string>(Object.values(PLACES));
@@ -179,4 +179,20 @@ test("the line prints only when every place's timing is proven", () => {
 test("save kinds are the fixed five", () => {
   const kinds: SaveKind[] = ["staged", "immediate", "own-confirm", "action", "read-only"];
   assert.deepEqual([...SAVE_KINDS], kinds);
+});
+
+test("every save word has its icon, one of Sova's icons with its file shipped; a change that waits never shares the at-once bolt", async () => {
+  const { existsSync } = await import("node:fs");
+  const { ICON_NAMES } = await import("../icon-names");
+  assert.deepEqual(Object.keys(SAVE_ICONS).sort(), [...SAVE_KINDS].sort(), "one icon per save kind");
+  for (const kind of SAVE_KINDS) {
+    const icon = saveIcon(SAVE_WORDS[kind]);
+    assert.equal(icon, SAVE_ICONS[kind], `${kind}: its word finds its own kind's icon`);
+    assert.ok((ICON_NAMES as readonly string[]).includes(icon), `${kind}: ${icon} is a known icon`);
+    assert.ok(existsSync(new URL(`../../../public/icons/${icon}.svg`, import.meta.url)), `${kind}: public/icons/${icon}.svg ships`);
+  }
+  // At once (saved or acted) is the bolt; a change that waits for Save Changes or its own confirm never is.
+  assert.equal(SAVE_ICONS.immediate, "bolt");
+  assert.equal(SAVE_ICONS.action, "bolt");
+  for (const waits of ["staged", "own-confirm", "read-only"] as const) assert.notEqual(SAVE_ICONS[waits], "bolt", waits);
 });

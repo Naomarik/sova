@@ -34,6 +34,7 @@ import {
   type SaveKind,
 } from "../../../shared/settings/declare";
 import { PLACES, whereKept, type Place, type StoreId, type SyncCategory } from "../../../shared/settings/stores";
+import type { IconName } from "../icon-names";
 
 /** Where a setting is kept: PLACES' fixed word, the place, and whether it is synced right now (from `whereKept`). */
 export interface WhereWord {
@@ -70,6 +71,23 @@ export type SaveWord = (typeof SAVE_WORDS)[SaveKind];
 
 /** A declaration's save word, from its own `save` kind. */
 export const saveWord = (d: Decl): SaveWord => SAVE_WORDS[d.save];
+
+/**
+ * The icon before each save word (design J): a bolt where a change takes effect at once (saved, or acted), a pencil
+ * where it waits for Save Changes, a check where it waits for its own confirm, a lock where nothing can change.
+ * Decoration only: the word says it.
+ */
+export const SAVE_ICONS = {
+  staged: "pencil",
+  immediate: "bolt",
+  "own-confirm": "check",
+  action: "bolt",
+  "read-only": "lock",
+} as const satisfies Record<SaveKind, IconName>;
+
+const KIND_OF_WORD = new Map(Object.entries(SAVE_WORDS).map(([k, w]) => [w, k as SaveKind]));
+/** The icon before a save word. */
+export const saveIcon = (w: SaveWord): IconName => SAVE_ICONS[KIND_OF_WORD.get(w)!];
 
 /**
  * The four timing classes q12 lets a when-line print, in the order a two-times line names them. The words

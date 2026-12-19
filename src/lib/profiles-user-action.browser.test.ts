@@ -76,6 +76,10 @@ test("opening Profiles loads neither lazy chunk; each loads only after its click
     assert.equal(lazy.startsBodyNow(), null, "./profiles-starts-body is not loaded on open");
     assert.equal(lazy.workerDetailsNow(), null, "./profiles-worker-details is not loaded on open");
     assert.ok(!textOf(root).includes("Mode and add-ons are where a chat begins"), "the Starts body is not drawn on open");
+    // The Profile name box's label is read aloud, not drawn (copy.hideLabel, master ProfilesSettings.tsx:600-601).
+    const nameLabel = findAll(root, (n) => n.kind === "el" && n.tag === "label" && textOf(n).trim() === "Profile name")[0];
+    assert.ok(nameLabel, "the Profile name box has its label");
+    assert.equal(nameLabel!.props?.["class"], "visually-hidden", "the Profile name label is read aloud, not drawn");
 
     // The When a Chat Starts tab click loads ./profiles-starts-body; focus stays on the tab.
     const startTab = doc.getElementById("profile-editor-tab-start")!;

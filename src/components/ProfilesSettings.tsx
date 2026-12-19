@@ -420,7 +420,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
                 }
               >
                 <div class="profiles-editor-name-field">
-                  <TextRow field={props.part("profiles.yours" as never, namePart(key()) as never) as never} />
+                  <TextRow field={props.part("profiles.yours" as never, namePart(key()) as never) as never} copy={{ hideLabel: true }} />
                   <Show when={nameIssue(draft(), key())}>
                     {(issue) => (
                       <span class="field-error" data-item="profiles.yours#problems">

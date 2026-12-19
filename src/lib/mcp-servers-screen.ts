@@ -11,10 +11,9 @@
  */
 import { createEffect, onCleanup, onMount } from "solid-js";
 import type { McpServerRow, McpServers, McpSignIn } from "../../shared/mcp";
-import type { Action } from "../../shared/settings/declare";
 import type { ActionBinding, FormBinding, FormSpec, PartBinding, PartSpec, SaveOutcome, Transport, Values } from "../../shared/settings-kit";
 import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
-import { APPROVE_CHANGED, nameTaken, pastedName, removeQuestion, signInTitle, waitingLine, type AddWay } from "./mcp";
+import { APPROVE_CHANGED, nameTaken, pastedName, signInTitle, waitingLine, type AddWay } from "./mcp";
 import {
   ADD_ADDRESS_PART,
   ADD_COMMAND_PART,
@@ -28,7 +27,7 @@ import {
   signInAddressPart,
   type AddDraft,
 } from "./mcp-servers-parts";
-import { clearActionConfirms, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, createAction } from "./settings-kit/actions";
 import type { Cell, Cells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import {
@@ -176,16 +175,6 @@ const done: SaveOutcome = { status: "saved", notes: [] };
 const failed = (message: string): SaveOutcome => ({ status: "failed", message, partial: false });
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 
-/**
- * A declared action whose confirm this screen draws itself beside the button (the waiting row's line above Approve;
- * Remove's own inline confirm group): the binding is createAction over the declared action from shared/settings, and
- * pressing answers the kit's ask at once so ButtonRow draws no second confirm. No copied Action and no cast (Kit item
- * 88's cast rule).
- */
-function screenConfirmAction(decl: Action, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionBinding {
-  const base = createAction(decl, run, transport, cells, { ...opts, ...(decl.confirmBy ? { question: () => null } : {}) });
-  return { ...base, press: () => base.press(() => Promise.resolve(true)) };
-}
 
 /** What a sign-in title is: "Sign in to {name}". */
 export { signInTitle };
@@ -538,7 +527,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     let b = approveBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
-      b = screenConfirmAction(
+      b = createAction(
         MCP_SERVERS["mcp-servers.approve"],
         async (t): Promise<SaveOutcome> => {
           const current = rowById(rowId) ?? row;
@@ -557,7 +546,9 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { disabled: () => rowWhy(rowId) },
+        // The waiting row already shows the declaration's question (waitingLine) above Approve: the screen's own
+        // data drew it, so the binding asks nothing through the kit confirm (item 65's question may be null).
+        { disabled: () => rowWhy(rowId), question: () => null },
       );
       approveBindings.set(row.id, b);
     }

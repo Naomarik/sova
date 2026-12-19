@@ -1,14 +1,29 @@
-// Rule R1 over rebuilt screens: each screen whose page has sections and whose forms exist has its parity render test
-// (src/lib/settings-kit-r1-<screen>.test.ts, one call to r1Render in src/lib/settings-kit/r1.ts), and no stale test
-// names a screen without them. A screen gains its page's items before its forms; the render test renders the page
-// over the screen's forms, so a screen with no forms yet is not rebuilt for R1.
+// Rule R1 over rebuilt screens: a screen is rebuilt when its page draws at least one item (a row, fact, button, group,
+// reset, view or editor), an editor whose settings are all in FORM_TO_COME (next to FORMS) not counting while its
+// form is to come. Each rebuilt screen has its parity render test (src/lib/settings-kit-r1-<screen>.test.ts, one call
+// to r1Render in src/lib/settings-kit/r1.ts), and no stale test names a screen that draws nothing. No hand-kept list.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SCREENS } from "../../shared/settings/declare";
-import { FORMS } from "./settings-forms/index";
+import type { Page, PageItem } from "../../shared/settings-kit";
+import { SCREENS, type Screen } from "../../shared/settings/declare";
+import { FORM_TO_COME } from "./settings-forms/index";
 import { PAGES } from "./settings-pages/index";
+
+/** Whether a page draws at least one item: a FORM_TO_COME editor doesn't count until its form comes. */
+export function pageDrawsItem(page: Page<Screen>): boolean {
+  const walk = (items: readonly PageItem<Screen>[]): boolean =>
+    items.some((i) => {
+      if ("group" in i) return i.items.length === 0 || walk(i.items);
+      if ("editor" in i) return !i.settings.every((id) => Object.hasOwn(FORM_TO_COME, id));
+      return true;
+    });
+  return page.sections.some((s) => walk(s.items));
+}
+
+/** The screens rebuilt: those whose page draws an item. */
+const rebuiltScreens = (): Screen[] => SCREENS.filter((s) => pageDrawsItem(PAGES[s] as unknown as Page<Screen>));
 
 /** Screens with an R1 render test, by the file that calls r1Render. */
 function renderedScreens(): Map<string, string> {
@@ -25,11 +40,11 @@ function renderedScreens(): Map<string, string> {
   return out;
 }
 
-test("every rebuilt screen (a page with sections and its forms) has its R1 render test", () => {
-  const rebuilt = SCREENS.filter((s) => PAGES[s].sections.length > 0 && FORMS[s].length > 0);
+test("every screen whose page draws an item has its R1 render test", () => {
+  const screens = rebuiltScreens();
   const covered = renderedScreens();
-  const missing = rebuilt.filter((s) => !covered.has(s)).map((s) => `${s} (src/lib/settings-kit-r1-${s}.test.ts)`);
-  assert.deepEqual(missing, [], `screens with a page and forms but no R1 render test: ${missing.join(", ")}`);
-  const stale = [...covered.keys()].filter((s) => !rebuilt.includes(s as never));
-  assert.deepEqual(stale, [], `R1 render tests for screens with no page or forms: ${stale.join(", ")}`);
+  const missing = screens.filter((s) => !covered.has(s)).map((s) => `${s} (src/lib/settings-kit-r1-${s}.test.ts)`);
+  assert.deepEqual(missing, [], `screens whose page draws an item but have no R1 render test: ${missing.join(", ")}`);
+  const stale = [...covered.keys()].filter((s) => !screens.includes(s as Screen));
+  assert.deepEqual(stale, [], `R1 render tests for screens whose page draws nothing: ${stale.join(", ")}`);
 });

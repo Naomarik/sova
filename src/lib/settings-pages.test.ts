@@ -10,7 +10,7 @@ import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, typ
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
-import { FORMS } from "./settings-forms/index";
+import { FORMS, FORM_TO_COME } from "./settings-forms/index";
 import { PAGES } from "./settings-pages/index";
 
 type Equal<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
@@ -66,14 +66,6 @@ const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
 const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
-
-/**
- * Settings a screen draws before its form exists: a G3 editor placed for its address before its screen is built.
- * Only shrinks: an entry whose setting has a form now fails, so it can't be left stale.
- */
-const FORM_TO_COME: Readonly<Record<string, string>> = {
-  "profiles.helpers": "Profiles' editor, placed for the spec address; its form comes with the Profiles screen (G3)",
-};
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-forms"))

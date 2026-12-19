@@ -247,6 +247,11 @@ function compileCached(entry: string): string {
   return outputs.get(entry)!;
 }
 
+/** Compiles a .tsx entry and its relative .tsx imports for Solid's SSR build (cached by content); its module path. */
+export function compileSsr(entry: string): string {
+  return compileCached(entry);
+}
+
 /**
  * Loads PageView and the screen's component exports from one compiled SSR graph (cached on disk by content).
  * The screen's test can use `PageView` with its own forms for its other page checks.

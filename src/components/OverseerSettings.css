@@ -1,7 +1,0 @@
-/* Settings → Overseer (OverseerSettings.tsx): V5, its own button-sm controls are 44 px targets on a phone
-   (Edit/Done, Move Up/Down/Remove, Add Quick Action, Check Again and the stored-in line's Copy Path). */
-@media (max-width: 767px) {
-  .settings-modal .overseer-quick-actions .button,
-  .settings-modal .overseer-check-again,
-  .settings-modal .overseer-stored-in .button { min-height: var(--control-md); }
-}

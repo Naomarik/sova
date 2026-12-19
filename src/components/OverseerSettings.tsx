@@ -14,7 +14,6 @@ import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords } from "./form/page";
 import { QuickActionsEditor } from "./overseer-quick-actions";
 import { Banner, CopyButton } from "./ui";
-import "./OverseerSettings.css";
 
 /** The words Overseer's form banners are said in (OVR-003, OVR-007). */
 export const OVERSEER_WORDS: FormWords = {
@@ -120,7 +119,7 @@ export function makeOverseerViews(source: OverseerSource): Readonly<Record<strin
           title="Couldn't check which models are offered."
           body="Your saved choice stays, marked not verified."
           action={
-            <button type="button" class="button button-sm overseer-check-again" onClick={() => source.retryOptions()}>
+            <button type="button" class="button button-sm" onClick={() => source.retryOptions()}>
               Check Again
             </button>
           }

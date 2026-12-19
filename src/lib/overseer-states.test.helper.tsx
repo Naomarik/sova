@@ -8,7 +8,7 @@ import type { FormBinding } from "../../shared/settings-kit";
 import type { OverseerAutonomy, OverseerSettingsInfo } from "../../shared/protocol";
 import { DEFAULT_CAPS, DEFAULT_PAIR_NOTES, DEFAULT_QUICK_ACTIONS, defaultExplorer } from "../../shared/overseer-limits";
 import { setOverseerOverride, type OverseerOverride } from "./overseer-state";
-import { bindQuickActionPart } from "../components/overseer-quick-actions";
+import { bindQuickActionPart } from "./overseer-quick-actions-form";
 
 const AUTONOMY: OverseerAutonomy = { running: 2, cap: 10, permits: [] };
 

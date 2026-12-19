@@ -10,50 +10,12 @@
  * blocking Save.
  */
 import { For, Show, createMemo, type JSX } from "solid-js";
-import type { OverseerQuickAction } from "../../shared/protocol";
-import type { EditorProps, FormBinding, PartSpec } from "../../shared/settings-kit";
-import { QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS, qaLabel } from "../../shared/overseer-limits";
-import { canAddQuickAction, moveQuickAction, newQuickAction, qaRule } from "../lib/overseer-form";
+import type { EditorProps, FormBinding } from "../../shared/settings-kit";
+import { QUICK_ACTIONS_MAX, TOO_MANY_QUICK_ACTIONS } from "../../shared/overseer-limits";
+import { canAddQuickAction, moveQuickAction, newQuickAction } from "../lib/overseer-form";
+import { bindQuickActionPart, removeQuickAction } from "../lib/overseer-quick-actions-form";
 import { overseerQuickActionsOpenNow, toggleQuickActionOpen } from "../lib/overseer-state";
 import { ChangedMark, TextRow, changedId, readingId, rowBusy } from "./form/rows";
-
-type FieldKey = "label" | "description" | "prompt";
-const LABEL: Record<FieldKey, string> = { label: "Label", description: "Description", prompt: "Prompt" };
-
-/** One part's spec, kept per action and box so a move keeps the same binding and the rule's sentence follows the row. */
-const SPECS = new Map<string, PartSpec<OverseerQuickAction[], string>>();
-
-function partSpec(id: string, field: FieldKey, index: number): PartSpec<OverseerQuickAction[], string> {
-  const key = `${field}:${id}`;
-  let spec = SPECS.get(key);
-  if (!spec) {
-    spec = {
-      key: `${field}-${id}`,
-      label: LABEL[field],
-      kind: "text",
-      rule: qaRule(index + 1, field),
-      read: (whole) => whole?.find((a) => a.id === id)?.[field] ?? "",
-      toValue: (whole, part) => (whole ?? []).map((a) => (a.id === id ? { ...a, [field]: part } : a)),
-    };
-    SPECS.set(key, spec);
-  }
-  // The rule's own sentence names the row by its current number ("Quick action 2's label …").
-  if (spec.rule) (spec.rule as { label: string }).label = qaLabel(index + 1, field);
-  return spec;
-}
-
-/** Binds one part of an action's three boxes on the form (for the editor, and for a named state that types into it). */
-export function bindQuickActionPart(form: FormBinding<"overseer.quick-actions">, id: string, field: FieldKey, index: number) {
-  return form.part("overseer.quick-actions", partSpec(id, field, index));
-}
-
-/** A removed action's parts take anything typed before it was removed: they no longer block Save. */
-function retireQuickAction(id: string): void {
-  for (const field of ["label", "description", "prompt"] as const) {
-    const spec = SPECS.get(`${field}:${id}`);
-    if (spec) spec.rule = { kind: "custom", label: LABEL[field], issue: () => null };
-  }
-}
 
 export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">): JSX.Element {
   const field = props.fields["overseer.quick-actions"];
@@ -99,8 +61,7 @@ export function QuickActionsEditor(props: EditorProps<"overseer.quick-actions">)
             const description = () => a.description.trim() || "No description";
             const editId = `overseer-qa-edit-${a.id}`;
             const remove = () => {
-              retireQuickAction(a.id);
-              field.pick(list().filter((x) => x.id !== a.id));
+              removeQuickAction(form, a.id);
               toggleQuickActionOpen(a.id, false);
             };
             return (

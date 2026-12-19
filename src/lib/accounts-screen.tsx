@@ -263,12 +263,15 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
       flags.firstChecked.clear();
       if (part === "antigravity") flags.antiSectionRead = false;
       if (part === "fireworks") flags.fireworksAsked = false;
+      form.discard();
     }
     setOpenSignal(part);
     if (part) {
       markOpened(part);
-      const f = form.field("accounts.tab" as never) as unknown as { pick(v: string): void };
-      f?.pick(part);
+      if (was !== part) {
+        const f = form.field("accounts.tab" as never) as unknown as { pick(v: string): void };
+        f?.pick(part);
+      }
       void refreshSideEffects();
     } else {
       clearTimer("anti");

@@ -1,5 +1,5 @@
 /** Settings → Accounts' Claude-only rows: the account block, a login row, its rename box and the pin select. */
-import { For, Show, Suspense, lazy, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Show, Suspense, lazy, type JSX } from "solid-js";
 import type { ClaudeLoginRow, ClaudePoolLogin } from "../../shared/protocol";
 import type { EditorProps } from "../../shared/settings-kit";
 import type { AccountsEditorCtx } from "./accounts-runtime";
@@ -13,6 +13,8 @@ import { Select } from "../components/form";
 import { ButtonRow, SwitchRow } from "../components/form/rows";
 import { loadClaudeRename } from "./accounts-lazy";
 import { Chip } from "../components/ui";
+
+const [renameFocus, setRenameFocus] = createSignal<string | null>(null);
 
 export interface RenameProps {
   ctx: AccountsEditorCtx;
@@ -110,6 +112,17 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
     const l = props.l;
     const naming = () => renaming() === l.id;
     const setNaming = (on: boolean) => setRenaming(on ? l.id : null);
+    createEffect(() => {
+      if (renameFocus() === l.id && !naming()) {
+        setRenameFocus(null);
+        const focus = (n = 0): void => {
+          const b = typeof document === "undefined" ? null : document.querySelector<HTMLButtonElement>(`[data-login="${l.id}"] [data-local="Rename Login"]`);
+          if (!b || b.disabled) return void (n < 20 && setTimeout(() => focus(n + 1), 10));
+          b.focus();
+        };
+        focus();
+      }
+    });
     const name = () => loginName(loginFacts(l), props.groupLogins.map(loginFacts));
     const called = () => (l.identity?.email ? `${name()} of ${l.identity.email}` : name());
     const acts = () => claudeSlice.loginAction(ctx, l.id, props.pooled);
@@ -144,10 +157,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, r
             {(_v) => {
               const onDone = () => {
                 setNaming(false);
-                queueMicrotask(() => {
-                  const current = typeof document !== "undefined" ? document.querySelector<HTMLButtonElement>(`[data-login="${l.id}"] [data-local="Rename Login"]`) : null;
-                  (current ?? renameButton)?.focus();
-                });
+                setRenameFocus(l.id);
               };
               return renameBox ? (
                 renameBox({ ctx, edit, l, called: called(), name: name(), onDone })

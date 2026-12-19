@@ -43,22 +43,16 @@ const loaders: Record<AccountPart, () => Promise<PartModule>> = {
 /** The provider slice for a part, loaded with its part module. */
 export const loadPartSlice = async (part: AccountPart): Promise<PartSlice> => (await loaders[part]()).slice;
 
-/** One provider part's editor, loaded on first render (its part open). */
-const loaded = <M extends PartModule>(load: () => Promise<M>, draw: (m: M, p: PartProps) => JSX.Element) =>
-  lazy(async () => {
-    const m = await load();
-    return { default: (p: PartProps) => draw(m, p) };
-  });
-
-const bodies: Record<AccountPart, ReturnType<typeof loaded>> = {
-  claude: loaded(loaders.claude, (m, p) => m.ClaudeBody!(p.props, p.ctx)),
-  openai: loaded(loaders.openai, (m, p) => m.OpenAiBody!(p.props, p.ctx)),
-  antigravity: loaded(loaders.antigravity, (m, p) => m.AntigravityBody!(p.props, p.ctx)),
-  "ollama-cloud": loaded(loaders["ollama-cloud"], (m, p) => m.KeyBody!(p.props, p.ctx, "ollama-cloud")),
-  deepseek: loaded(loaders.deepseek, (m, p) => m.KeyBody!(p.props, p.ctx, "deepseek")),
-  zai: loaded(loaders.zai, (m, p) => m.KeyBody!(p.props, p.ctx, "zai")),
-  fireworks: loaded(loaders.fireworks, (m, p) => m.FireworksBody!(p.props, p.ctx)),
-  other: loaded(loaders.other, (m, p) => m.OtherBody!(p.props, p.ctx)),
+/** One provider part's editor draw from its loaded module. */
+const draws: Record<AccountPart, (m: PartModule, p: PartProps) => JSX.Element> = {
+  claude: (m, p) => m.ClaudeBody!(p.props, p.ctx),
+  openai: (m, p) => m.OpenAiBody!(p.props, p.ctx),
+  antigravity: (m, p) => m.AntigravityBody!(p.props, p.ctx),
+  "ollama-cloud": (m, p) => m.KeyBody!(p.props, p.ctx, "ollama-cloud"),
+  deepseek: (m, p) => m.KeyBody!(p.props, p.ctx, "deepseek"),
+  zai: (m, p) => m.KeyBody!(p.props, p.ctx, "zai"),
+  fireworks: (m, p) => m.FireworksBody!(p.props, p.ctx),
+  other: (m, p) => m.OtherBody!(p.props, p.ctx),
 };
 
 const Loading = (p: { part: AccountPart }): JSX.Element => (
@@ -67,9 +61,14 @@ const Loading = (p: { part: AccountPart }): JSX.Element => (
   </p>
 );
 
-/** The part's lazy editor in Suspense, with the brief "Loading…" body while its chunk arrives. */
+/** The part's lazy editor in Suspense, with the brief "Loading…" body while its chunk arrives. The factory's slice
+    (and its action bindings) is loaded and registered through ctx.slice before the body draws. */
 function PartEditor(p: PartProps & { part: AccountPart }): JSX.Element {
-  const View = bodies[p.part];
+  const View = lazy(async () => {
+    await p.ctx.slice(p.part);
+    const m = await loaders[p.part]();
+    return { default: (q: PartProps) => draws[p.part]!(m, q) };
+  });
   return (
     <Suspense fallback={<Loading part={p.part} />}>
       <View props={p.props} ctx={p.ctx} />

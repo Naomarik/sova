@@ -421,6 +421,66 @@ test("a save with no live form answers a landed accounts.pool-keeper", async () 
   assert.deepEqual(sent, [{ method: "PUT", path: "/api/claude/pool/keeper", body: { device: "d-laptop" } }], "the one keeper write is sent");
 });
 
+test("B2: a typed key is discarded on a part switch (no key PUT, box empty on return), a failed key's form error clears, and the tab saves alone", async () => {
+  const { srv, form, sc } = await setup({ open: "claude" });
+  const keyPart = form.part("accounts.api-keys", {
+    key: "anthropic",
+    label: "Paste the Anthropic key",
+    kind: "text",
+    secret: true,
+    read: (whole: Record<string, unknown> | undefined) => String((whole ?? {}).anthropic ?? ""),
+    toValue: (whole: Record<string, unknown> | undefined, v: string) => ({ ...(whole ?? {}), anthropic: v }),
+  });
+  srv.reqs.length = 0;
+  keyPart.input("sk-ant-unsaved-key");
+  sc.state.setOpen("deepseek");
+  await waitFor(() => stored.get("sova.settings.accountsTab") === "deepseek");
+  assert.equal(writes(srv).length, 0, "the part switch sends no key PUT (nor any write)");
+  assert.equal(keyPart.text(), "", "the typed key draft is discarded");
+  assert.equal(form.field("accounts.tab").value(), "deepseek", "the tab saved alone");
+  sc.state.setOpen("claude");
+  await tick(5);
+  assert.equal(keyPart.text(), "", "the box is empty when you return");
+  // A failed Save Key leaves its error and form failure; a part switch clears both and never retries the PUT.
+  srv.custom = (path, method) => (method === "PUT" && path.endsWith("/keys/anthropic") ? Response.json({ error: "The server isn't reachable." }, { status: 500 }) : null);
+  keyPart.input("sk-ant-bad-key");
+  const failed = await form.save();
+  assert.equal(failed.status, "failed");
+  assert.equal(form.error()?.message, "The server isn't reachable.");
+  assert.equal(sc.state.ui.keyError[0]()["anthropic"], "The server isn't reachable.");
+  srv.reqs.length = 0;
+  sc.state.setOpen("deepseek");
+  await tick(10);
+  assert.equal(form.error(), null, "the form's failed-save error clears on the switch");
+  assert.deepEqual(sc.state.ui.keyError[0](), {}, "the key row's error clears on the switch");
+  assert.equal(writes(srv).length, 0, "the switch does not retry the failed PUT");
+  assert.equal(keyPart.text(), "", "the failed draft is discarded on the switch");
+});
+
+test("B2: a write carrying accounts.tab and a typed key saves the tab alone and never sends the key", async () => {
+  stored.clear();
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  const json = (b: unknown) => Response.json(b as object);
+  const minimal: Transport = async (path, req) => {
+    const p = new URL(path, "http://localhost").pathname;
+    const method = req?.method ?? "GET";
+    if (method !== "GET") sent.push({ method, path: p, body: req?.body ? JSON.parse(String(req.body)) : undefined });
+    if (p === "/api/settings/accounts/keys") return json({ rows: [], others: [], revealAllowed: true, meshSharesLogins: false, signIns: { claude: false, openai: false } });
+    if (p === "/api/claude/accounts") return json({ device: { id: "self", label: "Workstation" }, logins: [], elsewhere: [], flow: null });
+    if (p === "/api/settings/accounts/antigravity") return json({ enabled: false, status: null, usage: null, checking: false });
+    if (p === "/api/settings/accounts/openai") return json({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
+    return json({});
+  };
+  const fresh = await ACCOUNTS_FORM.read(minimal);
+  const out = await ACCOUNTS_FORM.write(minimal, { ...fresh.values, "accounts.tab": "openai", "accounts.api-keys": { anthropic: "sk-half-key" } }, fresh);
+  assert.equal(out.ok, true);
+  if (!out.ok) return;
+  const answer = await out.read;
+  assert.equal(answer.values["accounts.tab"], "openai", "the tab is written");
+  assert.deepEqual(answer.values["accounts.api-keys"], {}, "the typed key is never read back or sent");
+  assert.deepEqual(sent, [], "the tab saves alone: no key PUT is sent");
+});
+
 test("request counts are today's: opening Claude reads keys, the Claude accounts, Antigravity and the CLI once; OpenAI adds its account and usage; Antigravity reads again; another parts reads nothing new", async () => {
   const { srv, sc, live } = await setup({
     open: "claude",

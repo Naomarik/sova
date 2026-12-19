@@ -18,6 +18,8 @@ import { compileSsr } from "./settings-kit/r1.test.helper";
 import { TEST_SLICES } from "./accounts-slices.test.helper";
 import { loadedNames } from "./accounts-loaded";
 import type { AccountsEditorCtx, AccountsScreen } from "./accounts-screen";
+import type { PartSlice } from "./accounts-runtime";
+import type { AccountPart } from "./settings-forms/accounts";
 
 const NOW = 1_760_000_000_000;
 const { renderToStringAsync } = await import("solid-js/web");
@@ -25,6 +27,7 @@ const { renderToStringAsync } = await import("solid-js/web");
 const { importSsr } = await import("./align-card-ssr.mjs");
 const shell = (await importSsr(new URL("./accounts-shell.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
   drawAccountsShell: (props: EditorProps<any>, ctx: AccountsEditorCtx) => unknown;
+  loadPartSlice: (part: AccountPart) => Promise<PartSlice>;
 };
 
 const graph = (await import(pathToFileURL(compileSsr(fileURLToPath(new URL("./accounts-screen.tsx", import.meta.url)))).href)) as {
@@ -147,4 +150,30 @@ test("opening Accounts loads none of the click-only chunks; each loads after its
   assert.match(renameHtml, /Save Name/, "the product drew the rename box");
   assert.match(renameHtml, /placeholder="Work"/, "the rename box's placeholder is the login's current name");
   assert.ok(loadedNames().includes("accounts-rename-box"), "Rename loads ./accounts-rename-box");
+});
+
+test("B1: opening OpenAI first or Antigravity first registers its slice before the body draws (real loadPartSlice)", async () => {
+  for (const part of ["openai", "antigravity"] as const) {
+    const live = createAccountsLive(plainCells);
+    const form = makeAccountsForm(t, plainCells, live);
+    let ctx!: AccountsEditorCtx;
+    const sc = createAccountsScreen([form], t, plainCells, live, {
+      loadSlice: shell.loadPartSlice,
+      reloadModels: async () => undefined,
+      editor: (_p: EditorProps<any>, c: AccountsEditorCtx) => {
+        ctx = c;
+        return null!;
+      },
+    });
+    const props = { fields: Object.fromEntries(IDS.map((id) => [id, form.field(id)])), part: (id: string, spec: unknown) => (form.part as Function)(id, spec), copy: { replace: "Replace", "open-mesh": "Open Mesh", cancel: "Cancel" } } as unknown as EditorProps<any>;
+    sc.editors.accounts!(props);
+    live.opened.set(new Set([part]));
+    live.keys.set({ rows: [], others: [], revealAllowed: false, meshSharesLogins: false, signIns: { claude: false, openai: false } });
+    if (part === "openai") live.openai.set({ signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
+    else live.anti.set({ enabled: true, status: { state: "signed-in", version: "1.2.3", checkedAt: NOW }, usage: null, checking: false });
+    sc.state.ui.open[1](part);
+    const html = (await renderToStringAsync((() => shell.drawAccountsShell(props, ctx)) as never)).replace(/<!--[\s\S]*?-->/g, "");
+    assert.match(html, part === "openai" ? /data-item="accounts\.openai-sign-in#intro"/ : /data-item="accounts\.antigravity#intro"/, `${part} body drew`);
+    sc.state.reset();
+  }
 });

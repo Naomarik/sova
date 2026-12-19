@@ -27,6 +27,9 @@ const KEYS = "/api/settings/accounts/keys";
 
 export async function writeAccounts(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>, live: AccountsLive | null, _cells: Cells | null): Promise<WriteAnswer<Ids>> {
   const was = fresh.values;
+  // A typed secret never rides another setting's save: only a key save of its own carries it.
+  if ((Object.keys(next) as (keyof Values<Ids>)[]).some((id) => id !== "accounts.api-keys" && !same(next[id], was[id])))
+    next = { ...next, "accounts.api-keys": was["accounts.api-keys"] };
   let landed = false;
   const refuse = (f: Failure): WriteAnswer<Ids> => ({ ok: false, ...f, partial: f.partial || landed });
   const answer = (): WriteAnswer<Ids> => ({ ok: true, read: { values: live ? valuesNow(live) : was } });

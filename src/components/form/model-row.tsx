@@ -33,7 +33,7 @@ import { liveDelegateOptions } from "../../lib/claude-catalog";
 import { sharedRead } from "./shared-read";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
-import type { OptionCopy, RowCopy, RowProps } from "../../../shared/settings-kit";
+import type { OptionCopy, RowCopy, RowDrawer, RowProps } from "../../../shared/settings-kit";
 import { effortSelectOptions, modelSelectOptions, withModel, type DraftChoice } from "../../lib/delegate-form";
 import { loadModels, thinkingLevelsFor } from "../../lib/models";
 import { loadModelPolicy } from "../../lib/model-policy";
@@ -75,10 +75,8 @@ function RowFrame(props: {
 }) {
   return (
     <fieldset class="field picker row-model" data-item={props.id} title={props.copy?.title} aria-busy={props.busy}>
-      <legend class="field-label">
-        {props.label}
-        <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
-      </legend>
+      <legend class="field-label">{props.label}</legend>
+      <Show when={props.dirty}><ChangedMark fid={props.fid} /></Show>
       {props.head}
       <Show when={props.showPicker}>
         <div class="picker-grid" data-item={props.pickerMark}>
@@ -560,3 +558,24 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
     </Show>
   );
 }
+
+/**
+ * PageView's drawer for a page `model` row (item 138): draws ModelRow with the page's field, copy and offer read
+ * (`optionsFailed` / `retryOptions`, item 107's "couldn't check" banner). Pass it in `PageView`'s `rowDrawers.model`
+ * from the screen's own module, so ModelRow's code stays in that screen's chunk and never the shared page chunk.
+ */
+export const MODEL_ROW_DRAWER: RowDrawer = (props) =>
+  ModelRow({
+    get field() {
+      return props.field;
+    },
+    get copy() {
+      return props.copy;
+    },
+    get optionsFailed() {
+      return props.offer?.failed() === true;
+    },
+    get retryOptions() {
+      return props.offer?.retry;
+    },
+  } as never);

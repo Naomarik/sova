@@ -200,10 +200,12 @@ export function KeyRecorderRow(props: {
           session.feed({ kind: "focus-out" });
         }}
       >
-        <span class="field-label" id={`${fid}-label`}>
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </span>
+        <div class="cluster">
+          <span class="field-label" id={`${fid}-label`}>
+            {field.decl.label}
+          </span>
+          <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        </div>
         <div class="cluster">
           <button
             type="button"

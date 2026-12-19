@@ -1,20 +1,37 @@
 /**
- * The one maker of an ActionBinding. A declared button does its work over the page's transport through
- * `run`, which answers a SaveOutcome (never throws for a refusal: it answers one). `press(ask)` asks the
- * declaration's question first when it has one — `decl.confirm` (its `{…}` placeholders filled from the
+ * The one maker of an ActionBinding and an ActionPartBinding. A declared button does its work over the page's
+ * transport through `run`, which answers a SaveOutcome (never throws for a refusal: it answers one). `press(ask)`
+ * asks the declaration's question first when it has one — `decl.confirm` (its `{…}` placeholders filled from the
  * plain-data `values` map, item 101), or the words a screen builds for a `confirmBy` declaration through
  * `question` (one string or lines, item 65) — with its `confirmOptions` beside it (empty when none) and its
- * `confirmGate` (item 110), then runs with each option's value (its default when the confirm wasn't asked
- * or the answer left the key out) and a gate's typed text under the gate's field. While it asks, `asking()`
- * holds the open confirm (cleared by the answer, a cancel and the visit's end); while it runs, `running()`
- * is true and a second press is skipped as busy. A refusal or failure lands on `error()` in the same
- * SaveFailure the forms use; a throw from `run` is a failure in its own words.
+ * `confirmGate` (item 110), then runs with each option's value (its default when the confirm wasn't asked or the
+ * answer left the key out) and a gate's typed text under the gate's field. While it asks, `asking()` holds the open
+ * confirm (cleared by the answer, a cancel and the visit's end); while it runs, `running()` is true and a second
+ * press is skipped as busy. A refusal or failure lands on `error()` in the same SaveFailure the forms use; a throw
+ * from `run` is a failure in its own words.
+ *
+ * Item 52: `createActionPart(decl, key, run, transport, cells, opts)` makes the binding of one button that is a
+ * part of a declared action or composite setting: the declaration's `parts` entry names its key and plain-data
+ * words (a key the declaration doesn't list throws), its mark is `<decl id>#<key>` (`decl.of` names the declaration
+ * it belongs to), and its press, question, refusal and error are the same as createAction's.
  *
  * ActionBinding (shared/settings-kit/field.ts) carries no brand: the contract is frozen and belongs to
  * Kit's lead, so branding it would change shared/settings-kit; this is the one maker by convention.
  */
-import type { ActionBinding, ConfirmAnswer, ConfirmAsk, ConfirmOptionAsk, ConfirmQuestion, SaveFailure, SaveOutcome, Transport } from "../../../shared/settings-kit";
-import type { Action, ConfirmGate } from "../../../shared/settings/declare";
+import type {
+  ActionBinding,
+  ActionPartBinding,
+  ActionPartDecl,
+  ButtonBinding,
+  ConfirmAnswer,
+  ConfirmAsk,
+  ConfirmOptionAsk,
+  ConfirmQuestion,
+  SaveFailure,
+  SaveOutcome,
+  Transport,
+} from "../../../shared/settings-kit";
+import type { Action, ConfirmGate, ConfirmOption, Setting } from "../../../shared/settings/declare";
 import type { Cells } from "./cells";
 
 /**
@@ -56,10 +73,10 @@ export interface ActionLook {
 }
 
 /**
- * The looks of the bindings createAction made, kept beside them: ActionBinding is the frozen contract's, so its row
- * (ButtonRow) reads them here, never from new fields on the binding.
+ * The looks of the bindings createAction/createActionPart made, kept beside them: ActionBinding is the frozen
+ * contract's, so its row (ButtonRow) reads them here, never from new fields on the binding.
  */
-const looks = new WeakMap<ActionBinding, ActionLook>();
+const looks = new WeakMap<ButtonBinding, ActionLook>();
 const plainLook: ActionLook = { hidden: () => false };
 
 /**
@@ -68,8 +85,8 @@ const plainLook: ActionLook = { hidden: () => false };
  * clears only the actions the page was given (its items' and views' bindings), never another page's; declarations and
  * running state stay.
  */
-const errorClearers = new WeakMap<ActionBinding, () => void>();
-export function clearActionErrors(actions: readonly ActionBinding[] = []): void {
+const errorClearers = new WeakMap<ButtonBinding, () => void>();
+export function clearActionErrors(actions: readonly ButtonBinding[] = []): void {
   for (const a of actions) errorClearers.get(a)?.();
 }
 
@@ -78,19 +95,19 @@ export function clearActionErrors(actions: readonly ActionBinding[] = []): void 
  * gate text, keyed by its binding (a WeakMap, released with the binding). `clearActionConfirms(actions)` runs at the
  * visit's end for the page's own actions.
  */
-const confirmResets = new WeakMap<ActionBinding, () => void>();
-export function clearActionConfirms(actions: readonly ActionBinding[] = []): void {
+const confirmResets = new WeakMap<ButtonBinding, () => void>();
+export function clearActionConfirms(actions: readonly ButtonBinding[] = []): void {
   for (const a of actions) confirmResets.get(a)?.();
 }
 
-/** A button's look, as its createAction options gave it; a binding made elsewhere (a test's) has the plain one. */
-export const actionLook = (binding: ActionBinding): ActionLook => looks.get(binding) ?? plainLook;
+/** A button's look, as its createAction/createActionPart options gave it; a binding made elsewhere (a test's) has the plain one. */
+export const actionLook = (binding: ButtonBinding): ActionLook => looks.get(binding) ?? plainLook;
 
 /**
- * Fill a declared confirm's `{…}` placeholders from plain data (item 101). A placeholder with no value throws naming
- * the action and the placeholder; values with no placeholder are ignored.
+ * Fill a declared confirm's (or its name's) `{…}` placeholders from plain data (item 101). A placeholder with no value
+ * throws naming the action and the placeholder; values with no placeholder are ignored.
  */
-function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined): string {
+export function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
   const missing: string[] = [];
   const filled = words.replace(/\{([^{}]+)\}/g, (whole, key: string) => {
     const value = values?.[key];
@@ -100,23 +117,50 @@ function fillTemplate(id: string, words: string, values: Readonly<Record<string,
     }
     return value;
   });
-  if (missing.length > 0) throw new Error(`settings kit: ${id}'s confirm needs a value for {${missing[0]}}: pass values`);
+  if (missing.length > 0) throw new Error(`settings kit: ${id}'s ${what} needs a value for {${missing[0]}}: pass values`);
   return filled;
 }
 
-export function createAction(decl: Action, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionBinding {
-  if (decl.confirmBy && !opts.question) {
-    throw new Error(`settings kit: ${decl.id}'s question is built by ${decl.confirmBy.module}#${decl.confirmBy.name}: pass question()`);
+/** The plain-data values each binding was made with (item 101), for a placement's own confirm group name (item 131). */
+const actionValues = new WeakMap<ButtonBinding, Readonly<Record<string, string>> | undefined>();
+
+/**
+ * Fills a placement's confirm group name template (`confirmCopy.name`, item 131) from the action's item 101 values.
+ * A template without placeholders is returned as it is, so a screen may build the words itself.
+ */
+export function fillConfirmName(binding: ButtonBinding, template: string): string {
+  return /\{[^{}]+\}/.test(template) ? fillTemplate(binding.decl.id, template, actionValues.get(binding), "confirm name") : template;
+}
+
+/** What the maker needs of a declaration or declared part: its id, words and question. */
+interface ActionShape {
+  id: string;
+  confirm?: string;
+  confirmName?: string;
+  confirmBy?: Action["confirmBy"];
+  confirmOptions?: readonly ConfirmOption[];
+  confirmGate?: ConfirmGate;
+}
+
+/** An ActionBinding without its declaration: the press and the state a part binding shares. */
+type ActionCore = Omit<ActionBinding, "decl">;
+
+/** Makes the press and state cells over one transport, registering the look and visit-end resets on the binding built. */
+function made<B extends ButtonBinding>(shape: ActionShape, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions, attach: (core: ActionCore) => B): B {
+  if (shape.confirmBy && !opts.question) {
+    throw new Error(`settings kit: ${shape.id}'s question is built by ${shape.confirmBy.module}#${shape.confirmBy.name}: pass question()`);
   }
   // A declared confirm without a builder: its template filled from the plain-data values map (item 101).
-  const declaredQuestion: ConfirmQuestion | undefined = decl.confirmBy || decl.confirm === undefined ? undefined : fillTemplate(decl.id, decl.confirm, opts.values);
-  const gate: ConfirmGate | undefined = decl.confirmGate;
+  const declaredQuestion: ConfirmQuestion | undefined = shape.confirmBy || shape.confirm === undefined ? undefined : fillTemplate(shape.id, shape.confirm, opts.values);
+  // Its confirm group's accessible name (item 131), filled from the same values map when it has placeholders.
+  const declaredName: string | undefined = shape.confirmName === undefined ? undefined : fillTemplate(shape.id, shape.confirmName, opts.values, "confirm name");
+  const gate: ConfirmGate | undefined = shape.confirmGate;
   const running = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
   const asking = cells.cell<ConfirmAsk | null>(null);
   const typed = cells.cell("");
   // What the ask offers beside the question, and what the run gets when no question is asked at all: each default.
-  const options: readonly ConfirmOptionAsk[] = (decl.confirmOptions ?? []).map((o) => ({ key: o.key, label: o.label, default: o.default === true }));
+  const options: readonly ConfirmOptionAsk[] = (shape.confirmOptions ?? []).map((o) => ({ key: o.key, label: o.label, default: o.default === true }));
   const defaults: Readonly<Record<string, boolean>> = Object.fromEntries(options.map((o) => [o.key, o.default]));
   const chosenFrom = (answer: ConfirmAnswer): Record<string, boolean> => {
     const given = typeof answer === "boolean" ? {} : answer.options;
@@ -124,15 +168,13 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     for (const o of options) chosen[o.key] = typeof given[o.key] === "boolean" ? given[o.key]! : o.default;
     return chosen;
   };
-
-  const binding: ActionBinding = {
-    decl,
+  const core: ActionCore = {
     async press(ask) {
       if (running.get() || asking.get() !== null) return { status: "skipped", why: "busy" };
-      const question = decl.confirmBy ? opts.question!() : declaredQuestion;
+      const question = shape.confirmBy ? opts.question!() : opts.question ? opts.question() : declaredQuestion;
       let chosen: ActionChosen = { ...defaults };
       if (question) {
-        asking.set({ question, options, ...(gate ? { gate } : {}) });
+        asking.set({ question, options, ...(gate ? { gate } : {}), ...(declaredName !== undefined ? { name: declaredName } : {}) });
         typed.set("");
         let answer!: ConfirmAnswer;
         try {
@@ -177,6 +219,8 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     typed: () => typed.get(),
     input: (raw: string) => typed.set(raw),
   };
+  const binding = attach(core);
+  actionValues.set(binding, opts.values);
   looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
   errorClearers.set(binding, () => error.set(null));
   confirmResets.set(binding, () => {
@@ -184,4 +228,24 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
     typed.set("");
   });
   return binding;
+}
+
+export function createAction(decl: Action, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionBinding {
+  return made(decl, run, transport, cells, opts, (core) => ({ decl, ...core }));
+}
+
+/**
+ * Makes a part action's binding (item 52): another button of a declared action or composite setting, its words
+ * from the declaration's `parts` entry for `key` (a key the declaration doesn't list throws), its mark
+ * `<decl id>#<key>` and `decl.of` the declaration it belongs to. Its own question is the part's `confirm` (its
+ * `{…}` placeholders filled from `opts.values`), or `opts.question` when given; press, refusal and error are as
+ * createAction's.
+ */
+export function createActionPart(decl: Action | Setting, key: string, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionPartBinding {
+  const part = (decl.parts ?? []).find((p) => p.key === key);
+  if (!part) throw new Error(`settings kit: ${decl.id}#${key} is not a declared part of ${decl.id}: declare it in its parts`);
+  const id = `${decl.id}#${key}` as const;
+  const partDecl: ActionPartDecl = { id, label: part.label, of: decl, ...(part.confirm !== undefined ? { confirm: part.confirm } : {}) };
+  const shape: ActionShape = { id, ...(part.confirm !== undefined ? { confirm: part.confirm } : {}) };
+  return made(shape, run, transport, cells, opts, (core) => ({ decl: partDecl, ...core }));
 }

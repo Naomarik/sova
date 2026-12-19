@@ -203,6 +203,40 @@ interface Common {
 /** The words search lists a declaration by: its search label, or else its label. */
 export const searchLabelOf = (d: { label: string; searchLabel?: string }): string => d.searchLabel ?? d.label;
 
+/**
+ * A button that is a part of a declared action or composite setting (item 52): its own button, its own plain-data
+ * words and its own parity mark `<base id>#<key>` (Voice's calibration Apply/Revert on voice.device-settings#entry /
+ * #revert, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel parts on the sign-in
+ * actions, MCP's per-server buttons). createActionPart (src/lib/settings-kit/actions.ts) reads its words from here
+ * and refuses a key the declaration doesn't list; R1 checks a drawn part button's label against it; the find box
+ * lists a row for it, placed in the base's section. Plain data; never a declaration of its own (no binding row, no
+ * parity item of its own).
+ */
+export interface ActionPartSpec {
+  /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
+  key: string;
+  /** Its visible words and accessible name ("Use These Settings", "Revert to Previous", "Cancel"). */
+  label: string;
+  /** Its own question, when it asks before running (plain words; `{…}` filled from createActionPart's values). */
+  confirm?: string;
+  /** No find row (only a part that shows only while something is in progress, e.g. a sign-in flow's Cancel); plain data, only `false`. */
+  find?: false;
+}
+
+/** Parts of a declaration: each its own valid part key, a label, not a duplicate. */
+function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void {
+  if (parts === undefined) return;
+  const keys = new Set<string>();
+  for (const p of parts) {
+    if (!/^[a-z][a-z0-9-]*$/.test(p.key)) throw new Error(`settings: ${id}'s part key "${p.key}" needs a part key (a lowercase word, digits or dashes)`);
+    if (keys.has(p.key)) throw new Error(`settings: ${id} names part "${p.key}" twice`);
+    keys.add(p.key);
+    if (!p.label.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has no label`);
+    if (p.confirm !== undefined && !p.confirm.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank confirm`);
+    if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
+  }
+}
+
 /** A value of a setting as it is kept. */
 interface SettingSpec<T> extends Common {
   kind: SettingKind;
@@ -260,8 +294,16 @@ interface SettingSpec<T> extends Common {
   save: "staged" | "immediate" | "own-confirm";
   /** It asks first, in these words, before a change that undoes work (turning a project's queue off with branches in line). */
   confirm?: string;
+  /**
+   * The open confirm group's accessible name (item 131), plain data ("Confirm the restart", General's
+   * "Confirm going back to {version}"): `{…}` placeholders filled from createAction's plain-data values as item 101's
+   * `confirm` is; left out, the group is named `${button name}?`. Plain data, never a function.
+   */
+  confirmName?: string;
   /** The pure function that builds its question, when the words depend on what is asked about: see ConfirmBy. */
   confirmBy?: ConfirmBy;
+  /** Its own buttons that are parts of this setting (item 52), e.g. Voice's calibration Apply/Revert; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
@@ -316,12 +358,20 @@ interface ActionSpec extends Common {
   store?: StoreId;
   /** It asks first, in these words. */
   confirm?: string;
+  /**
+   * The open confirm group's accessible name (item 131): plain data such as "Confirm the restart", with `{…}`
+   * placeholders filled from createAction's plain-data values as item 101's `confirm` is; left out, the group is named
+   * `${button name}?`. Plain data, never a function.
+   */
+  confirmName?: string;
   /** The pure function that builds its question (see ConfirmBy). */
   confirmBy?: ConfirmBy;
   /** Checkboxes the confirm shows beside its question, each a boolean; the run gets them by key. */
   confirmOptions?: readonly ConfirmOption[];
   /** A typed-word gate inside the confirm (item 110): a labelled text input gating the confirm button, its text to the run. */
   confirmGate?: ConfirmGate;
+  /** Its own buttons that are parts of this action (item 52), e.g. Accounts' Cancel Sign-In; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   effects: Followers;
 }
 
@@ -350,6 +400,11 @@ export type Decl = Setting<any> | Action | Fact;
 const ID = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9.-]*$/;
 function confirmByOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined): void {
   if (by && (!confirm?.trim() || !/^[\w./-]+\.tsx?$/.test(by.module) || !/^\w+$/.test(by.name))) throw new Error(`settings: ${id}'s question is built by ${by.module}#${by.name}: say what it asks (confirm), and name a module and its export`);
+}
+function confirmNameOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, name: string | undefined): void {
+  if (name === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} names a confirm group but asks no question`);
+  if (!name.trim()) throw new Error(`settings: ${id}'s confirm group name is blank`);
 }
 function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, options: readonly ConfirmOption[] | undefined): void {
   if (options === undefined) return;
@@ -412,6 +467,8 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
+  confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
+  partsOk(spec.id, spec.parts);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 
@@ -424,6 +481,8 @@ export function action(spec: ActionSpec): Action {
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
   confirmGateOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmGate, spec.confirmOptions);
+  confirmNameOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmName);
+  partsOk(spec.id, spec.parts);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 

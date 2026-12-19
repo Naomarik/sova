@@ -163,6 +163,7 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.add-login",
     label: "Add Login",
     words: ["sign in", "Claude subscription", "Finish Sign-In", "code", "Copy Link", "Copy Command"],
+    parts: [{ key: "cancel", label: "Cancel", find: false }],
     store: "claude-accounts",
     effects: [
       { context: "accounts", when: "at-once", note: "the new login joins this device's order, or the pool, and Claude processes may run on it", by: ["server/claude-accounts.ts"] },
@@ -235,6 +236,7 @@ export const ACCOUNTS = screen("accounts", {
     id: "accounts.openai-sign-in",
     label: "Sign In",
     words: ["OpenAI", "ChatGPT subscription", "code", "Finish Sign-In", "Address after signing in"],
+    parts: [{ key: "cancel", label: "Cancel", find: false }],
     store: "auth",
     effects: [
       { context: "open-chats", when: "next-message", note: "chats on ChatGPT models use the sign-in from their next message", by: ["server/openai-login.ts", "server/harness/pi/open.ts"] },

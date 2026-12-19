@@ -10,7 +10,7 @@ import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import type { ConfirmAnswer, FormSpec, Transport } from "../../shared/settings-kit";
 import { createForm } from "./settings-kit/form";
-import { createAction } from "./settings-kit/actions";
+import { createAction, createActionPart } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { bindForTest, ownerHolds } from "./settings-kit/testing.test.helper";
 
@@ -160,7 +160,7 @@ describe("switch row", () => {
     const changed = html(() => rows.SwitchRow({ field: picked, copy: { form: "checkbox" } }));
     assert.match(changed, /<input type="checkbox" id="setting-alignment\.visuals"[^>]*\schecked/);
     assert.match(attr(changed, "input", "aria-describedby") ?? "", /setting-alignment\.visuals-changed/);
-    assert.match(changed, /<span>Draw when it helps <span class="chip row-changed"/);
+    assert.match(changed, /<span>Draw when it helps<\/span><\/label><span class="chip row-changed"/);
     // R1 still finds the row's mark and its name is the declaration's label (the Changed chip and hidden word are hidden).
     const { elementsOf, rowNameOf, marksOf } = await import("./settings-kit/r1.test.helper");
     assert.ok(marksOf(changed).has("alignment.visuals"), "R1 finds the row's data-item mark");
@@ -304,6 +304,26 @@ describe("part rows' errors (item 91)", () => {
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-public-links\.gateway#accept-error"/g), 2, "each radio's description names the part's problem line");
     assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#accept-error" data-item="public-links.gateway#accept#problems">Pick who may send links.</span>`), `the problem line is marked under the part: ${out}`);
+  });
+
+  test("Outreach bug: a changed part row's label is the label alone; Changed stays separate visible text and R1 names the part row by its label", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "url", label: "Public address", kind: "text" }) as unknown as { input(raw: string): void };
+    part.input("https://example.com");
+    const out = html(() => rows.TextRow({ field: part as never }));
+    // The label element carries the label alone; Changed is drawn outside it, as visible text, and describes the box.
+    assert.match(out, /<div class="cluster"><label class="field-label" for="setting-public-links\.gateway#url">Public address<\/label><span class="chip row-changed" aria-hidden="true">/);
+    assert.ok(out.includes('<span class="visually-hidden" id="setting-public-links.gateway#url-changed" aria-hidden="true">Changed</span>'), `Changed stays drawn as separate visible text: ${out}`);
+    assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-public-links\.gateway#url-changed/);
+    const { rowNameOf } = await import("./settings-kit/r1.test.helper");
+    assert.equal(rowNameOf(out, out), "Public address", "R1 names the part row by its label alone");
+    // R1 pins it: with Changed back inside the label the name is \"Public address Changed Changed\", so the old markup is red.
+    const leaked = out.replace(
+      /<label class="field-label" for="([^"]+)">Public address<\/label>(<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>Changed<\/span>)/,
+      '<label class="field-label" for="$1">Public address $2</label>',
+    );
+    assert.notEqual(leaked, out);
+    assert.equal(rowNameOf(leaked, leaked), "Public address Changed Changed");
   });
 });
 
@@ -1106,6 +1126,23 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.match(gateInput, /\saria-disabled="true"/, "the gate box is aria-disabled while the action runs");
   });
 
+  test("item 122: ButtonRow over a confirmBy action whose builder answers null presses straight through and draws no confirm group", async () => {
+    const decl = SETTINGS["outreach.reconnect"];
+    let ran = 0;
+    const action = createAction(decl, async () => (ran++, { status: "saved", notes: [] }), (async () => Response.json({})) as Transport, plainCells, { question: () => null });
+    const before = html(() => rows.ButtonRow({ action }));
+    assert.match(before, />Reconnect Now<\/button>/);
+    assert.doesNotMatch(before, /class="confirm"|role="group"/, "no confirm is drawn before the press");
+    let asked = 0;
+    const out = await action.press(async () => (asked++, true));
+    assert.deepEqual(out, { status: "saved", notes: [] });
+    assert.equal(asked, 0, "the builder answered null: nothing asked");
+    assert.equal(ran, 1, "the press ran");
+    const after = html(() => rows.ButtonRow({ action }));
+    assert.doesNotMatch(after, /class="confirm"|role="group"/, "no confirm was opened");
+    assert.equal(action.asking(), null);
+  });
+
   test("item 125: ButtonRow's root carries the action's mark around the opener and its inline confirm; the opener keeps a part mark or none", async () => {
     const { elementsOf, textOf } = await import("./settings-kit/r1.test.helper");
     const action = createAction(SETTINGS["outreach.unlink"], async () => ({ status: "saved", notes: [] }), (async () => new Response("{}")) as Transport, plainCells);
@@ -1267,5 +1304,52 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const declared = html(() => rows.ButtonRow({ action: a({ disabled: () => "Updates are off on this computer." }) }));
     assert.ok(hasDisabled(declared, "button"));
     assert.equal(attr(declared, "button", "aria-disabled"), undefined);
+  });
+});
+
+describe("part action row (item 52)", () => {
+  const withParts = declareAction({
+    id: "general.check-now",
+    label: "Check Now",
+    effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }],
+    parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again", confirm: "Try again?" }],
+  });
+  const noTransport: Transport = async () => Response.json({});
+
+  test("ButtonRow over an ActionPartBinding: the part's mark <action id>#<key>, its declared label, busy word, disabled why and refusal", async () => {
+    const part = createActionPart(withParts, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), noTransport, plainCells, { busy: "Canceling…" });
+    const out = html(() => rows.ButtonRow({ action: part } as never));
+    assert.match(out, /<div class="field row-button" data-row="general\.check-now#cancel" data-item="general\.check-now#cancel"[^>]*>/);
+    assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*>Cancel<\/button>/);
+    assert.doesNotMatch(out, /\sdisabled(?:=""|\s|>)/);
+    // A refused press draws the reason on the part's row, as for a declared action.
+    await part.press(async () => true);
+    assert.match(html(() => rows.ButtonRow({ action: part } as never)), /<span class="field-error" role="alert">Nothing was canceled\.<\/span>/);
+    // Disabled says why for screen readers only.
+    const off = createActionPart(withParts, "cancel", async () => ({ status: "saved", notes: [] }), noTransport, plainCells, { disabled: () => "Already canceled." });
+    const offOut = html(() => rows.ButtonRow({ action: off } as never));
+    assert.ok(hasDisabled(offOut, "button"));
+    assert.match(offOut, /<span class="visually-hidden row-why" id="action-general\.check-now#cancel-why">Already canceled\.<\/span>/);
+    // Running: its busy word, aria-busy and aria-disabled without native disabled (item 119).
+    let release!: () => void;
+    const hung = new Promise<void>((r) => (release = r));
+    const running = createActionPart(withParts, "cancel", async () => {
+      await hung;
+      return { status: "saved", notes: [] };
+    }, noTransport, plainCells, { busy: "Canceling…" });
+    const p = running.press(async () => true);
+    const busyOut = html(() => rows.ButtonRow({ action: running } as never));
+    assert.match(busyOut, /<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>Canceling…<\/button>/);
+    assert.ok(!hasDisabled(busyOut, "button"), "no native disabled while its own press runs");
+    release();
+    await p;
+    // A part with its own question draws its inline confirm with the part's marks (<base>#<key>#confirm/#now/#cancel).
+    const retry = createActionPart(withParts, "retry", async () => ({ status: "saved", notes: [] }), noTransport, plainCells);
+    void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
+    const confirmOut = html(() => rows.ButtonRow({ action: retry } as never));
+    assert.match(confirmOut, /<div class="confirm" role="group" aria-label="Try Again\?" data-item="general\.check-now#retry#confirm">/);
+    assert.match(confirmOut, /<p>Try again\?<\/p>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#now"[^>]*>Try Again<\/button>/);
+    assert.match(confirmOut, /data-item="general\.check-now#retry#cancel"[^>]*>Cancel<\/button>/);
   });
 });

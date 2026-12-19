@@ -37,7 +37,7 @@ import type {
   UncheckedCopy,
 } from "../../../shared/settings-kit";
 import type { ConfirmGate } from "../../../shared/settings/declare";
-import { actionLook } from "../../lib/settings-kit/actions";
+import { actionLook, fillConfirmName } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 import { Banner } from "../ui";
@@ -738,10 +738,19 @@ export function ButtonRow(props: ButtonRowProps) {
         <Show when={asking()}>
           {(a) => {
             const parts = () => props.confirmCopy?.parts;
+            // Item 131: the confirm group's accessible name — this placement's plain-data name (its {…} filled from the
+            // action's values), else the declaration's filled confirmName, else `${name}?` as before.
+            const groupName = (): string => {
+              const own = props.confirmCopy?.name;
+              if (own !== undefined) return fillConfirmName(action, own);
+              const declared = a().name;
+              return declared !== undefined ? declared : `${name()}?`;
+            };
+            const Extra = () => <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>;
             const questionLines = (): readonly string[] => (typeof a().question === "string" ? [a().question as string] : (a().question as readonly string[]));
             const gateOpen = () => a().gate !== undefined && action.typed() !== a().gate!.word;
             return (
-              <div class="confirm" role="group" aria-label={`${name()}?`} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
+              <div class="confirm" role="group" aria-label={groupName()} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
                 <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
                 <Show when={a().gate}>
                   {(g) => (
@@ -780,11 +789,16 @@ export function ButtonRow(props: ButtonRowProps) {
                   >
                     {props.confirmCopy?.confirm ?? label()}
                   </button>
+                  <Show when={props.confirmActionBeforeCancel === true}>
+                    <Extra />
+                  </Show>
                   <button type="button" class="button button-ghost" data-item={`${id}#${parts()?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
                     {props.confirmCopy?.cancel ?? "Cancel"}
                   </button>
                 </div>
-                <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>
+                <Show when={props.confirmActionBeforeCancel !== true}>
+                  <Extra />
+                </Show>
               </div>
             );
           }}

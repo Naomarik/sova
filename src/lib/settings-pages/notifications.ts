@@ -34,8 +34,6 @@ export const PAGE = {
             "notifications.enable-device#dev-server",
             "notifications.enable-device#unsupported",
             "notifications.enable-device#blocked",
-            "notifications.enable-device",
-            "notifications.disable-device",
             "notifications.enable-device#failed",
           ],
         },
@@ -50,8 +48,6 @@ export const PAGE = {
           parts: [
             "frame:notifications#empty",
             "notifications.devices#last-failed",
-            "notifications.remove-device",
-            "notifications.send-test",
             "notifications.send-test#result",
           ],
         },

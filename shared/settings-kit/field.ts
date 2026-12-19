@@ -7,10 +7,22 @@
  * form, which is built from a `FormSpec` over a `Transport`. The browser hands it the page's fetch; the proof hands it
  * the in-process app (rule R2), and nothing else differs between the two.
  *
+ * ONE implementation (rule R2): `createForm` (src/lib/settings-kit/form.ts) is the only maker of a `FormBinding` and of
+ * its `FieldBinding`s. Its cells are injected: the page hands it Solid's signals (src/lib/settings-kit/solid.ts), the
+ * proof and the tests plain cells (cells.ts). The staging, the rebase on a fresh read, the rule check and the save are
+ * the same code in both. Both bindings are branded, as a declaration is (declare.ts `Setting`): an object made by
+ * hand is refused by the type checker, so a row or a proof can't be handed a second model. A test that needs a
+ * binding in a given state makes it through a real form (src/lib/settings-kit/testing.ts `bindForTest`).
+ *
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Action, Fact, Screen, Setting } from "../settings/declare";
-import type { InForceOf, SettingOnlyId, ValueOf } from "./read-point";
+import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
+
+/** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
+declare const madeByForm: unique symbol;
+/** A binding's shape without its brand: what `createForm` builds before it casts it. Casting is its alone. */
+export type Unbranded<B> = Omit<B, typeof madeByForm>;
 
 /**
  * How a page reaches the server: the page's own fetch, with its headers, or the proof's in-process app
@@ -59,7 +71,23 @@ export interface FormSpec<Ids extends SettingOnlyId> {
    * follows the server). Never throws for a refusal: it answers one.
    */
   write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>>;
+  /**
+   * A problem across its fields, or null: one sentence the person can act on ("The fallback is the same as the
+   * primary."). Checked over the draft after every field's own rule passes; the form's problem is then
+   * "{label}: {sentence}" and the save waits, as for a field's. The server refuses the same case in the same words.
+   */
+  check?(next: Values<Ids>): string | null;
 }
+
+/**
+ * The forms of one screen, as its forms file lists them (src/lib/settings-forms/<screen>.ts, gathered by that
+ * folder's index, `Forms`). Its settings are its screen's. A rule test holds the rest, which the types can't (a
+ * declaration's save kind isn't in its type): every setting the screen's page draws is in exactly one of its forms,
+ * every form's setting is drawn, and a form's `save` is each of its settings' declared `save`.
+ */
+export type ScreenForm<S extends Screen> = FormSpec<any> & { readonly screen: S; readonly settings: readonly SettingIdsOf<S>[] };
+/** Every screen's forms, by screen. */
+export type Forms = { readonly [S in Screen]: readonly ScreenForm<S>[] };
 
 /** What the page's save answers: the row, the footer and the proof all read this. */
 export type SaveOutcome =
@@ -109,6 +137,7 @@ export interface FormStatus {
  * screen's own confirm (gate G4).
  */
 export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> extends FormStatus {
+  readonly [madeByForm]: "form";
   readonly spec: FormSpec<Ids>;
   field<I extends Ids>(id: I): FieldBinding<ValueOf<I>>;
 }
@@ -119,6 +148,7 @@ export interface FormBinding<Ids extends SettingOnlyId = SettingOnlyId> extends 
  * `input` (a box: what was typed, kept as typed) or `pick` (a switch, a choice, a picker).
  */
 export interface FieldBinding<T> {
+  readonly [madeByForm]: "field";
   readonly decl: Setting<T>;
   readonly form: FormStatus;
   /** What a box shows: exactly what was typed, or the draft value as text when nothing has been typed since. */
@@ -131,7 +161,7 @@ export interface FieldBinding<T> {
   /** The value as last read (stored, else its default), or undefined before the first read. */
   saved(): T | undefined;
   /** The read point, when the form's read carries it: the row says why another value acts. */
-  inForce(): InForceOf<SettingOnlyId>[SettingOnlyId] | undefined;
+  inForce(): InForce<T> | undefined;
   /** The field's one sentence, or null: the shared rule's own words, the same the server refuses in. */
   problem(): string | null;
   dirty(): boolean;
@@ -186,6 +216,11 @@ export type RowCopy<T> = {
   /** A number's unit after the box ("MB", "minutes"). */
   unit?: string;
   placeholder?: string;
+  /**
+   * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
+   * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
+   */
+  picker?: "worker" | "pick" | "ref";
 } & (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
 
 /** Literal unions of strings (or numbers, or with null) that aren't wide types and aren't booleans. */
@@ -203,4 +238,14 @@ export interface FactRowProps {
 export interface ButtonRowProps {
   action: ActionBinding;
   hint?: string;
+}
+
+/**
+ * A bespoke editor's props (gate G3): one field binding per setting its page item names, from the same form, and
+ * the page's words for it by part. Never a raw value and a handler: an editor changes a value only through its
+ * fields' `input` and `pick`, so its save, its problems and its proof are the form's.
+ */
+export interface EditorProps<Ids extends SettingOnlyId> {
+  fields: { readonly [I in Ids]: FieldBinding<ValueOf<I>> };
+  copy?: Readonly<Record<string, string>>;
 }

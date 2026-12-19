@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, WriteAnswer } from "../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2";
 
 const followers = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
@@ -106,7 +106,8 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         if (state.picked) return state.pickValue;
         return saved[id];
       };
-      f = {
+      // A mutant model, made by hand on purpose (the brand stops only product code): it casts as createForm does.
+      f = ({
         decl,
         get form() {
           return form as unknown as FormBinding;
@@ -153,11 +154,11 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
           state.picked = true;
           state.pickValue = decl.default;
         },
-      };
+      } as Unbranded<FieldBinding<any>> as FieldBinding<any>);
       bindings.set(id, f);
       return f;
     };
-    const form: FormBinding<Ids> = {
+    const form = {
       spec,
       screen: spec.screen,
       label: spec.label,
@@ -233,7 +234,7 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         lastError = null;
         states.clear();
       },
-    };
+    } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
     return form;
   };
 

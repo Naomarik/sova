@@ -13,7 +13,7 @@
  */
 import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Values } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { declOf } from "../../../shared/settings/index";
 
@@ -129,7 +129,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       const p = problemOf(id);
       if (p) return `${spec.label}: ${p}`;
     }
-    return null;
+    // Across fields, once each passes its own rule: over the draft as it would be saved.
+    if (!spec.check || draft.get() === null) return null;
+    const across = spec.check(Object.fromEntries(ids.map((id) => [id, valueNow(id)])) as Values<Ids>);
+    return across ? `${spec.label}: ${across}` : null;
   };
   const dirty = (): boolean => ids.some(fieldDirty);
 
@@ -253,7 +256,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const fields = new Map<string, FieldBinding<unknown>>();
-  const form: FormBinding<Ids> = {
+  // The one place a form and its fields are made: the brand is set here, by the casts, and nowhere else.
+  const form = {
     spec,
     screen: spec.screen,
     label: spec.label,
@@ -269,7 +273,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           text: () => typed.get()[id] ?? textOf(decl, draft.get()?.[id] ?? readValues()?.[id]),
           value: () => valueNow(id),
           saved: () => readValues()?.[id],
-          inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]>,
+          inForce: () => read.get()?.inForce?.[id as Ids] as ReturnType<FieldBinding<unknown>["inForce"]> | undefined,
           problem: () => problemOf(id),
           dirty: () => fieldDirty(id),
           shown: () => holds(decl.visibleWhen),
@@ -302,7 +306,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           toDefault() {
             f!.pick(decl.default);
           },
-        };
+        } as Unbranded<FieldBinding<unknown>> as FieldBinding<unknown>;
         fields.set(id, f);
       }
       return f as never;
@@ -330,6 +334,6 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
       error.set(null);
       loadError.set(null);
     },
-  };
+  } as Unbranded<FormBinding<Ids>> as FormBinding<Ids>;
   return form;
 }

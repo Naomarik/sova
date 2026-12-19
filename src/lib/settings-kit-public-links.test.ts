@@ -14,6 +14,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { FORMS } from "./settings-forms/index";
+import { TURN_ON_QUESTION } from "./opens-at";
 import { PAGE } from "./settings-pages/public-links";
 import "./settings-kit/all-declarations.test.helper";
 
@@ -320,6 +321,18 @@ test("an editor under a section of its own name is named by that heading, whose 
 });
 
 
+test("Turn On's banner draws today's question above its button; no Cancel and no second ask (PUB-057, Kit item 1)", async () => {
+  const out = await drawn("free, not turned on");
+  const at = out.indexOf('data-item="public-links.turn-on#confirm"');
+  assert.ok(at >= 0, "the banner's mark is drawn");
+  const buttonAt = out.indexOf('data-item="public-links.turn-on"', at);
+  assert.ok(buttonAt > at, "the Turn On button is inside the banner");
+  const words = textOf(out.slice(at, buttonAt));
+  assert.ok(words.includes(TURN_ON_QUESTION.title), "the banner says the question's title");
+  assert.ok(words.includes(TURN_ON_QUESTION.body), "the banner says the question's body");
+  assert.ok(!/>Cancel</.test(out), "no Cancel button: Turn On acts once, as today");
+});
+
 // ---- The route chooser on the kit's composite choice (item 47): choosing each route through the real binding ----
 
 async function chooser(file: Partial<PublicLinksFile> = {}, opts: Parameters<typeof server>[1] = {}) {
@@ -444,7 +457,7 @@ async function live(file: Partial<PublicLinksFile> = {}, o: { hasToken?: boolean
   return { ...rec, links, visitors, sc };
 }
 
-test("the buttons press the real bindings over a stand-in transport: route, body, one question, Cancel sends nothing", async () => {
+test("the buttons press the real bindings over a stand-in transport: route, body, one question, Cancel sends nothing, Turn On no question", async () => {
   const { calls, sc } = await live({ route: "quick" });
   const turnOn = sc.actions["public-links.turn-on"];
   assert.equal(turnOn.decl.label, "Turn On");

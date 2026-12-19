@@ -15,7 +15,7 @@
  * The row and the proof call this same code (rule R2); only the transport and the cells differ. No DOM, no Solid.
  */
 import { check } from "../../../shared/form-rules";
-import type { Condition, Setting } from "../../../shared/settings/declare";
+import { conditionValue, type Condition, type Setting } from "../../../shared/settings/declare";
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
@@ -187,7 +187,7 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const holds = (c: Condition | undefined): boolean => {
     if (!c) return true;
     const v = decls.has(c.setting) ? (draft.get()?.[c.setting] ?? readValues()?.[c.setting]) : opts.outside!(c.setting);
-    return same(v, c.equals);
+    return same(conditionValue(c, v), c.equals);
   };
   const fieldDirty = (id: string): boolean => {
     const r = readValues();

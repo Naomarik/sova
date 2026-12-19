@@ -155,7 +155,22 @@ export interface Condition {
   setting: string;
   equals: unknown;
   because: string;
+  /**
+   * Compare the value's variant, not the whole value (`variantOf`): for a composite whose values carry data
+   * ({ via: { nodeId } } is "via"), so a row shows for every value of one kind.
+   */
+  variant?: true;
 }
+
+/** A value's variant: an object of exactly one key is that key ({ via: {…} } is "via"); any other value is its own. */
+export const variantOf = (v: unknown): unknown => {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+  const keys = Object.keys(v);
+  return keys.length === 1 ? keys[0] : v;
+};
+
+/** What a condition compares with its `equals`: the value, or its variant. */
+export const conditionValue = (c: Condition, v: unknown): unknown => (c.variant ? variantOf(v) : v);
 /**
  * A condition of this computer the server answers (the platform, an installed service, a pinned
  * environment variable): its id, and the row's reason when it doesn't hold.

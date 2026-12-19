@@ -548,7 +548,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             u(() => {
               if (draft.get() === null) return;
               if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
-              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              // Item 24: a select row showing a stored value outside its choices can re-pick that stored value.
+              const savedNow = readValues()?.[id];
+              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
@@ -624,7 +626,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           u(() => {
             if (draft.get() === null) return;
             if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
-            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
+            const savedWhole = readValues()?.[id];
+            const savedPart = readValues() !== null && savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
+            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
             const { [key]: _, ...rest } = typed.get();
             typed.set(rest);
             set(value);

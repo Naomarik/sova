@@ -16,6 +16,8 @@ import { MODELS } from "../../shared/settings/models";
 import { OVERSEER } from "../../shared/settings/overseer";
 import type { Transport } from "../../shared/settings-kit";
 import { PageView, type FormWords } from "../../src/components/form/page";
+import { MODEL_ROW_DRAWER } from "../../src/components/form/model-row";
+import { LIST_ROW_DRAWER } from "../../src/components/form/list-row";
 import { createAction } from "../../src/lib/settings-kit/actions";
 import { knowDeclarations } from "../../src/lib/settings-kit/declarations";
 import { createForm } from "../../src/lib/settings-kit/form";
@@ -86,7 +88,7 @@ export function TypingFixture() {
   });
   return (
     <>
-      <PageView page={TYPING_FIXTURE_PAGE} forms={[form]} words={WORDS} />
+      <PageView page={TYPING_FIXTURE_PAGE} forms={[form]} words={WORDS} rowDrawers={{ model: MODEL_ROW_DRAWER, list: LIST_ROW_DRAWER }} />
       <PageView page={TYPING_FIXTURE_KIT119_PAGE} forms={[kit119Form]} words={KIT119_WORDS} actions={{ [TYPING_FIXTURE_ACTION_ID]: kit119Action }} />
     </>
   );

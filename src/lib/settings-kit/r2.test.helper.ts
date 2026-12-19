@@ -139,7 +139,8 @@ function textEdges(decl: Setting<any>, samples: readonly unknown[] = []): R2Edge
     if (typeof decl.default === "string") add(decl.default);
     const typical = samples.find((s): s is string => typeof s === "string" && s !== "");
     if (typical !== undefined) add(typical);
-    add("");
+    // empty: false (item 159): the setting refuses the empty value (Profiles' default can't be unset), so no empty edge.
+    if (decl.empty !== false) add("");
     const edges: R2Edge[] = raws.map((raw) => ({
       input: raw,
       probe: raw,

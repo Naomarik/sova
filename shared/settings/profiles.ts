@@ -129,6 +129,8 @@ export const PROFILES = screen("profiles", {
     words: ["default profile", "new chats start on"],
     // None chosen: the older default helpers' file, else the built-in profile the connected accounts give, else none.
     default: null,
+    // Master can't unset the default profile: the box offers only Make Default, never an empty value (item 159).
+    empty: false,
     ownerParse: true,
     resolves: { inherited: "none chosen, or one that names no profile here: the older default helpers' file, else the built-in profile the connected accounts give" },
     store: "default-profile",

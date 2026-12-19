@@ -23,6 +23,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   extensions: "server/settings-proof/read-point-extensions.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",
   "mcp-auth": "server/settings-proof/read-point-mcp-auth.test.ts",
+  push: "server/settings-proof/read-point-push.test.ts",
   "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
 };
 

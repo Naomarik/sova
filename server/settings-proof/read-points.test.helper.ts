@@ -19,6 +19,7 @@ import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
+import { pushInForce } from "../push-store";
 import { reviewInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
@@ -37,6 +38,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
+  // Phone notifications' settings: each of push.json's settings (a missing or malformed file holds every default).
+  push: { by: "server/push-store.ts#pushInForce", read: () => pushInForce() },
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
 };
 
@@ -52,7 +55,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ...Object.fromEntries(
   (
     [
-      "baton", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card", "push",
+      "baton", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card",
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",

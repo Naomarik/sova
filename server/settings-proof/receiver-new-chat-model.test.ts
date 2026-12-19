@@ -7,9 +7,10 @@
  *      the pick writes its entry and fails later, at the model;
  *    - a default not picked whole, its modes, model and effort alone (server/default-start.ts startOn's models-only path:
  *      an Overseer's start on a profile that isn't capability-neutral and lacks "Overseer may start"): the model is
- *      refused in the start site's own words, "model (<the policy's refusal>)". Without this gate the chat's own setModel
- *      refuses it a step later and nothing is written either way, so the words are all that tell them apart: there it
- *      reads "model (Error: <the policy's refusal>)";
+ *      refused in the start site's own words, "model (<the policy's refusal>)". This gate (default-start.ts:96) is there
+ *      for its clearer wording, which this test pins; chat-manager.ts setModel stays the hard stop. Without the gate,
+ *      setModel refuses it a step later and nothing is written either way, so the words are all that tell them apart:
+ *      there it reads "model (Error: <the policy's refusal>)" (the main chat's ruling);
  *  - the chat itself: setting a turned-off model on an open chat is refused and the chat keeps its model
  *    (server/chat-manager.ts setModel, modelDenial). Only this gate is on that road: no start site is crossed.
  * Both refuse in the policy's words (server/model-policy.ts modelDenial). With the list emptied again, both go through,

@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import ts from "typescript";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { json, PROOF_PI_MODEL, proofEnv } from "./harness.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
@@ -222,12 +223,38 @@ describe("the Overseer's first turn follows the model policy as an open chat's d
     });
 });
 
+/**
+ * Every call of a `send` in server/overseer.ts, read from its syntax tree, so the shape of the call can't hide one: a
+ * call over several lines, through any handle (`overseer.send`, `chat.send`, `x?.send`, `x["send"]`) or a bare `send(`.
+ * Each with its first argument's `checkModel` as written: only a literal `checkModel: true` in an object literal counts.
+ */
+function sendsIn(file: string): { call: string; checked: boolean }[] {
+  const src = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  const out: { call: string; checked: boolean }[] = [];
+  const named = (e: ts.Expression): boolean =>
+    (ts.isIdentifier(e) && e.text === "send") ||
+    (ts.isPropertyAccessExpression(e) && e.name.text === "send") ||
+    (ts.isElementAccessExpression(e) && ts.isStringLiteralLike(e.argumentExpression) && e.argumentExpression.text === "send");
+  const visit = (n: ts.Node): void => {
+    if (ts.isCallExpression(n) && named(n.expression)) {
+      const arg = n.arguments[0];
+      const checked =
+        !!arg &&
+        ts.isObjectLiteralExpression(arg) &&
+        arg.properties.some((p) => ts.isPropertyAssignment(p) && p.name.getText(src) === "checkModel" && p.initializer.kind === ts.SyntaxKind.TrueKeyword);
+      out.push({ call: `${n.getText(src).replace(/\s+/g, " ").slice(0, 160)} (line ${src.getLineAndCharacterOfPosition(n.getStart(src)).line + 1})`, checked });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(src);
+  return out;
+}
+
 test("every send the server makes to the Overseer's chat (server/overseer.ts) passes checkModel, and each is driven above", () => {
-  const src = readFileSync(join(import.meta.dirname, "..", "overseer.ts"), "utf8");
-  const sends = [...src.matchAll(/overseer\.send\(\{[^\n]*\}\)/g)].map((m) => m[0]);
+  const sends = sendsIn(join(import.meta.dirname, "..", "overseer.ts"));
   // briefOverseer's, the loop's (tick) and the job watch's (extJobDeps.send): a fourth is a new way in, to drive here.
-  assert.equal(sends.length, 3, `the Overseer's sends changed: ${sends.join("\n")}`);
-  assert.deepEqual(sends.filter((s) => !s.includes("checkModel: true")), [], "a send to the Overseer without checkModel");
+  assert.equal(sends.length, 3, `the Overseer's sends changed:\n${sends.map((s) => s.call).join("\n")}`);
+  assert.deepEqual(sends.filter((s) => !s.checked).map((s) => s.call), [], "a send to the Overseer without checkModel: true");
 });
 
 /**

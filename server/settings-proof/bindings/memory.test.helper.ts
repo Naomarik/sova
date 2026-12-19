@@ -27,7 +27,9 @@ async function saveMemory(env: ProofEnv, change: (s: MemorySettings) => void): P
   const info = (await (await env.request("/api/settings/memory")).json()) as { settings: MemorySettings };
   const s = structuredClone(info.settings);
   change(s);
-  return env.request("/api/settings/memory", json("PUT", s));
+  const res = await env.request("/api/settings/memory", json("PUT", s));
+  generation++;
+  return res;
 }
 
 type Engine = import("../../memory/engine").MemoryEngine;
@@ -93,13 +95,62 @@ async function aChat(env: ProofEnv, where: Where, type?: "uniichat" | "zoomable"
     }
   }
   const { acquireChat } = await import("../../chat-manager");
-  const chat = await acquireChat(path);
-  chat.attach({ send: () => {} } as never);
+  await acquireChat(path);
   // An overseer runs on the proof's own model, so its turn's request is made (and fails offline) as a chat's does.
   if (where !== "chat") await (await (await import("../../chat-handle")).acquireChatHandle(path)).setModel(PROOF_PI_BASE);
   return path;
 }
 const projectId = async (env: ProofEnv) => (await (await import("./organizations.test.helper")).theWorld(env)).projectId;
+
+/** Clients attached to each held chat, receiving the chat's broadcasts (pi events) so a step can wait on its end event. */
+const watchers = new Map<string, Set<(m: { type?: string; event?: { type?: string } }) => void>>();
+const listening = new Set<string>();
+function watch(path: string, chat: { attach(c: unknown): void }, pred: (m: { type?: string; event?: { type?: string } }) => boolean, what: string): { stop: () => void; done: Promise<void> } {
+  let stop = () => {};
+  const done = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out waiting for ${what}`)), 10_000);
+    let set = watchers.get(path);
+    if (!set) watchers.set(path, (set = new Set()));
+    const f = (m: { type?: string; event?: { type?: string } }) => {
+      if (!pred(m)) return;
+      clearTimeout(timer);
+      set!.delete(f);
+      resolve();
+    };
+    set.add(f);
+    stop = () => {
+      clearTimeout(timer);
+      set!.delete(f);
+    };
+  });
+  if (!listening.has(path)) {
+    listening.add(path);
+    chat.attach({
+      send: (m: { type?: string; event?: { type?: string } }) => {
+        for (const f of [...(watchers.get(path) ?? [])]) f(m);
+      },
+    } as never);
+  }
+  return { stop, done };
+}
+/** The event a pi turn ends with (agent_settled on wire 1, run.settled on wire 2). */
+const turnEnd = (m: { type?: string; event?: { type?: string } }) => m?.type === "event" && (m.event?.type === "agent_settled" || m.event?.type === "run.settled");
+
+/** Saves seen so far for the memo below: one observation per place, chat and save cycle (the fresh and opened checks share the same held chat). */
+let generation = 0;
+const observed = new Map<string, Promise<unknown>>();
+/** The same observation of the same chat made once for one save cycle: the fresh check and the opened handle's check share it. */
+function once<T>(kind: string, key: string, run: () => Promise<T>): Promise<T> {
+  const k = `${kind}|${key}|${generation}`;
+  const had = observed.get(k);
+  if (had) return had as Promise<T>;
+  const p = run().catch((err) => {
+    observed.delete(k);
+    throw err;
+  });
+  observed.set(k, p);
+  return p;
+}
 
 /**
  * One chat of `where`'s kind kept for the proof's repeated observations under `scope` (the setting or kind that
@@ -130,14 +181,17 @@ async function heldChat(env: ProofEnv, scope: string, where: Where, type?: "unii
 let sent = 0;
 /** One message into the held chat at `path`, as a page sends it, and its turn to its end: the message's own words. */
 async function aMessage(path: string, long = false): Promise<string> {
-  const [{ acquireChat }, { acquireChatHandle }, { until }] = await Promise.all([import("../../chat-manager"), import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
+  const { acquireChat } = await import("../../chat-manager");
   const chat = await acquireChat(path);
-  const h = await acquireChatHandle(path);
   const words = `Proof message ${++sent}.${long ? " Keep this in mind for later.".repeat(20) : " Please keep this note in mind for now, nothing else."}`;
   const errors: string[] = [];
-  const leaf = h.mirror.leafId;
+  const ended = watch(path, chat, turnEnd, "the turn's end");
   chat.handle({ send: (m: { type?: string; message?: string }) => void (m.type === "error" && errors.push(String(m.message))) } as never, { type: "prompt", text: words } as never);
-  await until(() => errors.length > 0 || (h.mirror.leafId !== leaf && quiet(h.mirror)), "the turn's end");
+  try {
+    await ended.done;
+  } finally {
+    ended.stop();
+  }
   if (errors.length) throw new Error(`the message: ${errors.join("; ")}`);
   return words;
 }
@@ -148,48 +202,56 @@ async function engineOf(path: string): Promise<Engine> {
 
 /** The budget the chat's next turn is given (UniiChat), in KB: its view's size as the extension hands it to the engine. */
 async function turnBudget(path: string): Promise<number | null> {
-  const engine = await engineOf(path);
-  const since = handed.length;
-  await aMessage(path);
-  return handed.slice(since).find((r) => r.engine === engine && r.at === "turn")?.size ?? null;
+  return once("turnBudget", path, async () => {
+    const engine = await engineOf(path);
+    const since = handed.length;
+    await aMessage(path);
+    return handed.slice(since).find((r) => r.engine === engine && r.at === "turn")?.size ?? null;
+  });
 }
 /** The budget the chat's next compaction is given (Zoomable), in KB: a message and then a note longer than the
  *  world's keep-recent threshold (10 tokens), so the first message is the part to compact. */
 async function compactionBudget(path: string): Promise<number | null> {
-  await aMessage(path);
-  await aMessage(path);
-  const { acquireChat } = await import("../../chat-manager");
-  const chat = await acquireChat(path);
-  const engine = chat.memory.engine();
-  const since = handed.length;
-  const answers: { type?: string; message?: string }[] = [];
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("timed out waiting for the compaction's end")), 10_000);
-    const ended = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    chat.handle({ send: (m: { type?: string }) => (answers.push(m), m.type === "compacted" || m.type === "compact_refused" || m.type === "error" ? ended() : undefined) } as never, { type: "compact", id: `proof-compact-${++sent}` } as never);
+  return once("compactionBudget", path, async () => {
+    await aMessage(path);
+    await aMessage(path);
+    const { acquireChat } = await import("../../chat-manager");
+    const chat = await acquireChat(path);
+    const engine = chat.memory.engine();
+    const since = handed.length;
+    const answers: { type?: string; message?: string }[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("timed out waiting for the compaction's end")), 10_000);
+      const ended = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      chat.handle({ send: (m: { type?: string }) => (answers.push(m), m.type === "compacted" || m.type === "compact_refused" || m.type === "error" ? ended() : undefined) } as never, { type: "compact", id: `proof-compact-${++sent}` } as never);
+    });
+    const got = handed.slice(since).find((r) => r.engine === engine && r.at === "compaction")?.size;
+    if (got === undefined) throw new Error(`no compaction asked the engine: ${JSON.stringify(answers.filter((m) => m.type !== "compacted")).slice(0, 300)}`);
+    return got;
   });
-  const got = handed.slice(since).find((r) => r.engine === engine && r.at === "compaction")?.size;
-  if (got === undefined) throw new Error(`no compaction asked the engine: ${JSON.stringify(answers.filter((m) => m.type !== "compacted")).slice(0, 300)}`);
-  return got;
 }
 /** The type the chat's next turn runs on: UniiChat's view asked for, else Zoomable's history as it is. */
 async function typeAtTurn(path: string): Promise<string> {
-  const engine = await engineOf(path);
-  const since = handed.length;
-  await aMessage(path);
-  return handed.slice(since).some((r) => r.engine === engine && r.at === "turn") ? "uniichat" : "zoomable";
+  return once("typeAtTurn", path, async () => {
+    const engine = await engineOf(path);
+    const since = handed.length;
+    await aMessage(path);
+    return handed.slice(since).some((r) => r.engine === engine && r.at === "turn") ? "uniichat" : "zoomable";
+  });
 }
 
 /** The model asked to summarize the chat's next long message, and its reasoning; null when none could run. */
 async function summarizedWith(path: string): Promise<{ model: string; effort: string } | null> {
-  const words = await aMessage(path, true);
-  await (await engineOf(path)).idle();
-  const marker = JSON.stringify(words).slice(1, 40);
-  const a = asked.filter((x) => x.prompt.includes(marker)).at(-1);
-  return a ? { model: a.model, effort: a.effort } : null;
+  return once("summarizedWith", path, async () => {
+    const words = await aMessage(path, true);
+    await (await engineOf(path)).idle();
+    const marker = JSON.stringify(words).slice(1, 40);
+    const a = asked.filter((x) => x.prompt.includes(marker)).at(-1);
+    return a ? { model: a.model, effort: a.effort } : null;
+  });
 }
 
 // ---- the bindings ------------------------------------------------------------------------------------------
@@ -209,6 +271,7 @@ function summarizerBinding(slot: "primary" | "fallback", values: readonly (Worke
   return {
     values,
     save: (v, env) => saveMemory(env, (s) => ((s.summarizer as Record<string, unknown>)[slot] = v)),
+    prepare: async () => void generation++,
     places: Object.fromEntries((Object.keys(WHERE) as Where[]).map((w) => [WHERE[w], place(w)])),
   };
 }
@@ -226,6 +289,7 @@ function sizeBinding(type: "uniichat" | "zoomable"): SettingBinding<number> {
   });
   return {
     save: (v, env) => saveMemory(env, (s) => (s.sizes = { ...s.sizes, [type]: v })),
+    prepare: async () => void generation++,
     places: Object.fromEntries((Object.keys(WHERE) as Where[]).map((w) => [WHERE[w], place(w)])),
   };
 }
@@ -241,12 +305,15 @@ async function heldPlaybook(env: ProofEnv, path: string): Promise<{ id: string; 
   writeFileSync(join(dir, "PLAYBOOK.md"), `---\ntitle: Proof ${id}\n---\n\nProve the memory type.\n`);
   const bundle = { id, dir, entry: "PLAYBOOK.md" };
   const { playbookPayload } = await import("../../playbook-payload");
-  const [{ acquireChat }, { acquireChatHandle }, { until }] = await Promise.all([import("../../chat-manager"), import("../../chat-handle"), import("../../merge-queue/testing/queue-kit")]);
+  const { acquireChat } = await import("../../chat-manager");
   const chat = await acquireChat(path);
-  const h = await acquireChatHandle(path);
-  const leaf = h.mirror.leafId;
+  const ended = watch(path, chat, turnEnd, "the block taken");
   chat.handle({ send: () => {} } as never, { type: "prompt", text: playbookPayload(bundle, null).block } as never);
-  await until(() => h.mirror.leafId !== leaf && quiet(h.mirror), "the block taken");
+  try {
+    await ended.done;
+  } finally {
+    ended.stop();
+  }
   return bundle;
 }
 let payload: ((path: string | null, bundle: { id: string; dir: string; entry: string }) => Promise<{ block: string }>) | undefined;
@@ -284,6 +351,7 @@ async function coldOutline(env: ProofEnv, path: string): Promise<{ type: string;
 
 const NEW_CHATS_TYPE: SettingBinding<"uniichat" | "zoomable"> = {
   save: (v, env) => saveMemory(env, (s) => (s.default = { type: v })),
+  prepare: async () => void generation++,
   places: {
     "new-chats": [
       {

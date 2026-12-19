@@ -123,7 +123,10 @@ export interface FieldBinding<T> {
   readonly form: FormStatus;
   /** What a box shows: exactly what was typed, or the draft value as text when nothing has been typed since. */
   text(): string;
-  /** The draft value when it passes its rule; undefined while what was typed doesn't (see `problem`). */
+  /**
+   * The draft value when it passes its rule; undefined while what was typed doesn't (see `problem`). A list is picked
+   * whole, never typed: its value stays the draft, and its rule's problem is on `problem`.
+   */
   value(): T | undefined;
   /** The value as last read (stored, else its default), or undefined before the first read. */
   saved(): T | undefined;

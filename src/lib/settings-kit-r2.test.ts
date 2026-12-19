@@ -159,6 +159,9 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
     };
     const form: FormBinding<Ids> = {
       spec,
+      screen: spec.screen,
+      label: spec.label,
+      saves: spec.save,
       field: (id) => fieldOf(id as string) as never,
       async load() {
         const read = await spec.read(transport);

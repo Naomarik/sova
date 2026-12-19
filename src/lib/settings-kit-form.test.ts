@@ -238,3 +238,23 @@ test("a choice takes only its declared choices", async () => {
   form.field(id).pick("simplified");
   assert.equal(form.field(id).value(), "simplified");
 });
+
+test("a list is picked whole: its declared rule checks its lines, its value stays the draft, and Save waits for it", async () => {
+  const id = "decisions.exclusions" as const;
+  const decl = declOf(id) as Setting<string[]>;
+  const { state, t } = fakeServer({ [id]: [] });
+  const form = createForm(specOf([id], "staged", "Decisions"), t, plainCells);
+  await form.load();
+  const f = form.field(id);
+  const bad = ["", ""].concat("x".repeat(5000)); // whatever its rule refuses, found by the rule itself
+  const refused = problemOf(decl.rule!, bad.join("\n"));
+  assert.ok(refused, "the sample is one the rule refuses");
+  f.pick(bad);
+  assert.equal(f.problem(), refused, "the rule's own words, over the lines");
+  assert.deepEqual(f.value(), bad, "the items stay, so the row keeps drawing them");
+  assert.deepEqual(await form.save(), { status: "skipped", why: "invalid" });
+  f.pick(["~/docs"]);
+  assert.equal(f.problem(), null);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.doc[id], ["~/docs"]);
+});

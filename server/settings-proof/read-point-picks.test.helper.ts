@@ -83,11 +83,13 @@ export function localNamesOf(text: string, name: string): string[] {
   return seen ? [...new Set(local)] : [name];
 }
 
-/** A text with its import and re-export clauses blanked, so a bound name appearing there is no use. */
-const withoutImportExport = (text: string): string =>
-  text
-    .replace(/\bimport\s+(?:type\s+)?(?:[^;'"`]*?\bfrom\s*)?["'`][^"'`]+["'`]\s*;?/g, " ")
-    .replace(/\bexport\s+(?:type\s+)?\{[^}]*\}\s*from\s*["'`][^"'`]+["'`]\s*;?/g, " ");
+/** `text` without its import and export clauses, so a name listed there isn't taken for a use handed on. */
+function withoutImportExport(text: string): string {
+  return text
+    .replace(/\bimport\s+(?:type\s+)?[^;]*?\bfrom\s*["'][^"']+["'];?/gs, "")
+    .replace(/\bimport\s*["'][^"']+["'];?/g, "")
+    .replace(/\bexport\s+(?:type\s+)?\{[^}]*\}(?:\s*from\s*["'][^"']+["'])?;?/gs, "");
+}
 
 const escapeName = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

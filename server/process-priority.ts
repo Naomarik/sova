@@ -10,8 +10,8 @@ import { webInForce } from "./web-settings";
 export const DEFAULT_WORKER_NICE = 10;
 
 /**
- * The niceness in force for workers: `general.worker-priority` through Sova's settings file read point
- * (server/web-settings.ts webInForce) — `SOVA_WORKER_NICE` when it holds a niceness (overridden), else `workerNice`
+ * The niceness in force for workers: `general.worker-priority` through the web store's read point
+ * (server/web-settings.ts) — `SOVA_WORKER_NICE` when it holds a niceness (overridden), else `workerNice`
  * from `<agent dir>/sova/settings.json`, else 10. 0 turns the lowering off. Read per call: a change reaches the next
  * spawn.
  */

@@ -44,6 +44,15 @@ describe("the reads scan follows every local name an import binds", () => {
     assert.deepEqual(through('import { other } from "./m";\nconst a = other().a;', []), [], "another module's import of the same name is not the owner's");
   });
 
+  test("the three forms that used to read as nothing: a destructuring default, a quoted key, an alias beside a call", () => {
+    assert.deepEqual(usesOf("const { a = null, b: c = 1 } = x();", "x"), [{ field: "a" }, { field: "b" }], "a destructuring with a default names the field");
+    assert.deepEqual(usesOf('const { "x.a": s } = x();', "x"), [{ field: "x.a" }], "a quoted key drops its quotes");
+    assert.deepEqual(usesOf('const { "x.a" = null } = x();', "x"), [{ field: "x.a" }], "a quoted key with a default too");
+    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;\nconst d = x;\nd().b;'), ["x.a", "x.b"], "a local alias beside a real call reads the whole answer");
+    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;\nfunction f(g = x) { return g().b; }'), ["x.a", "x.b"], "handed on as a default parameter beside a real call reads the whole answer");
+    assert.deepEqual(through('import { x } from "./m";\nexport { x };\nconst a = x().a;'), ["x.a"], "an import or export list alone is no use handed on");
+  });
+
   test("usesOf reads a call's field, an index, a destructuring, and ignores another object's method", () => {
     assert.deepEqual(usesOf("const a = x().a;", "x"), [{ field: "a" }]);
     assert.deepEqual(usesOf('const a = x()["x.a"];', "x"), [{ field: "x.a" }]);
@@ -64,7 +73,7 @@ describe("the reads scan follows every local name an import binds", () => {
   test("F1: a local name named without a call beside a real call is read whole", () => {
     assert.deepEqual(through('const a = x().a;\nconst d = x;\nd().b;'), ["x.a", "x.b"], "the handed-on copy is read whole beside the call");
     assert.deepEqual(through('import { x as y } from "./m";\nconst a = y().a;\nconst d = y;'), ["x.a", "x.b"], "the alias handed on is read whole too");
-    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;\nexport { x };'), ["x.a", "x.b"], "an export of the reader is a hand-on");
+    assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;\nexport { x };'), ["x.a"], "an export list alone is no use handed on");
     assert.deepEqual(through('import { x } from "./m";\nconst a = x().a;'), ["x.a"], "a plain call is not read whole");
   });
 

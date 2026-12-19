@@ -721,7 +721,7 @@ test("ACC-060: Enter in the paste box saves a key through the form (one PUT), an
     label: "Paste the DeepSeek key",
     kind: "text",
     secret: true,
-    read: () => "",
+    read: (whole: Record<string, unknown> | undefined) => String((whole ?? {}).deepseek ?? ""),
     toValue: (whole: Record<string, unknown> | undefined, v: string) => ({ ...(whole ?? {}), deepseek: v }),
   });
   srv.reqs.length = 0;
@@ -857,7 +857,7 @@ test("Fireworks' findings read the check when its part opens, poll while it chec
     label: "Paste the Fireworks key",
     kind: "text",
     secret: true,
-    read: () => "",
+    read: (whole: Record<string, unknown> | undefined) => String((whole ?? {}).fireworks ?? ""),
     toValue: (whole: Record<string, unknown> | undefined, v: string) => ({ ...(whole ?? {}), fireworks: v }),
   });
   part.input("fw-new-key");

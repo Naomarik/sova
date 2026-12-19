@@ -15,7 +15,7 @@ interface PartProps {
   ctx: AccountsEditorCtx;
 }
 interface KeyProps extends PartProps {
-  part: "ollama-cloud" | "deepseek" | "zai" | "fireworks";
+  part: "ollama-cloud" | "deepseek" | "zai";
 }
 
 /** One provider part's editor, loaded on first render (its part open). */
@@ -32,7 +32,7 @@ const keyEditor = (part: KeyProps["part"]) => loaded(() => import(/* on-open: on
 const Ollama = keyEditor("ollama-cloud");
 const DeepSeek = keyEditor("deepseek");
 const Zai = keyEditor("zai");
-const Fireworks = keyEditor("fireworks");
+const Fireworks = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-fireworks"), (m, p) => m.FireworksBody(p.props, p.ctx));
 const Other = loaded(() => import(/* on-open: one-of accounts-provider */ "./accounts-part-other"), (m, p) => m.OtherBody(p.props, p.ctx));
 
 const Loading = (p: { part: AccountPart }): JSX.Element => (

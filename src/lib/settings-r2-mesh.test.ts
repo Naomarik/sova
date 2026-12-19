@@ -8,7 +8,4 @@
 import { r2Suite } from "./settings-kit/r2.test.helper";
 import { FORMS } from "./settings-forms/index";
 
-await r2Suite("mesh", FORMS.mesh, {
-  // Kit item 11: mesh.on is a fact outside the form; true keeps the sync rows shown as the tests read them.
-  formOptions: () => ({ outside: (id) => (id === "mesh.on" ? true : undefined) }),
-});
+await r2Suite("mesh", FORMS.mesh);

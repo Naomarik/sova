@@ -45,6 +45,8 @@ export const PAGE = {
             "accounts.antigravity-check",
           ],
           facts: ["accounts.claude-cli", "accounts.openai", "accounts.antigravity"],
+          // Plain-data names for the buttons marked as a setting part (Kit 120): today's words.
+          copy: { replace: "Replace", "open-mesh": "Open Mesh", cancel: "Cancel" },
         },
       ],
     },

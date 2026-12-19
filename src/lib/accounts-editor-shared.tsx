@@ -20,13 +20,11 @@ import type {
 import type { ActionBinding, EditorProps, FactBinding, FieldBinding, FormBinding, PartBinding, PartSpec } from "../../shared/settings-kit";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { CLAUDE_MISSING } from "../../shared/account-setup";
-import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { accountSetup, addLoginWords } from "./account-setup";
 import { ANTIGRAVITY_INTRO, antigravityChip, antigravityFacts, antigravityLine, bucketLabel, bucketReset, checkButton, checkedText, usageError, usageMeta, usedPct } from "./antigravity-account";
 import { accountGroups, addedText, loginName, moveAccount, moveLogin, sharedQuotaText } from "./claude-login-groups";
 import { accountUsage, holderChip, keysOnlyNote, movingText, poolActions } from "./claude-pool";
-import { awaitingFirstCheck, CHECK_START_MS, COMMAND_KEY_LINE, fireworksLine, warnsNoModels } from "./fireworks-check";
 import { modelList } from "./models";
 import { enabledCount, modelPolicy } from "./model-policy";
 import { EXPIRED_TEXT, failedText, introText, sectionNote, signedInFacts, standingOf } from "./openai-login";
@@ -41,7 +39,8 @@ import { withKeyRow } from "./settings-forms/accounts";
 import { ClaudeInstallCommand } from "../components/ConnectAccountCard";
 import { Select, TextField } from "../components/form";
 import { ButtonRow, SwitchRow, TextRow } from "../components/form/rows";
-import { Banner, Chip } from "../components/ui";
+import { PartSaveButton, pressPartSave, saveOff } from "../components/form/part-save";
+import { Chip } from "../components/ui";
 
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
 const message = (err: unknown) => sentence(err instanceof Error ? err.message : String(err));
@@ -298,8 +297,8 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
       toValue: (whole: ClaudeLoginRow[] | undefined, v: string) => (whole ?? []).map((r) => (r.id === props.l.id ? { ...r, label: v.trim() || undefined } : r)),
     });
     const submit = () => {
-      if (part().problem()) return;
-      void form.save().then(() => props.onDone());
+      if (saveOff(part()).ignore) return;
+      void pressPartSave(part(), () => props.onDone());
     };
     return (
       <div
@@ -319,9 +318,7 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
           <TextRow field={part()} copy={{ placeholder: props.called }} />
         </div>
         <span class="button-row">
-          <button type="button" class="button button-primary button-sm" disabled={claudeBusyNow() || !!part().problem()} onClick={submit}>
-            Save Name
-          </button>
+          <PartSaveButton field={part()} label="Save Name" onSaved={() => props.onDone()} />
           <button type="button" class="button button-ghost button-sm" data-local="Cancel Rename" onClick={props.onDone}>
             Cancel
           </button>
@@ -364,7 +361,7 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
   };
 
   /** One provider's API key row (§6 Provider API keys). */
-  const KeyRow = (props: { provider: string; title: string; lead?: string; row: ProviderKeyRow | undefined; info: ProviderKeysInfo }): JSX.Element => {
+  const KeyRow = (props: { provider: string; title: string; lead?: string; row: ProviderKeyRow | undefined; info: ProviderKeysInfo; findings?: (r: () => ProviderKeyRow | undefined) => JSX.Element }): JSX.Element => {
     const info = () => props.info;
     const r = () => live.keys.get()?.rows.find((x) => x.provider === props.provider) ?? props.row;
     const acts = () => keyActionFor(props.provider);
@@ -378,7 +375,8 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
         label: `Paste the ${r()?.name ?? props.provider} key`,
         kind: "text",
         secret: true,
-        read: () => "",
+        // The key is never read back from the server (the read holds no secret); the sent value is the part's text.
+        read: (whole: Record<string, unknown> | undefined) => String((whole ?? {})[props.provider] ?? ""),
         toValue: (whole: Record<string, unknown> | undefined, v: string) => ({ ...(whole ?? {}), [props.provider]: v }),
         inForce: () =>
           r()?.otherSignIn
@@ -388,21 +386,6 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
     const masked = () => shown() ?? (r()!.command ? "A command saved on this computer" : maskKey(r()!.last4));
     const show = () => keyRow.show(props.provider);
     const copy = () => keyRow.copy(props.provider);
-    const save = async () => {
-      const p = keyPart();
-      if (!p.text().trim()) return;
-      setKeyBusy((s) => ({ ...s, [props.provider]: "save" }));
-      setKeyRefused((s) => ({ ...s, [props.provider]: null }));
-      setKeyError((s) => ({ ...s, [props.provider]: null }));
-      try {
-        // The Save button commits the kit's own secret part through the form (the same save Enter runs).
-        const out = await form.save();
-        if (out.status === "refused" || out.status === "failed") clearFormSaveError(form);
-        setNow(Date.now());
-      } finally {
-        setKeyBusy((s) => ({ ...s, [props.provider]: null }));
-      }
-    };
     const hideShown = () => keyRow.hide(props.provider);
     const cancelReplace = () => {
       setKeyReplacing((s) => ({ ...s, [props.provider]: false }));
@@ -413,13 +396,6 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
     };
     // A key in use that was never checked (saved before, or from the environment) is checked once on opening.
     onMount(() => maybeFirstOpenKey(props.provider));
-    const fw = () => fireworks();
-    const fwChecking = (): boolean => {
-      const f = fw();
-      const starting = awaitingFirstCheck(f.status) && Date.now() - f.due < CHECK_START_MS;
-      return !!f.status?.checking || starting;
-    };
-    const none = () => warnsNoModels(fw().status) && !fwChecking();
     const modelsCount = () => {
       const list = modelList();
       const pol = modelPolicy();
@@ -517,9 +493,10 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
               <TextRow field={keyPart()} copy={{ placeholder: "Paste the key" }} />
             </div>
             <span class="button-row" data-item="accounts.api-keys#save">
-              <button type="button" class="button button-sm button-primary" disabled={!keyPart().text().trim() || keyBusyNow() || !!r()?.otherSignIn} onClick={() => void save()}>
-                {busy() === "save" ? (r()?.checkable ? "Checking…" : "Saving…") : "Save"}
-              </button>
+              <PartSaveButton
+                field={keyPart()}
+                label={keyBusy()[props.provider] === "save" || form.saving() ? (r()?.checkable ? "Checking…" : "Saving…") : "Save"}
+              />
               <Show when={keyReplacing()[props.provider]}>
                 <button type="button" class="button button-sm button-ghost" data-local="Cancel Replace" data-item="accounts.api-keys#cancel" onClick={cancelReplace}>
                   Cancel
@@ -558,48 +535,7 @@ export function makeEditorShared(ctx: AccountsEditorCtx, editorProps: EditorProp
             <ButtonRow action={acts().test} />
           </div>
         </Show>
-        <Show when={r()?.provider === FIREWORKS_PROVIDER && r()?.source !== "none" && (r()!.command || fw().status?.hasKey || fw().loadError)}>
-          <div class="fireworks-findings">
-            <Show when={none()}>
-              <div data-item="accounts.test-key#fireworks-none">
-                <Banner
-                  tone="warn"
-                  title="This key can use no Fireworks models."
-                  body={`Fireworks accepts the key but refused every model Sova checked. ${settingsPath("models")} lists each one with the reason.`}
-                  action={
-                    <button type="button" class="button button-sm" data-local="Open Models" onClick={() => openSettings("models")}>
-                      Open Models
-                    </button>
-                  }
-                />
-              </div>
-            </Show>
-            <p class="field-hint" aria-live="polite" data-item="accounts.test-key#fireworks-check">
-              <Show when={!r()!.command} fallback={COMMAND_KEY_LINE}>
-                <Show when={fw().status || !fw().loadError} fallback={<>Couldn't load Fireworks' last check: {sentence(fw().loadError ?? "")}</>}>
-                  <Show when={!fw().askError} fallback={<>Couldn't check: {sentence(fw().askError ?? "")}</>}>
-                    {fw().status ? fireworksLine(fw().status, now(), fwChecking()) : ""}
-                  </Show>
-                </Show>
-              </Show>{" "}
-              <Show when={!r()!.command && !fw().status && fw().loadError}>
-                <button type="button" class="button-link" data-local="Try Again" onClick={() => void readFireworks().finally(scheduleFireworks)}>
-                  Try Again
-                </button>{" "}
-              </Show>
-              <Show when={!none()}>
-                <button type="button" class="button-link" data-local="Open Models" onClick={() => openSettings("models")}>
-                  Open Models
-                </button>
-              </Show>
-            </p>
-            <Show when={fw().status?.usOnly}>
-              <p class="field-hint" data-item="accounts.test-key#fireworks-us">
-                This account uses US-hosted models only.
-              </p>
-            </Show>
-          </div>
-        </Show>
+        {props.findings?.(r)}
         <Show when={info().meshSharesLogins}>
           <p class="field-hint" data-item="accounts.api-keys#shared">
             Shared with the computers in your mesh that get logins.{" "}

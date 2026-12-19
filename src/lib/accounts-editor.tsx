@@ -10,6 +10,7 @@ import { ClaudeBody } from "./accounts-part-claude";
 import { OpenAiBody } from "./accounts-part-openai";
 import { AntigravityBody } from "./accounts-part-antigravity";
 import { KeyBody } from "./accounts-part-keys";
+import { FireworksBody } from "./accounts-part-fireworks";
 import { OtherBody } from "./accounts-part-other";
 import type { AccountsEditorCtx } from "./accounts-screen";
 import type { AccountPart } from "./settings-forms/accounts";
@@ -25,8 +26,9 @@ function body(part: AccountPart, props: EditorProps<any>, ctx: AccountsEditorCtx
     case "ollama-cloud":
     case "deepseek":
     case "zai":
-    case "fireworks":
       return KeyBody(props, ctx, part);
+    case "fireworks":
+      return FireworksBody(props, ctx);
     case "other":
       return OtherBody(props, ctx);
   }

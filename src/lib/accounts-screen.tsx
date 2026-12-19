@@ -52,7 +52,7 @@ import type { Cells } from "./settings-kit/cells";
 import { createFact, type FactHandle } from "./settings-kit/facts";
 import { clearFormSaveError } from "./settings-kit/form";
 import { readRoute, route } from "./settings-kit/http";
-import { awaitingFirstCheck, CHECK_START_MS, COMMAND_KEY_LINE, fireworksLine, warnsNoModels } from "./fireworks-check";
+import { awaitingFirstCheck, CHECK_START_MS } from "./fireworks-wait";
 import { loadModels, modelList } from "./models";
 import { enabledCount, modelPolicy } from "./model-policy";
 import { movedLoginRow, takeBackError, takeBackLogin, takingBack } from "./take-back";

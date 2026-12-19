@@ -514,10 +514,27 @@ export interface ModelWords {
   choose?: string;
   /** A worker row's empty model option while the list still loads ("Checking…"). */
   checking?: string;
+  /**
+   * A worker row's line under `<id>#loading` while the backends still load ("Loading the backends…", item 73; plain
+   * text, required with `offer: "overseer"`).
+   */
+  loading?: string;
+  /**
+   * A worker row's line under `<id>#loading` when the backends couldn't be read (item 73; required with
+   * `offer: "overseer"`): a 101 template filled from the row's draft value with `{backend}`, `{model}` (its option
+   * label when the list holds it, else the stored id/ref through namedModel) and `{effort}` ("Couldn't load the
+   * backends. Saved: {backend} · {model} · {effort}."); an unknown placeholder throws.
+   */
+  failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
+  /**
+   * After a model the global model policy turned off, under `offer: "background"` (" — turned off", item 61): still
+   * choosable. Unlike `offForSubagents` (Delegate's subagent switch), a background job obeys only the global policy.
+   */
+  turnedOff?: string;
   /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
   notVerified?: string;
   /** After a stored model the backend no longer offers (" — not offered"). */
@@ -703,9 +720,27 @@ export type RowCopy<T> = {
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A worker picker without the Effort select (item 61, Summaries' summary line SUM-010): Backend and Model only, its
+   * pick `{ backend, model }` with no effort key, and a backend change picks `{ backend, model: "" }` at once (the
+   * model blanks and Save waits). Left out, Backend, Model and Effort. Plain data; refused on any other row (rule test).
+   */
+  effort?: false;
+  /**
+   * A worker picker's offer mode (item 61): `"delegate"` (left out) keeps Delegate's options and subagent marks as
+   * today; `"background"` lists the models a background job may run on (Antigravity's left out), marked " — turned
+   * off" by the global model policy only, never Delegate's subagent denial (SUM-032), and needs the screen's `words`
+   * (turnedOff, notVerified, notOffered, choose, checking); `"overseer"` (item 73, Overseer's idea explorer) keeps
+   * Delegate's options and subagent marks but drops Claude Opus 5 (never offered for the explorer), keeping the
+   * saved/current choice listed, and needs the screen's `words` loading and failed (the backends' line under
+   * `<id>#loading`). Plain data; refused on any other row (rule test).
+   */
+  offer?: "delegate" | "background" | "overseer";
+  /**
    * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
    * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
-   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   * (today's Delegate words and the model list's). Required with `offer: "background"` (item 61: turnedOff, notVerified,
+   * notOffered, choose, checking) and with `offer: "overseer"` (item 73: loading, failed). Plain data; ignored on other
+   * rows.
    */
   words?: ModelWords;
   /**

@@ -272,6 +272,31 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+
+// Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
+// screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).
+export const ROW_WORKER_NO_EFFORT: RowCopy<WorkerChoice> = { picker: "worker", effort: false };
+export const ROW_BACKGROUND_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "background",
+  words: { turnedOff: " — turned off", notVerified: " — not verified", notOffered: " — not offered", choose: "Choose a model", checking: "Checking…" },
+};
+// @ts-expect-error effort is only false: a worker picker shows the Effort select or leaves it out
+export const ROW_EFFORT_TRUE: RowCopy<WorkerChoice> = { picker: "worker", effort: true };
+// @ts-expect-error offer is "delegate", "background" or "overseer"
+export const ROW_OFFER_BAD: RowCopy<WorkerChoice> = { picker: "worker", offer: "other" };
+// @ts-expect-error a model row's words are plain data, never a function
+export const MODEL_TURNED_OFF_FN: ModelWords = { turnedOff: () => " — turned off" };
+// Item 73: a worker picker's overseer offer with its loading and failed words (failed a {backend}/{model}/{effort} template).
+export const ROW_OVERSEER_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "overseer",
+  words: { loading: "Loading the backends…", failed: "Couldn't load the backends. Saved: {backend} · {model} · {effort}." },
+};
+// @ts-expect-error a model row's words are plain data, never a function (loading)
+export const MODEL_LOADING_FN: ModelWords = { loading: () => "Loading the backends…" };
+// @ts-expect-error a model row's words are plain data, never a function (failed)
+export const MODEL_FAILED_FN: ModelWords = { failed: () => "Couldn't load the backends." };
 // A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
 export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
 export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };

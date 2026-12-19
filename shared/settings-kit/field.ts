@@ -524,6 +524,45 @@ export interface ButtonRowProps {
 }
 
 /**
+ * A part-pick button's props (item 120): a button bound to a field (or a part of a composite) that picks one value
+ * through its binding (Voice's "Use This Model" picks voice.model, marked voice.model#choose), so the form saves as
+ * usual. A press calls `field.pick(value)`. The mark `<field id>#<part>` is on the button; `label` is its visible
+ * words and (unless `name` names it when the label repeats) its accessible name, plain data from the page's copy
+ * (R1 checks the accessible name against the editor's copy word); `disabled` is the screen's own reason it can't be
+ * pressed now, plain data, or null. A value the field refuses (not one of its declared choices, or failing its rule)
+ * throws at render, so the button can never pick it. Own module, not the shared page chunk (lazy).
+ */
+export interface PartPickButtonProps<T> {
+  field: RowBinding<T>;
+  /** Its parity part: the button is marked `<field id>#<part>` (e.g. `voice.model#choose`). */
+  part: string;
+  /** The value a press picks through `field.pick(value)`. */
+  value: T;
+  /** Its visible words and accessible name, plain data ("Use This Model"). */
+  label: string;
+  /** Its accessible name when the visible label repeats across rows, plain data. */
+  name?: string;
+  /** The screen's own reason it can't be pressed now, plain data, or null. */
+  disabled?: string | null;
+}
+
+/**
+ * A part-save button's props (item 126): a button bound to a field (or a part of a composite) that saves its typed
+ * value through its form (`field.form.save()`): Accounts' Save Name over a login's label part, Decisions' Save Key
+ * over the key. It is off while the field has a problem, is unchanged, is disabled (`field.disabled()`) or its form
+ * is saving; while its own form saves it is aria-disabled and ignores a press (item 119). A landed save calls
+ * `onSaved` (Accounts closes its rename box). `label` is plain data read on each render (a screen may pass a
+ * reactive busy word, "Checking…" while the form saves). Own module, not the shared page chunk (lazy).
+ */
+export interface PartSaveButtonProps<P> {
+  field: RowBinding<P>;
+  /** Its visible words and accessible name, plain data, read on each render ("Save Name", "Save Key"). */
+  label: string;
+  /** Called once a save lands (`status: "saved"`), never on a refusal or failure. */
+  onSaved?: () => void;
+}
+
+/**
  * A bespoke editor's props (gate G3): one field binding per setting its page item names, from the same form, and
  * the page's words for it by part. Never a raw value and a handler: an editor changes a value only through its
  * fields' `input` and `pick`, so its save, its problems and its proof are the form's.

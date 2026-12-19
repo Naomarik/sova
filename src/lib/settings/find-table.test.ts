@@ -7,14 +7,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Page } from "../../../shared/settings-kit";
-import { searchLabelOf, type Decl, type Screen } from "../../../shared/settings/declare";
+import { fact, searchLabelOf, setting, type Decl, type Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
 import { sectionIds, sectionShape } from "../settings-kit/section";
 import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
-import { findTable, renderFindTable } from "./find-table-source";
+import { findTable, placedFacts, renderFindTable } from "./find-table-source";
 import { hitDesc } from "./find-label";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
@@ -36,10 +36,14 @@ test("the table holds every word, name, condition and section a person can find,
   const rows = new Map(FIND_ROWS.map((r) => [r[0], r]));
   const problems: string[] = [];
   const wordsIn = (text: string, words: string) => ` ${text} `.includes(` ${words} `);
+  // Item 134: a condition-only fact (named by some visibleWhen, like MSH-012's mesh.on, and drawn nowhere) has no
+  // row and no section; a fact both drawn and used as a condition keeps its row.
+  const conditionFacts = new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])));
+  const placed = placedFacts(KIT_PAGES);
   for (const d of decls) {
     const row = rows.get(d.id);
-    if (d.secret) {
-      if (row) problems.push(`${d.id}: a secret declaration has a row`);
+    if (d.secret || (d.kind === "fact" && conditionFacts.has(d.id) && !placed.has(d.id))) {
+      if (row) problems.push(`${d.id}: a ${d.secret ? "secret" : "condition-only fact"} declaration has a row`);
       continue;
     }
     if (!row) {
@@ -239,4 +243,26 @@ test("the find box over the table answers as search over the declarations and Ki
     }
     assert.deepEqual(differ.slice(0, 5), [], `${name}: ${differ.length} of ${queries.length * facts.length} answers differ`);
   }
+});
+
+test("item 134: a condition-only fact (named by a visibleWhen) has no find row and needs no section", () => {
+  const condFact = fact({ id: "organizations.r2-cond-fact", label: "R2 condition fact", words: ["r2 condition"], source: "probe" });
+  const guarded = setting<boolean>({
+    id: "organizations.r2-guarded",
+    kind: "switch",
+    label: "R2 guarded",
+    default: false,
+    visibleWhen: { setting: "organizations.r2-cond-fact", equals: true, because: "Only when the condition holds." },
+    store: "baton",
+    key: "r2Guarded",
+    save: "staged",
+    followers: [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }],
+  });
+  const rows = findTable([condFact, guarded] as never, {} as never, () => true).rows;
+  assert.ok(!rows.some((r) => r[0] === "organizations.r2-cond-fact"), "the condition-only fact has no find row");
+  assert.ok(rows.some((r) => r[0] === "organizations.r2-guarded"), "its dependents keep their find rows");
+  // Narrowing: a fact both drawn (placed by its page) and used as a condition keeps its find row.
+  const pageWithFact = { screen: "organizations", sections: [{ id: "s", title: "S", items: [{ fact: "organizations.r2-cond-fact" }] }] };
+  const kept = findTable([condFact, guarded] as never, { organizations: pageWithFact } as never, () => true).rows;
+  assert.ok(kept.some((r) => r[0] === "organizations.r2-cond-fact"), "a drawn fact used as a condition keeps its find row");
 });

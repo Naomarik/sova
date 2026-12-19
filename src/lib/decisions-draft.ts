@@ -76,6 +76,7 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
   const optionsFailed = cells.cell(false);
   const probe = cells.cell<DecisionProbeResult | null>(null);
   const probeError = cells.cell<string | null>(null);
+  const keyEditing = cells.cell(false);
 
   const refreshInfo = async (): Promise<void> => {
     try {
@@ -136,7 +137,11 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
   };
   const keySpec: FormSpec<any> = {
     ...DECISIONS_KEY_FORM,
-    write: withRefresh(DECISIONS_KEY_FORM.write, () => say("Jev key saved.")),
+    write: withRefresh(DECISIONS_KEY_FORM.write, () => {
+      // A key that saved closes the Replace Key box and leaves the saved state (master :114 setKeyEditing(false)).
+      keyEditing.set(false);
+      say("Jev key saved.");
+    }),
   };
 
   const forms: FormBinding<any>[] = [];
@@ -241,7 +246,8 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     },
     formError: () => staged.error(),
     actions: () => actions,
-    keyEditing: () => false,
+    keyEditing: () => keyEditing.get(),
+    setKeyEditing: (next) => keyEditing.set(next),
     readOptions,
   };
 
@@ -249,6 +255,7 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     probe.set(null);
     probeError.set(null);
     clearDecisionWarnings();
+    keyEditing.set(false);
     // The key box's typed text (and its own save state) is per visit, never carried into the next one.
     keyForm.reset();
   };

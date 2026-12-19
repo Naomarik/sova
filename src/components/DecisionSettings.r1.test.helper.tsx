@@ -108,9 +108,15 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
             const keyForm = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev-key"));
             if (keyForm) {
               const fail = state.keyFail;
-              (keyForm.spec as { write: unknown }).write = async () => ({ ok: false, outcome: fail.outcome, message: fail.message, partial: false });
+              const keySpec = keyForm.spec as { write: unknown };
+              const original = keySpec.write;
+              keySpec.write = async () => ({ ok: false, outcome: fail.outcome, message: fail.message, partial: false });
               (keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
-              await keyForm.save();
+              try {
+                await keyForm.save();
+              } finally {
+                keySpec.write = original;
+              }
             }
           }
           if (!state.save) return bindings;
@@ -118,9 +124,15 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
           const form = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));
           if (!form) return bindings;
           const values = Object.fromEntries((form.spec.settings as readonly string[]).map((id) => [id, form.field(id as never).saved()]));
-          (form.spec as { write: unknown }).write = async () => ({ ok: true, read: { values, tags: false }, notes: state.save });
+          const formSpec = form.spec as { write: unknown };
+          const original = formSpec.write;
+          formSpec.write = async () => ({ ok: true, read: { values, tags: false }, notes: state.save });
           (form.field("decisions.attention" as never) as unknown as { pick(v: unknown): void }).pick(true);
-          await form.save();
+          try {
+            await form.save();
+          } finally {
+            formSpec.write = original;
+          }
           return bindings;
         })();
       },

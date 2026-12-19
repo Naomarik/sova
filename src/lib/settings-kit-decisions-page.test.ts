@@ -11,7 +11,7 @@ import type { DecisionKeyInfo, DecisionSaveResult, DecisionSettings, DecisionSet
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/decisions";
 import { snapshotSource } from "./decisions-states.test.helper";
-import { setFormSource, type DecisionSource } from "./decisions-screen";
+import { createKeyAreaState, setFormSource, type DecisionSource } from "./decisions-screen";
 import { createDecisionsLive, DECISIONS_FORM_OPTIONS, liveDecisionActions } from "./decisions-draft";
 import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
@@ -432,6 +432,28 @@ test("W4: Save Key's refusal or failure is drawn once, under the key box (DEC-01
     const { out } = await renderState(state);
     assert.equal([...out.matchAll(/class="field-error[^"]*"/g)].length, 1, `${state}: one error line in the key area`);
   }
+});
+
+test("a successful key save closes the Replace Key box and brings Replace Key and Remove Key back", async () => {
+  // Master resets keyEditing when the key save succeeds: src/components/DecisionSettings.tsx:112-116, setKeyEditing(false) at :114.
+  const { s, live } = pageLive({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+  await live.open();
+  const ui = createKeyAreaState(live.source);
+  // Replace Key: discards the typed text and opens the box (DEC-019).
+  live.keyForm.discard();
+  ui.setEditing(true);
+  assert.equal(ui.editing(), true, "Replace Key opens the box");
+  const open = renderKeyEditor(live);
+  assert.match(open, /placeholder="Paste a key"/, "the paste box is open while replacing");
+  assert.equal(elementsOf(open, "decisions.jev-key#replace").length, 0, "Replace Key is hidden while editing");
+  (live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
+  assert.equal((await live.actions.saveKey.press(() => Promise.resolve(true))).status, "saved");
+  await waitFor(() => live.source.info()?.key.present === true, "the refreshed info");
+  assert.equal(ui.editing(), false, "a successful save closes the editing box");
+  const closed = renderKeyEditor(live);
+  assert.doesNotMatch(closed, /placeholder="Paste a key"/, "the paste box is closed after the save");
+  assert.ok(elementsOf(closed, "decisions.jev-key#replace").length > 0, "Replace Key is back");
+  assert.ok(elementsOf(closed, "decisions.remove-key").length > 0, "Remove Key is back");
 });
 
 test("every named state draws all the parity targets it says it shows", async () => {

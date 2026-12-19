@@ -23,6 +23,8 @@ export interface DecisionSource {
   actions: () => { readonly test: ActionBinding; readonly saveKey: ActionBinding; readonly removeKey: ActionBinding };
   /** The key editor's own state when it opens: typing a replacement. */
   keyEditing: () => boolean;
+  /** Moves the replacement state (live source, per visit); named-state stand-ins answer from their snapshot. */
+  setKeyEditing?: (next: boolean) => void;
   /** Read the model list again (the fallback's Check Again). */
   readOptions?: () => Promise<void>;
 }
@@ -52,6 +54,13 @@ export interface KeyAreaState {
  * (item 65, on the action binding), cleared when the visit ends.
  */
 export function createKeyAreaState(source: DecisionSource): KeyAreaState {
+  // The live source owns the replacement state (so a successful key save closes the box, master :114); a named
+  // state's stand-in source has no setter and gets the per-mount signal, cleared when the screen is left.
+  if (source.setKeyEditing) {
+    const setEditing = (next: boolean) => source.setKeyEditing!(next);
+    onCleanup(() => setEditing(false));
+    return { editing: () => source.keyEditing(), setEditing };
+  }
   const [editing, setEditing] = createSignal(source.keyEditing() === true);
   onCleanup(() => {
     setEditing(false);
@@ -75,6 +84,12 @@ export function createDecisionScreenWiring(live: DecisionScreenLive): { forms: r
 export function cancelKeyEdit(keyForm: { discard(): void }, ui: KeyAreaState): void {
   keyForm.discard();
   ui.setEditing(false);
+}
+
+/** Replace Key: anything typed is discarded and the box opens (DEC-019). */
+export function replaceKeyEdit(keyForm: { discard(): void }, ui: KeyAreaState): void {
+  keyForm.discard();
+  ui.setEditing(true);
 }
 
 /** Check Again: reads the model list again through the source. */

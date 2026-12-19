@@ -21,7 +21,7 @@ import {
   liveDecisionActions,
   liveDecisionSource,
 } from "../lib/decisions-draft";
-import { cancelKeyEdit, checkAgainOptions, createDecisionScreenWiring, createKeyAreaState, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { cancelKeyEdit, checkAgainOptions, createDecisionScreenWiring, createKeyAreaState, replaceKeyEdit, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
@@ -318,10 +318,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
                 data-item="decisions.jev-key#replace"
                 aria-describedby={readingId(field) || undefined}
                 disabled={busy() || field.disabled() !== null}
-                onClick={() => {
-                  keyForm().discard();
-                  setEditing(true);
-                }}
+                onClick={() => replaceKeyEdit(keyForm(), keyArea)}
               >
                 Replace Key
               </button>

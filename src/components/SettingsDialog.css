@@ -229,9 +229,7 @@
 .settings-modal .sec-scope { font-size: var(--fs-caption); color: var(--color-ink-2); }
 .settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
 .settings-modal .sec-body > * { min-width: 0; }
-.settings-modal fieldset.row-choice,
-.settings-modal fieldset.row-group,
-.settings-modal fieldset.row-model { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.row-model, fieldset.editor) { border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-modal .row-choice > .field-label,
 .settings-modal .row-model > .field-label,
 .settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }

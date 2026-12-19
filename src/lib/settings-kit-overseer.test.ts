@@ -504,3 +504,30 @@ test("the lead line appends the Overseer's key only while one is bound", async (
   assert.equal(out.includes("Open it with the eye beside the session search"), true);
   if (keyHint("overseer.open")) assert.ok(out.includes(`, or ${keyHint("overseer.open")}.`));
 });
+
+test("a fresh read lays the file's newer values under the user's edits (OVR-004) and each edited limit lands without reverting the others (OVR-056)", async () => {
+  const { s, form } = await loaded();
+  form.field("overseer.sessions-created").input("7");
+  // Meanwhile the file changed: another limit and the composer's model.
+  s.settings.caps.promptsPerTurn = 11;
+  s.settings.model = "claude-code/claude-sonnet-5-5";
+  await form.load();
+  assert.equal(form.field("overseer.sessions-created").value(), 7, "the user's edit is kept");
+  assert.equal(form.field("overseer.sessions-created").dirty(), true);
+  assert.equal(form.field("overseer.prompts-sent").value(), 11, "every field the user left alone follows the file");
+  assert.equal(form.field("overseer.model").value(), "claude-code/claude-sonnet-5-5");
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(s.puts.length, 1);
+  assert.equal(s.puts[0]!.caps.createPerTurn, 7, "the edited limit is applied");
+  assert.equal(s.puts[0]!.caps.promptsPerTurn, 11, "another limit changed meanwhile is not reverted");
+  assert.equal(s.puts[0]!.model, "claude-code/claude-sonnet-5-5", "the composer's newer model is not reverted");
+});
+
+test("the idea explorer reads its default worker row and saves a picked one (OVR-048)", async () => {
+  const { s, form } = await loaded();
+  assert.deepEqual(form.field("overseer.explorer").value(), defaultExplorer());
+  const picked = { backend: "pi" as const, model: "zai/glm-5.3", effort: "high" };
+  form.field("overseer.explorer").pick(picked as never);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(s.puts.at(-1)!.explorer, picked);
+});

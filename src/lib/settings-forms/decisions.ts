@@ -45,9 +45,12 @@ const valuesOf = (s: DecisionSettings): Values<Ids> => ({
 
 const readOf = (s: DecisionSettings): DecisionsRead => ({ values: valuesOf(s), tags: s.features.tags === true });
 
-async function read(t: Transport): Promise<FormRead<Ids>> {
+/** The staged read's values plus the server info it came beside (the screen's live wiring takes both from one GET). */
+export type DecisionsFormRead = DecisionsRead & { readonly info?: DecisionSettingsInfo };
+
+async function read(t: Transport): Promise<DecisionsFormRead> {
   const info = await readRoute<DecisionSettingsInfo>(t, URL);
-  return readOf(info.settings);
+  return { ...readOf(info.settings), info };
 }
 
 /**
@@ -55,7 +58,10 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
  * `features.tags` value rides along unchanged (DEC-038) and `features.reconcile` is always named (its default is on).
  * The server's notes are the form's save notes (DEC-006, DEC-037).
  */
-async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
+/** A write's answer: on success it carries the server's info beside the read values (the live wiring takes both). */
+export type DecisionsFormWrite = WriteAnswer<Ids> & { readonly info?: DecisionSettingsInfo };
+
+async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Promise<DecisionsFormWrite> {
   const tags = (fresh as DecisionsRead).tags === true;
   const body: DecisionSettings = {
     version: 1,
@@ -74,7 +80,7 @@ async function write(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>): Pro
   if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, partial: false, ...(a.status ? { status: a.status } : {}) };
   const placed = placeWarnings(warnings(), a.body.warnings ?? [], !sameChoice((fresh as DecisionsRead).values["decisions.fallback"] as never, next["decisions.fallback"] as never));
   setWarnings(placed);
-  return { ok: true, read: readOf(a.body.settings), notes: placed.other };
+  return { ok: true, read: readOf(a.body.settings), notes: placed.other, info: a.body };
 }
 
 /**
@@ -117,8 +123,9 @@ const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text
  */
 type KeyIds = "decisions.jev-key";
 
-async function readKey(t: Transport): Promise<FormRead<KeyIds>> {
-  await readRoute<DecisionSettingsInfo>(t, URL);
+async function readKey(): Promise<FormRead<KeyIds>> {
+  // The key is never read back (the server sends only its last four characters); its row's state comes from the
+  // staged read's info, so the key form reads no route (today's one GET decisions on open, W5).
   return { values: { "decisions.jev-key": "" } };
 }
 

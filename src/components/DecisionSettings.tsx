@@ -17,6 +17,7 @@ import {
   decisionsForm,
   decisionsKeyForm,
   decisionsLive,
+  decisionsPageActions,
   liveDecisionActions,
   liveDecisionSource,
 } from "../lib/decisions-draft";
@@ -415,8 +416,11 @@ export const DECISIONS_VIEWS = makeDecisionsViews(liveDecisionSource);
 /** Decisions' bespoke editors, by the page's editor names (gate G3; the live page's editors). */
 export const DECISIONS_EDITORS = makeDecisionsEditors(liveDecisionSource);
 
-/** The declared action the page places as a button row: Test Decisions (DEC-022). */
-export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = { "decisions.test": liveDecisionActions.test };
+/**
+ * The page's declared actions handed to PageView: Test Decisions (DEC-022, the page's button row) and Save Key /
+ * Remove Key (drawn in the Secret key editor), so PageView's visit end clears their errors and open confirms (W1).
+ */
+export const DECISIONS_ACTIONS: Readonly<Record<string, ActionBinding>> = decisionsPageActions(liveDecisionActions);
 
 /** The screen's form options, for R1's per-screen form options (kit-shapes-round2 item 31). */
 export { DECISIONS_FORM_OPTIONS };

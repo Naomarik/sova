@@ -34,7 +34,6 @@ export interface DecisionSnapshot {
   /** Remove Key's confirm is open on the action binding (Kit item 65: press with an ask that waits). */
   keyConfirm?: boolean;
   keyBusy?: "save" | "remove" | null;
-  keyRefusal?: string | null;
   keyRemoveError?: string | null;
   testBusy?: boolean;
 }
@@ -80,9 +79,7 @@ export function snapshotSource(snap: DecisionSnapshot, forms: readonly FormBindi
   const test = snap.testBusy ? runningAction(liveDecisionActions.test, "Asking…") : liveDecisionActions.test;
   const saveKey = snap.keyBusy === "save"
     ? runningAction(liveDecisionActions.saveKey, "Checking…")
-    : snap.keyRefusal
-      ? snapshotAction(liveDecisionActions.saveKey, { error: { message: snap.keyRefusal, partial: false }, disabled: () => snap.keyRefusal! })
-      : liveDecisionActions.saveKey;
+    : snapshotAction(liveDecisionActions.saveKey, { disabled: () => null });
   const removeKey = snap.keyBusy === "remove"
     ? runningAction(liveDecisionActions.removeKey, "Removing…")
     : snap.keyRemoveError
@@ -166,6 +163,8 @@ export interface DecisionStateData {
   edit?: (forms: readonly FormBinding<any>[]) => void;
   /** Puts the forms through a save before drawing (the saved-with-notes banner, DEC-006): the server's notes. */
   save?: readonly string[];
+  /** Puts the key form through a failed save before drawing (DEC-016): the refusal is drawn once, under the box. */
+  keyFail?: { outcome: "refused" | "failed"; message: string };
 }
 
 /** One section's notes: `placeWarnings`' own shape. */
@@ -325,16 +324,13 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
   },
   "key-refused": {
     shows: ["decisions.jev-key#refused"],
-    snapshot: { info: info(), options: OPTIONS, optionsFailed: false, keyRefusal: "Jev didn't accept that key, so it wasn't saved. That key was revoked." },
+    snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
+    keyFail: { outcome: "refused", message: "Jev didn't accept that key, so it wasn't saved. That key was revoked." },
   },
   "key-not-saved": {
     shows: ["decisions.jev-key#refused"],
-    snapshot: {
-      info: info(),
-      options: OPTIONS,
-      optionsFailed: false,
-      keyRefusal: "Paste the whole key: 20 to 512 characters, no spaces. The key wasn't saved.",
-    },
+    snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
+    keyFail: { outcome: "refused", message: "Paste the whole key: 20 to 512 characters, no spaces. The key wasn't saved." },
   },
   "test-busy": {
     shows: ["decisions.test"],

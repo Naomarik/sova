@@ -8,6 +8,7 @@ import { DECISION_SNAPSHOTS, snapshotSource, type DecisionSnapshot } from "../li
 import { setFormSource } from "../lib/decisions-screen";
 import { plainCells } from "../lib/settings-kit/cells";
 import type { R1State } from "../lib/settings-kit/r1.test.helper";
+import { endVisit, tryAgainFailed } from "./form/page";
 import {
   DECISIONS_ACTIONS,
   DECISIONS_EDITORS,
@@ -28,8 +29,10 @@ export {
   DECISIONS_VIEWS,
   DECISIONS_WORDS,
   DecisionSettingsSection,
+  endVisit,
   makeDecisionsEditors,
   makeDecisionsViews,
+  tryAgainFailed,
 };
 
 type DecisionsBindings = { actions?: Readonly<Record<string, ActionBinding>>; views?: Readonly<Record<string, (ctx?: unknown) => unknown>> };
@@ -95,11 +98,21 @@ export const DECISIONS_STATES: Readonly<Record<string, DecisionsState>> = Object
           actions: { "decisions.test": acts.test, "decisions.save-key": acts.saveKey, "decisions.remove-key": acts.removeKey },
         };
         const keyLive = name === "key-saved" || name === "key-removed";
-        if (!state.save && !keyLive) return bindings;
+        if (!state.save && !keyLive && !state.keyFail) return bindings;
         return (async (): Promise<DecisionsBindings> => {
           // The two announcements come from the product's own calls (the key form's save, Remove Key), over stand-ins.
           if (name === "key-saved") await keySavedThroughProduct();
           if (name === "key-removed") await keyRemovedThroughProduct();
+          if (state.keyFail) {
+            // A failed key save through the form itself: the row says it once under the box (DEC-016, W4).
+            const keyForm = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev-key"));
+            if (keyForm) {
+              const fail = state.keyFail;
+              (keyForm.spec as { write: unknown }).write = async () => ({ ok: false, outcome: fail.outcome, message: fail.message, partial: false });
+              (keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
+              await keyForm.save();
+            }
+          }
           if (!state.save) return bindings;
           // The saved-with-notes banner (DEC-006): a staged save whose write answers with the server's notes.
           const form = ctx.forms.find((f) => (f.spec.settings as readonly string[]).includes("decisions.jev"));

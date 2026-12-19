@@ -7,12 +7,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import type { DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
+import type { DecisionKeyInfo, DecisionSaveResult, DecisionSettings, DecisionSettingsInfo } from "../../shared/protocol";
 import type { ActionBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { PAGE } from "./settings-pages/decisions";
 import { snapshotSource } from "./decisions-states.test.helper";
 import { setFormSource, type DecisionSource } from "./decisions-screen";
-import { DECISIONS_FORM_OPTIONS } from "./decisions-draft";
+import { createDecisionsLive, DECISIONS_FORM_OPTIONS, liveDecisionActions } from "./decisions-draft";
 import { DECISIONS_FORM, DECISIONS_KEY_FORM } from "./settings-forms/decisions";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
@@ -35,7 +35,10 @@ type ScreenModule = {
   }>;
   DECISIONS_ROW_DRAWERS: { list?: unknown };
   DecisionSettingsSection(): unknown;
+  endVisit(forms: readonly FormBinding<any>[], actions?: readonly ActionBinding[]): void;
+  makeDecisionsEditors(source: DecisionSource): Readonly<Record<string, (props: unknown) => unknown>>;
   makeDecisionsViews(source: DecisionSource): Readonly<Record<string, () => unknown>>;
+  tryAgainFailed(forms: readonly FormBinding<any>[]): () => void;
 };
 const screen = (await import(pathToFileURL(compileSsr(componentUrl.pathname)).href)) as ScreenModule;
 
@@ -82,6 +85,105 @@ function fakeServer() {
   };
   return { s, t };
 }
+
+/** A live screen over a stand-in server for the visit-end, Try Again and single-reason tests (W1/W3/W4). */
+function pageLive(init: Partial<{ key: DecisionKeyInfo; failGet: boolean; keyFail: 422 | 500 | null; deleteFail: boolean; optionsFail: boolean }> = {}) {
+  const s = {
+    doc: defaults(),
+    key: init.key ?? ({ present: false, status: "absent" } as DecisionKeyInfo),
+    calls: [] as string[],
+    failGet: init.failGet === true,
+    optionsFail: init.optionsFail === true,
+    keyFail: init.keyFail ?? (null as 422 | 500 | null),
+    deleteFail: init.deleteFail === true,
+    keyDeletes: 0,
+  };
+  const info = (): DecisionSettingsInfo => ({
+    settings: s.doc,
+    defaults: defaults(),
+    key: s.key,
+    chain: { ready: s.key.present === true, providers: s.key.present ? [{ id: "jev", label: "Jev", state: "ok" }] : [] },
+    suggestions: [],
+    backends: [],
+    file: "/home/proof/.pi/agent/sova/decisions.json",
+  });
+  const t: Transport = async (path, req) => {
+    const method = req?.method ?? "GET";
+    s.calls.push(`${method} ${path}`);
+    if (path === "/api/settings/decisions/options" && method === "GET") {
+      if (s.optionsFail) return Response.json({ error: "options broke" }, { status: 500 });
+      return Response.json({ backends: [] });
+    }
+    if (path === "/api/settings/decisions" && method === "GET") {
+      if (s.failGet) return Response.json({ error: "boom" }, { status: 500 });
+      return Response.json(info());
+    }
+    if (path === "/api/settings/decisions" && method === "PUT") {
+      const body = JSON.parse(String(req?.body)) as DecisionSettings;
+      s.doc = body;
+      return Response.json({ ...info(), warnings: [] } satisfies DecisionSaveResult);
+    }
+    if (path === "/api/settings/decisions/key" && method === "PUT") {
+      if (s.keyFail === 422) return Response.json({ present: false, status: "rejected", message: "invalid api key." }, { status: 422 });
+      if (s.keyFail === 500) return Response.json({ error: "The server isn't reachable" }, { status: 500 });
+      s.key = { present: true, last4: "ab12", source: "file", status: "ok" };
+      return Response.json(s.key);
+    }
+    if (path === "/api/settings/decisions/key" && method === "DELETE") {
+      s.keyDeletes++;
+      if (s.deleteFail) return Response.json({ error: "The server isn't reachable" }, { status: 500 });
+      s.key = { present: false, status: "absent" };
+      return Response.json(s.key);
+    }
+    if (path === "/api/settings/decisions/probe" && method === "POST") {
+      return Response.json({ ok: true, provider: "jev", latencyMs: 400, chain: { ready: true, providers: [{ id: "jev", label: "Jev", state: "ok" }] } });
+    }
+    return new Response("no route", { status: 404 });
+  };
+  const getJson = async <T,>(path: string): Promise<T> => {
+    const res = await t(path);
+    const body = (await res.json().catch(() => null)) as { error?: string } | T | null;
+    if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+    return body as T;
+  };
+  const announces: string[] = [];
+  const live = createDecisionsLive({
+    transport: t,
+    cells: plainCells,
+    announce: (word) => announces.push(word),
+    readInfo: () => getJson<DecisionSettingsInfo>("/api/settings/decisions"),
+    readOptions: async () => (await getJson<{ backends: [] }>("/api/settings/decisions/options")) as never,
+  });
+  return { s, t, live, announces };
+}
+
+const renderKeyEditor = (live: ReturnType<typeof pageLive>["live"]) =>
+  html(() =>
+    screen.makeDecisionsEditors(live.source)["secret-key"]!({
+      fields: { "decisions.jev-key": live.keyForm.field("decisions.jev-key") },
+    }),
+  );
+
+const renderLivePage = (live: ReturnType<typeof pageLive>["live"]) =>
+  html(() =>
+    PageView({
+      page: PAGE,
+      forms: live.forms,
+      words,
+      views: screen.makeDecisionsViews(live.source),
+      editors: screen.makeDecisionsEditors(live.source),
+      actions,
+      rowDrawers,
+    }),
+  );
+
+const waitFor = async (ok: () => boolean, what: string): Promise<void> => {
+  for (let i = 0; i < 200; i++) {
+    if (ok()) return;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  assert.fail(`timed out waiting for ${what}`);
+};
 
 async function loadedForms(): Promise<readonly FormBinding<any>[]> {
   const { t } = fakeServer();
@@ -202,6 +304,134 @@ test("the screen component passes PageView its row drawers, so Folders draws as 
   const folders = elementsOf(out, "decisions.exclusions")[0] ?? "";
   assert.ok(folders.length > 0, "Folders is drawn");
   assert.match(folders, /class="field row-list"/, "Folders is drawn through the list drawer PageView was given, never a blank row");
+});
+
+test("W1: the page is handed all three actions so Kit's visit end clears Save Key / Remove Key reasons and an open confirm", async () => {
+  assert.ok(actions, "the screen exports DECISIONS_ACTIONS");
+  const productActions = actions;
+  assert.deepEqual(Object.keys(productActions).sort(), ["decisions.remove-key", "decisions.save-key", "decisions.test"], "PageView receives Test Decisions, Save Key and Remove Key");
+  assert.equal(productActions["decisions.save-key"], liveDecisionActions.saveKey, "Save Key is the live action");
+  assert.equal(productActions["decisions.remove-key"], liveDecisionActions.removeKey, "Remove Key is the live action");
+  const kindOf: Record<string, "test" | "saveKey" | "removeKey"> = { "decisions.test": "test", "decisions.save-key": "saveKey", "decisions.remove-key": "removeKey" };
+  for (const where of ["leaving the screen", "closing and reopening Settings"]) {
+    const pageActionsFor = (live: ReturnType<typeof pageLive>["live"]) => Object.keys(productActions).map((id) => live.actions[kindOf[id]!]!).filter(Boolean);
+    const life = (live: ReturnType<typeof pageLive>["live"]) => ({
+      leave: () => {
+        live.close();
+        screen.endVisit(live.forms, pageActionsFor(live));
+      },
+      enter: async () => {
+        screen.endVisit(live.forms, pageActionsFor(live));
+        await live.open();
+      },
+    });
+    // Save Key 422 and 500: the reason is gone after the visit ends and never drawn again when back (no key stored).
+    const save = pageLive();
+    const saveLife = life(save.live);
+    await saveLife.enter();
+    const saveField = save.live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; atOnce(): { state: string } | null };
+    for (const [code, drawn] of [[422, /Jev didn't accept that key, so it wasn't saved/], [500, /The server isn't reachable\. The key wasn't saved\./]] as const) {
+      save.s.keyFail = code;
+      saveField.input(`ts_${"a".repeat(32)}`);
+      await save.live.actions.saveKey.press(() => Promise.resolve(true));
+      assert.ok(save.live.keyForm.error() !== null, `${where}: Save Key ${code} failed on the key form`);
+      assert.match(textOf(renderKeyEditor(save.live)), drawn, `${where}: Save Key ${code} reason is drawn on failure`);
+      saveLife.leave();
+      assert.equal(save.live.actions.saveKey.error(), null, `${where}: Save Key's action error is cleared by the visit's end`);
+      await saveLife.enter();
+      assert.equal(save.live.keyForm.error(), null, `${where}: Save Key ${code} reason is gone after coming back`);
+      assert.equal(saveField.atOnce(), null, `${where}: Save Key ${code} failed state is cleared`);
+      const back = renderKeyEditor(save.live);
+      assert.doesNotMatch(textOf(back), drawn, `${where}: Save Key ${code} reason is still drawn after coming back`);
+      assert.equal([...back.matchAll(/class="field-error[^"]*"/g)].length, 0, `${where}: no error line remains after coming back`);
+    }
+    // Remove Key 500: the reason is gone after the visit ends; Remove Key works afterwards.
+    const remove = pageLive({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+    const removeLife = life(remove.live);
+    await removeLife.enter();
+    remove.s.deleteFail = true;
+    assert.equal((await remove.live.actions.removeKey.press(() => Promise.resolve(true))).status, "failed");
+    assert.match(renderKeyEditor(remove.live), /The key is still stored\./, `${where}: the Remove Key failure is drawn before leaving`);
+    removeLife.leave();
+    assert.equal(remove.live.actions.removeKey.error(), null, `${where}: Remove Key's action error is cleared by the visit's end`);
+    await removeLife.enter();
+    assert.doesNotMatch(renderKeyEditor(remove.live), /The key is still stored\./, `${where}: the Remove Key failure is gone after coming back`);
+    remove.s.deleteFail = false;
+    assert.equal((await remove.live.actions.removeKey.press(() => Promise.resolve(true))).status, "saved", `${where}: Remove Key works after coming back`);
+    assert.equal(remove.s.key.present, false, `${where}: Remove Key deleted the stored key`);
+    // An open Remove Key confirm: closed by the visit's end, and Remove Key opens a fresh question and works.
+    const confirm = pageLive({ key: { present: true, last4: "ab12", source: "file", status: "ok" } });
+    const confirmLife = life(confirm.live);
+    await confirmLife.enter();
+    const pending = confirm.live.actions.removeKey.press(() => new Promise<boolean>(() => {}));
+    assert.ok(confirm.live.actions.removeKey.asking() !== null, `${where}: the confirm is open`);
+    confirmLife.leave();
+    assert.equal(confirm.live.actions.removeKey.asking(), null, `${where}: leaving closes the open confirm`);
+    await confirmLife.enter();
+    assert.equal(confirm.live.actions.removeKey.asking(), null, `${where}: coming back leaves no confirm open`);
+    const fresh = confirm.live.actions.removeKey.press(() => Promise.resolve(true));
+    assert.ok(confirm.live.actions.removeKey.asking() !== null, `${where}: Remove Key opens a fresh question after coming back`);
+    assert.equal((await fresh).status, "saved", `${where}: Remove Key works after coming back`);
+    assert.equal(confirm.s.keyDeletes, 1, `${where}: Remove Key sent its DELETE once`);
+    assert.equal(confirm.live.actions.removeKey.asking(), null, `${where}: the answered confirm is closed`);
+    void pending;
+  }
+});
+
+test("W3: Try Again after a failed read re-runs the screen's reads and restores the key row, chain, path and status chip", async () => {
+  const { s, live } = pageLive({ key: { present: true, last4: "ab12", source: "file", status: "ok" }, failGet: true });
+  await live.open();
+  assert.ok(live.staged.loadError() !== null, "the first read failed");
+  assert.ok(marksIn(renderLivePage(live)).has("frame:decisions#load-error"), "the one load-error banner is drawn");
+  s.failGet = false;
+  screen.tryAgainFailed(live.forms)();
+  await waitFor(() => live.staged.loaded() && live.source.info() !== null, "the retry read to land");
+  const recovered = renderLivePage(live);
+  const marks = marksIn(recovered);
+  assert.ok(marks.has("decisions.jev-key#replace"), "the stored-key row is back (Replace Key)");
+  assert.ok(marks.has("decisions.remove-key"), "Remove Key is back");
+  assert.match(textOf(elementsOf(recovered, "decisions.chain")[0] ?? ""), /Asks Jev\./, "the chain line is back");
+  const storedIn = textOf(elementsOf(recovered, "frame:decisions#stored-in")[0] ?? "");
+  assert.match(storedIn, /decisions\.json/, "the stored-in path is back");
+  assert.doesNotMatch(storedIn, /Stored in …/, "no placeholder path");
+  const status = textOf(elementsOf(recovered, "decisions.jev-status")[0] ?? "");
+  assert.match(status, /Working/, "the Jev status chip is back");
+  assert.match(status, /Key ending ab12/, "the status fact line is back");
+  // When the model list's own read failed as well, Try Again reads it again too (every read the open does).
+  const both = pageLive({ key: { present: true, last4: "ab12", source: "file", status: "ok" }, failGet: true, optionsFail: true });
+  await both.live.open();
+  assert.equal(both.live.source.optionsFailed(), true, "the model list read failed too");
+  both.s.failGet = false;
+  both.s.optionsFail = false;
+  both.s.calls = [];
+  screen.tryAgainFailed(both.live.forms)();
+  await waitFor(() => both.live.staged.loaded() && both.live.source.info() !== null && both.live.source.optionsFailed() === false, "the retry reads to land");
+  assert.equal(both.s.calls.filter((c) => c === "GET /api/settings/decisions").length, 1, "Try Again reads the decisions once");
+  assert.equal(both.s.calls.filter((c) => c === "GET /api/settings/decisions/options").length, 1, "Try Again retries a failed model-list read too");
+});
+
+test("W4: Save Key's refusal or failure is drawn once, under the key box (DEC-016)", async () => {
+  const cases: readonly [422 | 500, string][] = [
+    [422, "Jev didn't accept that key, so it wasn't saved. invalid api key."],
+    [500, "The server isn't reachable. The key wasn't saved."],
+  ];
+  for (const [code, message] of cases) {
+    const { s, live } = pageLive();
+    await live.open();
+    s.keyFail = code;
+    (live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
+    await live.actions.saveKey.press(() => Promise.resolve(true));
+    const out = renderKeyEditor(live);
+    const errors = [...out.matchAll(/class="field-error[^"]*"/g)].length;
+    assert.equal(errors, 1, `${code}: one error line in the key area, not two`);
+    assert.equal(textOf(out).split(message).length - 1, 1, `${code}: the sentence appears once`);
+    assert.ok(elementsOf(out, "decisions.jev-key#failed").length > 0, `${code}: said under the key box by the row (where today draws it)`);
+    assert.ok(elementsOf(out, "decisions.jev-key#refused").length > 0, `${code}: the refused mark is on the box`);
+  }
+  for (const state of ["key-refused", "key-not-saved"]) {
+    const { out } = await renderState(state);
+    assert.equal([...out.matchAll(/class="field-error[^"]*"/g)].length, 1, `${state}: one error line in the key area`);
+  }
 });
 
 test("every named state draws all the parity targets it says it shows", async () => {

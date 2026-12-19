@@ -77,11 +77,11 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
   const probe = cells.cell<DecisionProbeResult | null>(null);
   const probeError = cells.cell<string | null>(null);
 
-  const readInfo = async (): Promise<void> => {
+  const refreshInfo = async (): Promise<void> => {
     try {
       info.set(await opts.readInfo());
     } catch {
-      // The staged form's own read fails beside this one and the page's load-error banner says it (DEC-003).
+      // The key row and views keep the last server answer; the actions' own results are what the person acted on.
     }
   };
   const readOptions = async (): Promise<void> => {
@@ -94,25 +94,55 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     }
   };
 
-  // A successful save of either form takes the server's own status again (the chip, the chain line).
-  const withRead = (write: FormSpec<any>["write"], after?: () => void): FormSpec<any>["write"] =>
+  // A successful key save takes the server's own status again (the chip, the chain line); a staged save's PUT
+  // response already carries the info, so it sends no GET after (today's request counts, W5).
+  const withRefresh = (write: FormSpec<any>["write"], after?: () => void): FormSpec<any>["write"] =>
     async (t, next, fresh) => {
       const out = await write(t, next, fresh);
       if (out.ok) {
         after?.();
-        void readInfo();
+        void refreshInfo();
       }
       return out;
     };
-  const stagedSpec: FormSpec<any> = { ...DECISIONS_FORM, write: withRead(DECISIONS_FORM.write) };
+
+  let stagedBinding: FormBinding<any> | undefined;
+  /**
+   * The staged form's read is the screen's one GET decisions on open and on Try Again: it hands its info to the source
+   * (the key row, chain, path and status chip), and if the model list's own read failed it reads that again too (W3).
+   */
+  const stagedSpec: FormSpec<any> = {
+    ...DECISIONS_FORM,
+    read: async (t) => {
+      const retryOptions = optionsFailed.get() && stagedBinding?.saving() !== true;
+      try {
+        const out = (await DECISIONS_FORM.read(t)) as Awaited<ReturnType<typeof DECISIONS_FORM.read>> & { info?: DecisionSettingsInfo };
+        info.set(out.info ?? null);
+        if (retryOptions) await readOptions();
+        return out;
+      } catch (err) {
+        info.set(null);
+        throw err;
+      }
+    },
+    write: async (t, next, fresh) => {
+      const out = (await DECISIONS_FORM.write(t, next, fresh)) as Awaited<ReturnType<typeof DECISIONS_FORM.write>> & { info?: DecisionSettingsInfo };
+      if (out.ok) {
+        if (out.info) info.set(out.info);
+        else await refreshInfo();
+      }
+      return out;
+    },
+  };
   const keySpec: FormSpec<any> = {
     ...DECISIONS_KEY_FORM,
-    write: withRead(DECISIONS_KEY_FORM.write, () => say("Jev key saved.")),
+    write: withRefresh(DECISIONS_KEY_FORM.write, () => say("Jev key saved.")),
   };
 
   const forms: FormBinding<any>[] = [];
   const formOptions = decisionsFormOptions(() => info.get()?.key.source === "env");
   const staged = createForm(stagedSpec, transport, cells, formOptions(DECISIONS_FORM, () => forms));
+  stagedBinding = staged;
   const keyForm = createForm(keySpec, transport, cells, formOptions(DECISIONS_KEY_FORM, () => forms));
   forms.push(staged, keyForm);
 
@@ -131,7 +161,7 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
       probe.set(a.body);
       // The probe also checked the key: show that at once, then take the server's own status.
       info.set(info.get() ? { ...info.get()!, chain: a.body.chain, key: keyAfterProbe(info.get()!.key, a.body) } : info.get());
-      void readInfo();
+      void refreshInfo();
       return { status: "saved", notes: [] };
     },
     transport,
@@ -160,7 +190,13 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
    */
   const saveKey = createAction(
     DECISIONS["decisions.save-key"],
-    async () => keyForm.save(),
+    async () => {
+      const out = await keyForm.save();
+      // A refused or failed key is already said once under the box by the key row (decisions.jev-key#failed, DEC-016):
+      // the action keeps no second copy for ButtonRow to draw (W4).
+      if (out.status === "refused" || out.status === "failed") return { status: "skipped", why: "clean" };
+      return out;
+    },
     transport,
     cells,
     {
@@ -179,7 +215,7 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
       // The box comes back empty after a removal: the earlier save's "Saved." (atOnce) goes with it.
       keyForm.discard();
       say("Jev key removed.");
-      void readInfo();
+      void refreshInfo();
       return { status: "saved", notes: [] };
     },
     transport,
@@ -218,11 +254,16 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
   };
   const open = async (): Promise<void> => {
     clearTemporary();
-    await Promise.all([staged.load(), keyForm.load(), readInfo(), readOptions()]);
+    await Promise.all([staged.load(), keyForm.load(), readOptions()]);
   };
   const close = (): void => clearTemporary();
 
   return { staged, keyForm, forms, source, actions, open, close };
+}
+
+/** The page's three declared actions, handed to PageView so Kit's endVisit clears their errors and open confirms (W1). */
+export function decisionsPageActions(actions: DecisionsLive["actions"]): Readonly<Record<string, ActionBinding>> {
+  return { "decisions.test": actions.test, "decisions.save-key": actions.saveKey, "decisions.remove-key": actions.removeKey };
 }
 
 // ---- The live page's one instance: the page, R1's render tests and the screen's tests use the export below ----

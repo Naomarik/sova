@@ -41,6 +41,7 @@ interface ServerOpts {
   rejectKey?: boolean;
   removeFails?: boolean;
   probeFails?: boolean;
+  optionsFail?: boolean;
   warnings?: string[];
 }
 
@@ -53,6 +54,8 @@ function server(o: ServerOpts = {}) {
     puts: [] as DecisionSettings[],
     keyPuts: [] as string[],
     keyFail: (o.rejectKey ? 422 : null) as 422 | 500 | null,
+    failGet: o.getFails === true,
+    optionsFail: o.optionsFail === true,
     warnings: [...(o.warnings ?? [])],
   };
   const info = (): DecisionSettingsInfo => infoOf(s.doc, s.key, s.chain);
@@ -61,8 +64,12 @@ function server(o: ServerOpts = {}) {
     const method = req?.method ?? "GET";
     s.calls.push(`${method} ${path}`);
     if (path === "/api/settings/decisions" && method === "GET") {
-      if (o.getFails) return Response.json({ error: "boom" }, { status: 500 });
+      if (s.failGet) return Response.json({ error: "boom" }, { status: 500 });
       return Response.json(info());
+    }
+    if (path === "/api/settings/decisions/options" && method === "GET") {
+      if (s.optionsFail) return Response.json({ error: "options broke" }, { status: 500 });
+      return Response.json(OPTIONS);
     }
     if (path === "/api/settings/decisions" && method === "PUT") {
       if (o.putHangs) return new Promise<never>(() => {});
@@ -94,34 +101,94 @@ function server(o: ServerOpts = {}) {
 }
 
 function liveFor(o: ServerOpts = {}) {
-  const { s, t, info } = server(o);
+  const { s, t } = server(o);
   const announces: string[] = [];
   let infoReads = 0;
   let optionReads = 0;
+  const getJson = async <T,>(path: string): Promise<T> => {
+    const res = await t(path);
+    const body = (await res.json().catch(() => null)) as { error?: string } | T | null;
+    if (!res.ok) throw new Error((body as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+    return body as T;
+  };
   const live = createDecisionsLive({
     transport: t,
     cells: plainCells,
     announce: (w) => announces.push(w),
     readInfo: async () => {
       infoReads++;
-      return info();
+      return getJson<DecisionSettingsInfo>("/api/settings/decisions");
     },
     readOptions: async () => {
       optionReads++;
-      return OPTIONS;
+      return getJson<DelegateOptions>("/api/settings/decisions/options");
     },
   });
   return { s, t, live, announces, reads: () => ({ infoReads, optionReads }) };
 }
 
-test("opening the screen reads both forms, the info and the model list; nothing before open", async () => {
+function countsOf(calls: readonly string[]) {
+  const out = { getDecisions: 0, getOptions: 0, putDecisions: 0, keyOps: 0 };
+  for (const c of calls) {
+    if (c === "GET /api/settings/decisions") out.getDecisions++;
+    else if (c === "GET /api/settings/decisions/options") out.getOptions++;
+    else if (c === "PUT /api/settings/decisions") out.putDecisions++;
+    else if (/^(PUT|DELETE) \/api\/settings\/decisions\/key$/.test(c) || c === "POST /api/settings/decisions/probe") out.keyOps++;
+  }
+  return out;
+}
+
+test("opening the screen reads the staged form once (with its info) and the model list once; nothing before open", async () => {
   const { s, live, reads } = liveFor();
   assert.deepEqual(reads(), { infoReads: 0, optionReads: 0 }, "nothing is read before the screen opens");
   assert.deepEqual(s.calls, [], "no request is sent before the screen opens");
   await live.open();
-  assert.deepEqual(reads(), { infoReads: 1, optionReads: 1 }, "the info and the model list are read on open");
-  assert.ok(s.calls.filter((c) => c === "GET /api/settings/decisions").length >= 2, "both forms read on open");
+  assert.deepEqual(reads(), { infoReads: 0, optionReads: 1 }, "the model list is read on open; the info comes with the staged form's read");
+  assert.deepEqual(countsOf(s.calls), { getDecisions: 1, getOptions: 1, putDecisions: 0, keyOps: 0 }, "one GET decisions (staged read, carrying info) and one GET options");
+  assert.equal(live.source.info()?.file, "/tmp/decisions.json", "the staged read's info reached the source");
   assert.deepEqual(live.source.forms(), [live.staged, live.keyForm], "the source carries the page's forms, staged first");
+});
+
+test("W5: request counts match today's per open, staged save, Try Again and key actions", async () => {
+  // Today's counts, read at master: src/components/DecisionSettings.tsx:66-67 createResource(getDecisionSettings) and
+  // createResource(getDecisionOptions) → open needs 1 GET decisions + 1 GET options; :81 a staged PUT's response sets
+  // info (no GET after; src/lib/decision-draft.ts:40-45 reads then writes, GET + PUT); :205 Try Again refetches info
+  // once; :116/:131/:151 key save / remove / probe each refetch info once after the PUT/DELETE/POST.
+  const { s, live } = liveFor();
+  await live.open();
+  assert.deepEqual(countsOf(s.calls), { getDecisions: 1, getOptions: 1, putDecisions: 0, keyOps: 0 }, "open: 1 GET decisions + 1 GET options");
+  s.calls = [];
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(s.calls, [], "idle after open sends nothing");
+  // Staged save: the form's pre-write read and the PUT; its response sets info, no GET after.
+  (live.staged.field("decisions.attention" as never) as unknown as { pick(v: unknown): void }).pick(true);
+  assert.equal((await live.staged.save()).status, "saved");
+  assert.deepEqual(countsOf(s.calls), { getDecisions: 1, getOptions: 0, putDecisions: 1, keyOps: 0 }, "staged save: GET decisions then PUT decisions, no GET after");
+  // Try Again after a failed read: one GET decisions (what PageView's Try Again loads; the key form reads no route).
+  const failed = liveFor({ getFails: true });
+  await failed.live.open();
+  assert.ok(failed.live.staged.loadError() !== null, "the first read failed");
+  failed.s.failGet = false;
+  failed.s.calls = [];
+  await Promise.all(failed.live.forms.filter((f) => f.loadError() !== null).map((f) => f.load()));
+  assert.deepEqual(countsOf(failed.s.calls), { getDecisions: 1, getOptions: 0, putDecisions: 0, keyOps: 0 }, "Try Again after a failed read: one GET decisions");
+  // Key actions: the action plus one GET decisions (refetchInfo), as today.
+  const keyed = liveFor();
+  await keyed.live.open();
+  keyed.s.calls = [];
+  const keyField = keyed.live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void };
+  keyField.input(`ts_${"a".repeat(32)}`);
+  await keyed.live.actions.saveKey.press(() => Promise.resolve(true));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(countsOf(keyed.s.calls), { getDecisions: 1, getOptions: 0, putDecisions: 0, keyOps: 1 }, "Save Key: PUT key + one GET decisions");
+  keyed.s.calls = [];
+  await keyed.live.actions.removeKey.press(() => Promise.resolve(true));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(countsOf(keyed.s.calls), { getDecisions: 1, getOptions: 0, putDecisions: 0, keyOps: 1 }, "Remove Key: DELETE + one GET decisions");
+  keyed.s.calls = [];
+  await keyed.live.actions.test.press(() => Promise.resolve(true));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(countsOf(keyed.s.calls), { getDecisions: 1, getOptions: 0, putDecisions: 0, keyOps: 1 }, "Test Decisions: probe + one GET decisions");
 });
 
 test("a failed read says nothing under Test Decisions, never the server's raw words (V1)", async () => {
@@ -161,12 +228,13 @@ test("Save Key saves through the key form, is held for a bad key, and a saved ke
   assert.deepEqual(announces, ["Jev key saved."], "a saved key is announced through the passed announce");
 });
 
-test("a refused key save announces nothing", async () => {
+test("a refused key save announces nothing and keeps its reason only on the key row (W4)", async () => {
   const { live, announces } = liveFor({ rejectKey: true });
   await live.open();
   (live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
   const out = await live.actions.saveKey.press(() => Promise.resolve(true));
-  assert.equal(out.status, "refused");
+  assert.equal(out.status, "skipped", "the key row says the refusal; the action carries no second copy");
+  assert.equal(live.actions.saveKey.error(), null, "no action error line over the row's own");
   assert.match(live.keyForm.error()?.message ?? "", /^Jev didn't accept that key, so it wasn't saved\. invalid api key\.$/);
   assert.deepEqual(announces, [], "no announcement on a refusal");
 });
@@ -195,7 +263,9 @@ test("V2: a refused key (422) keeps the typed key in the box, and Save Key sends
   const key = `ts_${"a".repeat(32)}`;
   field.input(key);
   const bad = await live.actions.saveKey.press(() => Promise.resolve(true));
-  assert.equal(bad.status, "refused");
+  assert.equal(bad.status, "skipped", "the key row carries the refusal (W4 suppresses the action's copy)");
+  assert.equal(live.actions.saveKey.error(), null);
+  assert.match(live.keyForm.error()?.message ?? "", /^Jev didn't accept that key/);
   assert.equal(field.text(), key, "the refused key stays in the box");
   assert.deepEqual(s.keyPuts, [key], "the first Save Key sent the typed key");
   assert.deepEqual(announces, [], "a refused key announces nothing");
@@ -214,7 +284,9 @@ test("V2: a failed key save (500) keeps the typed key in the box, and Save Key s
   field.input(key);
   s.keyFail = 500;
   const bad = await live.actions.saveKey.press(() => Promise.resolve(true));
-  assert.equal(bad.status, "failed");
+  assert.equal(bad.status, "skipped", "the key row carries the failure (W4 suppresses the action's copy)");
+  assert.equal(live.actions.saveKey.error(), null);
+  assert.match(live.keyForm.error()?.message ?? "", /The key wasn't saved\.$/);
   assert.equal(field.text(), key, "the key stays in the box after a failed save");
   assert.deepEqual(announces, [], "a failed key save announces nothing");
   s.keyFail = null;
@@ -373,13 +445,14 @@ test("Cancel in the key box discards what was typed and closes the box", async (
   assert.equal(editing, false, "Cancel closes the box");
 });
 
-test("a save that lands re-reads the info (the chip and chain line follow the answer)", async () => {
+test("a key save that lands re-reads the info once (the chip and chain line follow the answer)", async () => {
   const { live, reads } = liveFor();
   await live.open();
-  assert.equal(reads().infoReads, 1);
+  assert.equal(reads().infoReads, 0, "open's info came with the staged read");
   (live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void }).input(`ts_${"a".repeat(32)}`);
   assert.equal((await live.actions.saveKey.press(() => Promise.resolve(true))).status, "saved");
-  assert.ok(reads().infoReads >= 2, "the info was read again after the save landed");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(reads().infoReads, 1, "the info was read once after the key save landed");
 });
 
 test("Check Again reads the model list again through the source", () => {

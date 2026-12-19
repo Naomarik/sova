@@ -5,25 +5,28 @@
  * (the pick is this browser's, stored through the client source; the sets are the host's, saved through the route).
  *
  * What the screen draws, by the page's parts:
- * - editor `keyboard-set` over `keyboard.set`: the read-only pick showing the set in force in this browser (Kit item
- *   24's select row is not on the kit yet, listed as a gap), named by the declaration's label.
+ * - editor `keyboard-set` over `keyboard.set`: the working pick (a kit Select primitive over the field binding until
+ *   Kit 142's runtime-choice select row: options per shared set, saved in this browser with no request, off while
+ *   naming or reading), named by the declaration's label.
  * - views `set-notices` (the newer, damaged, stale and fallback notices with Dismiss; the changed-defaults line with
- *   Show Them / Show All Keys and the Dismiss button of the declared action) and `set-actions` (New Set, Rename Set,
- *   Delete Set with its inline confirm and the naming form; the set actions' declared bindings run the save through
- *   the form).
+ *   Show Them / Show All Keys and the Dismiss button of the declared action) and `set-actions` (New Set / Rename Set
+ *   local openers, the naming form's Kit ButtonRow submits, Delete Set on Kit ButtonRow with Kit's confirm filled
+ *   from live values, its last-set branch kept focusable until Kit 142).
  * - editor `key-rows` over `keyboard.sets`: the Find an action search, the grouped action rows (one `form.part` per
- *   action, the key button recording through the keyboard rules) and every temporary state under a row (prompts,
- *   refusals, a browser or system warning, a taken key's swap or use-here, standing clashes and Take It From).
- * - view `reset-all`: Reset All Keys with its inline confirm and Undo.
+ *   action, the key button recording through the keyboard rules, No Key shown only while that row's recorder listens)
+ *   and every temporary state under a row (prompts, refusals, a browser or system warning, a taken key's swap or
+ *   use-here, standing clashes and Take It From).
+ * - view `reset-all`: Reset All Keys on Kit ButtonRow with Kit's confirm and a live-filled question; Undo stays raw
+ *   until Kit 142 declares keyboard.reset-all#undo.
  *
  * Per-item temporary state (the open naming form, a confirm, a recording, a judged key, the Show Them filter and the
  * search) lives here and resets when the set in force changes (`syncSet`, called by the screen's effect and each
  * handler), when the screen is left or Settings closes (`reset`, the screen component's cleanup).
  *
- * Gaps (each interim listed in the screen's report): the pick is read-only (Kit 24); the key buttons and recorder are
- * native buttons inside the G3 editor until Kit 100/88; the set actions and Reset All Keys draw their own buttons
- * over the declared `createAction` bindings and show today's confirm sentences (deleteQuestion, resetAllQuestion)
- * until Kit 101 / a screen-built question for templated confirms.
+ * Gaps, known reds tied to Kit 142 (listed in the screen's report): the pick's runtime-choice select row (KEY-003),
+ * keyboard.sets#no-key and keyboard.reset-all#undo parts (KEY-037, KEY-041), the templated part labels for Reset and
+ * Take It From (KEY-038, KEY-036), the judged key confirm raised by KeyRecorderRow (KEY-032/033/034) and the
+ * focusable disabled ButtonRow for Delete Set's last-set state (KEY-022).
  */
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";

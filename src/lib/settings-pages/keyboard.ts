@@ -4,15 +4,15 @@ import type { Page } from "../../../shared/settings-kit";
  * Settings → Keyboard's page (shared/settings-kit/page.ts; tab id `keyboard`), as its brief places the 42 inventory
  * items (settings-parallel/briefs/keyboard.md): Keyboard set, Find an action, Reset all keys — the 22nd screen, in
  * Personal settings after Themes, with J's look (no J panel: plan f3). Everything saves at once; there is no footer
- * form. The pick (`keyboard.set`) is a bespoke editor (read-only until Kit item 24: a select row); the key rows
- * (`keyboard.sets`) are a bespoke G3 editor over one `form.part` per action; the set actions and notices, and Reset
- * all keys with its confirm and Undo, are the screen's views. Labels, choices and stores are the declarations';
- * hints, notices, prompts and confirm sentences are today's wording (src/components/KeyboardSettings.tsx and
- * src/lib/keyboard-edits.ts).
+ * form. The pick (`keyboard.set`) is a bespoke editor (a kit Select over the field binding until Kit 142's
+ * runtime-choice select row); the key rows (`keyboard.sets`) are a bespoke G3 editor over one `form.part` per action;
+ * the set actions and notices, and Reset all keys with its confirm and Undo, are the screen's views. Labels, choices
+ * and stores are the declarations'; hints, notices, prompts and confirm sentences are today's wording
+ * (src/components/KeyboardSettings.tsx and src/lib/keyboard-edits.ts).
  *
- * Not drawn yet, the brief's gaps, each with its interim: the set pick is read-only (item 24); the key rows' buttons
- * and recorder are native buttons inside the G3 editor until Kit 100/88; the set actions' marks are drawn by the
- * editor's own buttons over the declared action bindings until Kit 82/52. When-lines print nothing (ruling 8).
+ * Known gaps, tied to Kit 142: the runtime-choice select row (KEY-003), keyboard.sets#no-key and
+ * keyboard.reset-all#undo parts, templated part labels for Reset / Take It From, the judged key confirm raised by
+ * KeyRecorderRow, and a focusable disabled ButtonRow for Delete Set's last-set state. When-lines print nothing (ruling 8).
  */
 export const PAGE = {
   screen: "keyboard",

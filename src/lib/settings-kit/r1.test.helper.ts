@@ -406,13 +406,15 @@ function defaultsOf(spec: FormSpec<any>): FormRead<any> {
 
 /** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
 export type WriteMode = "fail" | "partial" | "hang" | "notes";
+/** What R1's failing reads say: the server's own text, which only the read-failed banner draws. */
+export const R1_READ_FAILED = "r1: the server could not answer";
 /** What the server says about a landed save in the saved-with-notes state. */
 export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
   return {
     ...spec,
     read: (async () => {
-      if (mode.read === "fail") throw new Error("r1: the server could not answer");
+      if (mode.read === "fail") throw new Error(R1_READ_FAILED);
       return defaultsOf(spec);
     }) as FormSpec<any>["read"],
     write: (async (): Promise<WriteAnswer<any>> => {
@@ -542,6 +544,26 @@ export function elementsOf(out: string, mark: string): string[] {
   return found;
 }
 
+/** What R1's failing facts say as their error: a server's own text, which a page never draws while its read failed. */
+export const R1_FACT_RAW = "r1: the fact's server said no";
+
+/**
+ * Each fact bound as failing, its error the server's own text (R1_FACT_RAW), as a binding that passed it on would:
+ * drawn in the read-failed state, the page must say none of it.
+ */
+export const failingFacts = (facts: Readonly<Record<string, FactBinding>> | undefined): Record<string, FactBinding> =>
+  Object.fromEntries(Object.entries(facts ?? {}).map(([id, f]) => [id, { decl: f.decl, text: () => null, loading: () => false, error: () => R1_FACT_RAW }]));
+
+/**
+ * The server's texts (`raws`) a read-failed render draws anywhere but its read-failed banner (`frame:<screen>#load-error`,
+ * which says the read's reason by design): a row, a fact or a line repeating the server's text is the item 58 defect.
+ */
+export function rawOutsideBanner(out: string, screen: string, raws: readonly string[]): string[] {
+  let rest = out;
+  for (const el of elementsOf(out, `frame:${screen}#load-error`)) rest = rest.replace(el, "");
+  return raws.filter((r) => rest.includes(r));
+}
+
 /** The element with this id, whole, in a string render; null when there is none. */
 export function elementById(out: string, id: string): string | null {
   const at = out.indexOf(` id="${id}"`);
@@ -607,14 +629,14 @@ export const quotesOf = (text: string): string[] => [...plainQuotes(text.split("
 
 /**
  * Whether one of `texts` (each one marked element's text) says the quoted words `q`, quotes made plain on both sides:
- * a `<name>` placeholder stands for any text, a leading "… " for the start of the sentence and a trailing " …" for its
+ * a `<name>` or `{name}` placeholder stands for any text, a leading "… " for the start of the sentence and a trailing " …" for its
  * end ("Unavailable: …"), so only the rest is looked for; a "…" written onto a word ("Checking…") is the word's own. Each element is matched on its own, so a placeholder never spans two banners.
  */
 export function saysQuote(q: string, texts: readonly string[]): boolean {
   const tail = plainQuotes(q)
     .replace(/^(?:…|\.\.\.)\s+/, "")
     .replace(/\s+(?:…|\.\.\.)$/, "");
-  const parts = tail.split(/<[^<>]+>/);
+  const parts = tail.split(/<[^<>]+>|\{[^{}]+\}/);
   const plain = texts.map(plainQuotes);
   if (parts.length === 1) return plain.some((t) => t.includes(tail));
   const re = new RegExp(parts.map(escapeRe).join(".+?"));
@@ -1052,6 +1074,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
+    // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions }));
+    assert.deepEqual(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), [], `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
     const readBanner = readFailed.indexOf(`data-item="frame:${screen}#load-error"`);

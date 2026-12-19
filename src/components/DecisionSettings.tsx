@@ -5,7 +5,6 @@ import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import {
   chainLine,
   jevChip,
-  keyInputIssue,
   offeredSuggestions,
   probeLine,
   suggestionLabel,
@@ -234,10 +233,6 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
   const savingKey = () => saveAction().running() || decisionsKeyForm.saving();
   const removingKey = () => removeAction().running();
   const busy = () => savingKey() || removingKey();
-  const typedIssue = () => {
-    const text = field.text();
-    return text.trim() ? keyInputIssue(text) : null;
-  };
   /** The key form's own failed save: the row says it under the box (`decisions.jev-key#failed`), once only. */
   const rowFailed = () => field.atOnce()?.state === "failed";
   /**
@@ -285,7 +280,6 @@ function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
         <div class="decisions-key" data-item={rowFailed() ? "decisions.jev-key#refused" : undefined}>
           <div data-item="decisions.jev-key#enter">
             <TextRow field={field} copy={{ placeholder: "Paste a key" }} />
-            <Show when={typedIssue()}>{(issue) => <span class="field-error">{issue()}</span>}</Show>
           </div>
           <Show when={present()}>
             <button

@@ -210,6 +210,11 @@ export const DECISION_SNAPSHOTS: Readonly<Record<string, DecisionStateData>> = {
     shows: ["decisions.jev-key#enter", "decisions.jev-key#about", "decisions.jev-key#cancel", "decisions.save-key"],
     snapshot: { info: info({ key: KEY_UNVERIFIED }), options: OPTIONS, optionsFailed: false, keyEditing: true },
   },
+  "key-empty": {
+    shows: ["decisions.jev-key"],
+    snapshot: { info: info(), options: OPTIONS, optionsFailed: false },
+    edit: typeKey(""),
+  },
   "key-invalid-space": {
     shows: ["decisions.jev-key"],
     snapshot: { info: info(), options: OPTIONS, optionsFailed: false },

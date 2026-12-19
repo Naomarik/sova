@@ -179,11 +179,21 @@ test("the key form: never reads a key back, trims and stores it; a key Jev rejec
   assert.deepEqual(out, { status: "refused", message: "Jev didn't accept that key, so it wasn't saved. That key was revoked.", partial: false, http: 422 });
   assert.deepEqual(second.error(), { message: "Jev didn't accept that key, so it wasn't saved. That key was revoked.", partial: false });
 
-  const short = keyServer({ status: 400, body: { error: "Paste the whole key: 20 to 512 characters, no spaces." } });
+  // A key that fails the box's own rule (JEV_KEY_RULE, declared on decisions.jev-key) is never sent; the box says why.
+  const short = keyServer({ status: 400, body: { error: "That doesn't look like a Jev key." } });
   const third = createForm(DECISIONS_KEY_FORM, short.t, plainCells);
   await third.load();
   third.field("decisions.jev-key").input("short");
-  const refused = await third.save();
+  assert.equal(third.field("decisions.jev-key").problem(), "That doesn't look like a Jev key.");
+  assert.deepEqual(await third.save(), { status: "skipped", why: "invalid" });
+  assert.deepEqual(short.state.puts, [], "an invalid key is never sent");
+
+  // A key the box takes and the server refuses answers in the server's words, then "The key wasn't saved." (DEC-016).
+  const refusedServer = keyServer({ status: 400, body: { error: "Paste a key." } });
+  const fourth = createForm(DECISIONS_KEY_FORM, refusedServer.t, plainCells);
+  await fourth.load();
+  fourth.field("decisions.jev-key").input("proof-key-cccccccccccccccc");
+  const refused = await fourth.save();
   assert.equal(refused.status, "refused");
-  assert.equal(refused.status === "refused" && refused.message, "Paste the whole key: 20 to 512 characters, no spaces. The key wasn't saved.");
+  assert.equal(refused.status === "refused" && refused.message, "Paste a key. The key wasn't saved.");
 });

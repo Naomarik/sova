@@ -140,6 +140,15 @@ test("a quote's <name> placeholder stands for any text within one marked element
   assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
 });
 
+test("a quote's {name} placeholder stands for any text, as a <name> one does", () => {
+  assert.ok(saysQuote("Remove {title}? Its program stops.", ["Remove Browser? Its program stops."]));
+  assert.ok(saysQuote("From {target} at {short commit}", ["From main at 1a2b3c4"]), "two placeholders, one with a space");
+  assert.ok(!saysQuote("Remove {title}?", ["Remove ?"]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("Remove {title}?", ["Delete Browser?"]), "the words around a placeholder must match");
+  assert.ok(!saysQuote("Remove {title}? Its program stops.", ["Remove Browser?", "Its program stops."]), "never across two marked elements");
+  assert.deepEqual(unsaidWords(`"Let {name} list files"`, ["Let Browser list files"]), []);
+});
+
 test("a quote's trailing \" …\" stands for the end of its sentence, like the leading one; a \"…\" on a word is the word's own", () => {
   assert.ok(saysQuote("Unavailable: …", ["Unavailable: Jev is off and there's no fallback."]));
   assert.ok(saysQuote("Unavailable: ...", ["Unavailable: no key."]));

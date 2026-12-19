@@ -23,8 +23,6 @@ import {
   found,
   onToast,
   placeLines,
-  removeQuestion,
-  reviewTitle,
   rowActions,
   rulesLine,
   runsLine,
@@ -32,6 +30,7 @@ import {
   STATE_WORD,
   throughWords,
 } from "../lib/extensions-settings";
+import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import {
   closeAdd,
   extensionsAdd,

@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PLACE_WORDS, placeLines, reviewTitle } from "./extensions-settings";
+import { PLACE_WORDS, placeLines } from "./extensions-settings";
+import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import { SCREEN_PLACES } from "../../shared/extension-offers";
 
 test("the review's title says what it does, in the extension's own title", () => {
   assert.equal(reviewTitle("install", "Stand-in"), "Add Stand-in?");
   assert.equal(reviewTitle("approve", "Stand-in"), "Approve Stand-in?");
   assert.equal(reviewTitle("folder", "Stand-in"), "Use this folder for Stand-in?");
+});
+
+test("Remove's question names the extension and what stays", () => {
+  assert.equal(
+    removeQuestion("Stand-in"),
+    "Remove Stand-in? Its program stops and its key stops working. Old cards say it's no longer installed. Your folder stays.",
+  );
 });
 
 test("the review names each place on Sova's screens it adds to, one line each, in Sova's order", () => {

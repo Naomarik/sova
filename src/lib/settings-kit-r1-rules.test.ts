@@ -91,6 +91,28 @@ test("a quote's <name> placeholder stands for any text within one marked element
   assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
 });
 
+test("a quote's trailing \" …\" stands for the end of its sentence, like the leading one; a \"…\" on a word is the word's own", () => {
+  assert.ok(saysQuote("Unavailable: …", ["Unavailable: Jev is off and there's no fallback."]));
+  assert.ok(saysQuote("Unavailable: ...", ["Unavailable: no key."]));
+  assert.ok(!saysQuote("Unavailable: …", ["Not available: no key."]), "a head that differs is unsaid");
+  assert.ok(saysQuote("Asks <first>, then …", ["Asks Jev, then qwen3 (Ollama)."]), "with a placeholder");
+  assert.ok(saysQuote("Checking…", ["Checking…"]));
+  assert.ok(!saysQuote("Checking…", ["Checking"]), "an ellipsis written onto a word stays part of it");
+});
+
+test("a named state may draw busy only a button it has running; a row busy as if reading never", async () => {
+  const { busyInState } = await import("./settings-kit/r1.test.helper");
+  const running = new Set(["decisions.test"]);
+  const busyButton = `<button type="button" class="button" data-item="decisions.test" disabled aria-busy="true">`;
+  const drawn = `<div>${busyButton}Asking…</button></div>`;
+  assert.deepEqual(busyInState(drawn, running), [], "the running button is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [busyButton], "a busy button the state doesn't have running");
+  const readingRow = `<div class="row-text" data-item="decisions.jev-key" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${readingRow}<input /></div>${drawn}`, running), [readingRow], "a row busy as if reading");
+  const rowOfButton = `<div class="field row-button" data-row="decisions.test" aria-busy="true">`;
+  assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
+});
+
 test("R1 makes a screen's forms with its own form options (R1Parts.options): one form's save locks the other, on the page too", async () => {
   const { loadR1Screen, formsOver, elementsOf } = await import("./settings-kit/r1.test.helper");
   const { OPTIONS_LOCKED, OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
@@ -201,4 +223,19 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   const checked = (out: string) => /<input\b[^>]*\schecked/.test(elementsOf(out, "alignment.review")[0] ?? "");
   assert.deepEqual(named.map((n) => checked(n.out)), [true, false], "a state isn't drawn as its own enter() put it");
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
+});
+
+test("R1's named states: the buttons a state has running are the ones it may draw busy", async () => {
+  const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_RUNNING" });
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "reset", items: [{ row: "alignment.review" }, { button: "alignment.reset" }] }] };
+  const [n] = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual([...n!.running], ["alignment.reset"], "the state's running button isn't known");
+  assert.match(n!.out, /<button[^>]*data-item="alignment\.reset"[^>]*aria-busy="true"/);
+  assert.deepEqual(busyInState(n!.out, n!.running), [], "the running button refused");
+  assert.equal(busyInState(n!.out, new Set()).length, 1);
 });

@@ -24,7 +24,7 @@ import { PageView, type MultiFormWords } from "./form/page";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { Banner, Chip, CopyButton } from "./ui";
-import { sentence } from "./WorkerSlotRow";
+import { sentence } from "../lib/sentence";
 
 /** The words each form's banners say (PUB-007, PUB-110, PUB-054): the setting's, and the visitor switches' own. */
 export const PUBLIC_LINKS_WORDS: MultiFormWords = Object.assign(

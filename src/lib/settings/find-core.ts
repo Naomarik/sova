@@ -171,11 +171,17 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
       const at = sectionEntries.findIndex((e) => e.section === sectionId);
       if (at < 0) continue;
       const entry = sectionEntries[at]!;
+      const labelOf = (id: string) => rows.find((r) => r[0] === id)?.[2];
       const titled = f.items.find((id) => {
-        const row = rows.find((r) => r[0] === id);
-        return !!row && normalizeWords(row[2]) === normalizeWords(entry.label);
+        const label = labelOf(id);
+        return !!label && normalizeWords(label) === normalizeWords(entry.label);
       });
-      sectionEntries[at] = { ...entry, text: tokensOf([entry.text, ...f.text]), names: namesOf([...entry.names, ...f.names]), item: titled ?? f.items[0]! };
+      const item = titled ?? f.items[0]!;
+      const own = labelOf(item);
+      // The fold keeps one hit, but it reads the setting's own name when that differs from the section's heading
+      // (main chat's ruling F2: "Ingress port", not "Through another computer"); otherwise it reads the heading.
+      const label = own && normalizeWords(own) !== normalizeWords(entry.label) ? own : entry.label;
+      sectionEntries[at] = { ...entry, label, text: tokensOf([entry.text, ...f.text]), names: namesOf([...entry.names, ...f.names]), item };
     }
     return [screenEntryOf(page), ...sectionEntries, ...own];
   });

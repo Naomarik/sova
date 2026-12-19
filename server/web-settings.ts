@@ -5,6 +5,8 @@ import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profile
 import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import { ALIGNMENT } from "../shared/settings/alignment";
+import { EXPERIMENTAL } from "../shared/settings/experimental";
+import { GENERAL } from "../shared/settings/general";
 import { inForce, type InForce } from "../shared/settings/in-force";
 import type { InForceOf } from "../shared/settings-kit/read-point";
 import type { BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
@@ -52,16 +54,9 @@ const EXPERIMENTAL_FLAGS: readonly ExperimentalFlag[] = ["antigravity"];
 const ALIGN_WORKER_CARD_KEY = "alignWorkerCard" as const;
 
 /** Every Experimental switch as the page reads them: this file's, then the one stored in its own file. */
-const experimentalNow = (stored: Record<string, unknown>): ExperimentalSettings => ({ ...knownSwitches(stored), [ALIGN_WORKER_CARD_KEY]: alignWorkerCardOn(agentRoot()) });
+const experimentalNow = (antigravity: boolean): ExperimentalSettings => ({ antigravity, [ALIGN_WORKER_CARD_KEY]: alignWorkerCardOn(agentRoot()) });
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
-
-/** The known switches out of a stored `experimental` object: `true` is on, anything else off. */
-function knownSwitches(experimental: Record<string, unknown>): ExperimentalSettings {
-  const out: Record<string, boolean> = {};
-  for (const key of EXPERIMENTAL_FLAGS) out[key] = experimental[key] === true;
-  return out as unknown as ExperimentalSettings;
-}
 
 /**
  * Settings → Experimental's Team briefing switch and mode as the extension stores them (§app/team-briefing): its own file
@@ -86,26 +81,49 @@ const reviewIn = (doc: unknown): InForce<boolean> => inForce(ALIGNMENT["alignmen
  * ignored: every archived chat is compressed at Archive (§app.session-list/archive-compression).
  */
 const STORAGE_KEYS: readonly (keyof StorageWebSettings)[] = ["chatHomes"];
-function storedStorage(data: Record<string, unknown>): StorageWebSettings {
-  const storage = isObject(data.storage) ? data.storage : {};
-  return { chatHomes: storage.chatHomes !== false };
+
+/** Each setting this file keeps: its value in force, what is stored and why (the kit's read point shape). */
+export type WebInForce = InForceOf<"alignment.review" | "experimental.antigravity" | "general.chat-homes">;
+
+/** The settings in force over one document of this file (pure): the shared in-force rule over each declaration. */
+const webIn = (doc: unknown): WebInForce => ({
+  "alignment.review": reviewIn(doc),
+  "experimental.antigravity": inForce(EXPERIMENTAL["experimental.antigravity"], { doc }),
+  "general.chat-homes": inForce(GENERAL["general.chat-homes"], { doc }),
+});
+
+/** This file's document as stored (parsed JSON), or undefined when it is missing or corrupt: nothing stored. */
+function webDoc(): unknown {
+  try {
+    return JSON.parse(readFileSync(FILE, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
-/** The defaults (every experimental switch off, storage on): what a missing, unreadable or foreign-shaped file reads as. */
-const defaults = (): WebSettings => ({ experimental: experimentalNow({}), alignment: { review: false }, storage: storedStorage({}), teamBriefing: storedTeamBriefing() });
+/**
+ * This file's one read point (rule R3): each of its settings' value in force, what is stored and why, by the shared
+ * in-force rule over the declarations (a document of another version holds nothing), read afresh at every call. The
+ * screen's GET (readWebSettings), Adversarial review at a chat's first start, the Antigravity and Chat homes switches
+ * wherever they act, all read through it; nothing else opens the file.
+ */
+export function webInForce(): WebInForce {
+  return webIn(webDoc());
+}
 
 /**
- * Read the stored settings, tolerantly: anything unexpected reads as the defaults rather than
- * throwing, because a broken settings file must not stop the server from serving.
+ * The settings as the screen reads them (GET /api/settings): this file's values in force, and the two switches kept in
+ * files of their own (team briefing, the plan hand-off) through their read points. Never throws: a broken file reads
+ * as the defaults, because it must not stop the server from serving.
  */
 export function readWebSettings(): WebSettings {
-  try {
-    const data = JSON.parse(readFileSync(FILE, "utf8")) as unknown;
-    if (!isObject(data) || data.version !== 1) return defaults();
-    return { experimental: experimentalNow(isObject(data.experimental) ? data.experimental : {}), alignment: { review: reviewIn(data).value }, storage: storedStorage(data), teamBriefing: storedTeamBriefing() };
-  } catch {
-    return defaults(); // missing or corrupt: the defaults
-  }
+  const now = webInForce();
+  return {
+    experimental: experimentalNow(now["experimental.antigravity"].value),
+    alignment: { review: now["alignment.review"].value },
+    storage: { chatHomes: now["general.chat-homes"].value },
+    teamBriefing: storedTeamBriefing(),
+  };
 }
 
 /**
@@ -205,7 +223,13 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
     const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
     if (refusal) return { error: `${refusal.error} The rest of this save was written.`, partial: true };
   }
-  return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }), teamBriefing: briefing ? { on: briefing.on, mode: briefing.mode, file: briefing.file } : storedTeamBriefing() };
+  const written = webIn(next);
+  return {
+    experimental: experimentalNow(written["experimental.antigravity"].value),
+    alignment: { review: alignment.review },
+    storage: { chatHomes: written["general.chat-homes"].value },
+    teamBriefing: briefing ? { on: briefing.on, mode: briefing.mode, file: briefing.file } : storedTeamBriefing(),
+  };
 }
 
 /**
@@ -213,20 +237,14 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
  * read afresh from the file at every call. A chat's first start (chat-manager.ts) and the settings card read it here;
  * the screen's GET (readWebSettings) reads the same rule over the same file.
  */
-export function reviewInForce(): InForceOf<"alignment.review">["alignment.review"] {
-  let doc: unknown;
-  try {
-    doc = JSON.parse(readFileSync(FILE, "utf8"));
-  } catch {
-    doc = undefined; // missing or corrupt: nothing stored
-  }
-  return reviewIn(doc);
+export function reviewInForce(): WebInForce["alignment.review"] {
+  return webInForce()["alignment.review"];
 }
 
 /** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
     Antigravity model would be listed or agy started, so turning it off takes effect at once. */
-export const antigravityOn = (): boolean => readWebSettings().experimental.antigravity;
+export const antigravityOn = (): boolean => webInForce()["experimental.antigravity"].value;
 
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
-export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;
+export const chatHomesOn = (): boolean => webInForce()["general.chat-homes"].value;
 /** Settings → General's automatic compression switch as saved now (ON unless stored false). */

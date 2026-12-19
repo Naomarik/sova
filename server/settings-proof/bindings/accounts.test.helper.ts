@@ -352,7 +352,7 @@ const CLAUDE_LOGINS = {
       return new Response("{}");
     },
     malformed: [
-      { body: { label: "x".repeat(81) }, error: /Login name/, send: (b, env) => (addedLogins(env, true), env.request(`/api/claude/accounts/${LOGIN_A}`, json("PATCH", b))) },
+      { body: { label: "x".repeat(81) }, error: /Login name/, arrange: (env) => addedLogins(env, true), send: (b, env) => env.request(`/api/claude/accounts/${LOGIN_A}`, json("PATCH", b)) },
       { body: { enabled: "yes" }, error: "enabled must be true or false", send: (b, env) => env.request(`/api/claude/accounts/${LOGIN_A}`, json("PATCH", b)) },
     ],
     places: {

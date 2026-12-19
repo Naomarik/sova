@@ -9,6 +9,7 @@
 // - omitted: a place the declaration names that the binding doesn't prove, or the reverse;
 // - an expectation that can't tell values apart;
 // - cached at start: a thing made before the save keeps what it did then (a place-side mutant);
+// - writes nothing: the save answers yes and keeps nothing (read back from the store, it holds the earlier value);
 // and the known-red case: Slim tools at 0090cc094, saved and shown while the chat's start set the flag
 // regardless (server/chat-manager.ts at that commit: `flags.slimTools` always on). That place is a
 // stand-in written to behave as that commit did, not the old tree's code: a unit file can't check it out.
@@ -71,6 +72,40 @@ test("a broken link between the save and the place turns the proof red, every wa
     sibling: S["organizations.photos-per-conversation"],
   });
   assert.ok(fails.length > 0, "the per-message limit stayed green when its value landed on the per-conversation one");
+});
+
+test("storage: a save that answers yes and keeps nothing, one that erases its neighbour, and a refusal that writes are red", async () => {
+  const { readKey, removeKey, writeKey } = await import("./store-io.test.helper");
+  const [, [d, b]] = SUBJECTS;
+  // Answers 200 and writes nothing: read back through its owner, the store holds the earlier value.
+  const nothing = await proveSetting(d, b, env, { kind: "writes-nothing" });
+  assert.ok(nothing.some((f) => f.startsWith(`${d.id}: saving `) && f.includes("was answered yes, and baton read back through its owner holds")), JSON.stringify(nothing));
+  // Keeps its own key and drops every other one of its store: the neighbour seeded beside it is gone.
+  const erasing: Binding = {
+    ...b,
+    save: async (v, e) => {
+      const r = await b.save(v, e);
+      const own = readKey(e.files, d.store, d.key);
+      removeKey(e.files, d.store, "");
+      if (own.found) writeKey(e.files, d.store, d.key, own.value);
+      return r;
+    },
+  };
+  const erased = await proveSetting(d, erasing, env);
+  assert.ok(erased.some((f) => f.startsWith(`${d.id}: saving `) && f.includes(", kept beside it in baton: it held ")), JSON.stringify(erased));
+  // Refused, and wrote anyway: the store's bytes changed.
+  const leaky: Binding = {
+    ...b,
+    save: async (v, e) => {
+      const r = await b.save(v, e);
+      if (!r.ok) writeKey(e.files, d.store, "proofLeak", true);
+      return r;
+    },
+  };
+  const leaked = await proveSetting(d, leaky, env);
+  assert.ok(leaked.some((f) => /: refusing .* changed baton's file; a refused or declined save must leave it byte for byte/.test(f)), JSON.stringify(leaked));
+  // And the subject as it stands still passes, so each red above is its breakage's.
+  assert.deepEqual(await proveSetting(d, b, env), []);
 });
 
 test("a place that keeps the value it had when it started, where the promise is from its next use, is red", async () => {
@@ -214,7 +249,8 @@ test("a place that follows from its next pass is looked at either side of one: f
 
 test("a question a function builds is asked in exactly its words, case by case; a changed sentence, a seam not naming the function, or no words built, is red", async () => {
   // The keys' declaration (its question built by src/lib/keyboard-edits.ts recordingQuestion), on a stand-in place.
-  const d = S["keyboard.sets"];
+  // Under an id of its own: its save is a stand-in that keeps nothing in the keys' store, so nothing is read back.
+  const d = { ...S["keyboard.sets"], id: "self-test.keys-stand-in" } as typeof S["keyboard.sets"];
   let now: unknown = d.default;
   const place = { seam: "src/lib/keyboard-sets.ts stand-in", observe: async () => now, expect: (v: unknown) => v, opened: { none: "a stand-in" } };
   const QUESTION = "Alt+Y is New Chat's key. Use it here, and New Chat loses its key.";

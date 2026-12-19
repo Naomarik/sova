@@ -58,10 +58,12 @@ export const subagentSettingsChat = chatKey;
     machine); null = the tab's top. Section ids are append-only: an old link names the same section. */
 export type SettingsSection = string;
 /** One ask to bring a section of one screen into view: a fresh object per ask, so asking again for the same section
-    scrolls again, and an answer or a give-up clears only its own ask. */
+    scrolls again, and an answer or a give-up clears only its own ask. `item` names a declaration inside the section (a
+    find-box hit): the scroller brings that row into view and focuses it instead of the section's heading. */
 export interface SectionAsk {
   tab: SettingsTab;
   id: SettingsSection;
+  item?: string;
 }
 const [sectionAsk, setSectionAsk] = createSignal<SectionAsk | null>(null);
 
@@ -73,9 +75,10 @@ export const settingsSection = (): SettingsSection | null => sectionAsk()?.id ??
 export const clearSettingsSection = (ask?: SectionAsk): void => {
   if (!ask || sectionAsk() === ask) setSectionAsk(null);
 };
-/** Inside an open dialog (a find-box pick): bring one of a screen's sections into view. */
-export const showSettingsSection = (tab: SettingsTab, id: SettingsSection): void => {
-  setSectionAsk({ tab, id });
+/** Inside an open dialog (a find-box pick): bring one of a screen's sections into view, and the row `item` names
+    when the pick was a declaration hit, not a section. */
+export const showSettingsSection = (tab: SettingsTab, id: SettingsSection, item?: string): void => {
+  setSectionAsk({ tab, id, ...(item ? { item } : {}) });
 };
 
 /** Why the last address opened its screen rather than the section it named, for that screen; null = nothing to say. */

@@ -1867,6 +1867,92 @@ export function partLabelProblems(screen: Screen, states: readonly string[], dec
   return [...problems];
 }
 
+/** Whether `name` is `template` filled in: each `{item}` placeholder stands for non-empty words (the item's name). */
+export function filledItemName(template: string, name: string): boolean {
+  const parts = template.split(/\{item\}/g);
+  if (parts.length < 2) return name === template;
+  return new RegExp(`^${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s\\S]+?")}$`).test(name);
+}
+
+/** One reorder control's problems (item 123): its Up and Down buttons, their labels and names, and the list's ends. */
+function reorderControlProblems(mark: string, wrapper: string, copy: { up: string; down: string; upName: string; downName: string }): string[] {
+  const problems: string[] = [];
+  const buttons = [...wrapper.matchAll(/<button\b[^>]*\sdata-reorder-by="(up|down)"[^>]*>/g)].map((m) => ({
+    by: m[1] as "up" | "down",
+    tag: m[0],
+    el: elementAt(wrapper, m.index!) ?? m[0],
+  }));
+  for (const by of ["up", "down"] as const) {
+    const found = buttons.filter((b) => b.by === by);
+    if (found.length !== 1) {
+      problems.push(`${mark}: draws ${found.length} ${by} buttons (one is expected)`);
+      continue;
+    }
+    const { tag, el } = found[0]!;
+    const visible = textOf(el);
+    const expectedVisible = by === "up" ? copy.up : copy.down;
+    if (visible !== expectedVisible) problems.push(`${mark}: its ${by} button says "${visible}", not the plain-data label "${expectedVisible}"`);
+    const name = accessibleOf(wrapper, tag, el).name;
+    const template = by === "up" ? copy.upName : copy.downName;
+    if (!name) problems.push(`${mark}: its ${by} button has no accessible name`);
+    else if (!filledItemName(template, name)) problems.push(`${mark}: its ${by} button is named "${name}", not the plain-data template "${template}" filled with the item`);
+  }
+  const index = Number(/\sdata-reorder-index="([^"]*)"/.exec(wrapper)?.[1]);
+  const count = Number(/\sdata-reorder-count="([^"]*)"/.exec(wrapper)?.[1]);
+  const off = (tag: string) => /\sdisabled(?:=""|\s|>|\/)/.test(tag) || /\saria-disabled="true"/.test(tag);
+  const up = buttons.find((b) => b.by === "up");
+  const down = buttons.find((b) => b.by === "down");
+  if (Number.isFinite(index) && Number.isFinite(count)) {
+    if (count < 2) problems.push(`${mark}: draws reorder controls for a list of ${count} item(s) (fewer than two draws none)`);
+    if (index === 0 && up && !off(up.tag)) problems.push(`${mark}: the first item's Up is on`);
+    if (index === count - 1 && down && !off(down.tag)) problems.push(`${mark}: the last item's Down is on`);
+  }
+  return problems;
+}
+
+/** Whether a page editor's copy value is a reorder control's plain-data words (a ReorderCopy). */
+const isReorderCopy = (v: unknown): v is { up: string; down: string; upName: string; downName: string } =>
+  !!v && typeof v === "object" && ["up", "down", "upName", "downName"].every((k) => typeof (v as Record<string, unknown>)[k] === "string");
+
+/**
+ * Item 123: reorder controls' plain-data marks and accessible names. In a page editor whose copy carries a
+ * ReorderCopy under a mark `<field id>#<part>` (the screen's own words for its reorder control there, e.g. Accounts'
+ * accounts.claude-order#move), every reorder control drawn in that editor's region must be marked so, and its Up and
+ * Down buttons must show the copy's visible labels and carry its accessible names (`{item}` filled with the item's
+ * name), the first item's Up and the last item's Down off. A reorder control drawn in an editor with no plain-data
+ * copy entry for its mark is red, and so is a mark that isn't a declared setting of that editor's part. Each
+ * problem is one line.
+ */
+export function reorderProblems(screen: Screen, page: Page<Screen>, states: readonly string[]): string[] {
+  const problems = new Set<string>();
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("editor" in it)) continue;
+    const editor = (it as { editor: string }).editor;
+    const declared = new Set<string>(it.settings as readonly string[]);
+    const copy = ((it as { copy?: Readonly<Record<string, unknown>> }).copy ?? {}) as Readonly<Record<string, unknown>>;
+    for (const out of states) {
+      for (const region of elementsByAttribute(out, "data-editor", editor)) {
+        for (const m of region.matchAll(/<[a-zA-Z][a-zA-Z0-9-]*\b[^>]*\sdata-reorder="[^"]*"[^>]*>/g)) {
+          const wrapper = elementAt(region, m.index!) ?? m[0];
+          const id = /\sdata-reorder="([^"]*)"/.exec(m[0])?.[1] ?? "";
+          const mark = /\sdata-item="([^"]*)"/.exec(m[0])?.[1];
+          if (!mark || mark === `${id}` || !mark.startsWith(`${id}#`) || !declared.has(id)) {
+            problems.add(`${mark ?? id}: a reorder control in the editor ${editor} draws a parity mark that isn't <field id>#<part> of one of the editor's declared settings`);
+            continue;
+          }
+          const words = copy[mark];
+          if (!isReorderCopy(words)) {
+            problems.add(`${mark}: has no plain-data reorder words in the copy of the editor ${editor} (a ReorderCopy under "${mark}")`);
+            continue;
+          }
+          for (const p of reorderControlProblems(mark, wrapper, words)) problems.add(p);
+        }
+      }
+    }
+  }
+  return [...problems];
+}
+
 /**
  * Runs R1's checks for one screen and answers every failure it found, one line each. A run never stops at its first
  * failure: a missing mark must not hide a quote, a state or the reading line. Setup a screen needs to be checked at
@@ -2152,6 +2238,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(partPickProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose accessible name isn't the plain-data label from the page copy`);
     // Item 52: a declared part button's words are its declaration's part label.
     fail(partLabelProblems(screen, [ready, ...named.map((n) => n.out)]), `${screen}: part buttons whose words aren't their declaration's part label`);
+    // Item 123: a reorder control draws its parity mark and its plain-data labels and accessible names, ends off.
+    fail(reorderProblems(screen, page, [ready, ...named.map((n) => n.out)]), `${screen}: reorder controls whose marks or names aren't the plain-data ones`);
     // Item 93: a switch list draws one switch per item, marked <id>#<item> and named by the declaration's filled template.
     const allStateOuts = [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)];
     fail(

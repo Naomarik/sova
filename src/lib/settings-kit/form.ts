@@ -94,6 +94,7 @@ export function parsePart(spec: PartSpec<unknown, unknown>, raw: string): { ok: 
     return /^-?\d+$/.test(text) ? { ok: true, value: Number(text) } : { ok: false, message: `${spec.label} must be a whole number.` };
   }
   if (spec.kind === "text") return spec.rule ? check(spec.rule, raw) : { ok: true, value: raw };
+  if (spec.kind === "list") throw new Error(`settings kit: the part ${spec.label} is a list: it is picked, not typed`);
   throw new Error(`settings kit: the part ${spec.label} is a ${spec.kind}: it is picked, not typed`);
 }
 
@@ -626,6 +627,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           u(() => {
             if (draft.get() === null) return;
             if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
+            // Item 123: a list part is picked whole, never typed: its value is an array (ReorderButtons picks a moved order).
+            if (p.kind === "list" && !Array.isArray(value)) throw new Error(`settings kit: ${key} is a list: pick a list`);
             // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
             const savedWhole = readValues()?.[id];
             const savedPart = readValues() !== null && savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;

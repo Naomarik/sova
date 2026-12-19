@@ -4,9 +4,10 @@
  * The declarations (shared/settings/mcp-servers.ts) name each per-server setting once: `mcp-servers.new-chats` is a
  * switch, `mcp-servers.tools` a list of tool names, `mcp-servers.secrets` and `mcp-servers.sign-ins` secret text. The
  * screen draws one control per server row (one New Chats switch, one Use {tool} switch per tool, one masked Value of
- * {name} box per required secret, one sign-in address box per dialog), so the form's value for each is a record keyed
- * by row (and tool or secret name), and each row's control is a `form.part` over that record. The write diffs the
- * record against the fresh read and calls the row's own route (PATCH/PUT/DELETE), so the kit's form owns the save.
+ * {name} box per required secret, one sign-in address box per dialog). The switches' values are per-row records keyed
+ * by row (and tool name) and the write diffs them against the fresh read, patching each changed row; the secret and
+ * sign-in boxes are write-only parts whose typed text never enters the form's values (Save Secret and Finish Sign-In
+ * send their own routes).
  *
  * `mcp-servers.servers` is the screen's composite (MCP-007's Add/Edit form): its parts are the form's boxes (Name,
  * Address, Command, Paste from Another Tool, Secret's Name, Secret); its value is the draft those boxes hold, kept by
@@ -142,7 +143,11 @@ export function toolPart(rowId: string, toolName: string): PartSpec<string[], bo
 }
 
 const secretSpecs = new Map<string, PartSpec<string, string>>();
-/** One required secret's masked Value of {name} box: a part of `mcp-servers.secrets` over the record of typed values. */
+/**
+ * One required secret's masked Value of {name} box: a part of `mcp-servers.secrets` whose typed text is ephemeral, as
+ * the sign-in address box is. Typing into it never changes the form's values and never makes the form dirty: only
+ * Save Secret sends the value (its own PUT), so no other save on the screen can carry it (Desk 3 P1).
+ */
 export function secretPart(rowId: string, name: string): PartSpec<string, string> {
   const key = rowPartKey(rowId, name);
   let spec = secretSpecs.get(key);
@@ -152,17 +157,9 @@ export function secretPart(rowId: string, name: string): PartSpec<string, string
       label: `Value of ${name}`,
       kind: "text",
       secret: true,
-      read: (whole) => {
-        const rec = recordOf(whole);
-        const v = rec[key];
-        return typeof v === "string" ? v : "";
-      },
-      toValue: (whole, value) => {
-        const rec = { ...recordOf(whole) };
-        if (value === "") delete rec[key];
-        else rec[key] = value;
-        return (Object.keys(rec).length ? rec : "") as unknown as string;
-      },
+      read: () => "",
+      // The value is write-only: typing it must not make the form dirty or save anything.
+      toValue: (whole) => whole ?? "",
     };
     secretSpecs.set(key, spec);
   }

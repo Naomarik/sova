@@ -1,10 +1,11 @@
 // Run: pnpm test -- src/lib/mcp-servers-live.browser.test.ts (Solid's reactive build).
 // Settings → MCP Servers' whole assembly (src/lib/mcp-servers-screen.ts createMcpServersScreen) under Solid's
-// reactive build, DOM-free: the read on open, the standing read reaching the rows, the refresh after a landed save,
-// the sign-in poll's start and stop through the injected tab opener, timers stopped on leave (root dispose), the
-// wanted row's open/clear/scroll, and the paste effect filling Name. The component calls this same assembly with
-// Sova's transport, cells, list read, setInterval, window.open, wanted-row signal and scroll; this test calls it
-// with stand-ins and proves each real call is reached through them.
+// reactive build, DOM-free: the one read on open, the standing read reaching the rows, a switch save's PATCH answer
+// reaching the standing rows with no list read after it (Desk 3 P3), the sign-in poll's start and stop through the
+// injected tab opener, timers stopped on leave (root dispose), the wanted row's open/clear/scroll, and the paste
+// effect filling Name. The component calls this same assembly with Sova's transport, cells, list read, setInterval,
+// window.open, wanted-row signal and scroll; this test calls it with stand-ins and proves each real call is reached
+// through them. Time (R6): about 0.2-0.6 s fresh (bun + Solid's browser build; no browser, no DOM).
 // Time (R6): about 0.2-0.6 s fresh (bun + Solid's browser build; no browser, no DOM).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -115,38 +116,42 @@ function mount(opts: { servers?: McpServerRow[]; wanted?: string | null } = {}) 
   };
 }
 
-test("open reads the forms and the list through the injected transport and starts the 30 s poll; a standing read reaches the rows", async () => {
+test("open reads the list once through the injected list read, starting the 30 s poll; a standing read reaches the rows", async () => {
   const w = mount();
   try {
     await flush();
     assert.equal(w.live.formServers.loaded(), true, "the Add/Edit form read on open");
     assert.equal(w.live.formRows.loaded(), true, "the cards form read on open");
-    assert.ok(w.calls.some((c) => c.method === "GET" && c.path === "/api/mcp/servers"), "the form read went through the injected transport");
-    assert.ok(w.fetchCalls() >= 1, "the standing list was read on open");
-    assert.equal(w.live.source.servers().map((r) => r.name).join(","), "alpha");
+    assert.equal(w.fetchCalls(), 1, "open reads the list once through the injected list read");
+    assert.ok(!w.calls.some((c) => c.path === "/api/mcp/servers"), "the cards form took that same read: no second list read");
+    assert.equal(w.live.source.servers().map((r) => r.name).join(","), "alpha", "the cards drew from the one read");
     const poll = w.timers.find((t) => t.ms === MCP_POLL_MS);
     assert.ok(poll, "the 30 s poll timer started");
-    // A changed standing read reaches the rows (the reactive consumers).
-    w.setServers([sampleRow({ id: "alpha", name: "alpha", newChats: true }), sampleRow({ id: "beta", name: "beta", newChats: true })]);
+    // A changed standing read reaches the rows (the reactive consumers) and the cards form's switches.
+    w.setServers([sampleRow({ id: "alpha", name: "alpha", newChats: false }), sampleRow({ id: "beta", name: "beta", newChats: true })]);
+    const before = w.fetchCalls();
     poll!.fn();
     await flush();
+    assert.equal(w.fetchCalls() - before, 1, "the 30 s timer sends one list read");
     assert.ok(w.seen.includes("alpha,beta"), `the standing read reached the rows: ${JSON.stringify(w.seen)}`);
+    assert.equal(w.live.formRows.part("mcp-servers.new-chats", newChatsPart("alpha")).value(), false, "the switch values followed the list read");
   } finally {
     w.dispose();
   }
 });
 
-test("a landed switch save refreshes the standing list through the injected list read", async () => {
+test("a landed switch save patches the row and the standing list follows the PATCH answer, with no list read", async () => {
   const w = mount();
   try {
     await flush();
-    const before = w.fetchCalls();
+    const beforeFetch = w.fetchCalls();
+    const beforeCalls = w.calls.length;
     w.live.formRows.part("mcp-servers.new-chats", newChatsPart("alpha")).pick(false);
     const out = await w.live.formRows.save();
     await flush();
     assert.equal(out.status, "saved");
-    assert.ok(w.calls.some((c) => c.method === "PATCH" && c.path === "/api/mcp/rows/alpha"), "the save used the injected transport");
-    assert.ok(w.fetchCalls() > before, "a landed save refreshes the list");
+    assert.deepEqual(w.calls.slice(beforeCalls).map((c) => `${c.method} ${c.path}`), ["PATCH /api/mcp/rows/alpha"], "the one switch sent only its PATCH");
+    assert.equal(w.fetchCalls(), beforeFetch, "no list read after the write: its answer is the row");
     assert.equal(w.live.source.servers()[0]!.newChats, false, "the standing list shows the saved switch");
   } finally {
     w.dispose();

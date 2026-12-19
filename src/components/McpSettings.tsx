@@ -542,7 +542,7 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
             type="button"
             class="button button-primary"
             data-item="mcp-servers.servers#add"
-            disabled={!field().form.loaded()}
+            disabled={props.source.answer() === null}
             aria-describedby={readingId(field()) || undefined}
             onClick={() => props.source.pressAddServer()}
           >

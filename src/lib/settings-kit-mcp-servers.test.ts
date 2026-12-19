@@ -9,7 +9,7 @@
 // sentence (UNREACHABLE).
 // Time (R6): about 1-2 s fresh; most of it importing the MCP route handlers, the auth token and the Hono app.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import type { McpServerRow, McpServers } from "../../shared/mcp";
@@ -48,7 +48,7 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const { Hono } = await import("hono");
 const { registerMcpRoutes } = await import("../../server/mcp/routes");
 const { setMcpCheckerForTests } = await import("../../server/mcp/check");
-const { readComputerList } = await import("../../server/mcp/config");
+const { computerListPath, readComputerList } = await import("../../server/mcp/config");
 const { readRow } = await import("../../server/mcp/store");
 const { hasSecret, readSecret } = await import("../../server/mcp/saved-values");
 const auth = await import("../../server/auth");
@@ -125,6 +125,18 @@ function wire(over: Partial<McpDeps> = {}): Wired {
 
 const partOf = (live: McpServersLive, spec: Parameters<McpServersLive["formServers"]["part"]>[1]) => live.formServers.part("mcp-servers.servers", spec as never);
 
+/** A transport that records every request it carries, so request counts can be held (Desk 3 P3). */
+function counting(base: Transport = transport) {
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const t: Transport = async (path, init) => {
+    const method = init?.method ?? "GET";
+    calls.push({ method, path, ...(init?.body !== undefined ? { body: JSON.parse(String(init.body)) } : {}) });
+    return base(path, init);
+  };
+  const since = (n: number): string[] => calls.slice(n).map((c) => `${c.method} ${c.path}`);
+  return { t, calls, since };
+}
+
 async function addServer(live: McpServersLive, name: string, opts: { command?: string; address?: string; secret?: string; secretName?: string } = {}): Promise<McpServerRow> {
   live.source.pressAddServer();
   partOf(live, ADD_NAME_PART).input(name);
@@ -140,7 +152,8 @@ async function addServer(live: McpServersLive, name: string, opts: { command?: s
     partOf(live, ADD_SECRET_PART).input(opts.secret);
   }
   assert.equal(live.source.canSend(), true, `${name}: the form is complete`);
-  await live.source.pressAdd();
+  const added = await live.source.addAction().press(() => Promise.resolve(true));
+  assert.equal(added.status, "saved", `${name}: Add and Check saved`);
   assert.equal(live.source.add().step, "result", `${name}: the result row shows`);
   const row = live.source.servers().find((r) => r.name === name);
   assert.ok(row, `${name}: the refreshed list has it`);
@@ -204,8 +217,9 @@ describe("the cards form saves per-row switches and secrets through its own writ
     assert.equal(readSecret(computer, "alpha", "API_TOKEN"), "new-value");
     assert.equal(secret.text(), "", "the box clears after saving");
 
-    // Remove secret: DELETE clears the saved value at once.
-    await w.live.source.pressRemoveSecret(w.live.source.servers().find((r) => r.name === "alpha")!, "API_TOKEN");
+    // Remove secret: DELETE clears the saved value at once (the component's own removeSecretAction binding).
+    const removed = await w.live.source.removeSecretAction(w.live.source.servers().find((r) => r.name === "alpha")!, "API_TOKEN").press(() => Promise.resolve(true));
+    assert.equal(removed.status, "saved");
     await flush();
     assert.equal(hasSecret(computer, "alpha", "API_TOKEN"), false);
     w.live.dispose();
@@ -333,7 +347,7 @@ describe("the live factory's actions", () => {
     partOf(stale.live, ADD_NAME_PART).input("beta");
     partOf(stale.live, ADD_ADDRESS_PART).input("https://beta.example/mcp");
     assert.equal(stale.live.source.canSend(), true);
-    await stale.live.source.pressAdd();
+    await stale.live.source.addAction().press(() => Promise.resolve(true));
     await flush();
     assert.equal(stale.live.source.add().step, "form");
     assert.equal(stale.live.source.nameError(), "There's already a server named beta.");
@@ -368,13 +382,14 @@ describe("the live factory's actions", () => {
     await w.live.open();
     const alpha = await addServer(w.live, "alpha");
     runs = [];
-    await w.live.source.pressCheck(alpha);
+    const checked = await w.live.source.checkAction(alpha).press(() => Promise.resolve(true));
+    assert.equal(checked.status, "saved");
     await flush();
     assert.deepEqual(runs, ["alpha: node alpha.js"]);
     assert.equal(w.live.source.servers().find((r) => r.name === "alpha")!.lastCheck?.ok, true);
 
     // Keep leaves it there.
-    let pending = w.live.source.pressRemove(alpha);
+    let pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.rowUi(alpha.id).confirm, true);
     w.live.source.replyConfirm(alpha, false);
@@ -383,7 +398,7 @@ describe("the live factory's actions", () => {
     assert.ok(listed().includes("alpha"));
 
     // Confirm deletes the server and its row.
-    pending = w.live.source.pressRemove(alpha);
+    pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
     await flush();
     w.live.source.replyConfirm(alpha, true);
     await pending;
@@ -403,7 +418,7 @@ describe("the live factory's actions", () => {
     };
     const w = wire({ transport: fake, fetchServers: async () => ({ servers: [row] }) });
     await w.live.open();
-    await w.live.source.pressApprove(w.live.source.servers()[0]!);
+    await w.live.source.approveAction(w.live.source.servers()[0]!).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.rowUi("alpha").error, "This server changed since you looked. Check what it runs, then approve it again.");
     assert.equal(w.live.source.rowUi("alpha").busy, false);
@@ -433,13 +448,21 @@ describe("the sign-in dialog (one DOM-free factory, 1.5 s poll)", () => {
       if (path === "/api/mcp/rows/sentry/sign-in" && method === "DELETE") return new Response(null, { status: 204 });
       return new Response("no route", { status: 404 });
     };
-    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry] }) });
+    let listReads = 0;
+    const w = wire({
+      transport: fake,
+      fetchServers: async () => {
+        listReads++;
+        return { servers: [sentry] };
+      },
+    });
     await w.live.open();
     assert.equal(w.timers.length, 1);
     assert.equal(w.timers[0]!.ms, MCP_POLL_MS);
+    const beforePoll = listReads;
     w.timers[0]!.fn();
     await flush();
-    assert.ok(calls.some((c) => c.path === "/api/mcp/servers"), "the 30 s timer reads the list");
+    assert.equal(listReads - beforePoll, 1, "the 30 s timer reads the list once through the injected list read");
 
     w.live.source.openSignIn(sentry);
     assert.equal(w.timers.length, 2);
@@ -534,10 +557,10 @@ describe("per-item temporary state resets on switching server, leaving the scree
 
     // Remove confirm on alpha, then Remove on beta: alpha's confirm closes (declined), beta's opens.
     w.live.source.pressCancelForm();
-    const pA = w.live.source.pressRemove(alpha);
+    const pA = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.rowUi("alpha").confirm, true);
-    const pB = w.live.source.pressRemove(beta);
+    const pB = w.live.source.removeAction(beta).press(() => Promise.resolve(true));
     await flush();
     assert.equal(w.live.source.rowUi("alpha").confirm, false, "switching server closes the old confirm");
     assert.equal(w.live.source.rowUi("beta").confirm, true);
@@ -592,7 +615,7 @@ describe("per-item temporary state resets on switching server, leaving the scree
     // A remove confirm open on leave is declined and closed; an open form is closed with its errors cleared.
     const w2 = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
     await w2.live.open();
-    const pending = w2.live.source.pressRemove(alpha);
+    const pending = w2.live.source.removeAction(alpha).press(() => Promise.resolve(true));
     await flush();
     w2.live.source.pressEdit(alpha);
     w2.live.setAddError("old error");
@@ -686,5 +709,350 @@ describe("the form's keyboard, paste, list refresh and words", () => {
     assert.match(checked, /^Command · 2 of 3 tools on · checked /);
     const never = rowStatusLine(addressRow({ tools: [], lastCheck: undefined }), now);
     assert.equal(never, "Address · 0 of 0 tools on · No Check yet");
+  });
+});
+
+describe("Desk 3 P1: a secret typed but not saved is not carried by another save", () => {
+  test("typing a secret and flipping another server's switch sends no PUT to any secret; Save Secret still sends it", async () => {
+    const c = counting();
+    const w = wire({ transport: c.t });
+    await w.live.open();
+    const alpha = await addServer(w.live, "alpha", { secret: "s3cret", secretName: "API_TOKEN" });
+    const beta = await addServer(w.live, "beta");
+
+    // Type a replacement secret on alpha and do not press Save Secret.
+    const box = w.live.formRows.part("mcp-servers.secrets", secretPart(alpha.id, "API_TOKEN"));
+    box.input("half-typed");
+    assert.equal(box.text(), "half-typed");
+
+    // Flipping another server's New Chats switch must not carry the typed secret.
+    const before = c.calls.length;
+    w.live.formRows.part("mcp-servers.new-chats", newChatsPart(beta.id)).pick(false);
+    await w.live.formRows.save();
+    await flush();
+    assert.deepEqual(c.since(before).filter((x) => x.includes("/secrets/") || x.startsWith("PUT ")), [], `a switch save sent the typed secret: ${JSON.stringify(c.since(before))}`);
+    assert.equal(readSecret(computer, "alpha", "API_TOKEN"), "s3cret", "the saved secret is untouched");
+
+    // The same with a tool's switch on alpha itself.
+    box.input("half-typed");
+    const beforeTool = c.calls.length;
+    w.live.formRows.part("mcp-servers.tools", toolPart(alpha.id, "write_notes")).pick(false);
+    await w.live.formRows.save();
+    await flush();
+    assert.deepEqual(c.since(beforeTool).filter((x) => x.includes("/secrets/") || x.startsWith("PUT ")), [], "a tool switch save sent the typed secret");
+    assert.equal(readSecret(computer, "alpha", "API_TOKEN"), "s3cret");
+
+    // Save Secret still sends the typed value to that server's secret route, and clears the box.
+    box.input("new-value");
+    const beforeSave = c.calls.length;
+    const alphaNow = w.live.source.servers().find((r) => r.name === "alpha")!;
+    await w.live.source.pressSaveSecret(alphaNow, "API_TOKEN");
+    await flush();
+    assert.deepEqual(c.since(beforeSave), [`PUT /api/mcp/rows/${alpha.id}/secrets/API_TOKEN`], "Save Secret sends only its own PUT");
+    assert.deepEqual(c.calls.slice(beforeSave)[0]!.body, { value: "new-value" });
+    assert.equal(readSecret(computer, "alpha", "API_TOKEN"), "new-value");
+    assert.equal(box.text(), "", "the box clears after saving");
+    w.live.dispose();
+  });
+
+  test("a secret typed for the first time is not sent by a switch save either", async () => {
+    const one = sampleRow({ id: "one", name: "one", secrets: [{ name: "API_KEY", saved: false }], tools: [] });
+    const two = sampleRow({ id: "two", name: "two", secrets: [], tools: [] });
+    const calls: string[] = [];
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${path}`);
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [one, two] });
+      if (method === "PATCH" && path === "/api/mcp/rows/two") return Response.json({ ...two, newChats: false });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [one, two] }) });
+    await w.live.open();
+    const box = w.live.formRows.part("mcp-servers.secrets", secretPart("one", "API_KEY"));
+    box.input("first-typed");
+    const before = calls.length;
+    w.live.formRows.part("mcp-servers.new-chats", newChatsPart("two")).pick(false);
+    await w.live.formRows.save();
+    await flush();
+    assert.deepEqual(calls.slice(before).filter((x) => x.includes("/secrets/") || x.startsWith("PUT ")), [], `a switch save sent the first-time typed secret: ${JSON.stringify(calls.slice(before))}`);
+    w.live.dispose();
+  });
+});
+
+describe("Desk 3 P2: Try Again after a failed open brings the cards at once", () => {
+  test("a failed open shows the read banner; Try Again reads the list and the cards are present at once", async () => {
+    const rows = [addressRow({ id: "alpha", name: "alpha" })];
+    let down = true;
+    let listReads = 0;
+    const base: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") {
+        listReads++;
+        if (down) throw new TypeError("Failed to fetch");
+        return Response.json({ servers: rows });
+      }
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({
+      transport: base,
+      fetchServers: async () => {
+        listReads++;
+        if (down) throw new Error("The Sova server isn't reachable.");
+        return { servers: rows };
+      },
+    });
+    await w.live.open();
+    await flush();
+    assert.notEqual(w.live.formRows.loadError(), null, "the failed open shows the read-failed banner");
+    assert.equal(w.live.source.servers().length, 0);
+    down = false;
+    const before = listReads;
+    await w.live.formRows.load(); // what the banner's Try Again runs (PageView tryAgainFailed -> form.load)
+    await flush();
+    assert.equal(w.live.formRows.loadError(), null, "Try Again clears the banner");
+    assert.equal(w.live.source.servers().map((r) => r.name).join(","), "alpha", "the cards are present at once, not after the 30 s read");
+    assert.equal(listReads - before, 1, "Try Again sent one list read");
+    w.live.dispose();
+  });
+});
+
+describe("Desk 3 P3: request counts match today's screen", () => {
+  test("open, one switch, Check Again, Add and Check, Remove confirmed and the 30 s read send exactly today's requests", async () => {
+    const c = counting();
+    const w = wire({ transport: c.t });
+    await w.live.open();
+    await flush();
+    assert.deepEqual(c.since(0), ["GET /api/mcp/servers"], "opening the screen sends one list read");
+
+    // Add and Check: the POST, then one list read.
+    w.live.source.pressAddServer();
+    partOf(w.live, ADD_NAME_PART).input("alpha");
+    partOf(w.live, ADD_ADDRESS_PART).input("https://alpha.example/mcp");
+    const beforeAdd = c.calls.length;
+    const added = await w.live.source.addAction().press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(added.status, "saved");
+    assert.deepEqual(c.since(beforeAdd), ["POST /api/mcp/servers", "GET /api/mcp/servers"], "Add and Check sends the POST and one list read");
+    w.live.source.pressCloseResult();
+    await addServer(w.live, "beta");
+
+    const alpha = w.live.source.servers().find((r) => r.name === "alpha")!;
+    const beta = w.live.source.servers().find((r) => r.name === "beta")!;
+
+    // One switch: only its PATCH; the row the route answers replaces the standing row.
+    const beforeSwitch = c.calls.length;
+    w.live.formRows.part("mcp-servers.new-chats", newChatsPart(beta.id)).pick(false);
+    const switched = await w.live.formRows.save();
+    await flush();
+    assert.equal(switched.status, "saved");
+    assert.deepEqual(c.since(beforeSwitch), [`PATCH /api/mcp/rows/${beta.id}`], "one switch sends only its PATCH");
+    assert.equal(w.live.source.servers().find((r) => r.id === beta.id)!.newChats, false, "the standing list followed the PATCH's answer");
+
+    // Check Again: only the POST; its answer is the row.
+    const beforeCheck = c.calls.length;
+    const checked = await w.live.source.checkAction(alpha).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(checked.status, "saved");
+    assert.deepEqual(c.since(beforeCheck), [`POST /api/mcp/rows/${alpha.id}/check`], "Check Again sends only its POST");
+    assert.equal(w.live.source.servers().find((r) => r.id === alpha.id)!.lastCheck?.ok, true, "the standing list followed the POST's answer");
+
+    // Remove, confirmed: the DELETE and one list read.
+    const beforeRemove = c.calls.length;
+    const pending = w.live.source.removeAction(beta).press(() => Promise.resolve(true));
+    await flush();
+    w.live.source.replyConfirm(beta, true);
+    await pending;
+    await flush();
+    assert.deepEqual(c.since(beforeRemove), [`DELETE /api/mcp/rows/${beta.id}`, "GET /api/mcp/servers"], "Remove sends the DELETE and one list read");
+
+    // Idle: the 30 s timer sends one list read.
+    const beforePoll = c.calls.length;
+    w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
+    await flush();
+    assert.deepEqual(c.since(beforePoll), ["GET /api/mcp/servers"], "the 30 s timer sends one list read");
+    w.live.dispose();
+  });
+
+  test("row-answering writes (Edit, Save Secret, Remove secret, Approve) send no list read", async () => {
+    const c = counting();
+    const w = wire({ transport: c.t });
+    await w.live.open();
+    const alpha = await addServer(w.live, "alpha", { secret: "s3cret", secretName: "API_TOKEN" });
+
+    // Edit (Save and Check): the PUT alone.
+    w.live.source.pressEdit(alpha);
+    partOf(w.live, ADD_COMMAND_PART).input("node alpha2.js");
+    const beforeEdit = c.calls.length;
+    const edited = await w.live.source.editAction(alpha).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(edited.status, "saved");
+    assert.deepEqual(c.since(beforeEdit), [`PUT /api/mcp/rows/${alpha.id}`], "Save and Check sends only its PUT");
+    w.live.source.pressCloseResult();
+
+    // Save Secret: the PUT alone.
+    const box = w.live.formRows.part("mcp-servers.secrets", secretPart(alpha.id, "API_TOKEN"));
+    box.input("another");
+    const beforeSave = c.calls.length;
+    await w.live.source.pressSaveSecret(w.live.source.servers().find((r) => r.id === alpha.id)!, "API_TOKEN");
+    await flush();
+    assert.deepEqual(c.since(beforeSave), [`PUT /api/mcp/rows/${alpha.id}/secrets/API_TOKEN`], "Save Secret sends only its PUT");
+
+    // Remove secret: the DELETE alone.
+    const beforeRemoveSecret = c.calls.length;
+    const removed = await w.live.source.removeSecretAction(w.live.source.servers().find((r) => r.id === alpha.id)!, "API_TOKEN").press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(removed.status, "saved");
+    assert.deepEqual(c.since(beforeRemoveSecret), [`DELETE /api/mcp/rows/${alpha.id}/secrets/API_TOKEN`], "Remove secret sends only its DELETE");
+
+    // Approve of a waiting server: the POST alone.
+    writeFileSync(computerListPath(), JSON.stringify({ mcpServers: { ...Object.fromEntries(readComputerList().entries.map((e) => [e.name, { ...(e.command ? { command: e.command, args: e.args ?? [] } : { url: e.url }) }])), pending: { command: "node", args: ["pending.js"] } } }));
+    w.live.dispose();
+
+    const c2 = counting();
+    const w2 = wire({ transport: c2.t });
+    await w2.live.open();
+    const waiting = w2.live.source.servers().find((r) => r.name === "pending")!;
+    assert.equal(waiting.state, "waiting");
+    const beforeApprove = c2.calls.length;
+    const approved = await w2.live.source.approveAction(waiting).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(approved.status, "saved");
+    assert.deepEqual(c2.since(beforeApprove), [`POST /api/mcp/rows/${waiting.id}/approve`], "Approve sends only its POST, no list read");
+    assert.notEqual(w2.live.source.servers().find((r) => r.id === waiting.id)!.state, "waiting", "the approved server left waiting");
+    w2.live.dispose();
+  });
+});
+
+describe("Desk 3 P4: the component's own bindings hold the work", () => {
+  test("Approve sends the row's version: a changed version refuses, the row's version approves", async () => {
+    writeFileSync(computerListPath(), JSON.stringify({ mcpServers: { pending: { command: "node", args: ["pending.js"] } } }));
+    const c = counting();
+    const w = wire({ transport: c.t });
+    await w.live.open();
+    const waiting = w.live.source.servers().find((r) => r.name === "pending")!;
+    assert.equal(waiting.state, "waiting", "an unapproved entry reads as waiting");
+    const before = c.calls.length;
+    const out = await w.live.source.approveAction(waiting).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(out.status, "saved");
+    assert.deepEqual(c.calls.slice(before).map((x) => `${x.method} ${x.path}`), [`POST /api/mcp/rows/${waiting.id}/approve`]);
+    assert.deepEqual(c.calls.slice(before)[0]!.body, { version: waiting.entry.version }, "Approve sends the version the row showed");
+    assert.notEqual(w.live.source.servers().find((r) => r.id === waiting.id)!.state, "waiting", "the real approve route took the version and left waiting");
+    assert.equal(w.live.source.rowUi(waiting.id).error, null);
+    w.live.dispose();
+  });
+
+  test("Save and Check writes PUT to the server being edited, not the first server", async () => {
+    const c = counting();
+    const w = wire({ transport: c.t });
+    await w.live.open();
+    const alpha = await addServer(w.live, "alpha", { command: "node alpha.js" });
+    const beta = await addServer(w.live, "beta", { command: "node beta.js" });
+    w.live.source.pressEdit(beta);
+    partOf(w.live, ADD_COMMAND_PART).input("node beta2.js --fast");
+    const before = c.calls.length;
+    const out = await w.live.source.editAction(beta).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(out.status, "saved");
+    assert.deepEqual(c.since(before), [`PUT /api/mcp/rows/${beta.id}`], "Save and Check sends only the PUT to the server being edited");
+    const entries = readComputerList().entries;
+    assert.deepEqual(entries.find((e) => e.name === "beta")!.args, ["beta2.js", "--fast"]);
+    assert.deepEqual(entries.find((e) => e.name === "alpha")!.args, ["alpha.js"], "the first server is untouched");
+    w.live.dispose();
+  });
+
+  test("Finish Sign-In posts the address typed in the box, never an empty one", async () => {
+    const sentry = addressRow();
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    let finished = false;
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, path, ...(init?.body !== undefined ? { body: JSON.parse(String(init.body)) } : {}) });
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [sentry] });
+      if (method === "POST" && path === "/api/mcp/rows/sentry/sign-in") return Response.json({ state: "waiting", url: "https://signin.example/authorize" });
+      if (method === "POST" && path === "/api/mcp/rows/sentry/sign-in/address") {
+        finished = true;
+        return Response.json({ state: "done", row: { ...sentry, state: "connected", signsIn: true } });
+      }
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [sentry] }) });
+    await w.live.open();
+    w.live.source.openSignIn(sentry);
+    await w.live.source.pressOpenPage(sentry);
+    await flush();
+    const box = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("sentry"));
+    await w.live.source.pressFinish(sentry);
+    assert.equal(calls.filter((c) => c.path.endsWith("/address")).length, 0, "a blank address sends nothing");
+    box.input("https://signin.example/return");
+    await w.live.source.pressFinish(sentry);
+    await flush();
+    assert.equal(finished, true);
+    assert.deepEqual(calls.filter((c) => c.path.endsWith("/address")).map((c) => c.body), [{ address: "https://signin.example/return" }], "Finish Sign-In posts the typed address");
+    w.live.dispose();
+  });
+
+  test("Edit closes another server's remove confirm and a sign-in in flight", async () => {
+    const alpha = addressRow({ id: "alpha", name: "alpha", edit: { address: "https://alpha.example/mcp" } });
+    const beta = addressRow({ id: "beta", name: "beta", edit: { address: "https://beta.example/mcp" } });
+    const calls: { method: string; path: string }[] = [];
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, path });
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [alpha, beta] });
+      if (method === "POST" && path === "/api/mcp/rows/beta/sign-in") return Response.json({ state: "waiting", url: "https://beta.example/signin" });
+      if (method === "DELETE" && path.endsWith("/sign-in")) return new Response(null, { status: 204 });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha, beta] }) });
+    await w.live.open();
+    w.live.source.openSignIn(beta);
+    await w.live.source.pressOpenPage(beta);
+    await flush();
+    const pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    await flush();
+    assert.equal(w.live.source.rowUi("alpha").confirm, true, "alpha's remove confirm is open");
+    assert.equal(w.live.source.signIn()?.rowId, "beta", "beta's sign-in dialog is open");
+    w.live.source.pressEdit(alpha);
+    await pending; // the confirm was declined
+    await flush();
+    assert.equal(w.live.source.rowUi("alpha").confirm, false, "Edit closed the other server's remove confirm");
+    assert.equal(w.live.source.signIn(), null, "Edit closed the other server's sign-in dialog");
+    assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/beta/sign-in"), "the sign-in in flight was cancelled at the server");
+    const st = w.live.source.add();
+    assert.equal(st.step === "form" && st.mode, "edit");
+    w.live.dispose();
+  });
+
+  test("a failed action's reason stays on its own card after the list is read again", async () => {
+    const alpha = sampleRow({ id: "alpha", name: "alpha", newChats: true });
+    const beta = sampleRow({ id: "beta", name: "beta", newChats: true });
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [alpha, beta] });
+      if (method === "POST" && path === "/api/mcp/rows/alpha/check") return Response.json({ error: "The check couldn't run." }, { status: 500 });
+      return new Response("no route", { status: 404 });
+    };
+    let listReads = 0;
+    const w = wire({
+      transport: fake,
+      fetchServers: async () => {
+        listReads++;
+        return { servers: [alpha, beta] };
+      },
+    });
+    await w.live.open();
+    const out = await w.live.source.checkAction(alpha).press(() => Promise.resolve(true));
+    await flush();
+    assert.notEqual(out.status, "saved");
+    assert.equal(w.live.source.rowUi("alpha").error, "The check couldn't run.", "the failed Check Again names its reason on its own card");
+    assert.equal(w.live.source.rowUi("beta").error, undefined, "and not on another card");
+    const before = listReads;
+    w.timers.find((t) => t.ms === MCP_POLL_MS)!.fn();
+    await flush();
+    assert.ok(listReads > before, "the list was read again");
+    assert.equal(w.live.source.rowUi("alpha").error, "The check couldn't run.", "the reason stays after the list is read again");
+    assert.equal(w.live.source.rowUi("beta").error, undefined);
+    w.live.dispose();
   });
 });

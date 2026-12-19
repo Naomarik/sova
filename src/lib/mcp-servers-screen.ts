@@ -12,7 +12,7 @@
 import { createEffect, onCleanup, onMount } from "solid-js";
 import type { McpServerRow, McpServers, McpSignIn } from "../../shared/mcp";
 import type { Action } from "../../shared/settings/declare";
-import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, FormSpec, PartBinding, PartSpec, SaveOutcome, Transport, Values } from "../../shared/settings-kit";
 import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
 import { APPROVE_CHANGED, nameTaken, pastedName, removeQuestion, signInTitle, waitingLine, type AddWay } from "./mcp";
 import {
@@ -22,6 +22,7 @@ import {
   ADD_PASTE_PART,
   ADD_SECRET_NAME_PART,
   ADD_SECRET_PART,
+  recordOf,
   secretPart,
   signInAddressPart,
   type AddDraft,
@@ -33,9 +34,11 @@ import {
   mcpApi,
   postAddServer,
   putEditServer,
+  rowValuesOf,
   MCP_ROWS_FORM,
   MCP_SERVERS_FORM,
 } from "./settings-forms/mcp-servers";
+import type { RowIdsOf } from "./settings-forms/mcp-servers";
 
 /** How often the open panel reads the list again (MCP-002), and how often a sign-in in flight is polled (MCP-068). */
 export const MCP_POLL_MS = 30_000;
@@ -116,11 +119,7 @@ export interface McpViewSource {
   pressSaveEdit(): Promise<void>;
   toggleRow(row: McpServerRow): void;
   openRow(id: string): void;
-  pressApprove(row: McpServerRow): Promise<void>;
-  pressCheck(row: McpServerRow): Promise<void>;
-  pressRemove(row: McpServerRow): Promise<void>;
   replyConfirm(row: McpServerRow, yes: boolean): void;
-  pressRemoveSecret(row: McpServerRow, name: string): Promise<void>;
   pressSaveSecret(row: McpServerRow, name: string): Promise<void>;
   pressReplaceSecret(row: McpServerRow, name: string): void;
   pressCancelReplaceSecret(row: McpServerRow, name: string): void;
@@ -236,15 +235,51 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     rowUi: deps.cells.cell<Readonly<Record<string, RowUi>>>({}),
     signIn: deps.cells.cell<SignInState | null>(null),
   };
-  /** A write that landed on one of the screen's routes refreshes the standing list (a switch just changed a row). */
-  let refreshAfterWrite: () => void = () => {};
-  const watchedTransport: Transport = async (path, init) => {
-    const res = await deps.transport(path, init);
-    if (res.ok && init?.method && init.method !== "GET" && path.startsWith("/api/mcp")) queueMicrotask(() => refreshAfterWrite());
-    return res;
+  const formServers = createForm(MCP_SERVERS_FORM, deps.transport, deps.cells);
+
+  /** The one list read: it sets the standing list the cards draw (the cards form reads it with no request — P3). */
+  const readListNow = async (): Promise<void> => {
+    state.answer.set(await deps.fetchServers());
   };
-  const formServers = createForm(MCP_SERVERS_FORM, watchedTransport, deps.cells);
-  const formRows = createForm(MCP_ROWS_FORM, watchedTransport, deps.cells);
+  /** The standing rows follow the switch records a write landed: only New Chats and Use {tool} flags changed. */
+  const syncRowsFromValues = (values: Values<RowIdsOf>): void => {
+    const now = state.answer.get();
+    if (!now) return;
+    const newChats = recordOf(values["mcp-servers.new-chats"]);
+    const tools = recordOf(values["mcp-servers.tools"]);
+    state.answer.set({
+      servers: now.servers.map((r) => ({
+        ...r,
+        ...(typeof newChats[r.id] === "boolean" ? { newChats: newChats[r.id] as boolean } : {}),
+        ...(Array.isArray(tools[r.id]) ? { tools: r.tools.map((t) => ({ ...t, on: !(tools[r.id] as string[]).includes(t.name) })) } : {}),
+      })),
+    });
+  };
+  /**
+   * The screen's cards form: the read hands the standing list's values when one is held (no request; the 30 s read
+   * and every write's answer keep it current) and reads the list once when none is (the open read; a failed open's
+   * Try Again then brings the cards at once — P2). Its write patches only the changed switches and takes each
+   * answer's row, with no list read after (P3). The module's MCP_ROWS_FORM keeps its own transport read for the
+   * standalone proof and the generated R2 suite.
+   */
+  const screenRowsSpec: FormSpec<RowIdsOf> = {
+    ...MCP_ROWS_FORM,
+    read: async () => {
+      const known = state.answer.get();
+      if (known) return { values: rowValuesOf(known) };
+      await readListNow();
+      return { values: rowValuesOf(state.answer.get()!) };
+    },
+    write: async (t, next, fresh) => {
+      const out = await MCP_ROWS_FORM.write(t, next, fresh);
+      if (out.ok) syncRowsFromValues(out.read.values);
+      else if (out.partial) await readListNow().catch(() => {});
+      return out;
+    },
+  };
+  const formRows = createForm(screenRowsSpec, deps.transport, deps.cells);
+  /** Keep the cards form's switch values in step with the standing list after an action's own answer (no request). */
+  const syncRowsForm = (): Promise<void> => formRows.load().catch(() => {});
 
   const rowUiIn = (all: Readonly<Record<string, RowUi>>, id: string): RowUi => all[id] ?? {};
   const rowUi = (id: string): RowUi => rowUiIn(state.rowUi.get(), id);
@@ -262,18 +297,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     state.answer.set(next);
   };
 
-  const readServers = async (): Promise<void> => {
-    try {
-      noteAnswer(await deps.fetchServers());
-    } catch {
-      /* the last good answer stays (MCP-003) */
-    }
-  };
-
-  refreshAfterWrite = () => {
-    void readServers();
-  };
-
   let stopPoll: (() => void) | null = null;
   let stopSignInPoll: (() => void) | null = null;
   const stopSignInTimer = (): void => {
@@ -281,11 +304,18 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     stopSignInPoll = null;
   };
 
-  const refreshAsync = async (): Promise<void> => {
-    await Promise.all([readServers(), formRows.load().catch(() => {})]);
+  /** A standing read (the 30 s timer, `refresh`): the list once; on success the cards form's switches follow it. */
+  const readListAndForm = async (): Promise<void> => {
+    try {
+      await readListNow();
+    } catch {
+      /* the last good answer stays (MCP-003) */
+      return;
+    }
+    await syncRowsForm();
   };
   const refresh = (): void => {
-    void refreshAsync();
+    void readListAndForm();
   };
 
   // ---- the Add/Edit form -----------------------------------------------------------------------------------------
@@ -396,7 +426,13 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
           }
           clearDraft();
           state.add.set({ step: "result", row: a.body });
-          await refreshAsync();
+          // Add and Check: the POST and one list read (today's count, P3); the result row shows either way.
+          try {
+            await readListNow();
+          } catch {
+            /* the result row still shows; the next read catches up */
+          }
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -440,7 +476,9 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
           }
           clearDraft();
           state.add.set({ step: "result", row: a.body });
-          await refreshAsync();
+          // Save and Check: the PUT's answer is the row; no list read after it (P3).
+          replaceRow(a.body);
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -509,7 +547,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
             return { status: "skipped", why: "clean" };
           }
           replaceRow(a.body);
-          await refreshAsync();
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -520,11 +558,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     }
     return b;
   }
-  const pressApprove = async (row: McpServerRow): Promise<void> => {
-    if (rowUi(row.id).busy) return;
-    await approveAction(row).press(() => Promise.resolve(true));
-  };
-
   function checkAction(row: McpServerRow): ActionBinding {
     let b = checkBindings.get(row.id);
     if (!b) {
@@ -540,7 +573,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
             return { status: "skipped", why: "clean" };
           }
           replaceRow(a.body);
-          await formRows.load().catch(() => {});
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -551,10 +584,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     }
     return b;
   }
-  const pressCheck = async (row: McpServerRow): Promise<void> => {
-    if (rowUi(row.id).busy || row.checking) return;
-    await checkAction(row).press(() => Promise.resolve(true));
-  };
 
   const confirms = new Map<string, (yes: boolean) => void>();
   /** Close every open inline confirmation (declined): switching server or leaving the screen resets it. */
@@ -597,7 +626,13 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
             return { status: "skipped", why: "clean" };
           }
           patchRow(rowId, { busy: false, confirm: false });
-          await refreshAsync();
+          // Remove, confirmed: the DELETE and one list read (today's count, P3).
+          try {
+            await readListNow();
+          } catch {
+            /* the next read catches up */
+          }
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -608,11 +643,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     }
     return b;
   }
-  const pressRemove = async (row: McpServerRow): Promise<void> => {
-    if (rowUi(row.id).busy || rowUi(row.id).confirm) return;
-    if (state.signIn.get()) closeSignIn();
-    await removeAction(row).press(() => Promise.resolve(true));
-  };
 
   function removeSecretAction(row: McpServerRow, name: string): ActionBinding {
     const key = `${row.id}\0${name}`;
@@ -631,7 +661,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
             return { status: "skipped", why: "clean" };
           }
           replaceRow(a.body);
-          await formRows.load().catch(() => {});
+          await syncRowsForm();
           return done;
         },
         deps.transport,
@@ -642,10 +672,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     }
     return b;
   }
-  const pressRemoveSecret = async (row: McpServerRow, name: string): Promise<void> => {
-    if (rowUi(row.id).busy) return;
-    await removeSecretAction(row, name).press(() => Promise.resolve(true));
-  };
 
   const secretPartOf = (rowId: string, name: string) => formRows.part("mcp-servers.secrets", secretPart(rowId, name));
   const pressReplaceSecret = (row: McpServerRow, name: string): void => {
@@ -664,11 +690,17 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (!value) return;
     patchRow(row.id, { busy: true, error: null });
     try {
-      const out = await formRows.save();
-      if (out.status === "saved") {
-        patchRow(row.id, { replacing: (rowUi(row.id).replacing ?? []).filter((n) => n !== name) });
-        await refreshAsync();
+      // Only Save Secret sends a secret: its own PUT (the box's text is never a form value, Desk 3 P1); the route
+      // answers the row, so no list read follows (P3).
+      const a = await mcpApi.saveSecret(deps.transport, row.id, name, value);
+      if (!a.ok) {
+        patchRow(row.id, { error: sentence(a.message) });
+        return;
       }
+      binding.input("");
+      patchRow(row.id, { replacing: (rowUi(row.id).replacing ?? []).filter((n) => n !== name) });
+      replaceRow(a.body);
+      await syncRowsForm();
     } finally {
       patchRow(row.id, { busy: false });
     }
@@ -686,7 +718,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
       state.signIn.set(null);
       signInAddress(rowId).input("");
       replaceRow(next.row);
-      void refreshAsync();
+      void syncRowsForm();
     } else if (next.state === "failed") {
       state.signIn.set({ ...cur, flow: next, error: sentence(next.error), sending: false });
     } else {
@@ -793,11 +825,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     pressSaveEdit,
     toggleRow,
     openRow,
-    pressApprove,
-    pressCheck,
-    pressRemove,
     replyConfirm,
-    pressRemoveSecret,
     pressSaveSecret,
     pressReplaceSecret,
     pressCancelReplaceSecret,
@@ -816,9 +844,11 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     formRows,
     state,
     async open() {
-      await Promise.all([formServers.load(), formRows.load(), readServers()]);
+      // One list read on open (the rows form's read: the standing list is empty, so it asks `fetchServers` once and
+      // the cards draw from that same answer — P3). The 30 s timer reads the list once and keeps the form in step.
+      await Promise.all([formServers.load(), formRows.load()]);
       stopPoll?.();
-      stopPoll = deps.every(MCP_POLL_MS, () => void readServers());
+      stopPoll = deps.every(MCP_POLL_MS, () => void readListAndForm());
     },
     dispose() {
       stopPoll?.();

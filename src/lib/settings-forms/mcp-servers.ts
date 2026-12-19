@@ -2,7 +2,7 @@ import type { McpNewServer, McpServerRow, McpServers, McpSignIn } from "../../..
 import type { FormRead, FormSpec, ScreenForm, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { MCP_SERVERS } from "../../../shared/settings/mcp-servers";
 import { editedServer, newServer, type AddFields, type AddWay } from "../mcp";
-import { draftOf, EMPTY_ADD_DRAFT, recordOf, rowPartKey, splitRowPartKey } from "../mcp-servers-parts";
+import { draftOf, EMPTY_ADD_DRAFT, recordOf } from "../mcp-servers-parts";
 import { knowDeclarations } from "../settings-kit/declarations";
 import { UNREACHABLE } from "../settings-kit/http";
 
@@ -12,7 +12,8 @@ knowDeclarations(MCP_SERVERS);
 /** The Add/Edit form's settings: its draft is the composite `mcp-servers.servers` (parts: Name, Address, …). */
 type ServerIds = "mcp-servers.servers";
 /** The cards' form: each server row's New Chats switch, Use {tool} switches, saved secrets and sign-in address. */
-type RowIds = "mcp-servers.new-chats" | "mcp-servers.tools" | "mcp-servers.secrets" | "mcp-servers.sign-ins";
+export type RowIdsOf = "mcp-servers.new-chats" | "mcp-servers.tools" | "mcp-servers.secrets" | "mcp-servers.sign-ins";
+type RowIds = RowIdsOf;
 
 const SERVERS = "/api/mcp/servers";
 export const mcpRowPath = (id: string, tail = ""): string => `/api/mcp/rows/${encodeURIComponent(id)}${tail}`;
@@ -84,7 +85,7 @@ export function putEditServer(t: Transport, id: string, way: Exclude<AddWay, "pa
   return mcpApi.edit(t, id, editedServer(way, draft as AddFields));
 }
 
-/** The rows form's values from GET /api/mcp/servers: per-row records of the switches, and empty secret boxes. */
+/** The rows form's values from GET /api/mcp/servers: per-row records of the switches, and empty write-only boxes. */
 export function rowValuesOf(info: McpServers): Values<RowIds> {
   const newChats: Record<string, boolean> = {};
   const tools: Record<string, string[]> = {};
@@ -95,7 +96,8 @@ export function rowValuesOf(info: McpServers): Values<RowIds> {
   return {
     "mcp-servers.new-chats": newChats as unknown as boolean,
     "mcp-servers.tools": tools as unknown as string[],
-    // A secret is never read back: the form's read holds its default, and only typed text reaches the write.
+    // A secret is never read back and never a form value: its box is write-only (Save Secret sends its own PUT), as
+    // the sign-in address box is (Finish Sign-In posts its own route).
     "mcp-servers.secrets": "",
     "mcp-servers.sign-ins": "",
   };
@@ -124,14 +126,23 @@ async function readRows(t: Transport): Promise<FormRead<RowIds>> {
   return { values: rowValuesOf(a.body) };
 }
 
+/** The switch route answers the row: its settings are the form's new read, with no list read after the write. */
+function withRow(values: Values<RowIds>, row: McpServerRow): Values<RowIds> {
+  const base = values as unknown as Record<string, unknown>;
+  const newChats = { ...recordOf(base["mcp-servers.new-chats"]), [row.id]: row.newChats };
+  const tools = { ...recordOf(base["mcp-servers.tools"]), [row.id]: row.tools.filter((t) => !t.on).map((t) => t.name) };
+  return { ...base, "mcp-servers.new-chats": newChats, "mcp-servers.tools": tools } as unknown as Values<RowIds>;
+}
+
 /**
  * The cards' immediate write: each row whose New Chats switch or Use {tool} switch changed is patched (PATCH
- * /api/mcp/rows/<id> {newChats} or {tool, on}); each typed secret is saved to this computer (PUT
- * /api/mcp/rows/<id>/secrets/<name> {value}); then the list is read again and its answer is the form's saved state.
- * The sign-in dialog's address box is ephemeral (Finish Sign-In posts its own route), never a form value.
+ * /api/mcp/rows/<id> {newChats} or {tool, on}); each answer is the row, so the read handed back is built from those
+ * answers with no list read after the write (Desk 3 P3). A secret is never a form value: only Save Secret sends one
+ * (PUT /api/mcp/rows/<id>/secrets/<name>). The sign-in dialog's address box is ephemeral too (Finish Sign-In posts
+ * its own route), never a form value.
  */
 async function writeRows(t: Transport, next: Values<RowIds>, fresh: FormRead<RowIds>): Promise<WriteAnswer<RowIds>> {
-  const steps: { setting: RowIds; run: () => Promise<McpAnswer<unknown>> }[] = [];
+  const steps: { setting: RowIds; run: () => Promise<McpAnswer<McpServerRow>> }[] = [];
   const wasChats = recordOf(fresh.values["mcp-servers.new-chats"]);
   for (const [rowId, on] of Object.entries(recordOf(next["mcp-servers.new-chats"]))) {
     if (typeof on !== "boolean" || wasChats[rowId] === on) continue;
@@ -150,21 +161,15 @@ async function writeRows(t: Transport, next: Values<RowIds>, fresh: FormRead<Row
       steps.push({ setting: "mcp-servers.tools", run: () => mcpApi.switchRow(t, rowId, { tool, on: !now }) });
     }
   }
-  for (const [key, value] of Object.entries(recordOf(next["mcp-servers.secrets"]))) {
-    if (typeof value !== "string" || value === "") continue;
-    const { rowId, name } = splitRowPartKey(key);
-    if (!name) continue;
-    steps.push({ setting: "mcp-servers.secrets", run: () => mcpApi.saveSecret(t, rowId, name, value) });
-  }
+  let values = fresh.values;
   let landed = 0;
   for (const step of steps) {
     const a = await step.run();
     if (!a.ok) return { ok: false, outcome: a.outcome, message: a.message, setting: step.setting, partial: landed > 0, ...(a.status ? { status: a.status } : {}) };
+    values = withRow(values, a.body);
     landed++;
   }
-  const freshRead = await mcpApi.list(t);
-  if (!freshRead.ok) return { ok: true, read: fresh };
-  return { ok: true, read: { values: rowValuesOf(freshRead.body) } };
+  return { ok: true, read: { values } };
 }
 
 /** Settings → MCP Servers' Add/Edit form: the composite draft of a new or edited server (immediate). */

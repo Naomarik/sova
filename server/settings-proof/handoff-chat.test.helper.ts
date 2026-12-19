@@ -76,7 +76,7 @@ export const OPTIONS: HandOffTestOptions = {
   known: {
     // A provider turned off refuses the default's model, so a new chat starts on the built-in default instead
     // (default-start.ts startOnDefault, modelDenial); no new-chats follower.
-    "models.providers-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
+    "models.providers-off undeclared": "UNDECLARED: a model turned off for the default profile starts the new chat on sova:default (the start record's model); ruled a follower at new-chats, declaration fix pending on feat/settings-foundation",
   },
   moments: ["next-new-chat", "first-message"],
   // The sweep's world: a default profile chosen, with its own model, effort and modes, what a new chat then starts on,
@@ -87,6 +87,9 @@ export const OPTIONS: HandOffTestOptions = {
     if (!picked.ok) throw new Error(`choosing the default profile: ${picked.status} ${await picked.text()}`);
   },
   prepared: ["profiles.default"],
+  // Each record is a real new chat (POST /api/sessions, then the chat opened): one per setting in the sweep (main chat's
+  // ruling), its first value the save takes; the obliged followers' checks still try every value.
+  oneStartPerSetting: true,
   elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
   arrange: {
     // A profile of yours reaches a new chat's start while it is the default: made with the first value, then picked.

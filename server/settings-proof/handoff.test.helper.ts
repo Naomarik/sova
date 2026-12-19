@@ -207,7 +207,7 @@ export interface Varied {
  * Saves each value the setting's proof tries (its screen's own save; straight into its store at its edges while its
  * binding pends), building the record after each, and puts its store's file back. Changed: some two records differ.
  */
-export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: HandOffWorld, arrange?: Arrange, prepared = false): Promise<Varied> {
+export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: HandOffWorld, arrange?: Arrange, prepared = false, one?: { base: Json }): Promise<Varied> {
   const decl = declFor(id);
   const binding = bindingOf(id);
   const out: Varied = { id, changed: false, tried: [], refused: [], how: binding ? "save" : "raw" };
@@ -228,6 +228,9 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
     out.refused.push(`its store: ${(e as Error).message.slice(0, 160)}`);
     return out;
   }
+  // One start: the shared record of the unchanged world stands for this setting's own, unless something here changes
+  // the world first (its arrange, or its prepare made after nothing could be written).
+  let base: Json | null = arrange ? null : (one?.base ?? null);
   try {
     await arrange?.(env, binding);
     const values = binding ? valuesOf(decl, binding) : edgesOf(decl);
@@ -236,6 +239,7 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
     // Nothing taken: its binding's `prepare` makes what its values name (a profile to pick, this device's logins).
     if (!out.tried.length && !prepared && binding?.prepare) {
       await binding.prepare(env);
+      base = null;
       out.refused = [];
       await tryValues(values);
     }
@@ -244,9 +248,12 @@ export async function vary(h: HandOff, id: SettingId, env: ProofEnv, world: Hand
   }
   return out;
 
-  async function tryValues(values: readonly unknown[]): Promise<void> {
-    const r0 = await h.build(world);
+  async function tryValues(all: readonly unknown[]): Promise<void> {
+    const r0 = base ?? (await h.build(world));
+    // One start per setting: its first value the save takes, a value other than its default first.
+    const values = one ? [...all.filter((v) => !isDeepStrictEqual(v, decl.default)), ...all.filter((v) => isDeepStrictEqual(v, decl.default))] : all;
     for (const v of values) {
+      if (one && out.tried.length) break;
       if (binding) {
         const res = await binding.save(v, env).catch((e: Error) => new Response(e.message, { status: 599 }));
         if (!res.ok) {
@@ -318,6 +325,12 @@ export interface HandOffTestOptions {
   partOnly?: Readonly<Record<string, { provenIn: string; why: string }>>;
   /** The sweep's own world, made after the prepared settings' bindings (a default profile chosen, say). */
   sweepWorld?: (env: ProofEnv) => Promise<void>;
+  /**
+   * The sweep makes one start per setting (a kind whose record is a real start, which is costly): one record of the
+   * unchanged world shared by all, and per setting one record after its first value the save takes (a value other than
+   * its default first). Other values aren't tried: a setting that changes the record only at another value is missed.
+   */
+  oneStartPerSetting?: boolean;
   /**
    * Followers that act after the start, outside the record (a turn's gate, a loop's check, a tool's read), by test words
    * ("<id> × <context> changes the record"): the test file that proves each where it acts, and why it is not the
@@ -426,10 +439,11 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     // this device's logins), so a setting that acts only once those exist is seen acting.
     for (const id of opts.prepared ?? []) await bindingOf(id)?.prepare?.(env);
     await opts.sweepWorld?.(env);
+    const one = opts.oneStartPerSetting ? { base: await h.build(world) } : undefined;
     const found: string[] = [];
     for (const c of others) {
       if (elsewhere[c.id]) continue;
-      const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id));
+      const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id), one);
       if (!r.tried.length) {
         found.push(`NOT WRITTEN: ${c.id}: no value could be written (${r.how}; refused: ${r.refused.join("; ") || "none"})`);
         continue;

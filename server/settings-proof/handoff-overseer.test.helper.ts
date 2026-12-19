@@ -73,7 +73,7 @@ export const SETUP = async () => {
 export const OPTIONS: HandOffTestOptions = {
   known: {
     // The folder rule's asking switch reaches the Overseer's loader (loader.folderRule.asking); no overseer follower.
-    "general.context-approval undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
+    "general.context-approval undeclared": "UNDECLARED: the folder rule's asking switch reaches the Overseer's loader (loader.folderRule.asking); ruled a follower at overseer, declaration fix pending on feat/settings-foundation",
   },
   // A run's start is a turn's: its loadout, and the parts and note each run starts with.
   moments: ["next-turn", "next-message"], elsewhere: { ...MCP_ELSEWHERE, },

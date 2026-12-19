@@ -53,11 +53,11 @@ export const SETUP = async () => {
 export const OPTIONS: HandOffTestOptions = {
   // A member's model: the policy refuses or moves it, and the default profile's helpers pick it; none follows teams.
   known: {
-    "models.providers-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
-    "models.models-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
-    "models.subagent-providers-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
-    "models.subagent-models-off undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
-    "profiles.default undeclared": "UNDECLARED, reported to the coordinator (process-lead-5, R2 sweep): a declaration gap for closeout-A, ruling pending",
+    "models.providers-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
+    "models.models-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
+    "models.subagent-providers-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
+    "models.subagent-models-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
+    "profiles.default undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
   },
   moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
   prepared: ["profiles.helpers"],

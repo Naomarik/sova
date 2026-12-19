@@ -76,6 +76,13 @@ export type PageItem<S extends Screen> =
   | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: EditorCopy; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
+  /**
+   * A group whose legend is the switch's own row (item 21; Experimental's three Features parts): the switch's label
+   * and control in the legend, marked `<id>`, with `copy` for its words (hint, notes, title). The items under it are
+   * the group's body; the switch is never also a row inside the group. `hint` is the group's shared line under the
+   * legend.
+   */
+  | ({ group: { switch: SettingIdsOf<S> }; copy?: RowCopy<ValueOf<SettingIdsOf<S>>>; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
   | { reset: readonly SettingIdsOf<S>[]; label: string; part?: ResetPartOf<S> }
   /**

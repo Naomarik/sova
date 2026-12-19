@@ -15,7 +15,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
-import { ChangedMark, changedId, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { ChangedMark, changedId, checkboxChange, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 
 export interface CompositeOption<C> {
   /** Its parity part: `<id>#<key>`. */
@@ -103,10 +103,12 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
           aria-invalid={problem() ? "true" : undefined}
           aria-labelledby={`${oid}-title`}
           aria-describedby={radioDescribedBy}
-          onChange={() => {
-            if (off().ignore) return;
-            chooseComposite(field, option);
+          onClick={(e) => {
+            if (off().ignore) e.preventDefault();
           }}
+          onChange={(e) =>
+            void checkboxChange(e.currentTarget, option.is(field.value()), off().ignore, () => chooseComposite(field, option))
+          }
         />
         <span class="toggle-box" aria-hidden="true" />
         <span class="choice-text">
@@ -128,14 +130,9 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
   return (
     <fieldset class="field row-group" data-item={id} aria-busy={rowBusy(field)} aria-labelledby={props.labelledBy} aria-describedby={describedBy()}>
       <Show when={!props.labelledBy}>
-        <legend class="field-label">
-          {props.legend ?? field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </legend>
+        <legend class="field-label">{props.legend ?? field.decl.label}</legend>
       </Show>
-      <Show when={props.labelledBy && field.dirty()}>
-        <ChangedMark fid={fid} />
-      </Show>
+      <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
       <div class="choices">
         <For each={optionRuns(props.options)}>
           {(run, gi) =>

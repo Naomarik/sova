@@ -768,6 +768,35 @@ test("item 124: a save clears typed text only for the fields it carried: typing 
   assert.equal(a.dirty(), false, "A's dirty state is unchanged");
 });
 
+test("item 126: a composite's save clears typed text only for the parts it wrote, so a sibling part's typed text survives (item 124's rule)", async () => {
+  const GW = "public-links.gateway" as const;
+  type Gateway = { publicUrl?: string; port?: number } | null;
+  const { PUBLIC_URL_RULE, SHARE_PORT_RULE } = await import("../../shared/public-links-limits");
+  const { state, t } = fakeServer({ [GW]: { publicUrl: "https://share.example.com", port: 4802 } });
+  const form = createForm(specOf([GW], "staged", "Public links"), t, plainCells, { outside: () => "self" });
+  await form.load();
+  const url = form.part(GW, { key: "publicUrl", label: "Public address", kind: "text", rule: PUBLIC_URL_RULE } as import("../../shared/settings-kit").PartSpec<Gateway, string>);
+  const port = form.part(GW, { key: "port", label: "Local port", kind: "number", rule: SHARE_PORT_RULE } as import("../../shared/settings-kit").PartSpec<Gateway, number>);
+  // The sibling's typed text trims to what is saved: it parses to the stored value, so the save does not write that part.
+  url.input(" https://share.example.com ");
+  assert.equal(url.value(), "https://share.example.com");
+  assert.equal(url.dirty(), false);
+  port.input("4900");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(state.writes, [{ [GW]: { publicUrl: "https://share.example.com", port: 4900 } }]);
+  assert.equal(url.text(), " https://share.example.com ", "the sibling part the save didn't write keeps what was typed into it");
+  assert.equal(url.value(), "https://share.example.com");
+  assert.equal(url.dirty(), false);
+  assert.equal(port.text(), "4900");
+  // A part the save wrote clears its typed text (item 86): the saved value shows without the spaces typed around it.
+  port.input(" 4901 ");
+  url.input(" https://other.example.com ");
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(url.text(), "https://other.example.com", "a written part shows the saved value once its typed text cleared");
+  assert.equal(port.text(), "4901");
+  assert.equal(url.dirty(), false);
+});
+
 test("item 124: a secret box over a part its immediate save didn't carry keeps what was typed after an unrelated switch saves", async () => {
   const HOST = "decisions.jev-key" as const;
   const B = "general.summary-line" as const;

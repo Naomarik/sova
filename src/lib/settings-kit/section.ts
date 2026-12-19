@@ -76,24 +76,27 @@ function itemIdsOf<S extends Screen>(i: PageItem<S>): string[] {
   return [];
 }
 
-/** Items with groups opened, in page order. */
-function flattenItems<S extends Screen>(items: readonly PageItem<S>[]): PageItem<S>[] {
-  const out: PageItem<S>[] = [];
+/**
+ * A page's items as leaves, groups opened: a `{ switch }` group head is a leaf of its own (the switch row in the
+ * legend, item 21), then its body's items in order. Each leaf carries the declaration ids it draws and its own page
+ * condition (`when`), when it has one.
+ */
+function leafEntries<S extends Screen>(items: readonly PageItem<S>[]): SectionItemShape[] {
+  const out: SectionItemShape[] = [];
   for (const i of items) {
-    if ("group" in i) out.push(...flattenItems(i.items));
-    else out.push(i as PageItem<S>);
+    if ("group" in i) {
+      if (typeof i.group === "object" && i.group !== null) out.push({ ids: [(i.group as { switch: string }).switch] });
+      out.push(...leafEntries(i.items));
+    } else out.push({ ids: itemIdsOf(i as PageItem<S>), ...("when" in i && i.when ? { when: i.when } : {}) });
   }
   return out;
 }
 
-/** A section's shape as its state reads it: its `when` and each flattened item's ids and own `when`. */
+/** A section's shape as its state reads it: its `when` and each leaf item's ids and own `when`. */
 export function sectionShape<S extends Screen>(section: Section<S>): SectionShape {
   return {
     ...(section.when ? { when: section.when } : {}),
-    items: flattenItems(section.items).map((i) => ({
-      ids: itemIdsOf(i),
-      ...("when" in i && i.when ? { when: i.when } : {}),
-    })),
+    items: leafEntries(section.items),
   };
 }
 
@@ -104,7 +107,7 @@ export function sectionShape<S extends Screen>(section: Section<S>): SectionShap
  * placed in its section, so a find hit on it lands there.
  */
 export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): string[] {
-  return flattenItems(items).flatMap(itemIdsOf);
+  return leafEntries(items).flatMap((e) => e.ids);
 }
 
 /** A section's state from its shape (real page or generated find row) in a world. */
@@ -132,7 +135,7 @@ export function pageConditions<S extends Screen>(page: Page<S>): PageCondition[]
   const out: PageCondition[] = [];
   for (const section of page.sections) {
     if (section.when) out.push(section.when);
-    for (const item of flattenItems(section.items)) if ("when" in item && item.when) out.push(item.when);
+    for (const item of leafEntries(section.items)) if (item.when) out.push(item.when);
   }
   return out;
 }

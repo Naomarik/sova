@@ -17,7 +17,7 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, Fact, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, Fact, Screen, Setting } from "../settings/declare";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -326,6 +326,12 @@ export interface ConfirmAsk {
   question: ConfirmQuestion;
   options: readonly ConfirmOptionAsk[];
   gate?: ConfirmGate;
+  /**
+   * The confirm group's declared accessible name (item 131), already filled from item 101's values when its
+   * declaration's `confirmName` had placeholders (General's "Confirm the restart"). Left out, the group is named
+   * `${name}?`.
+   */
+  name?: string;
 }
 
 /**
@@ -362,6 +368,44 @@ export interface ActionBinding {
   /** Type into the gate (item 110). */
   input(raw: string): void;
 }
+
+/**
+ * One part of a declared action or composite setting (item 52), as a button row reads it: never an Action or a
+ * Setting, so a part can't pass for a declaration. Its mark is `<base id>#<key>` (Voice's calibration Apply on
+ * voice.device-settings#entry, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel part
+ * on accounts.add-login#cancel). The words are the base declaration's `parts` entry (declare.ts ActionPartSpec);
+ * createActionPart (src/lib/settings-kit/actions.ts) is its one maker.
+ */
+export interface ActionPartDecl {
+  readonly id: `${string}#${string}`;
+  readonly label: string;
+  /** The declaration the part belongs to: the action or setting whose id starts this mark. */
+  readonly of: Action | Setting;
+  /** Its own question, when it asks first (plain words), as the declaration's part gave it. */
+  readonly confirm?: string;
+  /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
+  readonly icon?: string;
+  /** Its icon drawn small (16px). */
+  readonly iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm`. */
+  readonly size?: "sm";
+}
+
+/** A button bound to one part of a declared action or setting, made only by `createActionPart`. */
+export interface ActionPartBinding {
+  readonly decl: ActionPartDecl;
+  /** As ActionBinding.press: asks first through `ask` when the part has a question, then runs over the transport. */
+  press(ask: (question: ConfirmQuestion, options: readonly ConfirmOptionAsk[], gate?: ConfirmGate) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
+  running(): boolean;
+  error(): SaveFailure | null;
+  disabled(): string | null;
+  asking(): ConfirmAsk | null;
+  typed(): string;
+  input(raw: string): void;
+}
+
+/** What a button row is drawn over: a declared action or a part of one. */
+export type ButtonBinding = ActionBinding | ActionPartBinding;
 
 /** One option's words, for a choice row. `part`: its parity part, when it isn't the value ("technical" for "default"). */
 export interface OptionCopy {
@@ -434,6 +478,25 @@ export type RowCopy<T> = {
    */
   form?: "checkbox";
   /**
+   * A choice row drawn as a native dropdown `<select>` instead of its choice cards (item 24): each option is labelled
+   * by its choice's `OptionCopy.label` (the choice's `hint` is plain data); under the box the row draws the chosen
+   * option's `hint`, falling back to this row's `hint`. Plain data; refused on any row but a choice (rule test).
+   */
+  as?: "select";
+  /**
+   * A select row's label template for a stored value outside the declared choices (item 24: Memory's stored size
+   * outside the list stays listed, "48–96 KB"): plain data, its `{…}` placeholders filled at render from PageView's
+   * `values[id](value)`; a key the screen's function doesn't return throws naming the setting and placeholder. Required
+   * when a select row's value can fall outside its choices (the outside option is labelled by it).
+   */
+  outside?: string;
+  /**
+   * A select row's hint template for a stored value outside the declared choices (item 24: MEM-015's sentence for an
+   * outside size, "… ({range} is about {tokens} tokens) …"): plain data, filled like `outside`; left out, the row's
+   * static `hint` is drawn.
+   */
+  outsideHint?: string;
+  /**
    * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */
@@ -472,14 +535,41 @@ export interface RowProps<T> {
   /** A declared setting's field, or a part of a composite's (inside its editor). */
   field: RowBinding<T>;
   copy?: RowCopy<T>;
+  /**
+   * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
+   * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
+   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
+   * stays data.
+   */
+  values?: (value: T) => Readonly<Record<string, string>>;
 }
+/**
+ * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
+ * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
+ * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
+ * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
+ * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ */
+export interface RowDrawerProps {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+}
+/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
 }
 export interface ButtonRowProps {
-  action: ActionBinding;
+  action: ButtonBinding;
   hint?: string;
+  /**
+   * The opener button's parity part (item 125): its mark is `<id>#<part>` (e.g. `"open"` for a parity item naming
+   * the opener, such as outreach.unlink#open). Left out, the opener has no mark of its own: the row root carries the
+   * action's mark `<id>` around both the opener and its inline confirm. Plain data.
+   */
+  part?: string;
   /**
    * Words and part names for the inline confirm (item 65): each button's words left out is the action's label /
    * "Cancel"; `parts` names the marks' parts after the action's id — `question` (default "confirm", the group with
@@ -488,8 +578,19 @@ export interface ButtonRowProps {
   confirmCopy?: {
     confirm?: string;
     cancel?: string;
+    /**
+     * The open confirm group's accessible name in this placement (item 131), overriding the declaration's
+     * `confirmName` or the `${name}?` fallback; `{…}` placeholders filled from the action's item 101 values. Plain
+     * data, read on each render (so a screen's reactive expression fits: General's "Confirm going back to v0.18.2").
+     */
+    name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
   };
+  /**
+   * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
+   * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
+   */
+  confirmActionBeforeCancel?: boolean;
   /**
    * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
    * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled
@@ -513,8 +614,57 @@ export interface ButtonRowProps {
    * `.button button-ghost`. Plain data.
    */
   look?: "destructive" | "quiet";
+  /**
+   * An icon drawn before the button's label with the existing Icon component (item 139: `icon: "undo"`, `iconSmall:
+   * true` for today's `<Icon name="undo" small />`); decorative (aria-hidden), so the accessible name and label stay
+   * the button's own. Plain data; overrides a part declaration's `icon`.
+   */
+  icon?: string;
+  /** Draw the icon small (16px); overrides a part declaration's `iconSmall`. */
+  iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm` beside the look classes (item 139). Overrides a part's `size`. */
+  size?: "sm";
   /** A tooltip on the button (item 95): plain words, drawn as its title attribute; never its name. */
   title?: string;
+}
+
+/**
+ * A part-pick button's props (item 120): a button bound to a field (or a part of a composite) that picks one value
+ * through its binding (Voice's "Use This Model" picks voice.model, marked voice.model#choose), so the form saves as
+ * usual. A press calls `field.pick(value)`. The mark `<field id>#<part>` is on the button; `label` is its visible
+ * words and (unless `name` names it when the label repeats) its accessible name, plain data from the page's copy
+ * (R1 checks the accessible name against the editor's copy word); `disabled` is the screen's own reason it can't be
+ * pressed now, plain data, or null. A value the field refuses (not one of its declared choices, or failing its rule)
+ * throws at render, so the button can never pick it. Own module, not the shared page chunk (lazy).
+ */
+export interface PartPickButtonProps<T> {
+  field: RowBinding<T>;
+  /** Its parity part: the button is marked `<field id>#<part>` (e.g. `voice.model#choose`). */
+  part: string;
+  /** The value a press picks through `field.pick(value)`. */
+  value: T;
+  /** Its visible words and accessible name, plain data ("Use This Model"). */
+  label: string;
+  /** Its accessible name when the visible label repeats across rows, plain data. */
+  name?: string;
+  /** The screen's own reason it can't be pressed now, plain data, or null. */
+  disabled?: string | null;
+}
+
+/**
+ * A part-save button's props (item 126): a button bound to a field (or a part of a composite) that saves its typed
+ * value through its form (`field.form.save()`): Accounts' Save Name over a login's label part, Decisions' Save Key
+ * over the key. It is off while the field has a problem, is unchanged, is disabled (`field.disabled()`) or its form
+ * is saving; while its own form saves it is aria-disabled and ignores a press (item 119). A landed save calls
+ * `onSaved` (Accounts closes its rename box). `label` is plain data read on each render (a screen may pass a
+ * reactive busy word, "Checking…" while the form saves). Own module, not the shared page chunk (lazy).
+ */
+export interface PartSaveButtonProps<P> {
+  field: RowBinding<P>;
+  /** Its visible words and accessible name, plain data, read on each render ("Save Name", "Save Key"). */
+  label: string;
+  /** Called once a save lands (`status: "saved"`), never on a refusal or failure. */
+  onSaved?: () => void;
 }
 
 /**

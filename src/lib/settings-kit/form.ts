@@ -271,8 +271,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
    * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed. Typed text is cleared
-   * only for the fields the save carried (item 124): a field the save didn't write keeps what was typed into it (its
-   * box and draft unchanged).
+   * only for the fields the save carried (item 124), and for a composite only for the parts the save wrote (item
+   * 126): a sibling part the save didn't write keeps what was typed into it (its box and draft unchanged).
    */
   const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>, carried: ReadonlySet<string>) => {
     const d = draft.get();
@@ -282,7 +282,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
       next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
-      if (!untouched || !carried.has(id)) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
+      for (const [k, v] of Object.entries(t)) {
+        if (!typedFor(k, id)) continue;
+        // Untouched entries stay unless the save wrote them: the setting itself (carried), or for a composite part
+        // only the part whose sent value differed from the read (writtenParts, item 94's set).
+        if (!untouched) nextTyped[k] = v;
+        else if (k === id ? !carried.has(id) : writtenParts.get(id)?.has(k.slice(id.length + 1)) !== true) nextTyped[k] = v;
+      }
     }
     read.set(fresh);
     draft.set(next);
@@ -542,7 +548,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             u(() => {
               if (draft.get() === null) return;
               if (decl.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${id} is a switch: pick true or false`);
-              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
+              // Item 24: a select row showing a stored value outside its choices can re-pick that stored value.
+              const savedNow = readValues()?.[id];
+              if (decl.kind === "choice" && !decl.choices!.some((c) => same(c, value)) && !(readValues() !== null && same(savedNow, value))) throw new Error(`settings kit: ${id} has no choice ${JSON.stringify(value)}`);
               const { [id]: _, ...rest } = typed.get();
               typed.set(rest);
               draft.set({ ...draft.get()!, [id]: value });
@@ -618,7 +626,10 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
           u(() => {
             if (draft.get() === null) return;
             if (p.kind === "switch" && typeof value !== "boolean") throw new Error(`settings kit: ${key} is a switch: pick true or false`);
-            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
+            // Item 24: a pick of the value already stored is accepted (a select showing an outside stored value).
+            const savedWhole = readValues()?.[id];
+            const savedPart = readValues() !== null && savedWhole !== undefined && typeof p.read === "function" ? (p.read as (whole: unknown) => unknown)(savedWhole) : undefined;
+            if (p.kind === "choice" && !p.choices?.some((c) => same(c, value)) && !(readValues() !== null && same(savedPart, value))) throw new Error(`settings kit: ${key} has no choice ${JSON.stringify(value)}`);
             const { [key]: _, ...rest } = typed.get();
             typed.set(rest);
             set(value);

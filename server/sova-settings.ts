@@ -32,7 +32,7 @@ import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writ
 import { lineModelsInForce, saveSummaryLineLimits } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
-import { reviewInForce, writeWebSettings } from "./web-settings";
+import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
 import { parseProviderLimits, readProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
@@ -221,13 +221,13 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   ),
   "workers.priority": {
     files: () => [settingsFile()],
+    // The setting general.worker-priority, read through the owner's read point (what is stored) and saved through its writer.
     read() {
-      const all = readJson(settingsFile());
-      return isObj(all) ? (all.workerNice ?? null) : null;
+      return webInForce()["general.worker-priority"].stored ?? null;
     },
     check: (v) => (typeof v === "number" && parseNice(v) === v ? null : "Expected a whole number, 0 to 19."),
     async write(v) {
-      mergeKeys(settingsFile(), { workerNice: v });
+      writeWorkerNice(v as number);
       return null;
     },
   },

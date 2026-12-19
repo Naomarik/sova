@@ -334,6 +334,12 @@ describe("fact row", () => {
     }
   });
 
+  test("while the page's form reads but the fact has already read, the fact isn't busy and says its value", async () => {
+    const out = inPage(true, fact());
+    assert.doesNotMatch(out, /aria-busy/);
+    assert.match(out, /<span class="fact-value">Kept per chat, in layers\.<\/span>/);
+  });
+
   test("while the page's form also reads and the fact has nothing yet, only the page's line speaks; then its own Reading…", async () => {
     const both = states["page and fact reading"];
     assert.doesNotMatch(both, /Reading…|Not read yet/);

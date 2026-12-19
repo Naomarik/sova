@@ -92,7 +92,7 @@ function MemoryHelp(props: { saved: MemoryType; disabled: boolean; describedBy?:
       <For each={MEMORY_HELP_TABS}>
         {(t) => (
           <Show when={tab() === t.type}>
-            <div class="memory-help-panel" role="tabpanel" id={`memory-help-panel-${t.type}`} aria-labelledby={`memory-help-tab-${t.type}`}>
+            <div class="memory-help-panel" role="tabpanel" id={`memory-help-panel-${t.type}`} aria-labelledby={`memory-help-tab-${t.type}`} data-item="memory.how-it-works">
               <div class="memory-help-text">
                 <For each={t.sentences}>{(s) => <p>{s}</p>}</For>
               </div>

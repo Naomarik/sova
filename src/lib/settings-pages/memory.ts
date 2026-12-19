@@ -21,7 +21,7 @@ export const PAGE = {
     {
       id: "new-chats",
       title: "New chats start on",
-      items: [{ view: "how-it-works", parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] }],
+      items: [{ view: "how-it-works", facts: ["memory.how-it-works"], parts: ["memory.how-it-works#open", "memory.how-it-works#keyboard"] }],
     },
     {
       id: "summarizer",

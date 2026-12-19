@@ -269,7 +269,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "notifications": [],
   "decisions": [],
   "summaries": [],
-  "memory": [["new-chats","New chats start on",1,[]],["summarizer","Summarizer",1,["memory.summarizer","memory.fallback"]],["summary-sizes","Summary sizes",1,["memory.size-uniichat","memory.size-zoomable"]],["stored-in","",1,[]]],
+  "memory": [["new-chats","New chats start on",1,["memory.how-it-works"]],["summarizer","Summarizer",1,["memory.summarizer","memory.fallback"]],["summary-sizes","Summary sizes",1,["memory.size-uniichat","memory.size-zoomable"]],["stored-in","",1,[]]],
   "organizations": [],
   "merge-queue": [],
   "themes": [],

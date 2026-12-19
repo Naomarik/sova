@@ -134,6 +134,6 @@ test("Settings → Accounts follows the setting with these very reads", () => {
   // same banner drawn from keysOnlyNote over the pool the Claude part read (ACC-017).
   const src = readFileSync(new URL("../components/AccountsSettings.tsx", import.meta.url), "utf8");
   assert.match(src, /\n\s*followMeshSubscriptions\(\(\) => \{/, "the page re-reads its accounts when the setting changes");
-  const screen = readFileSync(new URL("./accounts-screen.tsx", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("./accounts-editor.tsx", import.meta.url), "utf8");
   assert.match(screen, /keysOnlyNote\(pl\(\)\)/, "the banner is keysOnlyNote over the pool the page read");
 });

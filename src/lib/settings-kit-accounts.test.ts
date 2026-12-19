@@ -23,7 +23,8 @@
 // - KeyRow: Show POSTs /reveal (30 s), Test POSTs /test, Remove DELETEs, Save PUTs (then loadModels/readAccountSetup),
 //   a never-checked key in use POSTs /test once on row open; Fireworks' line reads GET
 //   /api/settings/models/check/fireworks (2 s while checking, 30 s idle; again after a key save/remove).
-// Time (R6): the cached SSR compile plus these stand-in routes (well under 2 s fresh; the first compile a few seconds).
+// Time (R6): 0.5-0.9 s warm; about 2.7 s on a fresh tree, where the first run compiles the screen's TSX for Solid's
+// SSR build (cached under .cache/settings-kit-ssr by content); the stand-in routes themselves are milliseconds.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -45,6 +46,8 @@ import type {
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
 import { createAccountsLive, makeAccountsForm } from "./settings-forms/accounts";
 import { compileSsr } from "./settings-kit/r1.test.helper";
+import { announcement, unannounce } from "./ui-state";
+import { takeBackError } from "./take-back";
 import { plainCells } from "./settings-kit/cells";
 import type { AccountsOverrides, AccountsScreen } from "./accounts-screen";
 
@@ -436,7 +439,7 @@ test("a Claude login's Use switch is one PATCH with {enabled} and no read back; 
   srv.reqs.length = 0;
   srv.custom = (path, method) => (method === "PATCH" ? Response.json({ error: "The Claude accounts file is busy." }, { status: 500 }) : null);
   const beforeRead = count(srv, "GET", "/api/claude/accounts");
-  form.field("accounts.claude-logins").pick(form.field("accounts.claude-logins").value().map((l) => (l.id === "l-1" ? { ...l, enabled: true } : l)));
+  form.field("accounts.claude-logins").pick((form.field("accounts.claude-logins").value() as ClaudeLoginRow[]).map((l) => (l.id === "l-1" ? { ...l, enabled: true } : l)));
   const out = await form.save();
   assert.equal(out.status, "failed");
   assert.equal(form.error()?.message, "The Claude accounts file is busy.", "the reason is the server's sentence");
@@ -618,6 +621,44 @@ test("OpenAI sign-in: start POSTs /login; the code step polls GET /login; the br
   const polls = count(srv, "GET", "/api/settings/accounts/openai/login");
   await tick(30);
   assert.equal(count(srv, "GET", "/api/settings/accounts/openai/login"), polls, "nothing polls after cancel");
+});
+
+test("take-back: a press announces, POSTs take-back and reads the accounts again; a second press while it waits does nothing; a refusal stays on its row", async () => {
+  const claude = baseClaude();
+  const moved = { id: "h-1", email: "m@example.com", plan: "Pro", peer: "peer1", peerLabel: "Desk", at: NOW - 5 * DAY, group: "g" };
+  claude.handedOver = [moved];
+  const { srv, sc } = await setup({ open: "claude", init: { claude } });
+  let release!: (r: Response) => void;
+  const held = new Promise<Response>((r) => (release = r));
+  srv.custom = (path, method) => (method === "POST" && path.endsWith("/take-back") ? held : null);
+  srv.reqs.length = 0;
+  const b = sc.state.bindings.takeBack("h-1");
+  const first = b.press(async () => true);
+  await waitFor(() => count(srv, "POST", "/api/claude/accounts/h-1/take-back") === 1);
+  assert.equal(announcement(), "Taking m@example.com back from Desk.");
+  unannounce(announcement()!);
+  // A second press while it waits is skipped as busy: one request on the wire.
+  const second = await b.press(async () => true);
+  assert.deepEqual(second, { status: "skipped", why: "busy" });
+  assert.equal(count(srv, "POST", "/api/claude/accounts/h-1/take-back"), 1);
+  release(Response.json({ ok: true }));
+  await first;
+  await tick(2);
+  assert.equal(announcement(), "m@example.com is back on this computer.");
+  unannounce(announcement()!);
+  assert.ok(count(srv, "GET", "/api/claude/accounts") >= 1, "the take-backs' end read the accounts again");
+});
+
+test("take-back refusal stays on its row and reads the accounts again", async () => {
+  const claude = baseClaude();
+  const moved = { id: "h-2", email: "n@example.com", plan: "Pro", peer: "peer1", peerLabel: "Desk", at: NOW - 5 * DAY, group: "g" };
+  claude.handedOver = [moved];
+  const { srv, sc } = await setup({ open: "claude", init: { claude } });
+  srv.custom = (path, method) => (method === "POST" && path.endsWith("/take-back") ? Response.json({ error: "Desk can't be reached." }, { status: 409 }) : null);
+  srv.reqs.length = 0;
+  await sc.state.bindings.takeBack("h-2").press(async () => true);
+  assert.equal(takeBackError(moved), "Desk can't be reached.");
+  assert.equal(count(srv, "GET", "/api/claude/accounts"), 1);
 });
 
 test("ACC-054: closing Settings mid-sign-in cancels the Claude and OpenAI sign-ins", async () => {

@@ -1,6 +1,7 @@
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { createEffect, lazy, on, onCleanup, onMount, Suspense } from "solid-js";
 import { accountSetup, followAccountSetup, followAccountSetupSubscriptions, readAccountSetup } from "../lib/account-setup";
-import { createAccountsScreen } from "../lib/accounts-screen";
+import { createAccountsScreen, type AccountsEditorCtx } from "../lib/accounts-screen";
+import type { EditorProps } from "../../shared/settings-kit";
 import { ACCOUNTS_WORDS, ACCOUNTS_BUSY_REASON, createAccountsLive, isPart, makeAccountsForm, storedTab, type AccountPart } from "../lib/settings-forms/accounts";
 import { PAGE } from "../lib/settings-pages/accounts";
 import { followMeshHostName, followMeshLogins, followMeshSubscriptions } from "../lib/mesh";
@@ -10,9 +11,21 @@ import { accountTabRequest } from "../lib/settings-nav";
 import { PageView } from "./form/page";
 import "./ProviderKeys.css";
 
+/** The editor's drawing is its own chunk, loaded once when the screen opens (src/lib/accounts-editor.tsx). */
+const Editor = lazy(async () => {
+  const m = await import("../lib/accounts-editor");
+  return { default: (p: { props: EditorProps<any>; ctx: AccountsEditorCtx }) => m.drawAccountsEditor(p.props, p.ctx) };
+});
+
 export const accountsLive = createAccountsLive(solidCells);
 export const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
-export const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive);
+export const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, {
+  editor: (props, ctx) => (
+    <Suspense fallback={null}>
+      <Editor props={props} ctx={ctx} />
+    </Suspense>
+  ),
+});
 
 /** The words the screen's one failed-read / failed-save banner says. */
 export { ACCOUNTS_WORDS };
@@ -83,11 +96,17 @@ export function AccountsSettings() {
     onCleanup(() => clearInterval(tick));
   });
 
-  // A link to a provider while the screen is open opens its part and scrolls it into view.
-  createEffect(() => {
-    const asked = accountTabRequest();
-    if (asked && isPart(asked)) accountScreen.state.request(asked);
-  });
+  // A link to a provider while the screen is open opens its part and scrolls it into view (only when the link asks,
+  // never on the open part's own change — request() reads the open signal).
+  createEffect(
+    on(
+      accountTabRequest,
+      (asked) => {
+        if (asked && isPart(asked)) accountScreen.state.request(asked);
+      },
+      { defer: true },
+    ),
+  );
   // An asked or remembered Antigravity part opens on Claude when Experimental's switch is off.
   createEffect(() => {
     const a = accountsLive.anti.get();

@@ -35,3 +35,51 @@
 .antigravity-usage-group { display: flex; flex-direction: column; gap: var(--space-2); max-width: 24rem; }
 .antigravity-usage-group > p { margin: 0; }
 .antigravity-usage > .field-hint { margin: 0; }
+
+/* Settings → Accounts' provider parts (design J's details.disc.boxed; the screen draws the disclosure until the kit
+   has a collapsible part, Kit 68): each closed to a summary row with the provider name and its status chip/dot, at
+   least 44px tall at every width; the body under it. */
+.accounts-parts { display: flex; flex-direction: column; gap: var(--space-3); }
+.accounts-part { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-lg); padding: 0 var(--space-4); }
+.accounts-part > .accounts-part-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  cursor: pointer;
+  list-style: none;
+  font-weight: var(--fw-medium);
+  border-radius: var(--r-md);
+}
+.accounts-part > .accounts-part-summary::-webkit-details-marker { display: none; }
+.accounts-part-twisty { color: var(--color-ink-muted); flex: none; width: 1em; }
+.accounts-part-name { color: var(--color-ink); }
+.accounts-part-mark {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-caption);
+  color: var(--color-ink-muted);
+  text-align: right;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.accounts-part > .disc-body { padding: var(--space-2) 0 var(--space-4) 26px; display: grid; gap: var(--space-4); }
+.accounts-part > .disc-body[hidden] { display: none; }
+.accounts-key-field > div[data-item="accounts.api-keys"] { flex: 1 1 16rem; min-width: 0; }
+.accounts-login-toggle { display: inline-flex; align-items: center; }
+.accounts-login-toggle > .field { margin: 0; }
+
+@media (max-width: 767px) {
+  .accounts-part > .disc-body { padding-left: 0; }
+  .accounts-part > .accounts-part-summary { flex-wrap: wrap; padding: var(--space-2) 0; }
+  .accounts-key-field > .button-row { flex-wrap: wrap; }
+  .accounts-flow-url { flex-wrap: wrap; }
+  .antigravity-usage-group { max-width: none; }
+  /* Every target at least 44 px on a phone: a narrow button (Up, Down) keeps a 44 px width, and the sign-in
+     link is a 44 px tall target instead of a bare inline link. */
+  .accounts-panel .button-sm { min-width: var(--tap-min); }
+  .accounts-flow-url a { display: inline-flex; align-items: center; min-height: var(--tap-min); }
+}

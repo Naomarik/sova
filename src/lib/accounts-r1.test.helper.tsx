@@ -20,8 +20,22 @@ import type { ActionBinding } from "../../shared/settings-kit";
 import type { R1States } from "./settings-kit/r1.test.helper";
 import { readAccountSetup } from "./account-setup";
 import { takeBackLogin } from "./take-back";
-import { accountsLive, accountsScreenState } from "../components/AccountsSettings";
-export { ACCOUNTS_ACTIONS, ACCOUNTS_EDITORS, ACCOUNTS_FACTS, ACCOUNTS_WORDS, accountsLive, accountsScreenState } from "../components/AccountsSettings";
+import { createAccountsScreen } from "./accounts-screen";
+import { drawAccountsEditor } from "./accounts-editor";
+import { ACCOUNTS_WORDS as WORDS, createAccountsLive, makeAccountsForm, ACCOUNTS_BUSY_REASON } from "./settings-forms/accounts";
+import type { ScreenFormOptions } from "./settings-kit/form";
+import { pageTransport, solidCells } from "./settings-kit/solid";
+
+const accountsLive = createAccountsLive(solidCells);
+const accountsForm = makeAccountsForm(pageTransport, solidCells, accountsLive);
+const accountScreen = createAccountsScreen([accountsForm], pageTransport, solidCells, accountsLive, { editor: drawAccountsEditor });
+const accountsScreenState = accountScreen.state;
+export const ACCOUNTS_WORDS = WORDS;
+export { accountsLive, accountsForm };
+export const ACCOUNTS_EDITORS = accountScreen.editors;
+export const ACCOUNTS_ACTIONS = accountScreen.actions;
+export const ACCOUNTS_FACTS = accountScreen.facts;
+export const ACCOUNTS_OPTIONS: ScreenFormOptions = () => ({ locked: () => (accountsLive.busy.get() ? ACCOUNTS_BUSY_REASON : null) });
 
 const NOW = 1_760_000_000_000;
 const DAY = 86_400_000;
@@ -579,7 +593,7 @@ export const ACCOUNTS_STATES: R1States = {
       "accounts.api-keys#in-use",
     ],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "anthropic" ? { ...r, envSet: true, providerEnabled: false, lastCheck: undefined } : r,
       );
       const S = await world({
@@ -603,7 +617,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-unchecked": {
     shows: ["accounts.api-keys#chip"],
     enter: async () => {
-      const rows = defaultRows().map((r) => (r.provider === "deepseek" ? krow("deepseek", { status: "unchecked" }) : r));
+      const rows = defaultRows().map((r): ProviderKeyRow => (r.provider === "deepseek" ? krow("deepseek", { status: "unchecked" }) : r));
       await world({ open: "deepseek", keys: keysInfo({ rows, revealAllowed: false }) });
       return {};
     },
@@ -613,7 +627,7 @@ export const ACCOUNTS_STATES: R1States = {
     enter: async () => {
       const S = await world({
         open: "deepseek",
-        keys: keysInfo({ meshSharesLogins: false, rows: defaultRows().map((r) => (r.provider === "deepseek" ? { ...r, envName: "DEEPSEEK_API_KEY", envSet: false } : r)) }),
+        keys: keysInfo({ meshSharesLogins: false, rows: defaultRows().map((r): ProviderKeyRow => (r.provider === "deepseek" ? { ...r, envName: "DEEPSEEK_API_KEY", envSet: false } : r)) }),
       });
       return confirm("accounts.remove-key", S.bindings.key("deepseek").remove);
     },
@@ -621,7 +635,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-paste": {
     shows: ["accounts.api-keys", "accounts.api-keys#save", "accounts.api-keys#in-use"],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "deepseek"
           ? krow("deepseek", { source: "env", envName: "DEEPSEEK_API_KEY", envSet: true, status: "connected", lastCheck: { at: NOW - 60_000, result: "accepted" } })
           : r,
@@ -633,7 +647,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-checking": {
     shows: ["accounts.test-key#last-check"],
     enter: async () => {
-      const rows = defaultRows().map((r) => (r.provider === "deepseek" ? { ...r, lastCheck: undefined } : r));
+      const rows = defaultRows().map((r): ProviderKeyRow => (r.provider === "deepseek" ? { ...r, lastCheck: undefined } : r));
       const S = await world({ open: "deepseek", keys: keysInfo({ rows }) });
       S.ui.keyBusy[1]({ deepseek: "test" });
       return {};
@@ -649,7 +663,7 @@ export const ACCOUNTS_STATES: R1States = {
       "accounts.test-key#last-check",
     ],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "zai"
           ? { ...r, checkable: true, lastCheck: { at: NOW - 60_000, result: "refused", reason: "Quota exceeded." } }
           : r,
@@ -666,7 +680,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-saving": {
     shows: ["accounts.api-keys#save", "accounts.api-keys#chip"],
     enter: async () => {
-      const rows = defaultRows().map((r) => (r.provider === "ollama-cloud" ? { ...r, saved: false, last4: undefined, source: "none", status: "nokey", checkable: false } : r));
+      const rows = defaultRows().map((r): ProviderKeyRow => (r.provider === "ollama-cloud" ? { ...r, saved: false, last4: undefined, source: "none", status: "nokey", checkable: false } : r));
       const S = await world({ open: "ollama-cloud", keys: keysInfo({ rows, revealAllowed: false }) });
       S.ui.keyBusy[1]({ "ollama-cloud": "save" });
       return {};
@@ -675,7 +689,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-saved-show": {
     shows: ["accounts.api-keys#masked", "accounts.api-keys#show", "accounts.test-key#last-check", "accounts.test-key", "accounts.remove-key"],
     enter: async () => {
-      const rows = defaultRows().map((r) => (r.provider === "deepseek" ? { ...r, lastCheck: undefined } : r));
+      const rows = defaultRows().map((r): ProviderKeyRow => (r.provider === "deepseek" ? { ...r, lastCheck: undefined } : r));
       await world({ open: "deepseek", keys: keysInfo({ rows, revealAllowed: true }) });
       return {};
     },
@@ -683,7 +697,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-check-unreachable": {
     shows: ["accounts.test-key#last-check"],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "ollama-cloud" ? { ...r, checkable: true, lastCheck: { at: NOW - 60_000, result: "unreachable", reason: "timed out" } } : r,
       );
       await world({ open: "ollama-cloud", keys: keysInfo({ rows }) });
@@ -693,7 +707,7 @@ export const ACCOUNTS_STATES: R1States = {
   "key-other-sign-in": {
     shows: ["accounts.api-keys#other-sign-in", "accounts.api-keys", "accounts.api-keys#save"],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "deepseek" ? krow("deepseek", { otherSignIn: true, saved: false, source: "none", envName: "DEEPSEEK_API_KEY" }) : r,
       );
       await world({ open: "deepseek", keys: keysInfo({ rows, revealAllowed: false }) });
@@ -705,7 +719,7 @@ export const ACCOUNTS_STATES: R1States = {
     enter: async () => {
       const S = await world({
         open: "deepseek",
-        keys: keysInfo({ meshSharesLogins: true, rows: defaultRows().map((r) => (r.provider === "deepseek" ? { ...r, envSet: true } : r)) }),
+        keys: keysInfo({ meshSharesLogins: true, rows: defaultRows().map((r): ProviderKeyRow => (r.provider === "deepseek" ? { ...r, envSet: true } : r)) }),
       });
       return confirm("accounts.remove-key", S.bindings.key("deepseek").remove);
     },
@@ -715,7 +729,7 @@ export const ACCOUNTS_STATES: R1States = {
     enter: async () => {
       const S = await world({
         open: "fireworks",
-        keys: keysInfo({ rows: defaultRows().map((r) => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected", envSet: true, envName: "FIREWORKS_API_KEY" } : r)) }),
+        keys: keysInfo({ rows: defaultRows().map((r): ProviderKeyRow => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected", envSet: true, envName: "FIREWORKS_API_KEY" } : r)) }),
       });
       return confirm("accounts.remove-key", S.bindings.key("fireworks").remove);
     },
@@ -726,7 +740,7 @@ export const ACCOUNTS_STATES: R1States = {
       const S = await world({
         open: "fireworks",
         keys: keysInfo({
-          rows: defaultRows().map((r) => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected" } : r)),
+          rows: defaultRows().map((r): ProviderKeyRow => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected" } : r)),
         }),
       });
       S.ui.fireworks[1]({
@@ -749,7 +763,7 @@ export const ACCOUNTS_STATES: R1States = {
   "fireworks-command": {
     shows: ["accounts.test-key#fireworks-check", "accounts.api-keys#masked"],
     enter: async () => {
-      const rows = defaultRows().map((r) =>
+      const rows = defaultRows().map((r): ProviderKeyRow =>
         r.provider === "fireworks" ? krow("fireworks", { saved: true, command: true, source: "saved", status: "connected", checkable: true }) : r,
       );
       await world({ open: "fireworks", keys: keysInfo({ rows }) });
@@ -761,7 +775,7 @@ export const ACCOUNTS_STATES: R1States = {
     enter: async () => {
       const S = await world({
         open: "fireworks",
-        keys: keysInfo({ rows: defaultRows().map((r) => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected" } : r)) }),
+        keys: keysInfo({ rows: defaultRows().map((r): ProviderKeyRow => (r.provider === "fireworks" ? { ...r, saved: true, last4: "fw12", source: "saved", status: "connected" } : r)) }),
       });
       S.ui.fireworks[1]({ status: undefined, loadError: "HTTP 500", askError: null, due: NOW });
       return {};
@@ -1003,7 +1017,7 @@ export const ACCOUNTS_STATES: R1States = {
   "tab-marks": {
     shows: ["accounts.tab#marks"],
     enter: async () => {
-      const rows = defaultRows().map((r) => {
+      const rows = defaultRows().map((r): ProviderKeyRow => {
         if (r.provider === "anthropic") return { ...r, saved: true, status: "connected" as const };
         if (r.provider === "fireworks") return { ...r, status: "unchecked" as const };
         return r;
@@ -1020,7 +1034,7 @@ export const ACCOUNTS_STATES: R1States = {
   "tab-marks-unsigned": {
     shows: ["accounts.tab#marks"],
     enter: async () => {
-      const rows = defaultRows().map((r) => krow(r.provider, { saved: false, source: "none", status: "nokey", envName: r.envName }));
+      const rows = defaultRows().map((r): ProviderKeyRow => krow(r.provider, { saved: false, source: "none", status: "nokey", envName: r.envName }));
       await world({
         open: "claude",
         claude: claudeInfo(),

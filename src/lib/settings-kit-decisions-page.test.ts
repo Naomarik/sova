@@ -141,6 +141,33 @@ test("the read state draws the switch rows with today's hints, Jev's about line,
   assert.ok(marksIn(out).has("decisions.fallback"));
 });
 
+test("DEC-036: while a feature switch is on and nobody can answer, its hint is the Unavailable line in warning colour, not a separate line after the rows", async () => {
+  const unavailable = "Unavailable: Jev can't answer (no key) and no fallback model is set. Nothing is checked until one of them can.";
+  const reconcileHint = "Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.";
+  const attentionHint = "After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.";
+  const labelsHint = "Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.";
+  // The default state: Reconcile decisions is on, nobody can answer (no key, no fallback).
+  const { out } = await renderState("default");
+  const marked = elementsOf(out, "decisions.chain#unavailable");
+  assert.equal(marked.length, 1, "the unavailable line is drawn once (not also as a separate line after the rows)");
+  assert.match(textOf(marked[0]!), /Unavailable: Jev can't answer \(no key\) and no fallback model is set\. Nothing is checked until one of them can\./);
+  assert.ok(marked[0]!.includes("decisions-feature-unavailable"), "the replaced hint is in warning colour");
+  const reconcileRow = elementsOf(out, "decisions.reconcile")[0] ?? "";
+  assert.ok(reconcileRow.length > 0, "the reconcile switch row is drawn");
+  assert.ok(marked[0]!.includes(reconcileRow), "the mark is on the replaced hint inside the on switch's row");
+  assert.ok(!textOf(reconcileRow).includes(reconcileHint), "a switch that is on kept its normal hint while nobody can answer");
+  const features = /data-section="features"[\s\S]*?<\/section>/.exec(out)?.[0] ?? "";
+  assert.ok(features.length > 0, "the Features section is drawn");
+  assert.equal(textOf(features).split("Unavailable: Jev can't answer (no key)").length - 1, 1, "a separate Unavailable line came back alongside the row hint");
+  // A switch that is off keeps its hint while nobody can answer.
+  assert.ok(textOf(elementsOf(out, "decisions.attention")[0] ?? "").includes(attentionHint), "an off switch lost its hint");
+  assert.ok(textOf(elementsOf(out, "decisions.message-labels")[0] ?? "").includes(labelsHint), "an off switch lost its hint");
+  // Someone can answer (Jev is keyed): the normal hint is back and the Unavailable mark is gone.
+  const { out: answerable } = await renderState("answering");
+  assert.equal(elementsOf(answerable, "decisions.chain#unavailable").length, 0, "the Unavailable hint stayed while Jev can answer");
+  assert.ok(textOf(elementsOf(answerable, "decisions.reconcile")[0] ?? "").includes(reconcileHint), "the normal hint didn't come back when Jev can answer");
+});
+
 test("every named state draws all the parity targets it says it shows", async () => {
   for (const [name, state] of Object.entries(screen.DECISIONS_STATES)) {
     const { out } = await renderState(name);

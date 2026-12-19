@@ -1,6 +1,6 @@
 import { createEffect, createSignal, For, onMount, Show, type JSX } from "solid-js";
 import type { DecisionKeyInfo } from "../../shared/protocol";
-import type { ActionBinding, EditorProps, FormBinding } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
 import {
   chainLine,
@@ -29,8 +29,9 @@ import { PAGE } from "../lib/settings-pages/decisions";
 import { announce, copyText, home } from "../lib/ui-state";
 import { ModelRow } from "./form/model-row";
 import { PageView, type FormWords } from "./form/page";
-import { readingId, TextRow } from "./form/rows";
+import { readingId, SwitchRow, TextRow } from "./form/rows";
 import { Banner, Chip, CopyButton } from "./ui";
+import "./DecisionSettings.css";
 
 /** The words Decisions' form banners are said in: the read and save failures in the screen's own words. */
 export const DECISIONS_WORDS: FormWords = {
@@ -86,6 +87,15 @@ function unanswered(source: DecisionSource): string | null {
  * no section are the form's save notes and the page banner shows them (DEC-006).
  */
 const placedNotes = (source: DecisionSource): PlacedWarnings | null => source.notes();
+
+/** The three feature switches' hints (DEC-033…DEC-035), replaced by the Unavailable line while on and nobody can answer (DEC-036). */
+const FEATURE_HINTS = {
+  "decisions.attention":
+    "After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.",
+  "decisions.reconcile": "Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent.",
+  "decisions.message-labels":
+    "Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.",
+} as const;
 
 // ---- Views: the read-only lines the page and the editors share ----
 
@@ -158,16 +168,6 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     );
   };
 
-  const FeaturesUnavailable = () => (
-    <Show when={unanswered(source)}>
-      {(line) => (
-        <p class="settings-delegate-issue settings-delegate-issue-warn" role="status" data-item="decisions.chain#unavailable">
-          {line()}
-        </p>
-      )}
-    </Show>
-  );
-
   const FeaturesNotes = () => {
     const notes = () => placedNotes(source)?.features ?? [];
     return (
@@ -200,7 +200,6 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
     "jev-status": JevStatus,
     "test-result": TestResult,
     chain: Chain,
-    "features-unavailable": FeaturesUnavailable,
     "features-notes": FeaturesNotes,
     "stored-in": StoredIn,
   };
@@ -213,6 +212,42 @@ export function makeDecisionsViews(source: DecisionSource): Readonly<Record<stri
  * resolves that stand-in through `sourceOfForm` (the form it was given), else reads the live source.
  */
 export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<string, (props: EditorProps<any>) => JSX.Element>> {
+  /** The three feature switches (DEC-033…DEC-035): while one is on and nobody can answer, its hint is the Unavailable line (DEC-036). */
+  function FeaturesEditor(props: EditorProps<any>) {
+    const fields = props.fields as {
+      "decisions.attention": FieldBinding<boolean>;
+      "decisions.reconcile": FieldBinding<boolean>;
+      "decisions.message-labels": FieldBinding<boolean>;
+    };
+    const source = () => sourceOfForm(fields["decisions.attention"].form, live);
+    const line = () => unanswered(source());
+    const row = (id: keyof typeof FEATURE_HINTS, field: FieldBinding<boolean>) => {
+      const on = () => (field.value() ?? field.saved()) === true;
+      const replaced = () => on() && line() !== null;
+      // The hint is a getter: the kit row reads it reactively as the switch or the chain changes.
+      const copy = {
+        get hint() {
+          return replaced() ? line()! : FEATURE_HINTS[id];
+        },
+      };
+      return (
+        <div
+          classList={{ "decisions-feature-unavailable": replaced() }}
+          data-item={replaced() ? "decisions.chain#unavailable" : undefined}
+        >
+          <SwitchRow field={field} copy={copy} />
+        </div>
+      );
+    };
+    return (
+      <div class="stack-2">
+        {row("decisions.attention", fields["decisions.attention"])}
+        {row("decisions.reconcile", fields["decisions.reconcile"])}
+        {row("decisions.message-labels", fields["decisions.message-labels"])}
+      </div>
+    );
+  }
+
   /** The secret key area (DEC-012…DEC-021), outside the staged form: its field and buttons act at once. */
   function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
     const field = props.fields["decisions.jev-key"];
@@ -441,6 +476,7 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
   }
 
   return {
+    features: FeaturesEditor as (props: EditorProps<any>) => JSX.Element,
     "secret-key": SecretKeyEditor as (props: EditorProps<any>) => JSX.Element,
     fallback: FallbackEditor as (props: EditorProps<any>) => JSX.Element,
   };

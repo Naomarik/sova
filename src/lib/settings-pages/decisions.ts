@@ -41,23 +41,7 @@ export const PAGE = {
       id: "features",
       title: "Features",
       items: [
-        {
-          row: "decisions.attention",
-          copy: {
-            hint: "After a turn, checks whether the reply waits on you (a decision, an approval or information) or says it is done without checking, notices a team gone quiet and whether a merge left work open, and marks the row. The Overseer and Needs you list them too.",
-          },
-        },
-        {
-          row: "decisions.reconcile",
-          copy: { hint: "Compares decisions recorded in hand-off sessions and sends contradictions to whoever decides. Only the decision text is sent." },
-        },
-        {
-          row: "decisions.message-labels",
-          copy: {
-            hint: "Labels each message you type or dictate by what it asks for, and shows the time on each in the session's Time Spent tab. Only messages sent while this is on. The agent never sees a label.",
-          },
-        },
-        { view: "features-unavailable", parts: ["decisions.chain#unavailable"] },
+        { editor: "features", settings: ["decisions.attention", "decisions.reconcile", "decisions.message-labels"] },
         { view: "features-notes", parts: ["frame:decisions#save-notes"] },
       ],
     },

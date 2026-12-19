@@ -4,7 +4,6 @@
  * (context-approval.json), the agents' CPU ceiling (agent-cpu.json) and how Sova updates (updates.json); and the
  * buttons that move the chats folder, restart Sova and upgrade it.
  */
-import { parseNice } from "../../pi-config/extensions/subagents/priority.ts";
 import { agentCoresRule } from "../agent-cpu";
 import { action, fact, screen, setting } from "./declare";
 
@@ -76,29 +75,6 @@ export const GENERAL = screen("general", {
       { context: "new-chats", when: "next-new-chat", note: "a project's coding-session build (New Coding Session, a to-do's coding session)", by: ["server/build-loadout.ts"] },
       { context: "new-chats", when: "next-new-chat", note: "a fork of a chat", by: ["server/session-fork-routes.ts"] },
       { context: "workers", when: "next-worker", note: "a worker's records beside its chat", by: ["server/chat-workers.ts"] },
-    ],
-  }),
-  "general.worker-priority": setting<number>({
-    id: "general.worker-priority",
-    kind: "number",
-    label: "Worker priority",
-    words: ["workers", "niceness", "nice", "priority"],
-    rule: { kind: "whole", label: "Worker priority", min: 0, max: 19 },
-    default: 10,
-    // Sova's settings.json keeps workerNice as a number 0..19 (a numeric text reads as one, pi-config's parseNice).
-    parse: (raw) => parseNice(raw),
-    store: "web",
-    key: "workerNice",
-    save: "staged",
-    resolves: { overridden: "SOVA_WORKER_NICE in the server's environment" },
-    setElsewhere: { where: "a Create chat's Sova settings card (workers.priority)", by: ["server/sova-settings.ts"] },
-    followers: [
-      {
-        context: "workers",
-        when: "next-worker",
-        note: "the niceness a worker starts at, and its tool commands (0 turns the lowering off)",
-        by: ["server/process-priority.ts", "server/chat-host.ts", "server/chat-handle.ts", "pi-config/extensions/subagents/priority.ts"],
-      },
     ],
   }),
   "general.context-approval": setting<boolean>({

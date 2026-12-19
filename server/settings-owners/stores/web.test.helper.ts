@@ -10,9 +10,7 @@ export const STORE_OWNER: StoreOwner = {
       if (doc === undefined) rmSync(file, { force: true });
       else writeFileSync(file, JSON.stringify(doc));
       const r = readWebSettings();
-      // The file keeps keys the reader doesn't shape (workerNice, setting from a Create chat's card).
-      const raw = doc === undefined ? undefined : (doc as Record<string, unknown>);
-      return { version: 1, experimental: { antigravity: r.experimental.antigravity }, alignment: r.alignment, storage: r.storage, ...(raw && "workerNice" in raw ? { workerNice: raw.workerNice } : {}) };
+      return { version: 1, experimental: { antigravity: r.experimental.antigravity }, alignment: r.alignment, storage: r.storage };
     },
     base: { version: 1 },
   };

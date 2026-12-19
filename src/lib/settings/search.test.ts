@@ -12,7 +12,7 @@ const all = settingsList();
 /** Keys and tokens are never listed, whatever a lookup says. */
 const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secrets", "mcp-servers.sign-ins", "public-links.account-token"];
 /** Set elsewhere (a chat's menu): not listed until a screen's section places them. */
-const SET_ELSEWHERE_IDS = ["general.worker-priority", "memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
+const SET_ELSEWHERE_IDS = ["memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
 /** Conditional declarations: listed while their live state says shown and available. */
 const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu"];
 /** A live lookup that says every declaration is shown and available on this computer now. */

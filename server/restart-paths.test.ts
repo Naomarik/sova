@@ -52,6 +52,17 @@ test("needsRestart: server code, shared, pi-config, migrations, the server's src
   assert.equal(readiness.needsRestart, needsRestart, "merge-readiness reads the same rule");
 });
 
+test("§chat.merge-queue/sova-restart: a test helper (*.test.helper.*) is a test, so a landing of helpers alone restarts and builds nothing", () => {
+  const helpers = ["server/settings-proof/engine.test.helper.ts", "shared/settings/x.test.helper.ts", "pi-config/extensions/mode/x.test.helper.mjs", "migrations/x/y.test.helper.ts"];
+  for (const f of helpers) {
+    assert.equal(needsRestart(f), false, f);
+    assert.equal(needsBuild(f), false, f);
+  }
+  assert.equal(restartPlan(helpers).action, "nothing");
+  // The real code beside them still counts: the rule reads the name's last parts, not "test" anywhere in the path.
+  for (const f of ["server/test-groups.ts", "shared/test-helper.ts", "server/settings-proof/engine.ts"]) assert.equal(needsRestart(f), true, f);
+});
+
 test("needsInstall and needsBuild", () => {
   for (const f of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "mise.toml"]) assert.equal(needsInstall(f), true, f);
   assert.equal(needsInstall("server/index.ts"), false);

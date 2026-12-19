@@ -7,7 +7,8 @@
 // - the panel's one scroller: a section link focuses the section's heading, an item hit (a find pick, e.g.
 //   the reset) scrolls its row into view and focuses it; a bad section link opens the screen with its notice;
 // - the find box's facts: read when it opens, guarding the entries it lists;
-// - the phone sheet: one sideways rail strip, nothing scrolls sideways, every frame target at least 44 px;
+// - the phone sheet: one sideways rail strip, nothing scrolls sideways, every target in the frame and on
+//   Decisions' and Summaries' screens at least 44 px;
 // - one real save smoke: a staged switch saves with Save Changes, an at-once switch saves itself, a reload
 //   reads both back from the server;
 // - a link inside a screen that switches screens moves focus into the new panel;
@@ -302,7 +303,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
   });
 
-  test("phone: the sheet's rail is one sideways strip, nothing scrolls sideways, every frame target is at least 44px", async () => {
+  test("phone: the sheet's rail is one sideways strip, nothing scrolls sideways, every frame and screen target is at least 44px", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open("general");
     const r = await page.evaluate(() => {
@@ -352,6 +353,52 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     });
     assert.ok(m.doc[0]! <= m.doc[1]!, `Models scrolls the page sideways: ${m.doc}`);
     assert.ok(m.panel[0]! <= m.panel[1]! + 1, `Models' panel scrolls sideways: ${m.panel}`);
+    // Every target inside a screen's panel meets the 44 px touch minimum too, on Decisions and Summaries
+    // (their rebuilt screens draw kit rows and CopyButton's 36 px button-sm): buttons, links, boxes, pickers,
+    // switches and choice cards are all measured, not only the frame's.
+    const TARGETS = [
+      "button",
+      "a[href]",
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])',
+      "select",
+      "textarea",
+      '[role="button"]:not(input)',
+      '[role="switch"]:not(input)',
+      '[role="radio"]:not(input)',
+      '[role="checkbox"]:not(input)',
+      '[role="tab"]:not(input)',
+      "summary",
+      "label.toggle",
+      "label.choice",
+    ].join(", ");
+    for (const tab of ["decisions", "summaries"]) {
+      await page.locator(`#settings-tab-${tab}`).click();
+      await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
+      await until(
+        `${tab} draws its screen's controls`,
+        async () =>
+          (await page.locator(`#settings-panel-${tab} [role="status"]`).filter({ hasText: /^Loading / }).count()) === 0 &&
+          (await page.locator(`#settings-panel-${tab} button, #settings-panel-${tab} select, #settings-panel-${tab} input, #settings-panel-${tab} label.toggle`).count()) > 0,
+        20_000,
+        async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
+      );
+      const s = await page.evaluate((sel) => {
+        const modal = document.querySelector<HTMLElement>(".settings-modal")!;
+        const small = [...modal.querySelectorAll<HTMLElement>(sel)]
+          .filter((e) => e.getClientRects().length > 0)
+          .map((e) => {
+            const b = e.getBoundingClientRect();
+            const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim();
+            return { label: label.slice(0, 40), tag: e.tagName.toLowerCase(), cls: (e.getAttribute("class") ?? "").slice(0, 36), w: Math.round(b.width), h: Math.round(b.height) };
+          })
+          .filter((t) => t.w > 0 && t.h > 0 && (t.w < 44 || t.h < 44));
+        const p = modal.querySelector<HTMLElement>(".settings-panel")!;
+        return { small, doc: [document.documentElement.scrollWidth, innerWidth], panel: [p.scrollWidth, p.clientWidth] };
+      }, TARGETS);
+      assert.deepEqual(s.small, [], `${tab}: targets under 44px in the dialog: ${JSON.stringify(s.small)}`);
+      assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
+      assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
+    }
   });
 
   test("one real save smoke: a staged Update switch saves with Save Changes, an at-once switch saves itself, both survive a reload", async () => {

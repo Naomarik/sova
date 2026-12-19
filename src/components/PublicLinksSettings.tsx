@@ -1,23 +1,25 @@
-import { createSignal, For, Match, onMount, Show, Switch, type JSX } from "solid-js";
+import { createEffect, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { FRONT_LABELS, type CloudflareAccountSetting, type PublicLinksInfo, type RoutedHost, type ShareGatewaySetting, type ShareRoute, type VerifyResult } from "../../shared/public-links";
-import type { ActionBinding, EditorProps, FormBinding, FormStatus, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { PUBLIC_LINKS } from "../../shared/settings/public-links";
 import { fetchMeshResync } from "../lib/api";
 import { agoTime, relativeTime } from "../lib/format";
 import { meshPeers, sessionHrefOn } from "../lib/mesh";
 import { type MeshResync, resyncView } from "../lib/mesh-resync";
-import { keyOf, needsCloudflared, needsTurnOn, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
+import { keyOf, needsCloudflared, needsTurnOn, opensAtOptions, opensAtSections, currentLine, STATE_WORDS, TURN_ON_QUESTION, type OpensAtKey, type OpensAtSetupKind } from "../lib/opens-at";
 import { gatewayBehind, gatewayBehindText, gatewayResync, PIN_OF, publicLinksInfo, sourceLabel, stateChip, WEB_SERVER_FRONTS } from "../lib/public-links";
 import { publicLinksForm, visitorLoggingForm } from "../lib/public-links-draft";
 import { normalizeUrl } from "../lib/settings-forms/public-links";
 import { ACCOUNT_PREVIEW, ACCOUNT_URL, GATEWAY_ACCEPT, GATEWAY_FRONT, GATEWAY_PORT, GATEWAY_PREVIEW, GATEWAY_URL, hostPart } from "../lib/public-links-parts";
 import { PAGE } from "../lib/settings-pages/public-links";
 import { createAction } from "../lib/settings-kit/actions";
+import type { Cells } from "../lib/settings-kit/cells";
 import { route } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { closeSettings } from "../lib/settings-nav";
 import { copyText } from "../lib/ui-state";
+import { CompositeChoice, chooseComposite, type CompositeOption } from "./form/composite-choice";
 import { PageView, type MultiFormWords } from "./form/page";
 import { ButtonRow, ChoiceRow, NumberRow, SwitchRow, TextRow } from "./form/rows";
 import { MeshResyncSheet } from "./MeshResyncSheet";
@@ -78,16 +80,19 @@ const downloadError = (reason: string): string =>
 const asGateway = (v: unknown): ShareGatewaySetting | null => (v && typeof v === "object" ? (v as ShareGatewaySetting) : null);
 const asAccount = (v: unknown): CloudflareAccountSetting | null => (v && typeof v === "object" ? (v as CloudflareAccountSetting) : null);
 const viaOf = (r: unknown): string | null => (r && typeof r === "object" ? (r as { via: { nodeId: string } }).via.nodeId : null);
-const failed = (message: string): SaveOutcome => ({ status: "failed", message, partial: false });
+/** A refused or failed route answer as the action's outcome, in the screen's own words where it has them. */
+const rejected = (a: { outcome: "refused" | "failed"; message: string }, words: (m: string) => string = (m) => m): SaveOutcome => ({ status: a.outcome, message: words(a.message), partial: false });
 const done: SaveOutcome = { status: "saved", notes: [] };
 
 /** The last Verify this page ran: the banner says why it failed, and how the preview host answered. */
 type VerifyRun = VerifyResult & { url: string };
 
-/** What a named state puts in place of the screen's own: an action's binding, the last Verify. */
+/** What a named state puts in place of the screen's own: an action's binding, the last Verify, an opened setup. */
 export interface ScreenOverrides {
   actions?: Partial<Record<string, ActionBinding>>;
   verify?: VerifyRun;
+  /** The setup help a needs-setup option opened, as picking it does (PUB-032…PUB-035). */
+  setup?: OpensAtSetupKind;
 }
 
 /**
@@ -97,8 +102,9 @@ export interface ScreenOverrides {
  * (`publicLinksInfo`, fed by the forms' every read and save) is the saved setting the facts speak of; the forms'
  * fields are the draft. Nothing is drawn until the setting is read (PUB-008).
  */
-export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}) {
+export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pageTransport, o: ScreenOverrides = {}, cells: Cells = solidCells) {
   const links = forms.find((f) => f.label === "Public links")!;
+  const visitors = forms.find((f) => f.label === "Visitor logging");
   const info = (): PublicLinksInfo | null => (links.loaded() ? publicLinksInfo() : null);
   const draftRoute = (): ShareRoute | undefined => links.field("public-links.route").value() as ShareRoute | undefined;
   const draftGateway = () => asGateway(links.field("public-links.gateway").value());
@@ -111,10 +117,45 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 
   /** Every button waits for the read, and for a save of the setting (PUB-008, PUB-069). */
   const waits = (): string | null => (!links.loaded() ? "Not read yet." : links.saving() ? "Saving the public links setting." : null);
+  /** Each per-item temporary state a visit clears (a pressed action's failure, an opened setup, the last Verify). */
+  const resets: (() => void)[] = [];
+  /** One action's binding over the cells given, its failure kept here so leaving a route or the screen clears it. */
+  const withError = (base: ActionBinding): ActionBinding => {
+    const err = cells.cell<SaveFailure | null>(null);
+    resets.push(() => err.set(null));
+    return {
+      decl: base.decl,
+      press: async (ask) => {
+        err.set(null);
+        const out = await base.press(ask);
+        if (out.status === "refused" || out.status === "failed") err.set({ message: out.message, partial: out.partial, ...(out.setting ? { setting: out.setting } : {}) });
+        return out;
+      },
+      running: base.running,
+      error: () => err.get(),
+      disabled: base.disabled,
+    };
+  };
   const act = (id: keyof typeof PUBLIC_LINKS, run: (t: Transport) => Promise<SaveOutcome>, disabled: () => string | null = waits) =>
-    o.actions?.[id] ?? createAction(PUBLIC_LINKS[id] as never, run, t, solidCells, { disabled });
+    o.actions?.[id] ?? withError(createAction(PUBLIC_LINKS[id] as never, run, t, cells, { disabled }));
 
-  const [lastVerify, setLastVerify] = createSignal<VerifyRun | null>(o.verify ?? null);
+  const lastVerify = cells.cell<VerifyRun | null>(o.verify ?? null);
+  const help = cells.cell<OpensAtSetupKind | null>(o.setup ?? null);
+  const touched = cells.cell(false);
+  const resync = cells.cell<MeshResync | null>(null);
+  const sheet = cells.cell(false);
+  /** Bumped by a reset: a Verify still in flight when the route changes lands nowhere. */
+  let epoch = 0;
+  /** Clear every per-item temporary state: an opened setup, a last Verify, a pressed action's failure, the resync sheet. */
+  const resetVisit = () => {
+    epoch++;
+    lastVerify.set(null);
+    help.set(null);
+    touched.set(false);
+    resync.set(null);
+    sheet.set(false);
+    for (const r of resets) r();
+  };
   /** Verify checks the saved address: an unsaved edit is saved first (PUB-096…PUB-098). */
   const verifyBlocked = (): { why: string; part: string } | null => {
     const d = draftRoute();
@@ -132,9 +173,10 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     async (tr) => {
       const i = info();
       const url = i?.share.publicUrl ?? (i?.file.route === "account" ? i.file.account?.publicUrl : i?.file.gateway?.publicUrl) ?? "";
-      setLastVerify(null);
+      const mine = ++epoch;
+      lastVerify.set(null);
       const a = await route<VerifyResult>(tr, "/api/public-links/verify", { method: "POST" });
-      setLastVerify(a.ok ? { ...a.body, url } : { ok: false, error: a.message, url });
+      if (mine === epoch) lastVerify.set(a.ok ? { ...a.body, url } : { ok: false, error: a.message, url });
       reload();
       return done;
     },
@@ -142,31 +184,31 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   );
   const cancel =
     o.actions?.["public-links.verify#cancel"] ??
-    createAction({ ...PUBLIC_LINKS["public-links.verify"], id: "public-links.verify#cancel", label: "Cancel" } as never, async (tr) => {
+    withError(createAction({ ...PUBLIC_LINKS["public-links.verify"], id: "public-links.verify#cancel", label: "Cancel" } as never, async (tr) => {
       const a = await route<PublicLinksInfo>(tr, "/api/public-links/candidate", { method: "DELETE" });
       reload();
-      return a.ok ? done : failed(a.message);
-    }, t, solidCells, { disabled: () => waits() ?? (verify.running() ? "Verifying the address." : null) });
+      return a.ok ? done : rejected(a);
+    }, t, cells, { disabled: () => waits() ?? (verify.running() ? "Verifying the address." : null) }));
   const turnOn = act("public-links.turn-on", async (tr) => {
     const a = await route<PublicLinksInfo>(tr, "/api/public-links/turn-on", { method: "POST", body: {} });
     reload();
-    return a.ok ? done : failed(a.message);
+    return a.ok ? done : rejected(a);
   });
   const download = act("public-links.download", async (tr) => {
     const a = await route<unknown>(tr, "/api/public-links/cloudflared/download", { method: "POST", body: {} });
     reload();
-    return a.ok ? done : failed(downloadError(a.message));
+    return a.ok ? done : rejected(a, downloadError);
   });
   const removeToken = act("public-links.remove-token", async (tr) => {
     const a = await route<{ hasToken: boolean }>(tr, "/api/public-links/account-token", { method: "DELETE" });
     reload();
-    return a.ok ? done : failed(`${sentence(a.message)} The token is unchanged.`);
+    return a.ok ? done : rejected(a, (m) => `${sentence(m)} The token is unchanged.`);
   });
   /** Set Up With a Chat, one per route it can set up: a new chat, never a saved setting (PUB-037, PUB-038). */
   const setupChat = (option: "account" | "web-server" | "funnel") =>
     act("public-links.setup-chat", async (tr) => {
       const a = await route<{ path: string }>(tr, "/api/public-links/setup-chat", { method: "POST", body: { option } });
-      if (!a.ok) return failed(`${sentence(a.message)} Nothing was set up.`);
+      if (!a.ok) return rejected(a, (m) => `${sentence(m)} Nothing was set up.`);
       closeSettings();
       location.hash = sessionHrefOn(null, a.body.path);
       return done;
@@ -174,17 +216,15 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   const chats = { account: setupChat("account"), "web-server": setupChat("web-server"), funnel: setupChat("funnel") };
 
   /** The via gateway's Resync (PUB-109), as the host menu offers it: read once the older-gateway warning shows. */
-  const [resync, setResync] = createSignal<MeshResync | null>(null);
-  const [sheet, setSheet] = createSignal(false);
   const resyncButton = () => {
-    const r = resync();
+    const r = resync.get();
     const via = info()?.share.via;
     return r && via ? gatewayResync(resyncView(r.hosts.find((h) => h.id === via), r.self)) : null;
   };
   const resyncAction = act(
     "public-links.resync",
     async () => {
-      setSheet(true);
+      sheet.set(true);
       return done;
     },
     () => waits() ?? resyncButton()?.reason ?? null,
@@ -206,6 +246,77 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     return (d === "quick" && s === "quick") || (d === "account" && s === "account");
   };
 
+  /** The route the draft picks (null while an unreadable setting is untouched, PUB-044). */
+  const selectedRoute = (): OpensAtKey | null => {
+    const r = draftRoute();
+    const i = info();
+    if (r === undefined || !i || (i.broken && !touched.get())) return null;
+    return keyOf({ route: r, gateway: draftGateway() ?? i.file.gateway });
+  };
+  /** The front a pick of Your own web server keeps: the draft's, else the saved one, else vhost (today's pick). */
+  const webFront = (): "vhost" | "caddy" => {
+    for (const f of [draftGateway()?.front, info()?.file.gateway?.front]) if (f && (WEB_SERVER_FRONTS as readonly string[]).includes(f)) return f as "vhost" | "caddy";
+    return "vhost";
+  };
+  /**
+   * The route field a pick writes through: Funnel, You run it and Your own web server set the gateway's front with
+   * the route, as today's pick did; any pick clears this visit's temporary state and marks an unreadable setting touched.
+   */
+  const routeField = (f: FieldBinding<unknown>): FieldBinding<unknown> => ({
+    ...f,
+    pick: (v: unknown) => {
+      resetVisit();
+      touched.set(true);
+      if (v && typeof v === "object" && "self" in (v as Record<string, unknown>)) {
+        const kind = (v as { self: "funnel" | "cloudflared" | "web" }).self;
+        const g = draftGateway() ?? { publicUrl: "", front: "vhost", sharePort: 4802, acceptFrom: "all" };
+        f.pick("self" as never);
+        links.field("public-links.gateway").pick({ ...g, front: kind === "web" ? webFront() : kind } as never);
+        return;
+      }
+      f.pick(v as never);
+    },
+  });
+  /** What picking a route option selects: today's pick — Free, Account, Off, Funnel, You run it, Your own web server, a gateway. */
+  const routeValueFor = (key: OpensAtKey): unknown =>
+    key === "free" ? "quick"
+    : key === "account" ? "account"
+    : key === "off" ? "off"
+    : key === "funnel" ? { self: "funnel" }
+    : key === "you-run-it" ? { self: "cloudflared" }
+    : key === "web-server" ? { self: "web" }
+    : key === "through:" ? undefined
+    : { via: { nodeId: key.slice("through:".length) } };
+  /**
+   * The route chooser's options (PUB-023…PUB-031): a ready option picks its value; a needs-setup option opens its
+   * setup help and, as today's pick did, also selects its route in the draft (never sends a request); Through with no
+   * gateway offered only opens its help.
+   */
+  const routeOptions = (): CompositeOption<unknown>[] => {
+    const i = info();
+    if (!i) return [];
+    return opensAtOptions(opensAtSections(i, { selected: selectedRoute(), withOff: true })).map((opt) => {
+      const common = {
+        key: optionPart(opt.key),
+        label: opt.label,
+        hint: opt.note ? `${opt.hint} ${opt.note}` : opt.hint,
+        ...(opt.badge ? { badge: opt.badge } : {}),
+        chip: () => opt.stateWord ?? STATE_WORDS[opt.state],
+        is: () => selectedRoute() === opt.key,
+      };
+      const value = routeValueFor(opt.key);
+      if (value === undefined || (opt.state === "needs-setup" && opt.setup))
+        return {
+          ...common,
+          opensSetup: () => {
+            if (value !== undefined) routeField(links.field("public-links.route") as FieldBinding<unknown>).pick(value);
+            help.set(opt.setup ?? "through");
+          },
+        };
+      return { ...common, value };
+    });
+  };
+
   /** Pressed through the row, which asks the declaration's question first (the row's own confirm). */
   const Button = (p: { action: ActionBinding; part?: string | null }) => (
     <div class="public-links-action" data-item={p.part ?? undefined}>
@@ -217,14 +328,14 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 
   const VerifyResults = () => (
     <>
-      <Show when={!verifyBlocked() && lastVerify()?.ok !== false && info()?.share.state === "verified" && info()?.file.verifiedAt}>
+      <Show when={!verifyBlocked() && lastVerify.get()?.ok !== false && info()?.share.state === "verified" && info()?.file.verifiedAt}>
         {(at) => (
           <p class="field-hint" role="status" data-item="public-links.verify#verified">
             Verified {agoTime(at())}. {info()?.share.publicUrl} reaches this gateway.
           </p>
         )}
       </Show>
-      <Show when={!verifyBlocked() && lastVerify()?.preview}>
+      <Show when={!verifyBlocked() && lastVerify.get()?.preview}>
         {(p) => (
           <Show
             when={p().ok}
@@ -244,7 +355,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           </Show>
         )}
       </Show>
-      <Show when={!verifyBlocked() && lastVerify() && !lastVerify()!.ok ? lastVerify() : null}>
+      <Show when={!verifyBlocked() && lastVerify.get() && !lastVerify.get()!.ok ? lastVerify.get() : null}>
         {(v) => (
           <div data-item="public-links.verify#unreachable">
             <Banner
@@ -259,6 +370,25 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   );
 
   const views: Record<string, () => JSX.Element> = {
+    /** The setup help a needs-setup route option opened (PUB-032…PUB-036, PUB-038, PUB-044): never picks a route. */
+    "route-setup": () => (
+      <Show when={info() && help.get()}>
+        {(kind) => (
+          <div class="opens-at-setup stack-2" role="region" aria-label={SETUP[kind()].title} data-item="public-links.route#setup-not-save">
+            <div class="stack-2" data-item={`public-links.route#${SETUP[kind()].part}`}>
+              <p class="opens-at-setup-title">{SETUP[kind()].title}</p>
+              <p class="field-hint">{SETUP[kind()].body}</p>
+            </div>
+            <p class="field-hint" data-item="public-links.route#until-saved">
+              Your links keep opening where they open now until you save this.
+            </p>
+            <Show when={kind() !== "through" ? chats[kind() as keyof typeof chats] : null}>
+              {(chat) => <Button action={chat()} part={failedPart(chat(), "public-links.setup-chat")} />}
+            </Show>
+          </div>
+        )}
+      </Show>
+    ),
     /** The address in force, where it comes from, and its state (PUB-009…PUB-021, PUB-056). */
     address: () => (
       <Show when={info()}>
@@ -308,7 +438,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
       <Show when={info()?.candidate}>
         {(c) => {
           const name = () => (c().route === "account" ? "Cloudflare Account" : c().front === "funnel" ? "Tailscale Funnel" : c().front === "cloudflared" ? "your own Cloudflare tunnel" : "Your own web server");
-          const error = () => (!c().failure && lastVerify() && !lastVerify()!.ok ? (lastVerify()!.error ?? (lastVerify()!.status ? `It answered ${lastVerify()!.status}` : "No answer")) : null);
+          const error = () => (!c().failure && lastVerify.get() && !lastVerify.get()!.ok ? (lastVerify.get()!.error ?? (lastVerify.get()!.status ? `It answered ${lastVerify.get()!.status}` : "No answer")) : null);
           return (
             <div data-item="public-links.verify#waiting">
               <Banner
@@ -561,7 +691,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
         {(sh) => {
           onMount(() => {
             if (gatewayBehind(info()))
-              fetchMeshResync().then(setResync, () => {
+              fetchMeshResync().then((r) => resync.set(r), () => {
                 // No Resync: the warning still says what it means.
               });
           });
@@ -593,8 +723,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   </Show>
                 </div>
               </Show>
-              <Show when={sheet() ? resync() : null}>
-                {(r) => <MeshResyncSheet hostId={sh().via ?? ""} info={r()} onChanged={setResync} onClose={() => setSheet(false)} />}
+              <Show when={sheet.get() ? resync.get() : null}>
+                {(r) => <MeshResyncSheet hostId={sh().via ?? ""} info={r()} onChanged={(v) => resync.set(v)} onClose={() => sheet.set(false)} />}
               </Show>
             </div>
           );
@@ -605,75 +735,17 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
 
   const editors = {
     /**
-     * Where links open (PUB-022…PUB-036): each route with its state and, for one not set up, its setup help and Set
-     * Up With a Chat. Read-only here: picking a route waits on the kit's choice over a composite (its item 47), so no
-     * radio is drawn by hand.
+     * Where links open (PUB-022…PUB-044): the kit's choice over the route composite — the option cards carry the
+     * marks. Funnel, You run it and Your own web server also set the gateway's front with the route, as today's pick.
      */
-    route: (_p: EditorProps<"public-links.route">) => (
+    route: (p: EditorProps<"public-links.route">) => (
       <Show when={info()}>
-        {(i) => {
-          const selected = (): OpensAtKey | null => {
-            const r = draftRoute();
-            return r === undefined || i().broken ? null : keyOf({ route: r, gateway: draftGateway() ?? i().file.gateway });
-          };
-          /** A Through option for the saved gateway, listed though it no longer offers to carry links (PUB-043). */
-          const savedNotOffered = (key: OpensAtKey) => {
-            const id = viaOf(i().file.route);
-            return id !== null && key === `through:${id}` && !(i().gateways ?? []).some((g) => g.nodeId === id);
-          };
-          return (
-            <fieldset class="field row-group opens-at stack-2" data-item="public-links.route">
-              <legend class="legend">Where links open</legend>
-              <For each={opensAtSections(i(), { selected: selected(), withOff: true })}>
-                {(s) => (
-                  <div class="opens-at-section" role="group" aria-label={s.title}>
-                    <p class="opens-at-section-title">{s.title}</p>
-                    <For each={s.options}>
-                      {(opt) => (
-                        <div class={`public-links-choice opens-at-option${opt.state === "needs-setup" ? " opens-at-needs-setup" : ""}`} data-item={`public-links.route#${optionPart(opt.key)}`}>
-                          <span class="public-links-choice-main">
-                            <span class="public-links-choice-name">
-                              <Show when={savedNotOffered(opt.key)} fallback={opt.label}>
-                                <span data-item="public-links.route#saved-gateway-listed">{opt.label}</span>
-                              </Show>
-                              <Show when={opt.badge}>{(b) => <span class="chip opens-at-badge">{b()}</span>}</Show>
-                              <span class="opens-at-tag" data-item="public-links.route#option-state">
-                                {" "}
-                                ·{" "}
-                                <Show when={opt.key === "account"} fallback={opt.stateWord ?? STATE_WORDS[opt.state]}>
-                                  <span data-item="public-links.account#ready">{opt.stateWord ?? STATE_WORDS[opt.state]}</span>
-                                </Show>
-                              </span>
-                            </span>
-                            <span class="public-links-choice-meta">{opt.hint}</span>
-                            <Show when={opt.note}>{(n) => <span class="public-links-choice-meta opens-at-note">{n()}</span>}</Show>
-                          </span>
-                          <Show when={opt.state === "needs-setup" && opt.setup}>
-                            {(kind) => (
-                              <div class="opens-at-setup stack-2" role="region" aria-label={SETUP[kind()].title} data-item="public-links.route#setup-not-save">
-                                <div class="stack-2" data-item={`public-links.route#${SETUP[kind()].part}`}>
-                                  <p class="opens-at-setup-title">{SETUP[kind()].title}</p>
-                                  <p class="field-hint">{SETUP[kind()].body}</p>
-                                </div>
-                                <p class="field-hint" data-item="public-links.route#until-saved">
-                                  Your links keep opening where they open now until you save this.
-                                </p>
-                                <Show when={kind() !== "through" ? chats[kind() as keyof typeof chats] : null}>
-                                  {(chat) => <Button action={chat()} part={failedPart(chat(), "public-links.setup-chat")} />}
-                                </Show>
-                              </div>
-                            )}
-                          </Show>
-                        </div>
-                      )}
-                    </For>
-                  </div>
-                )}
-              </For>
-              <p class="field-hint">Applies to every link from this computer.</p>
-            </fieldset>
-          );
-        }}
+        {(_) => (
+          <div class="stack-2 opens-at">
+            <CompositeChoice field={routeField(p.fields["public-links.route"])} options={routeOptions()} legend="Where links open" />
+            <p class="field-hint">Applies to every link from this computer.</p>
+          </div>
+        )}
       </Show>
     ),
     /** Cloudflare Account's addresses (PUB-065, PUB-066): two typed parts of the composite, each with its own rule. */
@@ -734,7 +806,36 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     ),
   };
 
-  const screen = { views, editors, actions: { "public-links.verify": verify, "public-links.turn-on": turnOn, "public-links.download": download, "public-links.remove-token": removeToken, "public-links.resync": resyncAction } };
+  const screen = {
+    views,
+    editors,
+    actions: { "public-links.verify": verify, "public-links.turn-on": turnOn, "public-links.download": download, "public-links.remove-token": removeToken, "public-links.resync": resyncAction },
+    /** The candidate's Cancel binding (its part, public-links.verify#cancel) and the three setup-chat bindings. */
+    cancelVerify: cancel,
+    setupChats: chats,
+    /** The route chooser's field binding and options (the same the editor draws), for tests pressing its choice. */
+    routeField: () => routeField(links.field("public-links.route") as FieldBinding<unknown>),
+    routeOptions,
+    /** Choose a route option through the kit's composite choice, as the radio's change does. */
+    chooseRoute: (key: string): void => {
+      const option = routeOptions().find((o) => o.key === key);
+      if (!option) throw new Error(`public-links: no route option ${key}`);
+      chooseComposite(routeField(links.field("public-links.route") as FieldBinding<unknown>), option);
+    },
+    /** Clear every per-item temporary state (a setup, a last Verify, a pressed action's failure, the resync sheet). */
+    resetVisit,
+    /** The setup help open now, or null (each visit clears it). */
+    openedSetup: () => help.get(),
+    /** The last Verify result this visit ran, or null (a route switch clears it). */
+    lastVerifyResult: () => lastVerify.get(),
+    /** The screen opens: clear the last visit's temporary state and read both forms once (PUB-008). */
+    open: () => {
+      resetVisit();
+      return Promise.all([links.load(), ...(visitors ? [visitors.load()] : [])]).then(() => undefined);
+    },
+    /** The screen closes or is left: clear every per-item temporary state. */
+    close: () => resetVisit(),
+  };
   SCREENS.set(links, screen);
   return screen;
 }
@@ -785,10 +886,13 @@ export const PUBLIC_LINKS_EDITORS = {
  * holding edits keeps them and rebases on the read.
  */
 export function PublicLinksSettingsSection() {
+  // A route switch, leaving the screen and closing Settings each clear the visit's temporary state (a setup help, a
+  // last Verify, a pressed action's failure, the resync sheet); the dialog's close also drops the drafts (kit form reset).
+  createEffect(on(() => JSON.stringify(publicLinksForm.field("public-links.route").value() ?? null), () => SCREEN.resetVisit(), { defer: true }));
   onMount(() => {
-    void publicLinksForm.load();
-    void visitorLoggingForm.load();
+    void SCREEN.open();
   });
+  onCleanup(() => SCREEN.close());
   return <PageView page={PAGE} forms={[publicLinksForm, visitorLoggingForm]} words={PUBLIC_LINKS_WORDS} views={PUBLIC_LINKS_VIEWS} editors={PUBLIC_LINKS_EDITORS} />;
 }
 

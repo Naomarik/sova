@@ -42,8 +42,8 @@ export const PAGE = {
         { view: "candidate", parts: ["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"], actions: ["public-links.verify"] },
         {
           view: "verify",
+          actions: ["public-links.verify"],
           parts: [
-            "public-links.verify",
             "public-links.verify#save-account-first",
             "public-links.verify#save-gateway-first",
             "public-links.verify#save-address-first",
@@ -58,7 +58,21 @@ export const PAGE = {
     {
       id: "where",
       title: "Where links open",
-      items: [{ editor: "route", settings: ["public-links.route"], actions: ["public-links.setup-chat"] }],
+      items: [
+        { editor: "route", settings: ["public-links.route"] },
+        {
+          view: "route-setup",
+          parts: [
+            "public-links.route#setup-not-save",
+            "public-links.route#setup-account",
+            "public-links.route#setup-funnel",
+            "public-links.route#setup-web-server",
+            "public-links.route#setup-through-another",
+            "public-links.route#until-saved",
+          ],
+          actions: ["public-links.setup-chat"],
+        },
+      ],
     },
     {
       id: "free",
@@ -66,16 +80,15 @@ export const PAGE = {
       items: [
         {
           view: "tunnel",
+          actions: ["public-links.turn-on", "public-links.download"],
           parts: [
             "public-links.route#tunnel",
             "public-links.route#tunnel-state",
             "public-links.route#tunnel-prompts",
             "public-links.turn-on#confirm",
-            "public-links.turn-on",
             "public-links.download#missing",
             "public-links.download#by-hand",
             "public-links.download#copy-command",
-            "public-links.download",
           ],
         },
       ],
@@ -86,7 +99,7 @@ export const PAGE = {
       items: [
         { editor: "account", settings: ["public-links.account"] },
         { row: "public-links.account-token", copy: { placeholder: "Paste the token from the Cloudflare dashboard" } },
-        { view: "account-token", parts: ["public-links.account-token#needed", "public-links.remove-token", "public-links.remove-token#failed"] },
+        { view: "account-token", parts: ["public-links.account-token#needed", "public-links.remove-token#failed"], actions: ["public-links.remove-token"] },
       ],
     },
     {
@@ -108,7 +121,7 @@ export const PAGE = {
       items: [
         { view: "through", parts: ["public-links.route#gateway-must-be-on", "public-links.route#pick-gateway"] },
         { row: "public-links.ingress-port" },
-        { view: "gateway-state", parts: ["public-links.route#gateway-unreachable", "public-links.route#gateway-sleeping", "public-links.route#gateway-older", "public-links.resync"] },
+        { view: "gateway-state", parts: ["public-links.route#gateway-unreachable", "public-links.route#gateway-sleeping", "public-links.route#gateway-older"], actions: ["public-links.resync"] },
       ],
     },
     {

@@ -17,6 +17,13 @@ import { FORMS } from "./settings-forms/index";
 import { PAGE } from "./settings-pages/public-links";
 import "./settings-kit/all-declarations.test.helper";
 
+// The screen's one live factory (src/components/PublicLinksSettings.tsx screenOver), compiled for SSR as the R1 test
+// compiles it: tests press the same bindings and the route chooser's kit CompositeChoice the component draws.
+// @ts-expect-error untyped .mjs import
+const { importSsr } = await import("./align-card-ssr.mjs");
+const { screenOver } = (await importSsr(new URL("../components/PublicLinksSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as {
+  screenOver: typeof import("../components/PublicLinksSettings").screenOver;
+};
 const screen = await loadR1Screen("public-links", {
   component: new URL("../components/PublicLinksSettings.tsx", import.meta.url),
   helper: new URL("../components/PublicLinksSettings.r1.test.helper.tsx", import.meta.url),
@@ -31,7 +38,7 @@ const VIA = { via: { nodeId: "nGateway1CNTRL" } };
 
 type Fail = { route: "links" | "token" | "visitors"; status: number; error: string };
 /** The three routes over one file, one token and the visitor switches; `fail` refuses one route's write. */
-function server(file: Partial<PublicLinksFile> = {}, opts: { broken?: boolean; hasToken?: boolean; pinned?: string[] } = {}) {
+function server(file: Partial<PublicLinksFile> = {}, opts: { broken?: boolean; hasToken?: boolean; pinned?: string[]; gateways?: PublicLinksInfo["gateways"] } = {}) {
   const s = {
     file: { version: 1, route: "quick", ...file } as PublicLinksFile,
     hasToken: !!opts.hasToken,
@@ -40,7 +47,7 @@ function server(file: Partial<PublicLinksFile> = {}, opts: { broken?: boolean; h
     puts: [] as string[],
     fail: null as Fail | null,
   };
-  const info = (): PublicLinksInfo => ({ file: s.file, share: {} as PublicLinksInfo["share"], pinnedByEnv: opts.pinned ?? [], broken: s.broken, account: { hasToken: s.hasToken } });
+  const info = (): PublicLinksInfo => ({ file: s.file, share: {} as PublicLinksInfo["share"], pinnedByEnv: opts.pinned ?? [], broken: s.broken, account: { hasToken: s.hasToken }, ...(opts.gateways ? { gateways: opts.gateways } : {}) });
   const t: Transport = async (path, req) => {
     const route = path === PUBLIC_LINKS_ROUTE ? "links" : path === ACCOUNT_TOKEN_ROUTE ? "token" : path === VISITOR_LOGGING_ROUTE ? "visitors" : null;
     if (!route) return new Response("no route", { status: 404 });
@@ -310,4 +317,248 @@ test("an editor under a section of its own name is named by that heading, whose 
     assert.match(sec, new RegExp(`<h3[^>]*id="settings-public-links-${id}-title"[^>]*>${heading}</h3>`), `${heading}: the heading it names`);
     assert.equal(textOf(sec).split(heading).length - 1, 1, `${heading}: said once in its section`);
   }
+});
+
+
+// ---- The route chooser on the kit's composite choice (item 47): choosing each route through the real binding ----
+
+async function chooser(file: Partial<PublicLinksFile> = {}, opts: Parameters<typeof server>[1] = {}) {
+  const { s, t } = server(file, opts);
+  const links = createForm(PUBLIC_LINKS_FORM, t, plainCells);
+  await links.load();
+  const sc = screenOver([links], t, {}, plainCells);
+  return { s, t, links, sc };
+}
+
+const CHOOSER_GW = { publicUrl: "https://share.example.com", front: "vhost" as const, sharePort: 4802, acceptFrom: "all" as const };
+
+test("the route chooser changes the route through the kit's composite choice and saves what it picked (item 47)", async () => {
+  // Free, Off and Account (ready): a value pick; clicking itself never writes a request.
+  const free = await chooser({ route: "off" });
+  free.sc.chooseRoute("free");
+  assert.equal(free.links.field("public-links.route").value(), "quick");
+  assert.deepEqual(free.s.puts, [], "picking writes nothing until Save Changes");
+  assert.deepEqual(await free.links.save(), { status: "saved", notes: [] });
+  assert.deepEqual(free.s.puts, ['links {"route":"quick"}']);
+
+  const off = await chooser({ route: "quick" });
+  off.sc.chooseRoute("off");
+  assert.equal(off.links.field("public-links.route").value(), "off");
+  await off.links.save();
+  assert.deepEqual(off.s.puts, ['links {"route":"off"}']);
+
+  const account = await chooser({ route: "off", account: { publicUrl: "https://share.example.com" } }, { hasToken: true });
+  account.sc.chooseRoute("account");
+  assert.equal(account.links.field("public-links.route").value(), "account");
+  await account.links.save();
+  assert.deepEqual(account.s.puts, ['links {"route":"account","account":{"publicUrl":"https://share.example.com"}}']);
+
+  // A gateway already a gateway: the option is ready and picks its route.
+  const via = await chooser({ route: "off" }, { gateways: [{ nodeId: "nVps", peer: "vps", publicUrl: "https://vps.example.com" }] });
+  via.sc.chooseRoute("through-gateway");
+  assert.deepEqual(via.links.field("public-links.route").value(), { via: { nodeId: "nVps" } });
+  await via.links.save();
+  assert.deepEqual(via.s.puts, ['links {"route":{"via":{"nodeId":"nVps"}}}']);
+});
+
+test("a needs-setup route option opens its setup help and selects its route in the draft, as today's pick did, never saving (PUB-044)", async () => {
+  // The saved gateway is a web server: Funnel needs setup. Picking it opens the help and sets route self + front funnel.
+  const funnel = await chooser({ route: "off", gateway: { ...CHOOSER_GW, front: "vhost" } });
+  funnel.sc.chooseRoute("funnel");
+  assert.equal(funnel.links.field("public-links.route").value(), "self");
+  assert.deepEqual(funnel.links.field("public-links.gateway").value(), { ...CHOOSER_GW, front: "funnel" });
+  assert.deepEqual(funnel.s.puts, [], "the pick itself sends no request");
+  await funnel.links.save();
+  assert.deepEqual(funnel.s.puts, ['links {"route":"self","gateway":{"publicUrl":"https://share.example.com","front":"funnel","sharePort":4802,"acceptFrom":"all"}}']);
+
+  // Funnel saved: Your own web server needs setup and picks the web front back.
+  const web = await chooser({ route: "off", gateway: { ...CHOOSER_GW, front: "funnel" } });
+  web.sc.chooseRoute("own-web-server");
+  assert.equal(web.links.field("public-links.route").value(), "self");
+  assert.deepEqual(web.links.field("public-links.gateway").value(), { ...CHOOSER_GW, front: "vhost" });
+  web.sc.chooseRoute("funnel");
+  assert.deepEqual(web.links.field("public-links.gateway").value(), { ...CHOOSER_GW, front: "funnel" }, "picking Funnel again sets the funnel front");
+
+  // A tunnel you run: the saved gateway is one, so the option shows and picks.
+  const yours = await chooser({ route: "off", gateway: { ...CHOOSER_GW, front: "cloudflared" } });
+  yours.sc.chooseRoute("you-run-it");
+  assert.equal(yours.links.field("public-links.route").value(), "self");
+
+  // Through another computer with no gateway offered: its help opens and nothing is picked.
+  const another = await chooser({ route: "quick" });
+  another.sc.chooseRoute("through-another");
+  assert.equal(another.links.field("public-links.route").value(), "quick");
+  assert.equal(another.links.dirty(), false, "no route exists to pick");
+  assert.deepEqual(another.s.puts, []);
+
+  // Cloudflare Account not set up: help opens, route account is selected, and Save refuses without a token (no request).
+  const account = await chooser({ route: "quick" });
+  account.sc.chooseRoute("account");
+  assert.equal(account.links.field("public-links.route").value(), "account");
+  assert.match(account.links.problem() ?? "", /Enter the public address\./);
+  assert.deepEqual(await account.links.save(), { status: "skipped", why: "invalid" });
+  assert.deepEqual(account.s.puts, []);
+});
+
+
+// ---- Desk-proofing: real bindings over a stand-in transport, temporary state, request counts ----
+
+type Call = { method: string; path: string; body?: unknown };
+function recorder(file: Partial<PublicLinksFile> = {}, o: { hasToken?: boolean; failRemove?: boolean } = {}) {
+  const calls: Call[] = [];
+  const s = { file: { version: 1, route: "quick", ...file } as PublicLinksFile, hasToken: !!o.hasToken };
+  const info = (): PublicLinksInfo => ({ file: s.file, share: {} as PublicLinksInfo["share"], pinnedByEnv: [], broken: false, account: { hasToken: s.hasToken } });
+  const t: Transport = async (path, req) => {
+    const method = req?.method ?? "GET";
+    let body: unknown;
+    if (typeof req?.body === "string" && req.body) body = JSON.parse(req.body);
+    calls.push({ method, path, ...(body !== undefined ? { body } : {}) });
+    if (path === PUBLIC_LINKS_ROUTE) return Response.json(info());
+    if (path === VISITOR_LOGGING_ROUTE) return Response.json({ logVisitors: false, forwardIp: false });
+    if (path === ACCOUNT_TOKEN_ROUTE) {
+      if (method === "DELETE") {
+        if (o.failRemove) return Response.json({ error: "The token file is read-only." }, { status: 400 });
+        s.hasToken = false;
+        return Response.json({ hasToken: false });
+      }
+      s.hasToken = true;
+      return Response.json({ hasToken: true });
+    }
+    if (path === "/api/public-links/turn-on" && method === "POST") return Response.json(info());
+    if (path === "/api/public-links/cloudflared/download" && method === "POST") return Response.json({ ok: true });
+    if (path === "/api/public-links/verify" && method === "POST") return Response.json({ ok: true });
+    if (path === "/api/public-links/candidate" && method === "DELETE") return Response.json(info());
+    if (path === "/api/public-links/setup-chat" && method === "POST") return Response.json({ error: "No chat could start." }, { status: 400 });
+    return new Response("no route", { status: 404 });
+  };
+  return { calls, s, t };
+}
+
+async function live(file: Partial<PublicLinksFile> = {}, o: { hasToken?: boolean; failRemove?: boolean } = {}) {
+  const rec = recorder(file, o);
+  const links = createForm(PUBLIC_LINKS_FORM, rec.t, plainCells);
+  const visitors = createForm(VISITOR_LOGGING_FORM, rec.t, plainCells);
+  await Promise.all([links.load(), visitors.load()]);
+  rec.calls.length = 0;
+  const sc = screenOver([links, visitors], rec.t, {}, plainCells);
+  return { ...rec, links, visitors, sc };
+}
+
+test("the buttons press the real bindings over a stand-in transport: route, body, one question, Cancel sends nothing", async () => {
+  const { calls, sc } = await live({ route: "quick" });
+  const turnOn = sc.actions["public-links.turn-on"];
+  assert.equal(turnOn.decl.label, "Turn On");
+  // The declared question, asked once; Cancel sends nothing.
+  const asked: string[] = [];
+  const declined = await turnOn.press(async (q) => {
+    asked.push(typeof q === "string" ? q : q.join(" "));
+    return false;
+  });
+  assert.deepEqual(asked, ["Turn on public links? Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on."]);
+  assert.deepEqual(declined, { status: "skipped", why: "clean" });
+  assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/turn-on"), [], "Cancel sends nothing");
+  // Accepting asks once and sends the route and body.
+  const accepted = await turnOn.press(async (q) => {
+    asked.push(typeof q === "string" ? q : q.join(" "));
+    return true;
+  });
+  assert.equal(asked.length, 2, "one question per press");
+  assert.equal(accepted.status, "saved");
+  assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/turn-on"), [{ method: "POST", path: "/api/public-links/turn-on", body: {} }]);
+
+  // Download: POST, no question, its own failure words for a checksum mismatch.
+  const dl = sc.actions["public-links.download"];
+  assert.equal((await dl.press(async () => false)).status, "saved");
+  assert.deepEqual(calls.filter((c) => c.path === "/api/public-links/cloudflared/download"), [{ method: "POST", path: "/api/public-links/cloudflared/download", body: {} }]);
+
+  // Verify: POST and its result kept on the screen until the route changes (PUB-040…PUB-042, PUB-099).
+  const verify = sc.actions["public-links.verify"];
+  assert.equal(verify.disabled() !== null, true, "blocked until the saved route is a gateway or Account");
+  const account = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true });
+  const accountVerify = account.sc.actions["public-links.verify"];
+  assert.equal(accountVerify.disabled(), null);
+  assert.equal((await accountVerify.press(async () => false)).status, "saved");
+  assert.deepEqual(account.calls.filter((c) => c.path === "/api/public-links/verify"), [{ method: "POST", path: "/api/public-links/verify" }]);
+  assert.equal(account.sc.lastVerifyResult()?.ok, true);
+
+  // Cancel: DELETE on its own part, no question.
+  const cancel = account.sc.cancelVerify;
+  assert.equal(cancel.decl.id, "public-links.verify#cancel");
+  assert.equal(cancel.decl.label, "Cancel");
+  assert.equal((await cancel.press(async () => false)).status, "saved");
+  assert.deepEqual(account.calls.filter((c) => c.path === "/api/public-links/candidate"), [{ method: "DELETE", path: "/api/public-links/candidate" }]);
+
+  // Remove Token: DELETE; a refusal says the token is unchanged.
+  const remove = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true, failRemove: true });
+  const out = await remove.sc.actions["public-links.remove-token"].press(async () => false);
+  assert.equal(out.status, "refused");
+  assert.deepEqual(remove.calls.filter((c) => c.path === ACCOUNT_TOKEN_ROUTE), [{ method: "DELETE", path: ACCOUNT_TOKEN_ROUTE }]);
+  assert.deepEqual(remove.sc.actions["public-links.remove-token"].error(), { message: "The token file is read-only. The token is unchanged.", partial: false });
+
+  // Set Up With a Chat: POST with the option, its failure followed by "Nothing was set up."
+  const chat = await live({ route: "quick" });
+  const failed = await chat.sc.setupChats.account.press(async () => false);
+  assert.equal(chat.sc.setupChats.account.error()?.message, "No chat could start. Nothing was set up.");
+  assert.equal(failed.status, "refused");
+  assert.deepEqual(chat.calls.filter((c) => c.path === "/api/public-links/setup-chat"), [{ method: "POST", path: "/api/public-links/setup-chat", body: { option: "account" } }]);
+});
+
+test("per-item temporary state resets on a route switch, on leaving the screen and on closing Settings", async () => {
+  // An opened setup (a needs-setup route option) and an action's failure go when another route is picked.
+  const s1 = await live({ route: "quick" });
+  s1.sc.chooseRoute("account");
+  assert.equal(s1.sc.openedSetup(), "account", "the Account setup help opened");
+  s1.sc.chooseRoute("off");
+  assert.equal(s1.sc.openedSetup(), null, "a route switch closes the setup help");
+  // An action's failure goes on a route switch.
+  const s2 = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true, failRemove: true });
+  await s2.sc.actions["public-links.remove-token"].press(async () => false);
+  assert.ok(s2.sc.actions["public-links.remove-token"].error(), "the removal failure is shown");
+  s2.sc.chooseRoute("off");
+  assert.equal(s2.sc.actions["public-links.remove-token"].error(), null, "a route switch clears the failure");
+  // Leaving the screen (the panel unmounts: close) and opening it again (open) clear help and failures alike.
+  const s3 = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true, failRemove: true });
+  await s3.sc.actions["public-links.remove-token"].press(async () => false);
+  s3.sc.chooseRoute("free");
+  s3.sc.chooseRoute("account");
+  s3.sc.close();
+  assert.equal(s3.sc.actions["public-links.remove-token"].error(), null, "leaving the screen clears the failure");
+  assert.equal(s3.sc.openedSetup(), null);
+  s3.sc.open();
+  assert.equal(s3.sc.actions["public-links.remove-token"].error(), null, "opening clears the last visit");
+  // A Verify result is the visit's own: another route clears it.
+  const s4 = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true });
+  await s4.sc.actions["public-links.verify"].press(async () => false);
+  assert.ok(s4.sc.lastVerifyResult(), "the Verify result shows");
+  s4.sc.chooseRoute("off");
+  assert.equal(s4.sc.lastVerifyResult(), null, "a route switch clears the Verify result");
+  // The token box: what was typed is the draft's; closing Settings resets the form (the dialog's form.reset).
+  const s5 = await live({ route: "account", account: { publicUrl: "https://share.example.com" } }, { hasToken: true });
+  s5.links.field("public-links.account-token").input("eyJh-token");
+  assert.equal(s5.links.field("public-links.account-token").text(), "eyJh-token");
+  s5.links.reset();
+  assert.equal(s5.links.field("public-links.account-token").text(), "", "closing Settings clears the token box");
+  assert.ok(!s5.links.field("public-links.account-token").value(), "and the token is no longer in the draft");
+});
+
+test("requests on open and while idle match today's: the two read routes once on open, and nothing while idle", async () => {
+  // Today's screen (master src/components/PublicLinksSettings.tsx:53,60) made two resources when it opened — GET
+  // /api/public-links and GET /api/visitor-logging — and kept no timer; the rebuilt screen opens the same two reads
+  // once (PublicLinksSettingsSection's onMount) and polls nothing while it sits open.
+  const rec = recorder();
+  const links = createForm(PUBLIC_LINKS_FORM, rec.t, plainCells);
+  const visitors = createForm(VISITOR_LOGGING_FORM, rec.t, plainCells);
+  const sc = screenOver([links, visitors], rec.t, {}, plainCells);
+  await sc.open();
+  assert.deepEqual(
+    rec.calls.map((c) => `${c.method} ${c.path}`).sort(),
+    ["GET /api/public-links", "GET /api/visitor-logging"],
+  );
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(rec.calls.length, 2, "nothing is read while idle");
+  // A save writes only its own route; the visitor switches are their own form's save.
+  links.field("public-links.route").pick("off");
+  await links.save();
+  // The kit's save reads afresh before it writes (writeOnce's rebase); the write itself is one PUT of this route.
+  assert.deepEqual(rec.calls.slice(2).map((c) => `${c.method} ${c.path}`), ["GET /api/public-links", "PUT /api/public-links"]);
 });

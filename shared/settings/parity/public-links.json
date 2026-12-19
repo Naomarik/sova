@@ -155,7 +155,7 @@
     "PUB-031": {
       "kind": "state",
       "text": "Route label and hint, optional badge and note; “On”, “Ready”, “Needs setup” — saves: n/a; kept: host; src/lib/opens-at.ts:205",
-      "to": "public-links.route#option-state"
+      "to": "public-links.route"
     },
     "PUB-032": {
       "kind": "fact",
@@ -215,7 +215,7 @@
     "PUB-043": {
       "kind": "state",
       "text": "Saved gateway remains listed even when it stops advertising — saves: n/a; kept: host; src/lib/opens-at.test.ts:64 [from the test cross-check]",
-      "to": "public-links.route#saved-gateway-listed"
+      "to": "public-links.route#through-gateway"
     },
     "PUB-044": {
       "kind": "state",
@@ -225,7 +225,7 @@
     "PUB-045": {
       "kind": "state",
       "text": "Account becomes ready with saved address and token; saved front determines Funnel or own web server readiness — saves: n/a; kept: host; src/lib/opens-at.test.ts:43 [from the test cross-check]",
-      "to": "public-links.account#ready"
+      "to": "public-links.route#account"
     },
     "PUB-046": {
       "kind": "state",

@@ -12,32 +12,28 @@ import { PARTS } from "./parts.test.helper";
 
 /**
  * A proof a screen's world module adds to one part's generated file (e.g. Merge Queue's real landing). proveScreen
- * registers it as a test of its own, checks its result against what the hook expects, and counts it toward the part's
- * registration.
+ * registers it as a test of its own, calls observe with this run's fresh random nonce, compares what observe returns
+ * with that nonce, and counts the test toward the part's registration. A fixed build-time value can never match.
  */
 export interface ProofHook {
   /** The PARTS part (0 for an unsplit screen) whose file registers and runs this proof. */
   part: number;
   /** The test name; must be non-empty. */
   name: string;
-  /** Runs the real thing and answers what it did. */
-  observe: () => Promise<unknown> | unknown;
-  /** What the real thing must do. */
-  expected: unknown;
+  /** Runs the real thing carrying the nonce and returns the nonce read back from the real result. */
+  observe: (nonce: string) => Promise<unknown> | unknown;
 }
 
 /**
  * The proof hooks each screen's world module must export and its generated part file must register, by part and name.
- * bindings.test.ts loads each named world module and checks its exported `hooks` holds them all with the same part,
- * name and expected value, so deleting, emptying or no-opping a required hook is red; its observe is still proven only when
- * its proof runs.
+ * bindings.test.ts loads each named world module and checks its exported `hooks` holds them all with the same part
+ * and name, so deleting or emptying a required hook is red; its observe is still proven only when its proof runs.
  */
-export const REQUIRED_WORLD_HOOKS: Partial<Record<Screen, readonly { part: number; name: string; expected: unknown }[]>> = {
+export const REQUIRED_WORLD_HOOKS: Partial<Record<Screen, readonly { part: number; name: string }[]>> = {
   "merge-queue": [
     {
       part: 2,
       name: "a landing's run does what the queue planned from the project file: one commit, secrets only, pushed",
-      expected: { state: "landed", oneCommit: true, scan: "secrets only", pushed: true },
     },
   ],
 };
@@ -70,7 +66,7 @@ export function screenPartCount(screen: Screen): number {
   return [...lengths][0]!;
 }
 
-/** The generated proof file's exact text: one unconditional proveScreenWithHooks(screen, n, world, hooks) call. */
+/** The generated proof file's exact text: one unconditional proveScreenWithHooks(screen, n, world, hooks, nonce) call. */
 export function proofFileContent(screen: Screen, part: number, file: string): string {
   return [
     `// Run: pnpm test -- server/settings-proof/${file}`,
@@ -78,9 +74,11 @@ export function proofFileContent(screen: Screen, part: number, file: string): st
     "// Time (R6): the cause of a file's time is the proof engine's per-place sessions plus the in-process world/app start once; a screen split by PARTS carries one part per file.",
     "// A world or hook is not drift-checked: changing one leaves this file unchanged; the proof run or required-hook check is what can catch a world that proves nothing.",
     'import "../testing/scratch-agent-dir";',
+    'import { randomUUID } from "node:crypto";',
     `import { world, hooks } from "./worlds/${screen}.test.helper";`,
     "",
-    `await (await import("./screen-proof.test.helper")).proveScreenWithHooks("${screen}", ${part}, world, hooks);`,
+    "const proofNonce = randomUUID();",
+    `await (await import("./screen-proof.test.helper")).proveScreenWithHooks("${screen}", ${part}, world, hooks, proofNonce);`,
     "",
   ].join("\n");
 }

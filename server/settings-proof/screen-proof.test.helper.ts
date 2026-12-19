@@ -15,8 +15,8 @@ import { PARTS } from "./parts.test.helper";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { pathWithoutClaude } from "../testing/path-without-claude";
 
-/** Hooks proveScreenWithHooks hands proveScreen for the call it wraps, keyed by screen and part. */
-const stagedHooks = new Map<string, readonly ProofHook[]>();
+/** Hooks and this run's fresh nonce proveScreenWithHooks hands proveScreen for the call it wraps, keyed by screen and part. */
+const stagedHooks = new Map<string, { hooks: readonly ProofHook[]; nonce: string }>();
 
 
 /**
@@ -38,7 +38,9 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
   const partsCount = screenParts.length === 0 ? 1 : Math.max(...screenParts.map(([, parts]) => parts.length));
   if (!Number.isInteger(p) || p < 0 || p >= partsCount)
     throw new Error(`proveScreen: ${screen}: part ${p} is not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
-  const hooks = stagedHooks.get(`${screen}:${p}`) ?? [];
+  const staged = stagedHooks.get(`${screen}:${p}`);
+  const hooks = staged?.hooks ?? [];
+  const nonce = staged?.nonce ?? "";
   for (const hook of hooks) {
     if (!Number.isInteger(hook.part) || hook.part < 0 || hook.part >= partsCount)
       throw new Error(`proveScreen: ${screen}: hook ${JSON.stringify(hook.name)} is for part ${hook.part}, not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
@@ -102,7 +104,7 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
     if (hook.part !== p) continue;
     registered++;
     test(hook.name, async () => {
-      assert.deepEqual(await hook.observe(), hook.expected);
+      assert.deepEqual(await hook.observe(nonce), nonce);
     });
   }
   if (registered === 0) throw new Error(`proveScreen: ${screen}: part ${p} registered no proofs`);
@@ -110,17 +112,22 @@ export async function proveScreen(screen: Screen, part?: number, world?: (env: P
 
 /**
  * One generated proof file's call: proveScreen plus the world module's declared proof hooks for that screen part.
- * The hooks are staged for proveScreen so their tests count toward the part's registered proofs; a screen with no
- * hooks uses the same call with an empty list. Test code only.
+ * The hooks and this run's fresh nonce are staged for proveScreen so each hook's test registers, observes the real
+ * result with that nonce and counts toward the part's registered proofs; a screen with no hooks uses the same call
+ * with an empty list. Test code only.
  */
 export async function proveScreenWithHooks(
   screen: Screen,
   part: number | undefined,
   world: ((env: ProofEnv) => Promise<Partial<StoreFiles>>) | undefined,
   hooks?: readonly ProofHook[],
+  nonce?: string,
 ): Promise<void> {
   const key = `${screen}:${part ?? 0}`;
-  if (hooks?.length) stagedHooks.set(key, hooks);
+  if (hooks?.length) {
+    if (!nonce) throw new Error(`proveScreenWithHooks: ${screen}: hooks need this run's fresh nonce`);
+    stagedHooks.set(key, { hooks, nonce });
+  }
   try {
     await proveScreen(screen, part, world);
   } finally {

@@ -9,7 +9,7 @@
  */
 import { Index, Show } from "solid-js";
 import type { RowProps } from "../../../shared/settings-kit";
-import { ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 export function ListRow(props: RowProps<string[]>) {
   const field = props.field;
@@ -72,11 +72,12 @@ export function ListRow(props: RowProps<string[]>) {
             Add Item
           </button>
         </div>
-        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`}>{p()}</span>}</Show>
+        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${field.decl.id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
+        <AtOnceLines field={field} fid={fid} />
       </div>
     </Show>
   );

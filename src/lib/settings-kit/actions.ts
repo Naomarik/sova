@@ -27,14 +27,16 @@ import type {
   ConfirmAsk,
   ConfirmOptionAsk,
   ConfirmQuestion,
-  PageAction,
-  RowConfirmBinding,
   SaveFailure,
   SaveOutcome,
   Transport,
 } from "../../../shared/settings-kit";
 import type { Action, ActionPartSpec, ConfirmGate, ConfirmOption, Setting } from "../../../shared/settings/declare";
+import { fillTemplate, setActionConfirmReset, setActionErrorClearer, setActionLook, setActionValues } from "./action-state";
 import type { Cells } from "./cells";
+
+export { actionLook, clearActionConfirms, clearActionErrors, fillConfirmName, fillTemplate } from "./action-state";
+export type { ActionLook } from "./action-state";
 
 /**
  * What a button's run receives: each declared confirm option's value by key (boolean; each default when the confirm
@@ -66,72 +68,6 @@ export interface ActionOptions {
   busy?: string;
   /** True while the button doesn't apply, so its row draws nothing (Replace and Remove while Remove's question is open). */
   hidden?: () => boolean;
-}
-
-/** How a button's row draws it beyond its declaration: its words while it runs, and whether it is left out now. */
-export interface ActionLook {
-  busy?: string;
-  hidden(): boolean;
-}
-
-/**
- * The looks of the bindings createAction/createActionPart made, kept beside them: ActionBinding is the frozen
- * contract's, so its row (ButtonRow) reads them here, never from new fields on the binding.
- */
-const looks = new WeakMap<ButtonBinding, ActionLook>();
-const plainLook: ActionLook = { hidden: () => false };
-
-/**
- * Kit-internal (item 92; desk 2's a and b): how each action clears its last error, keyed by its own binding — a WeakMap,
- * so nothing is kept in a growing list: a screen's actions are released with its page. `clearActionErrors(actions)`
- * clears only the actions the page was given (its items' and views' bindings), never another page's; declarations and
- * running state stay.
- */
-const errorClearers = new WeakMap<object, () => void>();
-export function clearActionErrors(actions: readonly PageAction[] = []): void {
-  for (const a of actions) errorClearers.get(a)?.();
-}
-
-/**
- * Kit-internal (item 65 / 110; item 92's visit end): how each action closes an open confirm and clears its typed-word
- * gate text, keyed by its binding (a WeakMap, released with the binding). `clearActionConfirms(actions)` runs at the
- * visit's end for the page's own actions.
- */
-const confirmResets = new WeakMap<object, () => void>();
-export function clearActionConfirms(actions: readonly PageAction[] = []): void {
-  for (const a of actions) confirmResets.get(a)?.();
-}
-
-/** A button's look, as its createAction/createActionPart options gave it; a binding made elsewhere (a test's) has the plain one. */
-export const actionLook = (binding: ButtonBinding): ActionLook => looks.get(binding) ?? plainLook;
-
-/**
- * Fill a declared confirm's (or its name's) `{…}` placeholders from plain data (item 101). A placeholder with no value
- * throws naming the action and the placeholder; values with no placeholder are ignored.
- */
-export function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
-  const missing: string[] = [];
-  const filled = words.replace(/\{([^{}]+)\}/g, (whole, key: string) => {
-    const value = values?.[key];
-    if (typeof value !== "string") {
-      missing.push(key);
-      return whole;
-    }
-    return value;
-  });
-  if (missing.length > 0) throw new Error(`settings kit: ${id}'s ${what} needs a value for {${missing[0]}}: pass values`);
-  return filled;
-}
-
-/** The plain-data values each binding was made with (item 101), for a placement's own confirm group name (item 131). */
-const actionValues = new WeakMap<object, Readonly<Record<string, string>> | undefined>();
-
-/**
- * Fills a placement's confirm group name template (`confirmCopy.name`, item 131; RowConfirmCopy.name too) from the
- * action's item 101 values. A template without placeholders is returned as it is, so a screen may build the words itself.
- */
-export function fillConfirmName(binding: ButtonBinding | RowConfirmBinding, template: string): string {
-  return /\{[^{}]+\}/.test(template) ? fillTemplate(binding.decl.id, template, actionValues.get(binding), "confirm name") : template;
 }
 
 /** What the maker needs of a declaration or declared part: its id, words and question. */
@@ -222,10 +158,10 @@ function made<B extends ButtonBinding>(shape: ActionShape, run: ActionRun, trans
     input: (raw: string) => typed.set(raw),
   };
   const binding = attach(core);
-  actionValues.set(binding, opts.values);
-  looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
-  errorClearers.set(binding, () => error.set(null));
-  confirmResets.set(binding, () => {
+  setActionValues(binding, opts.values);
+  setActionLook(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
+  setActionErrorClearer(binding, () => error.set(null));
+  setActionConfirmReset(binding, () => {
     asking.set(null);
     typed.set("");
   });
@@ -281,61 +217,3 @@ export function createActionPart(decl: Action | Setting, key: string, run: Actio
 }
 
 
-export interface RowConfirmOptions {
-  /** Plain-data values for the declaration's `confirmName` template (item 101). */
-  values?: Readonly<Record<string, string>>;
-}
-
-/**
- * Makes a declared confirm with no opener (item 142: keyboard.sets' judged key confirm, raised by KeyRecorderRow from
- * the declaration's `confirmBy`). The declaration must ask a question (`confirm` or `confirmBy`); its `confirmOptions`,
- * `confirmGate` and `confirmName` (filled from `opts.values`) are the same a button's inline confirm carries. `ask`
- * raises it with the screen's words (the declaration's confirmBy builder's output, as createAction's `question`), one at
- * a time: a second raise while one is open answers `false` (ask-once). `answer` settles the open ask; the visit's end
- * (`clearActionConfirms`) cancels it.
- */
-export function createRowConfirm(decl: Action | Setting, cells: Cells, opts: RowConfirmOptions = {}): RowConfirmBinding {
-  if (!decl.confirm?.trim() && !decl.confirmBy) throw new Error(`settings kit: ${decl.id} asks no question: give it confirm or confirmBy to raise its confirm`);
-  const shape = decl as { confirmOptions?: readonly ConfirmOption[]; confirmGate?: ConfirmGate };
-  const options: readonly ConfirmOptionAsk[] = (shape.confirmOptions ?? []).map((o) => ({ key: o.key, label: o.label, default: o.default === true }));
-  const gate = shape.confirmGate;
-  const declaredName: string | undefined = decl.confirmName === undefined ? undefined : fillTemplate(decl.id, decl.confirmName, opts.values, "confirm name");
-  const asking = cells.cell<ConfirmAsk | null>(null);
-  const typed = cells.cell("");
-  let settle: ((reply: ConfirmAnswer) => void) | null = null;
-  const settleWith = (reply: ConfirmAnswer) => {
-    const resolve = settle;
-    settle = null;
-    asking.set(null);
-    typed.set("");
-    resolve?.(reply);
-  };
-  const binding: RowConfirmBinding = {
-    decl,
-    asking: () => asking.get(),
-    typed: () => typed.get(),
-    input: (raw: string) => typed.set(raw),
-    ask(question: ConfirmQuestion) {
-      if (asking.get() !== null) return Promise.resolve(false);
-      asking.set({ question, options, ...(gate ? { gate } : {}), ...(declaredName !== undefined ? { name: declaredName } : {}) });
-      typed.set("");
-      return new Promise<ConfirmAnswer>((resolve) => {
-        settle = resolve;
-      });
-    },
-    answer(reply: ConfirmAnswer) {
-      if (asking.get() === null) return;
-      settleWith(reply);
-    },
-    cancel() {
-      if (asking.get() === null) return;
-      settleWith(false);
-    },
-  };
-  actionValues.set(binding, opts.values);
-  confirmResets.set(binding, () => {
-    if (asking.get() !== null) settleWith(false);
-    else typed.set("");
-  });
-  return binding;
-}

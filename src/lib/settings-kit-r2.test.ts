@@ -9,7 +9,7 @@ import { setting, type Screen, type Setting } from "../../shared/settings/declar
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
-import { optionsFromProblem } from "./settings-kit/options-from";
+import { optionsFromField, optionsFromProblem } from "./settings-kit/options-from";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { knowDeclarations } from "./settings-kit/declarations";
@@ -1041,7 +1041,7 @@ describe("R2 generator: optionsFrom — a choice's options from another setting'
         await form.save();
       },
     };
-    const spec = stubSpec(decls, "organizations", "Organizations");
+    const spec = { ...stubSpec(decls, "organizations", "Organizations"), optionsFrom: optionsFromField };
     for (const c of R2_CHECKS) if (r2Applies(c, fromDecl, world)) await c.run(fromDecl, spec, world);
     assert.ok(seeded > 0, "R2 seeded the source before building the options' edges");
     const stored = store.get("organizations.r2-from");

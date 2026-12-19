@@ -160,7 +160,7 @@ describe("switch row", () => {
     const changed = html(() => rows.SwitchRow({ field: picked, copy: { form: "checkbox" } }));
     assert.match(changed, /<input type="checkbox" id="setting-alignment\.visuals"[^>]*\schecked/);
     assert.match(attr(changed, "input", "aria-describedby") ?? "", /setting-alignment\.visuals-changed/);
-    assert.match(changed, /<span>Draw when it helps <span class="chip row-changed"/);
+    assert.match(changed, /<span>Draw when it helps<\/span><\/label><span class="chip row-changed"/);
     // R1 still finds the row's mark and its name is the declaration's label (the Changed chip and hidden word are hidden).
     const { elementsOf, rowNameOf, marksOf } = await import("./settings-kit/r1.test.helper");
     assert.ok(marksOf(changed).has("alignment.visuals"), "R1 finds the row's data-item mark");
@@ -304,6 +304,26 @@ describe("part rows' errors (item 91)", () => {
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-invalid="true"/g), 2);
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-public-links\.gateway#accept-error"/g), 2, "each radio's description names the part's problem line");
     assert.ok(out.includes(`<span class="field-error" id="setting-public-links.gateway#accept-error" data-item="public-links.gateway#accept#problems">Pick who may send links.</span>`), `the problem line is marked under the part: ${out}`);
+  });
+
+  test("Outreach bug: a changed part row's label is the label alone; Changed stays separate visible text and R1 names the part row by its label", async () => {
+    const { form, GW } = await gatewayForm();
+    const part = form.part(GW, { key: "url", label: "Public address", kind: "text" }) as unknown as { input(raw: string): void };
+    part.input("https://example.com");
+    const out = html(() => rows.TextRow({ field: part as never }));
+    // The label element carries the label alone; Changed is drawn outside it, as visible text, and describes the box.
+    assert.match(out, /<div class="cluster"><label class="field-label" for="setting-public-links\.gateway#url">Public address<\/label><span class="chip row-changed" aria-hidden="true">/);
+    assert.ok(out.includes('<span class="visually-hidden" id="setting-public-links.gateway#url-changed" aria-hidden="true">Changed</span>'), `Changed stays drawn as separate visible text: ${out}`);
+    assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-public-links\.gateway#url-changed/);
+    const { rowNameOf } = await import("./settings-kit/r1.test.helper");
+    assert.equal(rowNameOf(out, out), "Public address", "R1 names the part row by its label alone");
+    // R1 pins it: with Changed back inside the label the name is \"Public address Changed Changed\", so the old markup is red.
+    const leaked = out.replace(
+      /<label class="field-label" for="([^"]+)">Public address<\/label>(<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>Changed<\/span>)/,
+      '<label class="field-label" for="$1">Public address $2</label>',
+    );
+    assert.notEqual(leaked, out);
+    assert.equal(rowNameOf(leaked, leaked), "Public address Changed Changed");
   });
 });
 
@@ -1099,6 +1119,23 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     const gateInput = /<input[^>]*id="general\.probe-gate-133-gate"[^>]*>/.exec(gateOut)?.[0] ?? "";
     assert.match(gateInput, /\sreadonly\b/i, "the gate box is readOnly while the action runs");
     assert.match(gateInput, /\saria-disabled="true"/, "the gate box is aria-disabled while the action runs");
+  });
+
+  test("item 122: ButtonRow over a confirmBy action whose builder answers null presses straight through and draws no confirm group", async () => {
+    const decl = SETTINGS["outreach.reconnect"];
+    let ran = 0;
+    const action = createAction(decl, async () => (ran++, { status: "saved", notes: [] }), (async () => Response.json({})) as Transport, plainCells, { question: () => null });
+    const before = html(() => rows.ButtonRow({ action }));
+    assert.match(before, />Reconnect Now<\/button>/);
+    assert.doesNotMatch(before, /class="confirm"|role="group"/, "no confirm is drawn before the press");
+    let asked = 0;
+    const out = await action.press(async () => (asked++, true));
+    assert.deepEqual(out, { status: "saved", notes: [] });
+    assert.equal(asked, 0, "the builder answered null: nothing asked");
+    assert.equal(ran, 1, "the press ran");
+    const after = html(() => rows.ButtonRow({ action }));
+    assert.doesNotMatch(after, /class="confirm"|role="group"/, "no confirm was opened");
+    assert.equal(action.asking(), null);
   });
 
   test("item 125: ButtonRow's root carries the action's mark around the opener and its inline confirm; the opener keeps a part mark or none", async () => {

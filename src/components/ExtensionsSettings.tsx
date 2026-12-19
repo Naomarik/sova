@@ -22,15 +22,14 @@ import {
   placeLines,
   found,
   onToast,
-  removeQuestion,
   rowActions,
   rulesLine,
   runsLine,
   STATE_WORD,
   stateTone,
   throughWords,
-  reviewTitle,
 } from "../lib/extensions-settings";
+import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
 import { tildePath } from "../lib/format";
 import { createPoll } from "../lib/poll";
 import { home, toast } from "../lib/ui-state";

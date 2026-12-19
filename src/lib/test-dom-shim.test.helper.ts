@@ -374,6 +374,10 @@ const mk = (tag) => {
     selectionStart: 0, selectionEnd: 0,
     setAttribute(name, value) { this.props[name] = value; if (name === "id") this.id = String(value); },
     getAttribute(name) { return this.props[name] ?? null; },
+    hasAttribute(name) { const v = this.props[name]; return v !== undefined && v !== null && v !== false; },
+    removeAttribute(name) { delete this.props[name]; if (name === "id") this.id = ""; },
+    addEventListener() {},
+    removeEventListener() {},
     focus() {
       if (this.disabled) return;
       const prev = doc ? doc.activeElement : null;
@@ -385,6 +389,7 @@ const mk = (tag) => {
     select() { this.selectionStart = 0; this.selectionEnd = String(this.value ?? "").length; },
     contains(other) { for (let c = other; c; c = c.parent) if (c === this) return true; return false; },
     querySelector(sel) { return find(this, sel); },
+    querySelectorAll(sel) { return findAll(this, sel); },
     scrollIntoView() {},
   };
   return n;
@@ -415,6 +420,17 @@ const find = (root, sel) => {
     scope = next;
   }
   return scope[0] ?? null;
+};
+const findAll = (root, sel) => {
+  const parts = sel.trim().split(/\\s+/);
+  let scope = [root];
+  for (const part of parts) {
+    const next = [];
+    for (const s of scope) walk(s, (n) => { if (n !== s && matchSel(n, part)) next.push(n); });
+    if (!next.length) return [];
+    scope = next;
+  }
+  return scope;
 };
 const renderer = createRenderer({
   createElement: (tag) => mk(tag),
@@ -461,6 +477,7 @@ export const Dynamic = (props) => {
   });
 };
 export const isServer = false;
+export const Portal = (props) => props.children;
 export const style = (node, value) => { node.props.style = value; };
 export const className = (node, value) => { node.props.class = value; };
 export const classList = (node, value) => { node.props.classList = value; };

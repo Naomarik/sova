@@ -650,13 +650,15 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport, act
     );
   };
   const openDialog = (start: string): void => {
-    setDialogOpen(start);
+    // Set the folder and the rest of the dialog's state before opening it: FolderPicker reads its start prop once
+    // when it mounts, so opening first mounted it with the old (empty) folder and landed on Home.
     setDialogFolder(start);
     setDialogPicking(true);
     setDialogPreview(null);
     setDialogPreviewError(null);
     setDialogStarted(false);
     setDialogSending(false);
+    setDialogOpen(start);
   };
   const closeDialog = (): void => {
     if (dialogRunning()) return;

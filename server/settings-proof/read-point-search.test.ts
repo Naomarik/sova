@@ -12,13 +12,14 @@
 // point.
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import type { EngineRunner, RunResult } from "../web/local-engine";
 import { CONTAINER_NAME, LocalService, searchInForce } from "../web/local-service";
 import { searchSettingsInfo } from "../web/search-settings-routes";
+import { StoreBlockedError } from "../state-file";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 after(dropScratchAgentDir);
@@ -114,6 +115,79 @@ describe("search's read point says what is stored and why", () => {
     writeFileSync(file, JSON.stringify({ version: 1, localService: false }));
     assert.deepEqual(searchInForce(file)[ID], { value: false, why: "stored", stored: false });
     assert.deepEqual(searchInForce(freshFile())[ID], { value: false, why: "default", stored: undefined });
+  });
+});
+
+describe("a settings file that can't be used keeps the service's standing (desk D1's guard)", () => {
+  /** A service turned on, with its build checked through, and its engine calls so far. */
+  async function running() {
+    const file = freshFile();
+    const { calls, runner } = engine();
+    const svc = service(file, runner);
+    await svc.setOn(true);
+    await settle(() => calls.some((c) => c.startsWith("image")));
+    return { file, calls, svc };
+  }
+  const aside = (file: string) => readdirSync(dirname(file)).filter((n) => n.startsWith(`${file.split("/").pop()!}.damaged-`));
+
+  test("a half-written file during a hand edit changes nothing, removes no container and is left where it is", async () => {
+    const { file, calls, svc } = await running();
+    const before = calls.length;
+    // An editor saving in place: the file is empty for a moment, then half-written.
+    writeFileSync(file, "");
+    assert.equal(svc.on(), true, "an empty, half-saved file changes nothing");
+    assert.equal(svc.usable(), true, "the standing is kept");
+    writeFileSync(file, '{"version": 1, "localService": ');
+    assert.equal(svc.on(), true, "a half-written file changes nothing");
+    assert.deepEqual([svc.stateNow().on, svc.stateNow().phase], [true, "ready"], "the standing stands");
+    for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
+    assert.ok(!calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), "no container was removed");
+    assert.ok(existsSync(file), "the half-written file was left where it was");
+    assert.deepEqual(aside(file), [], "nothing was set aside");
+    // The save finishes saying off: that turns it off and removes Sova's container.
+    writeFileSync(file, JSON.stringify({ version: 1, localService: false }));
+    assert.equal(svc.on(), false, "a file that says off turns it off");
+    await settle(() => calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
+    assert.ok(calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), `removed: ${calls.slice(before).join("; ")}`);
+    assert.equal(svc.stateNow().phase, "off");
+  });
+
+  test("non-JSON keeps the standing and is not set aside", async () => {
+    const { file, calls, svc } = await running();
+    const before = calls.length;
+    writeFileSync(file, "not json at all");
+    assert.equal(svc.on(), true);
+    assert.equal(svc.usable(), true);
+    await new Promise((r) => setImmediate(r));
+    assert.ok(!calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
+    assert.equal(readFileSync(file, "utf8"), "not json at all", "the file is left as it is");
+    assert.deepEqual(aside(file), [], "nothing was set aside");
+  });
+
+  test("a deleted file turns the service off", async () => {
+    const { file, calls, svc } = await running();
+    const before = calls.length;
+    rmSync(file, { force: true });
+    assert.equal(svc.on(), false, "no file is off");
+    await settle(() => calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`));
+    assert.ok(calls.slice(before).includes(`rm -f ${CONTAINER_NAME}`), `removed: ${calls.slice(before).join("; ")}`);
+    assert.equal(svc.stateNow().phase, "off");
+  });
+
+  test("a newer Sova's file keeps the standing and is still refused for writes", async () => {
+    const { file, svc } = await running();
+    const newer = JSON.stringify({ version: 2, localService: false });
+    writeFileSync(file, newer);
+    assert.equal(svc.on(), true, "a newer file changes nothing");
+    assert.deepEqual(aside(file), [], "a newer file is left as it is");
+    await assert.rejects(() => svc.setOn(false), (err: unknown) => err instanceof StoreBlockedError && err.state === "newer" && /newer version of Sova/.test(err.message));
+    assert.equal(readFileSync(file, "utf8"), newer, "the newer file was not overwritten");
+    // A readable file again: the block lifts and the switch saves.
+    writeFileSync(file, JSON.stringify({ version: 1, localService: true }));
+    assert.equal(svc.on(), true);
+    await svc.setOn(false);
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { version: 1, localService: false });
+    assert.equal(svc.on(), false);
   });
 });
 

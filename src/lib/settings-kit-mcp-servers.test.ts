@@ -243,6 +243,52 @@ describe("the cards form saves per-row switches and secrets through its own writ
     assert.equal(patched, 2);
   });
 
+  test("two servers: a failed New Chats save must not show on the other server's row (E2; known red waiting on Kit item 94)", async () => {
+    const rows = serversOf([
+      sampleRow({ id: "one", name: "one", newChats: true }),
+      sampleRow({ id: "two", name: "two", newChats: true }),
+    ]);
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json(rows);
+      if (method === "PATCH" && path === "/api/mcp/rows/one") return Response.json({ error: "That row is locked." }, { status: 409 });
+      if (method === "PATCH" && path === "/api/mcp/rows/two") return Response.json(rows.servers[1]);
+      return new Response("no route", { status: 404 });
+    };
+    const form = createForm(MCP_ROWS_FORM, fake, plainCells);
+    await form.load();
+    const one = form.part("mcp-servers.new-chats", newChatsPart("one"));
+    const two = form.part("mcp-servers.new-chats", newChatsPart("two"));
+    one.pick(false);
+    const out = await form.save();
+    assert.equal(out.status, "refused");
+    assert.equal(one.atOnce()?.state, "failed", "the acted-on server's row says the failure");
+    assert.equal(two.atOnce(), null, "the other server's row must not show one server's switch result");
+  });
+
+  test("two servers: a landed New Chats save must not show Saved. on the other server's row (E2; known red waiting on Kit item 94)", async () => {
+    let oneOn = true;
+    const rowOf = (id: string, on: boolean) => sampleRow({ id, name: id, newChats: on });
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json(serversOf([rowOf("one", oneOn), rowOf("two", true)]));
+      if (method === "PATCH" && path === "/api/mcp/rows/one") {
+        oneOn = false;
+        return Response.json(rowOf("one", false));
+      }
+      return new Response("no route", { status: 404 });
+    };
+    const form = createForm(MCP_ROWS_FORM, fake, plainCells);
+    await form.load();
+    const one = form.part("mcp-servers.new-chats", newChatsPart("one"));
+    const two = form.part("mcp-servers.new-chats", newChatsPart("two"));
+    one.pick(false);
+    const out = await form.save();
+    assert.equal(out.status, "saved");
+    assert.equal(one.atOnce()?.state, "saved", "the acted-on server's row says it saved");
+    assert.equal(two.atOnce(), null, "the other server's row must not show one server's switch result");
+  });
+
   test("the form's failed write goes back to the saved value; a network failure says UNREACHABLE", async () => {
     const rows = serversOf([sampleRow({ id: "one", name: "one", newChats: true })]);
     const fake: Transport = async (path, init) => {
@@ -445,6 +491,123 @@ describe("the sign-in dialog (one DOM-free factory, 1.5 s poll)", () => {
     w.live.dispose();
     again.live.dispose();
     assert.equal(w.timers[0]!.stopped, true);
+  });
+});
+
+describe("per-item temporary state resets on switching server, leaving the screen and closing Settings", () => {
+  test("switching server resets the open add/edit form, the remove confirm and a sign-in in progress", async () => {
+    const alpha = addressRow({ id: "alpha", name: "alpha", edit: { address: "https://alpha.example/mcp" } });
+    const beta = addressRow({ id: "beta", name: "beta", edit: { address: "https://beta.example/mcp" } });
+    const calls: { method: string; path: string }[] = [];
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, path });
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [alpha, beta] });
+      if (method === "POST" && path === "/api/mcp/rows/alpha/sign-in") return Response.json({ state: "waiting", url: "https://alpha.example/signin" });
+      if (method === "POST" && path === "/api/mcp/rows/beta/sign-in") return Response.json({ state: "waiting", url: "https://beta.example/signin" });
+      if (method === "DELETE" && path.endsWith("/sign-in")) return new Response(null, { status: 204 });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha, beta] }) });
+    await w.live.open();
+
+    // Add form typed, then Edit on a server: the form switches to that server, its prefill replaces the draft.
+    w.live.source.pressAddServer();
+    partOf(w.live, ADD_NAME_PART).input("typed");
+    partOf(w.live, ADD_ADDRESS_PART).input("https://typed.example/mcp");
+    w.live.setAddError("old form error");
+    w.live.source.pressEdit(alpha);
+    let st = w.live.source.add();
+    assert.equal(st.step, "form");
+    assert.equal(st.step === "form" ? st.mode : null, "edit");
+    assert.equal(partOf(w.live, ADD_ADDRESS_PART).text(), "https://alpha.example/mcp");
+    assert.equal(partOf(w.live, ADD_NAME_PART).text(), "");
+    assert.equal(w.live.source.addError(), null);
+    // Edit A typed, then Edit B: B's prefill replaces A's draft and any name error.
+    partOf(w.live, ADD_ADDRESS_PART).input("https://dirty.example/mcp");
+    w.live.setNameError("Taken.");
+    w.live.source.pressEdit(beta);
+    st = w.live.source.add();
+    assert.equal(st.step === "form" && st.editing?.id, "beta");
+    assert.equal(partOf(w.live, ADD_ADDRESS_PART).text(), "https://beta.example/mcp");
+    assert.equal(w.live.source.nameError(), null);
+
+    // Remove confirm on alpha, then Remove on beta: alpha's confirm closes (declined), beta's opens.
+    w.live.source.pressCancelForm();
+    const pA = w.live.source.pressRemove(alpha);
+    await flush();
+    assert.equal(w.live.source.rowUi("alpha").confirm, true);
+    const pB = w.live.source.pressRemove(beta);
+    await flush();
+    assert.equal(w.live.source.rowUi("alpha").confirm, false, "switching server closes the old confirm");
+    assert.equal(w.live.source.rowUi("beta").confirm, true);
+    await pA;
+    w.live.source.replyConfirm(beta, false);
+    await pB;
+    assert.equal(w.live.source.rowUi("beta").confirm, false);
+
+    // Sign-in in progress on alpha, then Sign In on beta: alpha's sign-in is cancelled and its address box cleared.
+    w.live.source.openSignIn(alpha);
+    const alphaTimer = w.timers.at(-1)!;
+    await w.live.source.pressOpenPage(alpha);
+    await flush();
+    const alphaBox = w.live.formRows.part("mcp-servers.sign-ins", signInAddressPart("alpha"));
+    alphaBox.input("https://alpha.example/return");
+    assert.equal(w.live.source.signIn()?.rowId, "alpha");
+    w.live.source.openSignIn(beta);
+    await flush();
+    assert.equal(w.live.source.signIn()?.rowId, "beta", "the new server's sign-in dialog opens");
+    assert.equal(alphaTimer.stopped, true, "the old sign-in poll stops");
+    assert.equal(alphaBox.text(), "", "the old server's address box resets");
+    assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/alpha/sign-in"), "the old server's sign-in is cancelled at the server");
+    w.live.source.closeSignIn();
+    await flush();
+    w.live.dispose();
+  });
+
+  test("leaving the screen (dispose, or closing Settings) cancels a sign-in in flight, closes a confirm and clears the form; timers stop", async () => {
+    const alpha = addressRow({ id: "alpha", name: "alpha" });
+    const calls: { method: string; path: string }[] = [];
+    const fake: Transport = async (path, init) => {
+      const method = init?.method ?? "GET";
+      calls.push({ method, path });
+      if (method === "GET" && path === "/api/mcp/servers") return Response.json({ servers: [alpha] });
+      if (method === "POST" && path === "/api/mcp/rows/alpha/sign-in") return Response.json({ state: "waiting", url: "https://alpha.example/signin" });
+      if (method === "DELETE" && path.endsWith("/sign-in")) return new Response(null, { status: 204 });
+      return new Response("no route", { status: 404 });
+    };
+    const w = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
+    await w.live.open();
+    w.live.source.openSignIn(alpha);
+    await w.live.source.pressOpenPage(alpha);
+    await flush();
+    assert.ok(w.timers.length >= 2);
+    w.live.dispose();
+    await flush();
+    assert.equal(w.live.source.signIn(), null);
+    assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/alpha/sign-in"), "a sign-in still in progress is cancelled on leave");
+    assert.ok(w.timers.every((t) => t.stopped), "every timer stops on leave");
+    assert.equal(w.live.formServers.loaded(), false, "forms reset on leave; a reopened screen starts fresh");
+
+    // A remove confirm open on leave is declined and closed; an open form is closed with its errors cleared.
+    const w2 = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
+    await w2.live.open();
+    const pending = w2.live.source.pressRemove(alpha);
+    await flush();
+    w2.live.source.pressEdit(alpha);
+    w2.live.setAddError("old error");
+    w2.live.dispose();
+    await pending;
+    assert.notEqual(w2.live.source.rowUi("alpha").confirm, true, "the open confirm is closed on leave");
+    assert.equal(w2.live.source.add().step, "closed");
+    assert.equal(w2.live.source.addError(), null);
+
+    // A new screen (what reopening Settings mounts) starts with nothing open by construction.
+    const w3 = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
+    assert.equal(w3.live.source.add().step, "closed");
+    assert.equal(w3.live.source.signIn(), null);
+    assert.equal(w3.live.source.rowUi("alpha").confirm, undefined);
+    w3.live.dispose();
   });
 });
 

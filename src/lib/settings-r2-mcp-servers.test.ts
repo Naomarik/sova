@@ -26,8 +26,8 @@ const transport = async (path: string, init?: RequestInit): Promise<Response> =>
 const world: R2World = {
   makeForm: (spec) => createForm(spec, transport, plainCells),
   transport,
-  // The only generated setting is new-chats; with nothing stored its owner reads the declaration's default (on).
-  readOwner: (id) => (id === "mcp-servers.new-chats" ? true : undefined),
+  // The generated settings are new-chats and tools; with nothing stored their owner reads each declaration's default.
+  readOwner: (id) => (id === "mcp-servers.new-chats" ? true : id === "mcp-servers.tools" ? [] : undefined),
   remove: () => {},
 };
 

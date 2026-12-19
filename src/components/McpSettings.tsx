@@ -1,4 +1,4 @@
-import { createEffect, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { McpRowState, McpServerRow } from "../../shared/mcp";
 import type { AddState } from "../lib/mcp-servers-screen";
 import type { EditorProps, PartBinding, PartSpec } from "../../shared/settings-kit";
@@ -39,7 +39,7 @@ import {
   signInAddressPart,
   toolPart,
 } from "../lib/mcp-servers-parts";
-import { createMcpServersLive, type FormKeyEvent, type McpViewSource } from "../lib/mcp-servers-screen";
+import { createMcpServersScreen, type FormKeyEvent, type McpViewSource } from "../lib/mcp-servers-screen";
 import { PAGE } from "../lib/settings-pages/mcp-servers";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { AtOnceLines, TextRow, SwitchRow, readingId, rowBusy } from "./form/rows";
@@ -72,9 +72,6 @@ function StateChip(props: { state: McpRowState }) {
 }
 
 type RowIds = "mcp-servers.new-chats" | "mcp-servers.tools" | "mcp-servers.secrets" | "mcp-servers.sign-ins";
-
-/** A card switch's part without its own failed line: the field's one `<id>#failed` line (in the cards area) says it once. */
-const silentAtOnce = <P,>(p: PartBinding<P>): PartBinding<P> => ({ ...p, atOnce: () => null });
 
 /** The sign-in dialog (a part of one server's card, MCP-064…MCP-070): rendered inside the card, never a section. */
 function SignInDialog(props: { row: McpServerRow; source: McpViewSource; part: PartBinding<string> }) {
@@ -307,7 +304,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
         <Show when={refused()?.why !== "reserved"}>
           <div class="mcps-card-switch" data-item="mcp-servers.new-chats" aria-busy={rowBusy(newChatsField()) ? "true" : undefined}>
             <fieldset class="mcps-plain" disabled={busy() || undefined}>
-              <SwitchRow field={silentAtOnce(props.p.part("mcp-servers.new-chats", newChatsPart(r().id)))} />
+              <SwitchRow field={props.p.part("mcp-servers.new-chats", newChatsPart(r().id))} />
             </fieldset>
           </div>
         </Show>
@@ -425,7 +422,7 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                         </Show>
                       </span>
                       <fieldset class="mcps-plain" disabled={busy() || undefined}>
-                        <SwitchRow field={silentAtOnce(props.p.part("mcp-servers.tools", toolPart(r().id, t.name)))} />
+                        <SwitchRow field={props.p.part("mcp-servers.tools", toolPart(r().id, t.name))} />
                       </fieldset>
                     </li>
                   )}
@@ -575,12 +572,6 @@ function AddEditEditor(props: { source: McpViewSource; p: EditorProps<"mcp-serve
   const nameText = () => part(ADD_NAME_PART).text().trim();
   const nameWarning = () => props.source.nameError() ?? (editing() ? null : nameTaken(nameText(), taken()));
   const busy = () => props.source.busyForm() !== null;
-
-  // Paste from Another Tool fills Name when the pasted definition names exactly one server and Name is empty.
-  createEffect(() => {
-    part(ADD_PASTE_PART).text();
-    props.source.applyPastedName();
-  });
 
   /** Enter submits and Escape dismisses (MCP-008): captured before a kit box's own Enter commit. */
   const attachKeys = (el: HTMLDivElement) => {
@@ -746,8 +737,12 @@ function ServerDetailsEditor(props: { source: McpViewSource; p: EditorProps<RowI
       <span class="field-label visually-hidden" id="mcps-cards-name">
         New Chats
       </span>
-      <AtOnceLines field={props.p.fields["mcp-servers.new-chats"]} fid="setting-mcp-servers.new-chats" />
-      <AtOnceLines field={props.p.fields["mcp-servers.tools"]} fid="setting-mcp-servers.tools" />
+      <Show when={rows().length === 0}>
+        {/* The field's own failed line when no card draws a switch row (R1's failed-save state; a field is never
+            saved with no cards in the page). With cards, each kit switch row draws its own part's result. */}
+        <AtOnceLines field={props.p.fields["mcp-servers.new-chats"]} fid="setting-mcp-servers.new-chats" />
+        <AtOnceLines field={props.p.fields["mcp-servers.tools"]} fid="setting-mcp-servers.tools" />
+      </Show>
       <Show when={rows().length > 0}>
         <For each={rows()}>{(row) => <Card row={row} source={props.source} p={props.p} />}</For>
       </Show>
@@ -786,7 +781,7 @@ export function makeMcpEditors(source: McpViewSource) {
  * read, timer and browser tab, reads on mount and refreshes the list while the panel is open.
  */
 export function McpSettingsSection() {
-  const live = createMcpServersLive({
+  const live = createMcpServersScreen({
     transport: pageTransport,
     cells: solidCells,
     fetchServers: getMcpServers,
@@ -805,22 +800,14 @@ export function McpSettingsSection() {
         close: () => tab.close(),
       };
     },
-  });
-  onCleanup(() => live.dispose());
-  onMount(() => void live.open());
-
-  // A chat's note asked for this row ("Open Its Settings"): open it and bring it into view (MCP-001).
-  createEffect(() => {
-    const want = wantedMcpRow();
-    if (!want) return;
-    const row = live.source.servers().find((r) => r.id === want);
-    if (!row) return;
-    live.source.openRow(row.id);
-    clearWantedMcpRow();
-    queueMicrotask(() => {
-      const el = document.querySelector(`[data-mcp-id="${CSS.escape(row.id)}"]`);
-      el?.scrollIntoView({ block: "center" });
-    });
+    wantedRow: wantedMcpRow,
+    clearWantedRow: clearWantedMcpRow,
+    scrollToRow: (id) => {
+      queueMicrotask(() => {
+        const el = document.querySelector(`[data-mcp-id="${CSS.escape(id)}"]`);
+        el?.scrollIntoView({ block: "center" });
+      });
+    },
   });
 
   return <PageView page={PAGE} forms={[live.formServers, live.formRows]} words={MCP_WORDS} views={makeMcpViews(live.source)} editors={makeMcpEditors(live.source)} />;

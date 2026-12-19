@@ -9,6 +9,7 @@
  * (Add and Check, Save and Check, Approve, Check Again, Remove, Remove secret) call the same route functions the
  * forms and the proof call (mcpApi). The when-line is blank (ruling 8); all words come from src/lib/mcp.ts.
  */
+import { createEffect, onCleanup, onMount } from "solid-js";
 import type { McpServerRow, McpServers, McpSignIn } from "../../shared/mcp";
 import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { MCP_SERVERS } from "../../shared/settings/mcp-servers";
@@ -172,6 +173,46 @@ const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text
 /** What a sign-in title is: "Sign in to {name}". */
 export { signInTitle };
 
+/** What the screen assembly needs: the live factory's deps plus the row a way-in asked to open (`wantedRow`). */
+export interface McpScreenDeps extends McpDeps {
+  /** The server id a chat's note asked to open ("Open Its Settings"), or null. */
+  wantedRow(): string | null;
+  /** Forget the asked-for row once it is opened. */
+  clearWantedRow(): void;
+  /** Bring the opened row into view (the component scrolls the DOM; tests stand it in). */
+  scrollToRow(id: string): void;
+}
+
+/**
+ * Settings → MCP Servers' whole assembly, DOM-free: the live factory plus the screen's lifecycle — reads both forms
+ * and the list on mount, stops every timer and cancels a sign-in in flight on cleanup, and opens the row a way-in
+ * asked for (calling clearWantedRow and scrollToRow). The component calls this once with Sova's own transport,
+ * cells, list read, timer, tab opener, wanted-row signal and scroll; the assembly test calls the same function with
+ * stand-ins and proves each is reached. Must be called under a reactive owner (component or solid.createRoot).
+ */
+export function createMcpServersScreen(deps: McpScreenDeps): McpServersLive {
+  const live = createMcpServersLive(deps);
+  onMount(() => void live.open());
+  onCleanup(() => live.dispose());
+  createEffect(() => {
+    const want = deps.wantedRow();
+    if (!want) return;
+    const row = live.source.servers().find((r) => r.id === want);
+    if (!row) return;
+    live.source.openRow(row.id);
+    deps.clearWantedRow();
+    deps.scrollToRow(row.id);
+  });
+  // Paste from Another Tool fills Name when the pasted definition names exactly one server (MCP-071): the effect
+  // watches the paste box's text and lets the live factory fill (or keep) Name.
+  const paste = live.formServers.part("mcp-servers.servers", ADD_PASTE_PART);
+  createEffect(() => {
+    paste.text();
+    live.source.applyPastedName();
+  });
+  return live;
+}
+
 export function createMcpServersLive(deps: McpDeps): McpServersLive {
   const state: McpState = {
     answer: deps.cells.cell<McpServers | null>(null),
@@ -275,10 +316,14 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
 
   const pressAddServer = (): void => {
     if (state.add.get().step !== "closed") return;
+    closeAllConfirms();
+    if (state.signIn.get()) closeSignIn();
     clearDraft();
     state.add.set({ step: "form", mode: "add", way: "address" });
   };
   const pressEdit = (row: McpServerRow): void => {
+    closeAllConfirms();
+    if (state.signIn.get()) closeSignIn();
     clearDraft();
     state.add.set({ step: "form", mode: "edit", way: row.kind, editing: row });
     if (row.kind === "address") part(ADD_ADDRESS_PART).input(row.edit?.address ?? "");
@@ -446,8 +491,16 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   };
 
   const confirms = new Map<string, (yes: boolean) => void>();
+  /** Close every open inline confirmation (declined): switching server or leaving the screen resets it. */
+  const closeAllConfirms = (): void => {
+    for (const [id, resolve] of [...confirms]) {
+      confirms.delete(id);
+      patchRow(id, { confirm: false });
+      resolve(false);
+    }
+  };
   const openConfirm = (id: string, resolve: (yes: boolean) => void): void => {
-    confirms.get(id)?.(false);
+    closeAllConfirms();
     confirms.set(id, resolve);
     patchRow(id, { confirm: true, error: null });
   };
@@ -477,6 +530,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     );
   const pressRemove = async (row: McpServerRow): Promise<void> => {
     if (rowUi(row.id).busy || rowUi(row.id).confirm) return;
+    if (state.signIn.get()) closeSignIn();
     const binding = remove(row);
     await binding.press(
       () =>
@@ -570,6 +624,8 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   };
 
   const openSignIn = (row: McpServerRow): void => {
+    closeAllConfirms();
+    if (state.signIn.get()) closeSignIn();
     stopSignInTimer();
     state.signIn.set({ rowId: row.id, flow: null, error: null, sending: false });
     stopSignInPoll = deps.every(SIGN_IN_POLL_MS, () => void tickSignIn());
@@ -680,8 +736,17 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     dispose() {
       stopPoll?.();
       stopPoll = null;
+      if (state.signIn.get()) closeSignIn();
       stopSignInTimer();
       state.signIn.set(null);
+      closeAllConfirms();
+      state.add.set({ step: "closed" });
+      state.addError.set(null);
+      state.nameError.set(null);
+      state.busyForm.set(null);
+      state.rowUi.set({});
+      formServers.reset();
+      formRows.reset();
     },
     refresh,
     noteAnswer,

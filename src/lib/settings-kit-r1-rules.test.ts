@@ -434,7 +434,7 @@ test("R1's named states: the buttons a state has running are the ones it may dra
 async function compositeScreen(screenId: "public-links" | "extensions", editor: string) {
   const r1 = await import("./settings-kit/r1.test.helper");
   const fx = await import("./settings-kit/r1-composite-specs.test.helper");
-  const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS" });
+  const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS", states: "COMPOSITE_STATES" });
   const specs = screenId === "public-links" ? fx.GATEWAY_SPECS : fx.TRUST_SPECS;
   const { renderToString } = await import("solid-js/web");
   const page = { screen: screenId, sections: [{ id: "all", title: "All", items: [{ editor, settings: specs[0]!.settings }] }] };
@@ -442,7 +442,7 @@ async function compositeScreen(screenId: "public-links" | "extensions", editor: 
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  return { r1, fx, screen, specs, draw };
+  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
 }
 
 type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
@@ -565,4 +565,27 @@ test("R1 over composites while their form saves: each part row's controls are of
   const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
   assert.equal(on.problems.length, 1);
   assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+});
+
+test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  // As read: the list is empty (none by default), so the editor binds no part and nothing can be edited.
+  const bare = r1.formsOver(specs);
+  for (const f of bare) await f.load();
+  await r1.primerOf(screen, page as never, html)(bare);
+  assert.deepEqual(r1.partsOf(bare[0]!, fx.TRUST), []);
+  assert.equal(r1.makeDirty(bare), null);
+  assert.equal(
+    r1.noEditMessage("extensions", "the save-failed state", bare),
+    `r1: extensions: no drawn field can be changed to show the save-failed state: ${fx.TRUST} bind no parts as read (their editors draw no rows); name a named state whose editors draw them in R1Parts.primeFrom`,
+  );
+  // Primed from the screen's own state: its enter() lists one item, the editor draws its row, and a part is edited.
+  const forms = r1.formsOver(specs, { write: "fail" });
+  for (const f of forms) await f.load();
+  const drawPrimed = await r1.primerOf(screen, page as never, html, "trust#listed")(forms);
+  assert.equal(r1.makeDirty(forms), `${fx.TRUST}#browser`);
+  await forms[0]!.save();
+  assert.ok(r1.marksOf(drawPrimed()).has(`${fx.TRUST}#browser#failed`), "the primed state's render draws the failure on the item's row");
+  // A state the screen doesn't have is refused by name.
+  assert.throws(() => r1.primerOf(screen, page as never, html, "trust#nowhere"), /R1Parts\.primeFrom names "trust#nowhere", which isn't one of the screen's named states/);
 });

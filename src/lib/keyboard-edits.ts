@@ -9,7 +9,7 @@ import type { DefaultChord } from "../../shared/key-defaults";
 import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets } from "../../shared/keyboard-sets";
 import { cleanDefault, type KeyGroup, type KeyId, type KeyRow } from "../commands/keys";
 import { browserUses, chordForSystem, chordsClash, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, optionTypesInField, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
-import { activeSet, activeSetId, chordIn, has, isFrozen, isRecord, keyboardSets, keysReadOnly, RELEASE, releaseDefault, rowOf, saveWithUndo, type Release } from "./keyboard-sets";
+import { activeSet, activeSetId, chordIn, has, isFrozen, isRecord, keysReadOnly, RELEASE, releaseDefault, rowOf, type Release } from "./keyboard-sets";
 import { readKey, writeKey } from "./storage-keys";
 import { keyPlatform } from "./type-anywhere";
 
@@ -384,13 +384,6 @@ export function keepKey(doc: KeyboardSets, setId: string, id: KeyId, mac: boolea
     doesn't have stays, where no key of these takes it. */
 export const resetAllKeys = (doc: KeyboardSets, setId: string, release: Release = RELEASE): KeyboardSets =>
   editKeys(doc, setId, release, (s) => ({ ...s, defaults: { ...s.defaults, ...allDefaults(release) }, overrides: {} }));
-
-/** resetAllKeys on the sets this page shows, saved; then Undo is on offer (keyboard-sets undoReset). */
-export async function resetAllSaved(setId: string): Promise<void> {
-  const d = keyboardSets();
-  const before = d?.sets.find((s) => s.id === setId);
-  if (d && before) await saveWithUndo(resetAllKeys(d, setId), before);
-}
 
 /** Whether Reset All Keys would change the set, on either system. */
 export const canResetAll = (set: KeyboardSet, release: Release = RELEASE): boolean =>

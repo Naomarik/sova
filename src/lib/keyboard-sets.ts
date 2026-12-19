@@ -15,9 +15,8 @@
 // module loads until the sets arrive.
 //
 // What only Settings → Keyboard needs (judging a key, the edits, its words) is lib/keyboard-edits, so the first load
-// doesn't carry it. `saveKeyboardSets` shows a change at once, sends it with the revision last read, and puts the
-// server's answer back. A failed save puts back what the server holds: the saved keys, or another window's newer ones
-// (STALE_LINE).
+// doesn't carry it. Saves go through the screen's form (src/lib/settings-forms/keyboard.ts), which takes every answer
+// through `applyKeyboardSetsAnswer` and puts the confirmed keys back on a failed save (restoreConfirmed).
 //
 // For the palette: `keyboardSets()` (reactive; null until loaded) lists the sets, `activeSetId()` is the one in force
 // here, `chooseKeyboardSet(id)` picks another for this browser (nothing is saved), and `editKey(id)` opens Settings →
@@ -25,9 +24,9 @@
 
 import { createSignal } from "solid-js";
 import { KEY_DEFAULTS, type DefaultChord } from "../../shared/key-defaults";
-import { parseKeyboardPick, type KeyboardSet, type KeyboardSetPick, type KeyboardSets, type KeyboardSetsAnswer, type KeyboardSetsRefusal } from "../../shared/keyboard-sets";
+import { parseKeyboardPick, type KeyboardSet, type KeyboardSetPick, type KeyboardSets, type KeyboardSetsAnswer } from "../../shared/keyboard-sets";
 import { cleanDefault, KEYS, setKeysInForce, type KeyId, type KeyRow, type KeyTable } from "../commands/keys";
-import { ApiError, getKeyboardSets, putKeyboardSets } from "./api";
+import { getKeyboardSets } from "./api";
 import { onPageBack } from "./page-back";
 import { openSettings } from "./settings-nav";
 import { readKey, removeKey, writeKey } from "./storage-keys";
@@ -224,7 +223,7 @@ function dropUndo(): void {
     answer), or null before the first read. The form's read and write read this (the client source's confirmed read). */
 export const confirmedSets = (): { revision: number; document: KeyboardSets } | null => confirmed;
 
-/** Take a read or a save's answer through the module (as loadKeyboardSets and saveKeyboardSets do): confirmed,
+/** Take a read or a save's answer through the module (as loadKeyboardSets and the screen's form do): confirmed,
     read-only, damaged notice, the sets shown with this browser's pick fallback, and the keys put in force. The form's
     read and write hand it every answer, so the page's own save is the only path. */
 export function applyKeyboardSetsAnswer(a: KeyboardSetsAnswer): void {
@@ -268,24 +267,8 @@ function accept(a: KeyboardSetsAnswer): void {
   show(a.document);
 }
 
-/** Saves waiting or in flight, and the chain that sends them one at a time (each carries the revision the one before
-    it was saved at). */
+/** Saves waiting or in flight (the screen's form), so a background read that overlaps one is not taken. */
 let pending = 0;
-let chain: Promise<unknown> = Promise.resolve();
-/** Bumped by a failed save: the saves queued behind it were made from keys that are no longer shown, so they go. */
-let epoch = 0;
-
-/** Why a save didn't happen. `stale`: another window saved first (the page now shows its keys and STALE_LINE);
-    `newer`: a newer Sova's file (NEWER_LINE); `refused`: the server's sentence, the page back to the saved keys;
-    `dropped`: queued behind a save that failed, never sent (that one's error is the one to show). */
-export class KeyboardSaveError extends Error {
-  constructor(
-    message: string,
-    readonly kind: "stale" | "newer" | "refused" | "dropped",
-  ) {
-    super(message);
-  }
-}
 
 /** Saves started on this page, ever: a read that a save started after is answered by that save (or its refusal),
     which is newer than the read, so the read's answer is dropped. */
@@ -301,78 +284,6 @@ export async function loadKeyboardSets(background = false): Promise<KeyboardSets
   const answer = await getKeyboardSets(background);
   if (pending === 0 && savesStarted === at) accept(answer);
   return doc();
-}
-
-/** Show `next` at once and save it, after any save before it, at the revision last confirmed. The server's answer is
-    put back once nothing else waits. A refused save throws a KeyboardSaveError and leaves the page on the keys the
-    server holds: the saved ones, or another window's newer ones (with STALE_LINE); saves queued behind it are dropped. */
-export function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
-  if (newer()) return Promise.reject(new KeyboardSaveError(NEWER_LINE, "newer"));
-  // Nothing read yet (no revision to save from): nothing to show either, so nothing changes.
-  if (!confirmed) return Promise.reject(new KeyboardSaveError("Your keyboard sets are still loading. Try again in a moment.", "refused"));
-  dropUndo();
-  show(next);
-  setNotice(null);
-  pending++;
-  savesStarted++;
-  const mine = epoch;
-  const run = async (): Promise<KeyboardSets> => {
-    try {
-      if (mine !== epoch || !confirmed) throw new KeyboardSaveError("Not saved: an earlier change wasn't saved.", "dropped");
-      let answer: KeyboardSetsAnswer;
-      try {
-        answer = await putKeyboardSets({ revision: confirmed.revision, document: next });
-      } catch (err) {
-        epoch++;
-        throw refused(err);
-      }
-      confirmed = { revision: answer.revision, document: answer.document };
-      if (pending === 1) show(answer.document);
-      return answer.document;
-    } finally {
-      pending--;
-    }
-  };
-  const p = chain.then(run);
-  chain = p.catch(() => {});
-  return p;
-}
-
-/** A failed PUT: the page goes back to what the server holds, and the error says why. */
-function refused(err: unknown): KeyboardSaveError {
-  const body = err instanceof ApiError && err.status === 409 ? (err.body as Partial<KeyboardSetsRefusal> | undefined) : undefined;
-  if (body && (body.code === "stale" || body.code === "newer") && body.document && typeof body.revision === "number") {
-    if (body.code === "newer" && confirmed) show(confirmed.document); // what this browser remembers: never the unsaved keys
-    accept({ state: body.code === "newer" ? "newer" : "ok", revision: body.revision, document: body.document });
-    if (body.code === "stale") setNotice(STALE_LINE);
-    return new KeyboardSaveError(body.code === "stale" ? STALE_LINE : NEWER_LINE, body.code);
-  }
-  if (confirmed) show(confirmed.document);
-  return new KeyboardSaveError((err as Error).message, "refused");
-}
-
-/** Save `next`, then offer Undo of it: `before`, the one set it changed, as it was (Reset All Keys). */
-export async function saveWithUndo(next: KeyboardSets, before: KeyboardSet): Promise<void> {
-  const saving = saveKeyboardSets(next);
-  const turn = undoTurn;
-  await saving;
-  if (turn === undoTurn && confirmed) setUndo({ before, revision: confirmed.revision });
-}
-
-/** The set as it was before Reset All Keys, through the ordinary save (so an out-of-date one is refused as ever). A save
-    that failed for another reason leaves the offer where it was. */
-export async function undoReset(): Promise<void> {
-  const offer = undo();
-  const d = doc();
-  if (!offer || !d) return;
-  const saving = saveKeyboardSets({ ...d, sets: d.sets.map((x) => (x.id === offer.before.id ? offer.before : x)) });
-  const turn = undoTurn;
-  try {
-    await saving;
-  } catch (err) {
-    if (err instanceof KeyboardSaveError && err.kind === "refused" && turn === undoTurn) setUndo(offer);
-    throw err;
-  }
 }
 
 // ---- which set is in force here ----

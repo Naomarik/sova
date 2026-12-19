@@ -156,7 +156,7 @@ export interface R1Screen {
 const SPECIFIER = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])([^"'\s]+)\2/g;
 const EXTS = ["", ".tsx", ".ts", ".mjs", ".js", "/index.tsx", "/index.ts"];
 // Bump when the compile below changes in a way the file contents don't show (esbuild/babel options, preset shape).
-const CACHE_VERSION = "1";
+const CACHE_VERSION = "2";
 
 interface Tools {
   esbuild: { transformSync(src: string, opts: Record<string, unknown>): { code: string } };
@@ -222,17 +222,28 @@ interface Node {
   edges: Edge[];
 }
 
-/** One .tsx file's source and its specifiers, each resolved to a .tsx file or a URL. */
-function readNode(file: string, stubUrl: string): Node {
+/**
+ * One .tsx file's source and its specifiers, each resolved to a .tsx file or a URL. A relative `import()` the file
+ * never also imports statically is a lazy part (`lazy(() => import("./DrawingView"))`): no page the check renders
+ * draws one, so it is left out of the graph and points at a module that says so if it is ever loaded. Followed, one
+ * lazy import in Markdown.tsx compiled the whole transcript (159 modules, not 20).
+ */
+function readNode(file: string, stubUrl: string, lazyUrl: string): Node {
   const src = readFileSync(file, "utf8");
   const edges: Edge[] = [];
   const seen = new Set<string>();
-  for (const m of src.matchAll(SPECIFIER)) {
+  const matches = [...src.matchAll(SPECIFIER)];
+  const statics = new Set(matches.filter((m) => !/^import\s*\(/.test(m[1]!)).map((m) => m[3]!));
+  for (const m of matches) {
     const spec = m[3]!;
     if (seen.has(spec)) continue;
     seen.add(spec);
     if (spec.endsWith(".css")) {
       edges.push({ spec, url: stubUrl });
+      continue;
+    }
+    if (spec.startsWith(".") && !statics.has(spec)) {
+      edges.push({ spec, url: lazyUrl });
       continue;
     }
     if (!spec.startsWith(".")) {
@@ -252,11 +263,11 @@ function readNode(file: string, stubUrl: string): Node {
  * The reachable .tsx graph from `entry`, grouped into strongly connected components (import cycles are real:
  * ui.tsx draws Lightbox/MarkdownViewer, which import ui.tsx), dependencies first.
  */
-function graphOf(entry: string, stubUrl: string): { nodes: Map<string, Node>; comps: Node[][] } {
+function graphOf(entry: string, stubUrl: string, lazyUrl: string): { nodes: Map<string, Node>; comps: Node[][] } {
   const nodes = new Map<string, Node>();
   const visit = (file: string): void => {
     if (nodes.has(file)) return;
-    const node = readNode(file, stubUrl);
+    const node = readNode(file, stubUrl, lazyUrl);
     nodes.set(file, node);
     for (const e of node.edges) if (e.file) visit(e.file);
   };
@@ -295,13 +306,22 @@ function graphOf(entry: string, stubUrl: string): { nodes: Map<string, Node>; co
   return { nodes, comps };
 }
 
+/** What a lazy part's `import()` loads in the render check: a component that says it was never compiled, if drawn. */
+const LAZY_PART = `export default function lazyPart() {
+  throw new Error("settings-kit r1: the page drew a part its file loads lazily (an import() the file never makes statically), which the render check never compiles");
+}
+`;
+
 /** Compiles `entry` and its relative .tsx imports with Solid's SSR preset, cached on disk by content hash. */
 function compileCached(entry: string): string {
   mkdirSync(CACHE_DIR, { recursive: true });
   const stub = join(CACHE_DIR, "empty.mjs");
   const stubUrl = pathToFileURL(stub).href;
   if (!existsSync(stub)) writeFileSync(stub, "export default {};\n");
-  const { nodes, comps } = graphOf(entry, stubUrl);
+  const lazy = join(CACHE_DIR, "lazy-part.mjs");
+  const lazyUrl = pathToFileURL(lazy).href;
+  if (!existsSync(lazy) || readFileSync(lazy, "utf8") !== LAZY_PART) writeFileSync(lazy, LAZY_PART);
+  const { nodes, comps } = graphOf(entry, stubUrl, lazyUrl);
   const outputs = new Map<string, string>();
   const keys = new Map<string, string>();
   for (const comp of comps) {

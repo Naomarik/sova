@@ -199,3 +199,15 @@ test("the link read happens once per real managed-number change", async () => {
   assert.equal(w.calls.filter((c) => c.startsWith("GET /api/outreach/sender/link")).length, 2, "the same number again reads the link not again");
   dispose();
 });
+
+test("a real managed-number change clears the per-number visit state", async () => {
+  const w = world({});
+  const { dispose, handle } = await mounted(w);
+  const { setUnlinkConfirming, setConfirmBlocked, unlinkConfirming, confirmBlocked } = await import("./outreach");
+  setUnlinkConfirming(true);
+  setConfirmBlocked(true);
+  await handle.watchSelected("local:office");
+  assert.equal(unlinkConfirming(), false);
+  assert.equal(confirmBlocked(), false);
+  dispose();
+});

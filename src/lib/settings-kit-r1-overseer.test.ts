@@ -3,9 +3,9 @@
 // Overseer's page drawn by the kit's PageView over its one staged form in each state, every parity item found by its
 // mark. Named states hold the live count, the notes clash and over-limit lines, the explorer's loading/failed,
 // unchecked and needs-model lines, and the quick-action rows (open, invalid label, empty, over 12).
-// Known reds until Kit items 68–76 land: OVR-001 (intro view), OVR-016/017 (model+thinking picker), OVR-022
-// (Per-message limits fold), OVR-034 (∞ Unlimited), OVR-007's partial sentence, OVR-050 (worker loading/failed words),
-// and the reset marks' head placement (marks drawn in the body meanwhile).
+// Known reds until Kit items 68-75 land (item 81 lists every failure in one run): OVR-001 (intro view, Kit 74),
+// OVR-022 (Per-message limits fold, Kit 68), OVR-034 (∞ Unlimited, Kit 70), OVR-007's partial sentence (Kit 72),
+// and OVR-016/017's picker words "<name> (not available)" and "Model default" (Kit 69). Nothing else is red.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("overseer", {

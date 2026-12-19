@@ -253,7 +253,7 @@ describe("choice row", () => {
   test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {
     const from = "Set by SOVA_SYNC_LOGIN_KINDS on this host.";
     const pinned = { value: "api-keys", why: "overridden", stored: "all", from };
-    const field = await bindForTest("mesh.subscriptions", { stored: "all" }, { inForce: () => pinned, disabled: () => from });
+    const field = await bindForTest("mesh.subscriptions", { stored: "all", outside: (id) => (id === "mesh.sync-logins" || id === "mesh.on" ? true : undefined) }, { inForce: () => pinned, disabled: () => from });
     const copy = { choices: { all: { label: "All" }, "api-keys": { label: "API keys only" } } };
     const out = html(() => rows.ChoiceRow({ field, copy }));
     assert.match(out, /<input[^>]*value="api-keys"[^>]*checked/, "the value in force, never the stored one");
@@ -778,7 +778,12 @@ describe("confirm options", () => {
     assert.match(changed, /data-item="extensions\.remove#delete-data"><input[^>]*checked/, "the value given wins over the default");
     assert.doesNotMatch(changed.match(/<label class="confirm-option" data-item="extensions\.remove#keep-copy">[\s\S]*?<\/label>/)![0]!, /checked/, "and can turn a default off");
     const waiting = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {}, disabled: true }));
-    assert.equal((waiting.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 2, "busy: every box waits");
+    const waitingBoxes = waiting.match(/<input\b[^>]*type="checkbox"[^>]*>/g) ?? [];
+    assert.equal(waitingBoxes.length, 2, "busy: two option boxes");
+    for (const box of waitingBoxes) {
+      assert.match(box, /\saria-disabled="true"/, `busy: every box waits, drawn aria-disabled: ${box}`);
+      assert.doesNotMatch(box, /\sdisabled(?=[\s/>])/, `busy: no native disabled (focus stays): ${box}`);
+    }
     assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
   });
 
@@ -809,6 +814,59 @@ describe("confirm options", () => {
     const out = html(() => rows.ButtonRow({ action: made }));
     assert.match(out, />Remove<\/button>/);
     assert.doesNotMatch(out, /confirm-option|Also delete its data|Keep a copy|class="confirm"/);
+  });
+});
+
+describe("item 11: hints by state and unavailable", () => {
+  test("a switch row draws the hint for its draft value under <id>#on / #off, in place of its hint; a state with no words keeps the hint", async () => {
+    const sw = await bindForTest("alignment.visuals", { stored: false });
+    const copy = { hint: "Plain hint.", byState: { on: "On words.", off: "Off words." } };
+    const off = html(() => rows.SwitchRow({ field: sw, copy }));
+    assert.match(off, /<span class="row-state" data-item="alignment\.visuals#off">Off words\.<\/span>/);
+    assert.ok(!off.includes("Plain hint."), "the byState words stand in place of the hint");
+    assert.doesNotMatch(off, /alignment\.visuals#applies/);
+    sw.pick(true);
+    const on = html(() => rows.SwitchRow({ field: sw, copy }));
+    assert.match(on, /<span class="row-state" data-item="alignment\.visuals#on">On words\.<\/span>/);
+    assert.ok(!on.includes("Off words."));
+    const partial = html(() => rows.SwitchRow({ field: sw, copy: { hint: "Plain hint.", byState: { off: "Off words." } } }));
+    assert.match(partial, /data-item="alignment\.visuals#applies"/);
+    assert.ok(partial.includes("Plain hint."), "no words for this state: the row's hint still shows");
+  });
+
+  test("a choice row draws byState by the draft value's key (or its option's part), in place of its hint", async () => {
+    const field = await bindForTest("mesh.subscriptions", { stored: "all", outside: (id) => (id === "mesh.sync-logins" || id === "mesh.on" ? true : undefined) });
+    const copy = {
+      hint: "Plain hint.",
+      choices: { all: { label: "On", part: "on" }, "api-keys": { label: "Off", part: "off" } },
+      byState: { on: "On words.", off: "Off words." },
+    };
+    const on = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(on, /<span class="row-state" data-item="mesh\.subscriptions#on">On words\.<\/span>/);
+    assert.ok(!on.includes("Plain hint."));
+    field.pick("api-keys");
+    const off = html(() => rows.ChoiceRow({ field, copy }));
+    assert.match(off, /<span class="row-state" data-item="mesh\.subscriptions#off">Off words\.<\/span>/);
+    assert.ok(!off.includes("On words."));
+    const plain = await bindForTest("alignment.eagerness", { stored: "eager" });
+    const eager = html(() => rows.ChoiceRow({ field: plain, copy: { ...eagerCopy, byState: { careful: "Careful chosen." } } }));
+    assert.match(eager, /data-item="alignment\.eagerness#applies"/);
+    assert.ok(eager.includes(eagerCopy.hint), "no words for the current key: the hint shows");
+    plain.pick("careful");
+    const careful = html(() => rows.ChoiceRow({ field: plain, copy: { ...eagerCopy, byState: { careful: "Careful chosen." } } }));
+    assert.match(careful, /<span class="row-state" data-item="alignment\.eagerness#careful">Careful chosen\.<\/span>/);
+  });
+
+  test("a row unavailable on this computer says why in its why line marked <id>#unavailable", async () => {
+    const field = await bindForTest("general.agent-cpu", { stored: 2, available: () => false });
+    const out = html(() => rows.NumberRow({ field }));
+    assert.equal(field.disabled(), "This computer can't limit the agents' CPU.");
+    const line = out.match(/<span class="field-hint row-why"[^>]*data-item="general\.agent-cpu#unavailable"[^>]*>([\s\S]*?)<\/span>/);
+    assert.ok(line, `its why line carries general.agent-cpu#unavailable: ${out}`);
+    assert.ok(line![1]!.includes("This computer can"), line![1]);
+    const ok = await bindForTest("general.agent-cpu", { stored: 2, available: () => true });
+    const okOut = html(() => rows.NumberRow({ field: ok }));
+    assert.doesNotMatch(okOut, /#unavailable|row-why/);
   });
 });
 
@@ -942,6 +1000,63 @@ describe("item 119: a control off while its own write runs keeps keyboard focus 
     assert.equal(rows.controlOff(field as never).ignore, false);
     (field as never as { pick(v: boolean): void }).pick(false);
     assert.equal((field as never as { value(): unknown }).value(), false, "a second press works after the write lands");
+  });
+
+  test("item 124: a secret box over a part keeps what was typed after an unrelated switch saves (the box draws the typed text, never the read)", async () => {
+    const HOST = "decisions.jev-key" as const;
+    const B = "general.summary-line" as const;
+    const KEY = "jev_live_0123456789abcdef";
+    const spec: FormSpec<typeof HOST | typeof B> = {
+      screen: "decisions",
+      label: "Test",
+      save: "immediate",
+      settings: [HOST, B],
+      read: async () => ({ values: { [HOST]: "", [B]: true } }),
+      write: async (_t, next) => ({ ok: true, read: { values: next } }),
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells, { available: () => true });
+    await form.load();
+    const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
+    (part as unknown as { input(raw: string): void }).input(KEY);
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the secret box shows what was typed");
+    form.field(B).pick(false);
+    assert.equal((await form.save()).status, "saved");
+    assert.equal(attr(html(() => rows.TextRow({ field: part as never })), "input", "value"), KEY, "the unrelated save didn't empty the secret box");
+  });
+
+  test("item 94: two rows over parts of one composite: saving part A leaves part B drawing no result; a failure on B leaves A drawing none", async () => {
+    const ID = "mcp-servers.servers" as const;
+    let mode: "ok" | "fail" = "ok";
+    const spec: FormSpec<typeof ID> = {
+      screen: "mcp-servers",
+      label: "Test",
+      save: "immediate",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: false, b: false } } } as never),
+      write: async (_t, next) => {
+        if (mode === "fail") return { ok: false, outcome: "failed", message: "disk full", partial: false, status: 500 };
+        return { ok: true, read: { values: next } as never };
+      },
+    };
+    const form = createForm(spec, async () => new Response("{}"), plainCells);
+    await form.load();
+    const PART_A = { key: "a", label: "A", kind: "switch" as const, read: (w: unknown) => !!((w as { a?: boolean } | null)?.a), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), a: v }) };
+    const PART_B = { key: "b", label: "B", kind: "switch" as const, read: (w: unknown) => !!((w as { b?: boolean } | null)?.b), toValue: (w: unknown, v: boolean) => ({ ...((w as Record<string, unknown> | null) ?? {}), b: v }) };
+    const a = form.part(ID, PART_A as never);
+    const b = form.part(ID, PART_B as never);
+    a.pick(true);
+    assert.equal((await form.save()).status, "saved");
+    const aSaved = html(() => rows.SwitchRow({ field: a as never }));
+    const bAfterA = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(aSaved, /#a#failed|role="status">Saved\.</, "A drew its own saved result");
+    assert.doesNotMatch(bAfterA, /#failed|role="status">Saved\.</, "B draws nothing for A's save");
+    mode = "fail";
+    b.pick(true);
+    assert.equal((await form.save()).status, "failed");
+    const aAfterB = html(() => rows.SwitchRow({ field: a as never }));
+    const bFailed = html(() => rows.SwitchRow({ field: b as never }));
+    assert.match(bFailed, /data-item="mcp-servers\.servers#b#failed"/, "B draws its own failure");
+    assert.doesNotMatch(aAfterB, /#failed/, "A draws nothing for B's failed save");
   });
 
   test("choice, number and text rows: every control is aria-disabled (no native disabled) while the row's own form saves, on again once it lands", async () => {

@@ -8,6 +8,7 @@
  * which changes the document and reads the form again (a fresh server read landing while someone is typing).
  */
 import type { Page } from "../../shared/settings-kit/page";
+import { action } from "../../shared/settings/declare";
 import type { FormRead, FormSpec, Values, WriteAnswer } from "../../shared/settings-kit";
 
 /** The fixture's declarations: real ones, already declared for screens the app has. */
@@ -104,5 +105,45 @@ export function typingFixtureSpec(server: TypingFixtureServer): FormSpec<TypingF
     settings: TYPING_FIXTURE_IDS,
     read: async () => server.read(),
     write: async (_t, next) => server.write(next),
+  };
+}
+
+/** Kit 119's Chrome check: a real immediate switch and a ButtonRow, over two test-only routes the file holds. */
+export const TYPING_FIXTURE_KIT119_ID = "general.context-approval" as const;
+export const TYPING_FIXTURE_ACTION_ID = "general.fixture-press" as const;
+export const TYPING_FIXTURE_ACTION = action({
+  id: TYPING_FIXTURE_ACTION_ID,
+  label: "Press fixture",
+  effects: [{ context: "page", when: "at-once", note: "the test-only typing fixture's button row", by: ["server/typing-fixture/Fixture.tsx"] }],
+});
+export const TYPING_FIXTURE_KIT119_PAGE = {
+  screen: "general",
+  intro: "The kit 119 fixture: one immediate switch and one button row.",
+  sections: [
+    {
+      id: "kit119",
+      title: "Kit 119 fixture",
+      items: [{ row: TYPING_FIXTURE_KIT119_ID }, { button: TYPING_FIXTURE_ACTION_ID }],
+    },
+  ],
+} as unknown as Page<"general">;
+
+/** The immediate switch's form: its write goes to /__kit119/switch, which the Chrome file holds with page.route. */
+export function typingFixtureKit119Spec(): FormSpec<typeof TYPING_FIXTURE_KIT119_ID> {
+  let saved = false;
+  return {
+    screen: "general",
+    label: "Kit 119 fixture",
+    save: "immediate",
+    settings: [TYPING_FIXTURE_KIT119_ID],
+    read: async () => ({ values: { [TYPING_FIXTURE_KIT119_ID]: saved } }),
+    write: async (t, next) => {
+      const value = next[TYPING_FIXTURE_KIT119_ID];
+      const r = await t("/__kit119/switch", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ value }) });
+      if (!r.ok) return { ok: false, outcome: "failed", message: "The kit 119 fixture save failed.", partial: false };
+      const body = (await r.json().catch(() => ({}))) as { value?: unknown };
+      saved = typeof body.value === "boolean" ? body.value : value;
+      return { ok: true, read: { values: { [TYPING_FIXTURE_KIT119_ID]: saved } } };
+    },
   };
 }

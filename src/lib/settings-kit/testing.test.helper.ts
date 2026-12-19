@@ -29,6 +29,8 @@ export interface TestState<T> {
   loaded?: boolean;
   /** The value of a setting outside the form that a condition names. */
   outside?(id: string): unknown;
+  /** Whether a condition of this computer holds (`available`), by its id. Default: holds. */
+  available?(when: string): boolean;
 }
 
 const noTransport: Transport = async () => {
@@ -60,7 +62,8 @@ export async function bindForTest<I extends SettingOnlyId>(
     },
   };
   const outside = state.outside ?? (decl.visibleWhen || decl.enabledWhen ? () => undefined : undefined);
-  const form = createForm(spec, noTransport, plainCells, outside ? { outside } : {});
+  const available = state.available ?? (decl.available ? () => true : undefined);
+  const form = createForm(spec, noTransport, plainCells, { ...(outside ? { outside } : {}), ...(available ? { available } : {}) });
   ownerOf.set(form, () => stored);
   if (state.loaded !== false) await form.load();
   const field = form.field(id);

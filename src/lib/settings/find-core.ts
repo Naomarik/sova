@@ -7,7 +7,7 @@
  */
 import type { Section } from "../../../shared/settings-kit";
 import type { DeclKind, Screen } from "../../../shared/settings/declare";
-import { sectionState, type SectionWorld } from "../settings-kit/section";
+import { sectionStateOf, type SectionShape, type SectionWorld } from "../settings-kit/section";
 import type { PageGroupId, SettingsPage } from "./pages";
 
 /** One section of a screen, as its screen page declares it (Kit's pages, injected). */
@@ -67,13 +67,14 @@ export type FindRow = readonly [id: string, kind: DeclKind, label: string, text:
 
 /**
  * A section of a screen's page as search reads it: [its address id, its heading ("" for none), whether it places its
- * settings (1 on a kit-drawn screen; a hand-drawn screen's placeholder places none), the declaration ids it holds].
+ * settings (1 on a kit-drawn screen; a hand-drawn screen's placeholder places none), the declaration ids it holds,
+ * and, when the section or one of its views carries a page condition (item 115), the section's shape for its state].
  */
-export type FindSectionRow = readonly [id: string, title: string, placed: 0 | 1, ids: readonly string[]];
+export type FindSectionRow = readonly [id: string, title: string, placed: 0 | 1, ids: readonly string[], shape?: SectionShape];
 
-/** A section row in this world: hidden or unavailable now by Kit's sectionState over the ids it holds. */
-export function searchSectionOf([id, title, placed, ids]: FindSectionRow, world: SectionWorld): SearchSection {
-  const state = sectionState({ id, items: ids.map((row) => ({ row })) } as unknown as Section<Screen>, world);
+/** A section row in this world: hidden or unavailable now by Kit's sectionState over the ids and page conditions it holds. */
+export function searchSectionOf([id, title, placed, ids, shape]: FindSectionRow, world: SectionWorld): SearchSection {
+  const state = sectionStateOf(shape ?? { items: ids.map((row) => ({ ids: [row] })) }, world);
   return { id, ...(title ? { title } : {}), items: placed ? ids : [], ...(state.hidden ? { hidden: true } : {}), ...(state.unavailable ? { unavailable: true } : {}) };
 }
 
@@ -141,6 +142,9 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
       const state = visibilityOf ? visibilityOf(id) : { shown: !visibleWhen, available: !available };
       if (!state.shown || !state.available) return [];
       const section = sections.find((s) => s.items.includes(id));
+      // A row placed only in a section hidden or unavailable now (a page condition, item 115: its unconditioned
+      // actions too) is not listed while that section is.
+      if (section && (section.hidden || section.unavailable)) return [];
       // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.
       if (setElsewhere && !section) return [];
       const sectionEntry = section && sectionEntries.find((e) => e.section === section.id);

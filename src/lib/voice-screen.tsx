@@ -90,7 +90,10 @@ const modelsOnDisk = (s: VoiceStatus) => {
   const engine = kept.some((m) => m.engine === "transcribe") ? "transcribe.cpp, " : "";
   return `${engine}${kept.length === 1 ? "the model" : `${kept.length} models`}`;
 };
-const nameOf = (st: VoiceStatus, id: string) => st.models.find((m) => m.id === id)?.label ? modelName(st.models.find((m) => m.id === id)!) : id;
+const nameOf = (st: VoiceStatus, id: string) => {
+  const m = st?.models?.find((x) => x.id === id);
+  return m ? modelName(m) : id;
+};
 const runLabelOf = (st: VoiceStatus) => (st.models.find((m) => m.id === st.activeModel)?.tunable === false ? "Score This Model" : "Find Best Settings");
 
 /** One sweep on this install: how many settings, and about how long on `clips` clips (today's estimate). */
@@ -214,7 +217,18 @@ export const screenFor = (form: FormBinding<any>): VoiceState => SCREENS.get(for
 export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, cells: Cells = plainCells, o: VoiceOverrides = {}): VoiceState {
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes("voice.model")) ?? forms[0]!;
   const transport: Transport = t ?? (async () => new Response("{}"));
-  const status: Accessor<VoiceStatus | null> = () => o.status?.() ?? null;
+  const liveStatus = (): VoiceStatus | null => o.status?.() ?? null;
+  // A stable proxy over the live status, so a view that reads `const s = status()` at mount still tracks every
+  // property through the page's signal (Solid's views run once; the poll's new status object updates the drawn rows).
+  const status = (): VoiceStatus => {
+    const target = liveStatus() ?? {};
+    return new Proxy(target as VoiceStatus, {
+      get: (_t, prop) => {
+        const cur = liveStatus();
+        return cur ? (cur as unknown as Record<PropertyKey, unknown>)[prop] : undefined;
+      },
+    });
+  };
   const device = (): VoiceDeviceInfo => (o.device ?? plainDevice)();
   const adopt = (s: VoiceStatus) => o.adopt?.(s);
   const refresh = async (): Promise<VoiceStatus | null> => {
@@ -851,8 +865,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderSetup = (): JSX.Element => {
     const s = status();
-    if (!s) return <></>;
-    if (s.state === "ready") return <></>;
     const failedStep = () => s.install?.steps.find((x) => x.state === "failed");
     const stepIndex = () => {
       const steps = s.install?.steps ?? [];
@@ -977,10 +989,9 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderEngine = (): JSX.Element => {
     const s = status();
-    if (!s || s.state !== "ready") return <></>;
     const micTag = () => (micResult() ? `voice.test-mic#${micResult()!.kind === "heard" || micResult()!.kind === "nothing" ? "heard" : micResult()!.kind === "no-recording" ? "no-recording" : micResult()!.kind === "blocked" ? "blocked" : "timed-out"}` : "voice.test-mic#heard");
     return (
-      <>
+      <Show when={s.state === "ready"}>
         <div data-item="voice.status#ready">
           <span class="visually-hidden" data-item="voice.status" />
           <p class="voice-ready-line">
@@ -1018,7 +1029,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </div>
         </div>
         <ActionError />
-      </>
+      </Show>
     );
   };
 
@@ -1033,7 +1044,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const models = () => [...(s?.models ?? [])].sort((a, b) => a.bytes - b.bytes);
     const activeModel = () => s?.models.find((m) => m.active);
     const downloadBlocked = (m: VoiceModelState): string | null => {
-      if (!s) return null;
       if (job()) return "Another download is running.";
       const free = s.diskFree;
       if (free !== undefined && free < needBytes(m)) return `Needs ${diskSize(needBytes(m))}; this disk has ${diskSize(free)} free.`;
@@ -1056,12 +1066,12 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const failureOf = (m: VoiceModelState): string | null => {
       const j = s?.modelJob;
       if (j && j.model === m.id && j.outcome === "failed" && j.kind === "switch")
-        return `${modelName(m)} didn't pass the self-test (heard “${m.selftestText ?? ""}”). Still using ${activeModel() ? modelName(activeModel()!) : s?.activeModel ?? ""}.`;
+        return `${modelName(m)} didn't pass the self-test (heard “${m.selftestText ?? ""}”). Still using ${activeModel() ? modelName(activeModel()!) : s.activeModel ?? ""}.`;
       if (m.state !== "failed" || !m.error) return null;
       return m.error === CHECKSUM ? CHECKSUM : `Couldn't download ${modelName(m)}. ${m.error.replace(/\.$/, "")}. Nothing else changed.`;
     };
     const testing = (m: VoiceModelState) => job()?.kind === "switch" && job()!.model === m.id;
-    const showRow = () => !!s && s.state === "ready";
+    const showRow = () => s.state === "ready";
     return (
       <div class="voice-models-root" data-item="voice.model" aria-labelledby="voice-model-label" aria-busy={rowBusy(field)} aria-describedby={field.dirty() ? `${fid}-changed` : undefined}>
         <span class="field-label visually-hidden" id="voice-model-label">
@@ -1257,7 +1267,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           <p class="voice-caption" data-item="voice.models#sizes">
             {models().filter((m) => m.state === "ready").length === 1 ? "1 model" : `${models().filter((m) => m.state === "ready").length} models`} ·{" "}
             {diskSize(models().filter((m) => m.state === "ready").reduce((n, m) => n + m.bytes, 0))} on disk
-            <Show when={s?.diskFree !== undefined}> · {diskSize(s!.diskFree!)} free on this disk</Show>
+            <Show when={s.diskFree !== undefined}> · {diskSize(s.diskFree!)} free on this disk</Show>
           </p>
         </Show>
       </div>
@@ -1266,21 +1276,20 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderThisDevice = (field: EditorProps<"voice.device-settings">["fields"]["voice.device-settings"]): JSX.Element => {
     const s = status();
-    const show = () => !!s && s.state === "ready";
-    const cal = () => s?.calibration;
+    const show = () => s.state === "ready";
+    const cal = () => s.calibration;
     const run = () => cal()?.run;
-    const active = () => s?.models.find((m) => m.id === s!.activeModel);
+    const active = () => s.models?.find((m) => m.id === s.activeModel);
     const clips = () => cal()?.clips.length ?? 0;
-    const myId = () => s?.device?.id ?? device().id;
+    const myId = () => s.device?.id ?? device().id;
     const label = () => {
-      const d = s?.device ?? device();
+      const d = s.device ?? device();
       return `${d.label}${d.app ? " (app)" : ""}`;
     };
     const others = () => (s?.devices ?? []).filter((d) => d.id !== myId() && d.calibrated.length > 0);
     const calibrated = () => (s?.device?.source !== "default" ? s?.device?.calibration : undefined);
-    const job = () => (s?.modelJob && !s.modelJob.outcome ? s.modelJob : undefined);
+    const job = () => (s.modelJob && !s.modelJob.outcome ? s.modelJob : undefined);
     const runBlocked = (): string | null => {
-      if (!s) return null;
       if (s.sweep && s.sweep.device !== myId()) return `Calibration is running for ${s.sweep.deviceLabel}.`;
       if (job()) return "Another download is running.";
       return null;
@@ -1298,14 +1307,14 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         const r = parakeetScore();
         return r ? `Scored ${shortDate(r.at)} on ${r.clips} clips · ${percentWer(r.row.wer)} word error · ${perClip(r.row.medianMs)} per clip.` : "Parakeet has no settings to tune. Calibrating scores it on your clips, to compare with the whisper models.";
       }
-      const name = active() ? modelName(active()!) : s?.activeModel ?? "";
-      return `${name} uses the defaults on this device. Calibrating takes a few minutes: you read 6 sentences, then we try ${s ? estimate(s, 6).settings === 4 ? 4 : 12 : 12} settings on them.`;
+      const name = active() ? modelName(active()!) : s.activeModel ?? "";
+      return `${name} uses the defaults on this device. Calibrating takes a few minutes: you read 6 sentences, then we try ${s.state === "ready" ? (estimate(s, 6).settings === 4 ? 4 : 12) : 12} settings on them.`;
     };
     const sentence = () => cal()?.sentences[calIndex()];
     const clipOf = (n: number) => cal()?.clips.find((c) => c.n === n);
     const enough = () => clips() >= (cal()?.minClips ?? 4);
-    const est = () => (s ? estimate(s, clips()) : { settings: 12, sec: 0 });
-    const backend = () => BACKEND_LABEL[s?.installed?.backend ?? s?.gpu.backend ?? "cpu"];
+    const est = () => (s.state === "ready" ? estimate(s, clips()) : { settings: 12, sec: 0 });
+    const backend = () => BACKEND_LABEL[s.installed?.backend ?? s.gpu?.backend ?? "cpu"];
     const eyebrow = (): string => {
       const sn = sentence();
       if (!sn) return "";
@@ -1336,7 +1345,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       if (r.phase !== "done") return null;
       if (reverted()) return "Back to the previous settings.";
       if (currentWon()) return "No setting beat your current ones by 3 words or more. Nothing changed.";
-      return r.applied === r.best ? `Saved the best settings for this device on ${s ? nameOf(s, r.model) : r.model}.` : null;
+      return r.applied === r.best ? `Saved the best settings for this device on ${nameOf(s, r.model)}.` : null;
     };
     const bestSoFar = (r: VoiceCalibrationRun) => {
       const most = Math.max(0, ...r.rows.map((x) => x.scored));
@@ -1693,15 +1702,13 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderOtherDevices = (): JSX.Element => {
     const s = status();
-    if (!s || s.state !== "ready") return <></>;
     const myId = s.device?.id ?? device().id;
-    const others = s.devices.filter((d) => d.id !== myId && d.calibrated.length > 0);
-    const q = confirmQuestion();
+    const others = () => (s.state === "ready" ? (s.devices ?? []) : []).filter((d) => d.id !== myId && d.calibrated.length > 0);
     return (
       <div data-item="voice.device-settings#other-devices">
-        <Show when={others.length > 0} fallback={<p class="settings-intro">No other device has calibrated settings on this host.</p>}>
+        <Show when={others().length > 0} fallback={<p class="settings-intro">No other device has calibrated settings on this host.</p>}>
           <ul class="list voice-devices" aria-label="Other devices">
-            <For each={others}>
+            <For each={others()}>
               {(d) => (
                 <li class="list-row">
                   <div class="list-main">
@@ -1723,12 +1730,16 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
             </For>
           </ul>
         </Show>
-        <Show when={confirm()?.kind === "forget-device" && q}>
+        <Show when={confirm()?.kind === "forget-device" && confirmQuestion()}>
+          {(() => {
+            const q = confirmQuestion();
+            if (!q) return <></>;
+            return (
           <div data-item="voice.forget-device#confirm">
             <Banner
               tone="warn"
-              title={q!.title}
-              body={q!.body}
+              title={q.title}
+              body={q.body}
               action={
                 <span class="cluster">
                   <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
@@ -1741,6 +1752,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               }
             />
           </div>
+            );
+          })()}
         </Show>
       </div>
     );
@@ -1748,8 +1761,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderMaintenance = (): JSX.Element => {
     const s = status();
-    const show = () => !!s && s.state === "ready";
-    const q = confirmQuestion();
+    const show = () => s.state === "ready";
     const isUninstall = () => confirm()?.kind === "uninstall";
     return (
       <div>
@@ -1763,12 +1775,13 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               Uninstall Voice
             </button>
           </div>
-          <Show when={isUninstall() && q}>
+          <Show when={isUninstall() ? confirmQuestion() : null}>
+            {(q) => (
             <div data-item="voice.uninstall#confirm">
               <Banner
                 tone="warn"
-                title={q!.title}
-                body={q!.body}
+                title={q().title}
+                body={q().body}
                 action={
                   <span class="cluster" data-item="voice.uninstall">
                     <button type="button" class="button button-sm button-ghost" aria-describedby={described()} disabled={!form.loaded()} onClick={() => closeConfirm()}>
@@ -1781,6 +1794,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                 }
               />
             </div>
+            )}
           </Show>
         </Show>
       </div>

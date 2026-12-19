@@ -69,10 +69,12 @@ export function VoiceSettingsSection() {
     LIVE.reset();
     _form.reset();
   });
-  const ready = createMemo(() => voiceStatus()?.state === "ready");
+  // The face is a string so the Show always draws (its child is only rendered while `when` is truthy): "setup" while
+  // the status is unread or Voice isn't Ready, "ready" once it is. PageView is remounted when the face changes.
+  const face = createMemo(() => (voiceStatus()?.state === "ready" ? "ready" : "setup"));
   return (
-    <Show when={ready()} keyed>
-      {(isReady) => <PageView page={pageFor(isReady)} forms={[_form]} words={VOICE_WORDS} views={VOICE_VIEWS} editors={VOICE_EDITORS} />}
+    <Show when={face()} keyed>
+      {(f) => <PageView page={pageFor(f === "ready")} forms={[_form]} words={VOICE_WORDS} views={VOICE_VIEWS} editors={VOICE_EDITORS} />}
     </Show>
   );
 }

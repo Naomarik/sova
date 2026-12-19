@@ -978,7 +978,7 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   const { partPickProblems } = await import("./settings-kit/r1.test.helper");
   const page = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"], copy: { choose: "Use This Model" } }] }] };
   const editor = (body: string) => `<div class="editor-host" data-editor="models">${body}</div>`;
-  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
   // The mark is found in the read state or a named state that draws it; its name equals the editor's copy word.
   assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model"))]), []);
   assert.deepEqual(partPickProblems("voice", page as never, ["<div></div>", editor(button("voice.model#choose", "Use This Model"))]), []);
@@ -998,6 +998,10 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   assert.deepEqual(partPickProblems("voice", page as never, [button("voice.model#choose", "Elsewhere")]), []);
   const other = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.device-settings"], copy: { choose: "Use This Model" } }] }] };
   assert.deepEqual(partPickProblems("voice", other as never, [editor(button("voice.model#choose", "Elsewhere"))]), []);
+  // A raw screen button with a part mark but no data-part-pick is not a PartPickButton (item 120): existing screens'
+  // legacy part buttons keep their own R1 checks and form-inventory reds, not this name check.
+  const raw = `<button type="button" data-item="voice.model#choose">Use This Model</button>`;
+  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
 });
 
 test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
@@ -1080,14 +1084,20 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const screen = await r1.loadR1Screen("summaries", {
     component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    helper: new URL("./settings-kit/r1-drawers.test.helper.tsx", import.meta.url),
     words: "OFFER_WORDS",
     offer: "OFFER",
+    rowDrawers: "ROW_DRAWERS",
     states: "OFFER_STATES",
   });
   assert.equal(typeof screen.offer?.failed, "function", "R1 reads the screen's offer export");
   await assert.rejects(
     () => r1.loadR1Screen("summaries", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OFFER_WORDS", offer: "NO_SUCH_OFFER" }),
     /exports no offer read "NO_SUCH_OFFER"/,
+  );
+  await assert.rejects(
+    () => r1.loadR1Screen("summaries", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OFFER_WORDS", rowDrawers: "NO_SUCH_DRAWERS" }),
+    /exports no row drawers "NO_SUCH_DRAWERS"/,
   );
   const specs = [{ screen: "summaries", label: "Session titles", save: "staged", settings: ["summaries.titles-primary"] }] as never;
   const page = {
@@ -1112,6 +1122,14 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   assert.ok(failed.out.includes("Couldn't check which models are offered."));
   assert.match(failed.out, />Check Again<\/button>/);
   assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
+  // Item 138: without the screen's row drawer a page model row fails R1, naming the prop and the setting.
+  const noDrawer = await r1.loadR1Screen("summaries", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "OFFER_WORDS",
+    offer: "OFFER",
+    states: "OFFER_STATES",
+  });
+  await assert.rejects(() => r1.drawNamedStates(noDrawer, page, specs, html), /PageView needs rowDrawers\.model for summaries\.titles-primary/);
 });
 
 test("item 115: R1 passes the screen's probe answers to PageView, and a named state's override drives a section's page condition", async () => {

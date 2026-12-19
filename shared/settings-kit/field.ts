@@ -326,6 +326,12 @@ export interface ConfirmAsk {
   question: ConfirmQuestion;
   options: readonly ConfirmOptionAsk[];
   gate?: ConfirmGate;
+  /**
+   * The confirm group's declared accessible name (item 131), already filled from item 101's values when its
+   * declaration's `confirmName` had placeholders (General's "Confirm the restart"). Left out, the group is named
+   * `${name}?`.
+   */
+  name?: string;
 }
 
 /**
@@ -505,6 +511,20 @@ export interface RowProps<T> {
   field: RowBinding<T>;
   copy?: RowCopy<T>;
 }
+/**
+ * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
+ * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
+ * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
+ * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
+ * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ */
+export interface RowDrawerProps {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+}
+/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
@@ -526,8 +546,19 @@ export interface ButtonRowProps {
   confirmCopy?: {
     confirm?: string;
     cancel?: string;
+    /**
+     * The open confirm group's accessible name in this placement (item 131), overriding the declaration's
+     * `confirmName` or the `${name}?` fallback; `{…}` placeholders filled from the action's item 101 values. Plain
+     * data, read on each render (so a screen's reactive expression fits: General's "Confirm going back to v0.18.2").
+     */
+    name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
   };
+  /**
+   * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
+   * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
+   */
+  confirmActionBeforeCancel?: boolean;
   /**
    * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
    * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled

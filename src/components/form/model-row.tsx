@@ -433,11 +433,16 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
       void loadModelPolicy().catch(() => undefined);
     }
   };
-  // copy.refused: the server's reason and the row's words while a refused save names this setting.
+  // copy.refused: the server's reason and the row's words while a refused save names this setting (or, on a part
+  // row, the composite setting when the refused save wrote this part: item 94).
   const refusal = () => {
     const refused = copy()?.refused;
     const err = field.form.error();
-    return refused && err && err.setting === id ? `${sentence(err.message)} ${refused}` : null;
+    if (!refused || !err) return null;
+    const part = "of" in field.decl;
+    const named = part ? field.decl.of.id : id;
+    const wrote = !part || (field as { written(): boolean }).written();
+    return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
     if (none === undefined) return undefined;

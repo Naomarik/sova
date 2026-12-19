@@ -251,12 +251,16 @@ export interface PartDecl<P> {
 
 /**
  * A part of a composite's field, made only by its form (`FormBinding.part`). Every accessor means what the field's
- * does, over the part: `saved()` is the part of the read value, `dirty()` the part changed, `shown()` and `atOnce()`
- * the composite's. No `toDefault`: a composite goes back to its default whole.
+ * does, over the part: `saved()` is the part of the read value, `dirty()` the part changed, `shown()` the composite's.
+ * Its save result belongs to the part the save wrote (item 94): `atOnce()` is the composite's result only when the
+ * last save wrote this part, else null, and `written()` says whether the last save wrote it. No `toDefault`: a
+ * composite goes back to its default whole.
  */
 export interface PartBinding<P> extends Omit<FieldBinding<P>, typeof madeByForm | "decl" | "toDefault"> {
   readonly [madeByForm]: "part";
   readonly decl: PartDecl<P>;
+  /** Whether the form's last save wrote this part (it was changed in the value that save sent); false before any. */
+  written(): boolean;
 }
 
 /** What a row is drawn over: a declared setting's field, or a part of a composite's. */

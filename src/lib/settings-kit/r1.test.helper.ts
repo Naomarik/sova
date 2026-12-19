@@ -1483,7 +1483,14 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     if (!f.edited || !failedRow(f.out)) return;
     const marks = marksOf(f.out);
     const composite = f.edited.includes("#") ? f.edited.slice(0, f.edited.indexOf("#")) : null;
-    need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    const said = marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`));
+    need(said, `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    // Item 94: the result belongs only to the part the save wrote, never every part of the composite.
+    if (said) {
+      const allowed = new Set([`${f.edited}#failed`, ...(composite !== null ? [`${composite}#failed`] : [])]);
+      const extra = [...marks].filter((m) => m.endsWith("#failed") && !allowed.has(m));
+      need(extra.length === 0, `an immediate form's ${what} of ${f.edited} is also drawn on another row: ${extra.join(", ")}`);
+    }
   };
   const read = banner(r.readFailed.out, "load-error");
   if (r.readFailed.sentences.length > 0) need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);

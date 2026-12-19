@@ -142,7 +142,8 @@ export interface ControlOff {
 export function controlOff(field: RowBinding<any>): ControlOff {
   const why = field.disabled();
   if (why === null) return { disabled: false, ariaDisabled: undefined, ignore: false };
-  const own = field.form.saves === "immediate" ? field.atOnce()?.state === "saving" : field.form.saving();
+  // The form is writing now (staged or at once) and the binding says off: the control is off for its own write.
+  const own = field.form.saving();
   if (own) return { disabled: false, ariaDisabled: "true", ignore: true };
   return { disabled: true, ariaDisabled: undefined, ignore: true };
 }

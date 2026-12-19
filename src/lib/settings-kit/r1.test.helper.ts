@@ -63,6 +63,8 @@ export interface R1Screen {
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
+  // The kit's own banner sentences (page.tsx FORM_SENTENCES), checked inside their banners.
+  sentences: { readUnchanged: string; saveFailed: string; saveUnchanged: string };
   words: { readFailed: string };
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
@@ -283,9 +285,9 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView, tryAgain } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(entry, `export { PageView, tryAgain, FORM_SENTENCES } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; screen: Record<string, unknown> };
+  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; FORM_SENTENCES: R1Screen["sentences"]; screen: Record<string, unknown> };
   const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
   assert.ok(words && typeof words.readFailed === "string", `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed })`);
   const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
@@ -294,7 +296,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
   const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
   assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
-  return { PageView: mod.PageView, tryAgain: mod.tryAgain, words, ...(views ? { views } : {}), ...(editors ? { editors } : {}), ...(facts ? { facts } : {}) };
+  return { PageView: mod.PageView, tryAgain: mod.tryAgain, sentences: mod.FORM_SENTENCES, words, ...(views ? { views } : {}), ...(editors ? { editors } : {}), ...(facts ? { facts } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -604,7 +606,7 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  *   carry the screen's read-failed words and the save-failed sentence.
  */
 export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
-  const { PageView, words, views, editors, facts } = await loadR1Screen(screen, parts);
+  const { PageView, words, views, editors, facts, sentences } = await loadR1Screen(screen, parts);
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -685,14 +687,18 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
-    assert.match(readFailed, /Nothing was changed\./);
-    assert.match(saveFailed, /Couldn't save the change\./, `${screen}: the save-failed banner lacks its title`);
-    assert.match(textOf(elementsOf(saveFailed, `frame:${screen}#save-error`).join(" ")), /Your saved setting is unchanged\./, `${screen}: a save that landed nothing says so`);
+    // The kit's own sentences (page.tsx FORM_SENTENCES), each inside its own banner, as the export says them.
+    const banner = (out: string, part: string) => elementsOf(out, `frame:${screen}#${part}`).map(textOf);
+    const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
+    assert.ok(says(banner(readFailed, "load-error"), words.readFailed), `${screen}: the read-failed banner doesn't say "${words.readFailed}"`);
+    assert.ok(says(banner(readFailed, "load-error"), sentences.readUnchanged), `${screen}: the read-failed banner doesn't say "${sentences.readUnchanged}"`);
+    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveFailed), `${screen}: the save-failed banner doesn't say "${sentences.saveFailed}"`);
+    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveUnchanged), `${screen}: a save that landed nothing doesn't say "${sentences.saveUnchanged}"`);
 
     // A save that landed in part never says the saved setting is unchanged.
-    const partBanner = textOf(elementsOf(partial, `frame:${screen}#save-error`).join(" "));
-    assert.match(partBanner, /Couldn't save the change\./, `${screen}: the partial save shows no banner`);
-    assert.ok(!/unchanged/.test(partBanner), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner}`);
+    const partBanner = banner(partial, "save-error");
+    assert.ok(says(partBanner, sentences.saveFailed), `${screen}: the partial save shows no banner saying "${sentences.saveFailed}"`);
+    assert.ok(!says(partBanner, sentences.saveUnchanged) && !partBanner.some((t) => /unchanged/.test(t)), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner.join(" | ")}`);
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);

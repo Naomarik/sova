@@ -997,7 +997,8 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.locator("[data-settings-card-failed]").waitFor({ timeout: 30_000 });
     assert.equal(await page.locator("[data-settings-card]").count(), 0, "no card while its code failed");
     failing = false;
-    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+    // No request for the card's code again on its own: wait for the page's network to go quiet.
+    await page.waitForLoadState("networkidle");
     assert.equal(asked, 0, "nothing asks for the code again on its own");
     await page.locator("[data-settings-card-retry]").click();
     const drawn = page.locator("[data-settings-card]");

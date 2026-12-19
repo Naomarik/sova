@@ -63,7 +63,7 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
 }
 
 /**
- * One staged form over the one `push.json` store: Save Changes writes the whole settings file as PUT /api/push/settings
+ * One staged form over the one notifications settings store: Save Changes writes the whole settings file as PUT /api/push/settings
  * (the screen's own form, shared with the proof). The answer is followed by a read of the devices, so the rows the
  * settings affect (Send Test's devices, the contact) stay current; a failed follow-up read keeps the saved settings.
  */

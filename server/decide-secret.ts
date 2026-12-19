@@ -1,6 +1,9 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stateRoot } from "./state-root";
+import { DECISIONS } from "../shared/settings/decisions";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 
 // The Jev key: `<stateRoot>/secrets/jev-key` (dir 0700, file 0600), plain text, the whole file is
 // the key. SOVA_JEV_KEY overrides it (hermetic runs, tests). The key is read per call, never
@@ -26,15 +29,36 @@ export interface StoredKey {
   source: "file" | "env";
 }
 
-export function readJevKey(env: NodeJS.ProcessEnv = process.env): StoredKey | null {
-  const fromEnv = cleanKey(env[JEV_KEY_ENV]);
-  if (fromEnv) return { key: fromEnv, source: "env" };
+export type JevKeyInForce = InForceOf<"decisions.jev-key">;
+
+/**
+ * The one read point of the Jev key (rule R3): the key in force, what is stored and why, by the shared in-force rule
+ * over its declaration, read afresh at every call. A usable SOVA_JEV_KEY overrides the file (why "overridden", from
+ * the variable; the stored key kept as it is); else a usable key in the file is stored; else none (the default, "").
+ * The value is the secret itself: it never leaves the server (the wire carries DecisionKeyInfo).
+ */
+export function jevKeyInForce(env: NodeJS.ProcessEnv = process.env, file = jevKeyFile()): JevKeyInForce {
+  let doc: string | undefined;
   try {
-    const fromFile = cleanKey(readFileSync(jevKeyFile(), "utf8"));
-    return fromFile ? { key: fromFile, source: "file" } : null;
+    doc = readFileSync(file, "utf8");
   } catch {
-    return null;
+    doc = undefined; // no file: nothing stored
   }
+  const fromEnv = cleanKey(env[JEV_KEY_ENV]);
+  return {
+    "decisions.jev-key": inForce(DECISIONS["decisions.jev-key"], {
+      doc,
+      parse: (raw) => cleanKey(raw) ?? undefined,
+      ...(fromEnv ? { override: { value: fromEnv, from: JEV_KEY_ENV } } : {}),
+    }),
+  };
+}
+
+/** The key in force in the shape its callers use (the key and where it comes from), or null when none: the read point's answer. */
+export function readJevKey(env: NodeJS.ProcessEnv = process.env): StoredKey | null {
+  const k = jevKeyInForce(env)["decisions.jev-key"];
+  if (!k.value) return null;
+  return { key: k.value, source: k.why === "overridden" ? "env" : "file" };
 }
 
 /** Store the key atomically with owner-only permissions. Throws on a key cleanKey refuses. */

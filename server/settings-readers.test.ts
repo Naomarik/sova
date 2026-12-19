@@ -19,6 +19,7 @@ const ROOT = join(import.meta.dirname, "..");
 const READ_POINTS: Partial<Record<StoreId, string>> = {
   align: "server/settings-proof/read-point-align.test.ts",
   decisions: "server/settings-proof/read-point-decisions.test.ts",
+  "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
 };
 
 function files(dir: string): string[] {

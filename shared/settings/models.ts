@@ -44,11 +44,12 @@ const WORKERS: Followers = [
  * bare lists meaning "not for workers": its value is inherited.
  */
 const LEGACY = "the older helper settings file (subagents/settings.json), read while model-policy.json is missing";
-const list = (id: string, label: string, key: string, words: readonly string[], followers: Followers, oldKeys?: { key: string; while: { key: string; equals: undefined } }[]) =>
+const list = (id: string, label: string, searchLabel: string, key: string, words: readonly string[], followers: Followers, oldKeys?: { key: string; while: { key: string; equals: undefined } }[]) =>
   setting<string[]>({
     id,
     kind: "list",
     label,
+    searchLabel,
     words: ["model policy", ...words],
     default: [],
     ownerParse: true,
@@ -64,11 +65,12 @@ const list = (id: string, label: string, key: string, words: readonly string[], 
 const oldShape = (bare: string, other: string) => [{ key: bare, while: { key: other, equals: undefined } }];
 
 export const MODELS = screen("models", {
-  "models.providers-off": list("models.providers-off", "Enable <provider>", "disabledProviders", ["provider", "turn off"], RUNS),
-  "models.models-off": list("models.models-off", "Enable <model>", "disabledModels", ["model", "turn off"], RUNS_BUT_ROWS),
+  "models.providers-off": list("models.providers-off", "Enable <provider>", "Turn providers on or off", "disabledProviders", ["provider", "turn off"], RUNS),
+  "models.models-off": list("models.models-off", "Enable <model>", "Turn models on or off", "disabledModels", ["model", "turn off"], RUNS_BUT_ROWS),
   "models.subagent-providers-off": list(
     "models.subagent-providers-off",
     "Allow subagents to use <provider>",
+    "Providers subagents may use",
     "subagentDisabledProviders",
     ["subagents", "workers"],
     WORKERS,
@@ -77,6 +79,7 @@ export const MODELS = screen("models", {
   "models.subagent-models-off": list(
     "models.subagent-models-off",
     "Allow subagents to use <model>",
+    "Models subagents may use",
     "subagentDisabledModels",
     ["subagents", "workers"],
     WORKERS,
@@ -106,12 +109,14 @@ export const MODELS = screen("models", {
   "models.check-ollama": action({
     id: "models.check-ollama",
     label: "Check Now",
+    searchLabel: "Check Ollama Cloud's list",
     words: ["Ollama Cloud", "model list", "new models"],
     effects: [{ context: "models", when: "at-once", note: "Ollama Cloud's list checked now, and the model list reloaded everywhere", by: ["server/app.ts"] }],
   }),
   "models.check-fireworks": action({
     id: "models.check-fireworks",
     label: "Check Now",
+    searchLabel: "Check Fireworks' models",
     words: ["Fireworks", "key", "models this key can use"],
     effects: [{ context: "models", when: "at-once", note: "which Fireworks models this key can use, checked now", by: ["server/fireworks/routes.ts"] }],
   }),

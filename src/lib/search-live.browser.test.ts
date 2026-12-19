@@ -1,0 +1,266 @@
+// Run: pnpm test -- src/lib/search-live.browser.test.ts (Solid's reactive build).
+// Settings → Search's live part (src/lib/search-screen.ts: createSearchLive, standingTransport, searchStartAction)
+// under Solid's reactive build, DOM-free: a saved switch change announces once through the app's own live region and
+// the PUT's answer becomes the standing; a failed change does neither; a change made elsewhere reaches the switch;
+// the standing is read again at 5 s and at 1.5 s while the service is settling; Try Again's answer becomes the
+// standing; a failed first form read heals from the poll. This file is the proof of SRC-006's announcement, which
+// goes through the app's live region and is not drawn in the page.
+// Time (R6): about 0.2-0.5 s fresh (bun + Solid's browser build + mock timers; no browser, no DOM).
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
+import type { LocalSearchState, SearchSettingsInfo, SearchSourceInfo, WebHelperInfo } from "../../shared/protocol";
+import type { FormBinding, Transport } from "../../shared/settings-kit";
+import type { Cells } from "./settings-kit/cells";
+
+// createPoll listens for visibility changes; a bare stand-in is enough here.
+(globalThis as { document?: unknown }).document ??= { hidden: false, addEventListener() {}, removeEventListener() {} };
+
+const solid = await import("solid-js");
+const { createPoll } = await import("./poll");
+const { createForm } = await import("./settings-kit/form");
+const { SEARCH_FORM } = await import("./settings-forms/search");
+const { createSearchLive, standingTransport, searchStartAction, SEARCH_POLL_MS, SEARCH_SETTLING_MS } = await import("./search-screen");
+
+/** Solid's signals as the form's cells (the page's side, src/lib/settings-kit/solid.ts, without the API graph). */
+const cells: Cells = {
+  cell<T>(initial: T) {
+    const [get, set] = solid.createSignal<T>(initial);
+    return { get, set: (v: T) => void set(() => v) };
+  },
+  untracked: solid.untrack,
+};
+
+const local = (over: Partial<LocalSearchState>): LocalSearchState => ({
+  on: false,
+  phase: "off",
+  engine: null,
+  engines: null,
+  container: "sova-sharp-search",
+  busy: false,
+  since: 0,
+  ...over,
+});
+
+const HELPERS: WebHelperInfo[] = [{ name: "pdftotext", reads: "PDFs", found: true }];
+
+function sources(local: boolean): SearchSourceInfo[] {
+  return [
+    { id: "exa", label: "Exa", role: "search, by default", available: true },
+    { id: "local", label: "Local search service", role: "search when Exa can't, and reading pages", available: local, ...(local ? {} : { why: "turned off" }) },
+  ];
+}
+
+function info(on: boolean, over: Partial<LocalSearchState> = {}, extra: Partial<SearchSettingsInfo> = {}): SearchSettingsInfo {
+  return {
+    settings: { version: 1, localService: on },
+    local: local({ on, phase: on ? "ready" : "off", ...over }),
+    sources: sources(on),
+    helpers: HELPERS,
+    file: "/tmp/search-settings.json",
+    ...extra,
+  };
+}
+
+const flush = async () => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  await new Promise<void>((r) => setImmediate(r));
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+
+interface MountOptions {
+  initial: () => SearchSettingsInfo;
+  /** Fail this many of the form's own GET reads (the poll still answers). */
+  failFormGets?: number;
+  /** What Try Again's POST answers, or null for a 409 refusal. */
+  startInfo?: SearchSettingsInfo | null;
+}
+
+function mount(opts: MountOptions) {
+  const calls = { poll: 0, get: 0, put: 0, start: 0 };
+  const announces: string[] = [];
+  let server = opts.initial();
+  let failFormGets = opts.failFormGets ?? 0;
+  let putFails = false;
+  let failPoll = false;
+  const startInfo = opts.startInfo ?? null;
+
+  const transport: Transport = async (path, init) => {
+    if (path === "/api/settings/search") {
+      if ((init?.method ?? "GET") === "PUT") {
+        calls.put++;
+        if (putFails) return Response.json({ error: "The settings file is locked." }, { status: 409 });
+        const body = JSON.parse(String(init?.body)) as { localService: boolean };
+        server = info(body.localService);
+        return Response.json(server);
+      }
+      calls.get++;
+      if (failFormGets > 0) {
+        failFormGets--;
+        throw new Error("The server isn't reachable.");
+      }
+      return Response.json(server);
+    }
+    if (path === "/api/settings/search/local/start" && init?.method === "POST") {
+      calls.start++;
+      if (!startInfo) return Response.json({ error: "The engine isn't ready." }, { status: 409 });
+      server = startInfo;
+      return Response.json(server);
+    }
+    return new Response("no route", { status: 404 });
+  };
+
+  let poll!: ReturnType<typeof createPoll<SearchSettingsInfo>>;
+  let form!: FormBinding<"search.local-service">;
+  let live!: ReturnType<typeof createSearchLive>;
+  const dispose = solid.createRoot((d) => {
+    poll = createPoll<SearchSettingsInfo>(async () => {
+      calls.poll++;
+      if (failPoll) throw new Error("The server isn't reachable.");
+      return server;
+    }, SEARCH_POLL_MS);
+    form = createForm(SEARCH_FORM, standingTransport(transport, poll), cells);
+    const field = form.field("search.local-service");
+    live = createSearchLive({ poll, form, field, announce: (words) => announces.push(words), hidden: () => false });
+    return d;
+  });
+
+  return {
+    poll,
+    form,
+    field: () => form.field("search.local-service"),
+    live,
+    announces,
+    calls,
+    transport,
+    setServer: (next: SearchSettingsInfo) => void (server = next),
+    setPutFails: (v: boolean) => void (putFails = v),
+    setFailPoll: (v: boolean) => void (failPoll = v),
+    dispose,
+  };
+}
+
+test("a saved switch change announces once with the right word and its PUT answer becomes the standing", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const w = mount({ initial: () => info(false) });
+    await flush();
+    assert.equal(w.field().saved(), false);
+    assert.equal(w.poll.data()?.settings.localService, false);
+
+    w.field().pick(true);
+    await w.form.save();
+    await flush();
+    assert.deepEqual(w.announces, ["Local search service on."], "one announcement, the switch's own words");
+    assert.equal(w.field().saved(), true);
+    assert.equal(w.poll.data()?.settings.localService, true, "the PUT's answer is the standing the views draw");
+    assert.equal(w.poll.data()?.local.on, true);
+    assert.equal(w.calls.put, 1);
+    assert.equal(w.calls.poll, 1, "no extra poll read for the saved change");
+
+    w.field().pick(false);
+    await w.form.save();
+    await flush();
+    assert.deepEqual(w.announces, ["Local search service on.", "Local search service off."], "once per saved change");
+    assert.equal(w.poll.data()?.settings.localService, false);
+    assert.equal(w.calls.put, 2);
+    w.dispose();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a failed switch change announces nothing and leaves the standing and the switch as they were", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const w = mount({ initial: () => info(false) });
+    await flush();
+    w.setPutFails(true);
+    w.field().pick(true);
+    await w.form.save();
+    await flush();
+    assert.deepEqual(w.announces, [], "a failed change announces nothing");
+    assert.equal(w.poll.data()?.settings.localService, false, "the standing stays off");
+    assert.equal(w.field().saved(), false, "the switch reverts");
+    assert.equal(w.form.error()?.message, "Couldn't turn the local search service on. The settings file is locked.");
+    w.dispose();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a change made elsewhere reaches the switch on the poll", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const w = mount({ initial: () => info(false) });
+    await flush();
+    assert.equal(w.field().saved(), false);
+    w.setServer(info(true));
+    mock.timers.tick(SEARCH_POLL_MS);
+    await flush();
+    assert.equal(w.calls.poll, 2, "the 5 s poll read again");
+    assert.equal(w.poll.data()?.settings.localService, true);
+    assert.equal(w.field().saved(), true, "the standing read elsewhere reached the switch");
+    w.dispose();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("the standing is read again at 5 s, and at 1.5 s while the service is settling", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const moving = mount({ initial: () => info(true, { phase: "building", busy: true }) });
+    await flush();
+    assert.equal(moving.calls.poll, 1);
+    mock.timers.tick(SEARCH_SETTLING_MS);
+    await flush();
+    assert.equal(moving.calls.poll, 2, "settling reads again at 1.5 s");
+    moving.dispose();
+
+    const idle = mount({ initial: () => info(false) });
+    await flush();
+    assert.equal(idle.calls.poll, 1);
+    mock.timers.tick(SEARCH_SETTLING_MS);
+    await flush();
+    assert.equal(idle.calls.poll, 1, "no settling read while nothing moves");
+    mock.timers.tick(SEARCH_POLL_MS);
+    await flush();
+    assert.equal(idle.calls.poll, 2, "the standing is read again at 5 s");
+    idle.dispose();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("Try Again's answer becomes the standing, and its refusal is said in its own words", async () => {
+  const running = info(true, { phase: "running" });
+  const w = mount({ initial: () => info(true, { phase: "cant-start", why: "no container engine" }), startInfo: running });
+  await flush();
+  const action = searchStartAction(w.poll, w.form, w.transport, cells);
+  const out = await action.press(async () => true);
+  assert.equal(out.status, "saved");
+  assert.equal(w.calls.start, 1);
+  assert.equal(w.poll.data()?.local.phase, "running", "Try Again's answer is the standing");
+  assert.equal(w.poll.data()?.local.on, true);
+  assert.equal(w.poll.data()?.settings.localService, true);
+  w.dispose();
+
+  const refused = mount({ initial: () => info(true, { phase: "cant-start" }), startInfo: null });
+  await flush();
+  const before = refused.poll.data();
+  const no = searchStartAction(refused.poll, refused.form, refused.transport, cells);
+  assert.equal((await no.press(async () => true)).status, "refused");
+  assert.equal(no.error()?.message, "Couldn't start the local search service. The engine isn't ready.");
+  assert.equal(refused.poll.data(), before, "a refusal leaves the standing");
+  refused.dispose();
+});
+
+test("a failed first form read heals when the poll brings the standing", async () => {
+  const w = mount({ initial: () => info(true), failFormGets: 1 });
+  await flush();
+  assert.equal(w.form.loadError(), null);
+  assert.equal(w.field().saved(), true, "the form recovered from the poll's standing");
+  assert.equal(w.calls.get, 2, "the form read again after the failure");
+  w.dispose();
+});

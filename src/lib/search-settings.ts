@@ -9,7 +9,6 @@ import type { LocalSearchState, SearchSettingsInfo, SearchSourceInfo, WebHelperI
 export const SEARCH_TITLE = "Search";
 export const SEARCH_INTRO = "How chats search the web and read links on this computer. Search uses Exa by default and needs nothing installed.";
 export const LOCAL_LABEL = "Local search service";
-export const READ_ONLY_SCOPE = "This host · Read-only";
 export const LOCAL_HINT =
   "Off by default. On, Search falls back to it when Exa is busy, and Read reads pages through it. It runs in a container on this computer and uses about 150 to 300 MB of memory while it runs.";
 

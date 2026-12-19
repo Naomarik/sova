@@ -13,6 +13,12 @@ await r1Render("search", {
   words: "SEARCH_WORDS",
   views: "SEARCH_VIEWS",
   states: "SEARCH_STATES",
+  provenBy: {
+    "SRC-006": {
+      file: "src/lib/search-live.browser.test.ts",
+      test: "a saved switch change announces once with the right word and its PUT answer becomes the standing",
+    },
+  },
   unquoted: {
     "SRC-007": { "Couldn't turn the local search service on/off.": "the failure line says on or off, one of the two, with the server's reason" },
     "SRC-023": { "Saved in": "the section is headed Stored in (J-150); the row is the path with Copy Path" },

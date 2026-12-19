@@ -1,10 +1,17 @@
-import { createEffect, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { SearchSettingsInfo } from "../../shared/protocol";
-import type { ActionBinding, FormBinding, SaveOutcome } from "../../shared/settings-kit";
+import type { FormBinding } from "../../shared/settings-kit";
 import { SEARCH } from "../../shared/settings/search";
 import { getSearchSettings } from "../lib/api";
 import { createPoll } from "../lib/poll";
-import type { SearchSnapshot, SearchViewSource } from "../lib/search-screen";
+import {
+  createSearchLive,
+  searchStartAction,
+  standingTransport,
+  SEARCH_POLL_MS,
+  type SearchSnapshot,
+  type SearchViewSource,
+} from "../lib/search-screen";
 import {
   canRetry,
   engineLine,
@@ -14,11 +21,7 @@ import {
   localLine,
   localPart,
   overallReading,
-  READ_ONLY_SCOPE,
-  settling,
   sourceChip,
-  startFailure,
-  switchedAnnouncement,
   tallyLine,
   type ChipTone,
 } from "../lib/search-settings";
@@ -26,19 +29,14 @@ import { SEARCH_SNAPSHOTS } from "../lib/search-states";
 import { createAction } from "../lib/settings-kit/actions";
 import { plainCells } from "../lib/settings-kit/cells";
 import { createForm } from "../lib/settings-kit/form";
-import { route, type RouteAnswer } from "../lib/settings-kit/http";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { SEARCH_FORM } from "../lib/settings-forms/search";
 import { PAGE } from "../lib/settings-pages/search";
 import { announce, copyText } from "../lib/ui-state";
 import { ButtonRow } from "./form/rows";
 import { PageView, type FormWords } from "./form/page";
+import { Banner } from "./ui";
 import "./SearchSettings.css";
-
-/** How often the tab reads again while nothing moves, and while Sova builds or starts the service. */
-const SEARCH_POLL_MS = 5000;
-const SETTLING_MS = 1500;
-const START_PATH = "/api/settings/search/local/start";
 
 /** The words Search's form failures are said in. */
 export const SEARCH_WORDS: FormWords = { readFailed: "Couldn't read the search settings." };
@@ -54,28 +52,39 @@ function Chip(props: { tone: ChipTone; word: string; part?: string; testid?: str
   );
 }
 
-/** J's summary box: the overall reading word and its consequence, built from the sources only. */
+/** J's summary box: the overall reading word and its consequence, built from the sources only; when the form read
+ * but the poll failed, the reason it has no standing to draw. */
 function SummaryText(props: { source: SearchViewSource }) {
   const reading = () => {
     const info = props.source.info();
     return info ? overallReading(info) : null;
   };
+  const readError = () => (props.source.info() ? null : (props.source.readError?.() ?? null));
   return (
-    <Show when={reading()}>
-      {(r) => (
-        <div class="search-summary-text">
-          <p class={`status-word tone-${r().tone}`} role="status">
-            <i class="chip-dot" aria-hidden="true" />
-            {r().word}
-          </p>
-          <p class="summary-text">{r().text}</p>
-        </div>
-      )}
-    </Show>
+    <>
+      <Show when={readError()}>
+        {(why) => (
+          <div data-testid="search-read-error">
+            <Banner tone="error" title={SEARCH_WORDS.readFailed} body={why()} />
+          </div>
+        )}
+      </Show>
+      <Show when={reading()}>
+        {(r) => (
+          <div class="search-summary-text">
+            <p class={`status-word tone-${r().tone}`} role="status">
+              <i class="chip-dot" aria-hidden="true" />
+              {r().word}
+            </p>
+            <p class="summary-text">{r().text}</p>
+          </div>
+        )}
+      </Show>
+    </>
   );
 }
 
-/** The local service's own labelled state chip and line, the live region that announces it, and the switch's failure line. */
+/** The local service's own labelled state chip and line, and the switch's failure line. */
 function LocalState(props: { source: SearchViewSource }) {
   const info = () => props.source.info();
   return (
@@ -88,9 +97,6 @@ function LocalState(props: { source: SearchViewSource }) {
               <Chip tone={localChip(local()).tone} word={localChip(local()).word} part={`search.local-service#${localPart(local())}`} testid="search-local-chip" />
               <span class="search-local-line">{localLine(local())}</span>
             </div>
-            <span class="visually-hidden" aria-hidden="true" data-item="search.local-service#announce">
-              {props.source.announcement() ?? ""}
-            </span>
           </div>
         );
       }}
@@ -146,9 +152,6 @@ function FactList(props: { heading: string; titleId: string; part: string; child
         <h3 class="sec-title" id={props.titleId} tabindex="-1">
           {props.heading}
         </h3>
-        <span class="sec-scope scope">
-          {READ_ONLY_SCOPE}
-        </span>
       </div>
       <ul class="search-facts" data-item={props.part} aria-labelledby={props.titleId}>
         {props.children}
@@ -224,9 +227,6 @@ function StoredIn(props: { source: SearchViewSource }) {
             <h3 class="sec-title" id="settings-search-stored-in-title" tabindex="-1">
               Stored in
             </h3>
-            <span class="sec-scope scope">
-              {READ_ONLY_SCOPE}
-            </span>
           </div>
           <div class="search-stored-in" data-item="frame:search#stored-in">
             <span class="search-path text-mono">{it().file}</span>
@@ -267,7 +267,7 @@ export function snapshotSource(snapshot: SearchSnapshot): SearchViewSource {
   if (snapshot.startError) void action.press(async () => true);
   return {
     info: () => snapshot.info,
-    announcement: () => snapshot.announcement ?? null,
+    readError: () => snapshot.readError ?? null,
     action,
     copy: async () => true,
   };
@@ -283,59 +283,14 @@ export function snapshotSource(snapshot: SearchSnapshot): SearchViewSource {
  */
 export function SearchSettings() {
   const poll = createPoll<SearchSettingsInfo>(getSearchSettings, SEARCH_POLL_MS);
-  const form = createForm(SEARCH_FORM, pageTransport, solidCells);
+  const form = createForm(SEARCH_FORM, standingTransport(pageTransport, poll), solidCells);
   const field = form.field("search.local-service");
-
-  onMount(() => void form.load());
-
-  // Look again soon while Sova is working on the service (a timer, not an effect on the data: an unchanged answer
-  // changes no field, so an effect would never fire again).
-  const fast = setInterval(() => {
-    if (!document.hidden && settling(poll.data())) poll.refetch();
-  }, SETTLING_MS);
-  onCleanup(() => clearInterval(fast));
-
-  // A saved switch change announces itself as today's screen did and refreshes the standing.
-  const [announcement, setAnnouncement] = createSignal<string | null>(null);
-  let lastAtOnce: string | null = null;
-  createEffect(() => {
-    const state = field.atOnce()?.state ?? null;
-    if (state === "saved" && lastAtOnce !== "saved") {
-      const words = switchedAnnouncement(field.saved() === true);
-      setAnnouncement(words);
-      announce(words);
-      poll.refetch();
-    }
-    lastAtOnce = state;
-  });
-
-  // A standing read elsewhere (another tab, the command line) reaches the switch while the form holds no edit.
-  let followed: SearchSettingsInfo | undefined;
-  createEffect(() => {
-    const d = poll.data();
-    if (!d || followed === d) return;
-    const saved = field.saved();
-    if (saved === undefined || form.saving() || field.dirty() || saved === d.settings.localService) return;
-    followed = d;
-    void form.load();
-  });
-
-  const action = createAction(
-    SEARCH["search.start"],
-    async (t): Promise<SaveOutcome> => {
-      const a: RouteAnswer<SearchSettingsInfo> = await route<SearchSettingsInfo>(t, START_PATH, { method: "POST" });
-      if (!a.ok) return { status: a.outcome === "refused" ? "refused" : "failed", message: startFailure(a.message), partial: false };
-      poll.set(a.body);
-      return { status: "saved", notes: [] };
-    },
-    pageTransport,
-    solidCells,
-    { disabled: () => (!form.loaded() ? "Not read yet." : form.saving() ? "Saving…" : null) },
-  );
+  const live = createSearchLive({ poll, form, field, announce });
+  const action = searchStartAction(poll, form, pageTransport, solidCells);
 
   const source: SearchViewSource = {
     info: poll.data,
-    announcement,
+    readError: live.readError,
     action,
     copy: (text) => copyText(text, "Path copied."),
   };
@@ -363,7 +318,6 @@ export const SEARCH_STATES: Readonly<Record<string, SearchR1State>> = {
     shows: [
       "search.local-service",
       "search.local-service#off",
-      "search.local-service#announce",
       "search.engine",
       "search.engine#found",
       "search.sources",

@@ -58,16 +58,13 @@ const info = (over: { local: LocalSearchState; sources?: SearchSourceInfo[] }): 
 const CANT_START_WHY = "no container engine found: install Docker or podman";
 
 export const SEARCH_SNAPSHOTS: Readonly<Record<string, SearchSnapshot>> = {
-  off: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }), announcement: "Local search service off." },
-  on: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true) }), announcement: "Local search service on." },
+  off: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }) },
+  on: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true) }) },
   checking: { info: info({ local: local({ on: true, phase: "ready", busy: true, ...DOCKER }), sources: sources(true) }) },
   building: { info: info({ local: local({ on: true, phase: "building", busy: true, ...DOCKER }), sources: sources(false) }) },
   starting: { info: info({ local: local({ on: true, phase: "starting", busy: true, ...DOCKER }), sources: sources(false) }) },
   running: { info: info({ local: local({ on: true, phase: "running", ...DOCKER }), sources: sources(true, true, true) }) },
   "cant-start": { info: info({ local: local({ on: true, phase: "cant-start", why: CANT_START_WHY, engine: null, engines: ENGINES_NONE }), sources: sources(false) }) },
-  // The live region that announces the switch's saved value is drawn in every data state (`#announce`); this
-  // state names it on its own for the parity table.
-  announce: { info: info({ local: local({ on: true, phase: "ready", ...DOCKER }), sources: sources(true, true, true) }), announcement: "Local search service on." },
   // The switch failed to turn on: it reverts to off; the kit row draws the failure under search.local-service#failed.
   failed: { info: info({ local: local({ on: false, phase: "off", engines: ENGINES_FOUND }) }) },
   "engine-not-checked": { info: info({ local: local({ on: false, phase: "off", engine: null, engines: null }) }) },

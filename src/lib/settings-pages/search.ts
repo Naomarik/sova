@@ -34,7 +34,6 @@ export const PAGE = {
             "search.local-service#starting",
             "search.local-service#running",
             "search.local-service#cant-start",
-            "search.local-service#announce",
             "search.local-service#failed",
           ],
         },

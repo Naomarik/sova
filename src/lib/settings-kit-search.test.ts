@@ -126,6 +126,25 @@ test("the immediate form reads the standing, writes the switch at once, and refu
   assert.deepEqual(s.puts.at(-1), { localService: true });
   assert.equal(form.error()?.message, "Couldn't turn the local search service on. The settings file is locked.");
   assert.equal(formatError(form), "Couldn't turn the local search service on. The settings file is locked.");
+
+  // The same refusal while turning it off says "off": the word follows the change sent, not the last saved value.
+  s.fail = null;
+  field.pick(true);
+  assert.equal((await form.save()).status, "saved");
+  s.fail = { status: 409, error: "The settings file is locked." };
+  field.pick(false);
+  const refusedOff = await form.save();
+  assert.equal(refusedOff.status, "refused");
+  assert.deepEqual(s.puts.at(-1), { localService: false });
+  assert.equal(formatError(form), "Couldn't turn the local search service off. The settings file is locked.");
+});
+
+test("a poll failure with no standing says so when the form itself loaded", async () => {
+  const form = await loadedForm();
+  const source = screen.snapshotSource({ readError: "The server isn't reachable." });
+  const out = html(() => PageView({ page: PAGE, forms: [form], words, views: screen.makeSearchViews(source) }));
+  assert.match(textOf(out), /Couldn't read the search settings\./);
+  assert.match(textOf(out), /The server isn't reachable\./);
 });
 
 function formatError(form: FormBinding<any>): string | undefined {
@@ -146,13 +165,10 @@ test("every local-service state draws its own chip, line and parity mark; the ov
   for (const [name, mark, word, line] of cases) {
     const out = await renderState(name, form);
     assert.ok(marksIn(out).has(mark), `${name}: ${mark} mark`);
-    assert.ok(marksIn(out).has("search.local-service#announce"), `${name}: announce mark`);
     const status = /<div class="search-local-status"[^>]*>([\s\S]*?)<\/div>/.exec(out)?.[1] ?? "";
     assert.ok(textOf(status).startsWith(word), `${name}: chip word ${word} (got ${textOf(status).slice(0, 40)})`);
     assert.match(textOf(status), line, `${name}: line`);
   }
-  assert.match(textOf(await renderState("off", form)), /Local search service off\./);
-  assert.match(textOf(await renderState("on", form)), /Local search service on\./);
   const running = await renderState("running", form);
   assert.match(running, /role="status"[^>]*>[\s\S]*?Working/, "all four sources available is Working");
   assert.match(textOf(running), /Agents can search the web, and every source is available\./);
@@ -241,7 +257,7 @@ test("Sources and Helper programs are today's rows with their chips and reasons;
   const off = await renderState("off", form);
   assert.match(textOf(off), /Sources · 4/);
   assert.match(textOf(off), /Helper programs · 3/);
-  assert.match(textOf(off), /This host · Read-only/);
+  assert.ok(!/Read-only|This host/.test(textOf(off)), "no hand-typed where-words in the sections before Kit item 21");
   assert.ok(marksIn(off).has("search.sources"));
   assert.ok(marksIn(off).has("search.helpers"));
   for (const words of ["Exa", "search, by default", "Local search service", "search when Exa can't, and reading pages", "Claude", "researched answers", "OpenAI", "researched answers when Claude can't"]) {
@@ -304,8 +320,10 @@ test("every parity item except the frame's way-in is found by its mark across th
   await refusedForm.save();
   const refusedViews = screen.makeSearchViews(screen.snapshotSource(SEARCH_SNAPSHOTS.failed!));
   for (const m of marksIn(html(() => PageView({ page: PAGE, forms: [refusedForm], words, views: refusedViews })))) found.add(m);
+  // SRC-006 is pure behaviour (the app's live region speaks the switch change): the browser test
+  // src/lib/search-live.browser.test.ts proves it, listed under provenBy in the R1 test; the page draws no mark for it.
   const missing = parityItemsOf("search")
-    .filter(([, it]) => it.to !== null && it.to !== "frame:search#way-in")
+    .filter(([id, it]) => it.to !== null && it.to !== "frame:search#way-in" && id !== "SRC-006")
     .filter(([, it]) => !found.has(it.to!))
     .map(([id, it]) => `${id} → ${it.to}`);
   assert.deepEqual(missing, [], "parity items missing their data-item mark");

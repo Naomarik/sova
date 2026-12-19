@@ -27,7 +27,7 @@ import { conditionValue, type Decl, type Screen } from "../../../shared/settings
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
-import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { ButtonBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, RowDrawer, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FRAME_DRAWS } from "../settings/frame-draws";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
@@ -61,6 +61,19 @@ export interface R1Parts {
   views?: string;
   /** The export name of its editors by page editor name (PageView's `editors`), when its page names an editor. */
   editors?: string;
+  /**
+   * The export name of its row drawers (item 138: PageView's `rowDrawers`), when its page draws a `model` or `list`
+   * row: `{ model: MODEL_ROW_DRAWER }` (src/components/form/model-row.tsx) and/or `{ list: LIST_ROW_DRAWER }
+   * (src/components/form/list-row.tsx). A page drawing such a row with no drawer fails R1 with PageView's own
+   * message ("PageView needs rowDrawers.model for <id>").
+   */
+  rowDrawers?: string;
+  /**
+   * The export name of the screen's template values (item 24: PageView's `values`), when its page draws a select row
+   * whose outside label/hint are templates filled from the screen's computed values: `{ [settingId]: (value) =>
+   * Record<string, string> }`, read from the helper/component like `rowDrawers` and passed to PageView in every render.
+   */
+  values?: string;
   /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
   facts?: string;
   /** The export name of its buttons by declaration id (PageView's `actions`), when its page draws a button. */
@@ -171,6 +184,8 @@ export interface R1Screen {
     words: R1PageWords;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
+    rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
+    values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
     facts?: Record<string, FactBinding>;
     actions?: Record<string, ButtonBinding>;
     offer?: OfferRead;
@@ -186,6 +201,8 @@ export interface R1Screen {
   words: R1PageWords;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
+  rowDrawers?: { model?: RowDrawer; list?: RowDrawer };
+  values?: Record<string, (value: unknown) => Readonly<Record<string, string>>>;
   facts?: Record<string, FactBinding>;
   actions?: Record<string, ButtonBinding>;
   options?: ScreenFormOptions;
@@ -463,6 +480,12 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   const editorsRead = parts.editors ? from(parts.editors) : null;
   const editors = editorsRead?.value as R1Screen["editors"] | undefined;
   if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
+  const drawersRead = parts.rowDrawers ? from(parts.rowDrawers) : null;
+  const rowDrawers = drawersRead?.value as R1Screen["rowDrawers"] | undefined;
+  if (parts.rowDrawers) assert.ok(rowDrawers && (rowDrawers.model || rowDrawers.list), `r1: ${screen}: ${drawersRead!.where} exports no row drawers "${parts.rowDrawers}" ({ model, list })`);
+  const valuesRead = parts.values ? from(parts.values) : null;
+  const values = valuesRead?.value as R1Screen["values"] | undefined;
+  if (parts.values) assert.ok(values && typeof values === "object" && Object.values(values).every((f) => typeof f === "function"), `r1: ${screen}: ${valuesRead!.where} exports no row values "${parts.values}" ({ [settingId]: (value) => Record<string, string> })`);
   const factsRead = parts.facts ? from(parts.facts) : null;
   const facts = factsRead?.value as R1Screen["facts"] | undefined;
   if (parts.facts) assert.ok(facts, `r1: ${screen}: ${factsRead!.where} exports no facts "${parts.facts}"`);
@@ -494,6 +517,8 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
+    ...(rowDrawers ? { rowDrawers } : {}),
+    ...(values ? { values } : {}),
     ...(facts ? { facts } : {}),
     ...(actions ? { actions } : {}),
     ...(options ? { options } : {}),
@@ -702,7 +727,7 @@ export const primerOver =
  * page drawn with that state's bindings; without one, the forms as read.
  */
 export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unknown) => string, primeFrom?: string): Primer {
-  const { PageView, words, views, editors, facts, actions, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, values, facts, actions, offer, probe, states } = loaded;
   const state = primeFrom === undefined ? undefined : states?.[primeFrom];
   if (primeFrom !== undefined) assert.ok(state, `r1: R1Parts.primeFrom names "${primeFrom}", which isn't one of the screen's named states (R1Parts.states)`);
   return async (forms) => {
@@ -715,6 +740,8 @@ export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unkn
           words,
           views: b.views ?? views,
           editors,
+          ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}),
           facts: { ...facts, ...b.facts },
           actions: { ...actions, ...b.actions },
           ...(offer ? { offer } : {}),
@@ -911,7 +938,8 @@ export function withoutHidden(out: string): string {
 /**
  * A drawn row's visible name, as a browser computes it for the kit's rows and editors: the text the row's own root
  * names in aria-labelledby (resolved in `out`, the whole render: a section's heading, or an element inside the row),
- * else the text of its first legend, label or .field-label (aria-hidden parts taken out). A group may be named by the
+ * else the text of its first legend, label or .field-label, aria-hidden parts counted too: a label's text is the
+ * label alone (Changed or any other mark stays outside the naming element). A group may be named by the
  * section heading it sits under, when that heading's words are the declaration's label.
  */
 export function rowNameOf(row: string, out: string = row): string | null {
@@ -920,7 +948,7 @@ export function rowNameOf(row: string, out: string = row): string | null {
   if (labelledBy.length) return labelledBy.map((id) => textOf(withoutHidden(elementById(out, id) ?? ""))).filter(Boolean).join(" ");
   const m = /<(?:legend|label)\b|<[a-zA-Z][a-zA-Z0-9-]*\s[^>]*class="(?:[^"]*\s)?field-label(?:\s[^"]*)?"/.exec(row);
   if (!m) return null;
-  return textOf(withoutHidden(elementAt(row, m.index) ?? ""));
+  return textOf(elementAt(row, m.index) ?? "");
 }
 
 /** What a piece of a render says: tags dropped, entities read, spaces collapsed. */
@@ -1118,7 +1146,7 @@ export async function drawNamedStates(
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
 ): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[]> {
-  const { PageView, words, views, editors, facts, actions, options, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, values, facts, actions, options, offer, probe, states } = loaded;
   const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[]; actions: readonly ButtonBinding[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
@@ -1151,6 +1179,8 @@ export async function drawNamedStates(
         words,
         views: b.views ?? views,
         editors,
+        ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}),
         facts: { ...facts, ...b.facts },
         actions: all,
         ...(offer ? { offer } : {}),
@@ -1344,6 +1374,8 @@ type OptionWords = { label?: string; hint?: string; part?: string };
 type ChoiceCopy = {
   choices?: Record<string, OptionWords | undefined>;
   none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+  as?: string;
+  hint?: string;
 };
 
 /**
@@ -1407,6 +1439,26 @@ export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: st
               ["model", none.some],
             ]
           : [];
+    if (d.kind === "choice" && copy?.as === "select") {
+      // Item 24: a select row's choices are <option>s marked `<id>#<key>` labelled by the page's OptionCopy.label;
+      // the chosen option's hint (else the row's static hint) is drawn under the box.
+      const rowEl = elementsOf(ready, it.row as string)[0] ?? "";
+      const chosen: [string, OptionWords | undefined][] = [];
+      for (const [key, words] of expected) {
+        const option = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
+        if (!option) continue;
+        if (!/^<option\b/.test(option)) {
+          problems.push(`${it.row}#${key}: a select row's option is not an <option>`);
+          continue;
+        }
+        const label = textOf(option);
+        if (label !== (words?.label ?? key)) problems.push(`${it.row}#${key}: option says "${label}", not "${words?.label ?? key}"`);
+        if (/\sselected(?:=""|\s|>)/.test(option.slice(0, option.indexOf(">")))) chosen.push([key, words]);
+      }
+      const hintText = chosen.length === 1 ? (chosen[0]![1]?.hint ?? copy.hint ?? "") : (copy.hint ?? "");
+      if (hintText && !textOf(rowEl).includes(hintText)) problems.push(`${it.row}: a select row doesn't draw its chosen hint "${hintText}"`);
+      continue;
+    }
     for (const [key, words] of expected) {
       const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
       if (!card) continue;
@@ -1749,7 +1801,7 @@ export function partLabelProblems(screen: Screen, states: readonly string[], dec
  */
 export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): Promise<string[]> {
   const loaded = await loadR1Screen(screen, parts);
-  const { PageView, words, views, editors, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
+  const { PageView, words, views, editors, rowDrawers, values, facts, actions, sentencesOf, options, offer, probe, states } = loaded;
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
@@ -1757,7 +1809,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
   const render = (forms: readonly FormBinding<any>[]): string =>
-    html(() => PageView({ page, forms, words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
+    html(() => PageView({ page, forms, words, views, editors, ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
   // Every state R1 edits in is drawn in the screen's priming state, when it names one (its editors draw the rows).
   const prime = primerOf(loaded, page, html, parts.primeFrom);
   const noEdit = (what: string, forms: readonly FormBinding<any>[]) => noEditMessage(screen, what, forms, parts.primeFrom);
@@ -1910,7 +1963,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const pageTitle = badForms.length > 1 ? r1ReadFailedPage(words) : undefined;
     if (badForms.length > 1 && pageTitle === undefined) check(false, `${screen}: the page has ${badForms.length} forms but its words name no readFailedPage`);
     // While the read failed, only its banner says the server's text: no row, and no fact even when its own read failed too.
-    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
+    const failedWithFacts = html(() => PageView({ page, forms: badForms, words, views, editors, ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}), facts: { ...facts, ...failingFacts(facts) }, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }));
     fail(rawOutsideBanner(failedWithFacts, screen, [R1_READ_FAILED, R1_FACT_RAW]), `${screen}: the read-failed state draws the server's text outside its banner`);
     // A failed read is said above the first section, where it is in view on a long page (desk 2, Hand-off B2).
     const firstSection = readFailed.search(/<section\b[^>]*\bdata-section="/);
@@ -1930,7 +1984,8 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
+    fail(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, ...(rowDrawers ? { rowDrawers } : {}),
+          ...(values ? { values } : {}), facts, actions, ...(offer ? { offer } : {}), ...(probe ? { probe } : {}) }))), `${screen}: controls on before the read`);
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
     const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);

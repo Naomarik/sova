@@ -326,6 +326,12 @@ export interface ConfirmAsk {
   question: ConfirmQuestion;
   options: readonly ConfirmOptionAsk[];
   gate?: ConfirmGate;
+  /**
+   * The confirm group's declared accessible name (item 131), already filled from item 101's values when its
+   * declaration's `confirmName` had placeholders (General's "Confirm the restart"). Left out, the group is named
+   * `${name}?`.
+   */
+  name?: string;
 }
 
 /**
@@ -466,6 +472,25 @@ export type RowCopy<T> = {
    */
   form?: "checkbox";
   /**
+   * A choice row drawn as a native dropdown `<select>` instead of its choice cards (item 24): each option is labelled
+   * by its choice's `OptionCopy.label` (the choice's `hint` is plain data); under the box the row draws the chosen
+   * option's `hint`, falling back to this row's `hint`. Plain data; refused on any row but a choice (rule test).
+   */
+  as?: "select";
+  /**
+   * A select row's label template for a stored value outside the declared choices (item 24: Memory's stored size
+   * outside the list stays listed, "48–96 KB"): plain data, its `{…}` placeholders filled at render from PageView's
+   * `values[id](value)`; a key the screen's function doesn't return throws naming the setting and placeholder. Required
+   * when a select row's value can fall outside its choices (the outside option is labelled by it).
+   */
+  outside?: string;
+  /**
+   * A select row's hint template for a stored value outside the declared choices (item 24: MEM-015's sentence for an
+   * outside size, "… ({range} is about {tokens} tokens) …"): plain data, filled like `outside`; left out, the row's
+   * static `hint` is drawn.
+   */
+  outsideHint?: string;
+  /**
    * A model setting's picker, required on a model row (a rule test holds it; the kind isn't in the type):
    * `worker` a backend, model and effort (Delegate's options); `pick` one model from the list; `ref` a model's ref.
    */
@@ -504,7 +529,28 @@ export interface RowProps<T> {
   /** A declared setting's field, or a part of a composite's (inside its editor). */
   field: RowBinding<T>;
   copy?: RowCopy<T>;
+  /**
+   * The screen's template values for this row (item 24, PageView's `values[id]`): a function from the stored or
+   * drafted value to the `{…}` placeholder values of `copy.outside` / `copy.outsideHint` (Memory's computed range and
+   * token count). Called at render and re-evaluated when the value changes. Functions in props are allowed; wording
+   * stays data.
+   */
+  values?: (value: T) => Readonly<Record<string, string>>;
 }
+/**
+ * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
+ * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
+ * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
+ * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
+ * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ */
+export interface RowDrawerProps {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+}
+/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;
@@ -526,8 +572,19 @@ export interface ButtonRowProps {
   confirmCopy?: {
     confirm?: string;
     cancel?: string;
+    /**
+     * The open confirm group's accessible name in this placement (item 131), overriding the declaration's
+     * `confirmName` or the `${name}?` fallback; `{…}` placeholders filled from the action's item 101 values. Plain
+     * data, read on each render (so a screen's reactive expression fits: General's "Confirm going back to v0.18.2").
+     */
+    name?: string;
     parts?: { question?: string; yes?: string; cancel?: string };
   };
+  /**
+   * Draw `confirmAction` between the confirm button and Cancel (item 131), as General's Go Back confirm does (Go Back
+   * Now, Read Their Notes, Cancel); left out, it follows the confirm and Cancel buttons as before. Plain data.
+   */
+  confirmActionBeforeCancel?: boolean;
   /**
    * One more declared action drawn inside the confirm beside the confirm and cancel buttons (General's "Read Their
    * Notes", general.version#read-notes): its own ButtonRow with its own mark and label from its declaration, disabled

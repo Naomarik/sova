@@ -15,6 +15,8 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+// Item 138: a page drawing a model row passes its drawer (ModelRow's own module); this test's fixtures draw one.
+const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -51,7 +53,7 @@ function specOf<Ids extends SettingOnlyId>(ids: readonly Ids[], save: FormSpec<I
 const ALIGN: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
 const GENERAL: Page<"general"> = { screen: "general", sections: [{ id: "lines", title: "Lines", items: [{ row: "general.summary-line" }] }] };
 const render = (page: Page<any>, form: FormBinding<any>, words: object = { readFailed: "Couldn't read the test settings." }) =>
-  html(() => kit.PageView({ page, forms: [form], words }));
+  html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
 /** The banner under a mark: its tone, title and body. */
 const banner = (out: string, mark: string) => {
   const m = new RegExp(`<div data-item="${mark}"><div class="banner banner-(\\w+)"[^>]*>.*?<p class="banner-title">(.*?)</p>(?:<p class="banner-body">(.*?)</p>)?`).exec(out);
@@ -464,7 +466,7 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
       if (succeeds) setFailed(false);
     },
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   const first = draw();
   assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
   assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
@@ -480,7 +482,7 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
   assert.equal(retries, 2);
   assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
   // No offer read, no failure: no banner, and no Check Again.
-  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   assert.doesNotMatch(plainOut, /#options-unchecked/);
 });
 

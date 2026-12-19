@@ -104,10 +104,10 @@ export function clearActionConfirms(actions: readonly ButtonBinding[] = []): voi
 export const actionLook = (binding: ButtonBinding): ActionLook => looks.get(binding) ?? plainLook;
 
 /**
- * Fill a declared confirm's `{…}` placeholders from plain data (item 101). A placeholder with no value throws naming
- * the action and the placeholder; values with no placeholder are ignored.
+ * Fill a declared confirm's (or its name's) `{…}` placeholders from plain data (item 101). A placeholder with no value
+ * throws naming the action and the placeholder; values with no placeholder are ignored.
  */
-function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined): string {
+export function fillTemplate(id: string, words: string, values: Readonly<Record<string, string>> | undefined, what = "confirm"): string {
   const missing: string[] = [];
   const filled = words.replace(/\{([^{}]+)\}/g, (whole, key: string) => {
     const value = values?.[key];
@@ -117,14 +117,26 @@ function fillTemplate(id: string, words: string, values: Readonly<Record<string,
     }
     return value;
   });
-  if (missing.length > 0) throw new Error(`settings kit: ${id}'s confirm needs a value for {${missing[0]}}: pass values`);
+  if (missing.length > 0) throw new Error(`settings kit: ${id}'s ${what} needs a value for {${missing[0]}}: pass values`);
   return filled;
+}
+
+/** The plain-data values each binding was made with (item 101), for a placement's own confirm group name (item 131). */
+const actionValues = new WeakMap<ButtonBinding, Readonly<Record<string, string>> | undefined>();
+
+/**
+ * Fills a placement's confirm group name template (`confirmCopy.name`, item 131) from the action's item 101 values.
+ * A template without placeholders is returned as it is, so a screen may build the words itself.
+ */
+export function fillConfirmName(binding: ButtonBinding, template: string): string {
+  return /\{[^{}]+\}/.test(template) ? fillTemplate(binding.decl.id, template, actionValues.get(binding), "confirm name") : template;
 }
 
 /** What the maker needs of a declaration or declared part: its id, words and question. */
 interface ActionShape {
   id: string;
   confirm?: string;
+  confirmName?: string;
   confirmBy?: Action["confirmBy"];
   confirmOptions?: readonly ConfirmOption[];
   confirmGate?: ConfirmGate;
@@ -140,6 +152,8 @@ function made<B extends ButtonBinding>(shape: ActionShape, run: ActionRun, trans
   }
   // A declared confirm without a builder: its template filled from the plain-data values map (item 101).
   const declaredQuestion: ConfirmQuestion | undefined = shape.confirmBy || shape.confirm === undefined ? undefined : fillTemplate(shape.id, shape.confirm, opts.values);
+  // Its confirm group's accessible name (item 131), filled from the same values map when it has placeholders.
+  const declaredName: string | undefined = shape.confirmName === undefined ? undefined : fillTemplate(shape.id, shape.confirmName, opts.values, "confirm name");
   const gate: ConfirmGate | undefined = shape.confirmGate;
   const running = cells.cell(false);
   const error = cells.cell<SaveFailure | null>(null);
@@ -160,7 +174,7 @@ function made<B extends ButtonBinding>(shape: ActionShape, run: ActionRun, trans
       const question = shape.confirmBy ? opts.question!() : opts.question ? opts.question() : declaredQuestion;
       let chosen: ActionChosen = { ...defaults };
       if (question) {
-        asking.set({ question, options, ...(gate ? { gate } : {}) });
+        asking.set({ question, options, ...(gate ? { gate } : {}), ...(declaredName !== undefined ? { name: declaredName } : {}) });
         typed.set("");
         let answer!: ConfirmAnswer;
         try {
@@ -206,6 +220,7 @@ function made<B extends ButtonBinding>(shape: ActionShape, run: ActionRun, trans
     input: (raw: string) => typed.set(raw),
   };
   const binding = attach(core);
+  actionValues.set(binding, opts.values);
   looks.set(binding, { ...(opts.busy ? { busy: opts.busy } : {}), hidden: () => opts.hidden?.() ?? false });
   errorClearers.set(binding, () => error.set(null));
   confirmResets.set(binding, () => {

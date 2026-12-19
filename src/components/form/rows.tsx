@@ -37,7 +37,7 @@ import type {
   UncheckedCopy,
 } from "../../../shared/settings-kit";
 import type { ConfirmGate } from "../../../shared/settings/declare";
-import { actionLook } from "../../lib/settings-kit/actions";
+import { actionLook, fillConfirmName, fillTemplate } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
 import { Banner } from "../ui";
@@ -187,18 +187,20 @@ export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => s
  * The hint and the when-line (its own parity part, `#applies`), then the lines a page adds
  * (`copy.notes`, each keyed by its parity part). A row draws no copy of its own.
  */
-export function RowLines(props: { id: string; copy?: LinesCopy; state?: string }) {
+export function RowLines(props: { id: string; copy?: LinesCopy; state?: string; hint?: string }) {
   // A hint by the draft value (item 11): the words for this state stand in place of the row's hint, marked
   // `<id>#<key>` ("on"/"off" for a switch, the choice's key or its option's part); no words for it keeps the hint.
   const stateWords = (): string | undefined => (props.state !== undefined ? props.copy?.byState?.[props.state] : undefined);
+  // Item 24: a select row's chosen option hint (or its outside hint) stands in place of the row's static hint.
+  const hint = (): string | undefined => props.hint ?? props.copy?.hint;
   return (
     <>
       <Show
         when={stateWords()}
         fallback={
           /* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */
-          <span class="row-applies" data-item={props.copy?.hint ? `${props.id}#applies` : undefined}>
-            <Show when={props.copy?.hint}>{(hint) => <>{hint()} </>}</Show>
+          <span class="row-applies" data-item={hint() ? `${props.id}#applies` : undefined}>
+            <Show when={hint()}>{(h) => <>{h()} </>}</Show>
             <span class="row-when" data-when={props.id} />
           </span>
         }
@@ -264,12 +266,7 @@ export function SwitchRow(props: RowProps<boolean>) {
   const describedBy = rowDescribedBy(field, fid, why);
   const off = () => controlOff(field);
   const checkbox = () => (props.copy as { form?: string } | undefined)?.form === "checkbox";
-  const text = () => (
-    <>
-      {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-    </>
-  );
+  const text = () => field.decl.label;
   const control = (role: "switch" | undefined) => (
     <input
       type="checkbox"
@@ -294,21 +291,27 @@ export function SwitchRow(props: RowProps<boolean>) {
         <Show
           when={checkbox()}
           fallback={
-            <label class="toggle toggle-switch spread">
-              <span class="toggle-text">
-                <span class="toggle-title">{text()}</span>
-              </span>
-              {control("switch")}
-              <span class="toggle-box" aria-hidden="true" />
-            </label>
+            <>
+              <label class="toggle toggle-switch spread">
+                <span class="toggle-text">
+                  <span class="toggle-title">{text()}</span>
+                </span>
+                {control("switch")}
+                <span class="toggle-box" aria-hidden="true" />
+              </label>
+              <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+            </>
           }
         >
           {/* Today's Profiles checkbox (Toggle without switch): input, box, then its label beside it. */}
-          <label class="toggle">
-            {control(undefined)}
-            <span class="toggle-box" aria-hidden="true" />
-            <span>{text()}</span>
-          </label>
+          <>
+            <label class="toggle">
+              {control(undefined)}
+              <span class="toggle-box" aria-hidden="true" />
+              <span>{text()}</span>
+            </label>
+            <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+          </>
         </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
@@ -344,61 +347,122 @@ export function ChoiceRow<T>(props: RowProps<T>) {
     if (v === undefined) return undefined;
     return words(v)?.part ?? keyOf(v);
   };
+  // Item 24: a choice row drawn as a native select (`copy.as: "select"`); the chosen option's hint is drawn under the
+  // box, and a stored value outside the declared choices is listed and named by the plain-data `outside` template.
+  const asSelect = (): boolean => (props.copy as { as?: string } | undefined)?.as === "select";
+  const choices = (): readonly T[] => (field.decl.choices ?? []) as readonly T[];
+  const isOutside = (): boolean => {
+    const v = rowValue(field);
+    return v !== undefined && !choices().some((c) => Object.is(c, v));
+  };
+  const filled = (template: string, what: string): string => fillTemplate(id, template, props.values?.(rowValue(field) as T), what);
+  const outsideLabel = (): string => {
+    const t = (props.copy as { outside?: string } | undefined)?.outside;
+    if (t === undefined) throw new Error(`settings kit: ${id} has a stored value outside its choices: give copy.outside (its label)`);
+    return filled(t, "outside label");
+  };
+  const chosenHint = (): string | undefined => {
+    if (isOutside()) {
+      const t = (props.copy as { outsideHint?: string } | undefined)?.outsideHint;
+      return t === undefined ? undefined : filled(t, "outside hint");
+    }
+    const v = rowValue(field);
+    return v === undefined ? undefined : words(v)?.hint;
+  };
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
-        <legend class="field-label">
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </legend>
-        <div class="choices">
-          <For each={field.decl.choices ?? []}>
-            {(value) => {
-              const key = keyOf(value);
-              const copy = words(value);
-              const part = copy?.part ?? key;
-              // The radio's name is the card's title only; its sentence is its description, not part of its name.
-              const oid = `${fid}-${key}`;
-              return (
-                <label class="choice" data-item={`${id}#${part}`} data-disabled={field.disabled() !== null ? "true" : undefined}>
-                  <input
-                    type="radio"
-                    name={fid}
-                    value={key}
-                    checked={Object.is(rowValue(field), value)}
-                    disabled={off().disabled}
-                    aria-disabled={off().ariaDisabled}
-                    aria-invalid={problem() ? "true" : undefined}
-                    aria-labelledby={`${oid}-title`}
-                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
-                    onClick={(e) => {
-                      if (off().ignore) e.preventDefault();
-                    }}
-                    onChange={(e) =>
-                      void checkboxChange(e.currentTarget, Object.is(rowValue(field), value), off().ignore, () => field.pick(value))
-                    }
-                  />
-                  <span class="toggle-box" aria-hidden="true" />
-                  <span class="choice-text">
-                    <span class="choice-title" id={`${oid}-title`}>
-                      {copy?.label ?? key}
-                    </span>
-                    <Show when={copy?.hint}>
-                      {(hint) => (
-                        <span class="choice-desc" id={`${oid}-desc`}>
-                          {hint()}
+      <fieldset class={asSelect() ? "field row-choice row-select" : "field row-choice"} data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
+        <legend class="field-label">{field.decl.label}</legend>
+        <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        <Show
+          when={asSelect()}
+          fallback={
+            <div class="choices">
+              <For each={field.decl.choices ?? []}>
+                {(value) => {
+                  const key = keyOf(value);
+                  const copy = words(value);
+                  const part = copy?.part ?? key;
+                  // The radio's name is the card's title only; its sentence is its description, not part of its name.
+                  const oid = `${fid}-${key}`;
+                  return (
+                    <label class="choice" data-item={`${id}#${part}`} data-disabled={field.disabled() !== null ? "true" : undefined}>
+                      <input
+                        type="radio"
+                        name={fid}
+                        value={key}
+                        checked={Object.is(rowValue(field), value)}
+                        disabled={off().disabled}
+                        aria-disabled={off().ariaDisabled}
+                        aria-invalid={problem() ? "true" : undefined}
+                        aria-labelledby={`${oid}-title`}
+                        aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
+                        onClick={(e) => {
+                          if (off().ignore) e.preventDefault();
+                        }}
+                        onChange={(e) =>
+                          void checkboxChange(e.currentTarget, Object.is(rowValue(field), value), off().ignore, () => field.pick(value))
+                        }
+                      />
+                      <span class="toggle-box" aria-hidden="true" />
+                      <span class="choice-text">
+                        <span class="choice-title" id={`${oid}-title`}>
+                          {copy?.label ?? key}
                         </span>
-                      )}
-                    </Show>
-                  </span>
-                </label>
-              );
-            }}
-          </For>
-        </div>
+                        <Show when={copy?.hint}>
+                          {(hint) => (
+                            <span class="choice-desc" id={`${oid}-desc`}>
+                              {hint()}
+                            </span>
+                          )}
+                        </Show>
+                      </span>
+                    </label>
+                  );
+                }}
+              </For>
+            </div>
+          }
+        >
+          <div class="select-wrap">
+            <select
+              class="select"
+              id={fid}
+              disabled={off().disabled}
+              aria-disabled={off().ariaDisabled}
+              aria-invalid={problem() ? "true" : undefined}
+              aria-describedby={describedBy() || undefined}
+              onChange={(e) => {
+                if (off().ignore) return;
+                const next = choices().find((c) => keyOf(c) === e.currentTarget.value);
+                if (next !== undefined) field.pick(next);
+              }}
+            >
+              <For each={choices()}>
+                {(value) => {
+                  const key = keyOf(value);
+                  const copy = words(value);
+                  return (
+                    <option value={key} data-item={`${id}#${copy?.part ?? key}`} selected={Object.is(rowValue(field), value)}>
+                      {copy?.label ?? key}
+                    </option>
+                  );
+                }}
+              </For>
+              <Show when={isOutside()}>
+                <option value={keyOf(rowValue(field))} data-item={`${id}#outside`} selected>
+                  {outsideLabel()}
+                </option>
+              </Show>
+            </select>
+            <span class="select-caret" aria-hidden="true">
+              ▾
+            </span>
+          </div>
+        </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
-          <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={stateKey()} />
+          <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={asSelect() ? undefined : stateKey()} hint={asSelect() ? chosenHint() : undefined} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
@@ -415,11 +479,10 @@ export function ChoiceRow<T>(props: RowProps<T>) {
 function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
   const why = rowWhy(field);
   const off = () => controlOff(field);
-  const label = (
-    <>
-      {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-    </>
+  const label = field.decl.label;
+  // The label is the name alone; Changed stays separate visible text beside it, described by the control (changedId).
+  const labelExtra = (
+    <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
   );
   const hint = <RowLines id={id} copy={copy} />;
   const after = unit !== undefined ? <span class="field-hint">{unit}</span> : undefined;
@@ -429,6 +492,7 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     id: fid,
     class: "settings-field",
     label,
+    labelExtra,
     hint,
     // A setting with nothing of its own here follows a wider value: the box shows that value, greyed, as its
     // placeholder; else the page's placeholder. A secret's is always the page's.
@@ -738,10 +802,19 @@ export function ButtonRow(props: ButtonRowProps) {
         <Show when={asking()}>
           {(a) => {
             const parts = () => props.confirmCopy?.parts;
+            // Item 131: the confirm group's accessible name — this placement's plain-data name (its {…} filled from the
+            // action's values), else the declaration's filled confirmName, else `${name}?` as before.
+            const groupName = (): string => {
+              const own = props.confirmCopy?.name;
+              if (own !== undefined) return fillConfirmName(action, own);
+              const declared = a().name;
+              return declared !== undefined ? declared : `${name()}?`;
+            };
+            const Extra = () => <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>;
             const questionLines = (): readonly string[] => (typeof a().question === "string" ? [a().question as string] : (a().question as readonly string[]));
             const gateOpen = () => a().gate !== undefined && action.typed() !== a().gate!.word;
             return (
-              <div class="confirm" role="group" aria-label={`${name()}?`} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
+              <div class="confirm" role="group" aria-label={groupName()} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
                 <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
                 <Show when={a().gate}>
                   {(g) => (
@@ -780,11 +853,16 @@ export function ButtonRow(props: ButtonRowProps) {
                   >
                     {props.confirmCopy?.confirm ?? label()}
                   </button>
+                  <Show when={props.confirmActionBeforeCancel === true}>
+                    <Extra />
+                  </Show>
                   <button type="button" class="button button-ghost" data-item={`${id}#${parts()?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
                     {props.confirmCopy?.cancel ?? "Cancel"}
                   </button>
                 </div>
-                <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>
+                <Show when={props.confirmActionBeforeCancel !== true}>
+                  <Extra />
+                </Show>
               </div>
             );
           }}

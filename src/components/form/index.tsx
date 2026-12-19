@@ -9,6 +9,8 @@ import { count, measured, problemOf, type Rule } from "../../../shared/form-rule
 
 interface FieldProps {
   label: JSX.Element;
+  /** Drawn beside the label, outside the label element (a Settings row's Changed mark): never part of the label's name. */
+  labelExtra?: JSX.Element;
   /** The label is read aloud, not shown (a fieldset's legend already says it). */
   hideLabel?: boolean;
   hint?: JSX.Element;
@@ -37,7 +39,7 @@ interface FieldProps {
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
 type Aria = { id: string; "aria-invalid": "true" | undefined; "aria-describedby": string | undefined };
-const FIELD_KEYS = ["label", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
+const FIELD_KEYS = ["label", "labelExtra", "hideLabel", "hint", "rule", "ruleLabel", "error", "errorOnly", "errorMark", "after", "afterClass", "describedBy", "class", "id"] as const;
 
 /** A labelled field around one control: its hint, its one error sentence and its count. */
 function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.Element }) {
@@ -58,9 +60,18 @@ function Field(p: FieldProps & { value?: string; control: (aria: Aria) => JSX.El
   };
   return (
     <div class={cls("field", p.class)}>
-      <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
-        {p.label}
-      </label>
+      {p.labelExtra !== undefined ? (
+        <div class="cluster">
+          <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+            {p.label}
+          </label>
+          {p.labelExtra}
+        </div>
+      ) : (
+        <label class={p.hideLabel ? "visually-hidden" : "field-label"} for={id}>
+          {p.label}
+        </label>
+      )}
       <Show when={p.afterClass} fallback={p.control(aria)}>
         <div class={p.afterClass}>
           {p.control(aria)}

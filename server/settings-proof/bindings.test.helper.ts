@@ -81,6 +81,5 @@ export const SERVER_BINDINGS: Table = {
   "voice.setup": pending("a button: its effect and refusal"),
   "voice.cancel-setup": pending("a button: its effect and refusal"),
   "voice.repair": pending("a button: its effect and refusal"),
-  "voice.uninstall": pending("a button: effect, refusal and confirmation"),
   "voice.download-model": pending("a button: its effect and refusal"),
 };

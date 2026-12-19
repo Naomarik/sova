@@ -3,10 +3,9 @@
     "voice.setup",
     "voice.cancel-setup",
     "voice.repair",
-    "voice.uninstall",
     "voice.download-model",
-    "voice.model × voice × server/voice/install.ts",
-    "voice.device-settings × voice × opened",
+    "voice.model \u00d7 voice \u00d7 server/voice/install.ts",
+    "voice.device-settings \u00d7 voice \u00d7 opened",
     "voice.find-best#stop"
   ]
 }

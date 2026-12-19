@@ -71,6 +71,9 @@ test("a section is hidden only when every item it draws is, and unavailable only
     items: [{ row: "organizations.photos" }, { group: "Limits", items: [{ row: "organizations.photo-mb" }] }, { view: "sample", parts: [] }],
   };
   assert.deepEqual(sectionIds(section.items), ["organizations.photos", "organizations.photo-mb"]);
+  // A reset whose part is a declared action's own id places that action in its section; a setting's part does not.
+  assert.deepEqual(sectionIds([{ reset: ["alignment.eagerness"], label: "Reset Alignment to Defaults", part: "alignment.reset" }] as never), ["alignment.reset"]);
+  assert.deepEqual(sectionIds([{ reset: ["organizations.photos"], label: "Reset", part: "organizations.photos#reset" }] as never), []);
   const all = { shown: () => true, unavailable: () => null };
   assert.deepEqual(sectionState(section, all), {});
   assert.deepEqual(sectionState(section, { ...all, shown: (id) => id !== "organizations.photos" }), {}, "one shown item shows the section");

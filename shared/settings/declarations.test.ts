@@ -110,6 +110,9 @@ describe("the factories refuse a declaration that isn't one", () => {
     assert.throws(() => setting({ ...base, id: "Decisions" }), /isn't a declaration id/);
     assert.throws(() => setting({ ...base, id: "nowhere.x" }), /names no screen/);
     assert.throws(() => fact({ id: "decisions.z", label: " ", source: "probe" }), /no label/);
+    assert.throws(() => fact({ id: "decisions.z", label: "Z", searchLabel: " ", source: "probe" }), /blank searchLabel/);
+    assert.throws(() => setting({ ...base, id: "decisions.x", searchLabel: "" }), /blank searchLabel/);
+    assert.ok(fact({ id: "decisions.z", label: "Z", searchLabel: "Zed", source: "probe" }));
   });
   test("this browser's page alone can't follow a value kept anywhere else", () => {
     assert.throws(() => setting({ ...base, id: "decisions.x", followers: [{ context: "page", when: "at-once", by: ["server/x.ts"] }] }), /names only this browser's page/);

@@ -51,6 +51,7 @@ import { announcement, unannounce } from "./ui-state";
 import { takeBackError } from "./take-back";
 import { plainCells } from "./settings-kit/cells";
 import type { AccountsOverrides, AccountsScreen } from "./accounts-screen";
+import { TEST_SLICES } from "./accounts-slices.test.helper";
 
 type Transport = import("../../shared/settings-kit").Transport;
 
@@ -355,6 +356,7 @@ async function setup(o: { init?: Partial<Init>; open?: AccountPart; timing?: Acc
   const form = makeAccountsForm(srv.t, plainCells, live);
   let reloads = 0;
   const sc = createAccountsScreen([form], srv.t, plainCells, live, {
+    slices: TEST_SLICES,
     timing: { pollMs: 8, usageTryMs: 6, usageTries: 3, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15, ...(o.timing ?? {}) },
     reloadModels: async () => {
       reloads++;
@@ -574,6 +576,7 @@ test("OpenAI sign-in: start POSTs /login; the code step polls GET /login; the br
   const form = makeAccountsForm(srv.t, plainCells, live);
   let reloads = 0;
   const sc = createAccountsScreen([form], srv.t, plainCells, live, {
+    slices: TEST_SLICES,
     timing: { pollMs: 8, usageTryMs: 6, usageTries: 2, antiRereadMs: 8, revealMs: 25, copyMs: 10, fireworksPollMs: 8, fireworksIdleMs: 15 },
     reloadModels: async () => {
       reloads++;

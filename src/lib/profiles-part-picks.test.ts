@@ -10,7 +10,7 @@ import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
 import { PROFILES_FORM } from "./settings-forms/profiles";
 import { OPTIONS, listingFixture } from "./profiles-test-fixture.test.helper";
-import { mergedDraft, rowsPart } from "./profiles-parts";
+import { libraryPart, mergedDraft, rowsPart } from "./profiles-parts";
 import { plainStarts, type DraftRow } from "./profiles-settings";
 import { setProfilesOverride } from "./profiles-state";
 import { loadR1Screen } from "./settings-kit/r1.test.helper";
@@ -31,7 +31,7 @@ const screen = await loadR1Screen("profiles", {
 
 const clean = (html: string) => html.replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
 
-async function mounted() {
+async function mounted(opts: { openRows?: string[]; fallback?: boolean } = {}) {
   const world = listingFixture();
   const form = createForm(PROFILES_FORM, world.transport, plainCells);
   await form.load();
@@ -44,11 +44,16 @@ async function mounted() {
     models: null,
     picked: "user:other",
     part: "models",
-    openRows: ["coordinator"],
+    openRows: opts.openRows ?? ["coordinator"],
   });
   const d = mergedDraft(form.field("profiles.yours").value(), form.field("profiles.helpers").value(), form.field("profiles.default").value());
   const rows: DraftRow[] = d.rows.map((r) => ({ ...r, starts: { ...plainStarts(), mode: "normal", minorModes: ["align", "spec"] } }));
   form.part("profiles.yours" as never, rowsPart() as never).pick(rows as never);
+  if (opts.fallback) {
+    const lib = mergedDraft(form.field("profiles.yours").value(), form.field("profiles.helpers").value(), form.field("profiles.default").value()).library;
+    for (const h of Object.values(lib)) h.delegate.planning.fallback = { backend: "pi", model: "zai/glm-5.3", effort: "low" } as never;
+    form.part("profiles.helpers" as never, libraryPart() as never).pick(lib as never);
+  }
   const draw = () =>
     clean(
       renderToString(() =>
@@ -102,4 +107,14 @@ test("each PartPickButton stages exactly its value through its field binding", a
   assert.deepEqual(libValue.library.other, before.library.other, "other libraries stay");
   form.field("profiles.helpers").pick(libValue as never);
   assert.deepEqual(form.field("profiles.helpers").value(), libValue, "Use Default Model stages exactly its value");
+});
+
+test("a fallback worker row draws no Remove button of its own; the route's Add/Remove Fallback is today's only control", async () => {
+  const { draw } = await mounted({ openRows: ["planning"], fallback: true });
+  const html = draw();
+  const toggles = [...html.matchAll(/<button\b[^>]*data-item="profiles\.helpers#fallback"[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
+  assert.equal(toggles.length, 1, "one fallback control for the open route (today's UI)");
+  assert.match(toggles[0]!, /Remove Fallback/, "the one toggle says Remove Fallback while a fallback is set");
+  const fallbackRow = /data-item="profiles\.helpers#delegate-planning-fallback:[^"]+"/.exec(html);
+  assert.ok(fallbackRow, "the fallback worker row is drawn");
 });

@@ -721,7 +721,7 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
 
 // ---- Models ---------------------------------------------------------------------------------------------------------
 
-function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormBinding<any>; label?: string; fallback?: boolean; removing?: () => void; other?: WorkerChoice | null }) {
+function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormBinding<any>; label?: string; fallback?: boolean; other?: WorkerChoice | null }) {
   const info = () => profilesDelegateSettingsNow();
   const choice = () => props.field.value() ?? null;
   const issue = () =>
@@ -742,21 +742,6 @@ function WorkerRow(props: { field: PartBinding<WorkerChoice | null>; form: FormB
             {i().text}
           </p>
         )}
-      </Show>
-      <Show when={props.fallback && props.removing}>
-        <button
-          type="button"
-          class="button button-sm button-ghost"
-          data-item="profiles.helpers#fallback"
-          {...localOff(props.form)}
-          aria-describedby={readingBy(props.form)}
-          onClick={() => {
-            if (props.form.saving()) return;
-            props.removing!();
-          }}
-        >
-          Remove Fallback
-        </button>
       </Show>
     </div>
   );
@@ -881,7 +866,6 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                     label="Fallback"
                     fallback
                     other={rt().primary}
-                    removing={() => form().part("profiles.helpers" as never, delegateFallbackPart(lib()!, key) as never).pick(null as never)}
                   />
                 </Show>
                 {fallbackAction(() => rt().primary, rt().fallback, (c) => {
@@ -926,7 +910,6 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                   form={form()}
                   label="Fallback"
                   fallback
-                  removing={() => form().part("profiles.helpers" as never, r.fallbackPart(lib()!) as never).pick(null as never)}
                 />
               </Show>
               <Show when={!readOnly()}>
@@ -1137,7 +1120,6 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
                                 form={form()}
                                 label="Fallback"
                                 fallback
-                                removing={() => form().part("profiles.helpers" as never, teamFallbackPart(lib()!, role) as never).pick(null as never)}
                               />
                             </Show>
                             <Show when={role === "monitor"}>

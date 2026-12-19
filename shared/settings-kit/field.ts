@@ -262,13 +262,28 @@ export interface FactBinding {
   error(): string | null;
 }
 
+/** One declared confirm option, as the ask offers it. */
+export interface ConfirmOptionAsk {
+  key: string;
+  label: string;
+  default: boolean;
+}
+
+/** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
+export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
+
 /**
- * A button's row: its declaration (label, confirm question, effects) and its press. `press` asks first through
- * `ask` when the declaration has a question, then runs over the page's transport.
+ * A button's row: its declaration (label, confirm question, options, effects) and its press. `press` asks first
+ * through `ask` when the declaration has a question, then runs over the page's transport.
  */
 export interface ActionBinding {
   readonly decl: Action;
-  press(ask: (question: string) => Promise<boolean>): Promise<SaveOutcome>;
+  /**
+   * Asks first, through `ask(question, options)`: the declaration's confirm words (or the screen's built ones) and its
+   * `confirmOptions` (empty when none). `ask` answers the yes/no and each option's value; a plain boolean leaves each
+   * option at its `default`. While it runs, `running()` is true and a second press is skipped as busy.
+   */
+  press(ask: (question: string, options: readonly ConfirmOptionAsk[]) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
   running(): boolean;
   error(): SaveFailure | null;
   disabled(): string | null;
@@ -347,5 +362,10 @@ export interface ButtonRowProps {
  */
 export interface EditorProps<Ids extends SettingOnlyId> {
   fields: { readonly [I in Ids]: FieldBinding<ValueOf<I>> };
+  /**
+   * One part of one of its settings, bound by its form (`FormBinding.part`): the Editor host passes its own form's
+   * `part`, so an editor's parts are the form's (their typed text, rule, dirty and save are the form's).
+   */
+  part<I extends Ids, P>(id: I, spec: PartSpec<ValueOf<I>, P>): PartBinding<P>;
   copy?: Readonly<Record<string, string>>;
 }

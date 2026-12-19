@@ -36,16 +36,7 @@ export const PAGE = {
             refused: "Memory uses the fallback, or summaries wait until one can.",
           },
         },
-        {
-          row: "memory.fallback",
-          copy: {
-            picker: "worker",
-            none: {
-              none: { label: "Off", hint: "No fallback: when the primary can't run, summaries wait until it can." },
-              some: { label: "On" },
-            },
-          },
-        },
+        { row: "memory.fallback", copy: { picker: "worker" } },
       ],
     },
     {

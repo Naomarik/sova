@@ -74,6 +74,9 @@ const screenMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/l
   themesScreen: (forms: readonly Form[], t?: Transport) => Record<string, unknown>;
   themesForm: Form;
 };
+const factRowMod = (await import(pathToFileURL(compiler.compile(join(ROOT, "src/components/form/fact-row.tsx"))).href)) as {
+  FACT_ROW_DRAWER: (props: { fact: unknown; hint?: string }) => unknown;
+};
 
 import type { FormBinding as FormBindingOf, SettingIdsOf, Transport } from "../../shared/settings-kit";
 type ThemeList = import("../../shared/protocol").ThemeList;
@@ -85,7 +88,7 @@ const { solidCells } = await import("./settings-kit/solid");
 const { createForm } = await import("./settings-kit/form");
 const { THEMES_FORM } = await import("./settings-forms/themes");
 const { PAGE } = await import("./settings-pages/themes");
-const { followThemeList, noteThemeList, resetThemeList, THEMES_WORDS } = await import("./themes-source");
+const { followThemeList, noteThemeList, noteThemeListError, resetThemeList, themeList, THEMES_WORDS } = await import("./themes-source");
 const { announcement, unannounce } = await import("./ui-state");
 const { clearTheme, clearTypography, setTextSize } = await import("./theme");
 const { DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, THEMES_DIR } = await import("./themes-fixtures.test.helper");
@@ -582,5 +585,53 @@ test("an unchanged poll notifies no list watcher and the Theme files fact never 
   } finally {
     stop();
     unmount();
+  }
+});
+
+test("a failed fact row recovers when a retry clears the list error with the same list", { timeout: 20_000 }, async () => {
+  fresh();
+  const list = listOf([...darkCards(3), LIGHT_BUILTIN]);
+  const { THEMES } = await import("../../shared/settings/themes");
+  const { createFact } = await import("./settings-kit/facts");
+  let failures = 2; // createFact reads once at creation; the first list answer reads again
+  const fact = createFact(
+    THEMES["themes.files"],
+    async () => {
+      if (failures > 0) {
+        failures--;
+        throw new Error("boom");
+      }
+      const current = themeList();
+      return current ? `${current.themes.length} themes loaded` : null;
+    },
+    transport,
+    solidCells,
+    { failed: "Couldn't read the theme files." },
+  );
+  const stopList = followThemeList(() => void fact.reload());
+  const container = makeNode(doc, "root");
+  doc.setRoot(container);
+  const dispose = solid.createRoot((d) => {
+    shimMod.insert(container, () => shimMod.createComponent(factRowMod.FACT_ROW_DRAWER, { fact }));
+    return d;
+  });
+  try {
+    resetThemeList();
+    // First answer: the fact's read fails, so its row shows the failed state.
+    noteThemeList(list);
+    await tick(10);
+    const rowText = () => textOf(byMark(container, "themes.files")[0]!);
+    assert.match(rowText(), /Couldn't read the theme files\./, "the fact row is failed after the failed read");
+    // A poll fails; its retry returns the very same list, so only the error clears.
+    noteThemeListError("Temporarily unavailable");
+    noteThemeList(JSON.parse(JSON.stringify(list)) as ThemeList);
+    await tick(10);
+    assert.doesNotMatch(rowText(), /Couldn't read the theme files\./, "the failed state is gone once the error cleared");
+    assert.match(rowText(), /4 themes loaded/, "the fact row shows the count again");
+  } finally {
+    dispose();
+    stopList();
+    resetThemeList();
+    await tick();
   }
 });

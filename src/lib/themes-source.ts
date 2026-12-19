@@ -69,6 +69,7 @@ const sameTheme = (a: ThemeInfo, b: ThemeInfo): boolean =>
  */
 export function noteThemeList(list: ThemeList): void {
   const prev = untrack(() => themeList());
+  const hadError = untrack(() => themeListError()) !== null;
   let next = list;
   if (prev !== null) {
     const byId = new Map(prev.themes.map((t) => [t.id, t]));
@@ -79,13 +80,11 @@ export function noteThemeList(list: ThemeList): void {
     const sameThemes = themes.length === prev.themes.length && themes.every((t, i) => t === prev.themes[i]);
     next = list.dir === prev.dir && list.error === prev.error && sameThemes ? prev : { ...list, themes };
   }
-  if (next !== prev) {
-    setThemeList(next);
-    setThemeListError(null);
-    for (const f of listWatchers) f();
-  } else {
-    setThemeListError(null);
-  }
+  if (next !== prev) setThemeList(next);
+  setThemeListError(null);
+  // Followers (the Theme files fact) reload when the list changes OR when a failed read's error clears: a retry
+  // that returns the same list still recovers a fact row left failed by the earlier failure.
+  if (next !== prev || hadError) for (const f of listWatchers) f();
 }
 
 /** The list could not be fetched: the list-error banner says why (the worn theme is untouched). */

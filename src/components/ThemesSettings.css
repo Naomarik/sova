@@ -26,7 +26,8 @@
   pointer-events: none;
 }
 
-/* Today's card clamps a long, unbroken theme name to two lines inside the card, clear of the check mark. */
+/* Kit 154 interim (drop red-first when Kit 154 lands): today's card clamps a long, unbroken theme name to two lines
+   inside the card, clear of the check mark; Kit 154 draws this for every card grid. */
 .settings-modal .composite-grid-card .choice-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;

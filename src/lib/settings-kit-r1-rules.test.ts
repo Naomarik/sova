@@ -735,11 +735,20 @@ test("R1 over composites while their form saves: each part row's controls are of
   const leftOn = (forms: Forms) => {
     const out = draw(forms);
     const row = r1.elementsOf(out, port)[0]!;
-    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, "$1"));
   };
   const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
   assert.equal(on.problems.length, 1);
   assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+  // Item 119: a box drawn with the native disabled attribute while its own form saves is red too (focus would drop).
+  const nativeOff = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\saria-disabled="true"/, '$1 disabled=""'));
+  };
+  const nat = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), nativeOff);
+  assert.equal(nat.problems.length, 1);
+  assert.match(nat.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) uses native disabled while its own form saves`));
 });
 
 test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {

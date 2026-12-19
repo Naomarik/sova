@@ -15,7 +15,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { FieldBinding } from "../../../shared/settings-kit";
-import { ChangedMark, changedId, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
+import { ChangedMark, changedId, controlOff, readingId, rowBusy, rowPinned, rowWhy } from "./rows";
 
 export interface CompositeOption<C> {
   /** Its parity part: `<id>#<key>`. */
@@ -81,7 +81,8 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
   const fid = `setting-${id}`;
   const why = rowWhy(field);
   const problem = () => field.problem();
-  const off = () => field.disabled() !== null;
+  const off = () => controlOff(field);
+  const offNow = () => field.disabled() !== null;
   const describedBy = () =>
     [readingId(field), problem() && `${fid}-error`, why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
   const card = (option: CompositeOption<C>, index: number) => {
@@ -91,17 +92,21 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
     const radioDescribedBy =
       [readingId(field), option.hint && `${oid}-desc`, option.note && `${oid}-note`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined;
     return (
-      <label class="choice" data-item={`${id}#${option.key}`} data-disabled={off() ? "true" : undefined}>
+      <label class="choice" data-item={`${id}#${option.key}`} data-disabled={offNow() ? "true" : undefined}>
         <input
           type="radio"
           name={`${fid}-choice`}
           value={option.key}
           checked={option.is(field.value())}
-          disabled={off()}
+          disabled={off().disabled}
+          aria-disabled={off().ariaDisabled}
           aria-invalid={problem() ? "true" : undefined}
           aria-labelledby={`${oid}-title`}
           aria-describedby={radioDescribedBy}
-          onChange={() => chooseComposite(field, option)}
+          onChange={() => {
+            if (off().ignore) return;
+            chooseComposite(field, option);
+          }}
         />
         <span class="toggle-box" aria-hidden="true" />
         <span class="choice-text">

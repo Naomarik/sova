@@ -89,6 +89,7 @@ function fakeServer(init: { dry?: AutoTitleOutcome[] | (() => AutoTitleOutcome[]
     press: init.press as AutoTitleOutcome[] | undefined,
     dryFail: null as null | { status: number; error: string },
     pressFail: null as null | { status: number; error: string },
+    putFail: null as null | { status: number; error: string },
     pressGate: null as null | { promise: Promise<void>; onEnter?: () => void },
   };
   const t: Transport = async (path, req) => {
@@ -96,7 +97,10 @@ function fakeServer(init: { dry?: AutoTitleOutcome[] | (() => AutoTitleOutcome[]
     const body = req?.body ? (JSON.parse(String(req.body)) as unknown) : undefined;
     calls.push({ method, path, body });
     if (path === "/api/settings/summarizer") return Response.json(summarizerInfo());
-    if (path === "/api/settings/session-titles") return Response.json(titlesInfo());
+    if (path === "/api/settings/session-titles") {
+      if (method === "PUT" && s.putFail) return Response.json({ error: s.putFail.error }, { status: s.putFail.status });
+      return Response.json(titlesInfo());
+    }
     if (path === "/api/sessions/shorten-titles" && method === "POST") {
       if ((body as { dryRun?: boolean } | undefined)?.dryRun === true) {
         if (s.dryFail) return Response.json({ error: s.dryFail.error }, { status: s.dryFail.status });
@@ -279,6 +283,25 @@ test("live factory: opening the tab clears the last visit's Shorten result, runn
   assert.equal(seen().optionsError, true);
   assert.equal(seen().longCount, null, "a count that can't be read leaves nothing stale behind");
   assert.equal(live.longTitlesFact.text(), null);
+});
+
+test("live factory: a save error on a form is gone after leaving and reopening, and the unsaved edit stays (Kit item 92)", async () => {
+  const { state, seen } = freshState();
+  const { s, t } = fakeServer();
+  const live = createSummariesLive({ transport: t, cells: plainCells, state, readDelegateOptions: async () => OPTIONS });
+  await live.open();
+  live.titlesForm.field("summaries.titles-on").pick(false as never);
+  s.putFail = { status: 500, error: "The server said no." };
+  assert.equal((await live.titlesForm.save()).status, "failed");
+  assert.equal(live.titlesForm.error()?.message, "The server said no.");
+  assert.ok(live.titlesForm.dirty(), "the edit waits");
+  // Settings is closed and opened again: the successful load clears the save error; the draft and its edit stay.
+  s.putFail = null;
+  await live.open();
+  assert.equal(live.titlesForm.error(), null, "a successful load clears the prior save error");
+  assert.equal(live.titlesForm.field("summaries.titles-on").value(), false, "the unsaved edit stays");
+  assert.ok(live.titlesForm.dirty(), "and is still waiting to be saved");
+  assert.equal(seen().optionsError, false);
 });
 
 test("live factory: pressShorten counts while it runs, posts the press once, records its done line and reloads the count; no long titles sends nothing", async () => {

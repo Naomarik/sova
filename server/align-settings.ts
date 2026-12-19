@@ -13,6 +13,7 @@ import { loadSubagentProfiles, readProfilesDefault, resolveSubagents, type Resol
 import type { AlignSettingsInfo } from "../shared/protocol";
 import { ALIGNMENT } from "../shared/settings/alignment";
 import { inForce, type InForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 
 // The align mode's Eagerness, writing style and Visuals (§chat.alignment/settings-file): Settings → Alignment's
 // part that is not Sova's own. The file (~/.pi/agent/mode-align.json) and its rules are the mode
@@ -33,12 +34,8 @@ void _wire;
 /** The profile a chat follows (its own pick's, else this computer's default helper profile); null: none. */
 export type AlignProfile = Pick<ResolvedSubagents, "alignment" | "name">;
 
-/** Each Alignment setting of the file: its value in force, what is stored and why. */
-export interface AlignInForce {
-  "alignment.eagerness": InForce<AlignEagerness>;
-  "alignment.style": InForce<AlignStyle>;
-  "alignment.visuals": InForce<boolean>;
-}
+/** Each Alignment setting of the file: its value in force, what is stored and why (the kit's read point shape). */
+export type AlignInForce = InForceOf<"alignment.eagerness" | "alignment.style" | "alignment.visuals">;
 
 /** The file's document as stored (parsed JSON), or undefined when there is none or it isn't JSON. */
 function alignDoc(file: string): unknown {

@@ -6,6 +6,7 @@ import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions
 import { agentRoot, stateRoot } from "./state-root";
 import { ALIGNMENT } from "../shared/settings/alignment";
 import { inForce, type InForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 import type { BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
 
 /**
@@ -212,7 +213,7 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
  * read afresh from the file at every call. A chat's first start (chat-manager.ts) and the settings card read it here;
  * the screen's GET (readWebSettings) reads the same rule over the same file.
  */
-export function reviewInForce(): InForce<boolean> {
+export function reviewInForce(): InForceOf<"alignment.review">["alignment.review"] {
   let doc: unknown;
   try {
     doc = JSON.parse(readFileSync(FILE, "utf8"));

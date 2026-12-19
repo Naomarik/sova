@@ -12,7 +12,8 @@
  * (`span.sec-scope[data-when]`, empty until its words function lands).
  */
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
-import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
+import { isServer } from "solid-js/web";
+import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
 import { conditionValue, type Condition, type Screen } from "../../../shared/settings/declare";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
@@ -22,6 +23,8 @@ import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
 import { ButtonRow, ChoiceRow, FactRow, NumberRow, ReadingScope, readLineId, rowReading, SwitchRow, TextRow } from "./rows";
+
+export type { OfferRead } from "../../../shared/settings-kit";
 
 /** A reason as one sentence. */
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
@@ -124,6 +127,8 @@ export interface PageViewProps<S extends Screen> {
   forms: readonly FormBinding<any>[];
   /** The banners' words: the screen's, or each form's own (PageWords); a page with several forms adds `readFailedPage`. */
   words: PageWords;
+  /** The screen's live offer read (item 107): its failure state and retry drive each model row's "couldn't check" banner. */
+  offer?: OfferRead;
   /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
   views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
@@ -149,9 +154,26 @@ export function atDefaults(fields: readonly FieldBinding<unknown>[]): boolean {
   return fields.every((f) => f.problem() === null && f.value() !== undefined && same(f.value(), f.decl.default));
 }
 
-/** A setting's row, by its declared kind. */
-function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown> }): JSX.Element {
+/** A setting's row, by its declared kind. A model row follows the page's offer read (item 107). */
+function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown>; offer?: OfferRead }): JSX.Element {
   const kind = props.field.decl.kind;
+  if (kind === "model") {
+    // Getters keep the screen's offer read reactive: a successful re-read clears the banner, a failed one keeps it.
+    return ModelRow({
+      get field() {
+        return props.field;
+      },
+      get copy() {
+        return props.copy;
+      },
+      get optionsFailed() {
+        return props.offer?.failed() === true;
+      },
+      get retryOptions() {
+        return props.offer?.retry;
+      },
+    } as never);
+  }
   const p = props as never;
   switch (kind) {
     case "switch":
@@ -164,8 +186,6 @@ function Row(props: { field: FieldBinding<unknown>; copy?: RowCopy<unknown> }): 
       return TextRow(p);
     case "list":
       return ListRow(p);
-    case "model":
-      return ModelRow(p);
     default:
       throw new Error(`settings kit: ${props.field.decl.id} is a ${kind}: an editor draws it, never a row`);
   }
@@ -175,7 +195,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   const item = props.item as PageItem<Screen>;
   const forms = props.view.forms;
   const addressed = (el: JSX.Element) => ("addresses" in item && item.addresses?.length ? <div data-address={item.addresses.join(" ")}>{el}</div> : el);
-  if ("row" in item) return addressed(<Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} />);
+  if ("row" in item) return addressed(<Row field={fieldOf(forms, item.row)} copy={item.copy as RowCopy<unknown> | undefined} offer={props.view.offer} />);
   if ("fact" in item) {
     const fact = props.view.facts?.[item.fact];
     if (!fact) throw new Error(`settings kit: ${props.view.page.screen}'s page draws the fact ${item.fact}, which the screen doesn't bind`);
@@ -204,7 +224,7 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
   }
   if ("editor" in item) {
     // An editor's settings may span several forms (item 98): each field is its form's, and each form saves on its own.
-    return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} />);
+    return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} offer={props.view.offer} />);
   }
   if ("reset" in item) {
     // Stages each named setting's default, as any edit: Save Changes writes them.
@@ -433,8 +453,12 @@ export function PageView<S extends Screen, const F extends readonly FormBinding<
   const loading = pageReading(view.forms);
   // One rule inside the kit (item 92): a visit starts and ends with no stale save error or warning derived from one;
   // the forms keep their drafts and Changed marks. Screens call nothing; the page wires it on mount and on leave.
-  onMount(() => endVisit(view.forms));
-  onCleanup(() => endVisit(view.forms));
+  // Client visits only (item 111): a server render's deferred cleanup (cleanNode) runs during the next render (R1's
+  // named states) and would clear the next state's action error before its HTML is built.
+  if (!isServer) {
+    onMount(() => endVisit(view.forms));
+    onCleanup(() => endVisit(view.forms));
+  }
   return (
     <div class="settings-page" data-item={`frame:${screen}#form`} aria-busy={loading() ? "true" : undefined}>
       <Show when={view.page.intro}>

@@ -299,6 +299,33 @@ export interface OptionCopy {
 /** A choice value as a key of its copy: "eager", "30", "null". */
 export type ChoiceKey<T> = T extends null ? "null" : T extends string | number ? `${T}` : never;
 
+/** The words of a model list's "couldn't check" banner: its title and body, and its Check Again button's words. */
+export interface UncheckedCopy {
+  title: string;
+  body: string;
+  retry: string;
+}
+
+/**
+ * The screen's live offer read (item 107): whether the model list couldn't be read (`failed`), and the read again every
+ * "couldn't check" Check Again button calls (`retry`). A screen hands it to PageView; PageView passes its `failed()`
+ * and `retry` to each model row, and both to each editor (EditorProps.offer, contract change 13).
+ */
+export interface OfferRead {
+  failed: () => boolean;
+  retry?: () => void;
+}
+
+/**
+ * An editor's own words by part (`copy`), plus its model list's "couldn't check" banner (`unchecked`, the same words a
+ * model row's RowCopy.unchecked takes): the kit's Editor host draws that banner for the editor (item 107, change 13).
+ */
+export interface EditorCopy {
+  readonly [part: string]: string | UncheckedCopy | undefined;
+  /** The "Couldn't check" banner's words, drawn by the Editor host while the page's offer read failed. */
+  readonly unchecked?: UncheckedCopy;
+}
+
 /**
  * The words a page adds to a declared row: the declaration has the label, never its hint or its options' words.
  * A setting whose value is a union of literals (a choice) must give every option's words; the type checker
@@ -324,7 +351,7 @@ export type RowCopy<T> = {
    * A model row: the options list couldn't be read. A warn banner under `<id>#options-unchecked` with `title`, `body`
    * and a `retry` button that reads the list again; drawn only while the value isn't none.
    */
-  unchecked?: { title: string; body: string; retry: string };
+  unchecked?: UncheckedCopy;
   /**
    * The words after the server's reason when a save is refused naming this setting (`SaveFailure.setting`): the row
    * says "<reason> <refused>" under `<id>#refused` until the next edit, and the form's banner keeps its title alone.
@@ -376,5 +403,15 @@ export interface EditorProps<Ids extends SettingOnlyId> {
    * `part`, so an editor's parts are the form's (their typed text, rule, dirty and save are the form's).
    */
   part<I extends Ids, P>(id: I, spec: PartSpec<ValueOf<I>, P>): PartBinding<P>;
-  copy?: Readonly<Record<string, string>>;
+  /**
+   * The editor's own words by part, plus its model list's "couldn't check" banner (`copy.unchecked`: the kit's Editor
+   * host draws it under `<setting>#options-unchecked` while `offer.failed()`, its Check Again calling `offer.retry`).
+   */
+  copy?: EditorCopy;
+  /**
+   * The screen's live offer read (item 107, change 13): the Editor host passes it from PageView, so an editor knows when
+   * its model list couldn't be read (`failed()`) and can read it again (`retry()`), as its own options-unchecked banner
+   * (drawn by the host from `copy.unchecked`) does.
+   */
+  offer?: OfferRead;
 }

@@ -32,10 +32,13 @@ import type {
   RowCopy,
   RowProps,
   SaveOutcome,
+  UncheckedCopy,
 } from "../../../shared/settings-kit";
 import { actionLook } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
+import { Banner } from "../ui";
+import { checkAgain } from "./model-catalog";
 
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
@@ -519,6 +522,36 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
  * first, through the inline confirm below, with its declared options beside it), saying when it is
  * running, why it can't be pressed, and why the last press failed.
  */
+/**
+ * A model list's "couldn't check" banner (item 107, contract change 13): plain words in `copy`, drawn under
+ * `<id>#options-unchecked` while `failed`, its Check Again calling `retry` exactly once per press. A model row draws it
+ * over its `copy.unchecked`; the Editor host draws an editor's over the editor item's `copy.unchecked`.
+ */
+export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed: boolean; retry?: () => void; disabled?: boolean; describedBy?: string }): JSX.Element {
+  return (
+    <Show when={props.failed}>
+      <div data-item={`${props.id}#options-unchecked`}>
+        <Banner
+          tone="warn"
+          title={props.copy.title}
+          body={props.copy.body}
+          action={
+            <button
+              type="button"
+              class="button button-sm"
+              aria-describedby={props.describedBy || undefined}
+              disabled={props.disabled}
+              onClick={() => checkAgain(props.retry)}
+            >
+              {props.copy.retry}
+            </button>
+          }
+        />
+      </div>
+    </Show>
+  );
+}
+
 export function ButtonRow(props: ButtonRowProps) {
   const action: ActionBinding = props.action;
   const id = action.decl.id;

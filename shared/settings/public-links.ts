@@ -148,7 +148,8 @@ export const PUBLIC_LINKS = screen("public-links", {
     id: "public-links.turn-on",
     label: "Turn On",
     words: ["Turn on public links?", "consent", "Cloudflare Free"],
-    confirm: "Turn on public links? Links you share will open from anywhere, through a free Cloudflare address. Nothing is public until you turn it on.",
+    // No confirm step: the banner above Turn On states the question (src/lib/opens-at.ts TURN_ON_QUESTION) and the
+    // press acts once (item 1).
     effects: [{ context: "public-links", when: "at-once", note: "a Free tunnel may start: links open anywhere", by: ["server/public-links-routes.ts", "server/share/tunnel/manager.ts"] }],
   }),
   "public-links.download": action({

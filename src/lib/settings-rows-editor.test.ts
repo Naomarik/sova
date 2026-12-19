@@ -269,3 +269,44 @@ describe("editor host", () => {
     }
   });
 });
+
+test("item 107 (change 13): the Editor host wraps its drawing in a marker, passes the page's offer read, and draws its copy.unchecked banner (Check Again calls offer.retry once; a working read clears it)", async () => {
+  const form = createForm(spec, noTransport, plainCells);
+  await form.load();
+  const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" };
+  let seen!: EditorProps<Ids>;
+  let retries = 0;
+  let fails = true;
+  const offer = { failed: () => fails, retry: () => void retries++ };
+  const editors = {
+    probe: (p: EditorProps<Ids>) => {
+      seen = p;
+      return rows.SwitchRow({ field: p.fields["alignment.review"] });
+    },
+  };
+  const item = { editor: "probe", settings: ["alignment.eagerness", "alignment.review"] as const, copy: { unchecked } };
+  const draw = () => html(() => host.Editor({ item, forms: [form], editors, offer }));
+  const out = draw();
+  assert.match(out, /^<div class="editor-host" data-editor="probe">/);
+  assert.match(out, /<div data-item="alignment\.eagerness#options-unchecked"><div class="banner banner-warn" role="status">/);
+  assert.ok(out.includes("Couldn't check which models are offered."), "the banner's title from copy.unchecked");
+  assert.ok(out.includes("Your saved choices stay, marked not verified."), "the banner's body from copy.unchecked");
+  assert.match(out, />Check Again<\/button>/);
+  assert.equal(seen.offer, offer, "the editor gets the page's offer read");
+  // The banner is the editor's declared words, not literals in the host.
+  const other = html(() =>
+    host.Editor({ item: { ...item, copy: { unchecked: { ...unchecked, retry: "Check Once More" } } }, forms: [form], editors, offer }),
+  );
+  assert.match(other, />Check Once More<\/button>/);
+  // Check Again calls the offer read's retry once per press; a failed re-read keeps the banner and a successful one clears it.
+  const { checkAgain } = await import("../components/form/model-catalog");
+  checkAgain(offer.retry);
+  assert.equal(retries, 1, "Check Again calls the offer read's retry exactly once");
+  assert.match(draw(), /#options-unchecked/, "a failed re-read keeps the editor's banner");
+  fails = false;
+  assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the editor's banner");
+  // No unchecked copy: no banner, even while the offer read failed.
+  fails = true;
+  const noCopy = html(() => host.Editor({ item: { editor: "probe", settings: ["alignment.eagerness", "alignment.review"] as const }, forms: [form], editors, offer }));
+  assert.doesNotMatch(noCopy, /#options-unchecked/);
+});

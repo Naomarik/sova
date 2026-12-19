@@ -240,6 +240,7 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  */
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
+  "src/components/SearchSettings.tsx": { count: 1, why: "Search's Copy Path beside the Stored in path (J-150, addition #14), waiting on a kit view-only button (Kit 88)" },
 };
 
 /** Native `<button>` elements in a source text. */

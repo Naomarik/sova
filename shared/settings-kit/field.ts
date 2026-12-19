@@ -269,6 +269,43 @@ export interface ConfirmOptionAsk {
   default: boolean;
 }
 
+/** What a fact part's disclosure opens in the reading window (item 87): its title, optional subtitle and markdown. */
+export interface DisclosureDoc {
+  title: string;
+  subtitle?: string;
+  markdown: string;
+}
+
+/**
+ * A fact part that opens a document (item 87; general.version#built-in-notes): the fact whose part it is, the part's
+ * name (the row's parity mark is `<decl.id>#<part>`), its plain-data words and its read. Made by createDisclosure
+ * (src/lib/settings-kit/disclosures.ts); like ActionBinding it carries no brand. It saves nothing.
+ */
+export interface DisclosureBinding {
+  readonly decl: Fact;
+  readonly part: string;
+  /** Its visible words ("Release Notes"). */
+  readonly label: string;
+  /**
+   * Its failed words as plain data ("Couldn't read the release notes."): a failed read says
+   * `"<failed> <reason sentence>"` through the app's toast, as today's Release Notes does; never drawn on the row.
+   */
+  readonly failed: string;
+  /** Whether it is offered now (the screen's read says so, notesAvailable); left out, offered. */
+  offered(): boolean;
+  /** Why it can't be pressed now (the screen's own reason), or null. */
+  disabled(): string | null;
+  /** Reads the document through the screen's transport (GET /api/updates/notes today); rejects with the reason. */
+  read(): Promise<DisclosureDoc>;
+}
+
+/** A disclosure row's props (item 87): the fact part's binding and an optional tooltip. */
+export interface DisclosureRowProps {
+  disclosure: DisclosureBinding;
+  /** A tooltip on the button (item 95): plain words, drawn as its title attribute. */
+  title?: string;
+}
+
 /** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
 export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
 

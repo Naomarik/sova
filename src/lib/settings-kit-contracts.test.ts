@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -126,6 +126,17 @@ export const LIST_LINES: RowCopy<string[]> = { lines: { rows: 3 }, placeholder: 
 const LIST_LINES_BAD: RowCopy<string[]> = { lines: { rows: "3" } };
 // @ts-expect-error lines is plain data, never a function
 const LIST_LINES_FN: RowCopy<string[]> = { lines: () => ({ rows: 3 }) };
+// Item 87: a fact part's disclosure (DisclosureBinding, DisclosureRowProps) opens a document in the reading window
+// and saves nothing. Its words are plain data; the read answers the document.
+export const DISCLOSURE_DOC: DisclosureDoc = { title: "Release notes", subtitle: "v0.42.0", markdown: "# Notes" };
+// @ts-expect-error a disclosure's document carries its markdown
+const DISCLOSURE_DOC_NO_MARKDOWN: DisclosureDoc = { title: "Release notes" };
+export const DISCLOSURE_PROPS: DisclosureRowProps = {
+  disclosure: { decl: SETTINGS["general.version"], part: "built-in-notes", label: "Release Notes", failed: "Couldn't read the release notes.", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC },
+  title: "Read this copy's built-in notes",
+};
+// @ts-expect-error a disclosure's words are plain strings
+const DISCLOSURE_LABEL_BAD: DisclosureBinding = { decl: SETTINGS["general.version"], part: "built-in-notes", label: 3, failed: "x", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.

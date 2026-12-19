@@ -211,11 +211,17 @@ test("item 61: effort: false and offer belong only to a worker model row, and a 
       const d = settingOf(i.row);
       const worker = d.kind === "model" && copy.picker === "worker";
       if (copy.effort !== undefined && (copy.effort !== false || !worker)) bad.push(`${s}: ${i.row} asks for effort: ${JSON.stringify(copy.effort)} but it is not a worker model row`);
-      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
+      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background" && copy.offer !== "overseer"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
       if (copy.offer === "background") {
         for (const k of WORD_KEYS) {
           const w = (copy.words as Record<string, unknown> | undefined)?.[k];
           if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is a background offer with no words.${k}`);
+        }
+      }
+      if (copy.offer === "overseer") {
+        for (const k of ["loading", "failed"] as const) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is an overseer offer with no words.${k}`);
         }
       }
     }

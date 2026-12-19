@@ -7,7 +7,11 @@
  *   Backend + Model only and picks `{ backend, model }` (a backend change picks `{ backend, model: "" }`, so the
  *   model blanks and Save waits); `copy.offer: "background"` (item 61) lists the models a background job may run
  *   on (Antigravity's left out), marked " — turned off" by the global model policy only — never Delegate's
- *   subagent denial (SUM-032) — and needs the screen's plain-data words;
+ *   subagent denial (SUM-032) — and needs the screen's plain-data words; `copy.offer: "overseer"` (item 73,
+ *   Overseer's idea explorer) keeps Delegate's options and subagent marks but drops Claude Opus 5 (never offered for
+ *   the explorer), keeps the saved/current choice listed, and draws one `p.field-hint` under the row marked
+ *   `<id>#loading` while the backends load (`words.loading`) or failed (the `words.failed` 101 template filled from
+ *   the draft value with `{backend}`, `{model}`, `{effort}`), nothing once loaded;
  * - `pick`: ModelPick { model, thinking? } over the model list: Provider + Model + Thinking, the
  *   model's thinking ladder from models.ts thinkingLevelsFor, keeping an unsupported thinking level
  *   off on a model change (model-pick.ts pickWithModel);
@@ -46,12 +50,15 @@ import { CLAUDE_CODE_PROVIDER } from "../../../shared/account-setup.ts";
 import { THINKING_LEVELS } from "../../../shared/profiles.ts";
 import { loadModelPolicy, type ModelPolicy } from "../../lib/model-policy";
 import { forBackgroundJobs } from "../../../shared/antigravity";
+import { namedModel } from "../../../shared/fireworks";
+import { fillTemplate } from "../../lib/settings-kit/action-state";
 import { pickWithModel } from "../../lib/model-pick";
 import { Banner } from "../ui";
 import { Select } from "./index";
 import {
   checkAgain,
   delegateBackends,
+  delegateBackendsFailed,
   delegateOptions,
   ensureDelegateCatalog,
   ensureModelCatalogue,
@@ -168,6 +175,40 @@ function backgroundOptions(options: DelegateOptions | undefined, choice: DraftCh
   return out;
 }
 
+/** Claude Opus 5 — never offered for the overseer explorer (plain or `[1m]`, bare or as a pi ref's id; today's
+ * src/lib/overseer-draft.ts NEVER_EXPLORER_MODEL); Opus 5.5 is a different id and stays. */
+const NEVER_EXPLORER_MODEL = /(^|\/)claude-opus-5(\[1m\])?$/;
+
+/**
+ * An overseer offer's Delegate options (item 73): Delegate's own list with its subagent marks, minus Claude Opus 5
+ * from every backend that listed its models (`models: null` stays unlisted, never "no models").
+ */
+function explorerOfferOptions(options: DelegateOptions | undefined): DelegateOptions | undefined {
+  if (!options) return undefined;
+  return {
+    backends: options.backends.map((b) =>
+      b.models === null ? b : { ...b, models: b.models.filter((m) => !NEVER_EXPLORER_MODEL.test(m.id)) },
+    ),
+  };
+}
+
+/**
+ * A worker row's model options as the row draws them (item 61/73): Delegate's worded options, the background offer's
+ * global-policy list, or the overseer offer's filtered Delegate list. The model row also reads this for the failed
+ * line's `{model}` (its option label when the list holds it).
+ */
+function workerModelOptions(
+  options: DelegateOptions | undefined,
+  choice: DraftChoice,
+  offer: RowCopy<unknown>["offer"],
+  policy: ModelPolicy | null,
+  words: ModelWords | undefined,
+): SelectOption[] {
+  if (offer === "background") return backgroundOptions(options, choice, policy, words ?? {});
+  const list = offer === "overseer" ? explorerOfferOptions(options) : options;
+  return wordedOptions(modelSelectOptions(list, choice), words);
+}
+
 /**
  * What a worker row picks when its model changes (item 61): `{ backend, model }` with no effort key when `effort:
  * false` (Summaries' summary line); otherwise today's worker choice, keeping the effort the new model takes and
@@ -244,10 +285,12 @@ function WorkerPicker(props: {
   const value = () => (props.field.value() as DraftChoice | null | undefined) ?? null;
   const noEffort = props.noEffort;
   const background = props.offer === "background";
+  const overseer = props.offer === "overseer";
   const live = props.live;
   const options = () => (live ? (live[0].error ? undefined : live[0]()) : undefined) ?? delegateOptions();
-  /** A background offer's options: a background job may not run on Antigravity models. */
-  const offerOptions = () => (background ? forBackgroundJobs(options()) : options());
+  /** A background offer's options: a background job may not run on Antigravity models. An overseer offer's: Delegate's
+   * own list minus Claude Opus 5. */
+  const offerOptions = () => (background ? forBackgroundJobs(options()) : overseer ? explorerOfferOptions(options()) : options());
   const info = () => ({ backends: delegateBackends() ?? [] });
   const word = <K extends keyof ModelWords>(key: K, fallback: string): string => (props.words?.[key] as string | undefined) ?? fallback;
   // With Effort, browsing stays local until a whole choice is picked: a backend or an effort alone stages nothing.
@@ -258,8 +301,7 @@ function WorkerPicker(props: {
   const model = () => value()?.model ?? "";
   const effort = () => (noEffort ? "" : (browsingEffort() ?? value()?.effort ?? ""));
   const choice = (): DraftChoice => ({ backend: backend() as DelegateBackendId, model: model(), effort: effort() });
-  const modelOptions = (): SelectOption[] =>
-    background ? backgroundOptions(options(), choice(), modelPolicy(), props.words ?? {}) : wordedOptions(modelSelectOptions(options(), choice()), props.words);
+  const modelOptions = (): SelectOption[] => workerModelOptions(options(), choice(), props.offer, modelPolicy(), props.words);
   const off = () => controlOff(props.field);
   const levels = () => effortSelectOptions(info(), offerOptions(), choice());
   const settle = () => {
@@ -589,6 +631,15 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
     });
     if (missing.length > 0) throw new Error(`settings kit: ${id} is a background model row with no copy.words for ${missing.join(", ")}`);
   }
+  // Item 73: the overseer offer's backends line needs the screen's loading and failed words (plain data).
+  if (picker === "worker" && props.copy?.offer === "overseer") {
+    const words = props.copy.words;
+    const missing = (["loading", "failed"] as const).filter((k) => {
+      const w = words?.[k];
+      return typeof w !== "string" || w.trim() === "";
+    });
+    if (missing.length > 0) throw new Error(`settings kit: ${id} is an overseer model row with no copy.words for ${missing.join(", ")}`);
+  }
   const copy = () => props.copy as RowCopy<T> | undefined;
   const none = copy()?.none;
   const [choosing, setChoosing] = createSignal(props.startChoosing === true);
@@ -624,6 +675,31 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const unchecked = () => copy()?.unchecked;
   const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
   const uncheckedNow = () => (optionsFailed() && on() ? unchecked() : undefined);
+  // Item 73: an overseer offer's backends line, one p.field-hint under the row marked <id>#loading: loading while the
+  // backends load (delegateBackends() undefined and not failed), the failed template filled from the draft value
+  // when they couldn't be read, nothing once loaded.
+  const workerOptions = () => (live ? (live[0].error ? undefined : live[0]()) : undefined) ?? delegateOptions();
+  const loadingLine = (): JSX.Element | undefined => {
+    if (picker !== "worker" || copy()?.offer !== "overseer") return undefined;
+    const words = copy()?.words;
+    if (delegateBackends() !== undefined || !words) return undefined;
+    if (!delegateBackendsFailed()) return <p class="field-hint" data-item={`${id}#loading`}>{words.loading}</p>;
+    const raw = field.value() as Partial<DraftChoice> | null | undefined;
+    const choice: DraftChoice = { backend: (raw?.backend ?? "") as DelegateBackendId, model: raw?.model ?? "", effort: raw?.effort ?? "" };
+    const list = explorerOfferOptions(workerOptions());
+    const models = backendModels(list, choice.backend);
+    const listed = models ? findListedModel(models, choice.backend, choice.model) : undefined;
+    let model = namedModel(choice.model);
+    if (listed) {
+      const found = workerModelOptions(workerOptions(), choice, "overseer", modelPolicy(), words).find((o) => o.value === choice.model);
+      if (found) model = found.label;
+    }
+    return (
+      <p class="field-hint" data-item={`${id}#loading`}>
+        {fillTemplate(id, words.failed ?? "", { backend: choice.backend, model, effort: choice.effort }, "failed words")}
+      </p>
+    );
+  };
   const retryOptions = () => {
     if (props.retryOptions) return checkAgain(props.retryOptions);
     if (picker === "worker") {
@@ -738,6 +814,7 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         atOnce={<AtOnceLines field={field} fid={fid} />}
         after={
           <>
+            {loadingLine()}
             <Show when={unusable()}>
               {(u) => (
                 <div data-item={`${u().of ?? id}#unusable`}>

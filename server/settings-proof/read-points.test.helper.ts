@@ -23,6 +23,7 @@ import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
+import { claudeAccountsInForce } from "../../pi-config/extensions/claude-code/accounts.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
@@ -60,6 +61,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-rows": { by: "server/mcp/store.ts#mcpRowInForce", read: () => mcpRowInForce({ kind: "computer" }, "read-point-row") },
   // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
+  // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
+  "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
   // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
   "model-policy": { by: "server/model-policy.ts#modelPolicyInForce", read: () => modelPolicyInForce() },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
@@ -91,7 +94,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
       "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
-      "claude-accounts", "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
+      "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set", "voice-settings",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

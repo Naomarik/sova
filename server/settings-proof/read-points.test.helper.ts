@@ -20,6 +20,7 @@ import { extensionsInForce } from "../extensions";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
 import { pushInForce } from "../push-store";
+import { sessionTitleInForce } from "../session-titles-settings";
 import { reviewInForce } from "../web-settings";
 
 export const READ_POINTS: ReadPoints = {
@@ -40,6 +41,8 @@ export const READ_POINTS: ReadPoints = {
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   // Phone notifications' settings: each of push.json's settings (a missing or malformed file holds every default).
   push: { by: "server/push-store.ts#pushInForce", read: () => pushInForce() },
+  // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
+  "session-titles": { by: "server/session-titles-settings.ts#sessionTitleInForce", read: () => sessionTitleInForce() },
   web: { by: "server/web-settings.ts#reviewInForce", read: () => ({ "alignment.review": reviewInForce() }) },
 };
 
@@ -55,7 +58,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ...Object.fromEntries(
   (
     [
-      "baton", "overseer", "overseer-notes", "topic-outline", "session-titles", "team-briefing", "align-worker-card",
+      "baton", "overseer", "overseer-notes", "topic-outline", "team-briefing", "align-worker-card",
       "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",

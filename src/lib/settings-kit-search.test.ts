@@ -2,8 +2,8 @@
 // of its one route, its page (src/lib/settings-pages/search.ts) string-rendered by the kit's PageView over its own
 // views in each named state (src/lib/search-states.ts), and every parity mark found across those states.
 // Time (R6): the first run in a fresh checkout compiles the component's TSX graph for Solid's SSR build
-// (measured 4.0 s cold: esbuild/Babel compile, cached under .cache/settings-kit-ssr by file content); a fresh
-// run with the cache warm measures 0.6 s.
+// (measured 4.0 s cold at load 87, 2.5 s at load 35: esbuild/Babel compile, cached under .cache/settings-kit-ssr
+// by file content); a fresh run with the cache warm measures 0.3-0.6 s.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";

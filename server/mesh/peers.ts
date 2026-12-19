@@ -338,23 +338,28 @@ function hostIds(v: unknown, name: string): string[] | { error: string } | undef
   return v as string[];
 }
 
-/** The file, parsed and validated. Missing → `missing: true`; anything else wrong → its reason. */
-export function readPeers(file = peersFile()): PeersRead {
+/** One read of the file: its parsed document (undefined when unreadable or not JSON) and its validated read. */
+export function readPeersFile(file = peersFile()): { read: PeersRead; doc: unknown } {
   let raw: string;
   try {
     raw = readFileSync(file, "utf8");
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { ok: false, error: "no peers.json", missing: true };
-    return { ok: false, error: `${file}: ${(err as Error).message}` };
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { read: { ok: false, error: "no peers.json", missing: true }, doc: undefined };
+    return { read: { ok: false, error: `${file}: ${(err as Error).message}` }, doc: undefined };
   }
   let json: unknown;
   try {
     json = JSON.parse(raw);
   } catch (err) {
-    return { ok: false, error: `${file}: not JSON (${(err as Error).message})` };
+    return { read: { ok: false, error: `${file}: not JSON (${(err as Error).message})` }, doc: undefined };
   }
   const v = validatePeers(json);
-  return "error" in v ? { ok: false, error: `${file}: ${v.error}` } : { ok: true, config: v.config };
+  return { read: "error" in v ? { ok: false, error: `${file}: ${v.error}` } : { ok: true, config: v.config }, doc: json };
+}
+
+/** The file, parsed and validated. Missing → `missing: true`; anything else wrong → its reason. */
+export function readPeers(file = peersFile()): PeersRead {
+  return readPeersFile(file).read;
 }
 
 /** Each of Settings → Mesh's seven settings in the `peers` store: value in force, what is stored and why. */
@@ -393,16 +398,20 @@ export function meshInForce(file: string | null = peersFile()): MeshInForce {
  * list while peers.json is unusable): the owner's one parse and `inForce` rule, with SOVA_SYNC_LOGIN_KINDS read now.
  */
 export function meshInForceOfDoc(doc: unknown): MeshInForce {
-  const config = (): PeersConfig | undefined => {
-    if (doc === undefined) return undefined;
+  let c: PeersConfig | undefined;
+  if (doc !== undefined) {
     const v = validatePeers(doc);
-    return "error" in v ? undefined : v.config;
-  };
-  const parse = <T>(pick: (c: PeersConfig) => T) => (): T | undefined => {
-    const c = config();
-    return c ? pick(c) : undefined;
-  };
-  const c = config();
+    if (!("error" in v)) c = v.config;
+  }
+  return meshInForceOfConfig(doc, c);
+}
+
+/**
+ * The same seven settings in force over a document and its already-validated config (the runtime's last good read or
+ * a good read just made): one validation per read, with SOVA_SYNC_LOGIN_KINDS read now.
+ */
+export function meshInForceOfConfig(doc: unknown, c: PeersConfig | undefined): MeshInForce {
+  const parse = <T>(pick: (c: PeersConfig) => T) => (): T | undefined => (c ? pick(c) : undefined);
   const inherited = { value: c?.self.id ?? defaultSelfId(), from: "this host's id, else this computer's host name" };
   const pin = loginKindsPin();
   const override = pin ? { value: pin, from: "Set by SOVA_SYNC_LOGIN_KINDS on this host." } : undefined;

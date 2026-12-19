@@ -145,25 +145,70 @@ function openAccounts(): { seen: Snapshot[]; dispose: () => void } {
   return { seen, dispose };
 }
 
-test("an already-open Accounts page follows a changed host name, Logins switch and subscriptions without a reload", async () => {
+const OLD: Snapshot = { device: "old-box", poolSelf: "old-box", openaiShares: true, openaiKeysOnly: false, keysShares: true, setupConnected: "yes" };
+const counts = () => ({ accounts: server.accountsReads, openai: server.openaiReads, keys: server.keysReads, setup: server.setupReads });
+
+/** Reset the fake server to the old settings and load Mesh's form from them. */
+async function reset() {
+  server.hostLabel = "old-box";
+  server.sync = { settings: true, themes: true, extensions: true, logins: true };
+  server.loginKinds = "all";
   setMeshState((await fetchMesh()) as never);
+  await meshForm.load();
+}
+
+test("an already-open Accounts page follows a changed host name alone, without a reload", async () => {
+  await reset();
   const page = openAccounts();
   try {
     await settle();
     const before = page.seen.at(-1)!;
-    assert.deepEqual(before, { device: "old-box", poolSelf: "old-box", openaiShares: true, openaiKeysOnly: false, keysShares: true, setupConnected: "yes" }, "the page opened on the old settings");
-    // Take what the open page holds, save through Settings → Mesh's own form, and look at the same open page.
-    const reads = { accounts: server.accountsReads, openai: server.openaiReads, keys: server.keysReads, setup: server.setupReads };
-    await meshForm.load();
+    assert.deepEqual(before, OLD, "the page opened on the old settings");
+    const reads = counts();
     meshForm.field("mesh.host-name").input("new-box");
+    assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
+    await settle();
+    assert.deepEqual(page.seen.at(-1), { ...OLD, device: "new-box", poolSelf: "new-box" }, "only the device and pool labels follow the saved host name");
+    assert.deepEqual(counts(), { accounts: reads.accounts + 1, openai: reads.openai, keys: reads.keys, setup: reads.setup }, "only the Claude accounts read is read again");
+    assert.ok(page.seen.includes(before), "the same open read held the old values before the save");
+  } finally {
+    page.dispose();
+  }
+});
+
+test("an already-open Accounts page follows a changed Logins switch alone, without a reload", async () => {
+  await reset();
+  const page = openAccounts();
+  try {
+    await settle();
+    const before = page.seen.at(-1)!;
+    assert.deepEqual(before, OLD, "the page opened on the old settings");
+    const reads = counts();
     meshForm.field("mesh.sync-logins").pick(false);
+    assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
+    await settle();
+    assert.deepEqual(page.seen.at(-1), { ...OLD, openaiShares: false, keysShares: false }, "only the ChatGPT row and the Keys Remove question follow the Logins switch");
+    assert.deepEqual(counts(), { accounts: reads.accounts, openai: reads.openai + 1, keys: reads.keys + 1, setup: reads.setup }, "only the ChatGPT row and Keys reads are read again");
+    assert.ok(page.seen.includes(before), "the same open read held the old values before the save");
+  } finally {
+    page.dispose();
+  }
+});
+
+test("an already-open Accounts page follows changed subscriptions alone, without a reload", async () => {
+  await reset();
+  const page = openAccounts();
+  try {
+    await settle();
+    const before = page.seen.at(-1)!;
+    assert.deepEqual(before, OLD, "the page opened on the old settings");
+    const reads = counts();
     meshForm.field("mesh.subscriptions").pick("api-keys");
     assert.deepEqual(await meshForm.save(), { status: "saved", notes: [] });
     await settle();
-    const after = page.seen.at(-1)!;
-    assert.deepEqual(after, { device: "new-box", poolSelf: "new-box", openaiShares: false, openaiKeysOnly: true, keysShares: false, setupConnected: "no" }, "the already-open Accounts page follows the saved Mesh settings");
+    assert.deepEqual(page.seen.at(-1), { ...OLD, openaiShares: false, openaiKeysOnly: true, setupConnected: "no" }, "only the ChatGPT row's keys-only words and the account setup follow subscriptions");
+    assert.deepEqual(counts(), { accounts: reads.accounts + 1, openai: reads.openai + 1, keys: reads.keys, setup: reads.setup + 1 }, "the Claude accounts read follows for the pool banner; Keys is not read again");
     assert.ok(page.seen.includes(before), "the same open read held the old values before the save");
-    assert.ok(server.accountsReads > reads.accounts && server.openaiReads > reads.openai && server.keysReads > reads.keys && server.setupReads > reads.setup, "each open read was read again after the change, never on a timer");
   } finally {
     page.dispose();
   }

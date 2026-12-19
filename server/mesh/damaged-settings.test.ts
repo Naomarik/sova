@@ -1,12 +1,15 @@
 // Run: pnpm test -- server/mesh/damaged-settings.test.ts
-// B2: a peers.json that becomes unusable while Sova runs never reads as the declaration defaults beside the peer
+// B2 (user's choice (a), q16 for Search): a peers.json that becomes unusable while Sova runs — damaged, deleted,
+// or a valid file belonging to another computer (M3) — never reads as the declaration defaults beside the peer
 // list the runtime still holds (a credentials path: sync sends logins from mesh.settings() over mesh.peers()).
-// The user's choice (a), q16 for Search: keep the last good settings beside the held peer list until the runtime
-// reloads; then the mesh is off, as today. A damaged file never reads as defaults, before or after that reload.
-// Each of the five kinds of damage is done mid-run, then the hand-outs are asked without a reload (last good
-// settings), a real sync round is run (syncAll sends no login: no /api/peer/credentials request reaches the peer
-// wire while the Logins switch is off), and the runtime is allowed to reload (mesh off, no peers, still not
-// defaults). Test-side only; scratch agent dir and in-process peer wire.
+// Keep the last good settings until the runtime reloads; then the mesh is off. "Last good" is the document at
+// every good read, not only the last runtime load (M1). The Settings screen's own read follows the runtime's
+// in-force values, so a damaged or deleted file shows the last good settings, never defaults (M2); a refused
+// Save says Sova's own words, never the file's path or the parser's text (M2).
+// Each of the six kinds of damage is done mid-run, then the hand-outs and the screen's read are asked without a
+// reload (last good settings), a real sync round is run (syncAll sends no login: no /api/peer/credentials request
+// reaches the peer wire while the Logins switch is off), and the runtime is allowed to reload (mesh off, no peers).
+// Test-side only; scratch agent dir and in-process peer wire.
 // Time (R6): fresh, about 1-2 s; most of it is importing server/sync/index.ts and server/mesh/index.ts.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
@@ -15,8 +18,8 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { Hono } from "hono";
-import { homeDeps, meshApi, meshCardState, meshSelf, readMeshConfig, readMeshSettings, reloadMesh } from "./index";
-import { peersFile } from "./peers";
+import { applyMeshSettings, homeDeps, meshApi, meshCardState, meshSelf, meshSettingsRead, readMeshConfig, readMeshSettings, reloadMesh } from "./index";
+import { defaultSelfId, peersFile } from "./peers";
 import { fakeWire } from "./peer-wire-test-fixtures";
 import { ownProtocol } from "./hello";
 import { mountSync } from "../sync/index";
@@ -24,6 +27,7 @@ import { mountSync } from "../sync/index";
 const B_URL = "http://127.0.0.1:47033";
 const B_PEER = { id: "b", label: "B", nodeId: "nB", dnsName: "127.0.0.1", url: B_URL };
 const GOOD = { hostLabel: "Stored Name", sync: { settings: false, themes: false, extensions: false, logins: false }, frontDoor: "https://door-a.example", loginKinds: "api-keys" } as const;
+const DEFAULTS = { hostLabel: defaultSelfId(), sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null, loginKinds: "all" } as const;
 const home = () => ({ path: realpathSync(dirname(peersFile())), ...(homeDeps.machine() ? { machine: homeDeps.machine() } : {}) });
 const goodDoc = () => ({
   version: 1,
@@ -33,6 +37,18 @@ const goodDoc = () => ({
   frontDoor: GOOD.frontDoor,
   loginKinds: "api-keys",
 });
+/** A valid peers.json belonging to another computer: its own home, name, front door and Logins on. */
+const otherMachineDoc = () => {
+  const d: Record<string, unknown> = {
+    ...goodDoc(),
+    self: { id: "box2", label: "Other Name", home: { path: "/another/computer/sova" } },
+    sync: { settings: true, themes: true, extensions: true, logins: true },
+    frontDoor: "https://other.example",
+  };
+  delete d.loginKinds;
+  return d;
+};
+const OTHER = "another computer's valid file";
 const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string | null }) => ({
   hostLabel: s.hostLabel,
   sync: s.sync,
@@ -45,6 +61,7 @@ const damage: Record<string, (file: string) => void> = {
   "a peer entry the owner refuses": (file) => writeFileSync(file, JSON.stringify({ ...goodDoc(), peers: [{ ...B_PEER, nodeId: "" }] })),
   "an empty file": (file) => writeFileSync(file, ""),
   "a deleted file": (file) => rmSync(file, { force: true }),
+  [OTHER]: (file) => writeFileSync(file, JSON.stringify(otherMachineDoc())),
 };
 
 // This host's own logins (so a sync round that runs has something it would send), and a peer wire that answers b's
@@ -78,7 +95,7 @@ after(() => {
   dropScratchAgentDir();
 });
 
-test("a damaged peers.json mid-run: the runtime keeps the last good settings beside the held peer list, sends no logins, and never reads defaults; after reload the mesh is off", async () => {
+test("a damaged peers.json mid-run (six kinds): the runtime and Settings read keep the last good settings beside the held peer list, send no logins, and never read defaults; after reload the mesh is off", async () => {
   const problems: string[] = [];
   for (const [how, hurt] of Object.entries(damage)) {
     const file = peersFile();
@@ -93,12 +110,13 @@ test("a damaged peers.json mid-run: the runtime keeps the last good settings bes
     // Asked without a reload: no reloadMesh, no meshApi.config(), no peer call that notices the stat.
     if (!isDeepStrictEqual(meshApi.peers().map((p) => p.id), ["b"])) fail("the runtime still holds the peer list");
     if (!meshApi.enabled()) fail("the mesh is still on");
-    if (!isDeepStrictEqual(settingsOf(meshApi.settings()), GOOD)) fail(`meshApi.settings reads the defaults instead of the last good settings: ${JSON.stringify(settingsOf(meshApi.settings()))}`);
-    if (!isDeepStrictEqual(settingsOf(readMeshSettings()), GOOD)) fail("readMeshSettings reads the defaults instead of the last good settings");
+    if (!isDeepStrictEqual(settingsOf(meshApi.settings()), GOOD)) fail(`meshApi.settings reads defaults instead of the last good settings: ${JSON.stringify(settingsOf(meshApi.settings()))}`);
+    if (!isDeepStrictEqual(settingsOf(readMeshSettings()), GOOD)) fail("readMeshSettings reads defaults instead of the last good settings");
+    if (!isDeepStrictEqual(settingsOf(meshSettingsRead()), GOOD)) fail(`the Settings screen's read (meshSettingsRead) reads defaults instead of the last good settings: ${JSON.stringify(settingsOf(meshSettingsRead()))}`);
     if (meshSelf().label !== GOOD.hostLabel) fail(`meshSelf reads ${meshSelf().label} instead of the last good name`);
     const c = readMeshConfig();
     if (!c) fail("readMeshConfig stops answering while the peer list is held");
-    else if (!isDeepStrictEqual({ sync: c.sync, frontDoor: c.frontDoor, loginKinds: c.loginKinds ?? "all" }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor, loginKinds: GOOD.loginKinds })) fail("readMeshConfig reads the defaults instead of the last good settings");
+    else if (!isDeepStrictEqual({ sync: c.sync, frontDoor: c.frontDoor, loginKinds: c.loginKinds ?? "all" }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor, loginKinds: GOOD.loginKinds })) fail("readMeshConfig reads defaults instead of the last good settings");
     // A sync round from here to b: with the Logins switch off it sends no login and asks b for none.
     if (!sync.credentials) fail("the sync runtime started with the mesh");
     else {
@@ -106,15 +124,84 @@ test("a damaged peers.json mid-run: the runtime keeps the last good settings bes
       const sent = credentialRequests();
       if (sent.length) fail(`a sync round sent logins while the Logins switch is off: ${sent.join(", ")}`);
     }
-    // The runtime notices the file: the mesh goes off, as today, and the damaged file still reads no defaults.
+    // The runtime notices the file: the mesh goes off, as today.
     reloadMesh();
     if (meshApi.enabled()) fail("the mesh is off after the reload");
     if (meshApi.peers().length) fail("no peer list is held after the reload");
-    if (!isDeepStrictEqual(settingsOf(meshApi.settings()), GOOD)) fail("a damaged file reads defaults after the reload");
-    if (meshSelf().label !== GOOD.hostLabel) fail("the last good name does not hold after the reload");
-    const card = await meshCardState();
-    if (card.enabled) fail("meshCardState says the mesh is still on after the reload");
-    if (!isDeepStrictEqual({ sync: card.sync, frontDoor: card.frontDoor }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor })) fail("meshCardState reads defaults after the reload");
+    if (how === OTHER) {
+      // A foreign file turns the mesh off and reads today's defaults for a file that belongs elsewhere, never
+      // the other machine's values (its name, front door, Logins).
+      if (!isDeepStrictEqual(settingsOf(meshApi.settings()), DEFAULTS)) fail("a foreign file after reload reads today's defaults");
+      if (meshSelf().label === "Other Name") fail("the other machine's name is read after the reload");
+      if (meshSettingsRead().frontDoor === "https://other.example") fail("the other machine's front door is read after the reload");
+      if (meshSelf().label !== defaultSelfId()) fail("the host's default name is not the one read");
+    } else {
+      if (!isDeepStrictEqual(settingsOf(meshApi.settings()), GOOD)) fail("a damaged file reads defaults after the reload");
+      if (!isDeepStrictEqual(settingsOf(meshSettingsRead()), GOOD)) fail("the Settings screen's read reads defaults after the reload");
+      if (meshSelf().label !== GOOD.hostLabel) fail("the last good name does not hold after the reload");
+      const card = await meshCardState();
+      if (card.enabled) fail("meshCardState says the mesh is still on after the reload");
+      if (!isDeepStrictEqual({ sync: card.sync, frontDoor: card.frontDoor }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor })) fail("meshCardState reads defaults after the reload");
+    }
   }
   assert.deepEqual(problems, [], "a damaged peers.json must keep the last good settings and send no logins");
+});
+
+test("M1: last good is the document at every good read, not only the last runtime load; a hand-edited Logins off stands when the file is then damaged", async () => {
+  const file = peersFile();
+  const onDoc = { ...goodDoc(), sync: { settings: true, themes: true, extensions: true, logins: true }, frontDoor: null as string | null };
+  delete (onDoc as Record<string, unknown>).loginKinds;
+  writeFileSync(file, JSON.stringify(onDoc, null, 2));
+  reloadMesh();
+  assert.deepEqual(settingsOf(meshApi.settings()), { hostLabel: GOOD.hostLabel, sync: DEFAULTS.sync, frontDoor: null, loginKinds: "all" }, "loaded with Logins on");
+  wire.sent.length = 0;
+  await sync.credentials!.syncAll();
+  assert.ok(credentialRequests().length > 0, "with Logins on, a sync round asks the peer for logins");
+  // A hand edit turns Logins off and subscriptions to API keys only; no reload. The runtime reads it and keeps it.
+  writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "the hand edit is a good read and is handed out");
+  wire.sent.length = 0;
+  await sync.credentials!.syncAll();
+  assert.deepEqual(credentialRequests(), [], "with the hand-edited Logins off, no sync round asks for logins");
+  // The file is then damaged, without a reload: the document at the last good read stands, not the last loaded one.
+  writeFileSync(file, "not json");
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "the last good read (hand-edited Logins off) stands after damage");
+  assert.deepEqual(settingsOf(meshSettingsRead()), GOOD, "the Settings read also stands on the hand-edited Logins off");
+  assert.equal(meshSelf().label, GOOD.hostLabel);
+  wire.sent.length = 0;
+  await sync.credentials!.syncAll();
+  assert.deepEqual(credentialRequests(), [], "no credentials ask after damage: the last good Logins off stands");
+  reloadMesh();
+  assert.equal(meshApi.enabled(), false, "mesh off after the reload");
+  assert.deepEqual(meshApi.peers(), [], "no peers after the reload");
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "the last good read still stands after the reload");
+});
+
+test("M2: a damaged or deleted file shows the last good settings on the Settings screen; a refused Save says Sova's own words, never the path or parser text", () => {
+  const file = peersFile();
+  writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+  reloadMesh();
+  for (const how of ["damaged", "deleted"] as const) {
+    writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+    reloadMesh();
+    if (how === "damaged") writeFileSync(file, "not json");
+    else rmSync(file, { force: true });
+    const row = meshSettingsRead();
+    assert.deepEqual(settingsOf(row), GOOD, `${how}: the Settings screen shows the last good settings`);
+    const f = row.inForce;
+    assert.deepEqual(
+      { host: f["mesh.host-name"].value, sync: [f["mesh.sync-settings"].value, f["mesh.sync-themes"].value, f["mesh.sync-extensions"].value, f["mesh.sync-logins"].value], door: f["mesh.front-door"].value, kinds: f["mesh.subscriptions"].value },
+      { host: GOOD.hostLabel, sync: [false, false, false, false], door: GOOD.frontDoor, kinds: "api-keys" },
+      `${how}: the read point's in-force values are the last good ones`,
+    );
+    reloadMesh();
+    assert.deepEqual(settingsOf(meshSettingsRead()), GOOD, `${how}: after reload the Settings screen still shows the last good settings, never defaults`);
+  }
+  // A Save on the damaged file is refused in Sova's own words, without the file's path or the parser's text.
+  writeFileSync(file, "not json");
+  const rejected = applyMeshSettings({ hostLabel: "New Name" });
+  assert.equal(rejected.status, 409);
+  const error = (rejected.body as { error: string }).error;
+  assert.equal(error, "The mesh settings file can't be read; fix or remove it first.");
+  assert.ok(!error.includes("peers.json") && !/JSON|Parse|Unexpected|\//.test(error), `no path or parser text: ${error}`);
 });

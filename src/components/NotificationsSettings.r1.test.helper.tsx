@@ -79,6 +79,9 @@ function state(name: string, shows: readonly string[], edit?: (form: FormBinding
   return {
     shows,
     async enter({ forms }) {
+      // Let a previous SSR render's deferred cleanup (PageView's endVisit clears every action's error, kit item 92) run
+      // before this state builds its own actions, or a failed action's error would be cleared before this state draws.
+      await new Promise((r) => setTimeout(r, 0));
       edit?.(forms[0]!);
       const source = await snapshotSource(snap);
       const actions: Record<string, ActionBinding> = {};

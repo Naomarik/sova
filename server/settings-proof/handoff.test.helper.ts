@@ -380,10 +380,10 @@ export interface HandOffTestOptions {
   outside?: Readonly<Record<string, { provenIn: string; why: string }>>;
   /**
    * Where in the record each carried module's part sits (dotted record paths, "on.profile"), for a kind that carries more
-   * than one: then an obliged follower is alive only when the record changes under the parts of the carried modules its
+   * than one: then an obliged follower is alive only when the record changes under the part of EACH carried module its
    * own `by` names (a follower naming none: anywhere). So one module's change can't stand in for another's dead
-   * hand-off (a default the start no longer applies, seen only because the loader follows the same setting). Every
-   * carried module must have a part.
+   * hand-off (a default the start no longer applies, seen only because the chat's own model check follows the same
+   * setting). Parts may overlap where two modules hand on the same thing. Every carried module must have a part.
    */
   sections?: Readonly<Record<string, readonly string[]>>;
   /**
@@ -393,11 +393,10 @@ export interface HandOffTestOptions {
   sweptHere?: readonly SettingId[];
 }
 
-/** The record paths an obliged follower must change: its carried modules' parts; null when any change counts. */
-export function partsOf(f: { by: readonly string[] }, h: Pick<HandOff, "carries">, sections?: Readonly<Record<string, readonly string[]>>): string[] | null {
-  if (!sections) return null;
-  const mods = f.by.filter((m) => h.carries.includes(m));
-  return mods.length ? mods.flatMap((m) => sections[m] ?? []) : null;
+/** Each carried module an obliged follower names, with the record paths it must change; empty when any change counts. */
+export function partsOf(f: { by: readonly string[] }, h: Pick<HandOff, "carries">, sections?: Readonly<Record<string, readonly string[]>>): { module: string; parts: readonly string[] }[] {
+  if (!sections) return [];
+  return f.by.filter((m) => h.carries.includes(m)).map((module) => ({ module, parts: sections[module] ?? [] }));
 }
 
 /**
@@ -510,15 +509,12 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
         if (out) return assert.ok(!r.changed, `${name}: listed as outside the record (${out.why}) and it changes the record now: take it out of the list`);
         assert.ok(r.tried.length >= 1, `${c.id} × ${context} (${by}): no value could be written (${r.how}; refused: ${r.refused.join("; ") || "none"})`);
         assert.ok(r.changed, `DEAD: ${c.id} × ${context} (by ${by}) via ${h.by}: every value tried (${r.tried.map(show).join(", ")}, written by its ${r.how}) left the record unchanged`);
-        // Each follower at a moment this record is handed over, where its own carried modules put their part.
+        // Each follower at a moment this record is handed over: each carried module it names, in that module's own part.
         const dead = c.followers
           .filter((f) => f.context === context && opts.moments.includes(f.when))
-          .map((f) => ({ f, parts: partsOf(f, h, opts.sections) }))
-          .filter(({ parts }) => parts !== null && !r.paths.some((p) => under(p, parts)));
-        assert.deepEqual(
-          dead.map(({ f, parts }) => `DEAD: ${c.id} × ${context} by ${f.by.join(", ")}: its part of the record (${parts!.join(", ")}) is unchanged; it changed only at ${r.paths.join(", ")}`),
-          [],
-        );
+          .flatMap((f) => partsOf(f, h, opts.sections).filter(({ parts }) => !r.paths.some((p) => under(p, parts))))
+          .map(({ module, parts }) => `DEAD: ${c.id} × ${context} by ${module}: its part of the record (${parts.join(", ")}) is unchanged; it changed only at ${r.paths.join(", ")}`);
+        assert.deepEqual([...new Set(dead)], []);
       });
     }
 

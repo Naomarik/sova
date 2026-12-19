@@ -116,7 +116,8 @@ export const OPTIONS: HandOffTestOptions = {
   // Each carried module's part: what the chat's build hands pi and opens it on (chat-manager.ts), the default the
   // POST's start applied, kept in the chat's profile entry, or its refusal (default-start.ts), and the loader's rule.
   sections: {
-    "server/chat-manager.ts": ["flags", "on"],
+    // The chat's build also takes its loader's rule from the folder rule (loadoutState.rule): both modules own it.
+    "server/chat-manager.ts": ["flags", "on", "rule"],
     "server/default-start.ts": ["start", "defaultNotApplied"],
     "server/projects/folder-rule.ts": ["rule"],
   },

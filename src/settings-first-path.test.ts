@@ -1,8 +1,11 @@
-// Settings stays off the app's first load: walking every static import from src/main.tsx (never an `import()`, never
-// a type-only import), no module on that path is a settings declaration, Kit's pages or kit, the find index, or a
+// Settings stays off the app's first load: walking every import from src/main.tsx that runs when its module loads
+// (a static import, or an `import()` outside every function; never a type-only import, never an `import()` a function
+// makes later), no module on that path is a settings declaration, Kit's pages, kit or form rows, the find index, or a
 // Settings screen. Only the openers (settings-nav, the address parser, the import-free screen-name table) and the
 // form components the whole app uses are on it. The first-load size limit (scripts/bundle-size.ts) is the byte guard;
 // this names what may never ride on the first path, whatever its size.
+//
+// Its time is TypeScript's parse of the ~600 files on the path (each read once, then cached for every walk here).
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,20 +23,21 @@ const NEVER: readonly [RegExp, string][] = [
   [/^src\/lib\/settings-pages\//, "Kit's pages"],
   [/^src\/lib\/settings-kit\//, "the settings kit"],
   [/^src\/lib\/settings-forms\//, "a screen's form"],
+  [/^src\/components\/form\/(rows|list-row|model-row|editor)\.tsx$|^src\/components\/form\/model-catalog\.ts$/, "the form kit's settings rows"],
   [/^src\/lib\/settings\/(search|find-world|find-facts|find-index|find-keys|page-sections|kit-drawn|screen-scope|where-when)\.ts$/, "the frame's lazy parts"],
   [/^src\/components\/[A-Za-z]*Settings\.tsx$/, "a Settings screen"],
   [/^src\/components\/settings\//, "a Settings screen's part"],
 ];
 
-/**
- * Kit files the app-wide form components need, each a leaf: it imports nothing relative, so it can never become a door
- * to the rest of the kit. The form kit's ModelRow (src/components/form/model-row.tsx) shares one live model list
- * through shared-read.ts, a 39-line Solid helper.
- */
-const LEAF_EXCEPTIONS = new Set(["src/lib/settings-kit/shared-read.ts"]);
+/** A file's imports that run when it loads, parsed once per run (keyed by path and text, so a throwaway tree's rewrite reparses). */
+const parsed = new Map<string, string[]>();
 
-function staticImports(file: string): string[] {
-  const src = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+function loadImports(file: string): string[] {
+  const text = readFileSync(file, "utf8");
+  const key = `${file}\0${text}`;
+  const hit = parsed.get(key);
+  if (hit) return hit;
+  const src = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out: string[] = [];
   for (const node of src.statements) {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -44,6 +48,16 @@ function staticImports(file: string): string[] {
     }
     if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) && !node.isTypeOnly) out.push(node.moduleSpecifier.text);
   }
+  // An `import()` runs at load unless a function holds it (a function runs it later, if ever: `lazy(() => import(…))`).
+  if (text.includes("import(")) {
+    const visit = (node: ts.Node): void => {
+      if (ts.isFunctionLike(node)) return;
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments[0] && ts.isStringLiteral(node.arguments[0])) out.push(node.arguments[0].text);
+      ts.forEachChild(node, visit);
+    };
+    visit(src);
+  }
+  parsed.set(key, out);
   return out;
 }
 
@@ -62,7 +76,7 @@ function firstPath(root: string, main: string): { seen: string[]; found: string[
   const queue = [main];
   while (queue.length) {
     const file = queue.shift()!;
-    for (const spec of staticImports(file)) {
+    for (const spec of loadImports(file)) {
       const next = resolveSpec(file, spec);
       if (next && !seen.has(next)) {
         seen.set(next, file);
@@ -72,7 +86,7 @@ function firstPath(root: string, main: string): { seen: string[]; found: string[
   }
   const rel = (f: string) => relative(root, f).replace(/\\/g, "/");
   const chain = (f: string): string => (seen.get(f) ? `${chain(seen.get(f)!)} → ${rel(f)}` : rel(f));
-  const found = [...seen.keys()].flatMap((f) => (LEAF_EXCEPTIONS.has(rel(f)) ? [] : NEVER.filter(([re]) => re.test(rel(f)))).map(([, what]) => `${what}: ${chain(f)}`));
+  const found = [...seen.keys()].flatMap((f) => NEVER.filter(([re]) => re.test(rel(f))).map(([, what]) => `${what}: ${chain(f)}`));
   return { seen: [...seen.keys()].map(rel), found };
 }
 
@@ -82,12 +96,6 @@ test("no settings declaration, Kit page or kit, find index or Settings screen is
   // The walk itself reaches the openers, so an empty answer isn't a walk that went nowhere.
   for (const opener of ["src/lib/settings-nav.ts", "src/lib/settings/address.ts", "shared/settings-screen-names.ts"]) {
     assert.ok(seen.includes(opener), `${opener} is on the first path`);
-  }
-});
-
-test("each allowed kit file on the first path stays a leaf: it imports nothing relative", () => {
-  for (const f of LEAF_EXCEPTIONS) {
-    assert.deepEqual(staticImports(resolve(ROOT, f)).filter((spec) => spec.startsWith(".")), [], f);
   }
 });
 
@@ -114,9 +122,19 @@ test("the walk: a type-only import of a declaration passes, a value import of it
       'import "../shared/settings/index";',
       'export { ALL } from "../shared/settings/index";',
     ];
+    // An import() at the top level runs as the module loads, wherever it sits outside a function.
+    loads.push('void import("../shared/settings/index");', 'const ready = import("../shared/settings/index");', 'if (location.hash) await import("../shared/settings/index");');
     for (const line of loads) {
       assert.deepEqual(run(`${line}\n`), ["a settings declaration (shared/settings/*): src/main.tsx → shared/settings/index.ts"], line);
     }
+    // An import() a function makes runs later, if ever: it is off the path.
+    const later = [
+      'export const load = () => import("../shared/settings/index");',
+      'export function load() { return import("../shared/settings/index"); }',
+      'export const lazyScreen = lazy(() => import("../shared/settings/index"));',
+      'export class Opener { open() { return import("../shared/settings/index"); } }',
+    ];
+    for (const line of later) assert.deepEqual(run(`${line}\n`), [], line);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

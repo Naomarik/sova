@@ -55,7 +55,30 @@ export function rowOf(d: Decl): FindRow {
 }
 
 /** The rows of the declarations search may list: every one but a secret, in the declarations' order. */
-export const rowsOf = (decls: readonly Decl[]): FindRow[] => decls.filter((d) => !d.secret).map(rowOf);
+/**
+ * A declared part's row (item 52: a button declared in a base setting's or action's `parts`): its own label, with
+ * its base declaration's kind and flags, its id `<base id>#<key>`; the find box places it in its base's section and
+ * hides it with its base.
+ */
+const partRowsOf = (d: Decl): FindRow[] => {
+  const parts = (d as { parts?: readonly { key: string; label: string }[] }).parts;
+  if (!parts || parts.length === 0) return [];
+  return parts.map((p): FindRow => [`${d.id}#${p.key}`, d.kind, p.label, tokensOf([p.label]), namesOf([p.label]), isSetting(d) && d.setElsewhere ? 1 : 0, d.visibleWhen ? 1 : 0, d.available ? 1 : 0]);
+};
+
+/**
+ * The find rows of a declaration list. A secret is never listed; neither is a fact some visibleWhen names (a
+ * condition-only fact, item 134: held under the parity allowance like MSH-012's mesh.on): it has no drawn row to
+ * jump to, and needs no page section. A declaration with `parts` (item 52) is followed by one row per part.
+ */
+export const rowsOf = (decls: readonly Decl[], drawnFacts: ReadonlySet<string> = new Set()): FindRow[] => {
+  const conditionFacts = new Set(decls.flatMap((d) => (d.visibleWhen ? [d.visibleWhen.setting] : [])));
+  // Only a fact that is condition-only (named by a visibleWhen and drawn nowhere) has no row: a fact both drawn and
+  // used as a condition keeps its find entry. A declaration with `parts` (item 52) is followed by one row per part.
+  return decls
+    .filter((d) => !d.secret && !(d.kind === "fact" && conditionFacts.has(d.id) && !drawnFacts.has(d.id)))
+    .flatMap((d) => [rowOf(d), ...partRowsOf(d)]);
+};
 
 /**
  * The whole index over a page list, in page order: each screen's destination, its sections (from the

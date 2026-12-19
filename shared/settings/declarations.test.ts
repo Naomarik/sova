@@ -339,3 +339,49 @@ test("general.worker-priority's parse is pi-config's parseNice: the same accepte
   assert.deepEqual(edges.map((raw) => parseNice(raw)), expected, "pi-config's parseNice differs from the declaration's parse");
   for (const raw of edges) assert.deepEqual(parse(raw), parseNice(raw), `parse(${String(raw)}) differs between general.ts and pi-config`);
 });
+
+test("a confirm gate needs a question, a label, a word and a field of its own", () => {
+  const base = { id: "decisions.gate-probe", label: "Gate", effects: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const };
+  const gate = { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" };
+  const ok = action({ ...base, confirm: "Delete it?", confirmGate: gate, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] });
+  assert.deepEqual(ok.confirmGate, gate);
+  assert.throws(() => action({ ...base, confirmGate: gate }), /has a confirm gate but no question to ask it with/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, label: " " } }), /confirm gate has no label/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, word: "" } }), /confirm gate has no word/);
+  assert.throws(() => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "a b" } }), /needs a key with no spaces or #/);
+  assert.throws(
+    () => action({ ...base, confirm: "Delete it?", confirmGate: { ...gate, field: "delete-data" }, confirmOptions: [{ key: "delete-data", label: "Also delete its data" }] }),
+    /is also a confirm option's key/,
+  );
+  // Allowed beside a confirmBy question too.
+  const by = action({ ...base, confirm: "Type {x}", confirmBy: { module: "src/lib/x.ts", name: "q" }, confirmGate: gate });
+  assert.equal(by.confirmGate?.word, "UNLINK");
+});
+
+test("a part of a setting or action is declared with plain words: a part key, a label, an optional question, each once", () => {
+  const effects = [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const;
+  const baseAction = { id: "decisions.unlink-probe", label: "Unlink", effects };
+  const okAction = action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "retry-now", label: "Try Again", confirm: "Try again?" }] });
+  assert.deepEqual(okAction.parts?.map((p) => p.key), ["cancel", "retry-now"]);
+  assert.equal(okAction.parts?.[1]?.confirm, "Try again?");
+  const settingBase = {
+    id: "decisions.parts-probe",
+    kind: "composite" as const,
+    label: "Probe",
+    default: {},
+    store: "decisions" as const,
+    key: "probe",
+    save: "staged" as const,
+    followers: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const,
+  };
+  const okSetting = setting<unknown>({ ...settingBase, parts: [{ key: "entry", label: "Use These Settings" }] });
+  assert.deepEqual(okSetting.parts, [{ key: "entry", label: "Use These Settings" }]);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "a#b", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "Cancel", label: "X" }] }), /needs a part key/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: " " }] }), /has no label/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel" }, { key: "cancel", label: "Again" }] }), /names part "cancel" twice/);
+  assert.throws(() => action({ ...baseAction, parts: [{ key: "cancel", label: "Cancel", confirm: " " }] }), /has a blank confirm/);
+  assert.throws(() => setting<unknown>({ ...settingBase, parts: [{ key: "a b", label: "X" }] }), /needs a part key/);
+});

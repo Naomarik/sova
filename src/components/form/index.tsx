@@ -93,6 +93,20 @@ type AreaAttrs = Omit<JSX.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" |
 type BoxProps<A> = FieldProps & A & { value: string; onInput(raw: string): void; inputClass?: string };
 export type TextFieldProps = BoxProps<InputAttrs>;
 
+/**
+ * A text box's input event (items 119, 133): while the box is held (readOnly, aria-disabled because its own write
+ * runs) the browser may still fire input (paste, IME): put the DOM value back to `was` so the box shows what it
+ * held, and apply nothing. Otherwise apply the box's current value. Returns whether it applied.
+ */
+export function boxInput(el: { value: string }, held: boolean, was: string, apply: (raw: string) => void): boolean {
+  if (held) {
+    el.value = was;
+    return false;
+  }
+  apply(el.value);
+  return true;
+}
+
 /** A box that keeps what was typed: `input` for one line, `textarea` for long text. */
 function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textarea" }) {
   const [f, own, rest] = splitProps(props, FIELD_KEYS, ["value", "onInput", "inputClass", "tag"]);
@@ -101,7 +115,17 @@ function Box(props: BoxProps<InputAttrs | AreaAttrs> & { tag: "input" | "textare
       {...f}
       value={own.value}
       control={(aria) => (
-        <Dynamic component={own.tag} class={cls("input", own.tag === "textarea" && "textarea", own.inputClass)} {...rest} {...aria} value={own.value} onInput={(e: InputEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => own.onInput(e.currentTarget.value)} />
+        <Dynamic
+          component={own.tag}
+          class={cls("input", own.tag === "textarea" && "textarea", own.inputClass)}
+          {...rest}
+          {...aria}
+          value={own.value}
+          onInput={(e: InputEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
+            const el = e.currentTarget as unknown as { value: string };
+            boxInput(el, props.readOnly === true, own.value, own.onInput);
+          }}
+        />
       )}
     />
   );
@@ -145,7 +169,16 @@ export function Select(
               <For each={own.options}>{(o) => <span>{typeof o.label === "string" || typeof o.label === "number" ? o.label : null}</span>}</For>
             </span>
           </Show>
-          <select class={cls("select", own.selectClass)} {...rest} {...aria} onChange={(e) => own.onChange(e.currentTarget.value, e.currentTarget)}>
+          <select
+            class={cls("select", own.selectClass)}
+            {...rest}
+            {...aria}
+            onChange={(e) => {
+              // Item 119: a select drawn aria-disabled (its own write runs) ignores changes, so focus stays on it.
+              if (rest.disabled || (rest as Record<string, unknown>)["aria-disabled"] === "true") return;
+              own.onChange(e.currentTarget.value, e.currentTarget);
+            }}
+          >
             <For each={own.options}>
               {(o) => (
                 <option value={o.value} selected={o.value === own.value}>

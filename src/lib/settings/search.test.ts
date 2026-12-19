@@ -14,16 +14,27 @@ const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secre
 /** Set elsewhere (a chat's menu): not listed until a screen's section places them. */
 const SET_ELSEWHERE_IDS = ["general.worker-priority", "memory.new-chats-type", "outreach.org-senders", "overseer.memory", "summaries.line-models"];
 /** Conditional declarations: listed while their live state says shown and available. */
-const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu", "public-links.account", "public-links.gateway", "public-links.ingress-port"];
+const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu", "mesh.subscriptions", "mesh.sync-logins", "public-links.account", "public-links.gateway", "public-links.ingress-port"];
+/** Condition-only facts (item 134): named by a visibleWhen, with no drawn row; never listed. */
+const CONDITION_FACT_IDS = ["mesh.on"];
 /** A live lookup that says every declaration is shown and available on this computer now. */
 const ALL_SHOWN = () => ({ shown: true, available: true });
 const LISTED_IDS = all
   .map((d) => d.id)
-  .filter((id) => !SECRET_IDS.includes(id) && !SET_ELSEWHERE_IDS.includes(id))
+  .filter((id) => !SECRET_IDS.includes(id) && !SET_ELSEWHERE_IDS.includes(id) && !CONDITION_FACT_IDS.includes(id))
   .sort();
 const UNCONDITIONAL_IDS = LISTED_IDS.filter((id) => !CONDITIONAL_IDS.includes(id));
 const NO_SECTIONS = () => [];
 const sectionsOn = (screen: string, sections: readonly SearchSection[]) => (s: string) => (s === screen ? sections : []);
+
+test("item 134: a condition-only fact (mesh.on) has no find entry even with a lookup saying everything shows", () => {
+  for (const id of CONDITION_FACT_IDS) {
+    const d = declOf(id)!;
+    assert.ok(all.some((x) => x.visibleWhen?.setting === id), `${id} is named by some visibleWhen`);
+    assert.equal(d.kind, "fact", `${id} is a fact`);
+  }
+  assert.ok(!buildIndex(PAGES, { visibility: ALL_SHOWN }).some((e) => e.id !== undefined && CONDITION_FACT_IDS.includes(e.id)), "a condition-only fact is never listed");
+});
 
 test("every listed id exists in the declarations, and every screen has its one destination", () => {
   const entries = buildIndex(PAGES);
@@ -50,7 +61,7 @@ test("with no lookup and no screen placing them, only the unconditional declarat
   assert.deepEqual(all.filter((d) => d.secret).map((d) => d.id).sort(), SECRET_IDS);
   assert.deepEqual(all.filter((d) => isSetting(d) && d.setElsewhere).map((d) => d.id).sort(), SET_ELSEWHERE_IDS);
   // No lookup: conditional declarations are left out; every unconditional one is listed.
-  assert.deepEqual(all.filter((d) => !d.secret && (d.visibleWhen || d.available)).map((d) => d.id).sort(), ["experimental.briefing-mode", "general.agent-cpu", "public-links.account", "public-links.gateway", "public-links.ingress-port"]);
+  assert.deepEqual(all.filter((d) => !d.secret && (d.visibleWhen || d.available)).map((d) => d.id).sort(), ["experimental.briefing-mode", "general.agent-cpu", "mesh.subscriptions", "mesh.sync-logins", "public-links.account", "public-links.gateway", "public-links.ingress-port"]);
   assert.deepEqual(buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort(), UNCONDITIONAL_IDS);
   // A lookup saying shown and available includes them; then every non-secret, non-set-elsewhere declaration is listed.
   assert.deepEqual(buildIndex(PAGES, { visibility: ALL_SHOWN }).flatMap((e) => (e.id ? [e.id] : [])).sort(), LISTED_IDS);

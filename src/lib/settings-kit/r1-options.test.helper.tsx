@@ -14,6 +14,9 @@ export const OWN_WORDS = {
   saveUnchanged: "Your alignment settings are unchanged.",
 };
 
+/** A screen whose form says what a save that landed in part left saved (item 72, Overseer's OVR-007). */
+export const PARTIAL_WORDS = { ...OWN_WORDS, savePartial: "Your other changes were saved." };
+
 /**
  * Each of the two forms says its own banners (page.tsx PageWords as a function), as Public links and Visitor logging
  * do; the page with two forms also names its one failed-read banner title (`readFailedPage`).
@@ -124,6 +127,27 @@ export const CLEANUP_STATES = {
     enter: async () => {
       cleanupLog.push("prepared");
       return { views: { probe: () => cleanupLog.join(",") } };
+    },
+  },
+};
+
+// Item 115: a page-level condition over a probe fact, with named states driving the fact's answer.
+export const PROBE_WORDS = { readFailed: "Couldn't read the test settings." };
+let probeAnswer: unknown = "ready";
+export const PROBE = (id: string) => (id === "voice.status" ? probeAnswer : undefined);
+export const PROBE_STATES = {
+  "probe-ready": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "ready";
+      return {};
+    },
+  },
+  "probe-not-installed": {
+    shows: [],
+    enter: async () => {
+      probeAnswer = "not-installed";
+      return {};
     },
   },
 };

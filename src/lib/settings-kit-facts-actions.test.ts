@@ -4,10 +4,10 @@
 // FactRow and ButtonRow (src/components/form/page.tsx, rendered with Solid's SSR build).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
-import { action as declareAction } from "../../shared/settings/declare";
+import type { ConfirmAnswer, ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { action as declareAction, setting as declareSetting } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
-import { createAction } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors, createAction, createActionPart } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
 import { createFact } from "./settings-kit/facts";
 
@@ -22,6 +22,7 @@ const html = (f: () => unknown) =>
     .replace(/<!--[\s\S]*?-->/g, "");
 
 const okTransport: Transport = async () => Response.json({});
+const qs = (q: import("../../shared/settings-kit").ConfirmQuestion): string => (typeof q === "string" ? q : q.join("\n"));
 
 // A fact's options are required, and `failed` with them: the kit has no failure words of its own (no kit default).
 // @ts-expect-error a fact needs its screen's options
@@ -96,7 +97,7 @@ test("createAction: asks the declaration's own question first; declined runs not
   }, okTransport, plainCells);
   const asked: string[] = [];
   const declined = await action.press(async (q) => {
-    asked.push(q);
+    asked.push(qs(q));
     return false;
   });
   assert.deepEqual(asked, [decl.confirm], "the declaration's words, as given");
@@ -190,7 +191,7 @@ test("createAction: a confirmBy declaration needs the screen's question builder;
     question: () => "Remove the login “Laptop”? Its saved sign-in is deleted.",
   });
   const declined = await action.press(async (q) => {
-    asked.push(q);
+    asked.push(qs(q));
     return false;
   });
   assert.deepEqual(asked, ["Remove the login “Laptop”? Its saved sign-in is deleted."]);
@@ -213,7 +214,7 @@ test("Extensions' four confirmBy declarations ask the shared builders' own words
     const asked: string[] = [];
     // The screen's question is the builder's output, not a literal: the words asked equal what the builder built.
     const action = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => reviewTitle(mode, TITLE) });
-    assert.deepEqual(await action.press(async (q) => (asked.push(q), false)), { status: "skipped", why: "clean" });
+    assert.deepEqual(await action.press(async (q) => (asked.push(qs(q)), false)), { status: "skipped", why: "clean" });
     assert.deepEqual(asked, [built], `${id}: the question asked is the builder's own output`);
   }
   const remove = SETTINGS["extensions.remove"];
@@ -222,7 +223,7 @@ test("Extensions' four confirmBy declarations ask the shared builders' own words
   assert.equal(built, fill(remove.confirm!));
   const asked: string[] = [];
   const action = createAction(remove, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => removeQuestion(TITLE) });
-  await action.press(async (q) => (asked.push(q), false));
+  await action.press(async (q) => (asked.push(qs(q)), false));
   assert.deepEqual(asked, [built]);
 });
 
@@ -237,12 +238,12 @@ test("createAction: a confirm's options are offered with their declared defaults
     ],
     effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
   });
-  const runs: Record<string, boolean>[] = [];
+  const runs: Record<string, boolean | string>[] = [];
   const binding = createAction(probe, async (_t, chosen) => (runs.push({ ...chosen }), { status: "saved", notes: [] }), okTransport, plainCells);
   let askedQ = "";
   let askedOptions: readonly ConfirmOptionAsk[] = [];
   const out = await binding.press(async (q, options) => {
-    askedQ = q;
+    askedQ = qs(q);
     askedOptions = options;
     return true;
   });
@@ -329,7 +330,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
   assert.match(out, /<span class="field-label">Chats folder<\/span>/);
   assert.match(out, /<span class="fact-value">~\/sova\/chats<\/span>/);
   assert.match(out, /Where chats live\./);
-  assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*type="button"[^>]*class="button"[^>]*>Check Now<\/button>/);
   assert.match(out, /Asks Sova about updates now\./);
   assert.doesNotMatch(out, /Reading…|field-error/);
 });
@@ -373,6 +374,40 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
     () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact } })),
     /general's page draws the button general\.check-now, which the screen doesn't bind/,
   );
+});
+
+test("item 11: a fact's or button's visibleWhen is transitive: it is hidden while the declaration its condition names is itself hidden", async () => {
+  const { createForm } = await import("./settings-kit/form");
+  const { knowDeclarations } = await import("./settings-kit/declarations");
+  knowDeclarations({ "experimental.team-briefing": SETTINGS["experimental.team-briefing"], "experimental.briefing-mode": SETTINGS["experimental.briefing-mode"] });
+  const form = createForm(
+    {
+      screen: "experimental",
+      label: "Experimental",
+      save: "staged",
+      settings: ["experimental.team-briefing", "experimental.briefing-mode"],
+      read: async () => ({ values: { "experimental.team-briefing": false, "experimental.briefing-mode": "all" } }),
+      write: async () => ({ ok: false, outcome: "failed", message: "x", partial: false }),
+    } as never,
+    okTransport,
+    plainCells,
+  );
+  await form.load();
+  // The condition's value holds ("all"), but experimental.briefing-mode is hidden (team briefing is off): hidden too.
+  const decl = declareAction({
+    id: "general.probe-transitive",
+    label: "Probe",
+    visibleWhen: { setting: "experimental.briefing-mode", equals: "all", because: "Choose All at once first." },
+    effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
+  });
+  knowDeclarations({ "general.probe-transitive": decl });
+  const bound = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
+  const probePage: Page<"general"> = { screen: "general", sections: [{ id: "probe", items: [{ button: "general.probe-transitive" as never }] }] };
+  const draw = (f: typeof form) =>
+    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never }));
+  assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
+  form.field("experimental.team-briefing").pick(true);
+  assert.match(draw(form), /data-item="general\.probe-transitive"/);
 });
 
 test("the render check loads a screen's facts (R1Parts.facts), so a page that draws a fact renders it with its mark", async () => {
@@ -420,10 +455,10 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
   const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
-  assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/);
 });
 
-test("a fact says nothing of its own while its page's read failed: the banner alone says the server's text (item 58)", async () => {
+test("a fact says nothing of its own while its page's read failed: the banner says the screen's own words only, never the server's or the fact's text (items 58, 118)", async () => {
   const { elementsOf, failingFacts, rawOutsideBanner, R1_FACT_RAW, R1_READ_FAILED, formsOver } = await import("./settings-kit/r1.test.helper");
   const { FORMS } = await import("./settings-forms/index");
   const forms = formsOver(FORMS.alignment, { read: "fail" });
@@ -440,4 +475,197 @@ test("a fact says nothing of its own while its page's read failed: the banner al
     const row = elementsOf(out, "memory.how-it-works")[0]!;
     assert.doesNotMatch(row, /field-error|Kept per chat|aria-busy/, "the fact row is quiet");
   }
+});
+
+test("item 101: createAction fills a declared confirm's {…} template from plain data: a missing key throws, extra keys are ignored, a confirmBy declaration ignores values", async () => {
+  const decl = SETTINGS["keyboard.delete-set"];
+  assert.match(decl.confirm!, /\{the set and the keys you chose in it\}/);
+  let ran = 0;
+  const filled = createAction(decl, async () => (ran++, { status: "saved", notes: [] }), okTransport, plainCells, {
+    values: { "the set and the keys you chose in it": "Default goes", "a key no template names": "ignored" },
+  });
+  const asked: string[] = [];
+  assert.deepEqual(await filled.press(async (q) => (asked.push(qs(q)), false)), { status: "skipped", why: "clean" });
+  assert.deepEqual(asked, ["Default goes away. Your other sets stay."], "the declaration's own words with the value filled");
+  assert.equal(ran, 0, "declined runs nothing");
+  assert.deepEqual(await filled.press(async (q) => (asked.push(qs(q)), true)), { status: "saved", notes: [] });
+  assert.equal(ran, 1);
+  // A missing key throws when the binding is made, naming the action and placeholder.
+  assert.throws(
+    () => createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells),
+    /settings kit: keyboard\.delete-set's confirm needs a value for \{the set and the keys you chose in it\}: pass values/,
+  );
+  // One of two placeholders missing: the missing one is named.
+  const two = declareAction({ id: "general.probe-fill", label: "Probe", confirm: "First {a}, second {b}.", effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }] });
+  assert.throws(() => createAction(two, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { values: { a: "A" } }), /\{b\}/);
+  const ok = createAction(two, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { values: { a: "A", b: "B", extra: "ignored" } });
+  let twoQ = "";
+  await ok.press(async (q) => ((twoQ = qs(q)), false));
+  assert.equal(twoQ, "First A, second B.");
+  // A confirmBy declaration's words come from question(); values are ignored.
+  const by = createAction(SETTINGS["extensions.add"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => "Add X?", values: { title: "ignored" } });
+  let byQ = "";
+  await by.press(async (q) => ((byQ = qs(q)), false));
+  assert.equal(byQ, "Add X?");
+});
+
+test("item 110: a typed-word gate asks with its label/word/field; only the exact word (case-sensitive, untrimmed) runs; the typed field reaches run; asking()/typed() clear on open, answer, cancel and the visit's end", async () => {
+  const gated = declareAction({
+    id: "general.probe-gate",
+    label: "Unlink Number",
+    confirm: "Unlinking logs this device out. Type UNLINK to confirm.",
+    confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" },
+    effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
+  });
+  const runs: Record<string, boolean | string>[] = [];
+  const binding = createAction(gated, async (_t, chosen) => (runs.push({ ...chosen }), { status: "saved", notes: [] }), okTransport, plainCells);
+  assert.equal(binding.asking(), null);
+  assert.equal(binding.typed(), "");
+  // Opening with a held ask: asking() carries the question and gate; the typed text resets on open; a second press is busy.
+  binding.input("stale");
+  let resolve!: (a: ConfirmAnswer) => void;
+  let seenGate: unknown;
+  let typedWhenAsked: string | undefined;
+  const first = binding.press(async (q, _options, gate) => {
+    seenGate = gate;
+    typedWhenAsked = binding.typed();
+    assert.equal(qs(q), gated.confirm);
+    return new Promise<ConfirmAnswer>((r) => (resolve = r));
+  });
+  assert.equal(binding.asking()?.question, gated.confirm);
+  assert.deepEqual(binding.asking()?.gate, gated.confirmGate);
+  assert.deepEqual(seenGate, gated.confirmGate);
+  assert.equal(typedWhenAsked, "", "the typed text clears on open");
+  assert.deepEqual(await binding.press(async () => true), { status: "skipped", why: "busy" }, "a second press while asking is busy");
+  binding.input("UNLINK");
+  assert.equal(binding.typed(), "UNLINK");
+  resolve({ yes: true, options: {}, typed: "UNLINK" });
+  assert.deepEqual(await first, { status: "saved", notes: [] });
+  assert.equal(binding.asking(), null, "the answer closes the confirm");
+  assert.equal(binding.typed(), "", "the typed text clears on the answer");
+  assert.deepEqual(runs, [{ confirm: "UNLINK" }], "the typed word reaches the run under the gate's field");
+  // Wrong case, an extra space, empty and a suffix all refuse: the run doesn't happen.
+  for (const typed of ["unlink", "UNLINK ", " UNLINK", "", "UNLINK!"]) {
+    assert.deepEqual(await binding.press(async () => ({ yes: true, options: {}, typed })), { status: "skipped", why: "invalid" }, `"${typed}" must not run`);
+  }
+  assert.equal(runs.length, 1, "no refused gate word ran");
+  assert.equal(binding.asking(), null);
+  assert.equal(binding.typed(), "");
+  // A cancel clears asking and typed.
+  const cancelled = binding.press(async () => {
+    binding.input("UNL");
+    return false;
+  });
+  assert.ok(binding.asking() !== null);
+  assert.deepEqual(await cancelled, { status: "skipped", why: "clean" });
+  assert.equal(binding.asking(), null);
+  assert.equal(binding.typed(), "");
+  // The visit's end clears an open confirm and its typed text (item 92's endVisit).
+  void binding.press(() => new Promise<ConfirmAnswer>(() => {}));
+  assert.ok(binding.asking());
+  binding.input("UNLINK");
+  endVisit([], [binding]);
+  assert.equal(binding.asking(), null, "the visit's end closes the confirm");
+  assert.equal(binding.typed(), "", "the visit's end clears the typed text");
+});
+
+test("item 52: createActionPart makes a part of a declared action or composite setting from its declared words: its mark, label, question, press, refusal and busy; a key the declaration doesn't list throws", async () => {
+  const calls: string[] = [];
+  const transport: Transport = async (path) => {
+    calls.push(path);
+    return Response.json({});
+  };
+  const base = declareAction({
+    id: "general.check-now",
+    label: "Check Now",
+    effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }],
+    parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again", confirm: "Try again? {what}" }],
+  });
+  const settingBase = declareSetting<Record<string, unknown>>({
+    id: "decisions.parts-probe",
+    kind: "composite",
+    label: "Probe",
+    default: {},
+    store: "decisions",
+    key: "parts-probe",
+    save: "staged",
+    followers: [{ context: "decisions", when: "at-once", by: ["server/x.ts"] }] as const,
+    parts: [{ key: "entry", label: "Use These Settings" }],
+  });
+  // A part of an action and a part of a composite setting: the mark is <base id>#<key>, the words the declaration's.
+  const cancel = createActionPart(base, "cancel", async (t) => {
+    await t("/api/cancel");
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { busy: "Canceling…", disabled: () => null });
+  assert.equal(cancel.decl.id, "general.check-now#cancel");
+  assert.equal(cancel.decl.label, "Cancel");
+  assert.equal(cancel.decl.of, base);
+  assert.equal(cancel.decl.confirm, undefined);
+  assert.equal(cancel.running(), false);
+  assert.equal(cancel.error(), null);
+  assert.equal(cancel.asking(), null);
+  const entry = createActionPart(settingBase, "entry", async () => ({ status: "saved", notes: [] }), transport, plainCells);
+  assert.equal(entry.decl.id, "decisions.parts-probe#entry");
+  assert.equal(entry.decl.label, "Use These Settings");
+  assert.equal(entry.decl.of, settingBase);
+  // A key the declaration doesn't list can't be bound.
+  assert.throws(() => createActionPart(base, "nope", async () => ({ status: "saved", notes: [] }), transport, plainCells), /general\.check-now#nope is not a declared part of general\.check-now: declare it in its parts/);
+  assert.throws(() => createActionPart(settingBase, "revert", async () => ({ status: "saved", notes: [] }), transport, plainCells), /decisions\.parts-probe#revert is not a declared part/);
+  // A part with no question runs without asking.
+  let asked = 0;
+  assert.deepEqual(await cancel.press(async () => {
+    asked++;
+    return true;
+  }), { status: "saved", notes: [] });
+  assert.equal(asked, 0, "no question, no ask");
+  assert.deepEqual(calls, ["/api/cancel"]);
+  // A part with its own question: asked as declared (its {…} filled from values), open while the answer waits, declined sends nothing.
+  const retry = createActionPart(base, "retry", async (t) => {
+    await t("/api/retry");
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { values: { what: "the check" } });
+  let seen: string | null = null;
+  const declined = retry.press(async (q) => {
+    seen = qs(q);
+    assert.equal(qs(retry.asking()!.question), "Try again? the check", "asking() holds the open confirm");
+    return false;
+  });
+  assert.deepEqual(await declined, { status: "skipped", why: "clean" });
+  assert.equal(seen, "Try again? the check");
+  assert.equal(retry.asking(), null, "the answer closes the confirm");
+  assert.deepEqual(calls, ["/api/cancel"], "declined runs nothing");
+  assert.deepEqual(await retry.press(async () => true), { status: "saved", notes: [] });
+  assert.deepEqual(calls, ["/api/cancel", "/api/retry"]);
+  // A missing template value throws when the binding is made; a refusal lands on error() and clears at the visit's end or a good run; a throw is a failure in its words.
+  assert.throws(() => createActionPart(base, "retry", async () => ({ status: "saved", notes: [] }), transport, plainCells), /general\.check-now#retry's confirm needs a value for \{what\}: pass values/);
+  const refusing = createActionPart(base, "cancel", async () => ({ status: "refused", message: "Nothing was canceled.", partial: false }), transport, plainCells);
+  assert.deepEqual(await refusing.press(async () => true), { status: "refused", message: "Nothing was canceled.", partial: false });
+  assert.deepEqual(refusing.error(), { message: "Nothing was canceled.", partial: false });
+  clearActionErrors([refusing]);
+  assert.equal(refusing.error(), null, "a visit's end clears the part's refusal");
+  const throwing = createActionPart(base, "cancel", async () => {
+    throw new Error("The server isn't reachable.");
+  }, transport, plainCells);
+  assert.deepEqual(await throwing.press(async () => true), { status: "failed", message: "The server isn't reachable", partial: false });
+  assert.equal(throwing.error()?.message, "The server isn't reachable");
+  // Busy skips a second press while one runs; disabled says why; the visit's end closes an open confirm.
+  let release!: () => void;
+  const hung = new Promise<void>((r) => (release = r));
+  let runs = 0;
+  const running = createActionPart(base, "cancel", async () => {
+    runs++;
+    await hung;
+    return { status: "saved", notes: [] };
+  }, transport, plainCells, { busy: "Canceling…", disabled: () => "Already canceled." });
+  assert.equal(running.disabled(), "Already canceled.");
+  const first = running.press(async () => true);
+  assert.equal(running.running(), true);
+  assert.deepEqual(await running.press(async () => true), { status: "skipped", why: "busy" });
+  release();
+  assert.deepEqual(await first, { status: "saved", notes: [] });
+  assert.equal(runs, 1);
+  void retry.press(() => new Promise<ConfirmAnswer>(() => {}));
+  assert.ok(retry.asking());
+  clearActionConfirms([retry]);
+  assert.equal(retry.asking(), null, "the visit's end closes the part's open confirm");
 });

@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -151,6 +151,21 @@ export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-
 // @ts-expect-error every offered option says its boolean default (never omitted)
 export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
 
+// Change 20 (item 65): a confirm's question is one string or several lines; asking() carries it; ButtonRow props carry
+// own button words/part names and a declared confirmAction; change 22 (item 110): a gated confirm's answer carries the
+// typed text.
+export const CONFIRM_QUESTION: ConfirmQuestion[] = ["One line.", ["First line.", "Second line."]];
+export const CONFIRM_TYPED: ConfirmAnswer = { yes: true, options: {}, typed: "UNLINK" };
+export const CONFIRM_ASK: ConfirmAsk = { question: ["First line."], options: [{ key: "delete-data", label: "Also delete its data", default: false }] };
+export const BUTTON_CONFIRM_COPY: ButtonRowProps = {
+  action: null as never,
+  confirmCopy: { confirm: "Restart Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now", cancel: "cancel" } },
+};
+// @ts-expect-error a confirm's typed gate text is a string
+export const CONFIRM_TYPED_BAD: ConfirmAnswer = { yes: true, options: {}, typed: 7 };
+// @ts-expect-error a confirmCopy part name is a string
+export const BUTTON_CONFIRM_PARTS_BAD: ButtonRowProps = { action: null as never, confirmCopy: { parts: { question: 1 } } };
+
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
   p.fields["alignment.review"].value(),
@@ -176,6 +191,28 @@ export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
 export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
 // @ts-expect-error an unchecked banner needs its button's words too
 export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
+
+// Item 52 (contract field): a button row draws over a declared action or a part of one (ButtonBinding). A part's
+// declaration is never an Action or Setting: its id carries "#<key>" and `of` names its base (action or setting).
+export const PART_BUTTON: ButtonRowProps = {
+  action: {
+    decl: { id: "voice.device-settings#entry", label: "Use These Settings", of: SETTINGS["voice.device-settings"] },
+    press: async () => ({ status: "saved", notes: [] }),
+    running: () => false,
+    error: () => null,
+    disabled: () => null,
+    asking: () => null,
+    typed: () => "",
+    input: () => {},
+  },
+};
+export const PART_OF_SETTING = (d: typeof SETTINGS["voice.device-settings"]): ActionPartDecl => ({ id: "voice.device-settings#entry", label: "Use These Settings", of: d });
+// @ts-expect-error a part's mark carries its key after the declaration's id
+export const PART_ID_NO_KEY: ActionPartDecl = { id: "voice.device-settings", label: "Use These Settings", of: SETTINGS["voice.device-settings"] };
+// @ts-expect-error a part belongs to an action or a setting, never a fact
+export const PART_OF_FACT: ActionPartDecl = { id: "voice.status#entry", label: "Entry", of: SETTINGS["voice.status"] };
+// @ts-expect-error a part binding carries its confirm state too
+export const PART_MISSING_CONFIRM_STATE: ActionPartBinding = { decl: PART_OF_SETTING(SETTINGS["voice.device-settings"]), press: async () => ({ status: "saved", notes: [] }), running: () => false, error: () => null, disabled: () => null };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

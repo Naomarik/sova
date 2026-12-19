@@ -7,7 +7,7 @@
  */
 import type { Section } from "../../../shared/settings-kit";
 import type { DeclKind, Screen } from "../../../shared/settings/declare";
-import { sectionState, type SectionWorld } from "../settings-kit/section";
+import { sectionStateOf, type SectionShape, type SectionWorld } from "../settings-kit/section";
 import type { PageGroupId, SettingsPage } from "./pages";
 
 /** One section of a screen, as its screen page declares it (Kit's pages, injected). */
@@ -67,13 +67,14 @@ export type FindRow = readonly [id: string, kind: DeclKind, label: string, text:
 
 /**
  * A section of a screen's page as search reads it: [its address id, its heading ("" for none), whether it places its
- * settings (1 on a kit-drawn screen; a hand-drawn screen's placeholder places none), the declaration ids it holds].
+ * settings (1 on a kit-drawn screen; a hand-drawn screen's placeholder places none), the declaration ids it holds,
+ * and, when the section or one of its views carries a page condition (item 115), the section's shape for its state].
  */
-export type FindSectionRow = readonly [id: string, title: string, placed: 0 | 1, ids: readonly string[]];
+export type FindSectionRow = readonly [id: string, title: string, placed: 0 | 1, ids: readonly string[], shape?: SectionShape];
 
-/** A section row in this world: hidden or unavailable now by Kit's sectionState over the ids it holds. */
-export function searchSectionOf([id, title, placed, ids]: FindSectionRow, world: SectionWorld): SearchSection {
-  const state = sectionState({ id, items: ids.map((row) => ({ row })) } as unknown as Section<Screen>, world);
+/** A section row in this world: hidden or unavailable now by Kit's sectionState over the ids and page conditions it holds. */
+export function searchSectionOf([id, title, placed, ids, shape]: FindSectionRow, world: SectionWorld): SearchSection {
+  const state = sectionStateOf(shape ?? { items: ids.map((row) => ({ ids: [row] })) }, world);
   return { id, ...(title ? { title } : {}), items: placed ? ids : [], ...(state.hidden ? { hidden: true } : {}), ...(state.unavailable ? { unavailable: true } : {}) };
 }
 
@@ -136,16 +137,24 @@ export function indexOver(pages: readonly SettingsPage[], rows: readonly FindRow
     // The setting rows folded into each section: their words, names and ids, in the page's row order.
     const folded = new Map<string, { text: string[]; names: string[]; items: string[] }>();
     const own = rows.filter((r) => r[0].startsWith(`${page.id}.`)).flatMap(([id, kind, label, text, names, setElsewhere, visibleWhen, available]): SearchEntry[] => {
+      // Item 52: a declared part's row is `<base id>#<key>`: it follows its base's shown/available state and sits in
+      // the base's section, as a hit of its own (never folded into the section: its words are its own).
+      const hash = id.indexOf("#");
+      const baseId = hash > 0 ? id.slice(0, hash) : id;
+      const part = hash > 0;
       // Without a live lookup, only an unconditional declaration is listed: a hidden (visibleWhen) or
       // unavailable (available) one waits for the caller to say it is shown and available now.
-      const state = visibilityOf ? visibilityOf(id) : { shown: !visibleWhen, available: !available };
+      const state = visibilityOf ? visibilityOf(baseId) : { shown: !visibleWhen, available: !available };
       if (!state.shown || !state.available) return [];
-      const section = sections.find((s) => s.items.includes(id));
+      const section = sections.find((s) => s.items.includes(id) || (part && s.items.includes(baseId)));
+      // A row placed only in a section hidden or unavailable now (a page condition, item 115: its unconditioned
+      // actions too) is not listed while that section is.
+      if (section && (section.hidden || section.unavailable)) return [];
       // Set elsewhere (a chat's menu): no control of the screen holds it until a section places it.
       if (setElsewhere && !section) return [];
       const sectionEntry = section && sectionEntries.find((e) => e.section === section.id);
       const sameTitle = !!(section?.title && normalizeWords(label) === normalizeWords(section.title));
-      if (sectionEntry && section && (section.items.length === 1 || sameTitle)) {
+      if (!part && sectionEntry && section && (section.items.length === 1 || sameTitle)) {
         const f = folded.get(section.id) ?? { text: [], names: [], items: [] };
         f.text.push(text);
         f.names.push(...names);

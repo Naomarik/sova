@@ -11,7 +11,7 @@
  * the card toolkit all load it.
  */
 import type { Rule } from "../form-rules";
-import { STORES, type Store, type StoreId } from "./stores";
+import { PLACES, STORES, type Place, type Store, type StoreId } from "./stores";
 
 /** The Settings screens, by the id their tab has today (src/lib/settings-nav.ts SETTINGS_TABS). */
 export const SCREENS = [
@@ -203,6 +203,37 @@ interface Common {
 /** The words search lists a declaration by: its search label, or else its label. */
 export const searchLabelOf = (d: { label: string; searchLabel?: string }): string => d.searchLabel ?? d.label;
 
+/**
+ * A button that is a part of a declared action or composite setting (item 52): its own button, its own plain-data
+ * words and its own parity mark `<base id>#<key>` (Voice's calibration Apply/Revert on voice.device-settings#entry /
+ * #revert, Public links' candidate Cancel on public-links.verify#cancel, Accounts' cancel parts on the sign-in
+ * actions, MCP's per-server buttons). createActionPart (src/lib/settings-kit/actions.ts) reads its words from here
+ * and refuses a key the declaration doesn't list; R1 checks a drawn part button's label against it; the find box
+ * lists a row for it, placed in the base's section. Plain data; never a declaration of its own (no binding row, no
+ * parity item of its own).
+ */
+export interface ActionPartSpec {
+  /** The part, after "#": the mark is `<id>#<key>`; unique on its declaration (`entry`, `revert`, `cancel`). */
+  key: string;
+  /** Its visible words and accessible name ("Use These Settings", "Revert to Previous", "Cancel"). */
+  label: string;
+  /** Its own question, when it asks before running (plain words; `{…}` filled from createActionPart's values). */
+  confirm?: string;
+}
+
+/** Parts of a declaration: each its own valid part key, a label, not a duplicate. */
+function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void {
+  if (parts === undefined) return;
+  const keys = new Set<string>();
+  for (const p of parts) {
+    if (!/^[a-z][a-z0-9-]*$/.test(p.key)) throw new Error(`settings: ${id}'s part key "${p.key}" needs a part key (a lowercase word, digits or dashes)`);
+    if (keys.has(p.key)) throw new Error(`settings: ${id} names part "${p.key}" twice`);
+    keys.add(p.key);
+    if (!p.label.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has no label`);
+    if (p.confirm !== undefined && !p.confirm.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank confirm`);
+  }
+}
+
 /** A value of a setting as it is kept. */
 interface SettingSpec<T> extends Common {
   kind: SettingKind;
@@ -262,6 +293,8 @@ interface SettingSpec<T> extends Common {
   confirm?: string;
   /** The pure function that builds its question, when the words depend on what is asked about: see ConfirmBy. */
   confirmBy?: ConfirmBy;
+  /** Its own buttons that are parts of this setting (item 52), e.g. Voice's calibration Apply/Revert; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   followers: Followers;
   /**
    * Saved today, but set from outside Settings (a chat's menu): no control of today's screen holds it, so the
@@ -296,6 +329,20 @@ export interface ConfirmOption {
   default?: boolean;
 }
 
+/**
+ * A typed-word gate inside a button's confirm (item 110, Outreach's Unlink Number): one text input labelled `label`,
+ * the confirm button off until the box holds exactly `word` (case-sensitive, untrimmed); the typed text reaches the
+ * action's run as `chosen[field]`. Plain data.
+ */
+export interface ConfirmGate {
+  /** The input's label ("Type UNLINK to confirm"). */
+  label: string;
+  /** The exact word that turns the confirm button on: case-sensitive, no trimming. */
+  word: string;
+  /** The key the run receives the typed text under ("confirm"). A key with no spaces or #, not an option's key. */
+  field: string;
+}
+
 /** A button: what it does is its effect on the places it names. */
 interface ActionSpec extends Common {
   /** The store it changes, if any (Remove an extension); none for one that only starts something. */
@@ -306,6 +353,10 @@ interface ActionSpec extends Common {
   confirmBy?: ConfirmBy;
   /** Checkboxes the confirm shows beside its question, each a boolean; the run gets them by key. */
   confirmOptions?: readonly ConfirmOption[];
+  /** A typed-word gate inside the confirm (item 110): a labelled text input gating the confirm button, its text to the run. */
+  confirmGate?: ConfirmGate;
+  /** Its own buttons that are parts of this action (item 52), e.g. Accounts' Cancel Sign-In; make each with createActionPart. */
+  parts?: readonly ActionPartSpec[];
   effects: Followers;
 }
 
@@ -313,6 +364,11 @@ interface ActionSpec extends Common {
 interface FactSpec extends Common {
   /** A store it reads, or "probe": something the server asks this computer (an engine, a program). */
   source: StoreId | "probe";
+  /**
+   * A probe fact's where (item 21: "This host"): what it asks runs on that place, printed as its where tag in the
+   * section head; a probe fact is never synced. Refused on a fact with a store: its where is the store's own.
+   */
+  where?: Place;
 }
 
 declare const brand: unique symbol;
@@ -340,6 +396,14 @@ function confirmOptionsOk(id: string, confirm: string | undefined, by: ConfirmBy
     keys.add(o.key);
     if (!o.label.trim()) throw new Error(`settings: ${id}'s confirm option "${o.key}" has no label`);
   }
+}
+function confirmGateOk(id: string, confirm: string | undefined, by: ConfirmBy | undefined, gate: ConfirmGate | undefined, options: readonly ConfirmOption[] | undefined): void {
+  if (gate === undefined) return;
+  if (!confirm?.trim() && !by) throw new Error(`settings: ${id} has a confirm gate but no question to ask it with`);
+  if (!gate.label.trim()) throw new Error(`settings: ${id}'s confirm gate has no label`);
+  if (!gate.word.trim()) throw new Error(`settings: ${id}'s confirm gate has no word`);
+  if (!/^[\w-]+$/.test(gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" needs a key with no spaces or #`);
+  if ((options ?? []).some((o) => o.key === gate.field)) throw new Error(`settings: ${id}'s confirm gate field "${gate.field}" is also a confirm option's key`);
 }
 function common(c: Common): void {
   if (!ID.test(c.id)) throw new Error(`settings: "${c.id}" isn't a declaration id (<screen>.<name>)`);
@@ -383,6 +447,7 @@ export function setting<T>(spec: SettingSpec<T>): Setting<T> {
   if (spec.pinnedWhenOverridden && !spec.resolves?.overridden?.trim()) throw new Error(`settings: ${spec.id} is pinned while overridden: say what overrides it (resolves.overridden)`);
   if (spec.kind === "choice" && !spec.choices?.length) throw new Error(`settings: ${spec.id} is a choice with no choices`);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
+  partsOk(spec.id, spec.parts);
   return Object.freeze({ ...spec }) as unknown as Setting<T>;
 }
 
@@ -394,12 +459,18 @@ export function action(spec: ActionSpec): Action {
   notOnlyPage(spec.id, spec.store, spec.effects);
   confirmByOk(spec.id, spec.confirm, spec.confirmBy);
   confirmOptionsOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmOptions);
+  confirmGateOk(spec.id, spec.confirm, spec.confirmBy, spec.confirmGate, spec.confirmOptions);
+  partsOk(spec.id, spec.parts);
   return Object.freeze({ ...spec, kind: "action", save: "action" }) as unknown as Action;
 }
 
 /** Declare a read-only fact the screen shows. */
 export function fact(spec: FactSpec): Fact {
   common(spec);
+  if (spec.where !== undefined) {
+    if (spec.source !== "probe") throw new Error(`settings: ${spec.id}'s where is for a probe fact only`);
+    if (!(spec.where in PLACES)) throw new Error(`settings: ${spec.id}'s where "${String(spec.where)}" isn't a place`);
+  }
   return Object.freeze({ ...spec, kind: "fact", save: "read-only" }) as unknown as Fact;
 }
 

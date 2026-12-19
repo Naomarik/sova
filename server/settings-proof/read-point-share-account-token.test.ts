@@ -7,6 +7,8 @@
 // value, and a file that isn't a token holds nothing. Then the scans: only the owner opens the token's files, and only
 // a place a declaration names, the row, or the tunnel wiring calls the readers.
 // The token is a secret: no assertion here compares or prints one. Each read is reduced to which sample it is.
+// Time (R6): the scans walk every product source (productSources) and import the server graph: 1.6-2.4 s fresh at
+// low load, up to 6.8 s at load 45.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

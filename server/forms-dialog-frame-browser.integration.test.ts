@@ -7,8 +7,8 @@
 // - the panel's one scroller: a section link focuses the section's heading, an item hit (a find pick, e.g.
 //   the reset) scrolls its row into view and focuses it; a bad section link opens the screen with its notice;
 // - the find box's facts: read when it opens, guarding the entries it lists;
-// - the phone sheet: one sideways rail strip, nothing scrolls sideways, every target in the frame and on
-//   Decisions' and Summaries' screens at least 44 px;
+// - the phone sheet: one sideways rail strip, nothing scrolls sideways, every target on all 22 screens at
+//   least 44 px;
 // - one real save smoke: a staged switch saves with Save Changes, an at-once switch saves itself, a reload
 //   reads both back from the server;
 // - a link inside a screen that switches screens moves focus into the new panel;
@@ -44,6 +44,39 @@ async function open(tab: string): Promise<void> {
   await dialog().waitFor({ timeout: 30_000 });
   await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 30_000 });
 }
+
+/** Every visible target in the dialog that is under 44px, and the inline text links that don't count.
+    The one exemption is the WCAG target-size inline exception: an `<a>` with no button class and no role
+    whose parent block carries other text nodes around it (a link in running text). A link alone on its own
+    line, or in a row with no sentence around it, is still checked. */
+const scanPhoneTargets = (sel: string) => {
+  const modal = document.querySelector<HTMLElement>(".settings-modal")!;
+  const inlineTextLink = (e: HTMLElement): boolean => {
+    if (e.tagName !== "A") return false;
+    if ([...e.classList].some((c) => c === "button" || c.startsWith("button-"))) return false;
+    if (e.hasAttribute("role")) return false;
+    let parent = e.parentElement;
+    while (parent && parent !== modal) {
+      if ([...parent.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim() !== "")) return true;
+      if (!getComputedStyle(parent).display.startsWith("inline")) return false;
+      parent = parent.parentElement;
+    }
+    return false;
+  };
+  const small: { label: string; tag: string; cls: string; w: number; h: number }[] = [];
+  const exempt: { label: string; w: number; h: number }[] = [];
+  for (const e of modal.querySelectorAll<HTMLElement>(sel)) {
+    if (!e.getClientRects().length) continue;
+    const b = e.getBoundingClientRect();
+    if (b.width <= 0 || b.height <= 0) continue;
+    if (b.width >= 44 && b.height >= 44) continue;
+    const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (inlineTextLink(e)) exempt.push({ label, w: Math.round(b.width), h: Math.round(b.height) });
+    else small.push({ label, tag: e.tagName.toLowerCase(), cls: (e.getAttribute("class") ?? "").slice(0, 36), w: Math.round(b.width), h: Math.round(b.height) });
+  }
+  const p = modal.querySelector<HTMLElement>(".settings-panel")!;
+  return { small, exempt, doc: [document.documentElement.scrollWidth, innerWidth], panel: [p.scrollWidth, p.clientWidth] };
+};
 
 /** The frame's geometry: its own scroll, its box, head and foot. */
 const frameNow = () =>
@@ -303,7 +336,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     }
   });
 
-  test("phone: the sheet's rail is one sideways strip, nothing scrolls sideways, every frame and screen target is at least 44px", async () => {
+  test("phone: the sheet's rail is one sideways strip, nothing scrolls sideways, every screen's targets are at least 44px", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open("general");
     const r = await page.evaluate(() => {
@@ -353,9 +386,9 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     });
     assert.ok(m.doc[0]! <= m.doc[1]!, `Models scrolls the page sideways: ${m.doc}`);
     assert.ok(m.panel[0]! <= m.panel[1]! + 1, `Models' panel scrolls sideways: ${m.panel}`);
-    // Every target inside a screen's panel meets the 44 px touch minimum too, on Decisions and Summaries
-    // (their rebuilt screens draw kit rows and CopyButton's 36 px button-sm): buttons, links, boxes, pickers,
-    // switches and choice cards are all measured, not only the frame's.
+    // Every screen at 390: its chunk loads, the page and panel never scroll sideways, and every visible
+    // target in the dialog is at least 44px (buttons, links, boxes, pickers, switches, choice cards and
+    // disclosure heads). The built screens add kit rows beside their own small buttons and CopyButton.
     const TARGETS = [
       "button",
       "a[href]",
@@ -371,34 +404,72 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       "label.toggle",
       "label.choice",
     ].join(", ");
-    for (const tab of ["decisions", "summaries"]) {
-      await page.locator(`#settings-tab-${tab}`).click();
-      await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
-      await until(
-        `${tab} draws its screen's controls`,
-        async () =>
-          (await page.locator(`#settings-panel-${tab} [role="status"]`).filter({ hasText: /^Loading / }).count()) === 0 &&
-          (await page.locator(`#settings-panel-${tab} button, #settings-panel-${tab} select, #settings-panel-${tab} input, #settings-panel-${tab} label.toggle`).count()) > 0,
-        20_000,
-        async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
-      );
-      const s = await page.evaluate((sel) => {
-        const modal = document.querySelector<HTMLElement>(".settings-modal")!;
-        const small = [...modal.querySelectorAll<HTMLElement>(sel)]
-          .filter((e) => e.getClientRects().length > 0)
-          .map((e) => {
-            const b = e.getBoundingClientRect();
-            const label = (e.getAttribute("aria-label") ?? e.textContent ?? "").replace(/\s+/g, " ").trim();
-            return { label: label.slice(0, 40), tag: e.tagName.toLowerCase(), cls: (e.getAttribute("class") ?? "").slice(0, 36), w: Math.round(b.width), h: Math.round(b.height) };
-          })
-          .filter((t) => t.w > 0 && t.h > 0 && (t.w < 44 || t.h < 44));
-        const p = modal.querySelector<HTMLElement>(".settings-panel")!;
-        return { small, doc: [document.documentElement.scrollWidth, innerWidth], panel: [p.scrollWidth, p.clientWidth] };
-      }, TARGETS);
-      assert.deepEqual(s.small, [], `${tab}: targets under 44px in the dialog: ${JSON.stringify(s.small)}`);
-      assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
-      assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
+    const tabs = await page.locator(".settings-rail .settings-tab").evaluateAll((els) => els.map((e) => e.id.replace(/^settings-tab-/, "")));
+    assert.equal(tabs.length, 22, "the rail doesn't hold all 22 screens");
+    const under: string[] = [];
+    const exempted: string[] = [];
+    // A screen's own reads land on their own time (old screens carry no busy flag): let each screen's chunk load,
+    // wait for its /api reads to finish and its kit rows to leave busy, and hold still two frames before measuring.
+    let inflight = 0;
+    const apiRequest = (url: string) => url.startsWith(s.base) && url.includes("/api/");
+    const onRequest = (r: import("playwright-core").Request) => {
+      if (apiRequest(r.url())) inflight++;
+    };
+    const onRequestDone = (r: import("playwright-core").Request) => {
+      if (apiRequest(r.url())) inflight = Math.max(0, inflight - 1);
+    };
+    page.on("request", onRequest);
+    page.on("requestfinished", onRequestDone);
+    page.on("requestfailed", onRequestDone);
+    try {
+      for (const tab of tabs) {
+        await page.locator(`#settings-tab-${tab}`).click();
+        await page.locator(`#settings-panel-${tab} .settings-page-title`).waitFor({ timeout: 15_000 });
+        await page.locator(`#settings-panel-${tab} [data-item$="#chunk-loading"]`).waitFor({ state: "detached", timeout: 20_000 });
+        assert.equal(await page.locator(`#settings-panel-${tab} [data-item$="#chunk-error"]`).count(), 0, `${tab}: its screen chunk failed to load`);
+        await until(
+          `${tab} finishes reading`,
+          async () => {
+            if (inflight > 0) return false;
+            if ((await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) > 0) return false;
+            await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+            return inflight === 0 && (await page.locator(`#settings-panel-${tab} [aria-busy="true"]`).count()) === 0;
+          },
+          20_000,
+          async () => ((await page.locator(`#settings-panel-${tab}`).innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160),
+        );
+        const s = await page.evaluate(scanPhoneTargets, TARGETS);
+        if (s.small.length) under.push(`${tab}: ${JSON.stringify(s.small)}`);
+        if (s.exempt.length) exempted.push(`${tab}: ${JSON.stringify(s.exempt)}`);
+        assert.ok(s.doc[0]! <= s.doc[1]!, `${tab} scrolls the page sideways: ${s.doc}`);
+        assert.ok(s.panel[0]! <= s.panel[1]! + 1, `${tab}'s panel scrolls sideways: ${s.panel}`);
+      }
+    } finally {
+      page.off("request", onRequest);
+      page.off("requestfinished", onRequestDone);
+      page.off("requestfailed", onRequestDone);
     }
+    assert.deepEqual(under, [], `targets under 44px: ${under.join(" | ")}`);
+    // The exemption stays narrow: a small link alone in its own line is still flagged, and so is a link with a
+    // button class even inside running text (the probe's 20px style just makes it small regardless of the CSS rule).
+    await page.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>(".settings-modal .settings-panel")!;
+      const wrap = document.createElement("div");
+      wrap.id = "phone-probes";
+      wrap.innerHTML =
+        '<p>Read the <a href="#probe">Probe Inline Guide</a> before saving.</p><p><a href="#probe">Probe Standalone Link</a></p><p>Press the <a href="#probe" class="button button-sm button-ghost" style="min-height: 20px">Probe Button Link</a> before saving.</p>';
+      panel.appendChild(wrap);
+    });
+    const probes = await page.evaluate(scanPhoneTargets, TARGETS);
+    await page.evaluate(() => document.getElementById("phone-probes")?.remove());
+    const probeSmall = probes.small.map((t) => t.label);
+    const probeExempt = probes.exempt.map((t) => t.label);
+    assert.ok(probeExempt.includes("Probe Inline Guide"), `a link in running text isn't exempt: exempt ${JSON.stringify(probeExempt)}, flagged ${JSON.stringify(probeSmall)}`);
+    assert.ok(probeSmall.includes("Probe Standalone Link"), `a standalone small link wasn't flagged: ${JSON.stringify(probeSmall)}`);
+    assert.ok(probeSmall.includes("Probe Button Link"), `a button-class link wasn't flagged: ${JSON.stringify(probeSmall)}`);
+    assert.ok(!probeSmall.includes("Probe Inline Guide"), "the inline text link was flagged");
+    // The inline text links the check exempted stay visible in the output (today: Profiles' "File Format").
+    if (exempted.length) console.log(`phone: inline text links exempt from the 44px check: ${exempted.join(" | ")}`);
   });
 
   test("one real save smoke: a staged Update switch saves with Save Changes, an at-once switch saves itself, both survive a reload", async () => {

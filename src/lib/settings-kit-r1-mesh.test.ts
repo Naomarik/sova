@@ -11,6 +11,7 @@ await r1Render("mesh", {
   component: new URL("../components/MeshSettings.r1.test.helper.tsx", import.meta.url),
   words: "MESH_WORDS",
   states: "MESH_STATES",
+  options: "MESH_OPTIONS",
   provenBy: {
     "MSH-015": {
       file: "src/lib/settings-kit-mesh.test.ts",

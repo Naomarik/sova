@@ -2,6 +2,7 @@ import { onMount } from "solid-js";
 import { meshForm } from "../lib/mesh-draft";
 import { PAGE } from "../lib/settings-pages/mesh";
 import { PageView, type FormWords } from "./form/page";
+import type { ScreenFormOptions } from "../lib/settings-kit/form";
 
 /** The words Mesh's form failures are said in: its own words for the title and body (MSH-005, MSH-020). */
 export const MESH_WORDS: FormWords = {
@@ -21,3 +22,6 @@ export function MeshSettingsSection() {
   onMount(() => void meshForm.load());
   return <PageView page={PAGE} forms={[meshForm]} words={MESH_WORDS} />;
 }
+
+/** Mesh's form options: mesh.on is a fact outside the form (Kit item 11), the sync switches show while the mesh is on. */
+export const MESH_OPTIONS: ScreenFormOptions = () => ({ outside: (id) => (id === "mesh.on" ? true : undefined) });

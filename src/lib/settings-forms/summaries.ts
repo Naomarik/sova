@@ -9,7 +9,7 @@ import { setSummariesInfo, setTitlesInfo, summariesInfoNow } from "../summaries-
 // This screen's declarations, from its own file (never shared/settings/index: a screen's chunk carries only its own).
 knowDeclarations(SUMMARIES);
 
-/** Settings → Summaries' two routes: the summary line's shared file (topic-outline.json) and Sova's title file. */
+/** Settings → Summaries' two routes: the summary line's shared topic-outline store file and Sova's title file. */
 export const SUMMARIZER_ROUTE = "/api/settings/summarizer";
 export const SESSION_TITLES_ROUTE = "/api/settings/session-titles";
 
@@ -22,7 +22,7 @@ const sameSummarizerChoice = (a: SummarizerChoice | null, b: SummarizerChoice | 
 const cleanChoice = (c: SummarizerChoice | null): SummarizerChoice | null => (c ? { backend: c.backend, model: c.model } : null);
 
 /**
- * The summary line's form: the two-model chain in `topic-outline.json`, shared with pi in the terminal (SUM-002,
+ * The summary line's form: the two-model chain in the topic-outline store's shared file, shared with pi in the terminal (SUM-002,
  * SUM-010, SUM-011). Save rebases each slot separately on the fresh read: `next` is the form's rebased draft, and the
  * read just before the fresh one is the base the edits were made from — a slot the person left alone follows the
  * fresh file (a terminal change keeps its pick), the edited slot is written, and every other key of the file stays.

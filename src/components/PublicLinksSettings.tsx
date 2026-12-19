@@ -12,26 +12,28 @@ import {
   gatewayBehindText,
   gatewayResync,
   getPublicLinks,
-  normalizeUrl,
   PIN_OF,
-  publicLinksDraft as draft,
   publicLinksInfo,
+  getVisitorLogging,
+  sourceLabel,
+  stateChip,
+  verifyPublicLinks,
+  WEB_SERVER_FRONTS,
+} from "../lib/public-links";
+import {
+  normalizeUrl,
+  publicLinksDraft as draft,
   publicLinksSaved as saved,
   publicLinksSaveError,
   publicLinksSaving as saving,
   setPublicLinksDraft,
   setVisitorLoggingDraft,
   setVisitorLoggingSaved,
-  getVisitorLogging,
   visitorLoggingDraft,
   visitorLoggingSaveError,
   visitorLoggingSaving,
-  sourceLabel,
-  stateChip,
-  verifyPublicLinks,
-  WEB_SERVER_FRONTS,
   type PublicLinksDraft,
-} from "../lib/public-links";
+} from "../lib/public-links-draft";
 import { copyText } from "../lib/ui-state";
 import { MeshResyncSheet } from "./MeshResyncSheet";
 import { CandidateNotice, OpensAtChoices, OpensAtSetup, TunnelPrompts, TunnelState } from "./OpensAt";

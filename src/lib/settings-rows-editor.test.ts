@@ -112,7 +112,7 @@ describe("editor host", () => {
       read: async () => ({ values: { "public-links.gateway": { publicUrl: "https://share.example.com", port: 4802 } } }),
       write: async (_t, next) => ({ ok: true, read: { values: next } }),
     };
-    const form = createForm(gwSpec, noTransport, plainCells);
+    const form = createForm(gwSpec, noTransport, plainCells, { outside: () => "self" });
     await form.load();
     const part: PartSpec<Gateway, number> = { key: "port", label: "Local port", kind: "number" };
     let seen!: EditorProps<"public-links.gateway">;
@@ -163,6 +163,29 @@ describe("editor host", () => {
     );
   });
 
+  test("item 104: ButtonRow renders inside a G3 editor over editor.actions, so a screen's editor buttons are kit rows (no raw <button>)", async () => {
+    const { createAction } = await import("./settings-kit/actions");
+    const { SETTINGS } = await import("../../shared/settings/index");
+    const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+    const fixture = await importSsr(new URL("./settings-kit/editor-button.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    const action = createAction(SETTINGS["alignment.reset"], async () => ({ status: "saved", notes: [] as string[] }), noTransport, plainCells);
+    const editors = {
+      "button-editor": (p: EditorProps<Ids>) => fixture.EditorWithButton({ id: "alignment.eagerness", action, field: p.fields["alignment.review"] }),
+    };
+    const item = { editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] as const };
+    const out = html(() => host.Editor({ item, forms: [form], editors }));
+    const root = /<fieldset class="editor" data-item="alignment\.eagerness">[\s\S]*<\/fieldset>/.exec(out)?.[0] ?? "";
+    assert.match(root, /<div class="field row-button" data-row="alignment\.reset" data-item="alignment\.reset"><div class="cluster"><button[^>]*type="button"[^>]*class="button"[^>]*>Reset Alignment to Defaults<\/button>/, "ButtonRow's own kit row and button (not a raw <button>), inside the editor's root");
+    assert.equal([...out.matchAll(/<button\b/g)].length, 1, "the editor draws no other button");
+    assert.equal([...root.matchAll(/data-item="alignment\.eagerness"/g)].length, 1, "the root is the editor's own mark");
+    // R1's declared-drawn check: the action is drawn inside the editor's root; it passes when declared, and an
+    // undeclared action inside an editor is red (so the editor lists it in editor.actions).
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"], actions: ["alignment.reset"] }], [out]), []);
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] }], [out]), ["editor button-editor: draws action alignment.reset, which it doesn't declare (actions)"]);
+  });
+
   test("item 98: an editor's settings may span several forms: each field is its form's, part(id) calls that form, and each form saves, fails and reverts on its own (the footer counts both)", async () => {
     type Ids2 = "public-links.gateway" | "public-links.log-visitors";
     const writeModes = { a: "fail" as "fail" | "ok", b: "ok" as "fail" | "ok" };
@@ -195,7 +218,7 @@ describe("editor host", () => {
         return r.ok ? { ok: true, read: { values: next } } : { ok: false, outcome: "refused", message: "Couldn't save.", partial: false };
       },
     };
-    const formA = createForm(specA, makeTransport("a"), plainCells);
+    const formA = createForm(specA, makeTransport("a"), plainCells, { outside: () => "self" });
     const formB = createForm(specB, makeTransport("b"), plainCells);
     await Promise.all([formA.load(), formB.load()]);
     const part: PartSpec<Record<string, unknown> | null, number> = { key: "port", label: "Local port", kind: "number" };
@@ -245,4 +268,45 @@ describe("editor host", () => {
       leaveB();
     }
   });
+});
+
+test("item 107 (change 13): the Editor host wraps its drawing in a marker, passes the page's offer read, and draws its copy.unchecked banner (Check Again calls offer.retry once; a working read clears it)", async () => {
+  const form = createForm(spec, noTransport, plainCells);
+  await form.load();
+  const unchecked = { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" };
+  let seen!: EditorProps<Ids>;
+  let retries = 0;
+  let fails = true;
+  const offer = { failed: () => fails, retry: () => void retries++ };
+  const editors = {
+    probe: (p: EditorProps<Ids>) => {
+      seen = p;
+      return rows.SwitchRow({ field: p.fields["alignment.review"] });
+    },
+  };
+  const item = { editor: "probe", settings: ["alignment.eagerness", "alignment.review"] as const, copy: { unchecked } };
+  const draw = () => html(() => host.Editor({ item, forms: [form], editors, offer }));
+  const out = draw();
+  assert.match(out, /^<div class="editor-host" data-editor="probe">/);
+  assert.match(out, /<div data-item="alignment\.eagerness#options-unchecked"><div class="banner banner-warn" role="status">/);
+  assert.ok(out.includes("Couldn't check which models are offered."), "the banner's title from copy.unchecked");
+  assert.ok(out.includes("Your saved choices stay, marked not verified."), "the banner's body from copy.unchecked");
+  assert.match(out, />Check Again<\/button>/);
+  assert.equal(seen.offer, offer, "the editor gets the page's offer read");
+  // The banner is the editor's declared words, not literals in the host.
+  const other = html(() =>
+    host.Editor({ item: { ...item, copy: { unchecked: { ...unchecked, retry: "Check Once More" } } }, forms: [form], editors, offer }),
+  );
+  assert.match(other, />Check Once More<\/button>/);
+  // Check Again calls the offer read's retry once per press; a failed re-read keeps the banner and a successful one clears it.
+  const { checkAgain } = await import("../components/form/model-catalog");
+  checkAgain(offer.retry);
+  assert.equal(retries, 1, "Check Again calls the offer read's retry exactly once");
+  assert.match(draw(), /#options-unchecked/, "a failed re-read keeps the editor's banner");
+  fails = false;
+  assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the editor's banner");
+  // No unchecked copy: no banner, even while the offer read failed.
+  fails = true;
+  const noCopy = html(() => host.Editor({ item: { editor: "probe", settings: ["alignment.eagerness", "alignment.review"] as const }, forms: [form], editors, offer }));
+  assert.doesNotMatch(noCopy, /#options-unchecked/);
 });

@@ -34,7 +34,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
-| Document/window keydown listeners | 17 |
+| Document/window keydown listeners | 18 |
 | Hand-written tool specs | 160 |
 
 ## Catalogue entries
@@ -1291,6 +1291,7 @@ The `type` of every `ChatClientMessage` (`shared/protocol.ts`), the frames a pag
 | `src/components/Sidebar.tsx` | global |
 | `src/components/VoiceInput.tsx` | window |
 | `src/components/WorktreesModal.tsx` | document |
+| `src/components/form/key-recorder.tsx` | window |
 | `src/lib/card-box.ts` | global |
 | `src/vis/kinds/frame/srcdoc.ts` | global |
 

@@ -19,9 +19,13 @@ import { jevKeyInForce } from "../decide-secret";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
+import { modelPolicyInForce } from "../model-policy";
 import { mcpRowInForce } from "../mcp/store";
 import { mcpSignInInForce } from "../mcp/forget-sign-in";
 import { mcpSecretInForce } from "../mcp/saved-values";
+import { claudeAccountsInForce } from "../../pi-config/extensions/claude-code/accounts.ts";
+import { claudePoolInForce } from "../claude-pool/agent";
+import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
 import { lineModelsInForce } from "../../pi-config/extensions/topic-outline/config.ts";
 import { pushInForce } from "../push-store";
@@ -59,6 +63,12 @@ export const READ_POINTS: ReadPoints = {
   "mcp-rows": { by: "server/mcp/store.ts#mcpRowInForce", read: () => mcpRowInForce({ kind: "computer" }, "read-point-row") },
   // An MCP server's sign-in: one server at its address, by the row's owner entry (a probe's here).
   "mcp-auth": { by: "server/mcp/forget-sign-in.ts#mcpSignInInForce", read: () => mcpSignInInForce({ name: "read-point-probe", kind: "address", url: "https://read-point.example/" }) },
+  // Settings → Accounts' Claude logins registry: the logins list and per-device login order of claude-accounts.json.
+  "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
+  // Settings → Accounts' Claude login pool: the keeper, lending order and pooled logins of <state root>/claude-pool.json.
+  "claude-pool": { by: "server/claude-pool/agent.ts#claudePoolInForce", read: () => claudePoolInForce() as unknown as InForceOf<"accounts.pool-keeper" | "accounts.pool-order" | "accounts.pool-logins"> },
+  // The Models policy: model-policy.json's four lists (model-policy.json's legacy fallback while it is missing).
+  "model-policy": { by: "server/model-policy.ts#modelPolicyInForce", read: () => modelPolicyInForce() },
   // An MCP server's saved secret: one value of one row, by the row's owner, server and name (a probe's here).
   "mcp-secrets": { by: "server/mcp/saved-values.ts#mcpSecretInForce", read: () => mcpSecretInForce({ kind: "computer" }, "read-point-probe", "VALUE", {}) },
   // The Overseer's settings: each of overseer.json's eighteen settings (a missing or malformed file holds every default).
@@ -67,6 +77,8 @@ export const READ_POINTS: ReadPoints = {
   "overseer-notes": { by: "server/overseer-store.ts#overseerNotesInForce", read: () => overseerNotesInForce() },
   // Phone notifications' settings: each of push.json's settings (a missing or malformed file holds every default).
   push: { by: "server/push-store.ts#pushInForce", read: () => pushInForce() },
+  // The Models "At once" limits: the provider-limits extension's gate read point over its file (missing/malformed: the defaults).
+  "provider-limits": { by: "pi-config/extensions/provider-limits/gate.ts#providerLimitsInForce", read: () => providerLimitsInForce() as unknown as InForceOf<"models.request-limits"> },
   // The Summary line: the topic-outline extension's own read point over its file (a missing or malformed file holds the defaults).
   "topic-outline": { by: "pi-config/extensions/topic-outline/config.ts#lineModelsInForce", read: () => lineModelsInForce() },
   // Session titles' settings: each of session-titles-settings.json's five settings (a missing or malformed file holds every default).
@@ -85,7 +97,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "baton",
-      "model-policy", "provider-limits", "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
+      "memory", "session-profiles", "subagent-profiles", "default-profile", "merge-def",
       "merge-queue-switch", "merge-queue-strategy", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates",
       "claude-accounts", "claude-pool", "browser-accounts-tab", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
@@ -95,4 +107,6 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   ),
   // The stores that keep only a secret: never on a screen as a value, so no READERS rows; each still has one owner.
   "share-account-token": "registered by Public links (server/share/tunnel/account-token.ts tokenIn)",
+  // A browser localStorage store owned by src/lib: its setting is read by the screen's kit row, not a server read point.
+  "browser-accounts-tab": "browser store: read by the screen's kit row",
 };

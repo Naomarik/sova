@@ -16,10 +16,10 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import type { RowBinding } from "../../../shared/settings-kit";
 import { formatChord } from "../../lib/key-bindings";
-import { IDLE, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
+import { IDLE, isListening, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
 import { keyPlatform } from "../../lib/type-anywhere";
 import { announce } from "../../lib/ui-state";
-import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
 
 /**
  * The key-recorder row's words: plain data, no functions. `{label}` is the part's declared label, `{first}` and
@@ -79,7 +79,16 @@ type WordKey = keyof typeof KEY_RECORDER_WORDS;
 /** Plain-data placeholders: `{name}` takes `values[name]`, anything else is left as written. */
 const fill = (text: string, values: Readonly<Record<string, string>>): string => text.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
 
-export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?: KeyRecorderCopy; buttonMark?: string }) {
+export function KeyRecorderRow(props: {
+  field: RowBinding<string | null>;
+  copy?: KeyRecorderCopy;
+  buttonMark?: string;
+  /**
+   * Told the row's recording state whenever it changes (item 100b): listening while the person records a chord, not
+   * while idle. A screen keeps its own controls (today's "No Key" and Reset show only while recording) off it.
+   */
+  onRecording?: (recording: boolean) => void;
+}) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -88,7 +97,8 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
   const word = (key: WordKey): string => (props.copy as Partial<Record<WordKey, string>> | undefined)?.[key] ?? KEY_RECORDER_WORDS[key];
   const problem = () => field.problem();
   const why = rowWhy(field);
-  const off = () => field.disabled() !== null;
+  const off = () => controlOff(field);
+  const offNow = () => field.disabled() !== null;
   const describedBy = rowDescribedBy(field, fid, why);
   const chord = (): string | null => (field.value() as string | null | undefined) ?? null;
   const [capture, setCapture] = createSignal<KeyCapture>(IDLE);
@@ -133,8 +143,18 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
       }
     }
   };
+  let toldListening: boolean | undefined;
+  const tellListening = (next: KeyCapture) => {
+    const now = isListening(next);
+    if (now === toldListening) return;
+    toldListening = now;
+    props.onRecording?.(now);
+  };
   const session = new KeyCaptureSession(keyCaptureClock, (next, outcome) => {
     setCapture(next);
+    // The exposed recording state (item 100b; DOM-free rule isListening): told when it changes, including a capture,
+    // Escape, Tab and the row turning off.
+    tellListening(next);
     onOutcome(outcome);
   });
 
@@ -161,9 +181,12 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
   });
   // A part turned off while its recorder listens (the form reading, a save in flight, the row pinned) ends it.
   createEffect(() => {
-    if (off() && recording()) session.feed({ kind: "stop" });
+    if (offNow() && recording()) session.feed({ kind: "stop" });
   });
-  onCleanup(() => session.dispose());
+  onCleanup(() => {
+    if (toldListening) props.onRecording?.(false);
+    session.dispose();
+  });
 
   return (
     <Show when={field.shown()}>
@@ -177,22 +200,28 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
           session.feed({ kind: "focus-out" });
         }}
       >
-        <span class="field-label" id={`${fid}-label`}>
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </span>
+        <div class="cluster">
+          <span class="field-label" id={`${fid}-label`}>
+            {field.decl.label}
+          </span>
+          <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        </div>
         <div class="cluster">
           <button
             type="button"
             class={!chord() && !recording() ? "button button-sm kb-key kb-key-none" : "button button-sm kb-key"}
             data-item={props.buttonMark}
-            disabled={off()}
+            disabled={off().disabled}
+            aria-disabled={off().ariaDisabled}
             aria-pressed={recording()}
             aria-label={name()}
             aria-invalid={problem() ? "true" : undefined}
             aria-describedby={describedBy() || undefined}
             title={title()}
-            onClick={() => session.feed({ kind: "press" })}
+            onClick={() => {
+              if (off().ignore) return;
+              session.feed({ kind: "press" });
+            }}
           >
             {buttonText()}
           </button>

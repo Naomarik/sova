@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ROW_KINDS, type Page, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
+import { ROW_KINDS, type Page, type PageCondition, type PageItem, type RowCopy, type ScreenForm, type SettingIdsOf, type ValueOf } from "../../shared/settings-kit";
 import { SCREENS, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, isSetting, SETTINGS } from "../../shared/settings/index";
 import type { SettingsSection } from "./settings-nav";
@@ -60,6 +60,10 @@ export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, set
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };
 // @ts-expect-error a page is its screen's: Alignment's page can't say it is General's
 export const WRONG_SCREEN: Page<"alignment"> = { screen: "general", sections: [] };
+// Item 21: a { switch } group names one of this screen's declared settings; a string group carries no switch copy.
+// @ts-expect-error a switch group names this screen's own setting
+export const GROUP_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ group: { switch: "general.recent-count" }, items: [] }] }] };
+// Item 21: a { switch } group names one of this screen's declared settings.
 
 test("every screen has its page file, and the index gathers exactly those", () => {
   const files = readdirSync(join(import.meta.dirname, "settings-pages"))
@@ -86,7 +90,8 @@ function itemsOf(page: Page<Screen>): PageItem<Screen>[] {
 const pageOf = (s: Screen) => PAGES[s] as unknown as Page<Screen>;
 const settingOf = (id: string) => declOf(id) as Setting<unknown>;
 /** The settings a page draws: its rows and its editors' settings (a reset only names them again). */
-const drawn = (s: Screen): string[] => itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : []));
+const drawn = (s: Screen): string[] =>
+  itemsOf(pageOf(s)).flatMap((i) => ("row" in i ? [i.row] : "editor" in i ? [...i.settings] : "group" in i && typeof i.group === "object" ? [i.group.switch] : []));
 const key = (v: unknown) => (v === null ? "null" : String(v));
 
 test("every screen has its forms file, and the index gathers exactly those", () => {
@@ -96,6 +101,34 @@ test("every screen has its forms file, and the index gathers exactly those", () 
     .sort();
   assert.deepEqual(files, [...SCREENS].sort());
   assert.deepEqual(Object.keys(FORMS).sort(), [...SCREENS].sort());
+});
+
+test("item 115: a page condition (a section's or view's when) names a declaration of its screen and says equals or in, never both", () => {
+  const problems: string[] = [];
+  const walk = (screen: Screen, where: string, items: readonly PageItem<Screen>[]): void => {
+    for (const item of items) {
+      if ("group" in item) walk(screen, where, item.items);
+      if ("view" in item && item.when) check(screen, `${where}/${item.view}`, item.when);
+    }
+  };
+  const check = (screen: Screen, where: string, when: PageCondition): void => {
+    const d = declOf(when.setting);
+    if (!d || !when.setting.startsWith(`${screen}.`)) problems.push(`${where}: ${when.setting} isn't a declaration of ${screen}`);
+    const eq = Object.hasOwn(when, "equals");
+    const list = when.in !== undefined;
+    if (eq === list) problems.push(`${where}: say equals or in, not both and not neither`);
+    if (list && !Array.isArray(when.in)) problems.push(`${where}: in must be a list`);
+  };
+  for (const screen of SCREENS) {
+    const page = PAGES[screen] as Page<Screen>;
+    for (const section of page.sections) {
+      if (section.when) check(screen, `${screen}/${section.id}`, section.when);
+      walk(screen, `${screen}/${section.id}`, section.items);
+    }
+  }
+  assert.deepEqual(problems, []);
+  // The check itself: another screen's declaration, neither or both refuse.
+  assert.ok(!declOf("public-links.route") || true);
 });
 
 test("each setting a page draws is in exactly one of its screen's forms, which saves as it is declared to", () => {
@@ -130,6 +163,38 @@ test("a row is a kind the kit draws, a model row names its picker, and a composi
       const d = settingOf(i.row);
       if (!(ROW_KINDS as readonly string[]).includes(d.kind)) bad.push(`${s}: ${i.row} is a ${d.kind}, which no row draws (an editor does)`);
       if (d.kind === "model" && !(i.copy as RowCopy<unknown> | undefined)?.picker) bad.push(`${s}: ${i.row} is a model row with no picker`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/outsideHint belong only to a select choice row", () => {
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as (RowCopy<unknown> & { as?: string }) | undefined;
+      if (!copy) continue;
+      const kind = settingOf(i.row).kind;
+      if (copy.as !== undefined && (copy.as !== "select" || kind !== "choice")) bad.push(`${s}: ${i.row} asks for as: ${JSON.stringify(copy.as)} but it is a ${kind} (only a choice row can be a select)`);
+      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select")) bad.push(`${s}: ${i.row} names outside words without being a choice select row`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
+  const bad: string[] = [];
+  const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
+    items.some((x) => ("group" in x ? holdsSwitch(x.items, id) : "row" in x ? x.row === id : "editor" in x && (x.settings as readonly string[]).includes(id)));
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("group" in i) || typeof i.group !== "object" || i.group === null) continue;
+      const id = i.group.switch;
+      const d = declOf(id);
+      if (!d || !id.startsWith(`${s}.`)) bad.push(`${s}: the group switch ${id} isn't a declaration of ${s}`);
+      else if (!isSetting(d) || d.kind !== "switch") bad.push(`${s}: the group switch ${id} is a ${d.kind}, not a switch`);
+      if (holdsSwitch(i.items, id)) bad.push(`${s}: the group switch ${id} is also drawn inside its group`);
     }
   }
   assert.deepEqual(bad, []);

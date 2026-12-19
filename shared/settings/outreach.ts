@@ -54,13 +54,18 @@ export const OUTREACH = screen("outreach", {
     id: "outreach.reconnect",
     label: "Reconnect Now",
     words: ["Reconnect Anyway", "blocked", "Down", "Replaced"],
+    // Reconnect Anyway shows only inside the blocked confirm (OutreachSettings.tsx:354-364), while a reconnect asks.
+    parts: [{ key: "anyway", label: "Reconnect Anyway", find: false }],
     confirm: "WhatsApp blocked this account. Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
+    confirmBy: { module: "src/lib/outreach.ts", name: "blockedReconnectQuestion" },
     effects: [{ context: "outreach", when: "at-once", note: "the sender tries once to connect again", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
   }),
   "outreach.pause-sender": action({
     id: "outreach.pause-sender",
     label: "Pause Sender",
     words: ["Resume Sender", "Paused"],
+    // Resume Sender shows whenever the sender is paused (senderActions pause "resume", OutreachSettings.tsx:381-394): steady state.
+    parts: [{ key: "resume", label: "Resume Sender" }],
     effects: [{ context: "outreach", when: "at-once", note: "the sender refuses every host's sends, its connection kept, until resumed", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
   }),
   "outreach.start-sender": action({
@@ -79,13 +84,28 @@ export const OUTREACH = screen("outreach", {
     id: "outreach.link-phone",
     label: "Link a Phone",
     words: ["QR code", "Use a Pairing Code Instead", "Get Pairing Code", "Linked devices", "Try Again"],
+    // Use a Pairing Code Instead shows for an unpaired sender before any link runs (SenderLink.tsx:201-208): findable.
+    // Get Pairing Code (only inside the pairing form, SenderLink.tsx:231-233), Cancel (only while a link runs,
+    // SenderLink.tsx:169-172; POST /api/outreach/sender/link/cancel, src/lib/outreach.ts:52) and Try Again (only after a
+    // link ended, SenderLink.tsx:184-191) show only while something is in progress: find: false. Cancel-code (setCodeEntry(false),
+    // SenderLink.tsx:235) only goes back to the QR option with no server call: a local button, not a declared part.
+    parts: [
+      { key: "pairing-code", label: "Use a Pairing Code Instead" },
+      { key: "get-code", label: "Get Pairing Code", find: false },
+      { key: "cancel", label: "Cancel", find: false },
+      { key: "try-again", label: "Try Again", find: false },
+    ],
     effects: [{ context: "outreach", when: "at-once", note: "the sender links the phone's number; sends can go once it connects", by: ["server/outreach/link.ts"] }],
   }),
   "outreach.unlink": action({
     id: "outreach.unlink",
     label: "Unlink Number",
     words: ["Unlink This Number", "UNLINK", "logs this device out of WhatsApp"],
+    // Unlink This Number is the opener button, visible whenever the sender is linked (SenderLink.tsx:244-252): findable.
+    // Its confirm's Cancel (SenderLink.tsx:269 setConfirming(false)/setTyped("")) closes the confirm only: Kit's confirm draws it (no part).
+    parts: [{ key: "open", label: "Unlink This Number" }],
     confirm: "Unlinking logs this device out of WhatsApp and deletes its keys on this host. Sending from this number stops until you link a phone again; the chats on the phone stay.",
+    confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" },
     effects: [{ context: "outreach", when: "at-once", note: "the sender logs out and deletes its keys: nothing is sent until linked again", by: ["server/outreach/link.ts"] }],
   }),
 });

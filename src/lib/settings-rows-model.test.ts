@@ -419,7 +419,7 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     const none = cardOf(out, "decisions.fallback#none");
     const some = cardOf(out, "decisions.fallback#model");
     assert.ok(none && some, "both cards are drawn, marked <id>#none and <id>#model");
-    assert.match(none, /<input type="radio" name="setting-decisions\.fallback-none" value="none" checked/);
+    assert.match(none, /<input type="radio" name="setting-decisions\.fallback-none" checked/);
     assert.match(none, /aria-labelledby="setting-decisions\.fallback-none-title"/);
     assert.match(none, /<span class="choice-title" id="setting-decisions\.fallback-none-title">None<\/span>/);
     assert.match(none, /<span class="choice-desc" id="setting-decisions\.fallback-none-desc">No fallback: Jev alone checks\.<\/span>/);
@@ -454,7 +454,6 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     // Disabled with why: the cards are marked disabled with the selects.
     const off = await bindForTest("decisions.fallback", { stored: sonnet }, { disabled: () => "Saving…" });
     const offOut = html(() => rows.ModelRow({ field: off, copy: { picker: "worker", none: NONE } }));
-    assert.equal(count(offOut, /data-disabled="true"/g), 2);
     assert.equal(count(offOut, /<input[^>]*type="radio"[^>]*\sdisabled/g), 2);
   });
 

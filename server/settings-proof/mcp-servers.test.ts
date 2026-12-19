@@ -3,6 +3,8 @@
 // Time (R6): the cause of a file's time is the proof engine's per-place sessions plus the in-process world/app start once; a screen split by PARTS carries one part per file.
 // A world or hook is not drift-checked: changing one leaves this file unchanged; the proof run or required-hook check is what can catch a world that proves nothing.
 import "../testing/scratch-agent-dir";
+import { randomUUID } from "node:crypto";
 import { world, hooks } from "./worlds/mcp-servers.test.helper";
 
-await (await import("./screen-proof.test.helper")).proveScreenWithHooks("mcp-servers", 0, world, hooks);
+const proofNonce = randomUUID();
+await (await import("./screen-proof.test.helper")).proveScreenWithHooks("mcp-servers", 0, world, hooks, proofNonce);

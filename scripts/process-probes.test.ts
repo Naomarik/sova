@@ -35,14 +35,17 @@ const KNOWN: Record<string, { programs: string[]; seam: string }> = {
   "src/lib/markdown.ts": { programs: ["ps"], seam: "not a probe: the PostScript fence name" },
 };
 
-const isScanned = (f: string) => /\.(ts|mjs|js)$/.test(f) && !/\.test\.[cm]?[jt]s$/.test(f) && !/\.(fixture|d|generated)\.ts$/.test(f); // a generated data file (find-table.generated.ts) runs nothing
+// The one generated data file (the find box's table) runs nothing: skipped by its exact path, never by a glob, so
+// another *.generated.ts is scanned like any other source.
+const GENERATED_TABLE = join("src", "lib", "settings", "find-table.generated.ts");
+const isScanned = (f: string) => /\.(ts|mjs|js)$/.test(f) && !/\.test\.[cm]?[jt]s$/.test(f) && !/\.(fixture|d)\.ts$/.test(f);
 
 function* files(dir: string): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name === "node_modules" || e.name.startsWith(".")) continue;
     const p = join(dir, e.name);
     if (e.isDirectory()) yield* files(p);
-    else if (isScanned(e.name)) yield p;
+    else if (isScanned(e.name) && relative(ROOT, p) !== GENERATED_TABLE) yield p;
   }
 }
 

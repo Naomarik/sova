@@ -5,11 +5,12 @@
 // actually executed, never from the runner's own words.
 import { after, describe, test } from "node:test";
 import { expect } from "../server/merge-queue/testing/expect";
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { scratchRoot } from "../server/test-scratch";
-import { git, runnerProjects } from "./runner-copy.test.helper";
+import { copyFromRepo, git, REPO, RUNNER_FILES, runnerProjects } from "./runner-copy.test.helper";
 
 const base = scratchRoot("sova-tc-e2e-");
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -317,6 +318,41 @@ describe("the random re-check (a23)", () => {
       for (const f of r.ran) picks.add(f);
     }
     expect(picks.size > 2).toBe(true);
+  });
+});
+
+// A break proof's tree is often a copy inside the worktree's gitignored .cache: Git resolves it to the parent
+// repository, whose index holds none of the copy's files, so the fingerprint can't see an edit to the copy. Such
+// a copy never reuses or remembers a pass: a green run, then a broken test in the same copy, runs and fails
+// WITHOUT --fresh.
+describe("a copy inside another repository's checkout never reuses a pass", () => {
+  const probe = (ok: boolean) => `import { test } from "node:test";\nimport assert from "node:assert/strict";\ntest("probe", () => {\n  assert.equal(1, ${ok ? 1 : 2});\n});\n`;
+  const shellRun = (root: string) => {
+    const e: Record<string, string | undefined> = { ...process.env, SOVA_BUN: process.execPath, TEST_BUN_JOBS: "4", TEST_INT_JOBS: "2" };
+    for (const k of ["SOVA_TEST_HOME", "SOVA_TEST_RUNNER_PID", "SOVA_FRESH", "SOVA_REUSE_SAMPLE", "SOVA_TEST_FILE", "SOVA_TEST_GUARD_DIR", "SOVA_RUNTIME", "SOVA_OUT"]) delete e[k];
+    for (const k of Object.keys(e)) if (k.startsWith("SOVA_MERGE_")) delete e[k];
+    return spawnSync("node", [join(root, "scripts/run-tests.mjs")], { cwd: root, env: e as NodeJS.ProcessEnv, encoding: "utf8", timeout: 240_000 });
+  };
+  test("a cached green plus a break goes red without --fresh", TO, () => {
+    const p = project();
+    const copy = join(p.root, ".cache", "copy");
+    copyFromRepo(copy, RUNNER_FILES);
+    for (const f of ["node_modules/.modules.yaml", "node_modules/.pnpm/lock.yaml"]) {
+      mkdirSync(dirname(join(copy, f)), { recursive: true });
+      if (existsSync(join(REPO, f))) copyFileSync(join(REPO, f), join(copy, f));
+      else writeFileSync(join(copy, f), "stand-in\n");
+    }
+    writeFileSync(join(copy, "package.json"), "{\"name\":\"probe\",\"private\":true,\"type\":\"module\"}\n");
+    writeFileSync(join(copy, ".gitignore"), "node_modules/\n.cache/\n");
+    mkdirSync(join(copy, "server"), { recursive: true });
+    writeFileSync(join(copy, "server/a.test.ts"), probe(true));
+    const r1 = shellRun(copy);
+    expect(r1.status, `the green copy failed:\n${r1.stdout}\n${r1.stderr}`).toBe(0);
+    writeFileSync(join(copy, "server/a.test.ts"), probe(false));
+    const r2 = shellRun(copy);
+    expect(r2.status, `the broken copy reused a pass:\n${r2.stdout}\n${r2.stderr}`).toBe(1);
+    expect(/already passed on identical code/.test(r2.stdout + r2.stderr), r2.stdout + r2.stderr).toBe(false);
+    expect(r2.stdout).toContain("FAIL server/a.test.ts");
   });
 });
 

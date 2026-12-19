@@ -251,6 +251,23 @@ describe("model row: picker is required", () => {
 });
 
 describe("model row: the dialog's stylesheet draws it (src/components/SettingsDialog.css)", () => {
+  /** A selector list split at its own commas, never inside `:is(...)`, `:where(...)` or `:has(...)` (`( … )` depth). */
+  const splitSelectors = (list: string): string[] => {
+    const out: string[] = [];
+    let depth = 0;
+    let start = 0;
+    for (let i = 0; i < list.length; i++) {
+      const ch = list[i]!;
+      if (ch === "(") depth++;
+      else if (ch === ")") depth--;
+      else if (ch === "," && depth === 0) {
+        out.push(list.slice(start, i));
+        start = i + 1;
+      }
+    }
+    out.push(list.slice(start));
+    return out.map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean);
+  };
   /** The stylesheet's rules, comments out: each one's selectors, its declarations, and the @container it sits in, if any. */
   const rulesOf = (css: string): { selectors: string[]; decls: Record<string, string>; container: string | null }[] => {
     const out: { selectors: string[]; decls: Record<string, string>; container: string | null }[] = [];
@@ -262,7 +279,7 @@ describe("model row: the dialog's stylesheet draws it (src/components/SettingsDi
           const at = d.indexOf(":");
           if (at > 0) decls[d.slice(0, at).trim()] = d.slice(at + 1).trim();
         }
-        out.push({ selectors: m[1]!.split(",").map((s) => s.trim().replace(/\s+/g, " ")), decls, container });
+        out.push({ selectors: splitSelectors(m[1]!), decls, container });
       }
     };
     let rest = text;
@@ -291,9 +308,17 @@ describe("model row: the dialog's stylesheet draws it (src/components/SettingsDi
     assert.match(out, /^<fieldset class="field picker row-model"[^>]*><legend class="field-label">/);
     const grid = /<div class="picker-grid">([\s\S]*)<\/div>/.exec(out)?.[1] ?? "";
     assert.equal(count(grid, /<select\b/g), 3, "the three selects aren't in the picker grid");
-    // The fieldset reset: no border, margin or padding, as row-choice and row-group have.
-    const reset = ruleFor(".settings-modal fieldset.row-model");
-    assert.ok(reset.some((r) => r.decls.border === "0" && r.decls.margin === "0" && r.decls.padding === "0" && r.selectors.includes(".settings-modal fieldset.row-choice")), "fieldset.row-model isn't in the fieldset rows' reset");
+    // The fieldset reset: no border, margin or padding. The trunk's stylesheet names the fieldset rows in one :is()
+    // rule (row-choice, row-group, row-model, a composite editor's); Kit's earlier one had a rule per fieldset. Either
+    // way row-model is in a reset rule, and the :is() list is one selector, not split at its commas.
+    const resetSelectors = [
+      ".settings-modal :is(fieldset.row-choice, fieldset.row-group, fieldset.row-model, fieldset.editor)",
+      ".settings-modal fieldset.row-model",
+    ];
+    assert.ok(
+      resetSelectors.flatMap((s) => ruleFor(s)).some((r) => r.decls.border === "0" && r.decls.margin === "0" && r.decls.padding === "0"),
+      "fieldset.row-model isn't in the fieldset rows' reset",
+    );
     assert.ok(ruleFor(".settings-modal .row-model > .field-label").some((r) => r.decls.display === "block"), "its legend isn't drawn as a row label");
     // The pickers: a grid of one column, three once the panel (a container) is wide enough.
     assert.ok(ruleFor(".settings-modal .settings-panel").some((r) => /^settings-panel\s*\/\s*inline-size$/.test(r.decls.container ?? "")), "the panel isn't a size container");

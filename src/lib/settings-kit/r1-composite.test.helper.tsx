@@ -30,20 +30,22 @@ function GatewayRows(props: EditorProps<any>) {
   const url = form.part(GW as never, URL_PART as never);
   const port = form.part(GW as never, PORT_PART as never);
   return (
-    <div class="editor" data-item={GW}>
+    <fieldset class="editor" data-item={GW}>
+      <legend>Gateway on this host</legend>
       <TextRow field={url as never} />
       <NumberRow field={port as never} />
       {checkLine(form, GW)}
-    </div>
+    </fieldset>
   );
 }
 
 function TrustRows(props: EditorProps<any>) {
   const browser = formOf(props.fields, TRUST).part(TRUST as never, BROWSER_PART as never);
   return (
-    <div class="editor" data-item={TRUST}>
+    <fieldset class="editor" data-item={TRUST}>
+      <legend>Let it link computers without asking</legend>
       <SwitchRow field={browser as never} />
-    </div>
+    </fieldset>
   );
 }
 
@@ -61,9 +63,10 @@ const itemPart = (name: string) => {
 function TrustList(props: EditorProps<any>) {
   const form = formOf(props.fields, TRUST);
   return (
-    <div class="editor" data-item={TRUST}>
+    <fieldset class="editor" data-item={TRUST}>
+      <legend>Let it link computers without asking</legend>
       <For each={listed()}>{(name) => <SwitchRow field={form.part(TRUST as never, itemPart(name) as never) as never} />}</For>
-    </div>
+    </fieldset>
   );
 }
 

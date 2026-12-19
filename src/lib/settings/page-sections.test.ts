@@ -73,6 +73,11 @@ test("no screen's page names one address twice", () => {
   }
 });
 
+test("Alignment's reset action is placed in its section, so a find hit on it lands there (F1)", () => {
+  const sections = searchSectionsOfPages(PAGES)("alignment");
+  assert.deepEqual(sections.find((s) => s.id === "defaults"), { id: "defaults", items: ["alignment.reset"] }, JSON.stringify(sections));
+});
+
 test("the find box's sections carry each section's heading, the declarations it shows, and its state now", () => {
   const pages = { ...PAGES, organizations: page };
   assert.deepEqual(searchSectionsOfPages(pages, EVERY_ITEM_SHOWN, KIT)("organizations"), [

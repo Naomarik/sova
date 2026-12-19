@@ -8,6 +8,13 @@ import type { Transport } from "../../../shared/settings-kit";
 
 export type RouteAnswer<T> = { ok: true; body: T } | { ok: false; outcome: "refused" | "failed"; message: string; status?: number };
 
+/**
+ * What a request that got no answer says: Sova's own sentence, as the app's api (src/lib/api.ts `send`) words it.
+ * A browser's fetch rejects with a TypeError in its own words ("Failed to fetch", "NetworkError when attempting to
+ * fetch resource.", "Load failed"), which never reach a banner.
+ */
+export const UNREACHABLE = "The Sova server isn't reachable.";
+
 /** What a refusal or a failure says: the body's `error` when it is a sentence, else the status line. */
 async function sayOf(res: Response): Promise<string> {
   try {
@@ -28,7 +35,8 @@ export async function route<T>(t: Transport, path: string, init?: { method: "PUT
       init ? { method: init.method, headers: { "Content-Type": "application/json" }, ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }) } : undefined,
     );
   } catch (err) {
-    return { ok: false, outcome: "failed", message: err instanceof Error && err.message ? err.message : "The Sova server isn't reachable." };
+    const said = !(err instanceof TypeError) && err instanceof Error && err.message ? err.message : UNREACHABLE;
+    return { ok: false, outcome: "failed", message: said };
   }
   if (res.ok) return { ok: true, body: (await res.json()) as T };
   return { ok: false, outcome: res.status >= 400 && res.status < 500 ? "refused" : "failed", message: await sayOf(res), status: res.status };

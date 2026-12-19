@@ -195,7 +195,7 @@ const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) 
 const ALL = () => Object.keys(KEY) as Id[];
 /** What each reader of the read point reads: pushInForce by id (whole, all eleven), readPushSettings whole. */
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
-  pushInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  pushInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL()),
   readPushSettings: () => ALL(),
 };
 

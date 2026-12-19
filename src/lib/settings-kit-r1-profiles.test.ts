@@ -11,6 +11,7 @@ await r1Render("profiles", {
   views: "PROFILES_VIEWS",
   editors: "PROFILES_EDITORS",
   actions: "PROFILES_ACTIONS",
+  offer: "PROFILES_OFFER",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
   // Words a parity item quotes that the page itself doesn't draw (the added profile's name in the list is the

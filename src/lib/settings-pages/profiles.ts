@@ -56,7 +56,20 @@ export const PAGE = {
     {
       id: "models",
       title: "Models",
-      items: [{ editor: "models", settings: ["profiles.helpers"], addresses: ["spec"] }],
+      items: [
+        {
+          editor: "models",
+          settings: ["profiles.helpers"],
+          addresses: ["spec"],
+          copy: {
+            unchecked: {
+              title: "Couldn't check which models are offered.",
+              body: "Your saved choices stay, marked not verified.",
+              retry: "Check Again",
+            },
+          },
+        },
+      ],
     },
     {
       id: "starts",

@@ -877,20 +877,6 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
           {LAST_KNOWN_LIST_LINE}
         </p>
       </Show>
-      <Show when={profilesOptionsErrorNow()}>
-        <div data-item="profiles.helpers#options-unchecked">
-          <Banner
-            tone="warn"
-            title="Couldn't check which models are offered."
-            body="Your saved choices stay, marked not verified."
-            action={
-              <button type="button" class="button button-sm" disabled={!formReady(form())} onClick={() => void profilesLive.loadOptions()}>
-                Check Again
-              </button>
-            }
-          />
-        </div>
-      </Show>
       <Show when={profilesOptionsLoadingNow() && !options()}>
         <p class="settings-intro" role="status" data-item="frame:profiles#loading">
           Checking which models each backend offers…
@@ -1169,6 +1155,12 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
   );
 }
 
+/** What the screen's live offer read is for Kit 107's "couldn't check" banner: failed, and Check Again's retry. */
+export const PROFILES_OFFER = {
+  failed: () => profilesOptionsErrorNow(),
+  retry: () => void profilesLive.loadOptions(),
+};
+
 /** The screen's own parts that save nothing, by the page's view names. */
 export const PROFILES_VIEWS: Readonly<Record<string, (ctx?: any) => JSX.Element>> = {
   "profile-list": (ctx: { forms: readonly FormBinding<any>[] }) => <ProfileList forms={ctx.forms} />,
@@ -1194,7 +1186,7 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
   onCleanup(() => profilesLive.close());
   return (
     <div class="profiles-screen">
-      <PageView page={PAGE} forms={[profilesForm]} words={PROFILES_WORDS} views={PROFILES_VIEWS as never} editors={PROFILES_EDITORS as never} actions={PROFILES_ACTIONS as never} />
+      <PageView page={PAGE} forms={[profilesForm]} words={PROFILES_WORDS} views={PROFILES_VIEWS as never} editors={PROFILES_EDITORS as never} actions={PROFILES_ACTIONS as never} offer={PROFILES_OFFER} />
     </div>
   );
 }

@@ -33,6 +33,28 @@ const eagerCopy = {
   },
 };
 
+describe("every field row while the screen reads", () => {
+  // The page says "Not read yet." once; a row draws no line of its own (it keeps its final height), its control is
+  // off, and its root is busy for screen readers only.
+  const cases = [
+    ["switch", () => bindForTest("alignment.visuals", { loaded: false }), (field: any) => rows.SwitchRow({ field })],
+    ["choice", () => bindForTest("alignment.eagerness", { loaded: false }), (field: any) => rows.ChoiceRow({ field, copy: eagerCopy })],
+    ["number", () => bindForTest("general.recent-count", { loaded: false }), (field: any) => rows.NumberRow({ field })],
+    ["text", () => bindForTest("mesh.host-name", { loaded: false }), (field: any) => rows.TextRow({ field })],
+  ] as const;
+  for (const [kind, bind, draw] of cases) {
+    test(`${kind}: busy, off, and no line of its own`, async () => {
+      const field = await bind();
+      assert.equal(field.disabled(), "Not read yet.");
+      const out = html(() => draw(field));
+      assert.match(out, /^<[^>]*\saria-busy="true"/, "the row's root is busy");
+      assert.doesNotMatch(out, /Not read yet|row-why/);
+      assert.ok(/<(input|textarea)\b/.test(out) && !/<(input|textarea)\b(?![^>]*\sdisabled)[^>]*>/.test(out), "every control is off");
+      assert.doesNotMatch(out, /aria-describedby="[^"]*-why/);
+    });
+  }
+});
+
 describe("switch row", () => {
   test("default: label, switch off, hint as #applies with the when placeholder, no changed word", async () => {
     const field = await bindForTest("alignment.visuals", { stored: false });
@@ -54,7 +76,9 @@ describe("switch row", () => {
     const field = await bindForTest("alignment.visuals", { stored: false, picked: true });
     const out = html(() => rows.SwitchRow({ field }));
     assert.match(out, /<input[^>]*\schecked[\s>]/);
-    assert.match(out, /<span class="chip row-changed"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" id="setting-alignment\.visuals-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    // The word describes the switch and stays out of its name (the label).
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-alignment.visuals-changed setting-alignment.visuals-hint");
     assert.doesNotMatch(out, /is-changed|underline/);
   });
 
@@ -126,7 +150,8 @@ describe("choice row", () => {
     const field = await bindForTest("alignment.eagerness", { stored: "eager", picked: "careful" });
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.match(out, /Changed/);
-    assert.match(out, /<span class="chip row-changed">/);
+    assert.match(out, /<span class="chip row-changed" id="setting-alignment\.eagerness-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<fieldset[^>]*aria-describedby="setting-alignment\.eagerness-changed setting-alignment\.eagerness-hint"/);
     assert.match(out, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
   });
 
@@ -175,7 +200,8 @@ describe("number row", () => {
     const out = html(() => rows.NumberRow({ field }));
     assert.equal(attr(out, "input", "value"), "1e");
     assert.equal(attr(out, "input", "aria-invalid"), "true");
-    assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-hint setting-general.recent-count-error");
+    // Typed differs from the saved: it changed, so its Changed word describes the box too.
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-general.recent-count-changed setting-general.recent-count-hint setting-general.recent-count-error");
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-general\.recent-count-error">Sessions in Recent must be a whole number from 3 to 20\.<\/span>/);
   });

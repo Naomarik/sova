@@ -11,7 +11,9 @@
  * Marks and look (design J): the row carries `data-item="<id>"`, an option `"<id>#<part>"` (its value,
  * or `OptionCopy.part`), the hint and when-line `"<id>#applies"` (the when words are a placeholder span
  * `data-when` for the frame's words function), and each page-added note `"<id>#<part>"`. A changed row
- * says "Changed" (dot and word, never a bar at the left edge). A disabled row says why. The choice
+ * says "Changed" (dot and word, never a bar at the left edge): a description of its control, never part of its name.
+ * A disabled row says why, once the screen has read; while it reads, the page says "Not read yet." once and each
+ * row is only aria-busy, drawn at its final height. The choice
  * row is a card with a round radio dot and an even outline. Classes are base.css's, plus the J classes
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
@@ -35,14 +37,37 @@ const keyOf = (value: unknown): string => (value === null ? "null" : String(valu
 /** The copy of a page's row, loosely, for the shared parts (hint and notes). */
 export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
 
-/** The word a changed row carries (J-008): dot and word, never a bar or an underline. */
-export function ChangedMark() {
+/**
+ * The word a changed row carries (J-008): dot and word, never a bar or an underline. Hidden from the label's name
+ * (the row's name stays its label); the control names it in aria-describedby (`changedId`), which still reads it.
+ */
+export function ChangedMark(props: { fid: string }) {
   return (
-    <span class="chip row-changed">
+    <span class="chip row-changed" id={changedId(props.fid)} aria-hidden="true">
       <i class="chip-dot" aria-hidden="true" />
       Changed
     </span>
   );
+}
+
+/** The id of a row's Changed word, for its control's aria-describedby. */
+export const changedId = (fid: string): string => `${fid}-changed`;
+
+/**
+ * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
+ * "Not read yet." once (PageView) and the row draws nothing there, so it keeps its final height. The control is
+ * still off then (`field.disabled()` answers "Not read yet.").
+ */
+export function rowWhy(field: FieldBinding<any>): () => string | null {
+  return () => (field.form.loaded() ? field.disabled() : null);
+}
+
+/** A row's root while the screen reads: busy, for screen readers only. */
+export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (field.form.loaded() ? undefined : "true");
+
+/** A row's description ids: why it is off, its problem, that it changed, its hint. */
+export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null): () => string {
+  return () => [why() && `${fid}-why`, field.problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`].filter(Boolean).join(" ");
 }
 
 /**
@@ -77,16 +102,16 @@ export function SwitchRow(props: RowProps<boolean>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [why() && `${fid}-why`, problem() && `${fid}-error`, `${fid}-hint`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  const describedBy = rowDescribedBy(field, fid, why);
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id}>
+      <div class="field setrow row-switch" data-item={id} aria-busy={rowBusy(field)}>
         <label class="toggle toggle-switch spread">
           <span class="toggle-text">
             <span class="toggle-title">
               {field.decl.label}
-              <Show when={field.dirty()}> <ChangedMark /></Show>
+              <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
             </span>
           </span>
           <input
@@ -94,7 +119,7 @@ export function SwitchRow(props: RowProps<boolean>) {
             role="switch"
             id={fid}
             checked={field.value() === true}
-            disabled={why() !== null}
+            disabled={field.disabled() !== null}
             aria-invalid={problem() ? "true" : undefined}
             aria-describedby={describedBy()}
             onChange={(e) => field.pick(e.currentTarget.checked)}
@@ -120,18 +145,18 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [why() && `${fid}-why`, problem() && `${fid}-error`, `${fid}-hint`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  const describedBy = rowDescribedBy(field, fid, why);
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];
   };
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} aria-describedby={describedBy()}>
+      <fieldset class="field row-choice" data-item={id} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
         <legend class="field-label">
           {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark /></Show>
+          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
         </legend>
         <div class="choices">
           <For each={field.decl.choices ?? []}>
@@ -146,7 +171,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     name={fid}
                     value={key}
                     checked={Object.is(field.value(), value)}
-                    disabled={why() !== null}
+                    disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
                     onChange={() => field.pick(value)}
                   />
@@ -176,10 +201,11 @@ export function ChoiceRow<T>(props: RowProps<T>) {
  * describedBy are getters, read by the kit field under its own reactive scope.
  */
 function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
+  const why = rowWhy(field);
   const label = (
     <>
       {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark /></Show>
+      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
     </>
   );
   const hint = <RowLines id={id} copy={copy} />;
@@ -202,7 +228,7 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
       return field.disabled() !== null;
     },
     get describedBy() {
-      return field.disabled() ? `${fid}-why` : undefined;
+      return [why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
     onInput: (raw: string) => field.input(raw),
   };
@@ -213,11 +239,11 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const why = () => field.disabled();
+  const why = rowWhy(field);
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit);
   return (
     <Show when={field.shown()}>
-      <div class="row-number" data-item={id}>
+      <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>
@@ -230,13 +256,13 @@ export function TextRow<T extends string>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const why = () => field.disabled();
+  const why = rowWhy(field);
   const rule = field.decl.rule;
   const long = rule?.kind === "text" && rule.max >= 1000;
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
   return (
     <Show when={field.shown()}>
-      <div class="row-text" data-item={id}>
+      <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
         {long ? <TextArea {...box} /> : <TextField {...box} />}
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>

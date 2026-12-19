@@ -398,32 +398,46 @@ function sendOf(form: FormBinding<any>): ReturnType<FormBinding<any>["save"]> {
   return held.confirm();
 }
 
+/** The element whose start tag begins at `start`, whole (its tag through its matching close), in a string render. */
+function elementAt(out: string, start: number): string | null {
+  const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
+  if (!name) return null;
+  if (/^(input|br|img|hr|meta|link)$/i.test(name)) return out.slice(start, out.indexOf(">", start) + 1);
+  const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let m = tag.exec(out); m; m = tag.exec(out)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return out.slice(start, m.index + m[0].length);
+  }
+  return out.slice(start);
+}
+
 /** Every element carrying `data-item="<mark>"`, whole (its tag through its matching close), in a string render. */
 export function elementsOf(out: string, mark: string): string[] {
   const found: string[] = [];
   const needle = `data-item="${mark}"`;
   for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
-    const start = out.lastIndexOf("<", at);
-    const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
-    if (!name) continue;
-    if (/^(input|br|img|hr|meta|link)$/i.test(name)) {
-      found.push(out.slice(start, out.indexOf(">", at) + 1));
-      continue;
-    }
-    const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
-    tag.lastIndex = start;
-    let depth = 0;
-    let end = out.length;
-    for (let m = tag.exec(out); m; m = tag.exec(out)) {
-      depth += m[1] ? -1 : 1;
-      if (depth === 0) {
-        end = m.index + m[0].length;
-        break;
-      }
-    }
-    found.push(out.slice(start, end));
+    const el = elementAt(out, out.lastIndexOf("<", at));
+    if (el !== null) found.push(el);
   }
   return found;
+}
+
+/** A piece of a render with every aria-hidden subtree taken out: what a name or a description is computed over. */
+export function withoutHidden(out: string): string {
+  for (let m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out); m; m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out)) {
+    const el = elementAt(out, m.index) ?? m[0];
+    out = out.slice(0, m.index) + out.slice(m.index + el.length);
+  }
+  return out;
+}
+
+/** A drawn row's visible name: the text of its first legend, label or .field-label, aria-hidden parts taken out. */
+export function rowNameOf(row: string): string | null {
+  const m = /<(?:legend|label)\b|<[a-zA-Z][a-zA-Z0-9-]*\s[^>]*class="(?:[^"]*\s)?field-label(?:\s[^"]*)?"/.exec(row);
+  if (!m) return null;
+  return textOf(withoutHidden(elementAt(row, m.index) ?? ""));
 }
 
 /** What a piece of a render says: tags dropped, entities read, spaces collapsed. */
@@ -554,6 +568,44 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
     assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
+
+    // While the forms are read, the page says "Not read yet." once; each drawn row is busy for screen readers only
+    // and draws no line of its own, so it keeps its final height.
+    const settingIds = (forms: readonly FormBinding<any>[]) => forms.flatMap((f) => f.spec.settings as readonly string[]);
+    const readingOut = render(makeForms(screen));
+    const notRead = textOf(readingOut).split("Not read yet.").length - 1;
+    assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
+    const readingRows = settingIds(readyForms).flatMap((id) => elementsOf(readingOut, id).slice(0, 1).map((el) => [id, el] as const));
+    assert.ok(readingRows.length > 0, `${screen}: no row drawn while reading`);
+    const idle = readingRows.filter(([, el]) => !/^<[^>]*\saria-busy="true"/.test(el)).map(([id]) => id);
+    assert.deepEqual(idle, [], `${screen}: rows not aria-busy while reading`);
+
+    // A row's name is its label, changed or not: the Changed word describes the control, never names it.
+    const changedForms = makeForms(screen);
+    for (const f of changedForms) await f.load();
+    showConditionalRows(changedForms);
+    assert.ok(makeDirty(changedForms), `r1: ${screen}: no drawn field can be changed to check a changed row's name`);
+    const changedOut = render(changedForms);
+    const changed = changedForms.flatMap((f) => (f.spec.settings as readonly string[]).filter((id) => f.field(id as SettingOnlyId).dirty()));
+    const misnamed: string[] = [];
+    let changedChecked = 0;
+    for (const [state, out, forms] of [["read", render(readyForms), readyForms], ["changed", changedOut, changedForms]] as const) {
+      for (const id of settingIds(forms)) {
+        const row = elementsOf(out, id)[0];
+        if (!row) continue;
+        const name = rowNameOf(row);
+        const label = declOf(id)!.label;
+        if (name !== label) misnamed.push(`${state}: ${id} is named "${name}", not "${label}"`);
+        if (state === "changed" && changed.includes(id)) {
+          assert.match(textOf(row), /Changed/, `${screen}: the changed row ${id} draws no Changed word`);
+          const word = /<[^>]*\sid="([^"]+)"[^>]*>\s*(?:<[^>]*>\s*)*Changed/.exec(row)?.[1];
+          assert.ok(word && new RegExp(`aria-describedby="[^"]*\\b${escapeRe(word)}\\b`).test(row), `${screen}: the changed row ${id}'s control isn't described by its Changed word`);
+          changedChecked++;
+        }
+      }
+    }
+    assert.ok(changedChecked > 0, `r1: ${screen}: no changed row drawn to check its name`);
+    assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in.
     const renders: Record<string, string> = {

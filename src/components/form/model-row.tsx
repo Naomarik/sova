@@ -19,7 +19,7 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
 import { liveDelegateOptions } from "../../lib/claude-catalog";
-import { sharedRead } from "../../lib/settings-kit/shared-read";
+import { sharedRead } from "./shared-read";
 import type { DelegateBackendId } from "../../../shared/protocol";
 import type { ModelPick } from "../../../shared/powers";
 import type { RowProps } from "../../../shared/settings-kit";
@@ -35,7 +35,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { ChangedMark, RowLines, type LinesCopy } from "./rows";
+import { ChangedMark, changedId, RowLines, rowBusy, rowWhy, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
 function RowFrame(props: {
@@ -43,16 +43,17 @@ function RowFrame(props: {
   fid: string;
   label: string;
   dirty: boolean;
+  busy: "true" | undefined;
   problem: string | null;
   why: string | null;
   copy?: LinesCopy;
   children: JSX.Element;
 }) {
   return (
-    <fieldset class="field picker row-model" data-item={props.id}>
+    <fieldset class="field picker row-model" data-item={props.id} aria-busy={props.busy}>
       <legend class="field-label">
         {props.label}
-        <Show when={props.dirty}> <ChangedMark /></Show>
+        <Show when={props.dirty}> <ChangedMark fid={props.fid} /></Show>
       </legend>
       <div class="picker-grid">{props.children}</div>
       <Show when={props.problem}>{(p) => <span class="field-error" id={`${props.fid}-error`}>{p()}</span>}</Show>
@@ -64,7 +65,7 @@ function RowFrame(props: {
   );
 }
 
-/** The live list of Delegate's options, one read for every worker row on screen (src/lib/settings-kit/shared-read.ts). */
+/** The live list of Delegate's options, one read for every worker row on screen (src/components/form/shared-read.ts). */
 const liveOptions = sharedRead(() => liveDelegateOptions()[0]);
 
 /** Backend + Model + Effort over Delegate's options (WorkerChoice, or null = none chosen yet). */
@@ -281,8 +282,8 @@ export function ModelRow<T>(props: RowProps<T>) {
     else ensureModelCatalogue();
   });
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [problem() && `${fid}-error`, `${fid}-hint`, why() && `${fid}-why`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  const describedBy = () => [problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`, why() && `${fid}-why`].filter(Boolean).join(" ");
   return (
     <Show when={field.shown()}>
       <RowFrame
@@ -290,6 +291,7 @@ export function ModelRow<T>(props: RowProps<T>) {
         fid={fid}
         label={field.decl.label}
         dirty={field.dirty()}
+        busy={rowBusy(field)}
         problem={problem()}
         why={why()}
         copy={props.copy as LinesCopy | undefined}

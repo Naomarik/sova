@@ -54,7 +54,7 @@ describe("list row", () => {
     const field = await bindForTest("decisions.exclusions", { stored: [], picked: ["~/work", "/opt", ""] });
     assert.equal(field.dirty(), true);
     const out = html(() => rows.ListRow({ field }));
-    assert.match(out, /<span class="chip row-changed"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
+    assert.match(out, /<span class="chip row-changed" id="setting-decisions\.exclusions-changed" aria-hidden="true"><i class="chip-dot" aria-hidden="true"><\/i>Changed<\/span>/);
     assert.equal(count(out, /class="input input-mono"/g), 3);
   });
 
@@ -68,7 +68,7 @@ describe("list row", () => {
     assert.equal(count(out, /class="field-error"/g), 1);
     assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
     assert.equal(count(out, /aria-invalid="true"/g), 2);
-    assert.equal(attr(out, "input", "aria-describedby"), "setting-decisions.exclusions-error setting-decisions.exclusions-hint");
+    assert.equal(attr(out, "input", "aria-describedby"), "setting-decisions.exclusions-error setting-decisions.exclusions-changed setting-decisions.exclusions-hint");
     assert.equal(attr(out, "input", "value"), "~/work");
   });
 

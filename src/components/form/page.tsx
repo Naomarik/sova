@@ -181,9 +181,10 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
           </p>
         )}
       </Show>
+      {/* Once for the page while it reads: the rows draw no line of their own then (only aria-busy), so they keep their final height. */}
       <Show when={loading()}>
-        <p class="visually-hidden" role="status" data-item={`frame:${screen}#loading`}>
-          Reading the settings.
+        <p class="field-hint" role="status" data-item={`frame:${screen}#loading`}>
+          Not read yet.
         </p>
       </Show>
       <For each={props.page.sections}>{(s) => <SectionView section={s} view={props} />}</For>

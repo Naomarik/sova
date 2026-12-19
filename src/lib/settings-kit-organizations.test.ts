@@ -74,6 +74,8 @@ test("one form: sizes read and written in bytes, typed in MB; only the route tha
   form.field("organizations.messages-max").input("45");
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   assert.deepEqual(s.puts, [`baton {"messagesMax":45,"photos":{"enabled":true,"perMessage":4,"maxBytes":${7 * MB},"perConversation":40},"files":{"maxBytes":${25 * MB}}}`]);
+  for (const read of ["saved", "value"] as const)
+    assert.deepEqual(form.field("organizations.assistant-model")[read](), { model: "zai/glm-5.3", thinking: "high" }, `a limits-only save keeps the default (${read})`);
   s.puts.length = 0;
   form.field("organizations.assistant-model").pick({ model: "zai/glm-5.3", thinking: "low" });
   await form.save();

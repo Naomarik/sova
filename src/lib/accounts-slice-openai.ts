@@ -4,6 +4,7 @@ import type { SaveOutcome, Transport } from "../../shared/settings-kit";
 import type { AccountsRuntime } from "./accounts-runtime";
 import { sentence } from "./accounts-text";
 import { flowOpen } from "./openai-login";
+import { signOutText } from "./openai-login";
 import { readAccountSetup } from "./account-setup";
 import { route } from "./settings-kit/http";
 
@@ -90,6 +91,20 @@ export function onOpen(rt: AccountsRuntime): void {
     });
   }
   scheduleOpenAiPoll(rt);
+}
+
+export function openaiSignInDisabled(rt: AccountsRuntime): string | null {
+  const f = rt.ui.openaiFlow[0]();
+  if (f?.state === "finishing") return "Signing in…";
+  if (f?.state === "browser") {
+    if (rt.ui.openaiAnswering[0]()) return "Signing in…";
+    return rt.ui.openaiAnswer[0]().trim() ? null : "Paste the address first.";
+  }
+  return null;
+}
+
+export function openaiSignOutQuestion(rt: AccountsRuntime): string {
+  return signOutText(rt.live.openai.get() ?? { signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null });
 }
 
 export async function openaiSignInRun(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome> {

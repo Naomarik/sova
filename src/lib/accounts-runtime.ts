@@ -129,6 +129,9 @@ export interface PartSlice {
   keyChanged?(rt: AccountsRuntime): void;
   // Claude
   ensureCli?(rt: AccountsRuntime): void;
+  loginAction?(rt: AccountsRuntime, id: string, pooled: boolean, opts?: { signInAgain?: boolean }): { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding };
+  takeBackFor?(rt: AccountsRuntime, id: string): ActionBinding;
+  addLoginDisabled?(rt: AccountsRuntime): string | null;
   addLoginRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   clearRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
   removeRun?(rt: AccountsRuntime, id: string, tr: Transport): Promise<SaveOutcome>;
@@ -139,12 +142,17 @@ export interface PartSlice {
   moveLocal?(rt: AccountsRuntime, ids: string[]): void;
   copyClaudeUrl?(rt: AccountsRuntime, url: string): Promise<void>;
   // OpenAI
+  openaiSignInDisabled?(rt: AccountsRuntime): string | null;
+  openaiSignOutQuestion?(rt: AccountsRuntime): string;
   openaiSignInRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   openaiSignOutRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   copyOpenaiUrl?(rt: AccountsRuntime, url: string): Promise<void>;
   // Antigravity
+  antiCheckDisabled?(rt: AccountsRuntime): string | null;
   antiCheckRun?(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome>;
   // Keys (re-exported by every key-showing part's slice)
+  keyActionFor?(rt: AccountsRuntime, provider: string): { remove: ActionBinding; test: ActionBinding };
+  maybeFirstOpenKey?(rt: AccountsRuntime, provider: string): void;
   keyTestRun?(rt: AccountsRuntime, provider: string, tr: Transport): Promise<SaveOutcome>;
   keyRemoveRun?(rt: AccountsRuntime, provider: string, tr: Transport): Promise<SaveOutcome>;
   keyShowRun?(rt: AccountsRuntime, provider: string): Promise<void>;
@@ -177,21 +185,20 @@ export interface AccountsRuntime {
   sliceNow<Q extends PartSlice = PartSlice>(part: AccountPart): Q | undefined;
   cancelClaudeFlow(): Promise<void>;
   cancelOpenAiFlow(): Promise<void>;
+  loginActions: Map<string, { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding }>;
+  keyActions: Map<string, { remove: ActionBinding; test: ActionBinding }>;
+  takeBacks: Map<string, ActionBinding>;
 }
 
 /** What the screen's editor (the panel and its provider parts) gets from its factory. */
 export interface AccountsEditorCtx extends AccountsRuntime {
   cliFact: FactBinding;
   claudeBusyNow: () => boolean;
-  loginAction: (id: string, pooled: boolean, opts?: { signInAgain?: boolean }) => { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding };
-  keyActionFor: (provider: string) => { remove: ActionBinding; test: ActionBinding };
-  takeBackFor: (id: string) => ActionBinding;
   addLogin: ActionBinding;
   openaiSignIn: ActionBinding;
   openaiSignOut: ActionBinding;
   antiCheck: ActionBinding;
   keyRow: { show(provider: string): Promise<void>; copy(provider: string): Promise<void>; hide(provider: string): void };
-  maybeFirstOpenKey: (provider: string) => void;
 }
 
 export interface AccountsOverrides {

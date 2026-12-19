@@ -8,6 +8,7 @@ import type { EditorProps } from "../../shared/settings-kit";
 import { AccountsParts } from "./accounts-parts";
 import { ClaudeBody } from "./accounts-part-claude";
 import { ClaudeFlowPanel } from "./accounts-claude-flow";
+import { RenameBox } from "./accounts-rename-box";
 import { OpenAiBody } from "./accounts-part-openai";
 import { AntigravityBody } from "./accounts-part-antigravity";
 import { KeyBody } from "./accounts-part-keys";
@@ -19,7 +20,7 @@ import type { AccountPart } from "./settings-forms/accounts";
 function body(part: AccountPart, props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
   switch (part) {
     case "claude":
-      return ClaudeBody(props, ctx, ClaudeFlowPanel);
+      return ClaudeBody(props, ctx, { flow: ClaudeFlowPanel, rename: RenameBox });
     case "openai":
       return OpenAiBody(props, ctx);
     case "antigravity":

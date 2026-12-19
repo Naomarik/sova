@@ -8,10 +8,11 @@ import { sentence } from "./accounts-text";
 import { partOf } from "./accounts-part-utils";
 import { modelList } from "./models";
 import { enabledCount, modelPolicy } from "./model-policy";
-import { chipOf } from "./provider-keys";
+import { chipOf } from "./provider-keys-view";
 import { lastCheckedText, maskKey, sourceText } from "./provider-keys-row";
 import { openSettings } from "./settings-nav";
 import { clearFormSaveError } from "./settings-kit/form";
+import * as keysSlice from "./accounts-slice-keys";
 import { TextField } from "../components/form";
 import { ButtonRow, TextRow } from "../components/form/rows";
 import { PartSaveButton } from "../components/form/part-save";
@@ -30,7 +31,7 @@ export function KeyRow(props: {
   findings?: (r: () => ProviderKeyRow | undefined) => JSX.Element;
 }): JSX.Element {
   const ctx = props.ctx;
-  const { live, form, ui, keyActionFor, keyRow, maybeFirstOpenKey } = ctx;
+  const { live, form, ui, keyRow } = ctx;
   const [keyShown, setKeyShown] = ui.keyShown;
   const [keyRefused, setKeyRefused] = ui.keyRefused;
   const [keyError, setKeyError] = ui.keyError;
@@ -41,7 +42,7 @@ export function KeyRow(props: {
   const [now] = ui.now;
   const info = () => props.info;
   const r = () => live.keys.get()?.rows.find((x) => x.provider === props.provider) ?? props.row;
-  const acts = () => keyActionFor(props.provider);
+  const acts = () => keysSlice.keyActionFor(ctx, props.provider);
   const chip = () => chipOf(r() ?? { status: "nokey" }, !!keyRefused()[props.provider]);
   const editing = () => !r()?.saved || !!keyReplacing()[props.provider];
   const shown = () => keyShown()[props.provider] ?? null;
@@ -72,7 +73,7 @@ export function KeyRow(props: {
     clearFormSaveError(form);
   };
   // A key in use that was never checked (saved before, or from the environment) is checked once on opening.
-  onMount(() => maybeFirstOpenKey(props.provider));
+  onMount(() => keysSlice.maybeFirstOpenKey(ctx, props.provider));
   const modelsCount = () => {
     const list = modelList();
     const pol = modelPolicy();

@@ -12,13 +12,7 @@ import { TextField } from "../components/form";
 import { ButtonRow } from "../components/form/rows";
 import { Chip } from "../components/ui";
 
-export const slice: PartSlice = {
-  ...openaiSlice,
-  keyTestRun: keysSlice.keyTestRun,
-  keyRemoveRun: keysSlice.keyRemoveRun,
-  keyShowRun: keysSlice.keyShowRun,
-  keyCopyRun: keysSlice.keyCopyRun,
-};
+export const slice: PartSlice = { ...openaiSlice, ...keysSlice };
 
 export function OpenAiBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
   const { live, ui, openaiSignIn, openaiSignOut, cancelOpenAiFlow } = ctx;

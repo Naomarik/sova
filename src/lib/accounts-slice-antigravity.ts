@@ -30,6 +30,10 @@ export function onOpen(rt: AccountsRuntime): void {
   scheduleAnti(rt);
 }
 
+export function antiCheckDisabled(rt: AccountsRuntime): string | null {
+  return rt.live.anti.get()?.checking === true || rt.ui.antiBusy[0]() ? "Checking…" : null;
+}
+
 export async function antiCheckRun(rt: AccountsRuntime, tr: Transport): Promise<SaveOutcome> {
   rt.ui.antiBusy[1](true);
   rt.ui.antiError[1](null);

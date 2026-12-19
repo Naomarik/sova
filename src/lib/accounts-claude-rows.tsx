@@ -1,21 +1,32 @@
 /** Settings → Accounts' Claude-only rows: the account block, a login row, its rename box and the pin select. */
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, Suspense, lazy, type JSX } from "solid-js";
 import type { ClaudeLoginRow, ClaudePoolLogin } from "../../shared/protocol";
 import type { EditorProps } from "../../shared/settings-kit";
-import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import type { AccountsEditorCtx } from "./accounts-runtime";
 import { factsOf, loginFacts, Standing } from "./accounts-view";
 import { addedText, loginName, sharedQuotaText } from "./claude-login-groups";
 import { holderChip, movingText, poolActions } from "./claude-pool";
+import * as claudeSlice from "./accounts-slice-claude";
 import { partOf } from "./accounts-part-utils";
 import { closeSettings } from "./settings-nav";
 import { Select } from "../components/form";
-import { ButtonRow, SwitchRow, TextRow } from "../components/form/rows";
-import { PartSaveButton, pressPartSave, saveOff } from "../components/form/part-save";
+import { ButtonRow, SwitchRow } from "../components/form/rows";
 import { Chip } from "../components/ui";
 
-export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>) {
-  const { live, form, ui, claudeBusyNow, loginAction } = ctx;
+export interface RenameProps {
+  ctx: AccountsEditorCtx;
+  edit: EditorProps<any>;
+  l: ClaudeLoginRow;
+  called: string;
+  onDone: () => void;
+}
+const LazyRename = lazy(async () => {
+  const m = await import(/* user-action */ "./accounts-rename-box");
+  return { default: (p: RenameProps) => m.RenameBox(p) };
+});
+
+export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>, renameBox?: (p: RenameProps) => JSX.Element) {
+  const { live, form, ui, claudeBusyNow } = ctx;
   const [renaming, setRenaming] = ui.renaming;
 
   const AccountBlock = (p: {
@@ -52,47 +63,6 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>) {
         </div>
         <ol class="accounts-account-logins">{p.children}</ol>
       </li>
-    );
-  };
-
-  const RenameBox = (props: { l: ClaudeLoginRow; called: string; onDone: () => void }): JSX.Element => {
-    // The rename box edits a per-login label part: Save Name saves the form, Escape or Cancel closes it.
-    const part = () =>
-      partOf(edit, "accounts.claude-logins", `label:${props.l.id}`, {
-        label: `Name of ${props.called}`,
-        kind: "text",
-        rule: LOGIN_NAME_RULE,
-        read: (whole: ClaudeLoginRow[] | undefined) => (whole ?? []).find((r) => r.id === props.l.id)?.label ?? "",
-        toValue: (whole: ClaudeLoginRow[] | undefined, v: string) => (whole ?? []).map((r) => (r.id === props.l.id ? { ...r, label: v.trim() || undefined } : r)),
-      });
-    const submit = () => {
-      if (saveOff(part()).ignore) return;
-      void pressPartSave(part(), () => props.onDone());
-    };
-    return (
-      <div
-        class="accounts-rename"
-        data-item="accounts.claude-logins#rename"
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            props.onDone();
-          } else if (e.key === "Enter") {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      >
-        <div data-item="accounts.claude-logins#rename-keys">
-          <TextRow field={part()} copy={{ placeholder: props.called }} />
-        </div>
-        <span class="button-row">
-          <PartSaveButton field={part()} label="Save Name" onSaved={() => props.onDone()} />
-          <button type="button" class="button button-ghost button-sm" data-local="Cancel Rename" onClick={props.onDone}>
-            Cancel
-          </button>
-        </span>
-      </div>
     );
   };
 
@@ -144,7 +114,7 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>) {
     const setNaming = (on: boolean) => setRenaming(on ? l.id : null);
     const name = () => loginName(loginFacts(l), props.groupLogins.map(loginFacts));
     const called = () => (l.identity?.email ? `${name()} of ${l.identity.email}` : name());
-    const acts = () => loginAction(l.id, props.pooled);
+    const acts = () => claudeSlice.loginAction(ctx, l.id, props.pooled);
     const usedBy = () => live.claude.get()?.usedBy?.[l.id];
     const reservedFor = () =>
       l.reservedFor ??
@@ -173,7 +143,19 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>) {
               </span>
             }
           >
-            <RenameBox l={l} called={called()} onDone={() => { setNaming(false); queueMicrotask(() => renameButton?.focus()); }} />
+            {(_v) => {
+              const onDone = () => {
+                setNaming(false);
+                queueMicrotask(() => renameButton?.focus());
+              };
+              return renameBox ? (
+                renameBox({ ctx, edit, l, called: called(), onDone })
+              ) : (
+                <Suspense fallback={<p class="accounts-part-loading" role="status">Loading…</p>}>
+                  <LazyRename ctx={ctx} edit={edit} l={l} called={called()} onDone={onDone} />
+                </Suspense>
+              );
+            }}
           </Show>
           <Show when={factsOf(l) && l.id !== "default"}>
             <span class="accounts-login-fact">{factsOf(l)}</span>
@@ -268,5 +250,5 @@ export function makeClaudeRows(ctx: AccountsEditorCtx, edit: EditorProps<any>) {
     );
   };
 
-  return { AccountBlock, LoginRow, RenameBox, PinSelect };
+  return { AccountBlock, LoginRow, PinSelect };
 }

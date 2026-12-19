@@ -1,13 +1,4 @@
-/* Settings → Accounts' provider tabs and key rows (§app/provider-keys). The tab strip is the skill's
-   .tabs; here it never wraps and scrolls sideways under a swipe on a phone, each tab whole. */
 .accounts-panel { display: flex; flex-direction: column; gap: var(--space-5); }
-.accounts-tabs {
-  flex-wrap: nowrap;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  -webkit-overflow-scrolling: touch;
-}
-.accounts-tabs > .tab { flex: none; }
 .accounts-tab-dot {
   width: 6px;
   height: 6px;
@@ -18,9 +9,6 @@
 .accounts-tab-dot-success { background: var(--status-success); }
 .accounts-tab-dot-warn { background: var(--status-warn); }
 .accounts-tab-dot-error { background: var(--status-error); }
-.accounts-tab-panel { display: flex; flex-direction: column; gap: var(--space-5); }
-.accounts-tab-panel[hidden] { display: none; }
-
 /* Settings → Accounts' provider parts (design J's details.disc.boxed; the screen draws the disclosure until the kit
    has a collapsible part, Kit 68): each closed to a summary row with the provider name and its status chip/dot, at
    least 44px tall at every width; the body under it. */

@@ -6,19 +6,16 @@
  * src/lib/accounts-shell.tsx) and holds the bindings their buttons call.
  */
 import { createSignal } from "solid-js";
-import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginRow, OpenAiAccountInfo, OpenAiLoginFlow, ProviderKeyRow, UsageProvider } from "../../shared/protocol";
+import type { ClaudeAccountsInfo, ClaudeLoginFlowState, OpenAiAccountInfo, OpenAiLoginFlow, UsageProvider } from "../../shared/protocol";
 import type { ActionBinding, EditorProps, FactBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
-import type { Action } from "../../shared/settings/declare";
 import { ACCOUNTS } from "../../shared/settings/accounts";
 import type { AccountsEditorCtx, AccountsFlags, AccountsOverrides, AccountsRuntime, AccountsScreen, AccountsState, AccountsTiming, FireworksUi, PartSlice } from "./accounts-runtime";
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
 import { ACCOUNT_PARTS } from "./settings-forms/accounts";
-import { nameOf, sentence } from "./accounts-text";
-import { removeLoginQuestion } from "./claude-pool";
-import { flowOpen, signOutText } from "./openai-login";
-import { removeConfirmText } from "./provider-keys";
+import { sentence } from "./accounts-text";
+import { makeAction } from "./accounts-action";
 import { loadModels } from "./models";
-import { clearActionConfirms, clearActionErrors, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import type { FactHandle } from "./settings-kit/facts";
 import { clearFormSaveError } from "./settings-kit/form";
@@ -97,14 +94,6 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   /** Every login control is disabled while an action runs (ACC-014): the factory's own actions set busy, and a
       form-driven login change (Use, Rename, order, keeper, pin) is a form save. */
   const claudeBusyNow = (): boolean => busy() || form.saving();
-  /** One maker per declared action, with a running action not also natively disabled (Kit 119: aria-disabled only). */
-  const makeAction = (decl: Action, run: ActionRun, opts: ActionOptions = {}): ActionBinding => {
-    let b!: ActionBinding;
-    const base = opts.disabled;
-    b = createAction(decl, run, t, cells, { ...opts, disabled: () => (b?.running() ? null : (base?.() ?? null)) });
-    return b;
-  };
-
   // ---- timers: every one the factory sets is cleared on a part switch (where today's row unmounted) or visit end ----
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   function clearTimer(key: string): void {
@@ -211,32 +200,17 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     scroll: [scroll, setScroll],
   };
 
-  /** A key in use that was never checked is checked once when its row opens (old KeyRow onMount, ACC-073). */
-  function maybeFirstOpenKey(provider: string): void {
-    const part = open();
-    if (!part) return;
-    const row = live.keys.get()?.rows.find((r) => r.provider === provider);
-    if (!row) return;
-    const key = `${part}:${provider}`;
-    if (flags.firstChecked.has(key)) return;
-    flags.firstChecked.add(key);
-    if (!(row.checkable && row.source !== "none" && !row.lastCheck && !row.command)) return;
-    void keyActionFor(provider).test.press(async () => false);
-  }
-
   /** Adopt a running OpenAI sign-in, read usage once, read Antigravity's section once, and schedule the polls. */
   async function refreshSideEffects(): Promise<void> {
     const part = open();
-    if (part) {
-      const s = await slice(part);
-      s.onOpen?.(rt);
-    }
+    const s = part ? await slice(part) : undefined;
+    s?.onOpen?.(rt);
     if (openedSoFar().has("claude") && part !== "claude") {
       const cs = sliceNow("claude") ?? (await slice("claude"));
       cs.ensureCli?.(rt);
     }
     const provider = part ? PART_PROVIDER[part] : null;
-    if (provider && live.keys.get()) maybeFirstOpenKey(provider);
+    if (provider && live.keys.get()) s?.maybeFirstOpenKey?.(rt, provider);
   }
   live.afterRead = () => refreshSideEffects();
   live.keySaved = (provider, _row) => {
@@ -321,139 +295,48 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
   };
   const scrollTarget = () => scroll();
 
-  // Per-login action bindings (the confirm question names the login, its pool and its users).
   const loginActions = new Map<string, { clear: ActionBinding; remove: ActionBinding; signInAgain: ActionBinding; ret: ActionBinding }>();
-  const loginAction = (id: string, pooled: boolean, _opts: { signInAgain?: boolean } = {}) => {
-    const key = `${id}:${pooled ? "pool" : "local"}`;
-    let set = loginActions.get(key);
-    if (!set) {
-      const row = (): ClaudeLoginRow | undefined => {
-        const c = live.claude.get();
-        return [...(c?.logins ?? []), ...((c?.pool?.logins ?? []) as unknown as ClaudeLoginRow[])].find((l) => l.id === id);
-      };
-      const clear =
-        o.actions?.["accounts.clear-login"] ??
-        makeAction(ACCOUNTS["accounts.clear-login"], async (tr) => (await slice("claude")).clearRun!(rt, id, tr), {
-          hidden: () => (row()?.standing.state ?? "ready") === "ready",
-          disabled: () => (claudeBusyNow() ? "One action is running." : null),
-        });
-      const signInAgain =
-        o.actions?.["accounts.sign-in-again"] ??
-        makeAction(ACCOUNTS["accounts.sign-in-again"], async (tr) => (await slice("claude")).signInAgainRun!(rt, id, tr), {
-          disabled: () => (claudeBusyNow() ? "One action is running." : null),
-        });
-      const remove =
-        o.actions?.["accounts.remove-login"] ??
-        makeAction(ACCOUNTS["accounts.remove-login"], async (tr) => (await slice("claude")).removeRun!(rt, id, tr), {
-          question: () => {
-            const c = live.claude.get();
-            const l = row();
-            const usedBy = c?.usedBy?.[id];
-            return removeLoginQuestion(l ? nameOf(l) : id, pooled, usedBy);
-          },
-          disabled: () => (claudeBusyNow() ? "One action is running." : null),
-        });
-      const ret =
-        o.actions?.["accounts.return-login"] ??
-        makeAction(ACCOUNTS["accounts.return-login"], async (tr) => (await slice("claude")).returnRun!(rt, id, tr), {
-          disabled: () => (claudeBusyNow() ? "One action is running." : null),
-        });
-      set = { clear, remove, signInAgain, ret };
-      loginActions.set(key, set);
-    }
-    return set;
-  };
-
-  // Key-row actions, one binding per provider (the confirm question names the provider's row and the mesh sharing).
   const keyActions = new Map<string, { remove: ActionBinding; test: ActionBinding }>();
-  const keyActionFor = (provider: string) => {
-    let set = keyActions.get(provider);
-    if (!set) {
-      const row = (): ProviderKeyRow | undefined => live.keys.get()?.rows.find((r) => r.provider === provider);
-      const keyBusyNow = (): boolean => !!keyBusy()[provider];
-      const remove =
-        o.actions?.["accounts.remove-key"] ??
-        makeAction(ACCOUNTS["accounts.remove-key"], async (tr) => (await slice(partForProvider(provider))).keyRemoveRun!(rt, provider, tr), {
-          question: () => {
-            const r = row();
-            const info = live.keys.get();
-            return removeConfirmText(r ?? { provider, name: provider, envSet: false }, info?.meshSharesLogins === true);
-          },
-          disabled: () => (keyBusyNow() ? "One action is running." : null),
-        });
-      const test =
-        o.actions?.["accounts.test-key"] ??
-        makeAction(ACCOUNTS["accounts.test-key"], async (tr) => (await slice(partForProvider(provider))).keyTestRun!(rt, provider, tr), {
-          disabled: () => {
-            if (row()?.command) return "A command key isn't checked.";
-            return keyBusyNow() ? "One action is running." : null;
-          },
-          // Remove Key's inline question replaces the row's other actions until it is answered or cancelled.
-          hidden: () => (keyActions.get(provider)?.remove.asking() ?? null) !== null,
-        });
-      set = { remove, test };
-      keyActions.set(provider, set);
-    }
-    return set;
-  };
-
-  // The remaining declared actions.
   const takeBacks = new Map<string, ActionBinding>();
-  const takeBackFor = (id: string) => {
-    let b = takeBacks.get(id);
-    if (!b) {
-      b =
-        o.actions?.["accounts.take-back"] ??
-        makeAction(ACCOUNTS["accounts.take-back"], async (tr) => (await slice("claude")).takeBackRun!(rt, id, tr), { disabled: () => null });
-      takeBacks.set(id, b);
-    }
-    return b;
-  };
+  const sliceNowOf = <T extends PartSlice>(part: AccountPart): T => sliceNow<T>(part) as T;
 
-  const addLogin =
-    o.actions?.["accounts.add-login"] ??
-    makeAction(
-      ACCOUNTS["accounts.add-login"],
-      async (tr) => (await slice("claude")).addLoginRun!(rt, tr),
-      {
-        disabled: () => {
-          const f = claudeFlow();
-          if (f && (f.state === "waiting" || f.state === "finishing")) {
-            if (f.state === "finishing") return "Signing in…";
-            return claudeCode().trim() ? null : "Type the code first.";
-          }
-          if (claudeBusyNow()) return "One action is running.";
-          if (live.claude.get()?.error) return "The Claude accounts file can't be read.";
-          return null;
-        },
+  const addLogin = makeAction(
+    ACCOUNTS["accounts.add-login"],
+    async (tr) => (await slice("claude")).addLoginRun!(rt, tr),
+    t,
+    cells,
+    { disabled: () => sliceNow("claude")?.addLoginDisabled?.(rt) ?? null },
+  );
+
+  const openaiSignIn = makeAction(
+    ACCOUNTS["accounts.openai-sign-in"],
+    async (tr) => (await slice("openai")).openaiSignInRun!(rt, tr),
+    t,
+    cells,
+    { disabled: () => sliceNow("openai")?.openaiSignInDisabled?.(rt) ?? null },
+  );
+
+  const openaiSignOut = makeAction(
+    ACCOUNTS["accounts.openai-sign-out"],
+    async (tr) => (await slice("openai")).openaiSignOutRun!(rt, tr),
+    t,
+    cells,
+    {
+      question: () => {
+        const s = sliceNow("openai");
+        if (!s?.openaiSignOutQuestion) throw new Error("settings accounts: the OpenAI part is not loaded");
+        return s.openaiSignOutQuestion(rt);
       },
-    );
+    },
+  );
 
-  const openaiSignIn =
-    o.actions?.["accounts.openai-sign-in"] ??
-    makeAction(ACCOUNTS["accounts.openai-sign-in"], async (tr) => (await slice("openai")).openaiSignInRun!(rt, tr), {
-      disabled: () => {
-        const f = openaiFlow();
-        if (f?.state === "finishing") return "Signing in…";
-        if (f?.state === "browser") {
-          if (openaiAnswering()) return "Signing in…";
-          return openaiAnswer().trim() ? null : "Paste the address first.";
-        }
-        return null;
-      },
-    });
-
-  const openaiSignOut =
-    o.actions?.["accounts.openai-sign-out"] ??
-    makeAction(ACCOUNTS["accounts.openai-sign-out"], async (tr) => (await slice("openai")).openaiSignOutRun!(rt, tr), {
-      question: () => signOutText(live.openai.get() ?? { signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow: null }),
-    });
-
-  const antiCheck =
-    o.actions?.["accounts.antigravity-check"] ??
-    makeAction(ACCOUNTS["accounts.antigravity-check"], async (tr) => (await slice("antigravity")).antiCheckRun!(rt, tr), {
-      disabled: () => (live.anti.get()?.checking === true || antiBusy() ? "Checking…" : null),
-    });
+  const antiCheck = makeAction(
+    ACCOUNTS["accounts.antigravity-check"],
+    async (tr) => (await slice("antigravity")).antiCheckRun!(rt, tr),
+    t,
+    cells,
+    { disabled: () => sliceNow("antigravity")?.antiCheckDisabled?.(rt) ?? null },
+  );
 
   const actions: Record<string, ActionBinding> = {
     "accounts.add-login": addLogin,
@@ -509,6 +392,9 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     sliceNow,
     cancelClaudeFlow,
     cancelOpenAiFlow,
+    loginActions,
+    keyActions,
+    takeBacks,
   };
 
   const allInternalActions = (): ActionBinding[] => [
@@ -530,15 +416,11 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     ...rt,
     cliFact,
     claudeBusyNow,
-    loginAction,
-    keyActionFor,
-    takeBackFor,
     addLogin,
     openaiSignIn,
     openaiSignOut,
     antiCheck,
     keyRow,
-    maybeFirstOpenKey,
   };
   const editors: Record<string, import("../components/form/editor").EditorDraw<any>> = {
     accounts: (props: EditorProps<any>) => (o.editor ? o.editor(props, ctx) : null!),
@@ -593,9 +475,9 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
     cliFact,
     reloadCli: () => void cliHandle?.reload(),
     bindings: {
-      login: (id, pooled, opts = {}) => loginAction(id, pooled, opts),
-      key: (provider) => keyActionFor(provider),
-      takeBack: (id) => takeBackFor(id),
+      login: (id, pooled, opts = {}) => sliceNowOf("claude").loginAction!(rt, id, pooled, opts),
+      key: (provider) => sliceNowOf(partForProvider(provider)).keyActionFor!(rt, provider),
+      takeBack: (id) => sliceNowOf("claude").takeBackFor!(rt, id),
       addLogin,
       openaiSignIn,
       openaiSignOut,

@@ -2,7 +2,7 @@
 import { Show, type JSX } from "solid-js";
 import type { ClaudeLoginRow } from "../../shared/protocol";
 import type { LoginFacts } from "./claude-login-groups";
-import type { ChipTone } from "./provider-keys";
+import type { ChipTone } from "./provider-keys-view";
 import { Chip } from "../components/ui";
 
 /** A login row's facts for ordering/grouping (src/lib/claude-login-groups.ts). */

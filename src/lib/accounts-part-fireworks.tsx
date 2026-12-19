@@ -14,13 +14,7 @@ import { KeyRow } from "./accounts-key-row";
 import { openSettings } from "./settings-nav";
 import { Banner } from "../components/ui";
 
-export const slice: PartSlice = {
-  ...fwSlice,
-  keyTestRun: keysSlice.keyTestRun,
-  keyRemoveRun: keysSlice.keyRemoveRun,
-  keyShowRun: keysSlice.keyShowRun,
-  keyCopyRun: keysSlice.keyCopyRun,
-};
+export const slice: PartSlice = { ...fwSlice, ...keysSlice };
 
 export function FireworksBody(props: EditorProps<any>, ctx: AccountsEditorCtx): JSX.Element {
   const { live, ui } = ctx;

@@ -9,7 +9,7 @@
  */
 import { For, Show, type JSX } from "solid-js";
 import type { EditorProps, FieldBinding } from "../../shared/settings-kit";
-import { ACCOUNT_TAB_LABELS, tabMark, type ChipTone } from "./provider-keys";
+import { ACCOUNT_TAB_LABELS, tabMark, type ChipTone } from "./provider-keys-view";
 import { antigravityChip } from "./antigravity-chip";
 import type { AccountsEditorCtx } from "./accounts-runtime";
 import type { AccountPart } from "./settings-forms/accounts";

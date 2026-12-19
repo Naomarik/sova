@@ -10,7 +10,7 @@ import { nameOf, sentence } from "./accounts-text";
 import { factsOf, loginFacts, Standing } from "./accounts-view";
 import { accountGroups, moveAccount, moveLogin } from "./claude-login-groups";
 import { accountUsage, keysOnlyNote } from "./claude-pool";
-import { movedLoginRow, takeBackError, takingBack } from "./take-back";
+import { movedLoginRow, takeBackError, takingBack } from "./take-back-state";
 import * as claudeSlice from "./accounts-slice-claude";
 import * as keysSlice from "./accounts-slice-keys";
 import { makeClaudeRows } from "./accounts-claude-rows";
@@ -26,18 +26,16 @@ const LazyFlow = lazy(async () => {
   return { default: m.ClaudeFlowPanel };
 });
 
-export const slice: PartSlice = {
-  ...claudeSlice,
-  keyTestRun: keysSlice.keyTestRun,
-  keyRemoveRun: keysSlice.keyRemoveRun,
-  keyShowRun: keysSlice.keyShowRun,
-  keyCopyRun: keysSlice.keyCopyRun,
-};
+export const slice: PartSlice = { ...claudeSlice, ...keysSlice };
 
-export function ClaudeBody(props: EditorProps<any>, ctx: AccountsEditorCtx, flowPanel?: (p: { ctx: AccountsEditorCtx }) => JSX.Element): JSX.Element {
-  const { live, form, cliFact, ui, claudeBusyNow, loginAction } = ctx;
+export function ClaudeBody(
+  props: EditorProps<any>,
+  ctx: AccountsEditorCtx,
+  panels?: { flow?: (p: { ctx: AccountsEditorCtx }) => JSX.Element; rename?: (p: import("./accounts-claude-rows").RenameProps) => JSX.Element },
+): JSX.Element {
+  const { live, form, cliFact, ui, claudeBusyNow } = ctx;
   const fields = fieldsOf(props);
-  const rows = makeClaudeRows(ctx, props);
+  const rows = makeClaudeRows(ctx, props, panels?.rename);
   const { AccountBlock, LoginRow } = rows;
   const [claudeFlow] = ui.claudeFlow;
   const [flowTarget] = ui.flowTarget;
@@ -239,7 +237,7 @@ export function ClaudeBody(props: EditorProps<any>, ctx: AccountsEditorCtx, flow
                       />
                     </span>
                     <Show when={l().standing.state !== "ready"}>
-                      <ButtonRow action={loginAction("default", false).clear} />
+                      <ButtonRow action={claudeSlice.loginAction(ctx, "default", false).clear} />
                     </Show>
                   </div>
                 </li>
@@ -280,7 +278,7 @@ export function ClaudeBody(props: EditorProps<any>, ctx: AccountsEditorCtx, flow
                       </div>
                       <Show when={row().offer}>
                         <div class="accounts-login-actions" data-item="accounts.take-back">
-                          <ButtonRow action={ctx.takeBackFor(login.id)} label={takingBack(login) ? "Taking Back…" : "Take Back"} />
+                          <ButtonRow action={claudeSlice.takeBackFor(ctx, login.id)} label={takingBack(login) ? "Taking Back…" : "Take Back"} />
                         </div>
                       </Show>
                     </li>
@@ -324,8 +322,8 @@ export function ClaudeBody(props: EditorProps<any>, ctx: AccountsEditorCtx, flow
             }
           >
             {(_f) =>
-              flowPanel ? (
-                flowPanel({ ctx })
+              panels?.flow ? (
+                panels.flow({ ctx })
               ) : (
                 <Suspense fallback={<p class="accounts-part-loading" role="status">Loading…</p>}>
                   <LazyFlow ctx={ctx} />

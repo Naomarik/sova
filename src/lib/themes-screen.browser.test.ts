@@ -350,25 +350,23 @@ function clickCard(slot: "dark" | "light", key: string): void {
   fire(input!, "change");
 }
 
-/** A key press on the focused radio: the grid's list handler first, then the wrapper's (bubbling). */
+/** A key press on the focused radio: keydown bubbles from the radio through its ancestors (the grid's list handler). */
 function pressKey(key: string): { prevented: boolean } {
   const target = doc.activeElement;
   assert.ok(target && target.tag === "input", `a radio is focused before ${key}`);
   assert.equal(target!.props?.type, "radio");
-  const chain: El[] = [];
-  for (let p = target!.parent; p; p = p.parent) chain.push(p);
-  const list = chain.find((n) => typeof n.props?.["data-grid-choice"] === "string");
-  assert.ok(list, "the radio sits in a data-grid-choice list");
-  const wrapper = chain.find((n) => classOf(n).includes("settings-theme-grid"));
-  assert.ok(wrapper, "the grid sits in the screen's wrapper");
   let prevented = false;
-  const ev = { key, target, currentTarget: list, preventDefault: () => (prevented = true), stopPropagation() {} };
-  const onKeyDown = (list!.props!.onKeyDown ?? list!.props!.onkeydown) as ((e: unknown) => void) | undefined;
-  assert.ok(onKeyDown, "the grid list has onKeyDown");
-  onKeyDown!(ev);
-  const wrapKeyDown = (wrapper!.props!.onKeyDown ?? wrapper!.props!.onkeydown) as ((e: unknown) => void) | undefined;
-  assert.ok(wrapKeyDown, "the wrapper has onKeyDown");
-  wrapKeyDown!({ ...ev, currentTarget: wrapper });
+  const ev = { key, target, currentTarget: target, preventDefault: () => (prevented = true), stopPropagation() {} };
+  let seen = 0;
+  for (let p: El | null | undefined = target; p; p = p.parent) {
+    ev.currentTarget = p;
+    const h = (p.props?.onKeyDown ?? p.props?.onkeydown) as ((e: unknown) => void) | undefined;
+    if (typeof h === "function") {
+      h(ev);
+      seen++;
+    }
+  }
+  assert.ok(seen > 0, `a keydown handler sees ${key}`);
   return { prevented };
 }
 
@@ -511,7 +509,7 @@ test("a click picks once; Left/Right wrap; Home/End reach the first and last usa
   }
 });
 
-test("Up/Down step one rendered row with stubbed card positions, stop at the edges with no write, and cancel the browser default", { timeout: 20_000 }, async () => {
+test("Up/Down step one rendered row with stubbed card positions, stop at the edges with no write, and Kit 149 cancels the browser default", { timeout: 20_000 }, async () => {
   const darks = darkCards(6);
   const broken = { ...NEON_BROKEN, id: "zz-broken", path: `${THEMES_DIR}/zz-broken.json` };
   const { root: r } = await mount(listOf([...darks, broken, LIGHT_BUILTIN]));
@@ -536,11 +534,11 @@ test("Up/Down step one rendered row with stubbed card positions, stop at the edg
     await until("Down steps one rendered row", () => darkId() === "d2");
     assert.equal(themeWrites - before, 1, "one save for Down");
     assert.equal(doc.activeElement, radioOf(byMark(r, "themes.dark#d2")[0]!), "focus moved one row down");
-    // Down at the bottom row: stops, no pick, no write, and the browser default is cancelled.
+    // Down at the bottom row: stops, no pick, no write; Kit 149 cancels the browser default (no native radio move).
     before = themeWrites;
     res = pressKey("ArrowDown");
     await tick(15);
-    assert.equal(res.prevented, true, "Down at the bottom row still cancels the browser default");
+    assert.equal(res.prevented, true, "Down at the bottom row still cancels the browser default (Kit 149)");
     assert.equal(darkId(), "d2", "Down at the bottom row keeps the pick");
     assert.equal(themeWrites - before, 0, "Down at the bottom row writes nothing");
     // Up: one row back, then Up at the top row stops with no write and the default cancelled.
@@ -552,7 +550,7 @@ test("Up/Down step one rendered row with stubbed card positions, stop at the edg
     before = themeWrites;
     res = pressKey("ArrowUp");
     await tick(15);
-    assert.equal(res.prevented, true, "Up at the top row still cancels the browser default");
+    assert.equal(res.prevented, true, "Up at the top row still cancels the browser default (Kit 149)");
     assert.equal(darkId(), "dark");
     assert.equal(themeWrites - before, 0, "Up at the top row writes nothing");
     // One column (a phone): every card its own row, so Down steps one card.

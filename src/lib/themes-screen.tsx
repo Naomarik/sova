@@ -163,17 +163,7 @@ function ThemeCards(props: { field: FieldBinding<ThemePickValue>; copy?: Composi
           </Show>
         }
       >
-        {/* Kit 146's grid leaves an Up/Down press at the top or bottom edge to the browser, whose native radio group
-            would then wrap the pick; the card grid stops at the edges as today's cards did, so the default is
-            cancelled here (the grid still handles every press that moves). */}
-        <div
-          class="settings-theme-grid"
-          onKeyDown={(e) => {
-            if (e.key === "ArrowUp" || e.key === "ArrowDown") e.preventDefault();
-          }}
-        >
-          <CompositeGrid field={props.field} options={options()} label={slotLabel(props.slot)} copy={props.copy} body={body} labelledBy={labelId} />
-        </div>
+        <CompositeGrid field={props.field} options={options()} label={slotLabel(props.slot)} copy={props.copy} body={body} labelledBy={labelId} />
       </Show>
     </>
   );

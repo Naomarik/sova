@@ -112,6 +112,7 @@ const html = (f: () => unknown) =>
 const priceOf = (t: Transport, form: FormBinding<any>): FactBinding =>
   createFact(ORGANIZATIONS["organizations.assistant-price"], readAssistantPrice, t, plainCells, {
     draft: priceDraft(form.field("organizations.assistant-model")),
+    failed: PRICE_READ_FAILED,
   });
 const render = (form: FormBinding<any>, price: FactBinding) =>
   html(() => PageView({ page: PAGE, forms: [form], words, views, facts: { "organizations.assistant-price": price } } as never));

@@ -246,7 +246,7 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
   { file: "src/components/OutreachSettings.tsx", name: "Remove Unsaved Number", why: "drops an unsaved added number from the draft; changes only the draft (OUT-013)" },
   { file: "src/components/OutreachSettings.tsx", name: "Add a Number", why: "opens the inline add form; changes only the page (OUT-017)" },
   { file: "src/components/OutreachSettings.tsx", name: "Add Number", why: "stages a valid name and socket into the numbers draft; changes only the draft (OUT-021)" },
-  { file: "src/components/OutreachSettings.tsx", name: "Cancel", why: "closes the add form; sends and stages nothing (OUT-022)" },
+  { file: "src/components/OutreachSettings.tsx", name: "Cancel", why: "closes the add form and the pairing-code box; sends and stages nothing (OUT-022, OUT-061)" },
   { file: "src/components/OutreachSettings.tsx", name: "Remove Number", why: "stages an added number's removal in the draft; changes only the draft (OUT-029)" },
 ];
 

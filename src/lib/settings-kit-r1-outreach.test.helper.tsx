@@ -1,20 +1,18 @@
 import type { OutreachInfo, SenderEntry, SenderStatus } from "../../shared/outreach";
-import type { ActionBinding, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import type { R1State } from "./settings-kit/r1.test.helper";
 import {
   noteOutreachInfo,
   noteOutreachSenders,
   setAdding,
   setCodeEntry,
-  setConfirmBlocked,
   setLastRead,
   setLinkError,
   setLinkView,
   setPhoneError,
   setUnlinked,
-  setUnlinkConfirming,
 } from "./outreach";
-import { labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
 import { openOutreach } from "./outreach-screen";
 import { pageTransport } from "./settings-kit/solid";
 import { OUTREACH_ACTIONS, OUTREACH_EDITORS, OUTREACH_VIEWS, OUTREACH_WORDS, screenOver } from "../components/OutreachSettings";
@@ -70,6 +68,10 @@ const failPost = (path: string, message: string): Transport => (_p, init) => {
   return Promise.reject(new Error("r1 state: no unexpected request"));
 };
 const pressTrue = () => Promise.resolve(true);
+/** An ask that never answers: leaves the Kit confirm open for the state's HTML. */
+const askWaiting = () => new Promise<boolean>(() => {});
+/** A gate ask answered with the exact word: runs the action (so it shows running on a hung transport). */
+const askUnlink = () => Promise.resolve({ yes: true, options: {}, typed: "UNLINK" });
 
 function state(shows: readonly string[], p: StateParts = {}): R1State {
   return {
@@ -82,8 +84,8 @@ function state(shows: readonly string[], p: StateParts = {}): R1State {
       await p.setup?.(forms);
       const sc = screenOver(forms, p.transport ?? pageTransport);
       await p.press?.(sc);
-      const running = Object.fromEntries(Object.entries(sc.actions).filter(([, a]) => a.running()));
-      return { views: sc.views, ...(Object.keys(running).length ? { actions: running as Record<string, ActionBinding> } : {}) };
+      const active = Object.fromEntries(Object.entries(sc.actions).filter(([, a]) => a.running() || a.asking() !== null));
+      return { views: sc.views, ...(Object.keys(active).length ? { actions: active as Record<string, ButtonBinding> } : {}) };
     },
   };
 }
@@ -267,12 +269,12 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
     senders: { list: [LOCAL()] },
   }),
 
-  "state blocked confirm": state(["outreach.reconnect#confirm", "outreach.reconnect#anyway", "outreach.reconnect#cancel"], {
+  "state blocked confirm": state(["outreach.reconnect", "outreach.reconnect#confirm", "outreach.reconnect#anyway", "outreach.reconnect#cancel"], {
     info: { selected: "local", sender: { state: "blocked", why: "WhatsApp refused this account (403).", paused: true } },
     senders: { list: [LOCAL()] },
-    setup: () => {
-        setConfirmBlocked(true);
-      },
+    press: (sc) => {
+      void sc.actions["outreach.reconnect"]!.press(askWaiting);
+    },
   }),
 
   "state down": state(
@@ -457,30 +459,26 @@ export const OUTREACH_STATES: Readonly<Record<string, R1State>> = {
   "unlink confirm": state(["outreach.unlink#confirm", "outreach.unlink#input", "outreach.unlink", "outreach.unlink#cancel"], {
     info: { selected: "local", sender: { state: "open", me: "…123" } },
     senders: { list: [LOCAL()] },
-    setup: () => {
-        setUnlinkConfirming(true);
-      },
+    press: (sc) => {
+      void sc.actions["outreach.unlink"]!.press(askWaiting);
+    },
   }),
 
-  "unlink ready": state(["outreach.unlink", "outreach.unlink#confirm"], {
+  "unlink ready": state(["outreach.unlink", "outreach.unlink#confirm", "outreach.unlink#input"], {
     info: { selected: "local", sender: { state: "open", me: "…123" } },
     senders: { list: [LOCAL()] },
-    setup: (forms) => {
-      setUnlinkConfirming(true);
-      partOf(forms, "outreach.sender", SENDER_UNLINK_CONFIRM).input("UNLINK");
+    press: (sc) => {
+      void sc.actions["outreach.unlink"]!.press(askWaiting);
+      sc.actions["outreach.unlink"]!.input("UNLINK");
     },
   }),
 
   unlinking: state(["outreach.unlink"], {
     info: { selected: "local", sender: { state: "open", me: "…123" } },
     senders: { list: [LOCAL()] },
-    setup: (forms) => {
-      setUnlinkConfirming(true);
-      partOf(forms, "outreach.sender", SENDER_UNLINK_CONFIRM).input("UNLINK");
-    },
     transport: hangPost("/api/outreach/sender/unlink"),
     press: (sc) => {
-      void sc.actions["outreach.unlink"]!.press(pressTrue);
+      void sc.actions["outreach.unlink"]!.press(askUnlink);
     },
   }),
 

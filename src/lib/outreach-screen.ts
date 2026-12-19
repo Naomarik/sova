@@ -1,10 +1,10 @@
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
-import type { Action } from "../../shared/settings/declare";
-import type { ActionBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { Action, Setting } from "../../shared/settings/declare";
+import type { ActionBinding, ActionPartBinding, ButtonBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { OUTREACH } from "../../shared/settings/outreach";
 import {
   PHONE_DIGITS,
-  UNLINK_WORD,
+  blockedReconnectQuestion,
   baseLabel,
   managed,
   newNumberProblem,
@@ -15,19 +15,17 @@ import {
   senderActions,
   setAdding,
   setCodeEntry,
-  setConfirmBlocked,
   setLastRead,
   setLinkError,
   setLinkView,
   setManaged,
   setPhoneError,
   setUnlinked,
-  setUnlinkConfirming,
   linkView,
 } from "./outreach";
-import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { localText, NEW_NAME, NEW_SOCKET, SENDER_PHONE } from "./outreach-parts";
 import { followOutreachAnswers } from "./settings-forms/outreach";
-import { createAction } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
 import { route, type RouteAnswer } from "./settings-kit/http";
 import { solidCells } from "./settings-kit/solid";
 import type { Cells } from "./settings-kit/cells";
@@ -51,24 +49,15 @@ export const failed = (a: Extract<RouteAnswer<unknown>, { ok: false }>): SaveOut
 const which = (id?: string) => (id ? `?sender=${encodeURIComponent(id)}` : "");
 const isoNow = () => new Date().toISOString();
 
-/** A step of a declared action (its parity part): the action's own declaration with the part's id and words, no question. */
-const partDecl = (base: keyof typeof OUTREACH, id: string, label: string): Action =>
-  ({ ...(OUTREACH[base] as Action), id, label, confirm: undefined, confirmBy: undefined } as unknown as Action);
-/** A declared action whose question the screen draws itself (its own warning banner), never twice: Kit item 51's gap. */
-const declaredDecl = (base: keyof typeof OUTREACH): Action => ({ ...(OUTREACH[base] as Action), confirm: undefined, confirmBy: undefined } as unknown as Action);
-
 /** A binding over the same part that adds the screen's own reason to be off (e.g. All peers disables every peer switch). */
 export const offWhen = (p: PartBinding<boolean>, off: () => boolean): PartBinding<boolean> =>
   ({ ...p, disabled: () => p.disabled() ?? (off() ? "" : null) }) as PartBinding<boolean>;
 
 /**
- * Clear what belongs to one managed number's visit: the unlink warning, its typed word, the pairing phone box, the link
- * view and the blocked-account question (and their errors), as today's SenderLink made anew for each number did.
+ * Clear what belongs to one managed number's visit: the pairing phone box, the link view and their errors (and, in the
+ * screen's factory, every open confirm and its typed word), as today's SenderLink made anew for each number did.
  */
 export function clearNumberVisit(): void {
-  setConfirmBlocked(false);
-  setUnlinkConfirming(false);
-  localText.setUnlink("");
   setCodeEntry(false);
   localText.setPhone("");
   setPhoneError(null);
@@ -127,7 +116,8 @@ export interface OutreachScreen {
   addOpenButton: LocalButton;
   stageAddButton: LocalButton;
   cancelAddButton: LocalButton;
-  actions: Record<string, ActionBinding>;
+  cancelCodeButton: LocalButton;
+  actions: Record<string, ButtonBinding>;
   senderActionErrors(): boolean;
   linkActionErrors(): boolean;
   readInfo(id?: string): Promise<boolean>;
@@ -163,7 +153,6 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   const part = <P,>(id: string, spec: PartSpec<any, P>): PartBinding<P> => sf.part(id as never, spec as never) as unknown as PartBinding<P>;
 
   const phonePart = () => part("outreach.sender", SENDER_PHONE);
-  const unlinkPart = () => part("outreach.sender", SENDER_UNLINK_CONFIRM);
   const newNamePart = () => part("outreach.numbers", NEW_NAME);
   const newSocketPart = () => part("outreach.numbers", NEW_SOCKET);
 
@@ -218,10 +207,21 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     else noteOutreachSenders({ list: [], loading: false, error: a.message });
   };
 
-  let all: Record<string, ActionBinding> = {};
+  let all: Record<string, ButtonBinding> = {};
   const anyRunning = (): boolean => Object.values(all).some((a) => a.running());
-  const make = (decl: Action, run: (tr: Transport) => Promise<SaveOutcome>, opts: { disabled?: () => string | null; busy?: string } = {}): ActionBinding =>
+  const make = (
+    decl: Action,
+    run: ActionRun,
+    opts: { disabled?: () => string | null; busy?: string; question?: () => readonly string[] | string | null | undefined } = {},
+  ): ActionBinding =>
     createAction(decl, run, t, cells, {
+      ...(opts.busy ? { busy: opts.busy } : {}),
+      ...(opts.question ? { question: opts.question } : {}),
+      disabled: () => waits() ?? opts.disabled?.() ?? null,
+    });
+  /** A button that is a declared part of an action (Kit 52): its label and mark come from the declaration's parts. */
+  const makePart = (decl: Action | Setting, key: string, run: ActionRun, opts: { disabled?: () => string | null; busy?: string } = {}): ActionPartBinding =>
+    createActionPart(decl, key, run, t, cells, {
       ...(opts.busy ? { busy: opts.busy } : {}),
       disabled: () => waits() ?? opts.disabled?.() ?? null,
     });
@@ -298,13 +298,8 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   // ---- the sender's own controls (each answers the page's info about it afresh) ----
 
   const reconnectNowAction = make(
-    declaredDecl("outreach.reconnect"),
+    OUTREACH["outreach.reconnect"],
     async (tr) => {
-      const acts = info() ? senderActions(info()!) : null;
-      if (acts?.reconnect === "blocked") {
-        setConfirmBlocked(true);
-        return done;
-      }
       const a = await postSender(tr, "reconnect");
       if (!a.ok) return failed(a);
       noteOutreachInfo(a.body);
@@ -312,32 +307,16 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
       announce("Reconnecting the sender.");
       return done;
     },
-    { busy: "Reconnecting…", disabled: () => (anyRunning() ? "" : info() && senderActions(info()!).reconnect ? null : "") },
-  );
-  const reconnectAnywayAction = make(
-    partDecl("outreach.reconnect", "outreach.reconnect#anyway", "Reconnect Anyway"),
-    async (tr) => {
-      const a = await postSender(tr, "reconnect");
-      if (!a.ok) return failed(a);
-      noteOutreachInfo(a.body);
-      setLastRead(isoNow());
-      setConfirmBlocked(false);
-      announce("Reconnecting the sender.");
-      return done;
+    {
+      busy: "Reconnecting…",
+      // Only a sender WhatsApp blocked asks first, in today's fixed title and body; every other state asks nothing.
+      question: () => (info() ? blockedReconnectQuestion(info()!) : null),
+      disabled: () => (anyRunning() ? "" : info() && senderActions(info()!).reconnect ? null : ""),
     },
-    { busy: "Reconnecting…", disabled: idle },
-  );
-  const reconnectCancelAction = make(
-    partDecl("outreach.reconnect", "outreach.reconnect#cancel", "Cancel"),
-    async () => {
-      setConfirmBlocked(false);
-      return done;
-    },
-    { disabled: idle },
   );
 
   const pauseAction = make(
-    OUTREACH["outreach.pause-sender"] as Action,
+    OUTREACH["outreach.pause-sender"],
     async (tr) => {
       const a = await postSender(tr, "pause", { on: true });
       if (!a.ok) return failed(a);
@@ -348,8 +327,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     },
     { disabled: () => (anyRunning() ? "" : info() && senderActions(info()!).pause === "pause" ? null : "") },
   );
-  const resumeAction = make(
-    partDecl("outreach.pause-sender", "outreach.pause-sender#resume", "Resume Sender"),
+  const resumeAction = makePart(
+    OUTREACH["outreach.pause-sender"],
+    "resume",
     async (tr) => {
       const a = await postSender(tr, "pause", { on: false });
       if (!a.ok) return failed(a);
@@ -361,7 +341,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     { disabled: () => (anyRunning() ? "" : info() && senderActions(info()!).pause === "resume" ? null : "") },
   );
   const startAction = make(
-    OUTREACH["outreach.start-sender"] as Action,
+    OUTREACH["outreach.start-sender"],
     async (tr) => {
       const a = await postSender(tr, "start");
       if (!a.ok) return failed(a);
@@ -373,7 +353,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     { busy: "Starting…", disabled: () => (anyRunning() ? "" : info() && senderActions(info()!).start ? null : "") },
   );
   const checkAction = make(
-    OUTREACH["outreach.check"] as Action,
+    OUTREACH["outreach.check"],
     async (tr) => {
       const id = selected();
       const path = id ? `/api/outreach?sender=${encodeURIComponent(id)}` : "/api/outreach";
@@ -402,9 +382,10 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     await readInfo(id);
     return done;
   };
-  const linkStartAction = make(OUTREACH["outreach.link-phone"] as Action, (tr) => linkStartRun(tr), { busy: "Starting…", disabled: idle });
-  const linkCodeOpenAction = make(
-    partDecl("outreach.link-phone", "outreach.link-phone#pairing-code", "Use a Pairing Code Instead"),
+  const linkStartAction = make(OUTREACH["outreach.link-phone"], (tr) => linkStartRun(tr), { busy: "Starting…", disabled: idle });
+  const linkCodeOpenAction = makePart(
+    OUTREACH["outreach.link-phone"],
+    "pairing-code",
     async () => {
       setCodeEntry(true);
       setPhoneError(null);
@@ -412,8 +393,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     },
     { disabled: idle },
   );
-  const linkGetCodeAction = make(
-    partDecl("outreach.link-phone", "outreach.link-phone#get-code", "Get Pairing Code"),
+  const linkGetCodeAction = makePart(
+    OUTREACH["outreach.link-phone"],
+    "get-code",
     async (tr) => {
       const p = phonePart().text().trim();
       if (!PHONE_DIGITS.test(p)) {
@@ -425,16 +407,16 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     },
     { busy: "Asking…", disabled: idle },
   );
-  const linkCancelCodeAction = make(
-    partDecl("outreach.link-phone", "outreach.link-phone#cancel-code", "Cancel"),
-    async () => {
+  /** Cancel on the pairing-code box only goes back to the QR option and sends nothing: a local button (Kit 137). */
+  const cancelCodeButton: LocalButton = local(
+    () => {
       setCodeEntry(false);
-      return done;
     },
-    { disabled: idle },
+    idle,
   );
-  const linkCancelAction = make(
-    partDecl("outreach.link-phone", "outreach.link-phone#cancel", "Cancel"),
+  const linkCancelAction = makePart(
+    OUTREACH["outreach.link-phone"],
+    "cancel",
     async (tr) => {
       const id = selected() ?? undefined;
       const a = await route<SenderLinkView>(tr, "/api/outreach/sender/link/cancel", { method: "POST", body: id ? { sender: id } : {} });
@@ -446,8 +428,9 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     },
     { disabled: idle },
   );
-  const linkTryAgainAction = make(
-    partDecl("outreach.link-phone", "outreach.link-phone#try-again", "Try Again"),
+  const linkTryAgainAction = makePart(
+    OUTREACH["outreach.link-phone"],
+    "try-again",
     async (tr) => {
       if (linkView()?.mode === "code") {
         setLinkView(null);
@@ -458,26 +441,13 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     },
     { disabled: idle },
   );
-  const unlinkOpenAction = make(
-    partDecl("outreach.unlink", "outreach.unlink#open", "Unlink This Number"),
-    async () => {
-      setUnlinkConfirming(true);
-      unlinkPart().input("");
-      setLinkView(null);
-      return done;
-    },
-    { disabled: idle },
-  );
   const unlinkAction = make(
-    declaredDecl("outreach.unlink"),
-    async (tr) => {
-      const typed = unlinkPart().text();
-      if (typed !== UNLINK_WORD) return { status: "skipped", why: "invalid" };
+    OUTREACH["outreach.unlink"],
+    async (tr, chosen) => {
+      const word = typeof chosen.confirm === "string" ? chosen.confirm : "";
       const id = selected() ?? undefined;
-      const a = await route<OutreachInfo>(tr, "/api/outreach/sender/unlink", { method: "POST", body: { confirm: typed, ...(id ? { sender: id } : {}) } });
+      const a = await route<OutreachInfo>(tr, "/api/outreach/sender/unlink", { method: "POST", body: { confirm: word, ...(id ? { sender: id } : {}) } });
       if (!a.ok) return failed(a);
-      setUnlinkConfirming(false);
-      unlinkPart().input("");
       setLinkView(null);
       const said = a.body.sender.why ?? "The number is unlinked.";
       setUnlinked(said);
@@ -486,22 +456,11 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
       setLastRead(isoNow());
       return done;
     },
-    { busy: "Unlinking…", disabled: () => (unlinkPart().text() !== UNLINK_WORD ? "" : idle()) },
-  );
-  const unlinkCancelAction = make(
-    partDecl("outreach.unlink", "outreach.unlink#cancel", "Cancel"),
-    async () => {
-      setUnlinkConfirming(false);
-      unlinkPart().input("");
-      return done;
-    },
-    { disabled: idle },
+    { busy: "Unlinking…", disabled: idle },
   );
 
-  const actions: Record<string, ActionBinding> = {
+  const actions: Record<string, ButtonBinding> = {
     "outreach.reconnect": reconnectNowAction,
-    "outreach.reconnect#anyway": reconnectAnywayAction,
-    "outreach.reconnect#cancel": reconnectCancelAction,
     "outreach.pause-sender": pauseAction,
     "outreach.pause-sender#resume": resumeAction,
     "outreach.start-sender": startAction,
@@ -509,17 +468,14 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     "outreach.link-phone": linkStartAction,
     "outreach.link-phone#pairing-code": linkCodeOpenAction,
     "outreach.link-phone#get-code": linkGetCodeAction,
-    "outreach.link-phone#cancel-code": linkCancelCodeAction,
     "outreach.link-phone#cancel": linkCancelAction,
     "outreach.link-phone#try-again": linkTryAgainAction,
-    "outreach.unlink#open": unlinkOpenAction,
     "outreach.unlink": unlinkAction,
-    "outreach.unlink#cancel": unlinkCancelAction,
   };
   all = actions;
 
-  const senderActionErrors = () => [reconnectNowAction, reconnectAnywayAction, pauseAction, resumeAction, startAction, checkAction].some((a) => a.error() !== null);
-  const linkActionErrors = () => [linkStartAction, linkCodeOpenAction, linkGetCodeAction, linkCancelCodeAction, linkCancelAction, linkTryAgainAction, unlinkOpenAction, unlinkAction, unlinkCancelAction].some((a) => a.error() !== null);
+  const senderActionErrors = () => [reconnectNowAction, pauseAction, resumeAction, startAction, checkAction].some((a) => a.error() !== null);
+  const linkActionErrors = () => [linkStartAction, linkCodeOpenAction, linkGetCodeAction, linkCancelAction, linkTryAgainAction, unlinkAction].some((a) => a.error() !== null);
 
   const problemText = (): string | null => {
     const p = staged.problem();
@@ -540,7 +496,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
 
   const clearVisit = (): void => {
     clearNumberVisit();
-    unlinkPart().input("");
+    clearActionConfirms(Object.values(all));
     phonePart().input("");
     newNamePart().input("");
     newSocketPart().input("");
@@ -577,6 +533,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
     addOpenButton,
     stageAddButton,
     cancelAddButton,
+    cancelCodeButton,
     actions,
     senderActionErrors,
     linkActionErrors,

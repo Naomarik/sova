@@ -197,14 +197,16 @@ test("the link read happens once per real managed-number change", async () => {
   dispose();
 });
 
-test("a real managed-number change clears the per-number visit state", async () => {
+test("a real managed-number change clears the per-number visit state: the open confirms and the typed word", async () => {
   const w = world({});
-  const { dispose, handle } = await mounted(w);
-  const { setUnlinkConfirming, setConfirmBlocked, unlinkConfirming, confirmBlocked } = await import("./outreach");
-  setUnlinkConfirming(true);
-  setConfirmBlocked(true);
+  const { dispose, handle, sc } = await mounted(w);
+  const unlink = sc.actions["outreach.unlink"]!;
+  void unlink.press(() => new Promise<never>(() => {}));
+  unlink.input("UNLINK");
+  assert.ok(unlink.asking() !== null);
+  assert.equal(unlink.typed(), "UNLINK");
   await handle.watchSelected("local:office");
-  assert.equal(unlinkConfirming(), false);
-  assert.equal(confirmBlocked(), false);
+  assert.equal(unlink.asking(), null, "the unlink confirm closes on a number change");
+  assert.equal(unlink.typed(), "", "its typed word clears");
   dispose();
 });

@@ -74,7 +74,7 @@ export const BLOCKED_RECONNECT_QUESTION = {
   body: "Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
 } as const;
 
-/** Reconnect Now's question: the blocked warning only while the sender is blocked by WhatsApp (senderActions says "blocked"), else null (ask nothing). */
+/** The blocked-account confirm's lines (today's title and body) when WhatsApp blocked the sender; null otherwise. */
 export function blockedReconnectQuestion(info: Pick<OutreachInfo, "selected" | "sender" | "unit">): readonly string[] | null {
   return senderActions(info).reconnect === "blocked" ? [BLOCKED_RECONNECT_QUESTION.title, BLOCKED_RECONNECT_QUESTION.body] : null;
 }
@@ -101,10 +101,6 @@ const [adding, setAdding] = createSignal(false);
 /** The Add a Number form is open. */
 export { adding, setAdding };
 
-const [confirmBlocked, setConfirmBlocked] = createSignal(false);
-/** The blocked-account warning is open above Reconnect Anyway / Cancel. */
-export { confirmBlocked, setConfirmBlocked };
-
 const [codeEntry, setCodeEntry] = createSignal(false);
 /** The pairing-code phone number form is open. */
 export { codeEntry, setCodeEntry };
@@ -124,10 +120,6 @@ export { linkError, setLinkError };
 const [unlinked, setUnlinked] = createSignal<string | null>(null);
 /** "The number is unlinked." or the sender's own sentence, after an unlink. */
 export { unlinked, setUnlinked };
-
-const [unlinkConfirming, setUnlinkConfirming] = createSignal(false);
-/** The Unlink This Number warning and typed confirm are open. */
-export { unlinkConfirming, setUnlinkConfirming };
 
 const [lastRead, setLastRead] = createSignal("");
 /** The time of the last answer from the server: "Refreshes every 5 seconds. Last: <time>." */

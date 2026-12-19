@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OutreachFile, OutreachInfo, SenderEntry, SenderLinkView, SenderStatus } from "../../shared/outreach";
-import type { ActionBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, ConfirmAnswer, ConfirmOptionAsk, ConfirmQuestion, Transport } from "../../shared/settings-kit";
+import { BLOCKED_RECONNECT_QUESTION, UNLINK_QUESTION } from "./outreach";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
@@ -15,7 +16,6 @@ import { createOutreachScreen } from "./outreach-screen";
 import {
   adding,
   codeEntry as codeEntrySignal,
-  confirmBlocked as confirmBlockedSignal,
   linkView as linkViewSignal,
   managed as managedSignal,
   noteOutreachInfo,
@@ -24,10 +24,9 @@ import {
   outreachSenders,
   phoneError as phoneErrorSignal,
   unlinked,
-  unlinkConfirming as unlinkConfirmingSignal,
   setOutreachInfo,
 } from "./outreach";
-import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE } from "./outreach-parts";
 
 export {};
 
@@ -150,44 +149,60 @@ const asker = () => {
   };
   return { ask, asked };
 };
-const press = (a: ActionBinding, ask: Ask = asker().ask) => a.press(ask);
+const press = (a: ButtonBinding, ask: Ask = asker().ask) => a.press(ask);
 const partOf = <P,>(form: { part(id: never, spec: never): unknown }, id: string, spec: unknown) => form.part(id as never, spec as never) as unknown as { input(v: string): void; pick(v: unknown): void; text(): string; value(): P };
 const pick = (form: { field(id: never): unknown }, id: string, v: unknown) => (form.field(id as never) as { pick(x: unknown): void }).pick(v);
 
-test("Reconnect Now on a blocked sender opens the screen's own warning and sends nothing; Reconnect Anyway sends one request, one question only", async () => {
+test("Reconnect Now on a blocked sender asks once in today's fixed lines: Cancel sends nothing; Reconnect Anyway sends one request; other states ask nothing", async () => {
   const { w, sc } = await opened({ selected: "local", sender: { state: "blocked", why: "WhatsApp refused this account (403).", paused: true }, senders: [LOCAL] });
-  const { ask, asked } = asker();
+  const reconnect = sc.actions["outreach.reconnect"]!;
+  const lines = `${BLOCKED_RECONNECT_QUESTION.title}\n${BLOCKED_RECONNECT_QUESTION.body}`;
+  const asked: string[] = [];
+  const question = async (q: ConfirmQuestion) => (asked.push(qtext(q)), false);
   const before = w.calls.length;
-  const first = await press(sc.actions["outreach.reconnect"]!, ask);
-  assert.deepEqual(first, { status: "saved", notes: [] });
-  assert.equal(w.calls.length, before, "blocked: Reconnect Now sends nothing");
-  assert.equal(confirmBlockedSignal(), true, "the blocked warning is open (the screen's one question)");
-  assert.equal(asked.length, 0, "the kit's inline question never asks: no second question");
-  const again = await press(sc.actions["outreach.reconnect#anyway"]!, ask);
-  assert.deepEqual(again, { status: "saved", notes: [] });
+  // Declined: the confirm asked once with the title and body lines and nothing was sent.
+  const declined = await press(reconnect, question);
+  assert.deepEqual(declined, { status: "skipped", why: "clean" });
+  assert.deepEqual(asked, [lines], "asked once, with today's title line and body");
+  assert.equal(w.calls.length, before, "Cancel sends nothing");
+  assert.equal(reconnect.asking(), null, "the confirm closes");
+  // Accepted: Reconnect Anyway sends the one request naming the sender.
+  asked.length = 0;
+  const accepted = await press(reconnect, async (q) => (asked.push(qtext(q)), true));
+  assert.deepEqual(accepted, { status: "saved", notes: [] });
+  assert.deepEqual(asked, [lines], "one question, in the same lines");
   assert.deepEqual(
     w.calls.slice(before).map((c) => [c.method, c.path, c.body]),
     [["POST", "/api/outreach/sender/reconnect", { sender: "local" }]],
   );
-  assert.equal(confirmBlockedSignal(), false);
-  assert.equal(asked.length, 0);
-  // Cancel declines without a request (the sender blocked again, as a fresh read shows).
-  noteOutreachInfo({ ...outreachInfo()!, sender: { state: "blocked", why: "WhatsApp refused this account (403).", paused: true } });
-  await press(sc.actions["outreach.reconnect"]!, ask);
-  assert.equal(confirmBlockedSignal(), true);
-  const n = w.calls.length;
-  await press(sc.actions["outreach.reconnect#cancel"]!, ask);
-  assert.equal(confirmBlockedSignal(), false);
-  assert.equal(w.calls.length, n, "Cancel sends nothing");
-});
-
-test("Reconnect Now on a down sender sends one request naming the managed number", async () => {
-  const { w, sc } = await opened({ selected: "local:office", sender: { state: "down", why: "The sender stopped." }, senders: [LOCAL, OFFICE] });
-  await press(sc.actions["outreach.reconnect"]!);
+  // A down sender asks nothing and sends at once.
+  const b = await opened({ selected: "local:office", sender: { state: "down", why: "The sender stopped." }, senders: [LOCAL, OFFICE] });
+  const downAsked: string[] = [];
+  const out = await press(b.sc.actions["outreach.reconnect"]!, async (q) => (downAsked.push(qtext(q)), false));
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.equal(downAsked.length, 0, "a down sender asks nothing");
   assert.deepEqual(
-    w.calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path, c.body]),
+    b.w.calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path, c.body]),
     [["POST", "/api/outreach/sender/reconnect", { sender: "local:office" }]],
   );
+});
+
+test("the part buttons are declared parts of their actions: today's labels and marks", async () => {
+  const { sc } = await opened();
+  const expected: readonly [string, string][] = [
+    ["outreach.pause-sender#resume", "Resume Sender"],
+    ["outreach.link-phone#pairing-code", "Use a Pairing Code Instead"],
+    ["outreach.link-phone#get-code", "Get Pairing Code"],
+    ["outreach.link-phone#cancel", "Cancel"],
+    ["outreach.link-phone#try-again", "Try Again"],
+  ];
+  for (const [id, label] of expected) {
+    const b = sc.actions[id]!;
+    assert.equal(b.decl.id, id, `binding id ${id}`);
+    assert.equal(b.decl.label, label, `${id} has today's label`);
+    const of = (b.decl as { of?: { id?: string } }).of;
+    assert.equal(of?.id, id.slice(0, id.indexOf("#")), `${id} is declared on its action`);
+  }
 });
 
 test("Pause Sender sends on:true and Resume Sender on:false, both naming the sender", async () => {
@@ -271,7 +286,7 @@ test("Cancel on the phone box returns to the QR options and sends nothing; Cance
   const a = await opened({ selected: "local", sender: { state: "unpaired" }, senders: [LOCAL] });
   await press(a.sc.actions["outreach.link-phone#pairing-code"]!);
   const n = a.w.calls.length;
-  await press(a.sc.actions["outreach.link-phone#cancel-code"]!);
+  await a.sc.cancelCodeButton.press();
   assert.equal(codeEntrySignal(), false);
   assert.equal(a.w.calls.length, n, "Cancel on the box sends nothing");
   const b = await opened({ selected: "local", sender: { state: "linking" }, senders: [LOCAL], senderAfterCancel: { state: "unpaired" } });
@@ -309,75 +324,82 @@ test("Try Again starts a link on a QR that ended and reopens the phone box on a 
   assert.equal(linkViewSignal(), null);
 });
 
-test("Unlink This Number opens today's warning and sends nothing; Cancel sends nothing; Unlink Number needs the exact word UNLINK and names the managed number", async () => {
-  const { w, sc, staged } = await opened({ selected: "local:office", sender: OPEN, senders: [LOCAL, OFFICE] });
-  const { ask, asked } = asker();
+test("Unlink This Number opens Kit's confirm with today's question and typed-word gate; Unlink Number needs the exact word UNLINK and names the managed number; Cancel sends nothing", async () => {
+  const { w, sc } = await opened({ selected: "local:office", sender: OPEN, senders: [LOCAL, OFFICE] });
+  const unlink = sc.actions["outreach.unlink"]!;
   const before = w.calls.length;
-  const openedWarn = await press(sc.actions["outreach.unlink#open"]!, ask);
-  assert.deepEqual(openedWarn, { status: "saved", notes: [] });
-  assert.equal(unlinkConfirmingSignal(), true);
+  // Opening with a held ask: the confirm asks today's question and carries Kit's typed-word gate.
+  let release!: (a: ConfirmAnswer) => void;
+  let seenGate: unknown;
+  let seenQ: ConfirmQuestion = "";
+  const first = unlink.press((q, _opts, gate) => ((seenQ = q), (seenGate = gate), new Promise<ConfirmAnswer>((r) => (release = r))));
+  assert.ok(unlink.asking() !== null, "the warning is open");
+  assert.equal(qtext(seenQ), `${UNLINK_QUESTION.title} ${UNLINK_QUESTION.body}`, "today's question once");
+  assert.deepEqual(seenGate, { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" });
   assert.equal(w.calls.length, before, "opening the warning sends nothing");
-  assert.equal(asked.length, 0, "the kit asks no question of its own: the warning is the one question");
-  const word = partOf(staged, "outreach.sender", SENDER_UNLINK_CONFIRM);
-  for (const wrong of ["unlink", "Unlink", "UNLINK ", " UNLINK", "UNLIN"]) {
-    word.input(wrong);
-    assert.notEqual(sc.actions["outreach.unlink"]!.disabled(), null, `"${wrong}" keeps Unlink Number off`);
-    const out = await press(sc.actions["outreach.unlink"]!, ask);
-    assert.equal((out as { status: string }).status, "skipped");
+  release(false);
+  assert.deepEqual(await first, { status: "skipped", why: "clean" });
+  assert.equal(unlink.asking(), null, "Cancel closes the warning");
+  assert.equal(unlink.typed(), "", "Cancel clears the typed word");
+  assert.equal(w.calls.length, before, "Cancel sends nothing");
+  // Any other text than exact UNLINK (case-sensitive, untrimmed) runs nothing.
+  for (const wrong of ["unlink", "Unlink", "UNLINK ", " UNLINK", "UNLIN", ""]) {
+    const out = await press(unlink, async () => ({ yes: true, options: {}, typed: wrong }));
+    assert.deepEqual(out, { status: "skipped", why: "invalid" }, `"${wrong}" doesn't run`);
     assert.equal(w.calls.length, before, `"${wrong}" sends nothing`);
+    assert.equal(unlink.typed(), "", "the typed word clears after each answer");
   }
-  word.input("UNLINK");
-  assert.equal(sc.actions["outreach.unlink"]!.disabled(), null);
-  const done = await press(sc.actions["outreach.unlink"]!, ask);
+  // The exact word runs once and is sent as the action's confirm field, naming the managed number.
+  let typedAtOpen = "unset";
+  const done = await unlink.press(async () => {
+    typedAtOpen = unlink.typed();
+    unlink.input("UNLINK");
+    return { yes: true, options: {}, typed: unlink.typed() };
+  });
+  assert.equal(typedAtOpen, "", "the gate's box starts empty on open");
   assert.deepEqual(done, { status: "saved", notes: [] });
   assert.deepEqual(
     w.calls.slice(before).map((c) => [c.method, c.path, c.body]),
     [["POST", "/api/outreach/sender/unlink", { confirm: "UNLINK", sender: "local:office" }]],
   );
-  assert.equal(unlinkConfirmingSignal(), false);
+  assert.equal(unlink.asking(), null);
+  assert.equal(unlink.typed(), "");
   assert.equal(unlinked(), "The number is unlinked.");
-  assert.equal(asked.length, 0);
-  // Cancel: warning closes, the typed word goes, nothing sent.
-  await press(sc.actions["outreach.unlink#open"]!, ask);
-  word.input("UNLINK");
-  const n = w.calls.length;
-  await press(sc.actions["outreach.unlink#cancel"]!, ask);
-  assert.equal(unlinkConfirmingSignal(), false);
-  assert.equal(word.text(), "");
-  assert.equal(w.calls.length, n, "Cancel sends nothing");
 });
 
-test("Manage another number clears the unlink warning, typed word, phone box, link view and blocked question; so does closing and reopening the screen", async () => {
+test("Manage another number clears the open unlink confirm and its typed word, the phone box, the link view and the blocked question; so does closing and reopening the screen", async () => {
   const { staged, sc } = await opened({
     selected: "local",
     sender: { state: "blocked", why: "WhatsApp refused this account (403).", paused: true },
     senders: [LOCAL, OFFICE],
     peers: [{ nodeId: "nDESK", label: "Desk" }],
   });
+  const unlink = sc.actions["outreach.unlink"]!;
+  const reconnect = sc.actions["outreach.reconnect"]!;
   const dirtyState = async () => {
-    const { setLinkView, setConfirmBlocked, setCodeEntry, setUnlinkConfirming } = await import("./outreach");
-    setUnlinkConfirming(true);
-    partOf(staged, "outreach.sender", SENDER_UNLINK_CONFIRM).input("UNLINK");
+    const { setLinkView, setCodeEntry } = await import("./outreach");
+    void unlink.press(() => new Promise<ConfirmAnswer>(() => {}));
+    unlink.input("UNLINK");
+    void reconnect.press(() => new Promise<ConfirmAnswer>(() => {}));
     await press(sc.actions["outreach.link-phone#pairing-code"]!);
     partOf(staged, "outreach.sender", SENDER_PHONE).input("15550001234");
     setLinkView({ phase: "waiting", mode: "code", code: "12345678" });
-    setConfirmBlocked(true);
     setCodeEntry(true);
   };
   const assertClear = (why: string) => {
-    assert.equal(unlinkConfirmingSignal(), false, `unlink warning closed: ${why}`);
-    assert.equal(partOf(staged, "outreach.sender", SENDER_UNLINK_CONFIRM).text(), "", `typed word cleared: ${why}`);
+    assert.equal(unlink.asking(), null, `unlink warning closed: ${why}`);
+    assert.equal(unlink.typed(), "", `typed word cleared: ${why}`);
     assert.equal(codeEntrySignal(), false, `phone form closed: ${why}`);
     assert.equal(partOf(staged, "outreach.sender", SENDER_PHONE).text(), "", `phone box cleared: ${why}`);
     assert.equal(linkViewSignal(), null, `link view cleared: ${why}`);
-    assert.equal(confirmBlockedSignal(), false, `blocked question closed: ${why}`);
+    assert.equal(reconnect.asking(), null, `blocked question closed: ${why}`);
   };
   await dirtyState();
   await sc.manageButton("local:office").press();
   assert.equal(managedSignal(), "local:office");
   assert.equal(outreachInfo()?.selected, "local:office");
   assertClear("after Manage another number");
-  assert.notEqual(sc.actions["outreach.unlink"]!.disabled(), null, "Unlink Number is off for the new number until its warning is opened");
+  assert.equal(unlink.asking(), null, "the unlink confirm is closed for the new number");
 
   await dirtyState();
   sc.close();

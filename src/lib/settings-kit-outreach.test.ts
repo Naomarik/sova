@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { stampTime } from "./format";
 import type { OutreachFile, OutreachInfo, OutreachPatch, SenderStatus } from "../../shared/outreach";
 import type { Transport } from "../../shared/settings-kit";
-import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM } from "./outreach-parts";
+import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, peerPart, SENDER_PHONE, SENDER_SOCKET } from "./outreach-parts";
 import { newNumberProblem, senderActions, senderFactLines, senderStatePart, senderWords } from "./outreach";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM, outreachProblem, outreachValuesOf } from "./settings-forms/outreach";
 import { plainCells } from "./settings-kit/cells";
@@ -86,6 +86,8 @@ const buttonOf = (out: string, mark: string): string => {
   const el = elementsOf(out, mark)[0] ?? "";
   return /^<button\b/.test(el) ? el : /<button\b[^>]*>/.exec(el)?.[0] ?? "";
 };
+/** Every button inside the elements a mark names (a ButtonRow root or a local button's wrapper span). */
+const buttonsOf = (out: string, mark: string): string[] => elementsOf(out, mark).map((el) => (/^<button\b/.test(el) ? el : /<button\b[^>]*>/.exec(el)?.[0] ?? ""));
 
 test("the staged form reads the file and saves sender, acceptFrom, numbers and labels whole; labels trimmed, empty dropped", async () => {
   const { s, form } = await loaded({ sender: { local: {} }, numbers: [{ id: "office", socket: "/srv/wa/office.sock" }], labels: { local: " Front desk " }, acceptFrom: ["nDESK"] });
@@ -213,7 +215,6 @@ test("local fields never dirty the staged form or block Save Changes", async () 
   part(form, "outreach.numbers", NEW_NAME).input("Sales!");
   part(form, "outreach.numbers", NEW_SOCKET).input("not/absolute");
   part(form, "outreach.sender", SENDER_PHONE).input("12");
-  part(form, "outreach.sender", SENDER_UNLINK_CONFIRM).input("un");
   assert.equal(form.dirty(), false);
   assert.equal(form.problem(), null);
   assert.deepEqual(await form.save(), { status: "skipped", why: "clean" });
@@ -377,7 +378,7 @@ test("the add form: Name and Socket are kit rows under 'Add a Number'; Add Numbe
   assert.match(textOf(form), /Name/);
   assert.match(textOf(form), /Socket/);
   assert.ok(textOf(form).includes("docs/outreach/whatsapp.md"));
-  const stageOf = (html: string) => /<button[^>]*data-item="outreach\.numbers#stage"[^>]*>/.exec(html)?.[0] ?? "";
+  const stageOf = (html: string) => buttonOf(html, "outreach.numbers#stage");
   const stage = stageOf(out);
   assert.ok(stage.length > 0 && !/\sdisabled(?:=""|\s|>)/.test(stage), "valid name and socket: Add Number is on");
   assert.equal((out.match(/data-item="outreach\.numbers#cancel"/g) ?? []).length, 1, "Cancel once");
@@ -397,21 +398,36 @@ test("accept-from: the two named options, a checked switch per selected peer, an
   assert.ok(inputs.every((i) => /\sdisabled(?:=""|\s|>)/.test(i)), "All peers disables every peer switch");
 });
 
-test("the link flow draws today's states: the pairing form's sentence, the unlink warning and its typed word, and Unlink Number off until UNLINK", async () => {
+test("the link flow draws today's states: the pairing form's sentence, Kit's unlink confirm with today's question and typed-word gate, and Unlink Number off until UNLINK", async () => {
   const pairing = await drawn("pairing code invalid");
   assert.match(textOf(elementsOf(pairing, "outreach.link-phone#problems")[0]!), /Country code first, digits only: 7 to 15\./);
   const confirm = await drawn("unlink confirm");
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#input")[0]!), /Type UNLINK to confirm/);
   assert.match(textOf(elementsOf(confirm, "outreach.unlink#confirm")[0]!), /Unlinking logs this device out of WhatsApp and deletes its keys on this host\./);
-  const unlinkButton = (out: string) => buttonOf(out, "outreach.unlink");
-  assert.match(unlinkButton(confirm), /\sdisabled(?:=""|\s|>)/, "Unlink Number is off until UNLINK is typed");
+  assert.match(textOf(elementsOf(confirm, "outreach.unlink#confirm")[0]!), /Sending from this number stops until you link a phone again; the chats on the phone stay\./);
+  const opener = buttonOf(confirm, "outreach.unlink#open");
+  assert.match(textOf(opener), /Unlink This Number/, "the opener says Unlink This Number");
+  assert.doesNotMatch(textOf(opener), /Unlink Number/, "the opener is not Unlink Number");
+  assert.match(textOf(elementsOf(confirm, "outreach.unlink")[0]!), /Unlink Number/, "the row root carries outreach.unlink around opener and confirm (Kit 125)");
+  const yesButton = (out: string) => buttonOf(out, "outreach.unlink#now");
+  assert.match(textOf(elementsOf(confirm, "outreach.unlink#now")[0]!), /Unlink Number/);
+  assert.equal((confirm.match(/>Unlink Number</g) ?? []).length, 1, "'Unlink Number' shows once, on the confirm's button");
+  assert.match(yesButton(confirm), /\sdisabled(?:=""|\s|>)/, "Unlink Number is off until UNLINK is typed");
   const ready = await drawn("unlink ready");
-  assert.doesNotMatch(unlinkButton(ready), /\sdisabled(?:=""|\s|>)/, "Unlink Number is on once UNLINK is typed");
+  assert.doesNotMatch(yesButton(ready), /\sdisabled(?:=""|\s|>)/, "Unlink Number is on once UNLINK is typed");
+  assert.equal((ready.match(/>Unlink This Number</g) ?? []).length, 1, "'Unlink This Number' shows once, on the opener");
+  const blocked = await drawn("state blocked confirm");
+  const reconnect = elementsOf(blocked, "outreach.reconnect#confirm")[0]!;
+  assert.match(textOf(reconnect), /WhatsApp blocked this account\./);
+  assert.match(textOf(reconnect), /Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer\. Sending stays paused until you press Resume Sender too\./);
+  assert.match(textOf(elementsOf(blocked, "outreach.reconnect#anyway")[0]!), /Reconnect Anyway/);
+  assert.match(textOf(elementsOf(blocked, "outreach.reconnect#cancel")[0]!), /Cancel/);
+  assert.equal((blocked.match(/data-item="outreach\.reconnect#confirm"/g) ?? []).length, 1, "one reconnect question");
   const failed = await drawn("link failed");
   assert.match(textOf(elementsOf(failed, "outreach.link-phone#failed")[0]!), /The sender didn't answer\./);
 });
 
-test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number, Unlink Number and Reconnect Anyway are destructive; Cancel and Check Again are quiet", async () => {
+test("today's names and looks: Manage office and Manage Desk are ghost buttons; Unlink This Number is destructive; Cancel and Check Again are quiet", async () => {
   const roster = await drawn("default this host");
   const manages = elementsOf(roster, "outreach.sender#manage");
   assert.equal(manages.length, 2);
@@ -422,18 +438,19 @@ test("today's names and looks: Manage office and Manage Desk are ghost buttons; 
   const check = buttonOf(roster, "outreach.check");
   assert.match(check, /button-ghost/, "Check Again is the quiet one");
   const loggedOut = await drawn("state logged out");
-  const open = buttonOf(loggedOut, "outreach.unlink#open");
+  const open = /<button[^>]*data-item="outreach\.unlink#open"[^>]*>/.exec(loggedOut)?.[0] ?? "";
   assert.match(open, /button-destructive/, "Unlink This Number is destructive");
   const confirm = await drawn("unlink confirm");
-  const unlink = buttonOf(confirm, "outreach.unlink");
-  assert.match(unlink, /button-destructive/, "Unlink Number is destructive");
-  const cancel = buttonOf(confirm, "outreach.unlink#cancel");
+  const unlink = /<button[^>]*data-item="outreach\.unlink#open"[^>]*>/.exec(confirm)?.[0] ?? "";
+  assert.match(unlink, /button-destructive/, "Unlink This Number stays destructive while its confirm is open");
+  const cancel = /<button[^>]*data-item="outreach\.unlink#cancel"[^>]*>/.exec(confirm)?.[0] ?? "";
   assert.match(cancel, /button-ghost/, "Cancel is quiet");
   const blocked = await drawn("state blocked confirm");
-  const again = buttonOf(blocked, "outreach.reconnect#anyway");
-  assert.match(again, /button-destructive/, "Reconnect Anyway is destructive");
-  const blockedCancel = buttonOf(blocked, "outreach.reconnect#cancel");
+  const blockedCancel = /<button[^>]*data-item="outreach\.reconnect#cancel"[^>]*>/.exec(blocked)?.[0] ?? "";
   assert.match(blockedCancel, /button-ghost/, "Cancel blocked reconnect is quiet");
+  // Kit's inline confirm buttons stay its own plain buttons (Kit item 90: the confirm row unchanged).
+  const again = /<button[^>]*data-item="outreach\.reconnect#anyway"[^>]*>/.exec(blocked)?.[0] ?? "";
+  assert.match(again, /class="button"/, "Reconnect Anyway is Kit's confirm button");
 });
 
 test("each sender row's Manage button is named Manage <that sender>", async () => {

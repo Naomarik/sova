@@ -8,8 +8,8 @@ import type { PartSpec } from "../../shared/settings-kit";
  * Settings → Outreach's parts of its four composites (shared/settings-kit/field.ts `PartSpec`): the default sender's
  * socket, a number's label, who may send through this host, and the add-a-number form's own fields. Each typed part
  * that saves keeps the server's rule (shared/outreach-limits.ts); the local fields (the add form's Name and Socket,
- * the linking phone's number, the unlink confirm word) are parts that stage nothing: their values live in the screen's
- * own signals, so they never make the draft dirty or block Save Changes.
+ * the linking phone's number) are parts that stage nothing: their values live in the screen's own signals, so they
+ * never make the draft dirty or block Save Changes.
  */
 
 /** A label's sentence: blank is none; otherwise the server's own (up to 24 trimmed characters, never a phone number). */
@@ -26,12 +26,11 @@ export const LABEL_RULE: Rule = {
 /** The add form's name rule, exported for the screen's own enable/disable check (same words as the server's). */
 export const NEW_NUMBER_NAME_RULE = NUMBER_NAME_RULE;
 
-type Local = { newName: () => string; setNewName: (v: string) => void; newSocket: () => string; setNewSocket: (v: string) => void; phone: () => string; setPhone: (v: string) => void; unlink: () => string; setUnlink: (v: string) => void };
+type Local = { newName: () => string; setNewName: (v: string) => void; newSocket: () => string; setNewSocket: (v: string) => void; phone: () => string; setPhone: (v: string) => void };
 const [newName, setNewName] = createSignal("");
 const [newSocket, setNewSocket] = createSignal("");
 const [phone, setPhone] = createSignal("");
-const [unlinkWord, setUnlinkWord] = createSignal("");
-export const localText: Local = { newName, setNewName, newSocket, setNewSocket, phone, setPhone, unlink: unlinkWord, setUnlink: setUnlinkWord };
+export const localText: Local = { newName, setNewName, newSocket, setNewSocket, phone, setPhone };
 
 const isLocalRoute = (w: unknown): w is { local: { socket?: string } } => !!w && typeof w === "object" && "local" in (w as object);
 
@@ -53,18 +52,6 @@ export const SENDER_PHONE: PartSpec<unknown, string> = {
   read: () => phone(),
   toValue: (w, v) => {
     setPhone(v);
-    return w ?? "off";
-  },
-};
-
-/** The unlink flow's typed confirm word: a local field, never saved. */
-export const SENDER_UNLINK_CONFIRM: PartSpec<unknown, string> = {
-  key: "unlink-confirm",
-  label: "Type UNLINK to confirm",
-  kind: "text",
-  read: () => unlinkWord(),
-  toValue: (w, v) => {
-    setUnlinkWord(v);
     return w ?? "off";
   },
 };

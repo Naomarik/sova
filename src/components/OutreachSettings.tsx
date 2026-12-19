@@ -2,20 +2,16 @@ import { createEffect, createMemo, For, on, onCleanup, onMount, Show, type JSX }
 import { problemOf } from "../../shared/form-rules";
 import { routeEntryId, type LocalNumber, type OutreachInfo, type SenderEntry, type SenderLinkView, type SenderRoute } from "../../shared/outreach";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
-import type { ActionBinding, EditorProps, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
+import type { ButtonBinding, EditorProps, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import { encodeQr } from "../lib/qr";
 import { stampTime } from "../lib/format";
 import { outreachInfo } from "../lib/outreach";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { outreachForm, outreachPausedForm } from "../lib/outreach-draft";
 import {
-  BLOCKED_RECONNECT_QUESTION,
-  UNLINK_QUESTION,
-  UNLINK_WORD,
   adding,
   baseLabel,
   codeEntry,
-  confirmBlocked,
   lastRead,
   linkError,
   linkView,
@@ -29,9 +25,8 @@ import {
   senderUse,
   senderWords,
   unlinked,
-  unlinkConfirming,
 } from "../lib/outreach";
-import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM, peerPart } from "../lib/outreach-parts";
+import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, peerPart } from "../lib/outreach-parts";
 import { createOutreachLive, createOutreachScreen, offWhen, type OutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
 import { PageView, type FormWords } from "./form/page";
@@ -84,7 +79,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
         const show = () => {
           const id = sc.selected() ?? "";
           if (!(id === "local" || id.startsWith("local:"))) return false;
-          return acts().link || acts().unlink || running() || v()?.phase === "linked" || v()?.phase === "ended" || codeEntry() || unlinkConfirming() || unlinked() !== null || linkError() !== null || sc.linkActionErrors();
+          return acts().link || acts().unlink || running() || v()?.phase === "linked" || v()?.phase === "ended" || codeEntry() || unlinked() !== null || linkError() !== null || sc.linkActionErrors();
         };
         return (
           <Show when={show()}>
@@ -174,42 +169,35 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     <Show when={phoneError()}>{(err) => <span class="field-error" role="alert" data-item="outreach.link-phone#problems">{err()}</span>}</Show>
                     <div class="outreach-actions">
                       <ButtonRow action={sc.actions["outreach.link-phone#get-code"]!} />
-                      <ButtonRow action={sc.actions["outreach.link-phone#cancel-code"]!} look="quiet" />
+                      <button
+                        type="button"
+                        class="button button-ghost"
+                        data-local="Cancel"
+                        data-item="outreach.link-phone#cancel-code"
+                        disabled={sc.cancelCodeButton.disabled() !== null && !sc.cancelCodeButton.saving()}
+                        aria-disabled={sc.cancelCodeButton.disabled() !== null && sc.cancelCodeButton.saving() ? "true" : undefined}
+                        onClick={() => {
+                          if (sc.cancelCodeButton.disabled() !== null) return;
+                          void sc.cancelCodeButton.press();
+                        }}
+                      >
+                        Cancel
+                      </button>
                     </div>
                   </form>
                 </Show>
               </Show>
               <Show when={acts().unlink}>
-                <Show
-                  when={unlinkConfirming()}
-                  fallback={
-                    <div class="outreach-control">
-                      <ButtonRow action={sc.actions["outreach.unlink#open"]!} look="destructive" />
-                      <span class="field-hint">Logs this device out of WhatsApp and deletes its keys on this host.</span>
-                    </div>
-                  }
-                >
-                  <div data-item="outreach.unlink#confirm">
-                    <Banner
-                      tone="warn"
-                      title={UNLINK_QUESTION.title}
-                      body={
-                        <span class="stack stack-2">
-                          <span>{UNLINK_QUESTION.body}</span>
-                          <div data-item="outreach.unlink#input">
-                            <TextRow field={partOf("outreach.sender", SENDER_UNLINK_CONFIRM)} />
-                          </div>
-                        </span>
-                      }
-                      action={
-                        <span class="outreach-actions">
-                          <ButtonRow action={sc.actions["outreach.unlink"]!} look="destructive" />
-                          <ButtonRow action={sc.actions["outreach.unlink#cancel"]!} look="quiet" />
-                        </span>
-                      }
-                    />
-                  </div>
-                </Show>
+                <div class="outreach-control">
+                  <ButtonRow
+                    action={sc.actions["outreach.unlink"]!}
+                    part="open"
+                    label="Unlink This Number"
+                    look="destructive"
+                    confirmCopy={{ confirm: "Unlink Number", cancel: "Cancel" }}
+                  />
+                  <span class="field-hint">Logs this device out of WhatsApp and deletes its keys on this host.</span>
+                </div>
               </Show>
               <Show when={unlinked()}>{(said) => <div data-item="outreach.unlink#unlinked"><Banner tone="info" title={said()} /></div>}</Show>
               <Show when={linkError()}>{(err) => <Banner tone="error" title={err()} />}</Show>
@@ -522,25 +510,13 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                 </ul>
               </Show>
               <div data-item={sc.senderActionErrors() ? "outreach.sender#control-failed" : undefined}>
-                <Show when={confirmBlocked()}>
-                  <div data-item="outreach.reconnect#confirm">
-                    <Banner
-                      tone="warn"
-                      title={BLOCKED_RECONNECT_QUESTION.title}
-                      body={BLOCKED_RECONNECT_QUESTION.body}
-                      action={
-                        <span class="outreach-actions">
-                          <ButtonRow action={sc.actions["outreach.reconnect#anyway"]!} look="destructive" />
-                          <ButtonRow action={sc.actions["outreach.reconnect#cancel"]!} look="quiet" />
-                        </span>
-                      }
-                    />
-                  </div>
-                </Show>
                 <div class="outreach-controls">
-                  <Show when={acts().reconnect && !confirmBlocked()}>
+                  <Show when={acts().reconnect}>
                     <div class="outreach-control">
-                      <ButtonRow action={sc.actions["outreach.reconnect"]!} />
+                      <ButtonRow
+                        action={sc.actions["outreach.reconnect"]!}
+                        confirmCopy={{ confirm: "Reconnect Anyway", cancel: "Cancel", parts: { yes: "anyway", cancel: "cancel", question: "confirm" } }}
+                      />
                       <span class="field-hint">Tries to connect once now; doesn't count against the automatic limit.</span>
                     </div>
                   </Show>
@@ -620,7 +596,7 @@ const screenOf = (f: { form: unknown }) => {
 const ACCEPT_EDITOR = "accept-from";
 const SCREEN = screenOver([outreachForm, outreachPausedForm]);
 /** The screen's declared actions: PageView gets them so a visit's end clears an open confirm or error (Kit 92/110). */
-export const OUTREACH_ACTIONS: Readonly<Record<string, ActionBinding>> = SCREEN.source.actions;
+export const OUTREACH_ACTIONS: Readonly<Record<string, ButtonBinding>> = SCREEN.source.actions;
 /** Outreach's own parts that save nothing, by the page's view names. */
 export const OUTREACH_VIEWS = SCREEN.views;
 /** Outreach's bespoke editors, by the page's editor names: each over the form its fields come from. */

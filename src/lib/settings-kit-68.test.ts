@@ -1,0 +1,355 @@
+// Item 68 (fold: hide, not unmount; exclusive group): the fold drawer, its summary/status/ask rendering, the ruled
+// keep-alive and cancel behaviour, the reset drawer, and the group/button drawers' missing errors.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FieldBinding, FoldView, FormBinding, Page } from "../../shared/settings-kit";
+import { createForm } from "./settings-kit/form";
+import { ALIGNMENT_FORM } from "./settings-forms/alignment";
+import { PAGE as ALIGNMENT_PAGE } from "./settings-pages/alignment";
+import { plainCells } from "./settings-kit/cells";
+import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import "./settings-kit/all-declarations.test.helper";
+import { click, createTestDom, createUniversalCompiler, findAll, installTestDom, makeNode, textOf } from "./test-dom-shim.test.helper";
+
+const { renderToString } = await import("solid-js/web");
+const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+
+const align = await loadR1Screen("alignment", {
+  component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
+  words: "ALIGNMENT_WORDS",
+  views: "ALIGNMENT_VIEWS",
+  rowDrawers: "ALIGNMENT_ROW_DRAWERS",
+});
+
+const foldAlign = await loadR1Screen("alignment", {
+  component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
+  helper: new URL("./settings-kit/fold-fixture.test.helper.tsx", import.meta.url),
+  words: "FIXTURE_R1_WORDS",
+  views: "FIXTURE_R1_VIEWS",
+  rowDrawers: "FIXTURE_R1_DRAWERS",
+});
+
+function server() {
+  const s = { align: { version: 1, style: "pm", visuals: false }, review: false, puts: [] as string[] };
+  const t = async (path: string, req?: { method?: string; body?: string }) => {
+    if (req?.method === "PUT") {
+      const body = JSON.parse(String(req.body));
+      s.puts.push(`${path} ${JSON.stringify(body)}`);
+      if (path === "/api/settings/align") s.align = body;
+      else s.review = body.alignment.review;
+    }
+    return path === "/api/settings/align" ? Response.json({ settings: s.align, file: "mode-align.json" }) : Response.json({ alignment: { review: s.review } });
+  };
+  return { s, t };
+}
+
+async function loaded() {
+  const { s, t } = server();
+  const form = createForm(ALIGNMENT_FORM, t as never, plainCells);
+  await form.load();
+  return { s, form };
+}
+
+const foldedPage = (extra: Partial<Page<"alignment">> = {}): Page<"alignment"> => ({
+  screen: "alignment",
+  sections: [
+    {
+      id: "choices",
+      title: "Plan choices",
+      fold: { summary: "Plan choices", status: "status" },
+      items: [{ row: "alignment.eagerness" } as never, { group: "Style", items: [{ row: "alignment.style" }] } as never],
+    },
+    {
+      id: "review",
+      title: "Adversarial review",
+      items: [{ row: "alignment.review" }],
+    },
+  ],
+  ...extra,
+});
+
+test("item 68: a fold's summary is words, its status names a view, and its closed body is not drawn until opened", async () => {
+  const { form } = await loaded();
+  const out = html(() =>
+    foldAlign.PageView({ page: foldedPage(), forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }),
+  );
+  assert.match(out, /<section class="sec" data-section="choices"/);
+  assert.match(out, /class="fold-summary sec-fold" aria-expanded="false"[^>]*>[\s\S]*?<span class="fold-twisty" aria-hidden="true">▸<\/span>/);
+  assert.match(out, /<span class="sec-title visually-hidden"[^>]*>Plan choices/, "title equal to summary is visually hidden");
+  assert.match(out, /<span class="fold-summary-text">Plan choices<\/span>/);
+  assert.match(out, /<span class="fold-status">Open by default<\/span>/, "the status view draws in the summary");
+  assert.match(out, /<section class="sec" data-section="review"[\s\S]*data-item="alignment\.review"/, "unfolded section draws normally");
+  assert.doesNotMatch(out, /data-item="alignment\.eagerness"/, "closed fold draws none of its body");
+  assert.doesNotMatch(out, /class="fold-body"/, "closed, never-seen fold has no body node at all");
+});
+
+test("item 68: PageView throws naming the prop when a fold, reset, group or button item lacks its drawer", async () => {
+  const { form } = await loaded();
+  assert.throws(
+    () => foldAlign.PageView({ page: foldedPage(), forms: [form], words: foldAlign.words }),
+    /PageView needs rowDrawers\.fold for choices/,
+  );
+  const resetPage = { screen: "alignment", sections: [{ id: "defaults", items: [{ reset: ["alignment.eagerness"], label: "Reset Alignment to Defaults", part: "alignment.reset" }] }] } as never;
+  assert.throws(() => align.PageView({ page: resetPage, forms: [form], words: align.words, rowDrawers: { ...align.rowDrawers, reset: undefined } }), /PageView needs rowDrawers\.reset for alignment\.reset/);
+  const groupPage = { screen: "alignment", sections: [{ id: "g", items: [{ group: "Style", items: [] }] }] } as never;
+  assert.throws(() => align.PageView({ page: groupPage, forms: [form], words: align.words, rowDrawers: { ...align.rowDrawers, group: undefined } }), /PageView needs rowDrawers\.group for g\/0/);
+  const visit = await loadR1Screen("general", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "VISIT_WORDS",
+    actions: "VISIT_ACTIONS",
+  });
+  const buttonPage = { screen: "general", sections: [{ id: "b", items: [{ button: "general.check-now" }] }] } as never;
+  assert.throws(
+    () => visit.PageView({ page: buttonPage, forms: [], words: visit.words, actions: visit.actions, rowDrawers: { button: undefined } }),
+    /PageView needs rowDrawers\.button for general\.check-now/,
+  );
+});
+
+test("item 68: a group's legend is visually hidden when it is the fold's summary; a folded switch group is refused", async () => {
+  const { form } = await loaded();
+  const page = {
+    screen: "alignment",
+    sections: [
+      { id: "g", items: [{ group: "Visuals", fold: { summary: "Visuals" }, items: [{ row: "alignment.visuals" }] }] },
+    ],
+  } as never;
+  const out = html(() => foldAlign.PageView({ page, forms: [form], words: foldAlign.words, views: foldAlign.views, rowDrawers: foldAlign.rowDrawers }));
+  assert.match(out, /<fieldset class="field row-group fold-group" data-fold-group="g\/0"/);
+  assert.match(out, /<legend class="legend"><button type="button" class="fold-summary group-fold" aria-expanded="false"/);
+  assert.match(out, /<span class="legend visually-hidden" id="settings-alignment-g-0-legend">Visuals<\/span>/);
+  const bad = { screen: "alignment", sections: [{ id: "g", items: [{ group: { switch: "alignment.visuals" }, fold: { summary: "Visuals" }, items: [] }] }] } as never;
+  assert.throws(() => foldAlign.PageView({ page: bad, forms: [form], words: foldAlign.words, rowDrawers: foldAlign.rowDrawers }), /alignment's group alignment\.visuals folds: only a plain group folds/);
+});
+
+// DOM: mount the fold drawer over the universal renderer to drive its real click/effect behaviour.
+function mountFixture() {
+  const doc = createTestDom();
+  const restore = installTestDom(doc);
+  const compiler = createUniversalCompiler(process.cwd());
+  const fixtureUrl = compiler.compile(new URL("./settings-kit/fold-fixture.test.helper.tsx", import.meta.url).pathname);
+  const fixture = import(fixtureUrl);
+  const shim = import(compiler.shimUrl);
+  const solid = import(new URL("./solid.js", import.meta.resolve("solid-js")).href) as Promise<typeof import("solid-js")>;
+  const root = makeNode(doc, "root");
+  doc.setRoot(root);
+  return Promise.all([fixture, shim, solid]).then(([fx, sh, so]) => ({
+    doc,
+    root,
+    fixture: fx,
+    shim: sh,
+    solid: so,
+    cleanup: () => {
+      restore();
+      compiler.dispose();
+    },
+  }));
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+/** A fake form whose one choice field is a client-solid signal (the .ts form module resolves to Solid's server build in
+ * this DOM test harness, so its signals would not react; the binding's shape is what fold-view reads). */
+function fakeFieldForm(solid: typeof import("solid-js"), id: string, initial: string, problem: () => unknown = () => null) {
+  const [value, setValue] = solid.createSignal(initial);
+  const picks: string[] = [];
+  const field = {
+    value,
+    pick: (v: string) => {
+      picks.push(v);
+      setValue(v);
+    },
+    shown: () => true,
+    problem,
+    toDefault: () => setValue(initial),
+    decl: { default: initial },
+  };
+  const form = { spec: { settings: [id] }, field: () => field };
+  return { form, field, picks, setValue };
+}
+const findSummary = (root: ReturnType<typeof makeNode>, text: string) =>
+  findAll(root, (n) => n.kind === "el" && String(n.props?.class ?? "").startsWith("fold-summary") && textOf(n).includes(text))[0]!;
+const findBodies = (root: ReturnType<typeof makeNode>) => findAll(root, (n) => n.kind === "el" && n.props?.class === "fold-body");
+const bodyOf = (root: ReturnType<typeof makeNode>, mark: string) => {
+  const probe = findAll(root, (n) => n.kind === "el" && n.props?.["data-item"] === mark)[0];
+  if (!probe) return undefined;
+  let cur = probe.parent;
+  while (cur && cur.props?.class !== "fold-body") cur = cur.parent;
+  return cur;
+};
+
+test("item 68: a closed fold mounts nothing; the first open mounts its body, and once seen a close keeps it mounted hidden (ACC-006 allowance)", async () => {
+  const fx = await mountFixture();
+  const { root, fixture, shim, solid, cleanup } = fx;
+  try {
+    const { form } = await loaded();
+    const dispose = shim.render(
+      () =>
+        fixture.FIXTURE_DRAWERS.fold({
+          view: { page: { screen: "alignment" }, forms: [form], views: fixture.FIXTURE_VIEWS } as never,
+          id: "choices",
+          sectionId: "choices",
+          kind: "section",
+          fold: { summary: "Plan choices", status: "status" },
+          section: { title: "Plan choices", items: [] },
+          where: undefined,
+          renderItems: () => solid.createComponent(fixture.Probe, {}),
+          prefix: "choices",
+        }),
+      root,
+    );
+    await tick();
+    assert.equal(fixture.PROBE.alive(), 0, "closed fold mounts nothing");
+    assert.equal(findBodies(root).length, 0, "closed, never-seen fold draws no body");
+    const summary = findSummary(root, "Plan choices");
+    assert.equal(summary.props?.["aria-expanded"], "false");
+    click(summary);
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "true");
+    assert.equal(fixture.PROBE.alive(), 1, "opening mounts the body");
+    assert.equal(findBodies(root)[0]!.props?.hidden, false);
+    click(summary);
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "false");
+    assert.equal(fixture.PROBE.alive(), 1, "closing hides but does not unmount: the sign-in stays alive");
+    assert.equal(fixture.PROBE.cancelled(), 0, "closing calls no cancel");
+    const bodies = findBodies(root);
+    assert.equal(bodies.length, 1, "body stays in the page hidden");
+    assert.equal(bodies[0]!.props?.hidden, true);
+    assert.match(textOf(bodies[0]!), /signing in/);
+    dispose();
+    assert.equal(fixture.PROBE.alive(), 0, "the visit's end unmounts the body");
+    assert.equal(fixture.PROBE.cancelled(), 1, "the visit's end cancels the running sign-in");
+  } finally {
+    cleanup();
+  }
+});
+
+test("item 68: an exclusive fold group opens one member at a time and its opening writes the choice field through the binding; hiding or switching cancels nothing", async () => {
+  const fx = await mountFixture();
+  const { root, fixture, shim, solid, cleanup } = fx;
+  try {
+    const { form: fake, picks, setValue } = fakeFieldForm(solid, "alignment.style", "pm");
+    const dispose = shim.render(
+      () => solid.createComponent(fixture.TwoMembers, { view: { page: { screen: "alignment" }, forms: [fake], views: fixture.FIXTURE_VIEWS } }),
+      root,
+    );
+    await tick();
+    const openai = findSummary(root, "OpenAI");
+    const claude = findSummary(root, "Claude");
+    assert.equal(openai.props?.["aria-expanded"], "true", "the member whose value the field holds is open");
+    assert.equal(claude.props?.["aria-expanded"], "false");
+    assert.equal(fixture.PROBE.alive("providers.1"), 1, "only the open member mounts");
+    assert.equal(fixture.PROBE.alive("providers.0"), 0, "the closed member never opened, so nothing mounts");
+    assert.equal(bodyOf(root, "probe-providers.1")!.props?.hidden, false);
+    assert.equal(bodyOf(root, "probe-providers.0"), undefined, "closed, never-opened member draws no body");
+    click(claude);
+    await tick();
+    assert.deepEqual(picks, ["default"], "opening Claude writes its value through the choice field binding");
+    assert.equal(fake.field().value(), "default");
+    assert.equal(claude.props?.["aria-expanded"], "true");
+    assert.equal(openai.props?.["aria-expanded"], "false", "one open at a time");
+    assert.equal(fixture.PROBE.alive("providers.0"), 1, "Claude mounts on its first open");
+    assert.equal(fixture.PROBE.alive("providers.1"), 1, "OpenAI stays mounted");
+    assert.equal(bodyOf(root, "probe-providers.0")!.props?.hidden, false);
+    assert.equal(bodyOf(root, "probe-providers.1")!.props?.hidden, true, "the other member is hidden");
+    assert.equal(fixture.PROBE.cancelled("providers.0"), 0);
+    assert.equal(fixture.PROBE.cancelled("providers.1"), 0, "switching members never cancels the sign-in");
+    click(openai);
+    await tick();
+    assert.deepEqual(picks, ["default", "pm"]);
+    assert.equal(fake.field().value(), "pm");
+    assert.equal(bodyOf(root, "probe-providers.0")!.props?.hidden, true);
+    assert.equal(bodyOf(root, "probe-providers.1")!.props?.hidden, false);
+    assert.equal(fixture.PROBE.cancelled("providers.0"), 0);
+    assert.equal(fixture.PROBE.cancelled("providers.1"), 0);
+    dispose();
+    assert.equal(fixture.PROBE.cancelled("providers.0"), 1, "the visit's end cancels Claude's sign-in");
+    assert.equal(fixture.PROBE.cancelled("providers.1"), 1, "the visit's end cancels OpenAI's sign-in");
+  } finally {
+    cleanup();
+  }
+});
+
+test("item 68: a section ask naming the section opens its fold; a blocking problem opens the fold on its own", async () => {
+  const fx = await mountFixture();
+  const { root, fixture, shim, solid, cleanup } = fx;
+  try {
+    const { form } = await loaded();
+    const view = { page: { screen: "alignment" }, forms: [form], views: fixture.FIXTURE_VIEWS };
+    const dispose = shim.render(
+      () =>
+        fixture.FOLD_VIEW({
+          view: view as never,
+          id: "choices",
+          sectionId: "choices",
+          kind: "section",
+          fold: { summary: "Plan choices", status: "status" },
+          section: { title: "Plan choices", items: [] },
+          where: undefined,
+          renderItems: () => solid.createComponent(fixture.Probe, {}),
+          prefix: "choices",
+          ask: () => fixture.FIXTURE_ASK.ask(),
+        }),
+      root,
+    );
+    const summary = findSummary(root, "Plan choices");
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "false");
+    fixture.FIXTURE_ASK.setAsk({ tab: "alignment", id: "choices" });
+    await tick();
+    assert.equal(summary.props?.["aria-expanded"], "true", "the section ask opens the fold it names");
+    assert.equal(fixture.PROBE.alive(), 1);
+    fixture.FIXTURE_ASK.setAsk(null);
+    dispose();
+    // A shown field inside the fold with a problem opens the fold on its own (and closing won't hide it).
+    const [problem, setProblem] = solid.createSignal<string | null>(null);
+    const { form: fake } = fakeFieldForm(solid, "alignment.style", "pm", () => problem());
+    const root2 = makeNode(fx.doc, "root2");
+    fx.doc.setRoot(root2);
+    const dispose2 = shim.render(
+      () =>
+        fixture.FOLD_VIEW({
+          view: { page: { screen: "alignment" }, forms: [fake], views: fixture.FIXTURE_VIEWS } as never,
+          id: "choices",
+          sectionId: "choices",
+          kind: "section",
+          fold: { summary: "Plan choices" },
+          section: { title: "Plan choices", items: [{ row: "alignment.style" }] } as never,
+          where: undefined,
+          renderItems: () => solid.createComponent(fixture.Probe, { name: "problem" }),
+          prefix: "choices",
+        }),
+      root2,
+    );
+    await tick();
+    const summary2 = findSummary(root2, "Plan choices");
+    assert.equal(summary2.props?.["aria-expanded"], "false");
+    setProblem("Choose a style first.");
+    await tick();
+    assert.equal(summary2.props?.["aria-expanded"], "true", "a shown field with a problem opens its fold");
+    assert.equal(fixture.PROBE.alive("problem"), 1);
+    click(summary2);
+    await tick();
+    assert.equal(summary2.props?.["aria-expanded"], "true", "the problem keeps the fold open");
+    dispose2();
+  } finally {
+    cleanup();
+  }
+});
+
+test("item 68: R1's named states open folds by id (openFolds) and draw the body's rows inside them", async () => {
+  const { loadR1Screen: load, drawNamedStates } = await import("./settings-kit/r1.test.helper");
+  const screen = await load("alignment", {
+    component: new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url),
+    words: "STATE_WORDS",
+    states: "FOLD_STATES",
+    rowDrawers: "STATE_ROW_DRAWERS",
+  });
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const page = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", fold: { summary: "Plan choices" }, items: [{ row: "alignment.review" }] }] };
+  const states = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  const closed = states.find((st) => st.name === "closed")!;
+  const open = states.find((st) => st.name === "open")!;
+  assert.doesNotMatch(closed.out, /data-item="alignment\.review"/, "closed state draws no body rows");
+  assert.match(open.out, /aria-expanded="true"/);
+  assert.match(open.out, /data-item="alignment\.review"/, "a named state naming the fold id opens its body");
+});

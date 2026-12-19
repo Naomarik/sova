@@ -200,6 +200,99 @@ test('item 144: outsideOrder may only be "numeric", and only on a select choice 
   assert.deepEqual(bad, []);
 });
 
+test("item 61: effort: false and offer belong only to a worker model row, and a background offer gives the screen's words", () => {
+  const WORD_KEYS = ["turnedOff", "notVerified", "notOffered", "choose", "checking"] as const;
+  const bad: string[] = [];
+  for (const s of SCREENS) {
+    for (const i of itemsOf(pageOf(s))) {
+      if (!("row" in i)) continue;
+      const copy = i.copy as RowCopy<unknown> | undefined;
+      if (!copy) continue;
+      const d = settingOf(i.row);
+      const worker = d.kind === "model" && copy.picker === "worker";
+      if (copy.effort !== undefined && (copy.effort !== false || !worker)) bad.push(`${s}: ${i.row} asks for effort: ${JSON.stringify(copy.effort)} but it is not a worker model row`);
+      if (copy.offer !== undefined && (!worker || (copy.offer !== "delegate" && copy.offer !== "background" && copy.offer !== "overseer"))) bad.push(`${s}: ${i.row} asks for offer: ${JSON.stringify(copy.offer)} but it is not a worker model row`);
+      if (copy.offer === "background") {
+        for (const k of WORD_KEYS) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is a background offer with no words.${k}`);
+        }
+      }
+      if (copy.offer === "overseer") {
+        for (const k of ["loading", "failed"] as const) {
+          const w = (copy.words as Record<string, unknown> | undefined)?.[k];
+          if (typeof w !== "string" || w.trim() === "") bad.push(`${s}: ${i.row} is an overseer offer with no words.${k}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** Item 75: a row's `hideLabel` is plain `true` and only a text row has one. */
+function hideLabelProblems(screen: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  for (const i of itemsOf(page)) {
+    if (!("row" in i)) continue;
+    const copy = i.copy as (RowCopy<unknown> & { hideLabel?: unknown }) | undefined;
+    if (copy?.hideLabel === undefined) continue;
+    const kind = settingOf(i.row).kind;
+    if (copy.hideLabel !== true) bad.push(`${screen}: ${i.row} asks for hideLabel: ${JSON.stringify(copy.hideLabel)} (only true is allowed)`);
+    if (kind !== "text") bad.push(`${screen}: ${i.row} asks for hideLabel but it is a ${kind} (only a text row's label hides)`);
+  }
+  return bad;
+}
+
+test("item 75: hideLabel is true and only on a text row", () => {
+  for (const s of SCREENS) assert.deepEqual(hideLabelProblems(s, pageOf(s)), [], `${s}: hideLabel`);
+  const page = (items: readonly unknown[]) => ({ screen: "overseer", sections: [{ id: "a", items }] }) as unknown as Page<Screen>;
+  assert.deepEqual(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: true } }])), []);
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.notes", copy: { hideLabel: false } }])).some((x) => x.includes("only true")));
+  assert.ok(hideLabelProblems("overseer", page([{ row: "overseer.auto-resume", copy: { hideLabel: true } }])).some((x) => x.includes("only a text row")));
+});
+
+test("item 156: Profiles' composite edit actions are declared parts of its composites, with what each stages and Reset's save effect", () => {
+  const partsOf = (id: string) => {
+    const d = declOf(id as never) as { parts?: readonly { key: string; label: string; variants?: readonly string[]; edit?: { stages: readonly string[]; effect?: { route: string; method?: string; body?: Record<string, unknown> } } }[] };
+    return (d.parts ?? [])
+      .filter((p) => p.edit !== undefined)
+      .map((p) => ({
+        mark: `${id}#${p.key}`,
+        label: p.label,
+        ...(p.variants !== undefined ? { variants: [...p.variants] } : {}),
+        stages: [...p.edit!.stages],
+        ...(p.edit!.effect !== undefined ? { effect: p.edit!.effect } : {}),
+      }));
+  };
+  assert.deepEqual(partsOf("profiles.yours"), [
+    { mark: "profiles.yours#new", label: "New Profile", stages: ["rows", "library"] },
+    { mark: "profiles.yours#duplicate", label: "Duplicate", stages: ["rows", "library"] },
+    {
+      mark: "profiles.yours#reset",
+      label: "Reset to Defaults",
+      stages: ["rows", "library"],
+      effect: { route: "/api/profiles/mine/delete", body: { key: "{key}", reset: true } },
+    },
+    { mark: "profiles.yours#delete", label: "Delete", stages: ["rows", "library"] },
+  ]);
+  assert.deepEqual(partsOf("profiles.helpers"), [
+    { mark: "profiles.helpers#fallback", label: "Add Fallback", variants: ["Remove Fallback"], stages: ["library"] },
+    { mark: "profiles.helpers#choose-helpers", label: "Choose Helpers", stages: ["rows", "library"] },
+    { mark: "profiles.helpers#choose-models", label: "Choose Models", stages: ["library"] },
+  ]);
+  // Every declared edit part in the settings belongs to a composite setting; an effect's route starts with "/".
+  const bad: string[] = [];
+  for (const d of Object.values(SETTINGS)) {
+    for (const p of (d as { parts?: readonly { key: string; edit?: { stages: readonly string[]; effect?: { route: string } } }[] }).parts ?? []) {
+      if (!p.edit) continue;
+      if ((d as { kind?: string }).kind !== "composite") bad.push(`${d.id}#${p.key} is an edit part of a ${String((d as { kind?: string }).kind)} setting`);
+      if (p.edit.stages.length === 0) bad.push(`${d.id}#${p.key} names no stages`);
+      if (p.edit.effect && !p.edit.effect.route.startsWith("/")) bad.push(`${d.id}#${p.key} has an effect route not starting with /`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("item 21: a { switch } group names a declared switch of its screen and never also draws it as a row inside the group", () => {
   const bad: string[] = [];
   const holdsSwitch = (items: readonly PageItem<Screen>[], id: string): boolean =>
@@ -239,6 +332,70 @@ test("a choice row's words name exactly its declared choices", () => {
 
 /** An address's grammar: lowercase words joined by single hyphens, as a link's segment carries it. */
 const ADDRESS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** Item 68: a fold's plain data: its summary and its exclusive field/value; a folded switch group is refused. */
+function foldProblems(s: string, page: Page<Screen>): string[] {
+  const bad: string[] = [];
+  const viewNames = new Set<string>(); // page views aren't in PAGES; R1 checks the named view draws
+  const foldOf = (where: string, fold: { summary: string; status?: string; open?: boolean; exclusive?: { field: string; value: string } } | undefined, seenValues?: Map<string, Set<string>>) => {
+    if (!fold) return;
+    if (!fold.summary.trim()) bad.push(`${s}: ${where}'s fold has no summary`);
+    if (fold.status !== undefined && !fold.status.trim()) bad.push(`${s}: ${where}'s fold names a blank status view`);
+    if (fold.exclusive) {
+      if (fold.open !== undefined) bad.push(`${s}: ${where}'s fold is exclusive and also sets open: the field decides`);
+      const d = declOf(fold.exclusive.field);
+      if (!d || !isSetting(d) || d.kind !== "choice") bad.push(`${s}: ${where}'s exclusive fold names ${fold.exclusive.field}, which isn't a declared choice`);
+      else if (d.choices !== undefined && !d.choices.some((c) => Object.is(c, fold.exclusive!.value))) bad.push(`${s}: ${where}'s exclusive value "${fold.exclusive.value}" isn't a choice of ${fold.exclusive.field}`);
+      if (!fold.exclusive.value.trim()) bad.push(`${s}: ${where}'s exclusive fold has no value`);
+      if (seenValues) {
+        let seen = seenValues.get(fold.exclusive.field);
+        if (!seen) seenValues.set(fold.exclusive.field, (seen = new Set()));
+        if (seen.has(fold.exclusive.value)) bad.push(`${s}: ${where}'s exclusive fold repeats value "${fold.exclusive.value}" for ${fold.exclusive.field}`);
+        seen.add(fold.exclusive.value);
+      }
+    }
+  };
+  const walk = (items: readonly PageItem<Screen>[], prefix: string) => {
+    items.forEach((it, i) => {
+      if ("group" in it) {
+        const fold = (it as { fold?: never }).fold as never;
+        if (fold && typeof it.group === "object" && it.group !== null) bad.push(`${s}: ${prefix}${i} folds a switch group: only a plain group folds`);
+        foldOf(`${prefix}${i}`, fold);
+        walk(it.items, `${prefix}${i}.`);
+      }
+    });
+  };
+  const byField = new Map<string, Set<string>>();
+  for (const sec of page.sections) {
+    foldOf(sec.id, sec.fold, byField);
+    walk(sec.items, `${sec.id}:`);
+  }
+  return bad;
+}
+
+test("item 68: a fold's summary is words, its status names a view, and its exclusive members share one choice field with unique values", () => {
+  for (const s of SCREENS) assert.deepEqual(foldProblems(s, pageOf(s)), [], `${s}: folds`);
+  // Fixtures: a valid exclusive fold pair passes; malformed folds are each named.
+  const field = "alignment.style";
+  const page = (sections: readonly unknown[]) => ({ screen: "alignment", sections }) as unknown as Page<Screen>;
+  const ok = page([
+    { id: "a", title: "A", fold: { summary: "A", status: "a-status", exclusive: { field, value: "simplified" } }, items: [] },
+    { id: "b", title: "B", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+  ]);
+  assert.deepEqual(foldProblems("alignment", ok), []);
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: " " }, items: [] }])).some((x) => x.includes("has no summary")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", status: " " }, items: [] }])).some((x) => x.includes("blank status view")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field: "alignment.review", value: "x" } }, items: [] }])).some((x) => x.includes("isn't a declared choice")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", exclusive: { field, value: "nope" } }, items: [] }])).some((x) => x.includes("isn't a choice of alignment.style")));
+  assert.ok(foldProblems("alignment", page([{ id: "a", fold: { summary: "A", open: true, exclusive: { field, value: "pm" } }, items: [] }])).some((x) => x.includes("also sets open")));
+  assert.ok(
+    foldProblems("alignment", page([
+      { id: "a", fold: { summary: "A", exclusive: { field, value: "pm" } }, items: [] },
+      { id: "b", fold: { summary: "B", exclusive: { field, value: "pm" } }, items: [] },
+    ])).some((x) => x.includes('repeats value "pm"')),
+  );
+  assert.ok(foldProblems("alignment", page([{ id: "a", items: [{ group: { switch: "alignment.visuals" }, items: [], fold: { summary: "X" } }] }])).length > 0);
+});
 
 test("a setting is placed once on its page, and section ids and addresses are unique per screen and well formed", () => {
   const bad: string[] = [];

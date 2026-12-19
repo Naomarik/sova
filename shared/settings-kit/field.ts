@@ -17,7 +17,8 @@
  * Accessors are plain functions. In the page they are reactive (Solid signals); in the proof they are plain cells.
  */
 import type { Rule } from "../form-rules";
-import type { Action, ConfirmGate, ConfirmOption, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { Action, ConfirmGate, ConfirmOption, EditActionSpec, EditEffectSpec, Fact, OptionsFrom, Screen, Setting } from "../settings/declare";
+import type { FoldSpec, Section } from "./page";
 import type { InForce, InForceOf, SettingOnlyId, SettingIdsOf, ValueOf } from "./read-point";
 
 /** The brand only `createForm` sets (by a cast): nothing else can stand in for a form or a field. */
@@ -441,6 +442,49 @@ export interface ActionPartBinding {
 /** What a button row is drawn over: a declared action or a part of one. */
 export type ButtonBinding = ActionBinding | ActionPartBinding;
 
+/**
+ * A composite edit action's handle (item 156), as a composite editor's button reads it: never an Action or a Setting.
+ * Its mark is `<setting id>#<key>` (e.g. profiles.yours#new, profiles.helpers#fallback); its words are the declaration's
+ * parts entry, its label or a declared variant filled from the binding's plain-data values (item 142). Its press stages
+ * a draft change through the composite's field binding (no server write); a declared effect runs at the form's save.
+ */
+export interface EditPartDecl {
+  readonly id: `${SettingOnlyId}#${string}`;
+  /** The composite setting the declared part belongs to. */
+  readonly of: Setting<unknown>;
+  /** Its visible words and accessible name, filled from the binding's plain-data values (142's rule). */
+  readonly label: string;
+  /** The declaration's part spec, plain data (stages and any declared server effect). */
+  readonly edit: EditActionSpec;
+  /** Its icon (item 139), drawn before its label with the existing Icon component; decorative. */
+  readonly icon?: string;
+  /** Its icon drawn small (16px). */
+  readonly iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm`. */
+  readonly size?: "sm";
+  /** Its look beyond the plain `.button` (base.css `button-destructive` / `button-ghost` / `button-primary`). */
+  readonly look?: "destructive" | "quiet" | "primary";
+}
+
+/** A declared server effect a staged edit carries to the form's save (item 156): route, method and filled body. */
+export interface StagedEditEffect {
+  /** The composite setting whose staged draft value carries the effect (its value in `next` still equals the staged one). */
+  readonly setting: SettingOnlyId;
+  readonly route: string;
+  readonly method: "POST" | "PUT";
+  /** The body, its string templates filled from the binding's plain-data values; absent when the effect declares none. */
+  readonly body?: Record<string, string | number | boolean>;
+}
+
+/** A composite edit action's binding (item 156): made by createEditPart (src/lib/settings-kit/composite-edit.ts). */
+export interface EditPartBinding {
+  readonly decl: EditPartDecl;
+  /** Why it can't be pressed now (the screen's own reason, or its field's), or null. */
+  disabled(): string | null;
+  /** Stages its declared change through the field binding(s): nothing when the stage answers no change or it is off. */
+  press(): void;
+}
+
 /** The words and part names of a row-raised confirm (item 142), as a ButtonRow's confirmCopy. */
 export interface RowConfirmCopy {
   /** The Cancel button's words; left out, "Cancel". */
@@ -513,10 +557,27 @@ export interface ModelWords {
   choose?: string;
   /** A worker row's empty model option while the list still loads ("Checking…"). */
   checking?: string;
+  /**
+   * A worker row's line under `<id>#loading` while the backends still load ("Loading the backends…", item 73; plain
+   * text, required with `offer: "overseer"`).
+   */
+  loading?: string;
+  /**
+   * A worker row's line under `<id>#loading` when the backends couldn't be read (item 73; required with
+   * `offer: "overseer"`): a 101 template filled from the row's draft value with `{backend}`, `{model}` (its option
+   * label when the list holds it, else the stored id/ref through namedModel) and `{effort}` ("Couldn't load the
+   * backends. Saved: {backend} · {model} · {effort}."); an unknown placeholder throws.
+   */
+  failed?: string;
   /** An effort select's empty option when no effort is picked yet ("Choose"). */
   chooseEffort?: string;
   /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
   offForSubagents?: string;
+  /**
+   * After a model the global model policy turned off, under `offer: "background"` (" — turned off", item 61): still
+   * choosable. Unlike `offForSubagents` (Delegate's subagent switch), a background job obeys only the global policy.
+   */
+  turnedOff?: string;
   /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
   notVerified?: string;
   /** After a stored model the backend no longer offers (" — not offered"). */
@@ -659,6 +720,13 @@ export type RowCopy<T> = {
    */
   lines?: { rows: number };
   /**
+   * A text box whose label is read aloud, not drawn (item 75, change 57: the section heading or editor row already
+   * says it: Overseer's Standing notes and Extra instructions, Profiles' Profile name). The box keeps its row's
+   * mark and its label's accessible name (a visually hidden label tied to the box). Plain data, refused on any row
+   * but a text row (rule test).
+   */
+  hideLabel?: true;
+  /**
    * A hint by the draft value (item 11): drawn in place of `hint` while the value's key has words here, under parity
    * part `<id>#<key>` ("on"/"off" for a switch; a choice's ChoiceKey, or its option's `part` when it names one). A
    * state with no words here keeps `hint`. Plain data; ignored on rows that draw no hint line.
@@ -702,9 +770,27 @@ export type RowCopy<T> = {
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A worker picker without the Effort select (item 61, Summaries' summary line SUM-010): Backend and Model only, its
+   * pick `{ backend, model }` with no effort key, and a backend change picks `{ backend, model: "" }` at once (the
+   * model blanks and Save waits). Left out, Backend, Model and Effort. Plain data; refused on any other row (rule test).
+   */
+  effort?: false;
+  /**
+   * A worker picker's offer mode (item 61): `"delegate"` (left out) keeps Delegate's options and subagent marks as
+   * today; `"background"` lists the models a background job may run on (Antigravity's left out), marked " — turned
+   * off" by the global model policy only, never Delegate's subagent denial (SUM-032), and needs the screen's `words`
+   * (turnedOff, notVerified, notOffered, choose, checking); `"overseer"` (item 73, Overseer's idea explorer) keeps
+   * Delegate's options and subagent marks but drops Claude Opus 5 (never offered for the explorer), keeping the
+   * saved/current choice listed, and needs the screen's `words` loading and failed (the backends' line under
+   * `<id>#loading`). Plain data; refused on any other row (rule test).
+   */
+  offer?: "delegate" | "background" | "overseer";
+  /**
    * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
    * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
-   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   * (today's Delegate words and the model list's). Required with `offer: "background"` (item 61: turnedOff, notVerified,
+   * notOffered, choose, checking) and with `offer: "overseer"` (item 73: loading, failed). Plain data; ignored on other
+   * rows.
    */
   words?: ModelWords;
   /**
@@ -790,6 +876,86 @@ export interface FactRowProps {
  * (Themes, Organizations, Summaries, Overseer); PageView throws `PageView needs rowDrawers.fact for <id>` without it.
  */
 export type FactDrawer = (props: FactRowProps) => unknown;
+
+/**
+ * What PageView hands a screen's fold drawer (item 68): the folded section or group, the page as drawn (its forms,
+ * views, openFolds) and a callback that renders the folded items. The screen's own module supplies FOLD_DRAWER
+ * (src/components/form/fold.tsx) as PageView's `rowDrawers.fold`; PageView throws `PageView needs rowDrawers.fold for
+ * <id>` (the section id, or `<section id>/<index>` for a folded group) when a page folds without it.
+ */
+export interface FoldView {
+  page: { screen: Screen };
+  forms: readonly FormBinding<any>[];
+  views?: Readonly<Record<string, (ctx: { forms: readonly FormBinding<any>[]; reading: () => boolean }) => unknown>>;
+  openFolds?: readonly string[];
+}
+export interface FoldDrawerProps {
+  /** The page as drawn. */
+  view: FoldView;
+  /** The fold's key: the section id for a folded section, `<section id>/<index>` for a folded group. */
+  id: string;
+  /** The section the fold sits in (same as id for a folded section): a section ask or find pick opens it. */
+  sectionId: string;
+  kind: "section" | "group";
+  fold: FoldSpec<any>;
+  /** A folded section's declaration (title, suffix view, hint, items). */
+  section?: Section<any>;
+  /** A folded group's legend words, hint and items. */
+  group?: { legend: string; hint?: string; items: readonly unknown[] };
+  /** The section's or group's derived where words. */
+  where?: string;
+  /** The first section's reading line node (PageView's ReadLine). */
+  head?: () => unknown;
+  /** Renders the folded items (nested groups included) under the path prefix. */
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+  prefix: string;
+}
+/** A component drawing a folded section or group (item 68): FOLD_DRAWER from src/components/form/fold.tsx. */
+export type FoldDrawer = (props: FoldDrawerProps) => unknown;
+
+/** What PageView hands a screen's button-item drawer (item 147 trim, item 151's pattern): a page `button` item. The
+ * screen's own module supplies BUTTON_ITEM_DRAWER (src/components/form/button-item.tsx) as PageView's
+ * `rowDrawers.button`; PageView throws `PageView needs rowDrawers.button for <id>` without it. */
+export interface ButtonItemDrawerProps {
+  action: ButtonBinding;
+  hint?: string;
+}
+export type ButtonItemDrawer = (props: ButtonItemDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's group drawer (item 68 trim): a page `group` item (its legend or switch head, hint,
+ * optional fold and items) and the page as drawn. The screen's own module supplies GROUP_DRAWER
+ * (src/components/form/group.tsx) as PageView's `rowDrawers.group`; PageView throws `PageView needs
+ * rowDrawers.group for <path>` without it.
+ */
+export interface GroupDrawerProps {
+  view: FoldView;
+  /** The group's legend words, or the switch whose own row heads it. */
+  group: string | { switch: string };
+  copy?: RowCopy<any>;
+  hint?: string;
+  fold?: FoldSpec<any>;
+  items?: readonly unknown[];
+  sectionId: string;
+  /** The group's path key (item 68: its fold id prefix). */
+  path: string;
+  where?: string;
+  renderItems: (items: readonly unknown[], prefix: string) => unknown;
+}
+export type GroupDrawer = (props: GroupDrawerProps) => unknown;
+
+/**
+ * What PageView hands a screen's reset-item drawer (item 68 trim, item 151's pattern): a page `reset` item's staged
+ * defaults button. The screen's own module supplies RESET_ITEM_DRAWER (src/components/form/reset-button.tsx) as
+ * PageView's `rowDrawers.reset`; PageView throws `PageView needs rowDrawers.reset for <item>` without it.
+ */
+export interface ResetDrawerProps {
+  screen: Screen;
+  label: string;
+  part?: string;
+  fields: readonly FieldBinding<unknown>[];
+}
+export type ResetDrawer = (props: ResetDrawerProps) => unknown;
 export interface ButtonRowProps {
   action: ButtonBinding;
   hint?: string;

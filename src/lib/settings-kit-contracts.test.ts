@@ -108,6 +108,11 @@ export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: 
 export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
 // @ts-expect-error the only switch form is "checkbox"
 export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+// Item 75 (change 57): a text box whose label is read aloud, not drawn (RowCopy.hideLabel, plain data, only true).
+export const TEXT_HIDE_LABEL: RowCopy<string> = { hideLabel: true, hint: "Read before every decision." };
+// @ts-expect-error hideLabel is only true
+const TEXT_HIDE_LABEL_FALSE: RowCopy<string> = { hideLabel: false };
+void TEXT_HIDE_LABEL_FALSE;
 
 // Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
 // (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
@@ -224,6 +229,17 @@ export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", 
 // to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
 // names its source setting's key and label fields.
 export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// Item 156: a composite setting's declared edit action (stages, plus a declared effect: route and plain-data body).
+export const EDIT_PART: ActionPartSpec = { key: "new", label: "New Profile", edit: { stages: ["rows", "library"] } };
+export const EDIT_PART_EFFECT: ActionPartSpec = {
+  key: "reset",
+  label: "Reset to Defaults",
+  edit: { stages: ["rows"], effect: { route: "/api/profiles/mine/delete", method: "PUT", body: { key: "{key}", reset: true } } },
+};
+// @ts-expect-error an effect body's values are plain data (string, number or boolean), never a function
+export const EDIT_PART_BAD_BODY: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", body: { f: () => 1 } } } };
+// @ts-expect-error an effect's method is POST or PUT
+export const EDIT_PART_BAD_METHOD: ActionPartSpec = { key: "x", label: "X", edit: { stages: ["rows"], effect: { route: "/x", method: "DELETE" } } };
 // @ts-expect-error a part's look is one of the three base.css looks
 export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
 export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
@@ -272,6 +288,31 @@ export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WO
 export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
 // @ts-expect-error a ref row's words are plain text, never a function
 export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+
+// Item 61: a worker picker without Effort (`effort: false`) and its background offer (`offer: "background"`), with the
+// screen's plain-data words (turnedOff for a model the global policy turned off; notVerified/notOffered/choose/checking).
+export const ROW_WORKER_NO_EFFORT: RowCopy<WorkerChoice> = { picker: "worker", effort: false };
+export const ROW_BACKGROUND_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "background",
+  words: { turnedOff: " — turned off", notVerified: " — not verified", notOffered: " — not offered", choose: "Choose a model", checking: "Checking…" },
+};
+// @ts-expect-error effort is only false: a worker picker shows the Effort select or leaves it out
+export const ROW_EFFORT_TRUE: RowCopy<WorkerChoice> = { picker: "worker", effort: true };
+// @ts-expect-error offer is "delegate", "background" or "overseer"
+export const ROW_OFFER_BAD: RowCopy<WorkerChoice> = { picker: "worker", offer: "other" };
+// @ts-expect-error a model row's words are plain data, never a function
+export const MODEL_TURNED_OFF_FN: ModelWords = { turnedOff: () => " — turned off" };
+// Item 73: a worker picker's overseer offer with its loading and failed words (failed a {backend}/{model}/{effort} template).
+export const ROW_OVERSEER_OFFER: RowCopy<WorkerChoice> = {
+  picker: "worker",
+  offer: "overseer",
+  words: { loading: "Loading the backends…", failed: "Couldn't load the backends. Saved: {backend} · {model} · {effort}." },
+};
+// @ts-expect-error a model row's words are plain data, never a function (loading)
+export const MODEL_LOADING_FN: ModelWords = { loading: () => "Loading the backends…" };
+// @ts-expect-error a model row's words are plain data, never a function (failed)
+export const MODEL_FAILED_FN: ModelWords = { failed: () => "Couldn't load the backends." };
 // A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
 export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
 export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };

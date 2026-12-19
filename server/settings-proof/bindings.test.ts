@@ -11,11 +11,12 @@ import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, restartEntry, restartPlaces, type Bound } from "./engine.test.helper";
+import { readRegistry } from "./registry.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
-const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
-const reviewedNone: string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
-const reviewedRestarts: string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
+const allowed: string[] = readRegistry("pending", "pending");
+const reviewedNone: string[] = readRegistry("none", "none");
+const reviewedRestarts: string[] = readRegistry("restart", "restart");
 
 test("every declaration but a read-only fact has a row, and no row names something undeclared", () => {
   const ids = settingsList().filter((d) => !isFact(d)).map((d) => d.id);

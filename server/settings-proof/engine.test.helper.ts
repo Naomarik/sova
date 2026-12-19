@@ -25,13 +25,13 @@
  * Mutants (`Mutant`) break the link between the save and the place in the ways history shows; the
  * engine's own test (settings-proof/self-test.test.ts) proves each one turns a binding's proof red.
  */
-import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { Action, Context, Decl, Follower, Moment, Setting } from "../../shared/settings/declare";
 import { isAction, isSetting } from "../../shared/settings/declare";
 import { check, type Rule } from "../../shared/form-rules";
 import { STORES } from "../../shared/settings/stores";
 import { readKey, removeKey, restoreFile, snapshotFile, writeKey, type StoreFiles } from "./store-io.test.helper";
+import { readRegistry } from "./registry.test.helper";
 
 /** What the proof hands a binding: the scratch agent dir and the app, reached in-process. */
 export interface ProofEnv {
@@ -638,9 +638,9 @@ async function proveConfirm(decl: Decl, binding: ActionBinding, env: ProofEnv): 
  * first word; one proven in a test file of its own, the module that file proves (proveOnePlace refuses one not listed).
  * settings-proof/bindings.test.ts checks the list both ways.
  */
-const REVIEWED_RESTARTS: readonly string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
+const REVIEWED_RESTARTS: readonly string[] = readRegistry("restart", "restart");
 /** The reviewed places with nothing that outlives a save (settings-proof/none.json): proveOnePlace refuses one not listed. */
-const REVIEWED_NONE: readonly string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
+const REVIEWED_NONE: readonly string[] = readRegistry("none", "none");
 export const restartEntry = (id: string, context: string, by: string, why: string): string => `${id} × ${context} (${by}): ${why}`;
 /** The restarts a binding's places use, as restart.json lists them. */
 export const restartPlaces = (id: string, b: SettingBinding | ActionBinding): string[] =>

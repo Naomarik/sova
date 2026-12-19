@@ -1,5 +1,4 @@
 {
-  "//": "Places restarted before they are looked at with nothing stored (PlaceProof.restart), each \"<id> × <context> (<module>): <why>\", reviewed (settings-proof/bindings.test.ts, and proveOnePlace for a place proven in a test file of its own). Only for a place promised to follow a save's change event, never its file edited by hand: the restart is Sova's next start, which reads the file again. Every save after it must still reach the place with no restart.",
   "restart": [
     "public-links.account × public-links (server/share/tunnel/account-token.ts): the share tunnel's wiring follows saves only; Sova's start with no file stops the tunnel the route no longer wants (its settle) and wires it again",
     "public-links.gateway × public-links (server/share/listener.ts): the share listener rebinds on a save's change event only; a file removed by hand reaches it at its next start",

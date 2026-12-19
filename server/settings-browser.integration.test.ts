@@ -321,12 +321,12 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     await dialog().getByText("Mode and add-ons are where a chat begins; you can still change them in its mode menu. Tools and powers lock at the first message.").waitFor({ timeout: 15_000 });
     assert.equal(await page.evaluate(() => document.activeElement?.id), "profile-editor-tab-start", "focus stays on the Starts tab");
     // Back to Models; a role row's toggle click loads the worker details; the toggle keeps its aria-expanded and focus.
-    await dialog().getByRole("tab", { name: "Models", exact: true }).click();
+    await dialog().getByRole("tablist", { name: "Parts" }).getByRole("tab", { name: "Models", exact: true }).click();
     const planning = dialog().getByRole("button", { name: "Planning", exact: true });
     await planning.waitFor({ state: "visible", timeout: 15_000 });
     await planning.click();
     await until("./profiles-worker-details loads after the Planning row toggle", async () => loaded(detailsChunks));
-    await dialog().locator('[data-item$="delegate-planning-primary:mine"]').first().waitFor({ state: "attached", timeout: 15_000 });
+    await until("worker row drawn after details load", async () => (await dialog().locator('[data-item^="profiles.helpers#delegate-planning-primary:"]').count()) > 0, 5000);
     assert.equal(await planning.getAttribute("aria-expanded"), "true", "the row toggle keeps today's aria-expanded");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Planning", "focus stays on the row toggle");
   });

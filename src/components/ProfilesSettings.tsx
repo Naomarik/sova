@@ -329,18 +329,7 @@ function ProfileEditor(props: EditorProps<"profiles.yours" | "profiles.default">
     aimHideFor(form(), r.key, !r.hidden, r.name);
     if (r.wire?.session && project()) aimApproveFor(form(), profilesScreenCwd(), { id: r.wire.session.id, grant: r.wire.session.grant, overseerMayStart: r.wire.session.overseerMayStart }, r.name);
   });
-  const setPart = (p: "models" | "start") => {
-    setProfilesPart(p);
-    if (p === "start") {
-      const el = typeof document !== "undefined" ? document.getElementById("settings-profiles-starts-title") : null;
-      el?.scrollIntoView({ block: "start" });
-      el?.focus();
-    } else {
-      const el = typeof document !== "undefined" ? document.getElementById("settings-profiles-models-title") : null;
-      el?.scrollIntoView({ block: "start" });
-      el?.focus();
-    }
-  };
+  const setPart = (p: "models" | "start") => setProfilesPart(p);
   const tab = (k: "models" | "start", label: string, other: "models" | "start") => (
     <button
       type="button"

@@ -11,6 +11,8 @@
 // The observed effect is the new chat's start record (profile, whole, model, effort) with no default
 // chosen: the built-in profile the connected accounts give starts the chat whole, and it follows the
 // accounts saved or removed (owner writers write the files; auth.json is pi's own shape).
+// Over 2 s fresh (R6): the new chat's start record loads server/default-start.ts (about 1.9 s of module
+// weight) and the Accounts key save loads ProviderKeysService's pi module (about 0.6 s).
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

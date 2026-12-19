@@ -143,3 +143,36 @@ test("a setting pinned while overridden says what overrides it", () => {
   assert.throws(() => setting({ ...base, pinnedWhenOverridden: true }), /say what overrides it/);
   assert.doesNotThrow(() => setting({ ...base, pinnedWhenOverridden: true, resolves: { overridden: "SOVA_X pins it" } }));
 });
+
+test("a condition on a composite's variant: a row shows for every value of that kind, and only then", async () => {
+  const { knowDeclarations } = await import("./settings-kit/declarations");
+  const { variantOf } = await import("../../shared/settings/declare");
+  assert.deepEqual([variantOf({ via: { nodeId: "n1" } }), variantOf("quick"), variantOf(null), variantOf({ a: 1, b: 2 })], ["via", "quick", null, { a: 1, b: 2 }]);
+  const port = setting<number>({
+    id: "public-links.x-ingress",
+    kind: "number",
+    label: "X port",
+    rule: SHARE_PORT_RULE,
+    default: 4803,
+    visibleWhen: { setting: "public-links.route", equals: "via", variant: true, because: "Shown when links open through another computer." },
+    store: "public-links",
+    key: "xIngress",
+    save: "staged",
+    followers: [{ context: "public-links", when: "at-once", by: ["server/share/ingress.ts"] }],
+  });
+  knowDeclarations({ "public-links.x-ingress": port } as never);
+  const ids = ["public-links.route", "public-links.x-ingress"] as never as readonly ("public-links.route" | "public-links.ingress-port")[];
+  const server = fakeServer({ "public-links.route": "quick", "public-links.x-ingress": 4803 });
+  const form = createForm(specOf(ids, server), server.t, plainCells);
+  await form.load();
+  const route = form.field("public-links.route");
+  const x = form.field("public-links.x-ingress" as never) as ReturnType<typeof form.field>;
+  assert.equal(x.shown(), false, "hidden under Free");
+  x.input("0");
+  assert.equal(form.problem(), null, "a hidden row's problem never holds Save");
+  route.pick({ via: { nodeId: "n1" } } as never);
+  assert.equal(x.shown(), true, "shown for any computer it goes through");
+  assert.ok(form.problem(), "and now its problem holds Save");
+  route.pick({ via: { nodeId: "n2" } } as never);
+  assert.equal(x.shown(), true);
+});

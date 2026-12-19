@@ -407,6 +407,18 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   assert.deepEqual(declaredDrawnProblems("general", view(), [drawnView]), ["view v: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside a view is declared");
   assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), ["<p>nothing</p>"]), ["view v: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
   assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView, drawnView]), [], "one state drawing it is enough");
+  // Item 80's addition: a view declares the actions it draws (Summaries' shorten titles).
+  const drawnAction = (actions?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const viewWithAction = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(), [viewWithAction]), ["view v: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), ["<p>nothing</p>"]), ["view v: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction, viewWithAction]), [], "one state drawing it is enough");
+  assert.deepEqual(
+    declaredDrawnProblems("general", [{ view: "v", parts: ["general.summary-line"] }] as never, [drawnView + viewWithAction.replace("</div>", '<span data-item="general.version">v</span></div>')]),
+    ["view v: draws fact general.version, which it doesn't declare (facts)", "view v: draws action general.check-now, which it doesn't declare (actions)"],
+    "a view's facts and actions are each checked both ways",
+  );
 });
 
 test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {

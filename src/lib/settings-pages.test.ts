@@ -41,6 +41,11 @@ export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: 
 // Item 80: an editor declares the actions it draws (its screen's declared buttons); a view the facts it draws.
 export const EDITOR_ACTIONS: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["alignment.reset"] }] }] };
 export const VIEW_FACTS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], facts: ["general.version"] }] }] };
+export const VIEW_ACTIONS: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.check-now"] }] }] };
+// @ts-expect-error a view's actions are its screen's declared buttons, never a setting or a fact
+export const VIEW_ACTION_SETTING: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["general.version"] }] }] };
+// @ts-expect-error nor another screen's button
+export const VIEW_ACTION_OTHER: Page<"general"> = { screen: "general", sections: [{ id: "x", items: [{ view: "v", parts: [], actions: ["alignment.reset"] }] }] };
 // @ts-expect-error an editor's actions are its screen's declared buttons, never another screen's
 export const EDITOR_ACTION_OTHER: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ editor: "e", settings: ["alignment.eagerness"], actions: ["general.check-now"] }] }] };
 // @ts-expect-error a view's facts are its screen's declared facts, never a setting

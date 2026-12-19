@@ -505,6 +505,20 @@ export interface RowProps<T> {
   field: RowBinding<T>;
   copy?: RowCopy<T>;
 }
+/**
+ * What PageView hands a screen's row drawer (item 138) for a page `model` or `list` row: the row's field, its copy and
+ * the page's live offer read (model rows). The screen passes MODEL_ROW_DRAWER (src/components/form/model-row.tsx) or
+ * LIST_ROW_DRAWER (src/components/form/list-row.tsx) as PageView's `rowDrawers`, imported in the screen's own module
+ * so the row's code stays in that screen's chunk; PageView throws when a page draws a model or list row with no
+ * matching drawer ("PageView needs rowDrawers.model for <id>"), never a silent blank row.
+ */
+export interface RowDrawerProps {
+  field: FieldBinding<unknown>;
+  copy?: RowCopy<unknown>;
+  offer?: OfferRead;
+}
+/** A component drawing a model or list row for PageView (item 138): MODEL_ROW_DRAWER or LIST_ROW_DRAWER. */
+export type RowDrawer = (props: RowDrawerProps) => unknown;
 export interface FactRowProps {
   fact: FactBinding;
   hint?: string;

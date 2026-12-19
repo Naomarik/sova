@@ -343,6 +343,12 @@ export type RowCopy<T> = {
    */
   title?: string;
   /**
+   * A list row drawn as one textarea (item 17): `rows` lines tall, one item per line. The row keeps the raw text
+   * while the binding still holds what it picked; each change picks the lines trimmed with blanks dropped, so the
+   * declaration's rule's own sentence (at most 100 folders, each starting with / or ~/) is the row's. Plain data.
+   */
+  lines?: { rows: number };
+  /**
    * A switch row's control style (change 15): `"checkbox"` draws a checkbox with today's Profiles add-ons look (its
    * label beside it, no switch track and no role="switch"); left out, a switch. Plain data; ignored on other kinds.
    */

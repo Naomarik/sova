@@ -120,6 +120,12 @@ export const BUTTON_QUIET: ButtonRowProps = { action: null as never, look: "quie
 const BUTTON_LOOK_OTHER: ButtonRowProps = { action: null as never, look: "danger" };
 // @ts-expect-error a placement label is plain words
 const BUTTON_LABEL_FN: ButtonRowProps = { action: null as never, label: () => "Manage" };
+// Item 17: a list row drawn as one textarea of `rows` lines.
+export const LIST_LINES: RowCopy<string[]> = { lines: { rows: 3 }, placeholder: "~/work/client" };
+// @ts-expect-error lines gives its row count as a number
+const LIST_LINES_BAD: RowCopy<string[]> = { lines: { rows: "3" } };
+// @ts-expect-error lines is plain data, never a function
+const LIST_LINES_FN: RowCopy<string[]> = { lines: () => ({ rows: 3 }) };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.

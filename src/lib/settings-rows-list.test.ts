@@ -100,3 +100,64 @@ describe("list row", () => {
     assert.doesNotMatch(html(() => rows.ListRow({ field })), /\stitle=/);
   });
 });
+
+describe("list row: lines mode (item 17, decisions.exclusions)", () => {
+  test("splitLines trims each line and drops blanks, as the Folders rule reads them", () => {
+    assert.deepEqual(rows.splitLines("  ~/work \n\n/srv/x\r\n"), ["~/work", "/srv/x"]);
+    assert.deepEqual(rows.splitLines("\n  \n"), []);
+    assert.deepEqual(rows.splitLines("relative/path"), ["relative/path"]);
+  });
+
+  test("draws one textarea (rows from copy, mono, placeholder, label, one item per line) instead of lines and Add/Remove", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "/srv/x"] });
+    const out = html(() =>
+      rows.ListRow({
+        field,
+        copy: {
+          lines: { rows: 3 },
+          placeholder: "~/work/client",
+          hint: "One per line. Sessions in these folders, and their subfolders, are never checked.",
+        },
+      }),
+    );
+    assert.match(out, /<div class="field row-list" data-item="decisions\.exclusions">/);
+    assert.match(out, /<textarea[^>]*class="input textarea input-mono"/);
+    assert.match(out, /rows="3"/);
+    assert.equal(attr(out, "textarea", "placeholder"), "~/work/client");
+    assert.equal(attr(out, "textarea", "aria-label"), "Folders");
+    assert.equal(attr(out, "textarea", "spellcheck"), "false");
+    assert.equal(attr(out, "textarea", "value"), "~/work\n/srv/x");
+    assert.equal(count(out, /\<input\b/g), 0, "no line boxes beside the textarea");
+    assert.equal(count(out, />Add Item<\/button>/g), 0, "no add row");
+    assert.equal(count(out, />Remove<\/button>/g), 0, "no remove buttons");
+    assert.match(out, /data-item="decisions\.exclusions#applies"/);
+    assert.match(out, /One per line\. Sessions in these folders, and their subfolders, are never checked\./);
+    assert.doesNotMatch(out, /Changed|field-error|disabled/);
+  });
+
+  test("problem: the rule's own sentence (a relative path; 101 folders) is wired to the textarea (line 94)", async () => {
+    const field = await bindForTest("decisions.exclusions", { stored: ["~/work", "relative"] });
+    const out = html(() => rows.ListRow({ field, copy: { lines: { rows: 3 } } }));
+    assert.equal(attr(out, "textarea", "aria-invalid"), "true");
+    assert.match(out, /<span class="field-error" id="setting-decisions\.exclusions-error" data-item="decisions\.exclusions#problems">"relative" isn't a full path\. Start it with \/ or ~\/\.<\/span>/);
+    assert.match(attr(out, "textarea", "aria-describedby") ?? "", /setting-decisions\.exclusions-error/);
+    const many = Array.from({ length: 101 }, (_, i) => `/srv/p${i}`);
+    const tooMany = await bindForTest("decisions.exclusions", { stored: many });
+    const manyOut = html(() => rows.ListRow({ field: tooMany, copy: { lines: { rows: 3 } } }));
+    assert.match(manyOut, /That's 101 folders\. Use at most 100\./);
+    // A picked list goes through the same rule's sentence.
+    const picked = await bindForTest("decisions.exclusions", { stored: [] });
+    picked.pick(rows.splitLines("  ~/work \n\nrelative \n"));
+    assert.deepEqual(picked.value(), ["~/work", "relative"]);
+    assert.equal(picked.problem(), EXCLUSIONS_RULE.issue("~/work\nrelative"));
+  });
+
+  test("disabled with why: the textarea waits and the reason is written; changed says Changed", async () => {
+    const off = await bindForTest("decisions.exclusions", { stored: ["~/work"] }, { disabled: () => "Saving…" });
+    const out = html(() => rows.ListRow({ field: off, copy: { lines: { rows: 3 } } }));
+    assert.match(out, /<textarea[^>]*\sdisabled/);
+    assert.match(out, /<span class="field-hint row-why" id="setting-decisions\.exclusions-why">Saving…<\/span>/);
+    const changed = await bindForTest("decisions.exclusions", { stored: [], picked: ["/a", "/b"] });
+    assert.match(html(() => rows.ListRow({ field: changed, copy: { lines: { rows: 3 } } })), /Changed/);
+  });
+});

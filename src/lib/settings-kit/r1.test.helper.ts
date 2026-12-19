@@ -1225,6 +1225,64 @@ export function changedRowProblems(out: string, forms: readonly FormBinding<any>
   return { checked, problems };
 }
 
+type OptionWords = { label?: string; hint?: string; part?: string };
+type ChoiceCopy = {
+  choices?: Record<string, OptionWords | undefined>;
+  none?: { form?: "cards"; none: OptionWords; some: OptionWords } | { form: "switch"; label: string; offLine: string };
+};
+
+/**
+ * A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
+ * description; every radio the page draws is one of these cards. A model row whose none is a switch (contract change
+ * 9: `copy.none { form: "switch" }`) draws no cards: its `<id>#none` toggle's own accessible name is its label, and it
+ * is no choice card for the radio count. Each problem is one line.
+ */
+export function choiceCardProblems(screen: Screen, page: Page<Screen>, ready: string): string[] {
+  const problems: string[] = [];
+  const cards: string[] = [];
+  for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+    if (!("row" in it)) continue;
+    const d = declOf(it.row as string);
+    if (!d || !isSetting(d)) continue;
+    const copy = (it as { copy?: ChoiceCopy }).copy;
+    const none = copy?.none;
+    if (d.kind === "model" && none?.form === "switch") {
+      // A switch-form none draws no None / A model cards: its toggle is named by the switch's label.
+      const toggle = elementsOf(ready, `${it.row}#none`)[0];
+      if (!toggle) continue;
+      const input = /<input\b[^>]*type="checkbox"[^>]*>/.exec(toggle)?.[0] ?? "";
+      if (!input) {
+        problems.push(`${it.row}#none: draws no switch`);
+        continue;
+      }
+      const { name } = accessibleOf(ready, input, toggle);
+      if (name !== none.label) problems.push(`${it.row}#none: named "${name}", not "${none.label}"`);
+      continue;
+    }
+    // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
+    const expected: [string, OptionWords | undefined][] =
+      d.kind === "choice"
+        ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
+        : d.kind === "model" && none && none.form !== "switch"
+          ? [
+              ["none", none.none],
+              ["model", none.some],
+            ]
+          : [];
+    for (const [key, words] of expected) {
+      const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
+      if (!card) continue;
+      cards.push(card);
+      const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
+      const { name, description } = accessibleOf(ready, radio, card);
+      if (name !== (words?.label ?? key)) problems.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
+      if ((words?.hint ?? "") !== description) problems.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
+    }
+  }
+  if (cards.length !== (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length) problems.push(`${screen}: a radio drawn outside a choice card the page names`);
+  return problems;
+}
+
 /** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
 export function rowNameProblems(out: string, forms: readonly FormBinding<any>[]): string[] {
   return drawnRows(out, forms).flatMap((r) => {
@@ -1667,36 +1725,9 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     fail(lines.problems, `${screen}: a form's check over a composite said nowhere on the page`);
 
     // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
-    // description; every radio the page draws is one of these cards.
-    const cards: string[] = [];
-    const wrong: string[] = [];
-    for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
-      if (!("row" in it)) continue;
-      const d = declOf(it.row as string);
-      if (!d || !isSetting(d)) continue;
-      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined>; none?: { none: { label?: string; hint?: string; part?: string }; some: { label?: string; hint?: string; part?: string } } } }).copy;
-      // A choice's cards, and a model row's None / A model cards (copy.none): every radio is one of these.
-      const expected: [string, { label?: string; hint?: string; part?: string } | undefined][] =
-        d.kind === "choice"
-          ? (d.choices ?? []).map((value) => [value === null ? "null" : String(value), copy?.choices?.[value === null ? "null" : String(value)]])
-          : d.kind === "model" && copy?.none
-            ? [
-                ["none", copy.none.none],
-                ["model", copy.none.some],
-              ]
-            : [];
-      for (const [key, words] of expected) {
-        const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
-        if (!card) continue;
-        cards.push(card);
-        const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
-        const { name, description } = accessibleOf(ready, radio, card);
-        if (name !== (words?.label ?? key)) wrong.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
-        if ((words?.hint ?? "") !== description) wrong.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
-      }
-    }
-    check(cards.length === (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length, `${screen}: a radio drawn outside a choice card the page names`);
-    fail(wrong, `${screen}: choice cards whose radio isn't named by its title and described by its sentence`);
+    // description; every radio the page draws is one of these cards. A model row's switch-form none checks its #none
+    // toggle's name instead.
+    fail(choiceCardProblems(screen, page, ready), `${screen}: choice cards and the radios drawn outside them`);
 
     // Each item's quoted words are inside its marked element, in the state it shows in or any named state drawing it.
     const renders: Record<string, string> = {

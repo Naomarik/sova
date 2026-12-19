@@ -1,3 +1,5 @@
+// R6: the first run in a fresh checkout compiles the screen's TSX for Solid's SSR build (2-5 s, for its banner words);
+// later runs reuse .cache/settings-kit-ssr by content hash.
 // Settings → Public links (tab id public-links) on the Settings kit: its two staged forms
 // (src/lib/settings-forms/public-links.ts) driven through createForm over a fake server of its three routes (the
 // setting, the connector token, the visitor switches). The composites (route, gateway, Account) have no generated R2
@@ -10,7 +12,10 @@ import type { Transport } from "../../shared/settings-kit";
 import { ACCOUNT_TOKEN_ROUTE, followLinksAnswers, gatewayProblem, linkPatch, linkProblem, linkValuesOf, PUBLIC_LINKS_FORM, PUBLIC_LINKS_ROUTE, VISITOR_LOGGING_FORM, VISITOR_LOGGING_ROUTE } from "./settings-forms/public-links";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
+import { loadR1Screen } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
+
+const { words } = await loadR1Screen("public-links", { component: new URL("../components/PublicLinksSettings.tsx", import.meta.url), words: "PUBLIC_LINKS_WORDS" });
 
 const VIA = { via: { nodeId: "nGateway1CNTRL" } };
 
@@ -258,4 +263,10 @@ test("every answer of the setting's route (a read, a save, a read while a draft 
   } finally {
     stop();
   }
+});
+
+test("each form's banners in its own words: the setting's (PUB-007, PUB-110) and Visitor logging's (PUB-054)", () => {
+  const of = (label: string) => (typeof words === "function" ? words({ label } as never) : words);
+  assert.deepEqual(of("Public links"), { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save the public links setting." });
+  assert.deepEqual(of("Visitor logging"), { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save visitor logging." });
 });

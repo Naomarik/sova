@@ -14,7 +14,7 @@ knowDeclarations(DECISIONS);
 /** The staged settings of Decisions: every switch and pick, and the Folders list. The Jev key is its own immediate form. */
 type Ids = Exclude<SettingIdsOf<"decisions">, "decisions.jev-key">;
 
-/** Settings → Decisions' one staged read and write: `decisions.json` through its owner's route. */
+/** Settings → Decisions' one staged read and write: the decisions file, through its owner's route. */
 const URL = "/api/settings/decisions";
 
 /**
@@ -51,7 +51,7 @@ async function read(t: Transport): Promise<FormRead<Ids>> {
 }
 
 /**
- * One staged form over `decisions.json` (DEC-002). The whole file is written, as its strict parser needs it; the retired
+ * One staged form over the decisions file (DEC-002). The whole file is written, as its strict parser needs it; the retired
  * `features.tags` value rides along unchanged (DEC-038) and `features.reconcile` is always named (its default is on).
  * The server's notes are the form's save notes (DEC-006, DEC-037).
  */

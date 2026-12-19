@@ -50,7 +50,7 @@ const info = (over: Partial<DecisionSettingsInfo> & { settings?: Partial<Decisio
     { id: "claude-code", label: "Claude Code", efforts: ["low", "medium", "high"] },
     { id: "pi", label: "pi", efforts: ["off", "low", "medium", "high"] },
   ],
-  file: "/home/proof/.pi/agent/sova/decisions.json",
+  file: "/home/proof/.pi/agent/sova/decisions-data.json",
   ...over,
 });
 

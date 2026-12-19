@@ -16,7 +16,7 @@ const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text
 
 /**
  * Settings → Decisions' forms, made by the Settings kit from the screen's FormSpecs
- * (src/lib/settings-forms/decisions.ts): the staged form over `decisions.json` (joins the footer) and the Jev key's
+ * (src/lib/settings-forms/decisions.ts): the staged form over the decisions file (joins the footer) and the Jev key's
  * own immediate form, outside it (DEC-002). The key is never read back: the server sends only its last four.
  */
 /** A screen's options for each of its forms (after Kit's ScreenFormOptions export lands on the trunk). */

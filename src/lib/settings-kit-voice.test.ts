@@ -409,6 +409,49 @@ test("temporary per-item state resets when the active model changes, when the sc
   assert.equal(sc.reverted(), false);
 });
 
+test("W3/W4: reset() clears action errors, the copied state and setupMode", async () => {
+  const status = baseStatus();
+  const installs: string[] = [];
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === "/api/voice/repair" && init?.method === "POST") return json({ error: "Repair refused." }, 409);
+    if (path === "/api/voice/install" && init?.method === "POST") {
+      installs.push(String(init.body));
+      return json(status);
+    }
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  let failCopy = false;
+  const sc = graph.voiceScreen([form], t, plainCells, {
+    status: () => status,
+    device: () => DEVICE,
+    copy: async () => {
+      if (failCopy) throw new Error("no clipboard");
+    },
+  });
+  await sc.repair();
+  assert.equal(sc.actions["voice.repair"]!.error()?.message, "Repair refused.");
+  sc.reset();
+  assert.equal(sc.actions["voice.repair"]!.error(), null, "reset clears action errors");
+  assert.equal(textOf(html([form])).includes("Repair refused."), false, "the cleared action error is gone from the screen");
+  await sc.copySetupCommand("sudo apt-get install -y cmake");
+  assert.equal(sc.copied(), "setup", "a copied command is marked");
+  failCopy = true;
+  await sc.copySetupCommand("sudo apt-get install -y cmake");
+  assert.equal(sc.copyFailed(), "setup", "a failed copy is marked");
+  sc.reset();
+  assert.equal(sc.copied(), null, "reset clears the copied mark");
+  assert.equal(sc.copyFailed(), null, "reset clears the copy failure");
+  await sc.setup("cpu");
+  assert.deepEqual(installs.at(-1), JSON.stringify({ backend: "cpu" }), "setup(\"cpu\") chose the CPU mode");
+  sc.reset();
+  installs.length = 0;
+  await sc.actions["voice.setup"]!.press(() => Promise.resolve(true));
+  assert.deepEqual(installs, [JSON.stringify({ backend: "gpu" })], "reset restores the default GPU setup mode");
+});
+
 test("a failed action says That didn't work. and its reason, survives a re-read, and a visit's end clears it", async () => {
   let fail = true;
   const status = baseStatus();
@@ -654,6 +697,48 @@ test("B2: a failed action re-reads the status exactly once (Repair 409: one POST
   );
   assert.equal(sc.actions["voice.repair"]!.error()?.message, "A model download or switch is running. Cancel it first.");
   assert.ok(textOf(html([form])).includes("A model download or switch is running. Cancel it first."));
+});
+
+test("B2: a refused Use This Model (409 on the use POST) re-reads the status exactly once, and its reason stays", async () => {
+  let status = baseStatus();
+  const reason = "A model switch is running.";
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === `/api/voice/models/${OTHER_MODEL}/use` && init?.method === "POST") return json({ error: reason }, 409);
+    return new Response("no route", { status: 404 });
+  });
+  const port = voiceStatusPort({
+    status: () => ({ ...status }),
+    error: () => null,
+    async refresh() {
+      const r = await t("/api/voice");
+      status = (await r.json()) as VoiceStatus;
+      return status;
+    },
+    adopt: (s: VoiceStatus) => {
+      status = s;
+    },
+    waitJob: async () => status,
+  });
+  const form = makeVoiceForm(t, plainCells, port);
+  await form.load();
+  calls.length = 0;
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void };
+  field.pick(OTHER_MODEL);
+  const outSave = await form.save();
+  assert.equal(outSave.status, "refused");
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.path}`),
+    [`POST /api/voice/models/${OTHER_MODEL}/use`, "GET /api/voice"],
+    "one use POST, then one status GET after the refusal, as today's failed action",
+  );
+  const out = html([form]);
+  const text = textOf(out);
+  assert.ok(text.includes("That didn't work."), "the refusal keeps today's banner title");
+  assert.equal(text.split(reason).length - 1, 1, "the reason appears exactly once after the re-read");
+  assert.ok(out.includes('data-item="voice.status#action-error"'), "drawn in the action-error banner");
+  assert.ok(sc.ready());
 });
 
 test("B3: a running ButtonRow is aria-disabled and busy (never natively disabled), so focus stays on its button", async () => {

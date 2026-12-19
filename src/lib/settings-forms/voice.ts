@@ -77,6 +77,8 @@ export interface VoiceStatusPort {
   readStatus(): Promise<VoiceStatus>;
   /** Adopts a status a POST answered. */
   adopt(s: VoiceStatus): void;
+  /** Reads the status once after a failed model-switch POST (today: a failed action calls refreshVoice once). */
+  refresh?(): Promise<unknown>;
   /** Waits until the model switch `modelId` ended (the page's watcher polls meanwhile). */
   waitJob(modelId: string): Promise<VoiceStatus | null>;
 }
@@ -130,7 +132,17 @@ async function writeVoice(t: Transport, next: Values<Ids>, fresh: FormRead<Ids>,
     return { ok: false, outcome: "refused", message: "That isn't one of the speech models this host offers.", setting: "voice.model", partial: false };
   }
   const posted = await postModelUse(t, id);
-  if (!posted.ok) return { ok: false, outcome: posted.outcome, message: posted.message, setting: "voice.model", partial: false };
+  if (!posted.ok) {
+    // Today's failed action clears nothing and reads the status once after its refusal (VoiceSetup.act's catch).
+    try {
+      if (port?.refresh) await port.refresh();
+      else if (port) await port.readStatus();
+      else await readStatus(t);
+    } catch {
+      // A failed re-read keeps the refusal's reason; the next poll reads again.
+    }
+    return { ok: false, outcome: posted.outcome, message: posted.message, setting: "voice.model", partial: false };
+  }
   let status: VoiceStatus | null;
   if (port) {
     port.adopt(posted.status);
@@ -215,6 +227,7 @@ export function voiceStatusPort(api: {
       return s;
     },
     adopt: api.adopt,
+    refresh: () => api.refresh(),
     waitJob: api.waitJob,
   };
 }

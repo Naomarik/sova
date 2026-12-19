@@ -318,17 +318,16 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const form = forms.find((f) => (f.spec.settings as readonly string[]).includes("voice.model")) ?? forms[0]!;
   const transport: Transport = t ?? (async () => new Response("{}"));
   const liveStatus = (): VoiceStatus | null => o.status?.() ?? null;
-  // A stable proxy over the live status, so a view that reads `const s = status()` at mount still tracks every
-  // property through the page's signal (Solid's views run once; the poll's new status object updates the drawn rows).
-  const status = (): VoiceStatus => {
-    const target = liveStatus() ?? {};
-    return new Proxy(target as VoiceStatus, {
-      get: (_t, prop) => {
-        const cur = liveStatus();
-        return cur ? (cur as unknown as Record<PropertyKey, unknown>)[prop] : undefined;
-      },
-    });
-  };
+  // One stable proxy over the live status: building a view reads none of it, while each JSX getter that reads a
+  // property tracks the status signal (so a poll/refresh updates the drawn values in place instead of re-running the
+  // view and replacing its DOM: a running ButtonRow keeps its element and focus).
+  const statusProxy = new Proxy({} as VoiceStatus, {
+    get: (_t, prop) => {
+      const cur = liveStatus();
+      return cur ? (cur as unknown as Record<PropertyKey, unknown>)[prop] : undefined;
+    },
+  });
+  const status = (): VoiceStatus => statusProxy;
   const device = (): VoiceDeviceInfo => (o.device ?? plainDevice)();
   const adopt = (s: VoiceStatus) => o.adopt?.(s);
   const refresh = async (): Promise<VoiceStatus | null> => {
@@ -1937,8 +1936,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   const renderOtherDevices = (): JSX.Element => {
     const s = status();
-    const myId = s.device?.id ?? device().id;
-    const others = () => (s.state === "ready" ? (s.devices ?? []) : []).filter((d) => d.id !== myId && d.calibrated.length > 0);
+    const myId = () => s.device?.id ?? device().id;
+    const others = () => (s.state === "ready" ? (s.devices ?? []) : []).filter((d) => d.id !== myId() && d.calibrated.length > 0);
     const labelOf = (d: { label: string; app: boolean }) => `${d.label}${d.app ? " (app)" : ""}`;
     return (
       <div data-item="voice.device-settings#other-devices">

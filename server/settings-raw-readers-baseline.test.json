@@ -197,9 +197,6 @@
   "team-briefing": {
     "shared/protocol.ts": 4
   },
-  "topic-outline": {
-    "pi-config/extensions/topic-outline/config.ts": 2
-  },
   "updates": {
     "server/updates/routes.ts": 1
   },

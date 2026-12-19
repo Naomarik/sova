@@ -589,3 +589,55 @@ test("R1 primes a list composite's parts from the named state R1Parts.primeFrom 
   // A state the screen doesn't have is refused by name.
   assert.throws(() => r1.primerOf(screen, page as never, html, "trust#nowhere"), /R1Parts\.primeFrom names "trust#nowhere", which isn't one of the screen's named states/);
 });
+
+test("R1 names a marked group (a composite's editor root) by its legend, or by aria-labelledby pointing at its section heading when that says the declaration's label; a nameless or differently named one is red", async () => {
+  const { r1, fx, screen, specs } = await compositeScreen("public-links", "gateway-rows");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // The editor's section: its heading's words are the label the declaration gives the composite.
+  const draw = (title: string, forms: Forms) =>
+    html(() =>
+      screen.PageView({
+        page: { screen: "public-links", sections: [{ id: "all", title, items: [{ editor: "gateway-rows", settings: specs[0]!.settings }] }] } as never,
+        forms,
+        words: screen.words,
+        editors: screen.editors,
+      }),
+    );
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  const legend = `<legend>Gateway on this host</legend>`;
+  const root = `<fieldset class="editor" data-item="${fx.GW}">`;
+  // Named by its legend, as the kit's rows are.
+  const byLegend = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(byLegend, forms), []);
+  // aria-labelledby pointing at the section heading: named by the heading, which says the declaration's label.
+  const byHeading = (title: string) =>
+    draw(title, forms)
+      .replace(legend, "")
+      .replace(root, `<fieldset class="editor" data-item="${fx.GW}" aria-labelledby="settings-public-links-all-title">`);
+  assert.deepEqual(r1.rowNameProblems(byHeading("Gateway on this host"), forms), []);
+  // The heading's words differ from the label: red.
+  assert.deepEqual(r1.rowNameProblems(byHeading("All"), forms), [`${fx.GW} is named "All", not "Gateway on this host"`]);
+  // A group with no name at all: red.
+  const bare = (out: string) => out.replace(/<fieldset class="editor" data-item="public-links\.gateway">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.GW}"></fieldset>`);
+  assert.notEqual(bare(byLegend), byLegend);
+  assert.deepEqual(r1.rowNameProblems(bare(byLegend), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+  // Changed: the editor root is drawn in the changed render too, and a nameless one fails there.
+  r1.makeDirty(forms);
+  const changed = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(changed, forms), []);
+  assert.deepEqual(r1.rowNameProblems(bare(changed), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+});
+
+test("R1's named states carry the forms they drew over, so a composite editor drawn only in a state is name-checked there", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  const named = await r1.drawNamedStates(screen, page as never, specs, html);
+  const listed = named.find((n) => n.name === "trust#listed")!;
+  assert.ok(listed, "the screen's named state isn't drawn");
+  assert.deepEqual(r1.rowNameProblems(listed.out, listed.forms), []);
+  // An editor root drawn in that state with no name fails.
+  const bare = listed.out.replace(/<fieldset class="editor" data-item="extensions\.link-trust">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.TRUST}"></fieldset>`);
+  assert.notEqual(bare, listed.out);
+  assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
+});

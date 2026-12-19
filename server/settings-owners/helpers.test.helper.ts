@@ -11,6 +11,7 @@ import { normalizeDecisionSettings } from "../decide-settings";
 import { readBatonSettings } from "../baton-settings";
 import { reconcileOn } from "../../src/lib/decision-form";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
+import { storedExclusions } from "../../shared/decision-limits";
 import { parseChoice } from "../../pi-config/extensions/mode/delegate.ts";
 import { normalizeMemorySettings } from "../memory/settings";
 import { parseSettings, readNotes, readOverseerSettings } from "../overseer-store";
@@ -91,6 +92,12 @@ export const viaFile =
 export interface StoreOwner {
   read: (doc: unknown) => unknown;
   base: Record<string, unknown>;
+  /**
+   * An older file the owner reads while the store's own file is missing (model-policy's `subagents/settings.json`,
+   * read by server/model-policy.ts readModelPolicy): the file under the agent dir, and the document written there
+   * that makes the store's inherited reading (Owner.inherited) hold. Left out: the store reads its one file alone.
+   */
+  legacy?: { file: string; doc: unknown };
 }
 
 
@@ -291,16 +298,18 @@ export const fieldOf =
 export const push = (pick: (s: PushSettings) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "push", pick, ...more });
 /**
  * The older helper settings file the owner reads while model-policy.json is missing: its bare lists meant "not for
- * workers". The scratch agent dir always holds one, so a missing policy is read from it.
+ * workers". The store owner declares it as its legacy file (STORE_OWNER.legacy); a world seeds it only for the
+ * inherited case — the store's own read never writes it.
  */
 export const LEGACY_POLICY = { version: 1, disabledProviders: ["legacy-provider"], disabledModels: ["legacy-provider/model"] };
-/** The policy its owner reads from a document written in its place (none: the older file is read instead). */
+/** The policy its owner reads from a document written in its place (none: its file removed, so a legacy file present is read). */
 export function policyOf(doc: unknown) {
   const file = join(agentRoot(), "model-policy.json");
-  mkdirSync(join(agentRoot(), "subagents"), { recursive: true });
-  writeFileSync(join(agentRoot(), "subagents", "settings.json"), JSON.stringify(LEGACY_POLICY));
   if (doc === undefined) rmSync(file, { force: true });
-  else writeFileSync(file, JSON.stringify(doc));
+  else {
+    mkdirSync(agentRoot(), { recursive: true });
+    writeFileSync(file, JSON.stringify(doc));
+  }
   return readModelPolicy();
 }
 export type Policy = ReturnType<typeof readModelPolicy>;
@@ -331,7 +340,33 @@ export const workerOf = (raw: unknown) => {
   const r = parseChoice(raw);
   return "error" in r ? undefined : r;
 };
-export const dec = (pick: (s: Dec) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "decisions", pick, ...more });
+/**
+ * Settings → Decisions' file read by hand, as its owner read it before it moved onto the in-force rule
+ * (server/decide-settings.ts decisionsInForce): a document of another version is the defaults, and each field that
+ * doesn't hold a value is its default. The owner now reads through the rule, so the rule and the owner are both held
+ * to this (Owner.expect) instead of to each other.
+ */
+export function decisionsByHand(value: unknown): Dec {
+  const rec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+  const d: Dec = { version: 1, jev: { enabled: true }, fallback: null, features: { attention: false, tags: false }, exclusions: [], neverSendTui: false };
+  if (!rec(value) || value.version !== 1) return d;
+  const f = rec(value.features) ? value.features : {};
+  const fb = value.fallback === null || value.fallback === undefined ? null : parseChoice(value.fallback);
+  return {
+    version: 1,
+    jev: { enabled: rec(value.jev) && typeof value.jev.enabled === "boolean" ? value.jev.enabled : true },
+    fallback: fb && !("error" in fb) ? fb : null,
+    features: {
+      attention: f.attention === true,
+      tags: f.tags === true,
+      ...(typeof f.reconcile === "boolean" ? { reconcile: f.reconcile } : {}),
+      ...(typeof f.messageLabels === "boolean" ? { messageLabels: f.messageLabels } : {}),
+    },
+    exclusions: storedExclusions(value.exclusions),
+    neverSendTui: value.neverSendTui === true,
+  };
+}
+export const dec = (pick: (s: Dec) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "decisions", pick, expect: (doc) => pick(decisionsByHand(doc)), ...more });
 export const baton = (pick: (s: Baton) => unknown, more: Partial<Owner> = {}): Owner => ({ store: "baton", pick, ...more });
 
 /** Every declared setting but a secret, by id (a check fails for one missing here). */

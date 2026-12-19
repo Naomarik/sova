@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -97,12 +97,100 @@ export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none:
 export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
 // @ts-expect-error None is words, never a function that makes a value
 export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+// Change 9 (round 4's fallback switch, amending change 4): a fallback switch's words; offLine is required, cards' options are not it.
+export const NONE_SWITCH: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: sessions keep their titles." } };
+// @ts-expect-error a switch says what is shown while it is off
+export const NONE_NO_OFF: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback" } };
+// @ts-expect-error a switch has no cards' options
+export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", some: { label: "A model" } } };
+// A switch row's checkbox style (item 114, change 14): plain data, only "checkbox".
+export const SWITCH_CHECKBOX: RowCopy<boolean> = { form: "checkbox", hint: "Checks a box." };
+// @ts-expect-error the only switch form is "checkbox"
+export const SWITCH_FORM_OTHER: RowCopy<boolean> = { form: "switch" };
+
+// Change 16 (item 95): a row's tooltip is plain words (RowCopy.title), and a button's title is plain words too
+// (ButtonRowProps.title). Items 78/82/90: a button's per-placement label, its per-row accessible name and its look are
+// plain data too.
+export const ROW_TITLE: RowCopy<boolean> = { title: "Draws a picture when it helps." };
+// @ts-expect-error a tooltip is plain words, never a function
+const ROW_TITLE_FN: RowCopy<boolean> = { title: () => "Draws a picture when it helps." };
+export const BUTTON_PLACEMENT: ButtonRowProps = { action: null as never, label: "Manage office", name: "Manage office", look: "destructive", title: "Remove this sender." };
+export const BUTTON_QUIET: ButtonRowProps = { action: null as never, look: "quiet" };
+// @ts-expect-error a button's look is destructive or quiet only
+const BUTTON_LOOK_OTHER: ButtonRowProps = { action: null as never, look: "danger" };
+// @ts-expect-error a placement label is plain words
+const BUTTON_LABEL_FN: ButtonRowProps = { action: null as never, label: () => "Manage" };
+// Item 17: a list row drawn as one textarea of `rows` lines.
+export const LIST_LINES: RowCopy<string[]> = { lines: { rows: 3 }, placeholder: "~/work/client" };
+// @ts-expect-error lines gives its row count as a number
+const LIST_LINES_BAD: RowCopy<string[]> = { lines: { rows: "3" } };
+// @ts-expect-error lines is plain data, never a function
+const LIST_LINES_FN: RowCopy<string[]> = { lines: () => ({ rows: 3 }) };
+// Item 87: a fact part's disclosure (DisclosureBinding, DisclosureRowProps) opens a document in the reading window
+// and saves nothing. Its words are plain data; the read answers the document.
+export const DISCLOSURE_DOC: DisclosureDoc = { title: "Release notes", subtitle: "v0.42.0", markdown: "# Notes" };
+// @ts-expect-error a disclosure's document carries its markdown
+const DISCLOSURE_DOC_NO_MARKDOWN: DisclosureDoc = { title: "Release notes" };
+export const DISCLOSURE_PROPS: DisclosureRowProps = {
+  disclosure: { decl: SETTINGS["general.version"], part: "built-in-notes", label: "Release Notes", failed: "Couldn't read the release notes.", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC },
+  title: "Read this copy's built-in notes",
+};
+// @ts-expect-error a disclosure's words are plain strings
+const DISCLOSURE_LABEL_BAD: DisclosureBinding = { decl: SETTINGS["general.version"], part: "built-in-notes", label: 3, failed: "x", offered: () => true, disabled: () => null, read: async () => DISCLOSURE_DOC };
+
+// Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
+// widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.
+export const confirmAsk = (a: ActionBinding): Promise<SaveOutcome> => a.press(async (q, options): Promise<ConfirmAnswer> => (options.length ? { yes: true, options: { [options[0]!.key]: true } } : q.length > 0));
+export const confirmPlain = (a: ActionBinding): Promise<SaveOutcome> => a.press(async (q) => q.length > 0);
+// @ts-expect-error an answer object carries each option's value by key
+export const CONFIRM_NO_OPTIONS: ConfirmAnswer = { yes: true };
+// @ts-expect-error an answer object says yes or no
+export const CONFIRM_NO_YES: ConfirmAnswer = { options: {} };
+// @ts-expect-error an option's value is a boolean
+export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-data": "yes" } };
+// @ts-expect-error every offered option says its boolean default (never omitted)
+export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
+
+// Change 20 (item 65): a confirm's question is one string or several lines; asking() carries it; ButtonRow props carry
+// own button words/part names and a declared confirmAction; change 22 (item 110): a gated confirm's answer carries the
+// typed text.
+export const CONFIRM_QUESTION: ConfirmQuestion[] = ["One line.", ["First line.", "Second line."]];
+export const CONFIRM_TYPED: ConfirmAnswer = { yes: true, options: {}, typed: "UNLINK" };
+export const CONFIRM_ASK: ConfirmAsk = { question: ["First line."], options: [{ key: "delete-data", label: "Also delete its data", default: false }] };
+export const BUTTON_CONFIRM_COPY: ButtonRowProps = {
+  action: null as never,
+  confirmCopy: { confirm: "Restart Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now", cancel: "cancel" } },
+};
+// @ts-expect-error a confirm's typed gate text is a string
+export const CONFIRM_TYPED_BAD: ConfirmAnswer = { yes: true, options: {}, typed: 7 };
+// @ts-expect-error a confirmCopy part name is a string
+export const BUTTON_CONFIRM_PARTS_BAD: ButtonRowProps = { action: null as never, confirmCopy: { parts: { question: 1 } } };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
   p.fields["alignment.review"].value(),
   p.fields["alignment.style"].value(),
 ];
+// Change 7 (item 56b): an editor also gets its form's `part`, so it binds a composite's parts through the same form
+// (their typed text, rule, dirty and save are the form's), never by reaching into a field's form.
+export const editorPartOf = (p: EditorProps<"public-links.gateway">): PartBinding<number> => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number" });
+// Hand-made props with fields alone are refused: they miss the form's part (copy is optional).
+// @ts-expect-error an editor's props carry its form's part
+export const EDITOR_NO_PART: EditorProps<"alignment.review"> = { fields: {} as never };
+// @ts-expect-error a part's spec reads its own composite's value, as form.part does
+export const editorPartWrongWhole = (p: EditorProps<"public-links.gateway">) => p.part("public-links.gateway", { key: "port", label: "Local port", kind: "number", read: (w: string) => w.length });
+// Change 13 (item 107): the screen's live offer read reaches the editor (EditorProps.offer), and its model list's
+// "couldn't check" banner words live in the editor's copy (`copy.unchecked`, the shape RowCopy.unchecked takes).
+export const EDITOR_OFFER: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: () => true, retry: () => undefined } };
+export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
+  fields: {} as never,
+  part: (() => undefined) as never,
+  copy: { note: "x", unchecked: { title: "Couldn't check which models are offered.", body: "Your saved choices stay, marked not verified.", retry: "Check Again" } },
+};
+// @ts-expect-error an offer's failure state is a boolean function
+export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
+// @ts-expect-error an unchecked banner needs its button's words too
+export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

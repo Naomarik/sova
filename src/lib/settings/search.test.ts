@@ -12,9 +12,9 @@ const all = settingsList();
 /** Keys and tokens are never listed, whatever a lookup says. */
 const SECRET_IDS = ["accounts.api-keys", "decisions.jev-key", "mcp-servers.secrets", "mcp-servers.sign-ins", "public-links.account-token"];
 /** Set elsewhere (a chat's menu): not listed until a screen's section places them. */
-const SET_ELSEWHERE_IDS = ["memory.new-chats-type", "outreach.org-senders", "overseer.memory"];
+const SET_ELSEWHERE_IDS = ["general.worker-priority", "memory.new-chats-type", "outreach.org-senders", "overseer.memory", "summaries.line-models"];
 /** Conditional declarations: listed while their live state says shown and available. */
-const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu"];
+const CONDITIONAL_IDS = ["experimental.briefing-mode", "general.agent-cpu", "public-links.account", "public-links.gateway", "public-links.ingress-port"];
 /** A live lookup that says every declaration is shown and available on this computer now. */
 const ALL_SHOWN = () => ({ shown: true, available: true });
 const LISTED_IDS = all
@@ -50,7 +50,7 @@ test("with no lookup and no screen placing them, only the unconditional declarat
   assert.deepEqual(all.filter((d) => d.secret).map((d) => d.id).sort(), SECRET_IDS);
   assert.deepEqual(all.filter((d) => isSetting(d) && d.setElsewhere).map((d) => d.id).sort(), SET_ELSEWHERE_IDS);
   // No lookup: conditional declarations are left out; every unconditional one is listed.
-  assert.deepEqual(all.filter((d) => !d.secret && (d.visibleWhen || d.available)).map((d) => d.id).sort(), ["experimental.briefing-mode", "general.agent-cpu"]);
+  assert.deepEqual(all.filter((d) => !d.secret && (d.visibleWhen || d.available)).map((d) => d.id).sort(), ["experimental.briefing-mode", "general.agent-cpu", "public-links.account", "public-links.gateway", "public-links.ingress-port"]);
   assert.deepEqual(buildIndex(PAGES).flatMap((e) => (e.id ? [e.id] : [])).sort(), UNCONDITIONAL_IDS);
   // A lookup saying shown and available includes them; then every non-secret, non-set-elsewhere declaration is listed.
   assert.deepEqual(buildIndex(PAGES, { visibility: ALL_SHOWN }).flatMap((e) => (e.id ? [e.id] : [])).sort(), LISTED_IDS);

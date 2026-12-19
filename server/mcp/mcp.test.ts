@@ -193,6 +193,28 @@ describe("secrets", () => {
     assert.equal(readSecret(one, "s", "K"), undefined);
   });
 
+  test("a failed Check's lines are scrubbed of an inherited value when saved, and the start reports the inherited value for that scrub", async () => {
+    const { checkServer } = await import("./check");
+    const e = ready(computer, "s-inherited", { command: "c", env: { K: "${K}" } });
+    putComputerEntry(e);
+    const inherited = "inherited-hunter2-value";
+    const savedEnv = process.env.K;
+    process.env.K = inherited;
+    let reported: string[] = [];
+    try {
+      await checkServer(computer, "s-inherited", async (r) => {
+        reported = r.values;
+        return { ok: false, errors: [`auth failed for ${inherited}`, "another line"] };
+      });
+    } finally {
+      if (savedEnv === undefined) delete process.env.K;
+      else process.env.K = savedEnv;
+    }
+    assert.ok(reported.includes(inherited), "readyToRun reports the inherited value so a Check's failure lines can be scrubbed");
+    assert.deepEqual(readRow(computer, "s-inherited").last?.errors, ["auth failed for [secret]", "another line"], "a failed Check's saved lines carry no inherited value");
+    assert.ok(!JSON.stringify(rowOfEntry(computer, e)).includes(inherited), "the row carries no inherited value either");
+  });
+
   test("a row carries a secret's name and presence and never its value, in its error lines neither", () => {
     const e = ready(computer, "s", { command: "c", env: { K: "${K}" } });
     putComputerEntry(e);

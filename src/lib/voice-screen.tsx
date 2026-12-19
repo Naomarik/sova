@@ -19,7 +19,8 @@ import type { VoiceCalibrationRow, VoiceCalibrationRun, VoiceDeviceInfo, VoiceMo
 import type { ActionBinding, ActionPartBinding, ButtonBinding, ConfirmAnswer, EditorProps, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { VOICE, VOICE_MODEL_IDS } from "../../shared/settings/voice";
 import { announce } from "./ui-state";
-import { clearActionConfirms, createAction, createActionPart, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, clearActionErrors, createAction, createActionPart, type ActionRun } from "./settings-kit/actions";
+import { clearFormSaveError } from "./settings-kit/form";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { Banner, Chip, Icon } from "../components/ui";
@@ -347,11 +348,22 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
 
   // ---- the bindings this factory makes (principal and per-placement), kept for errors, confirms and a visit's end ----
   const allBindings: ButtonBinding[] = [];
+  /** Bindings a ButtonRow draws in this visit; their own inline error already says the reason, so the banner keeps its title alone. */
+  const drawnBindings = new Set<ButtonBinding>();
+  const drawn = <B extends ButtonBinding>(b: B): B => {
+    drawnBindings.add(b);
+    return b;
+  };
+  /** Bumped when a binding registers, so the action-error banner re-renders when a row binding (made during render) appears. */
+  const [bindingsTick, setBindingsTick] = createSignal(0);
   /** The createAction binding behind a live-confirm wrapper (the kit's error/confirm clearers are keyed by the inner one). */
   const innerOf = new WeakMap<ButtonBinding, ButtonBinding>();
   const pageBindings = new Map<string, ButtonBinding>();
   const register = <B extends ButtonBinding>(key: string, b: B): B => {
-    if (!allBindings.includes(b)) allBindings.push(b);
+    if (!allBindings.includes(b)) {
+      allBindings.push(b);
+      setBindingsTick((n) => n + 1);
+    }
     if (![...pageBindings.values()].includes(b)) pageBindings.set(key, b);
     return b;
   };
@@ -437,6 +449,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   };
   const reset = (): void => {
     resetItemState();
+    clearActionErrors(allBindings.map(clearable));
     const s = status();
     seenKey = s ? `${s.state}|${s.activeModel}|${s.device?.id ?? ""}` : "";
   };
@@ -445,21 +458,49 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   type ActionId = "voice.setup" | "voice.cancel-setup" | "voice.repair" | "voice.uninstall" | "voice.test-mic" | "voice.download-model" | "voice.delete-model" | "voice.calibrate" | "voice.find-best" | "voice.delete-clips" | "voice.forget-device";
   const notRead = (): string | null => (!form.loaded() ? (form.loadError() ?? "Not read yet.") : null);
   const busyNow = (): boolean => allBindings.some((a) => a.running());
+  const busyOther = (self: ButtonBinding | null): boolean => allBindings.some((a) => a !== self && a.running());
   const off = (why?: string | null): boolean => busyNow() || !form.loaded() || !!why;
-  const offWhy = (why?: string | null): string | null => notRead() ?? (busyNow() ? "Another action is running." : null) ?? (why ?? null);
-  const mk = (id: ActionId, run: ActionRun, opts: ActionOptions = {}): ActionBinding => {
-    if (o.actions?.[id]) return register(id, o.actions[id]!);
-    return register(id, createAction(VOICE[id], run, transport, cells, opts));
+  const offWhyFor = (self: ButtonBinding | null, why?: string | null): string | null => notRead() ?? (busyOther(self) ? "Another action is running." : null) ?? (why ?? null);
+  /** A binding whose own disabled reason leaves out its own run (Kit 119: its own write is aria-disabled, focus kept). */
+  const selfOff = <B extends ButtonBinding>(make: (disabled: () => string | null) => B, why?: () => string | null): B => {
+    let self: B | undefined;
+    const b = make(() => offWhyFor(self ?? null, why?.() ?? null));
+    self = b;
+    return b;
   };
-  const mkPlacement = (key: string, id: ActionId, run: ActionRun, opts: ActionOptions = {}): ActionBinding =>
-    register(key, createAction(VOICE[id], run, transport, cells, opts));
+  /** Starting any action clears earlier action failures (today's one action error), and a failed run re-reads the status once. */
+  const clearActionFailure = (): void => {
+    clearActionErrors(allBindings.map(clearable));
+    clearFormSaveError(form);
+  };
+  const wrapRun = (run: ActionRun): ActionRun => async (tr, chosen) => {
+    clearActionFailure();
+    try {
+      const out = await run(tr, chosen);
+      if (out.status === "failed" || out.status === "refused") void refresh().catch(() => {});
+      return out;
+    } catch (err) {
+      void refresh().catch(() => {});
+      throw err;
+    }
+  };
+  const mk = (id: ActionId, run: ActionRun, why?: () => string | null): ActionBinding => {
+    if (o.actions?.[id]) return register(id, o.actions[id]!);
+    const wrapped = wrapRun(run);
+    return register(id, selfOff((disabled) => createAction(VOICE[id], wrapped, transport, cells, { disabled }), why));
+  };
+  const mkPlacement = (key: string, id: ActionId, run: ActionRun, why?: () => string | null): ActionBinding =>
+    register(key, selfOff((disabled) => createAction(VOICE[id], wrapRun(run), transport, cells, { disabled }), why));
   /** A templated confirm (Kit 65 + 101): filled from live data when it opens, its own labels and Cancel in the kit's group. */
-  const mkConfirm = (key: string, id: ConfirmActionId, target: () => ConfirmTarget, run: ActionRun, opts: ActionOptions = {}): ActionBinding => {
+  const mkConfirm = (key: string, id: ConfirmActionId, target: () => ConfirmTarget, run: ActionRun, why?: () => string | null): ActionBinding => {
     if (key === id && o.actions?.[id]) return register(id, o.actions[id]!);
     const values = () => confirmValuesOf(id, target(), liveStatus());
-    const inner = createAction(VOICE[id], run, transport, cells, { ...opts, values: values() });
+    const wrapped = wrapRun(run);
+    let self: ActionBinding | undefined;
+    const inner = createAction(VOICE[id], wrapped, transport, cells, { values: values(), disabled: () => offWhyFor(self ?? null, why?.() ?? null) });
     const b = register(key, withLiveConfirm(inner, () => fillConfirm(id, values())));
     innerOf.set(b, inner);
+    self = b;
     return b;
   };
 
@@ -626,17 +667,19 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   };
   const [applyTarget, setApplyTarget] = createSignal<string | null>(null);
   const applyPart = (key: () => string | null): ActionPartBinding =>
-    createActionPart(
-      VOICE["voice.device-settings"],
-      "entry",
-      async (tr) => {
-        const k = key();
-        if (!k) return { status: "refused", message: "No setting was chosen.", partial: false };
-        return applyDo(tr, k);
-      },
-      transport,
-      cells,
-      { disabled: () => offWhy() },
+    selfOff((disabled) =>
+      createActionPart(
+        VOICE["voice.device-settings"],
+        "entry",
+        wrapRun(async (tr) => {
+          const k = key();
+          if (!k) return { status: "refused", message: "No setting was chosen.", partial: false };
+          return applyDo(tr, k);
+        }),
+        transport,
+        cells,
+        { disabled },
+      ),
     );
   const applyBindings = new Map<string, ActionPartBinding>();
   const applyAction = (key: string): ActionPartBinding => {
@@ -650,21 +693,21 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const entryPart = register("voice.device-settings#entry", applyPart(() => applyTarget()));
   const revertPart = register(
     "voice.device-settings#revert",
-    createActionPart(VOICE["voice.device-settings"], "revert", (tr) => revertDo(tr), transport, cells, { disabled: () => offWhy() }),
+    selfOff((disabled) => createActionPart(VOICE["voice.device-settings"], "revert", wrapRun((tr) => revertDo(tr)), transport, cells, { disabled })),
   );
 
   const actions: Record<string, ButtonBinding> = {
-    "voice.setup": mk("voice.setup", setupRun, { disabled: () => offWhy() }),
-    "voice.cancel-setup": mk("voice.cancel-setup", cancelSetupRun, { disabled: () => offWhy() }),
-    "voice.repair": mk("voice.repair", repairRun, { disabled: () => offWhy() }),
-    "voice.uninstall": mkConfirm("voice.uninstall", "voice.uninstall", () => ({ kind: "voice.uninstall" }), uninstallRun, { disabled: () => offWhy() }),
-    "voice.test-mic": mk("voice.test-mic", testMicRun, { disabled: notRead }),
-    "voice.download-model": mk("voice.download-model", downloadRun, { disabled: notRead }),
-    "voice.delete-model": mkConfirm("voice.delete-model", "voice.delete-model", () => ({ kind: "voice.delete-model", id: targetModel() ?? "" }), deleteModelRun, { disabled: () => offWhy() }),
-    "voice.calibrate": mk("voice.calibrate", calibrateRun, { disabled: notRead }),
-    "voice.find-best": mk("voice.find-best", findBestRun, { disabled: notRead }),
-    "voice.delete-clips": mkConfirm("voice.delete-clips", "voice.delete-clips", () => ({ kind: "voice.delete-clips" }), deleteClipsRun, { disabled: () => offWhy() }),
-    "voice.forget-device": mkConfirm("voice.forget-device", "voice.forget-device", () => ({ kind: "voice.forget-device", id: targetModel() ?? "", label: targetLabel() }), forgetRun, { disabled: () => offWhy() }),
+    "voice.setup": mk("voice.setup", setupRun),
+    "voice.cancel-setup": mk("voice.cancel-setup", cancelSetupRun),
+    "voice.repair": mk("voice.repair", repairRun),
+    "voice.uninstall": mkConfirm("voice.uninstall", "voice.uninstall", () => ({ kind: "voice.uninstall" }), uninstallRun),
+    "voice.test-mic": mk("voice.test-mic", testMicRun),
+    "voice.download-model": mk("voice.download-model", downloadRun),
+    "voice.delete-model": mkConfirm("voice.delete-model", "voice.delete-model", () => ({ kind: "voice.delete-model", id: targetModel() ?? "" }), deleteModelRun),
+    "voice.calibrate": mk("voice.calibrate", calibrateRun),
+    "voice.find-best": mk("voice.find-best", findBestRun),
+    "voice.delete-clips": mkConfirm("voice.delete-clips", "voice.delete-clips", () => ({ kind: "voice.delete-clips" }), deleteClipsRun),
+    "voice.forget-device": mkConfirm("voice.forget-device", "voice.forget-device", () => ({ kind: "voice.forget-device", id: targetModel() ?? "", label: targetLabel() }), forgetRun),
     "voice.device-settings#entry": entryPart,
     "voice.device-settings#revert": revertPart,
   };
@@ -679,7 +722,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         const out = await postSetup(tr, mode);
         if (out.status === "saved") announce("Setting up voice.");
         return out;
-      }, { disabled: () => offWhy() });
+      });
       setupBindings.set(kind, b);
     }
     return b;
@@ -692,7 +735,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         const out = await postDownload(tr, id);
         if (out.status === "saved") announce(`Downloading ${nameOf(status(), id)}.`);
         return out;
-      }, { disabled: () => offWhy(downloadBlocking(id)) });
+      }, () => downloadBlocking(id));
       downloadBindings.set(id, b);
     }
     return b;
@@ -701,7 +744,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
   const checkAgainBindingFor = (id: string): ActionBinding => {
     let b = checkAgainBindings.get(id);
     if (!b) {
-      b = mkPlacement(`voice.download-model:${id}:check-again`, "voice.download-model", (tr) => postDownload(tr, id), { disabled: () => offWhy() });
+      b = mkPlacement(`voice.download-model:${id}:check-again`, "voice.download-model", (tr) => postDownload(tr, id));
       checkAgainBindings.set(id, b);
     }
     return b;
@@ -711,7 +754,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const out = await postCancelDownload(tr);
       if (out.status === "saved") announce("Download cancelled.");
       return out;
-    }, { disabled: () => offWhy() }),
+    }),
   );
   const deleteModelBindings = new Map<string, ActionBinding>();
   const deleteModelAction = (id: string): ActionBinding => {
@@ -722,7 +765,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         const out = await deleteModelDo(tr, id);
         if (out.status === "saved") announce(`Deleted ${name}.`);
         return out;
-      }, { disabled: () => offWhy(jobRunningNow() !== undefined ? "Another download is running." : null) });
+      }, () => (jobRunningNow() !== undefined ? "Another download is running." : null));
       deleteModelBindings.set(id, b);
     }
     return b;
@@ -736,7 +779,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         const out = await forgetDo(tr, id);
         if (out.status === "saved") announce(`Forgot ${label}.`);
         return out;
-      }, { disabled: () => offWhy() });
+      });
       forgetBindings.set(key, b);
     }
     return b;
@@ -752,7 +795,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         return done;
       }
       return { status: "skipped", why: "busy" };
-    }, { disabled: () => notRead() ?? (micPhase() === "working" ? "Transcribing…" : null) }),
+    }, () => (micPhase() === "working" ? "Transcribing…" : null)),
   );
   const recordBinding = cachedOnce(() =>
     mkPlacement("voice.calibrate:record", "voice.calibrate", async () => {
@@ -765,14 +808,14 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         return done;
       }
       return { status: "skipped", why: "busy" };
-    }, { disabled: () => notRead() ?? (calPhase() === "uploading" ? "Saving the clip…" : null) }),
+    }, () => (calPhase() === "uploading" ? "Saving the clip…" : null)),
   );
   const findBestStopBinding = cachedOnce(() =>
     mkPlacement("voice.find-best:stop", "voice.find-best", async (tr) => {
       const out = await findBestDo(tr, "stop");
       if (out.status === "saved") announce("Calibration stopped.");
       return out;
-    }, { disabled: () => offWhy() }),
+    }),
   );
   /** The Find Best Settings / Score This Model control: the run binding, off while busy or without enough clips. */
   const findBestRunBinding = cachedOnce(() =>
@@ -782,7 +825,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       const out = await findBestDo(tr, "run");
       if (out.status === "saved") announce("Finding the best settings.");
       return out;
-    }, { disabled: () => offWhy(findBestBlocked()) }),
+    }, () => findBestBlocked()),
   );
   const jobRunningNow = (): VoiceStatus["modelJob"] | undefined => {
     const j = liveStatus()?.modelJob;
@@ -802,12 +845,28 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     if (clips < (s?.calibration?.minClips ?? 4)) return "At least 4 clips are needed.";
     return null;
   };
-  const actionError = (): string | null => {
+  const formFailure = () => {
+    const at = form.field("voice.model").atOnce();
+    return at?.state === "failed" ? at.failure : null;
+  };
+  const statusSwitchFailed = (): boolean => {
+    const j = liveStatus()?.modelJob;
+    return !!j && j.kind === "switch" && j.outcome === "failed";
+  };
+  /** Use This Model's refused press (not the self-test failure its row already draws): today's action-error banner. */
+  const modelRefusal = (): string | null => {
+    const f = formFailure();
+    if (!f || f.setting !== "voice.model" || statusSwitchFailed()) return null;
+    return f.message;
+  };
+  const actionError = (): { message: string; inline: boolean } | null => {
+    bindingsTick();
     for (const a of allBindings) {
       const e = a.error();
-      if (e) return e.message;
+      if (e) return { message: e.message, inline: drawnBindings.has(a) };
     }
-    return null;
+    const m = modelRefusal();
+    return m === null ? null : { message: m, inline: false };
   };
   const described = (...more: (string | false | null | undefined)[]): string | undefined => {
     const line = !form.loaded() && form.loadError() === null ? readLineId("voice") : undefined;
@@ -1120,7 +1179,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     <Show when={actionError()}>
       {(e) => (
         <div data-item="voice.status#action-error">
-          <Banner tone="error" title="That didn't work." body={e()} />
+          <Banner tone="error" title="That didn't work." body={e().inline ? undefined : e().message} />
         </div>
       )}
     </Show>
@@ -1160,7 +1219,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               </p>
             </Show>
             <div class="voice-actions">
-              <ButtonRow action={setupBinding("gpu")} />
+              <ButtonRow action={drawn(setupBinding("gpu"))} />
             </div>
           </div>
         </Show>
@@ -1171,7 +1230,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </p>
           <StepList steps={s.install?.steps ?? []} />
           <div class="voice-actions">
-            <ButtonRow action={actions["voice.cancel-setup"]!} look="quiet" />
+            <ButtonRow action={drawn(actions["voice.cancel-setup"]!)} look="quiet" />
           </div>
           <LogBlock />
           </div>
@@ -1192,7 +1251,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
               </Show>
               <div class="voice-actions">
                 <div data-item="voice.setup#check-again">
-                  <ButtonRow action={setupBinding("resume")} label="Check Again" />
+                  <ButtonRow action={drawn(setupBinding("resume"))} label="Check Again" />
                 </div>
                 <Show when={m().command}>
                   {(cmd) => (
@@ -1204,7 +1263,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                 </Show>
                 <Show when={offerCpu()}>
                   <div data-item="voice.setup#cpu">
-                    <ButtonRow action={setupBinding("cpu")} label="Use CPU Instead" look="quiet" />
+                    <ButtonRow action={drawn(setupBinding("cpu"))} label="Use CPU Instead" look="quiet" />
                   </div>
                 </Show>
               </div>
@@ -1226,11 +1285,11 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </div>
           <div class="voice-actions">
             <div data-item="voice.setup#retry">
-              <ButtonRow action={setupBinding("resume")} label="Retry" />
+              <ButtonRow action={drawn(setupBinding("resume"))} label="Retry" />
             </div>
             <Show when={offerCpu()}>
               <div data-item="voice.setup#cpu">
-                <ButtonRow action={setupBinding("cpu")} label="Use CPU Instead" look="quiet" />
+                <ButtonRow action={drawn(setupBinding("cpu"))} label="Use CPU Instead" look="quiet" />
               </div>
             </Show>
           </div>
@@ -1265,7 +1324,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
           </Show>
           <div class="voice-test">
             <ButtonRow
-              action={visibleTestMicBinding()}
+              action={drawn(visibleTestMicBinding())}
               label={micPhase() === "recording" ? `Stop (${micLeft()} s)` : micPhase() === "working" ? "Transcribing…" : "Test Microphone"}
             />
             <Show when={micResult()}>
@@ -1286,8 +1345,12 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
     const s = status();
     const fid = "setting-voice.model";
     const failure = (): string | null => {
-      const a = field.atOnce();
-      return a?.state === "failed" ? a.failure.message : null;
+      const f = formFailure();
+      if (!f) return null;
+      // Use This Model's failures show once: the self-test failure on its model row, the refused press in the
+      // action-error banner. Every other immediate-form failure stays on the editor row under voice.model#failed.
+      if (f.setting === "voice.model") return null;
+      return f.message;
     };
     const job = () => (s?.modelJob && !s.modelJob.outcome ? s.modelJob : undefined);
     const models = () => [...(s?.models ?? [])].sort((a, b) => a.bytes - b.bytes);
@@ -1430,7 +1493,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                           )}
                         </Show>
                         <ButtonRow
-                          action={downloadBindingFor(m().id)}
+                          action={drawn(downloadBindingFor(m().id))}
                           label={m().state === "failed" ? "Retry" : "Download"}
                           name={`${m().state === "failed" ? "Retry" : "Download"} ${modelName(m())}`}
                           title={downloadBlocked(m()) ?? undefined}
@@ -1438,7 +1501,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                       </Show>
                       <Show when={m().state === "needs-packages"}>
                         <div class="cluster" data-item="voice.download-model#check-again">
-                          <ButtonRow action={checkAgainBindingFor(m().id)} label="Check Again" name={`Check Again ${modelName(m())}`} />
+                          <ButtonRow action={drawn(checkAgainBindingFor(m().id))} label="Check Again" name={`Check Again ${modelName(m())}`} />
                           <Show when={m().missing?.command}>
                             {(cmd) => (
                               <button type="button" class="button button-sm" data-local="Copy Command" aria-describedby={described()} disabled={!form.loaded()} onClick={() => void copyModelCommand(m().id, cmd())}>
@@ -1451,22 +1514,26 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                       </Show>
                       <Show when={m().state === "downloading" || m().state === "verifying"}>
                         <div data-item="voice.download-model#cancel">
-                          <ButtonRow action={cancelDownloadBinding()} label="Cancel Download" name={`Cancel Download ${modelName(m())}`} look="quiet" />
+                          <ButtonRow action={drawn(cancelDownloadBinding())} label="Cancel Download" name={`Cancel Download ${modelName(m())}`} look="quiet" />
                         </div>
                       </Show>
                       <Show when={m().state === "ready" && !m().active && !testing(m())}>
                         <Show when={isVoiceModelId(m().id) ? m().id : null}>
                           {(modelId) => (
-                            <div data-item="voice.model#choose">
-                              <PartPickButton field={field} part="choose" value={modelId()} label="Use This Model" disabled={busyNow() ? "Another action is running." : switchBlocked()} />
-                              <Show when={switchBlocked()}>
-                                {(why) => <span class="field-hint">{why()}</span>}
-                              </Show>
+                            <div onClick={() => clearActionErrors(allBindings.map(clearable))}>
+                              <PartPickButton
+                                field={field}
+                                part="choose"
+                                value={modelId()}
+                                label={switchBlocked() ? `Use This Model · ${switchBlocked()}` : "Use This Model"}
+                                name="Use This Model"
+                                disabled={busyNow() ? "Another action is running." : switchBlocked()}
+                              />
                             </div>
                           )}
                         </Show>
                         <ButtonRow
-                          action={deleteModelAction(m().id)}
+                          action={drawn(deleteModelAction(m().id))}
                           name={`Delete Model ${modelName(m())}`}
                           look="destructive"
                           confirmCopy={{ confirm: "Delete" }}
@@ -1601,7 +1668,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </Show>
                         <div class="voice-actions">
                           <Show when={enough()}>
-                            <ButtonRow action={findBestRunBinding()} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? undefined} />
+                            <ButtonRow action={drawn(findBestRunBinding())} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? undefined} />
                           </Show>
                           <button type="button" class="button" data-local="Calibrate" data-item="voice.calibrate" aria-describedby={described()} disabled={off(why())} title={why() ?? undefined} onClick={() => !why() && openCalibration()}>
                             <Icon name="mic" small />
@@ -1639,7 +1706,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && !currentWon() && !reverted() && s?.device?.canRevert}>
                                 <div class="voice-actions">
-                                  <ButtonRow action={actions["voice.device-settings#revert"]!} />
+                                  <ButtonRow action={drawn(actions["voice.device-settings#revert"]!)} />
                                 </div>
                               </Show>
                               <Show when={tunableRun() && r().phase === "done" && currentWon()}>
@@ -1716,7 +1783,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                                           </div>
                                           <Show when={tunable() && !row().applied}>
                                             <div class="voice-model-actions">
-                                              <ButtonRow action={applyAction(key)} />
+                                              <ButtonRow action={drawn(applyAction(key))} />
                                             </div>
                                           </Show>
                                         </li>
@@ -1742,7 +1809,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         </Show>
                         <Show when={clips() > 0}>
                           <div class="voice-actions">
-                            <ButtonRow action={actions["voice.delete-clips"]!} look="destructive" />
+                            <ButtonRow action={drawn(actions["voice.delete-clips"]!)} look="destructive" />
                           </div>
                         </Show>
                       </>
@@ -1777,7 +1844,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                         <p class="settings-intro">You can close Settings; the run keeps going on this host.</p>
                         <div class="voice-actions">
                           <div data-item="voice.find-best#stop">
-                            <ButtonRow action={findBestStopBinding()} label="Stop Calibration" look="quiet" />
+                            <ButtonRow action={drawn(findBestStopBinding())} label="Stop Calibration" look="quiet" />
                           </div>
                         </div>
                       </div>
@@ -1804,7 +1871,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               : "At least 4 clips are needed."}
                           </p>
                           <div class="voice-actions">
-                            <ButtonRow action={findBestRunBinding()} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} />
+                            <ButtonRow action={drawn(findBestRunBinding())} label={s ? runLabelOf(s) : "Find Best Settings"} title={runBlocked() ?? (enough() ? undefined : "At least 4 clips are needed.")} />
                           </div>
                         </>
                       }
@@ -1838,7 +1905,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                               when={calPhase() === "idle" && clipOf(sn().n)}
                               fallback={
                                 <div data-item="voice.calibrate#record">
-                                  <ButtonRow action={recordBinding()} label={calPhase() === "recording" ? "Stop Recording" : "Record Sentence"} />
+                                  <ButtonRow action={drawn(recordBinding())} label={calPhase() === "recording" ? "Stop Recording" : "Record Sentence"} />
                                 </div>
                               }
                             >
@@ -1846,7 +1913,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                                 Next Sentence
                               </button>
                               <div data-item="voice.calibrate#record-again">
-                                <ButtonRow action={recordBinding()} label="Record Again" />
+                                <ButtonRow action={drawn(recordBinding())} label="Record Again" />
                               </div>
                             </Show>
                             <Show when={calPhase() === "idle" && !clipOf(sn().n)}>
@@ -1887,7 +1954,7 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
                     </p>
                   </div>
                   <div class="voice-model-actions">
-                    <ButtonRow action={forgetAction(d.id, labelOf(d))} name={`Forget ${labelOf(d)}`} look="destructive" />
+                    <ButtonRow action={drawn(forgetAction(d.id, labelOf(d)))} name={`Forget ${labelOf(d)}`} look="destructive" />
                   </div>
                 </li>
               )}
@@ -1905,8 +1972,8 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
       <div>
         <Show when={show()}>
           <div class="voice-actions" data-item="voice.uninstall#open">
-            <ButtonRow action={actions["voice.repair"]!} title="Checks every file again, every model included, and reruns the self-test." />
-            <ButtonRow action={actions["voice.uninstall"]!} part="open" look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
+            <ButtonRow action={drawn(actions["voice.repair"]!)} title="Checks every file again, every model included, and reruns the self-test." />
+            <ButtonRow action={drawn(actions["voice.uninstall"]!)} part="open" look="destructive" confirmCopy={{ confirm: "Uninstall" }} />
           </div>
         </Show>
       </div>

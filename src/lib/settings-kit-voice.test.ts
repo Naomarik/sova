@@ -626,3 +626,165 @@ test("Kit 121: a failed Use These Settings or Revert to Previous sets the part b
   assert.equal(sc.actions["voice.device-settings#entry"]!.error(), null, "leaving clears the part's error");
   assert.equal(sc.actions["voice.device-settings#revert"]!.error(), null, "leaving clears the part's error");
 });
+
+test("B2: a failed action re-reads the status exactly once (Repair 409: one POST and one GET, its reason kept)", async () => {
+  const status = baseStatus();
+  const { calls, t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === "/api/voice/repair" && init?.method === "POST") return json({ error: "A model download or switch is running. Cancel it first." }, 409);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status });
+  const before = calls.length;
+  await sc.repair();
+  assert.deepEqual(
+    calls.slice(before).map((c) => `${c.method} ${c.path}`),
+    ["POST /api/voice/repair", "GET /api/voice"],
+    "a failed action sends its one POST and one status GET as today",
+  );
+  assert.equal(sc.actions["voice.repair"]!.error()?.message, "A model download or switch is running. Cancel it first.");
+  assert.ok(textOf(html([form])).includes("A model download or switch is running. Cancel it first."));
+});
+
+test("B3: a running ButtonRow is aria-disabled and busy (never natively disabled), so focus stays on its button", async () => {
+  const status = baseStatus();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  const { t } = standIn(async (path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === "/api/voice/repair" && init?.method === "POST") {
+      await held;
+      return json({ error: "Repair refused." }, 409);
+    }
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status });
+  const running = sc.actions["voice.repair"]!.press(() => Promise.resolve(true));
+  const out = html([form]);
+  const btn = [...out.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]).find((s) => />Repair</.test(s));
+  assert.ok(btn, "the Repair ButtonRow is drawn while it runs");
+  const tag = /^<button\b[^>]*>/.exec(btn!)![0];
+  assert.match(tag, /\saria-disabled="true"/, "its own run is aria-disabled (focus kept)");
+  assert.match(tag, /\saria-busy="true"/, "its own run is busy");
+  assert.doesNotMatch(tag, /\sdisabled(?:=""|\s|>)/, "never natively disabled while it runs");
+  release();
+  await running;
+});
+
+test("B4: starting another action clears the previous failure, and two failures name the latest reason", async () => {
+  const status = baseStatus();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  const { t } = standIn(async (path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === "/api/voice/repair" && init?.method === "POST") return json({ error: "Repair refused: download running." }, 409);
+    if (path === "/api/voice/install" && init?.method === "POST") {
+      await held;
+      return json({ error: "Setup refused: packages missing." }, 409);
+    }
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells);
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status });
+  await sc.repair();
+  assert.equal(sc.actions["voice.repair"]!.error()?.message, "Repair refused: download running.");
+  const before = textOf(html([form]));
+  assert.ok(before.includes("Repair refused: download running."));
+  // Action B starts (held); action A's failure is gone at once.
+  const b = sc.actions["voice.setup"]!.press(() => Promise.resolve(true));
+  assert.equal(sc.actions["voice.repair"]!.error(), null, "starting another action clears the old failure");
+  assert.equal(textOf(html([form])).includes("Repair refused: download running."), false, "the old reason is gone from the screen");
+  release();
+  await b;
+  assert.equal(sc.actions["voice.setup"]!.error()?.message, "Setup refused: packages missing.");
+  const after = textOf(html([form]));
+  assert.ok(after.includes("That didn't work."));
+  assert.ok(after.includes("Setup refused: packages missing."));
+  assert.equal(after.includes("Repair refused: download running."), false, "two failures name only the latest reason");
+});
+
+test("B5: a refused Use This Model (409) shows That didn't work. and its reason exactly once", async () => {
+  const status = baseStatus();
+  const reason = "A model switch is running.";
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === `/api/voice/models/${OTHER_MODEL}/use` && init?.method === "POST") return json({ error: reason }, 409);
+    return new Response("no route", { status: 404 });
+  });
+  const form = makeVoiceForm(t, plainCells, {
+    status: () => status,
+    async readStatus() {
+      return status;
+    },
+    adopt: () => {},
+    waitJob: async () => status,
+  });
+  await form.load();
+  const sc = graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void };
+  field.pick(OTHER_MODEL);
+  const outSave = await form.save();
+  assert.equal(outSave.status, "refused");
+  const out = html([form]);
+  const text = textOf(out);
+  assert.ok(text.includes("That didn't work."), "the refused press keeps today's action-error banner title");
+  assert.equal(text.split(reason).length - 1, 1, "the reason appears exactly once");
+  assert.ok(out.includes('data-item="voice.status#action-error"'), "drawn in the action-error banner");
+  assert.equal(out.includes('data-item="voice.model#failed"'), false, "not also drawn on the form row");
+  assert.ok(sc.ready());
+});
+
+test("B5: a failed switch self-test draws the sentence once on the model row (no dupe, no That didn't work.)", async () => {
+  const before = baseStatus();
+  const other = before.models.find((m) => m.id === OTHER_MODEL)!;
+  const active = before.models.find((m) => m.id === DEFAULT_MODEL)!;
+  const sentence = `${modelName(other)} didn't pass the self-test (heard “static”). Still using ${modelName(active)}.`;
+  let status: VoiceStatus = {
+    ...before,
+    models: before.models.map((m) => (m.id === OTHER_MODEL ? { ...m, selftestText: "static" } : m)),
+    modelJob: { id: "j", model: OTHER_MODEL, kind: "switch", step: "selftest", startedAt: 1, finishedAt: 2, outcome: "failed", error: sentence },
+  };
+  const { t } = standIn((path, init) => {
+    if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+    if (path === `/api/voice/models/${OTHER_MODEL}/use` && init?.method === "POST") return json(status, 202);
+    return new Response("no route", { status: 404 });
+  });
+  const port = { status: () => status, async readStatus() { return status; }, adopt: (s: VoiceStatus) => { status = s; }, waitJob: async () => status };
+  const form = makeVoiceForm(t, plainCells, port);
+  await form.load();
+  graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void };
+  field.pick(OTHER_MODEL);
+  const outSave = await form.save();
+  assert.equal(outSave.status, "refused");
+  const out = html([form]);
+  const text = textOf(out);
+  assert.equal(text.toLocaleLowerCase().split(sentence.toLocaleLowerCase()).length - 1, 1, "the failed switch sentence is drawn exactly once");
+  assert.ok(out.includes('data-item="voice.download-model#failed"'), "on the model row's failure mark");
+  assert.equal(out.includes('data-item="voice.model#failed"'), false, "not duplicated at the editor level");
+  assert.equal(text.includes("That didn't work."), false, "the self-test failure is the row failure, not an action banner");
+});
+
+test("W: each Use This Model mark appears once (on the PartPickButton button, no duplicate wrapper), and its blocked reason is inside the mark", async () => {
+  const draw = async (status: VoiceStatus) => {
+    const { t } = standIn((path, init) => {
+      if (path === "/api/voice" && (!init?.method || init.method === "GET")) return json(status);
+      return new Response("no route", { status: 404 });
+    });
+    const form = makeVoiceForm(t, plainCells, { status: () => status, async readStatus() { return status; }, adopt: () => {}, waitJob: async () => status });
+    await form.load();
+    graph.voiceScreen([form], t, plainCells, { status: () => status, device: () => DEVICE });
+    return html([form]);
+  };
+  const ready = await draw(baseStatus());
+  assert.equal(ready.split('data-item="voice.model#choose"').length - 1, 1, "ready: the choose mark appears once");
+  const blocked = await draw(baseStatus({ sweep: { device: "dev-other-0001", deviceLabel: "iPhone", model: DEFAULT_MODEL } }));
+  assert.equal(blocked.split('data-item="voice.model#choose"').length - 1, 1, "blocked: the choose mark appears once");
+  const marked = /<button\b[^>]*data-item="voice\.model#choose"[^>]*>[\s\S]*?<\/button>/.exec(blocked)?.[0] ?? "";
+  assert.ok(marked.includes("Stop Calibration first."), "the blocked reason is inside the marked button (VOI-048 quotes it)");
+});

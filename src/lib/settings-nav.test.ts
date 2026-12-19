@@ -138,11 +138,20 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
     assert.equal(settingsHashNamesSection(plain), false, plain);
   }
   // The facts a section's condition names, injected: Team briefing off, this computer can limit the agents' CPU,
-  // the Jev key comes from its file. A test needs no server for them.
-  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
-  // Every section a screen lists opens at itself, on that screen and no other.
+  // the Jev key comes from its file, Voice's status Ready (so its ready sections show; Setup lists on its own face).
+  // A test needs no server for them.
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "voice.status": "ready" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  // Every section a screen lists and shows opens at itself, on that screen and no other. A section hidden under these
+  // facts (a page condition, item 115: Voice's Setup while Ready, say) opens its screen and says why.
   for (const tab of SETTINGS_TABS) {
-    for (const { id } of settingsSections(tab)) {
+    for (const { id, hidden } of settingsSections(tab)) {
+      if (hidden) {
+        const stopped = settingsAddressFromHash(`#/settings/${tab}/section/${id}`);
+        assert.equal(stopped?.tab, tab, `${tab}/${id}: a hidden section still opens its screen`);
+        assert.equal(stopped?.section, null, `${tab}/${id}: a hidden section isn't a destination`);
+        assert.ok(stopped?.reason, `${tab}/${id}: says why it stopped at the screen`);
+        continue;
+      }
       assert.deepEqual(settingsAddressFromHash(`#/settings/${tab}/section/${id}`), { tab, section: id }, `${tab}/${id}`);
       for (const other of SETTINGS_TABS.filter((t) => t !== tab && !settingsSections(t).some((s) => s.id === id))) {
         const at = settingsAddressFromHash(`#/settings/${other}/section/${id}`);
@@ -151,6 +160,15 @@ test("#/settings/<tab>/section/<id> opens that section of its screen; a section 
         assert.ok(at?.reason, `${other}/${id}: says why it stopped at the screen`);
       }
     }
+  }
+  // And the other voice face: not installed shows Setup and hides the ready sections (each hidden one still opens Voice with a reason).
+  await loadSettingsSections({ facts: { values: { "experimental.team-briefing": false, "voice.status": "not-installed" }, holds: { "agent-cpu": true, "jev-key-not-from-env": true } } });
+  assert.deepEqual(settingsAddressFromHash("#/settings/voice/section/setup"), { tab: "voice", section: "setup" }, "not installed: Setup opens at itself");
+  for (const id of ["engine", "models", "this-device", "other-devices", "maintenance"]) {
+    const at = settingsAddressFromHash(`#/settings/voice/section/${id}`);
+    assert.equal(at?.tab, "voice", `not installed/${id}: opens Voice`);
+    assert.equal(at?.section, null, `not installed/${id}: hidden on the Setup face`);
+    assert.ok(at?.reason, `not installed/${id}: says why it stopped at Voice`);
   }
   assert.ok(settingsSections("overseer").some((s) => s.id === "overseer-limits"), "today's deep-link sections are listed");
   assert.deepEqual(settingsAddressFromHash("#/settings/subagents/section/spec"), { tab: "profiles", section: "spec" }, "the retired id still opens Profiles");

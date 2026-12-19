@@ -94,6 +94,13 @@ export type PageItem<S extends Screen> =
 export interface Section<S extends Screen> {
   id: string;
   title?: string;
+  /**
+   * A live suffix drawn after the title inside the same heading (" · 4"): the name of one of the screen's views
+   * (PageViewProps.views), which returns what follows the title and follows the screen's live data. The heading keeps
+   * its id (`settings-<screen>-<id>-title`) and its mark `frame:<screen>#section-<id>`; the suffix is no item and has
+   * no mark or parts of its own. Not drawn without a title.
+   */
+  suffix?: string;
   hint?: string;
   items: readonly PageItem<S>[];
 }

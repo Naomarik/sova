@@ -1084,6 +1084,31 @@ export function staleLoading(out: string, loading: readonly string[]): string[] 
 }
 
 /**
+ * Item 59's R1 check for a page's titled sections' live suffixes: each named suffix drawn inside its section heading's
+ * mark, after the title (a quote of "Sources · 4" matches inside it); a heading missing its title, or a suffix the
+ * screen doesn't draw or that says nothing, is a problem. `viewText` renders the named suffix view to its text, or
+ * null when the screen has no such view.
+ */
+export function suffixProblems(page: Page<Screen>, out: string, viewText: (name: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const sec of page.sections) {
+    if (sec.title === undefined || sec.suffix === undefined) continue;
+    const heading = elementsOf(out, `frame:${page.screen}#section-${sec.id}`)[0];
+    if (!heading) {
+      problems.push(`${sec.id}: its heading (frame:${page.screen}#section-${sec.id}) isn't drawn`);
+      continue;
+    }
+    const headText = textOf(heading);
+    if (!headText.includes(sec.title)) problems.push(`${sec.id}: its heading doesn't say "${sec.title}"`);
+    const text = viewText(sec.suffix);
+    if (text === null) problems.push(`${sec.id}: names the view ${sec.suffix}, which the screen doesn't draw`);
+    else if (!text.trim()) problems.push(`${sec.id}: its suffix view ${sec.suffix} says nothing`);
+    else if (!headText.includes(text)) problems.push(`${sec.id}: its heading doesn't carry its suffix "${text.trim()}"`);
+  }
+  return problems;
+}
+
+/**
  * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
  * draws (`editor.actions`), and a view the facts (`view.facts`) and actions (`view.actions`) it draws. Each declared
  * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
@@ -1408,11 +1433,19 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const readyForms = makeForms(screen, {}, options);
     for (const f of readyForms) await f.load();
     showConditionalRows(readyForms);
-    const drawn = marksOf(render(readyForms));
+    const readyOut = render(readyForms);
+    const drawn = marksOf(readyOut);
     // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
     // to it. An untitled section has no heading and needs none.
     const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawn.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
     fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
+    // Item 59: a titled section's live suffix (a view's text) is drawn inside its heading mark, after the title.
+    const suffixTextOf = (name: string): string | null => {
+      const draw = views?.[name] as ((ctx: unknown) => unknown) | undefined;
+      if (!draw) return null;
+      return textOf(html(() => draw({ forms: readyForms, reading: () => false })));
+    };
+    fail(suffixProblems(page as Page<Screen>, readyOut, suffixTextOf), `${screen}: titled sections' live suffix`);
 
     // Reading: the forms created but never read.
     const reading = marksOf(render(makeForms(screen, {}, options)));

@@ -422,6 +422,17 @@ test("item 80: an editor declares the actions it draws and a view the facts; a m
   );
 });
 
+test("item 59: R1 requires a titled section's live suffix inside its heading mark after the title (a quote of Sources · 4 matches)", async () => {
+  const { suffixProblems, textsOfMark, unsaidWords } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "search", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] } as never;
+  const good = '<h3 data-item="frame:search#section-sources">Sources · 4</h3>';
+  assert.deepEqual(suffixProblems(page, good, () => " · 4"), [], "the heading carries the title and its suffix");
+  assert.deepEqual(suffixProblems(page, '<h3 data-item="frame:search#section-sources">Sources</h3>', () => " · 4"), ['sources: its heading doesn\'t carry its suffix "· 4"'], "a suffix drawn outside the heading mark is red");
+  assert.deepEqual(suffixProblems(page, good, () => null), ["sources: names the view sources-count, which the screen doesn't draw"], "a suffix naming no view the screen draws is red");
+  assert.deepEqual(suffixProblems(page, "<p>nothing</p>", () => " · 4"), ["sources: its heading (frame:search#section-sources) isn't drawn"], "a missing heading is red");
+  assert.deepEqual(unsaidWords('"Sources · 4"', textsOfMark("frame:search#section-sources", good, [])), [], "a quote of Sources · 4 matches inside the heading mark");
+});
+
 test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
   const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
   const empty = "<div></div>";

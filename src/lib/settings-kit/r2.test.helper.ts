@@ -363,6 +363,33 @@ export interface R2World {
    * commit in the world so the owner can be re-read. A world without it makes the wait a named exception.
    */
   finishPending?(id: SettingOnlyId): void | Promise<void>;
+  /**
+   * The store's older file, when its owner reads one while the store's own file is missing (declared by the store
+   * owner's test helper: `STORE_OWNER.legacy`); null when the store reads its one file alone.
+   */
+  legacyOf?(decl: Setting<any>): R2Legacy | null;
+  /**
+   * The legacy case: writes the store's older file with its declared document and removes the store's own file (so
+   * the owner reads the older file alone), answering the inherited value the owner's `inherited` reader declares.
+   */
+  seedLegacy?(decl: Setting<any>): Promise<unknown>;
+}
+
+/** A store's older file, read while the store's own file is missing (model-policy's subagents/settings.json). */
+export interface R2Legacy {
+  /** The file under the agent dir ("subagents/settings.json"). */
+  file: string;
+  /** The document written there for the inherited case. */
+  doc: unknown;
+}
+
+/**
+ * Whether a generated check runs for this declaration in this world: `applies(decl)`, and the `legacy` check only
+ * where the world declares the store's older file (a store with no legacy fallback has no legacy case).
+ */
+export function r2Applies(check: R2Check, decl: Setting<any>, world: R2World): boolean {
+  if (check.key === "legacy") return world.legacyOf?.(decl) !== null && world.legacyOf?.(decl) !== undefined;
+  return check.applies(decl);
 }
 
 function applyEdge(field: FieldBinding<any> | PartBinding<any>, edge: R2Edge): void {
@@ -504,7 +531,7 @@ async function quiesce(form: FormBinding<any>): Promise<void> {
 
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
-  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row";
+  key: "missing" | "raw" | "limits" | "valid" | "refusal" | "other-row" | "legacy";
   title(id: SettingOnlyId): string;
   applies(decl: Setting<any>): boolean;
   run(decl: Setting<any>, spec: FormSpec<any>, world: R2World): Promise<void>;
@@ -528,6 +555,30 @@ export const R2_CHECKS: readonly R2Check[] = [
         assert.equal(f.problem(), null, `${decl.id}: the default has a problem: ${f.problem()}`);
       } finally {
         form.reset();
+      }
+    },
+  },
+  {
+    key: "legacy",
+    title: (id) => `${id}: with the store's older file present and its own file missing, reads the inherited value`,
+    // Runs only where the world declares the store's older file (r2Applies): a store with no legacy fallback has none.
+    applies: () => false,
+    async run(decl, spec, world) {
+      if (!world.seedLegacy || !world.legacyOf?.(decl)) return;
+      const rowKey = isPerRowStore(decl) ? R2_ROW_KEY : undefined;
+      const inherited = await world.seedLegacy(decl);
+      assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId, rowKey), inherited, `${decl.id}: with the legacy file present and the store's file missing, the owner does not read the inherited value`);
+      const form = await loadedForm(decl, spec, world);
+      try {
+        await prepareConditions(decl, form);
+        const f = declOfForm(decl, form, rowKey);
+        assert.deepEqual(f.saved(), inherited, `${decl.id}: the form's read with the legacy file present is not the inherited value`);
+        assert.deepEqual(f.value(), inherited, `${decl.id}: the field's value with the legacy file present is not the inherited value`);
+        assert.equal(f.problem(), null, `${decl.id}: the inherited value has a problem: ${f.problem()}`);
+      } finally {
+        form.reset();
+        // Back to a missing world for the checks after this one.
+        await world.remove(decl.id as SettingOnlyId, rowKey);
       }
     },
   },
@@ -898,7 +949,30 @@ async function defaultWorld(specs: readonly FormSpec<any>[], formOptions?: (spec
       assert.ok(pick, `r2: no owner pick for ${id}: add one or exempt the setting`);
       return pick.pick(owner.read(r2StoreDoc(agentDir, d.store, rowKey)));
     },
-    remove: (id, rowKey) => r2RemoveStored(agentDir, settingOf(id), rowKey),
+    remove: (id, rowKey) => {
+      const d = settingOf(id);
+      r2RemoveStored(agentDir, d, rowKey);
+      // Missing really means missing: every file the store reads goes, its older fallback file too.
+      const legacy = STORE_OWNERS[d.store]?.legacy;
+      if (legacy) rmSync(join(agentDir, legacy.file), { force: true });
+    },
+    legacyOf: (decl) => STORE_OWNERS[decl.store]?.legacy ?? null,
+    seedLegacy: async (decl) => {
+      const d = decl as Setting<any>;
+      const legacy = STORE_OWNERS[d.store]?.legacy;
+      assert.ok(legacy, `r2: ${d.id}: store ${d.store} declares no legacy file`);
+      // The store's own file goes (the new file is missing); the older file holds its inherited document.
+      const storeFile = r2StoreFile(agentDir, STORES[d.store].file);
+      if (storeFile) rmSync(storeFile, { force: true });
+      const file = join(agentDir, legacy.file);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(legacy.doc));
+      const pick = OWNERS[d.id as SettingOnlyId];
+      assert.ok(pick, `r2: no owner pick for ${d.id}: add one or exempt the setting`);
+      const inherited = pick.inherited?.(undefined);
+      assert.ok(inherited, `r2: ${d.id}: store ${d.store} declares a legacy file, but its owner declares no inherited() reading`);
+      return inherited.value;
+    },
     // A per-row store's row file (`~s/mcp/<row key>.json`): each of the store's declared settings at its key, this
     // setting's at `value` (or its default) and the others' at theirs.
     seedRow: (decl, rowKey, value) => {
@@ -985,7 +1059,7 @@ export async function r2Suite<S extends Screen>(screen: S, forms: readonly FormS
       const spec = formOf(decl.id);
       if (!spec) continue; // the coverage test names it
       for (const c of R2_CHECKS) {
-        if (!c.applies(decl)) continue;
+        if (!r2Applies(c, decl, world)) continue;
         test(c.title(decl.id as SettingOnlyId), async () => {
           await c.run(decl, spec, world);
         });

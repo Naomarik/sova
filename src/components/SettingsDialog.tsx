@@ -45,7 +45,7 @@ function focusRow(row: HTMLElement): void {
 
 /** How long a section ask waits for a requested row to be drawn before giving up and landing on its section (or the
     screen's top and title when there is no section). */
-const SECTION_GIVE_UP_MS = 1000;
+const SECTION_GIVE_UP_MS = 600;
 
 /** A headingless section's first row: the first item its `.sec-body` draws (the kit's item row, a card or a cluster),
     else its first marked row, else the section itself (a hand-drawn screen's block). */

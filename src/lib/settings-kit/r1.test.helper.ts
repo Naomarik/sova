@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
@@ -399,32 +399,75 @@ function sendOf(form: FormBinding<any>): ReturnType<FormBinding<any>["save"]> {
   return held.confirm();
 }
 
+/** The element whose start tag begins at `start`, whole (its tag through its matching close), in a string render. */
+function elementAt(out: string, start: number): string | null {
+  const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
+  if (!name) return null;
+  if (/^(input|br|img|hr|meta|link)$/i.test(name)) return out.slice(start, out.indexOf(">", start) + 1);
+  const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let m = tag.exec(out); m; m = tag.exec(out)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return out.slice(start, m.index + m[0].length);
+  }
+  return out.slice(start);
+}
+
 /** Every element carrying `data-item="<mark>"`, whole (its tag through its matching close), in a string render. */
 export function elementsOf(out: string, mark: string): string[] {
   const found: string[] = [];
   const needle = `data-item="${mark}"`;
   for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
-    const start = out.lastIndexOf("<", at);
-    const name = /^<([a-zA-Z][a-zA-Z0-9-]*)/.exec(out.slice(start))?.[1];
-    if (!name) continue;
-    if (/^(input|br|img|hr|meta|link)$/i.test(name)) {
-      found.push(out.slice(start, out.indexOf(">", at) + 1));
-      continue;
-    }
-    const tag = new RegExp(`<(/?)${name}(?=[\\s>/])[^>]*>`, "g");
-    tag.lastIndex = start;
-    let depth = 0;
-    let end = out.length;
-    for (let m = tag.exec(out); m; m = tag.exec(out)) {
-      depth += m[1] ? -1 : 1;
-      if (depth === 0) {
-        end = m.index + m[0].length;
-        break;
-      }
-    }
-    found.push(out.slice(start, end));
+    const el = elementAt(out, out.lastIndexOf("<", at));
+    if (el !== null) found.push(el);
   }
   return found;
+}
+
+/** The element with this id, whole, in a string render; null when there is none. */
+export function elementById(out: string, id: string): string | null {
+  const at = out.indexOf(` id="${id}"`);
+  return at < 0 ? null : elementAt(out, out.lastIndexOf("<", at));
+}
+
+/** Every element whose class list has this class, whole, in a string render. */
+export function elementsByClass(out: string, cls: string): string[] {
+  return [...out.matchAll(new RegExp(`<[a-zA-Z][^>]*\\sclass="(?:[^"]*\\s)?${cls}(?:\\s[^"]*)?"[^>]*>`, "g"))].map((m) => elementAt(out, m.index!) ?? m[0]);
+}
+
+/** A page's items, groups opened. */
+function itemsOf(items: readonly PageItem<Screen>[]): PageItem<Screen>[] {
+  return items.flatMap((it) => ("group" in it ? itemsOf(it.items) : [it]));
+}
+
+/**
+ * A control's name and description, as a browser computes them over a string render (for what the kit draws): the
+ * name from aria-labelledby, else aria-label, else its wrapping label's text (`label`); the description from
+ * aria-describedby. aria-hidden parts of a wrapping label are left out; a referenced element counts whole.
+ */
+export function accessibleOf(out: string, control: string, label: string): { name: string; description: string } {
+  const refs = (attr: string) => (new RegExp(`\\s${attr}="([^"]*)"`).exec(control)?.[1] ?? "").split(" ").filter(Boolean);
+  const textOfRefs = (ids: string[]) => ids.map((id) => textOf(elementById(out, id) ?? "")).filter(Boolean).join(" ");
+  const labelledBy = refs("aria-labelledby");
+  const name = labelledBy.length ? textOfRefs(labelledBy) : (/\saria-label="([^"]*)"/.exec(control)?.[1] ?? textOf(withoutHidden(label)));
+  return { name, description: textOfRefs(refs("aria-describedby")) };
+}
+
+/** A piece of a render with every aria-hidden subtree taken out: what a name or a description is computed over. */
+export function withoutHidden(out: string): string {
+  for (let m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out); m; m = /<[a-zA-Z][^>]*\saria-hidden="true"[^>]*>/.exec(out)) {
+    const el = elementAt(out, m.index) ?? m[0];
+    out = out.slice(0, m.index) + out.slice(m.index + el.length);
+  }
+  return out;
+}
+
+/** A drawn row's visible name: the text of its first legend, label or .field-label, aria-hidden parts taken out. */
+export function rowNameOf(row: string): string | null {
+  const m = /<(?:legend|label)\b|<[a-zA-Z][a-zA-Z0-9-]*\s[^>]*class="(?:[^"]*\s)?field-label(?:\s[^"]*)?"/.exec(row);
+  if (!m) return null;
+  return textOf(withoutHidden(elementAt(row, m.index) ?? ""));
 }
 
 /** What a piece of a render says: tags dropped, entities read, spaces collapsed. */
@@ -523,6 +566,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
     const partial = render(partForms);
 
+    const ready = render(readyForms);
     const where: Record<string, Set<string>> = {
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: marksOf(readFailed),
@@ -553,12 +597,102 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
 
+    // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen
+    // readers only and draws no line of its own (so it keeps its final height), and every control off then names the
+    // page's line as its description, so a switch says why it is off.
+    const settingIds = (forms: readonly FormBinding<any>[]) => forms.flatMap((f) => f.spec.settings as readonly string[]);
+    const lineId = `settings-${screen}-not-read`;
+    const readingOut = render(makeForms(screen));
+    const notRead = textOf(readingOut).split("Not read yet.").length - 1;
+    assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
+    assert.equal(textOf(elementById(readingOut, lineId) ?? ""), "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
+    const rowsOf = (out: string) => settingIds(readyForms).flatMap((id) => elementsOf(out, id).slice(0, 1).map((el) => [id, el] as const));
+    const busy = (el: string) => /^<[^>]*\saria-busy="true"/.test(el);
+    const readingRows = rowsOf(readingOut);
+    assert.ok(readingRows.length > 0, `${screen}: no row drawn while reading`);
+    assert.deepEqual(readingRows.filter(([, el]) => !busy(el)).map(([id]) => id), [], `${screen}: rows not aria-busy while reading`);
+    const undescribed = controlsOf(readingOut)
+      .filter((c) => c.off && !new RegExp(`\\saria-describedby="(?:[^"]*\\s)?${escapeRe(lineId)}(?:\\s[^"]*)?"`).test(c.tag))
+      .map((c) => c.tag);
+    assert.deepEqual(undescribed, [], `${screen}: controls off while reading that don't name the page's "Not read yet." line`);
+    // No row of any kind (a field, a button) draws a why line of its own while the page reads.
+    assert.deepEqual(elementsByClass(readingOut, "row-why"), [], `${screen}: rows draw their own why line while reading`);
+    // Busy only while the read runs: never once read, never after a failed read (the banner says why), on any row.
+    for (const [state, out] of [["read", ready], ["read failed", readFailed]] as const) {
+      assert.deepEqual(rowsOf(out).filter(([, el]) => busy(el)).map(([id]) => id), [], `${screen}: rows still aria-busy when ${state}`);
+      assert.deepEqual([...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)].map((m) => m[0]), [], `${screen}: something still aria-busy when ${state}`);
+      assert.ok(!out.includes(`aria-describedby="${lineId}`) && !new RegExp(`aria-describedby="[^"]*\\s${escapeRe(lineId)}`).test(out), `${screen}: a control names the reading line when ${state}`);
+    }
+    // The line's box is there in every state, inside the first section's head (a row its title already takes), so
+    // nothing moves when the read lands; it is empty once read.
+    for (const [state, out] of [["reading", readingOut], ["read", ready], ["read failed", readFailed], ["save failed", saveFailed], ["saving", saving], ["saved in part", partial]] as const) {
+      assert.equal(out.split(`id="${lineId}"`).length - 1, 1, `${screen}: the page's reading line isn't drawn once when ${state}`);
+      const head = /<section\b[^>]*>\s*(<div class="sec-head">)/.exec(out);
+      assert.ok(head, `${screen}: the first section has no head when ${state}`);
+      const headEl = elementAt(out, head.index + head[0].length - head[1]!.length) ?? "";
+      assert.ok(headEl.includes(`id="${lineId}"`), `${screen}: the reading line isn't in the first section's head when ${state}`);
+      if (state !== "reading") assert.equal(textOf(elementById(out, lineId) ?? ""), "", `${screen}: the reading line says something when ${state}`);
+    }
+
+    // A row's name is its label, changed or not: the Changed word describes the control, never names it, and the
+    // description is the plain word (visually hidden), never the chip's styled text.
+    const changedForms = makeForms(screen);
+    for (const f of changedForms) await f.load();
+    showConditionalRows(changedForms);
+    assert.ok(makeDirty(changedForms), `r1: ${screen}: no drawn field can be changed to check a changed row's name`);
+    const changedOut = render(changedForms);
+    const changed = changedForms.flatMap((f) => (f.spec.settings as readonly string[]).filter((id) => f.field(id as SettingOnlyId).dirty()));
+    const misnamed: string[] = [];
+    let changedChecked = 0;
+    for (const [state, out, forms] of [["read", ready, readyForms], ["changed", changedOut, changedForms]] as const) {
+      for (const id of settingIds(forms)) {
+        const row = elementsOf(out, id)[0];
+        if (!row) continue;
+        const name = rowNameOf(row);
+        const label = declOf(id)!.label;
+        if (name !== label) misnamed.push(`${state}: ${id} is named "${name}", not "${label}"`);
+        if (state === "changed" && changed.includes(id)) {
+          assert.match(textOf(row), /Changed/, `${screen}: the changed row ${id} draws no Changed word`);
+          const described = [...row.matchAll(/\saria-describedby="([^"]*)"/g)].flatMap((m) => m[1]!.split(" ")).map((ref) => elementById(row, ref) ?? "");
+          const word = described.find((el) => textOf(el) === "Changed");
+          assert.ok(word, `${screen}: the changed row ${id}'s control isn't described by its Changed word`);
+          assert.ok(/^<[^>]*\sclass="(?:[^"]*\s)?visually-hidden[\s"]/.test(word) && !/^<[^>]*\sclass="[^"]*\bchip\b/.test(word), `${screen}: the changed row ${id}'s description is the styled chip, not the plain word: ${word}`);
+          changedChecked++;
+        }
+      }
+    }
+    assert.ok(changedChecked > 0, `r1: ${screen}: no changed row drawn to check its name`);
+    assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
+
+    // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its
+    // description; every radio the page draws is one of these cards.
+    const cards: string[] = [];
+    const wrong: string[] = [];
+    for (const it of itemsOf(page.sections.flatMap((sec) => sec.items))) {
+      if (!("row" in it)) continue;
+      const d = declOf(it.row as string);
+      if (!d || !isSetting(d) || d.kind !== "choice") continue;
+      const copy = (it as { copy?: { choices?: Record<string, { label?: string; hint?: string; part?: string } | undefined> } }).copy;
+      for (const value of d.choices ?? []) {
+        const key = value === null ? "null" : String(value);
+        const words = copy?.choices?.[key];
+        const card = elementsOf(ready, `${it.row}#${words?.part ?? key}`)[0];
+        if (!card) continue;
+        cards.push(card);
+        const radio = /<input\b[^>]*type="radio"[^>]*>/.exec(card)?.[0] ?? "";
+        const { name, description } = accessibleOf(ready, radio, card);
+        if (name !== (words?.label ?? key)) wrong.push(`${it.row}#${key}: named "${name}", not "${words?.label ?? key}"`);
+        if ((words?.hint ?? "") !== description) wrong.push(`${it.row}#${key}: described "${description}", not "${words?.hint ?? ""}"`);
+      }
+    }
+    assert.equal(cards.length, (ready.match(/<input\b[^>]*type="radio"/g) ?? []).length, `${screen}: a radio drawn outside a choice card the page names`);
+    assert.deepEqual(wrong, [], `${screen}: choice cards whose radio isn't named by its title and described by its sentence`);
+
     // Each item's quoted words are inside its marked element, in the state it shows in.
     const renders: Record<string, string> = {
       [`frame:${screen}#load-error`]: readFailed,
       [`frame:${screen}#save-error`]: saveFailed,
     };
-    const ready = render(readyForms);
     const unsaid: string[] = [];
     for (const [id, it] of items) {
       if (!it.to || !it.text) continue;

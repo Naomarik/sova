@@ -1,49 +1,41 @@
-import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
-import { getClaudeCliStatus } from "../lib/api";
-import { accountSetup } from "../lib/account-setup";
+import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { settingsAttention } from "../lib/updates";
-import { clearSettingsNotice, clearSettingsSection, openSettings, settingsNotice, settingsProject, settingsSectionAsk, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
+import { clearSettingsNotice, clearSettingsSection, openSettings, settingsNotice, settingsSectionAsk, settingsTabRequest, showSettingsSection, tabName, type SettingsTab } from "../lib/settings-nav";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID, type SettingsPage } from "../lib/settings/pages";
 import { screenScope } from "../lib/settings/screen-scope";
-import { AlignmentSettings } from "./AlignmentSettings";
-import { KeyboardSettingsSection } from "./KeyboardSettings";
+import { chunkState } from "../lib/settings/chunk-state";
 import {
-  dirtyForms,
-  failedForms,
+  dirtyForms as dirtyFormsNow,
+  failedForms as failedFormsNow,
   footerStatus,
   formNames,
-  heldEdits,
-  invalidForms,
+  heldEdits as heldEditsNow,
+  invalidForms as invalidFormsNow,
   resetAllDrafts,
   saveAllDrafts,
-  savingAny,
+  savingAny as savingAnyNow,
   type GatedForm,
 } from "../lib/settings-draft";
 import { announce } from "../lib/ui-state";
-import { DecisionSettingsSection } from "./DecisionSettings";
-import { MeshSettingsSection } from "./MeshSettings";
-import { AccountsPanel } from "./ProviderKeys";
-import { ExtensionsSettingsSection } from "./ExtensionsSettings";
-import { McpSettingsSection } from "./McpSettings";
-import { SearchSettingsSection } from "./SearchSettings";
-import { OverseerSettingsSection } from "./OverseerSettings";
-import { PublicLinksSettingsSection } from "./PublicLinksSettings";
-import { OutreachSettingsSection } from "./OutreachSettings";
-import { PushSettingsSection } from "./PushSettings";
-import { SessionTitleSettingsSection } from "./SessionTitleSettings";
-import { MemorySettingsSection } from "./MemorySettings";
-import { MergeQueueSettingsSection } from "./settings/MergeQueueSettings";
-import { SummarizerSettingsSection } from "./SummarizerSettings";
-import { BatonSettingsSection } from "./BatonSettings";
-import { ProfilesSettingsSection } from "./ProfilesSettings";
-import { VoiceSettingsSection } from "./VoiceSetup";
 import { Banner, trapFocus } from "./ui";
-import { ExperimentalPanel } from "./ExperimentalSettings";
-import { GeneralPanel } from "./GeneralSettings";
-import { ModelsPanel } from "./ModelsSettings";
-import { ThemesPanel } from "./ThemesSettings";
 import { SettingsFind } from "./SettingsFind";
+import { screenChunks, type ScreenContext } from "./settings/screens";
 import "./SettingsDialog.css";
+
+/**
+ * A count of the screens whose chunk has come. A screen's forms join the unsaved-forms registry (lib/settings-draft)
+ * as its chunk loads, and that registry is a plain list: each read below reads this first, so the footer, the dots
+ * and the close-hold read the registry again once a screen's forms are in it.
+ */
+const [screensLoaded, setScreensLoaded] = createSignal(0);
+const afterLoads =
+  <T,>(read: () => T) =>
+  (): T => (screensLoaded(), read());
+const dirtyForms = afterLoads(dirtyFormsNow);
+const heldEdits = afterLoads(heldEditsNow);
+const invalidForms = afterLoads(invalidFormsNow);
+const failedForms = afterLoads(failedFormsNow);
+const savingAny = afterLoads(savingAnyNow);
 
 /** The rail's order, top to bottom: design J's five groups (lib/settings/pages), which arrow keys step through. */
 const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
@@ -173,59 +165,28 @@ export function SettingsDialog(props: {
     if (group) railList.scrollTo({ top: group.offsetTop });
   };
 
-  /** Each screen's own panel, mounted only while its tab is open (each comment says what that starts). */
-  const SCREEN: Record<SettingsTab, () => JSX.Element> = {
-    general: () => <GeneralPanel />,
-    models: () => <ModelsPanel />,
-    // Mounted only while its tab is: the logins and their standing are read when it opens, and
-    // closing Settings cancels a sign-in still waiting for its code.
-    accounts: () => <AccountsPanel claudeCli={() => <ClaudeCliStatusLine />} />,
-    // It reads its servers while it shows, and saves on its own.
-    "mcp-servers": () => <McpSettingsSection />,
-    // It reads the search standing while it shows, and saves on its own.
-    search: () => <SearchSettingsSection />,
-    // The same: it reads its list while it shows, and saves on its own.
-    extensions: () => (
-      <ExtensionsSettingsSection
-        onOpenServer={() => {
-          openSettings("general", "server");
-          setTab("general");
-        }}
-      />
-    ),
-    // Both of its stores are read when it opens.
-    alignment: () => <AlignmentSettings />,
-    // The backend discovery (a Claude Code CLI call) for its Models part runs when the tab opens, not with the dialog.
-    profiles: () => <ProfilesSettingsSection cwd={props.cwd ?? null} chatPath={props.chatPath ?? null} />,
-    overseer: () => <OverseerSettingsSection />,
-    // The devices and settings are read when it opens.
-    notifications: () => <PushSettingsSection />,
-    // Like Profiles: it asks the same backend discovery.
-    decisions: () => <DecisionSettingsSection />,
-    summaries: () => (
-      <>
-        <SummarizerSettingsSection />
-        <SessionTitleSettingsSection />
-      </>
-    ),
-    memory: () => <MemorySettingsSection />,
-    organizations: () => <BatonSettingsSection />,
-    // The project's queue is read when it opens.
-    "merge-queue": () => <MergeQueueSettingsSection project={settingsProject()} />,
-    // The themes poll starts when this tab opens and stops with it, the lifecycle the settings dialog spec asks for.
-    themes: () => <ThemesPanel />,
-    // The keyboard sets are read again when it opens (lib/keyboard-sets).
-    keyboard: () => <KeyboardSettingsSection />,
-    // The mesh settings are read when the tab opens.
-    mesh: () => <MeshSettingsSection />,
-    // The setting is read when the tab opens. Not a mesh tab: a host that is its own gateway works with the mesh off.
-    "public-links": () => <PublicLinksSettingsSection />,
-    outreach: () => <OutreachSettingsSection />,
-    // The voice status polls while it's open (every second while setup runs), and stops with it.
-    voice: () => <VoiceSettingsSection />,
-    // The settings are read when the tab opens.
-    experimental: () => <ExperimentalPanel />,
+  /** What a screen's panel may need from the dialog (each screen's chunk, ./settings/screens.tsx, says what its
+      panel starts when it mounts). */
+  const ctx: ScreenContext = {
+    get cwd() {
+      return props.cwd ?? null;
+    },
+    get chatPath() {
+      return props.chatPath ?? null;
+    },
+    openGeneralServer: () => {
+      openSettings("general", "server");
+      setTab("general");
+    },
   };
+  // The open tab's neighbours in the rail load while it shows, so stepping to one never waits.
+  createEffect(() => {
+    const i = RAIL.indexOf(tab());
+    for (const d of [-1, 1]) {
+      const near = RAIL[i + d];
+      if (near) screenChunks.preload(near);
+    }
+  });
 
   return (
     <>
@@ -281,6 +242,9 @@ export function SettingsDialog(props: {
                           // The one tab the mesh adds: the parity check with the mesh off removes it.
                           data-mesh-ui={p.id === "mesh" ? "" : undefined}
                           onClick={() => setTab(p.id)}
+                          // A screen's chunk starts loading as the pointer or focus reaches its row.
+                          onPointerEnter={() => screenChunks.preload(p.id)}
+                          onFocus={() => screenChunks.preload(p.id)}
                           onKeyDown={(e) => {
                             if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "ArrowLeft") {
                               e.preventDefault();
@@ -315,7 +279,7 @@ export function SettingsDialog(props: {
           <For each={PAGES}>
             {(p) => (
               <Show when={tab() === p.id}>
-                <ScreenPanel page={p}>{SCREEN[p.id]()}</ScreenPanel>
+                <ScreenPanel page={p} ctx={ctx} />
               </Show>
             )}
           </For>
@@ -364,16 +328,27 @@ export function SettingsDialog(props: {
 }
 
 /**
- * One screen's panel: its title, its name in the rail (lib/settings/pages), then the screen. Until a
+ * One screen's panel: its title, its name in the rail (lib/settings/pages), then the screen, from its own chunk
+ * (./settings/screens.tsx). The title shows at once; under it a loading line until the chunk comes, or, when it
+ * fails, a banner whose Try Again loads it afresh. The head's where-and-save words read the declarations the
+ * chunk brings, so they come with the screen. Until a
  * screen is rebuilt on the kit, its own first heading may repeat that title (the same word twice,
  * one under the other): the frame keeps it for screen readers and its tests and hides it from view.
  */
-function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
+function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   let panel!: HTMLDivElement;
   const id = props.page.id;
+  const chunk = chunkState(() => screenChunks.load(id).finally(() => setScreensLoaded((n) => n + 1)));
+  const ready = () => {
+    const s = chunk.state();
+    return s.kind === "ready" ? s.value : null;
+  };
   /** Where the screen's settings are kept and how they save, when every one of them agrees (lib/settings/screen-scope).
       The place word is PLACES' own; whether a store syncs isn't shown at the head yet, so nothing reads the sync switch here. */
-  const scope = screenScope(id, () => false);
+  const scope = createMemo(() => {
+    const c = ready();
+    return c ? screenScope(id, () => false, c.decls) : {};
+  });
   onMount(() => {
     const quiet = () => {
       for (const h of panel.querySelectorAll<HTMLElement>("h3:not(.settings-page-title)")) {
@@ -423,10 +398,10 @@ function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
         <h3 class="settings-page-title" id={`settings-page-title-${id}`}>
           {props.page.title}
         </h3>
-        <Show when={scope.where || scope.save}>
+        <Show when={scope().where || scope().save}>
           <p class="settings-page-scope" data-item={`frame:${id}#where`}>
-            <Show when={scope.where}>{(w) => <span class="chip">{w().word}</span>}</Show>
-            <Show when={scope.save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
+            <Show when={scope().where}>{(w) => <span class="chip">{w().word}</span>}</Show>
+            <Show when={scope().save}>{(w) => <span class="settings-page-save">{w()}</span>}</Show>
           </p>
         </Show>
       </div>
@@ -437,29 +412,28 @@ function ScreenPanel(props: { page: SettingsPage; children: JSX.Element }) {
           </div>
         )}
       </Show>
-      {props.children}
+      <Switch>
+        <Match when={ready()}>{(c) => c().view(props.ctx)}</Match>
+        <Match when={chunk.state().kind === "failed"}>
+          <div class="settings-page-notice" data-item={`frame:${id}#chunk-error`}>
+            <Banner
+              tone="error"
+              title={`Couldn't load ${props.page.title}.`}
+              body="Check the connection to Sova, then try again."
+              action={
+                <button type="button" class="button button-sm" onClick={() => chunk.retry()}>
+                  Try Again
+                </button>
+              }
+            />
+          </div>
+        </Match>
+        <Match when={chunk.state().kind === "loading"}>
+          <p class="settings-intro" role="status" data-item={`frame:${id}#chunk-loading`}>
+            Loading {props.page.title}…
+          </p>
+        </Match>
+      </Switch>
     </div>
   );
-}
-
-/**
- * Accounts → Claude's line under its sign-ins (§app.claude-logins/cli-status): whether the Claude Code CLI was
- * found, and how many of its models the picker has. A line, not a control — the provider is always
- * on. Read when the tab opens (the panel is mounted only while its tab is): the probe spawns
- * `claude --version` on the server.
- */
-function ClaudeCliStatusLine() {
-  // Asked again when the program comes or goes, so the line never says missing beside an Add Login that works.
-  const [cliStatus] = createResource(() => `program ${accountSetup()?.claude.program}`, () => getClaudeCliStatus());
-  const statusLine = () => {
-    if (cliStatus.loading) return "Checking for the Claude Code CLI…";
-    const status = cliStatus.error ? undefined : cliStatus();
-    if (!status) return "";
-    if (status.error) return `Claude Code CLI: ${status.error}`;
-    const count = status.models ?? 0;
-    return count > 0
-      ? `Claude Code CLI ${status.version} · ${count} ${count === 1 ? "model" : "models"} in the picker.`
-      : `Claude Code CLI ${status.version} found, but no models are registered yet — start a session, or restart the server.`;
-  };
-  return <p class="settings-intro">{statusLine()}</p>;
 }

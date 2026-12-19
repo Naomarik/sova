@@ -36,8 +36,11 @@ type IdsOfKind<S extends Screen, K extends "action" | "fact"> = { [I in OwnIds<S
  */
 export const ROW_KINDS = ["switch", "choice", "number", "text", "list", "model"] as const;
 
-/** A parity target inside the screen: a frame part (`frame:<screen>#<part>`) or a part of one of its declarations. */
-export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}`;
+/**
+ * A parity target inside the screen: a frame part (`frame:<screen>#<part>`), a part of one of its declarations, or one
+ * of its declared actions by its own id (a page-only button the kit draws, such as a reset).
+ */
+export type PartOf<S extends Screen> = `frame:${S}#${string}` | `${OwnIds<S>}#${string}` | IdsOfKind<S, "action">;
 
 /**
  * Addresses a way in may open at, inside an item: a link, a search hit or an opener brings that item, or the part of

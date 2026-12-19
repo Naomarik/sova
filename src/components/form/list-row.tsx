@@ -9,7 +9,7 @@
  */
 import { Index, Show } from "solid-js";
 import type { RowProps } from "../../../shared/settings-kit";
-import { ChangedMark, RowLines, type LinesCopy } from "./rows";
+import { ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 export function ListRow(props: RowProps<string[]>) {
   const field = props.field;
@@ -17,15 +17,16 @@ export function ListRow(props: RowProps<string[]>) {
   const fid = `setting-${id}`;
   const items = (): readonly string[] => field.value() ?? [];
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [why() && `${fid}-why`, problem() && `${fid}-error`, `${fid}-hint`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  const off = () => field.disabled() !== null;
+  const describedBy = rowDescribedBy(field, fid, why);
   const set = (next: readonly string[]) => field.pick([...next]);
   return (
     <Show when={field.shown()}>
-      <div class="field row-list" data-item={id}>
+      <div class="field row-list" data-item={id} aria-busy={rowBusy(field)}>
         <span class="field-label" id={`${fid}-label`}>
           {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark /></Show>
+          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
         </span>
         <div class="list" role="group" aria-labelledby={`${fid}-label`}>
           <Index each={items()}>
@@ -37,7 +38,7 @@ export function ListRow(props: RowProps<string[]>) {
                   id={`${fid}-${i}`}
                   value={item()}
                   placeholder={(props.copy as { placeholder?: string } | undefined)?.placeholder}
-                  disabled={why() !== null}
+                  disabled={off()}
                   aria-label={`${field.decl.label} ${i + 1}`}
                   aria-invalid={problem() ? "true" : undefined}
                   aria-describedby={describedBy()}
@@ -49,8 +50,9 @@ export function ListRow(props: RowProps<string[]>) {
                 <button
                   type="button"
                   class="button button-sm button-ghost"
-                  disabled={why() !== null}
+                  disabled={off()}
                   aria-label={`Remove ${field.decl.label} ${i + 1}`}
+                  aria-describedby={describedBy()}
                   onClick={() => set(items().filter((_, j) => j !== i))}
                 >
                   Remove
@@ -63,7 +65,7 @@ export function ListRow(props: RowProps<string[]>) {
           <button
             type="button"
             class="button button-sm"
-            disabled={why() !== null}
+            disabled={off()}
             aria-describedby={describedBy()}
             onClick={() => set([...items(), ""])}
           >

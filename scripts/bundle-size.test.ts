@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FIRST_LOAD_LIMIT, firstLoadFiles, measureFirstLoad } from "./bundle-size.ts";
+import { FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, firstLoadFiles, measureFirstLoad, measureSettings } from "./bundle-size.ts";
 
 function fixture() {
   const dist = mkdtempSync(join(tmpdir(), "sova-bundle-size-"));
@@ -52,4 +52,49 @@ test("a named first-load file that is missing fails rather than measuring less",
   const dist = fixture();
   writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify({ first: ["/assets/missing.js"] }));
   assert.throws(() => measureFirstLoad(dist), /ENOENT|no such file/i);
+});
+
+/** The fixture with a chunk graph: the entry and vendor first; the Settings frame imports a shared helper and its CSS,
+    and loads two screens later: one shares the frame's helper and the entry's vendor and adds its own part, one is
+    already loaded through another way and adds nothing. */
+function settingsFixture() {
+  const dist = fixture();
+  const node = (module: string | null, imports: string[] = [], dynamic: string[] = [], css: string[] = []) => ({ module, imports, dynamic, css });
+  const graph = {
+    "/assets/entry.js": node("src/main.tsx", ["/assets/vendor.js"], ["/assets/frame.js"]),
+    "/assets/vendor.js": node(null),
+    "/assets/frame.js": node(SETTINGS_FRAME_MODULE, ["/assets/vendor.js", "/assets/helper.js"], ["/assets/screen.js", "/assets/helper.js"], ["/assets/frame.css"]),
+    "/assets/helper.js": node(null),
+    "/assets/screen.js": node("src/components/GeneralSettings.tsx", ["/assets/helper.js", "/assets/vendor.js", "/assets/part.js"]),
+    "/assets/part.js": node(null),
+  };
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify({ first: ["/assets/entry.js", "/assets/vendor.js", "/assets/entry.css"], chunks: Object.keys(graph), graph }));
+  for (const file of ["frame.js", "helper.js", "screen.js", "part.js", "frame.css"]) writeFileSync(join(dist, "assets", file), `/* ${file} */\n`.repeat(50));
+  return dist;
+}
+
+test("the Settings frame is its chunk, what that imports and its CSS, less the first load", () => {
+  const load = measureSettings(settingsFixture())!;
+  assert.deepEqual(load.frame.files, ["/assets/frame.css", "/assets/frame.js", "/assets/helper.js"]);
+  assert.ok(load.frame.gzip > 0);
+});
+
+test("each chunk the frame loads later counts only what neither the first load nor the frame holds", () => {
+  const load = measureSettings(settingsFixture())!;
+  assert.deepEqual(
+    load.later.map((c) => [c.name, c.files]),
+    [["src/components/GeneralSettings.tsx", ["/assets/part.js", "/assets/screen.js"]]],
+    "the screen's chunk and its own part; the frame's helper, loaded by import() too, is not a later chunk",
+  );
+});
+
+test("no chunk graph, or no frame in it, is no answer rather than a frame of nothing", () => {
+  assert.equal(measureSettings(fixture()), null);
+  const dist = settingsFixture();
+  writeFileSync(join(dist, "assets", "sova-chunks.json"), JSON.stringify({ first: [], graph: { "/assets/entry.js": { module: "src/main.tsx", imports: [], dynamic: [], css: [] } } }));
+  assert.equal(measureSettings(dist), null);
+});
+
+test("the Settings limits: the frame's is under each later chunk's", () => {
+  assert.ok(SETTINGS_FRAME_LIMIT > 0 && SETTINGS_FRAME_LIMIT < SETTINGS_LATER_LIMIT);
 });

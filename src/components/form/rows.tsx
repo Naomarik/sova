@@ -11,12 +11,14 @@
  * Marks and look (design J): the row carries `data-item="<id>"`, an option `"<id>#<part>"` (its value,
  * or `OptionCopy.part`), the hint and when-line `"<id>#applies"` (the when words are a placeholder span
  * `data-when` for the frame's words function), and each page-added note `"<id>#<part>"`. A changed row
- * says "Changed" (dot and word, never a bar at the left edge). A disabled row says why. The choice
+ * says "Changed" (dot and word, never a bar at the left edge): a description of its control, never part of its name.
+ * A disabled row says why, once the screen has read; while it reads, the page says "Not read yet." once and each
+ * row is only aria-busy, drawn at its final height. The choice
  * row is a card with a round radio dot and an even outline. Classes are base.css's, plus the J classes
  * the frame's stylesheet still has to port: .choices .choice .choice-text .choice-title .choice-desc
  * .toggle-text .toggle-title .toggle-desc .num-line .confirm .confirm-actions, and a fieldset.field reset.
  */
-import { createSignal, For, Show } from "solid-js";
+import { createContext, createSignal, For, Match, Show, Switch, useContext, type JSX } from "solid-js";
 import type {
   ActionBinding,
   ButtonRowProps,
@@ -35,14 +37,67 @@ const keyOf = (value: unknown): string => (value === null ? "null" : String(valu
 /** The copy of a page's row, loosely, for the shared parts (hint and notes). */
 export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>> };
 
-/** The word a changed row carries (J-008): dot and word, never a bar or an underline. */
-export function ChangedMark() {
+/**
+ * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
+ * label's name, so the row's name stays its label. The control names the plain word (`changedId`, visually hidden)
+ * in its aria-describedby, which still reads it: "Changed" as written, never the chip's styled capitals.
+ */
+export function ChangedMark(props: { fid: string }) {
   return (
-    <span class="chip row-changed">
-      <i class="chip-dot" aria-hidden="true" />
-      Changed
-    </span>
+    <>
+      <span class="chip row-changed" aria-hidden="true">
+        <i class="chip-dot" aria-hidden="true" />
+        Changed
+      </span>
+      <span class="visually-hidden" id={changedId(props.fid)} aria-hidden="true">
+        Changed
+      </span>
+    </>
   );
+}
+
+/** The id of a row's Changed word, for its control's aria-describedby. */
+export const changedId = (fid: string): string => `${fid}-changed`;
+
+/** The id of the page's one "Not read yet." line (PageView), which every control names while its form reads. */
+export const readLineId = (screen: string): string => `settings-${screen}-not-read`;
+
+/**
+ * The page's reading state for rows that have no form of their own (a button row): its screen, for the line's id,
+ * and whether any of its forms reads now. PageView provides it; a row drawn alone reads as never reading.
+ */
+const PageReading = createContext<{ screen: string; reading: () => boolean } | null>(null);
+
+/** Draws its children inside a page's reading state (PageView; a test draws a button row in it). */
+export function ReadingScope(props: { screen: string; reading: () => boolean; children: JSX.Element }): JSX.Element {
+  return <PageReading.Provider value={{ screen: props.screen, reading: props.reading }}>{props.children}</PageReading.Provider>;
+}
+
+/** Whether the row's form is reading now: not read, and its read hasn't failed (a failed read is the page's banner). */
+export const rowReading = (field: FieldBinding<any>): boolean => !field.form.loaded() && field.form.loadError() === null;
+
+/** The page's line, for a control's aria-describedby while its form reads; else nothing. */
+export const readingId = (field: FieldBinding<any>): string | false => rowReading(field) && readLineId(field.form.screen);
+
+/**
+ * Why a row's control is off, drawn under the row only once the screen has read: while it reads, the page says
+ * "Not read yet." once (PageView) and each control names that line as its description; the row draws nothing
+ * there, so it keeps its final height. The control is still off then (`field.disabled()` answers "Not read yet.").
+ * After a failed read the page's banner says why.
+ */
+export function rowWhy(field: FieldBinding<any>): () => string | null {
+  return () => (field.form.loaded() ? field.disabled() : null);
+}
+
+/** A row's root while its form reads, and only then: busy, for screen readers only. */
+export const rowBusy = (field: FieldBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
+
+/** A row's description ids: the page's reading line, why it is off, its problem, that it changed, its hint. */
+export function rowDescribedBy(field: FieldBinding<any>, fid: string, why: () => string | null, opts: { reading?: boolean } = {}): () => string {
+  return () =>
+    [opts.reading !== false && readingId(field), why() && `${fid}-why`, field.problem() && `${fid}-error`, field.dirty() && changedId(fid), `${fid}-hint`]
+      .filter(Boolean)
+      .join(" ");
 }
 
 /**
@@ -77,16 +132,16 @@ export function SwitchRow(props: RowProps<boolean>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [why() && `${fid}-why`, problem() && `${fid}-error`, `${fid}-hint`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  const describedBy = rowDescribedBy(field, fid, why);
   return (
     <Show when={field.shown()}>
-      <div class="field setrow row-switch" data-item={id}>
+      <div class="field setrow row-switch" data-item={id} aria-busy={rowBusy(field)}>
         <label class="toggle toggle-switch spread">
           <span class="toggle-text">
             <span class="toggle-title">
               {field.decl.label}
-              <Show when={field.dirty()}> <ChangedMark /></Show>
+              <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
             </span>
           </span>
           <input
@@ -94,7 +149,7 @@ export function SwitchRow(props: RowProps<boolean>) {
             role="switch"
             id={fid}
             checked={field.value() === true}
-            disabled={why() !== null}
+            disabled={field.disabled() !== null}
             aria-invalid={problem() ? "true" : undefined}
             aria-describedby={describedBy()}
             onChange={(e) => field.pick(e.currentTarget.checked)}
@@ -120,18 +175,19 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const id = field.decl.id;
   const fid = `setting-${id}`;
   const problem = () => field.problem();
-  const why = () => field.disabled();
-  const describedBy = () => [why() && `${fid}-why`, problem() && `${fid}-error`, `${fid}-hint`].filter(Boolean).join(" ");
+  const why = rowWhy(field);
+  // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
+  const describedBy = rowDescribedBy(field, fid, why, { reading: false });
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];
   };
   return (
     <Show when={field.shown()}>
-      <fieldset class="field row-choice" data-item={id} aria-describedby={describedBy()}>
+      <fieldset class="field row-choice" data-item={id} aria-busy={rowBusy(field)} aria-describedby={describedBy()}>
         <legend class="field-label">
           {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark /></Show>
+          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
         </legend>
         <div class="choices">
           <For each={field.decl.choices ?? []}>
@@ -139,6 +195,8 @@ export function ChoiceRow<T>(props: RowProps<T>) {
               const key = keyOf(value);
               const copy = words(value);
               const part = copy?.part ?? key;
+              // The radio's name is the card's title only; its sentence is its description, not part of its name.
+              const oid = `${fid}-${key}`;
               return (
                 <label class="choice" data-item={`${id}#${part}`}>
                   <input
@@ -146,14 +204,24 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     name={fid}
                     value={key}
                     checked={Object.is(field.value(), value)}
-                    disabled={why() !== null}
+                    disabled={field.disabled() !== null}
                     aria-invalid={problem() ? "true" : undefined}
+                    aria-labelledby={`${oid}-title`}
+                    aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined}
                     onChange={() => field.pick(value)}
                   />
                   <span class="toggle-box" aria-hidden="true" />
                   <span class="choice-text">
-                    <span class="choice-title">{copy?.label ?? key}</span>
-                    <Show when={copy?.hint}>{(hint) => <span class="choice-desc">{hint()}</span>}</Show>
+                    <span class="choice-title" id={`${oid}-title`}>
+                      {copy?.label ?? key}
+                    </span>
+                    <Show when={copy?.hint}>
+                      {(hint) => (
+                        <span class="choice-desc" id={`${oid}-desc`}>
+                          {hint()}
+                        </span>
+                      )}
+                    </Show>
                   </span>
                 </label>
               );
@@ -176,10 +244,11 @@ export function ChoiceRow<T>(props: RowProps<T>) {
  * describedBy are getters, read by the kit field under its own reactive scope.
  */
 function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: string, id: string, unit?: string) {
+  const why = rowWhy(field);
   const label = (
     <>
       {field.decl.label}
-      <Show when={field.dirty()}> <ChangedMark /></Show>
+      <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
     </>
   );
   const hint = <RowLines id={id} copy={copy} />;
@@ -202,7 +271,7 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
       return field.disabled() !== null;
     },
     get describedBy() {
-      return field.disabled() ? `${fid}-why` : undefined;
+      return [readingId(field), why() && `${fid}-why`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
     },
     onInput: (raw: string) => field.input(raw),
   };
@@ -213,11 +282,11 @@ export function NumberRow<T extends number | null>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const why = () => field.disabled();
+  const why = rowWhy(field);
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id, (props.copy as { unit?: string } | undefined)?.unit);
   return (
     <Show when={field.shown()}>
-      <div class="row-number" data-item={id}>
+      <div class="row-number" data-item={id} aria-busy={rowBusy(field)}>
         <NumberField {...box} inputClass="input-num" />
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>
@@ -230,13 +299,13 @@ export function TextRow<T extends string>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const why = () => field.disabled();
+  const why = rowWhy(field);
   const rule = field.decl.rule;
   const long = rule?.kind === "text" && rule.max >= 1000;
   const box = boxProps(field, props.copy as LinesCopy | undefined, fid, id);
   return (
     <Show when={field.shown()}>
-      <div class="row-text" data-item={id}>
+      <div class="row-text" data-item={id} aria-busy={rowBusy(field)}>
         {long ? <TextArea {...box} /> : <TextField {...box} />}
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`}>{w()}</span>}</Show>
       </div>
@@ -244,35 +313,39 @@ export function TextRow<T extends string>(props: RowProps<T>) {
   );
 }
 
-/** A read-only fact: its label, then what it says now (or that it is still reading, or why it failed). */
+/**
+ * A read-only fact: its label, then one value slot that says what it says now, or that it is still reading, or why
+ * its read failed. A fact has a read of its own, which lands or fails on its own, so it keeps its own "Reading…";
+ * but while the page's form read also runs and the fact has nothing yet, only the page's line speaks ("Not read
+ * yet.") and the slot waits blank. The slot is the same one-line element in every state (blank: a no-break space),
+ * so the row keeps its height when the value lands. The row is busy only while the fact's own read runs.
+ */
 export function FactRow(props: FactRowProps) {
   const fact: FactBinding = props.fact;
   const id = fact.decl.id;
+  const page = useContext(PageReading);
+  const waiting = () => fact.loading() && fact.text() === null && page !== null && page.reading();
   return (
-    <div class="field row-fact" data-row={id} data-item={id}>
+    <div class="field row-fact" data-row={id} data-item={id} aria-busy={fact.loading() ? "true" : undefined}>
       <span class="field-label">{fact.decl.label}</span>
       <Show when={props.hint}>
         <span class="field-hint row-hint">{props.hint}</span>
       </Show>
-      <Show
-        when={fact.loading()}
-        fallback={
-          <Show
-            when={fact.error()}
-            fallback={<Show when={fact.text()}>{(text) => <span class="fact-value">{text()}</span>}</Show>}
-          >
+      <span class="fact-value">
+        <Switch fallback={fact.text() ?? "\u00a0"}>
+          <Match when={waiting()}>{"\u00a0"}</Match>
+          <Match when={fact.loading()}>
+            <span class="field-hint row-loading">Reading…</span>
+          </Match>
+          <Match when={fact.error()}>
             {(err) => (
               <span class="field-error" role="alert">
                 {err()}
               </span>
             )}
-          </Show>
-        }
-      >
-        <span class="field-hint row-loading" aria-busy="true">
-          Reading…
-        </span>
-      </Show>
+          </Match>
+        </Switch>
+      </span>
     </div>
   );
 }
@@ -301,8 +374,14 @@ export function ButtonRow(props: ButtonRowProps) {
   const press = () => {
     void action.press(ask);
   };
+  // While its page reads and it is off, it waits as a field row does: it names the page's one "Not read yet." line,
+  // draws no why line of its own, and its row is busy until the read ends.
+  const page = useContext(PageReading);
+  const reading = () => page !== null && page.reading() && action.disabled() !== null;
+  const why = () => (reading() ? null : action.disabled());
+  const whyId = `action-${id}-why`;
   return (
-    <div class="field row-button" data-row={id}>
+    <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
       <div class="cluster">
         <button
           type="button"
@@ -310,6 +389,7 @@ export function ButtonRow(props: ButtonRowProps) {
           data-item={id}
           disabled={action.disabled() !== null || action.running()}
           aria-busy={action.running() ? "true" : undefined}
+          aria-describedby={[reading() && readLineId(page!.screen), why() && whyId].filter(Boolean).join(" ") || undefined}
           onClick={press}
         >
           {action.decl.label}
@@ -340,7 +420,13 @@ export function ButtonRow(props: ButtonRowProps) {
           </span>
         )}
       </Show>
-      <Show when={action.disabled()}>{(why) => <span class="field-hint row-why">{why()}</span>}</Show>
+      <Show when={why()}>
+        {(w) => (
+          <span class="field-hint row-why" id={whyId}>
+            {w()}
+          </span>
+        )}
+      </Show>
     </div>
   );
 }

@@ -176,7 +176,7 @@ test("a section is a destination only while it has a heading and is shown and av
 });
 
 test("a declaration with a searchLabel shows it as the hit label, and its plain label is still findable", () => {
-  // A fixture declaration with the optional searchLabel (cast: the field reaches declare.ts after the foundation merge).
+  // A fixture declaration with the optional searchLabel.
   const fixture = setting<boolean>({
     id: "decisions.fixture-label",
     kind: "switch",
@@ -188,7 +188,7 @@ test("a declaration with a searchLabel shows it as the hit label, and its plain 
     key: "x",
     save: "staged",
     followers: [{ context: "decisions", when: "next-check", by: ["server/x.ts"] }],
-  } as never);
+  });
   const opts = { declarations: [fixture] };
   const entry = entryOf(fixture.id, opts);
   assert.ok(entry, "the fixture declaration is listed");
@@ -222,18 +222,28 @@ test("\"Organizations\" finds the organizations screen, titled Hand-off defaults
   assert.ok(searchSettings("Hand-off sessions").some((h) => h.id === "organizations.messages-max"));
 });
 
-test("no label search lists needs a search label any more: no placeholder, none twice on one screen", () => {
-  // The foundation's search labels (shared/settings/declare.ts searchLabel) closed the open exceptions: each entry reads
-  // its search label where one is declared, so no listed label holds a placeholder or reads twice on one screen.
+test("every real declaration's hit label is free of placeholders and unique on its screen (search labels in place)", () => {
   const entries = buildIndex(PAGES).filter((e) => e.id);
-  assert.deepEqual(entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort(), []);
-  for (const e of entries) assert.equal(e.label, searchLabelOf(declOf(e.id!)!), `${e.id}: the entry reads its search label`);
+  const placeholders = entries.filter((e) => /<[^>]+>/.test(e.label)).map((e) => e.id!).sort();
+  assert.deepEqual(placeholders, [], "no hit label shows a placeholder");
   const twice = new Map<string, string[]>();
   for (const e of entries) {
     const key = `${e.screen} :: ${e.label}`;
     twice.set(key, [...(twice.get(key) ?? []), e.id!]);
   }
-  assert.deepEqual([...twice.entries()].filter(([, ids]) => ids.length > 1), []);
+  const groups = [...twice.entries()].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, ids.sort()] as const).sort();
+  assert.deepEqual(groups, [], "no two hits on one screen share a label");
+  // The search label is what the hit shows, wherever one is declared.
+  for (const e of entries) assert.equal(e.label, searchLabelOf(declOf(e.id!)!));
+});
+
+test("an injected declaration reusing a real id is found by its own words, never the real one's", () => {
+  searchSettings("Eagerness"); // the real declaration's words are read first
+  const real = declOf("alignment.eagerness")!;
+  const twin = { ...real, label: "Twin label", words: ["twin words"], aliases: [] } as typeof real;
+  const opts = { declarations: [twin] };
+  assert.ok(searchSettings("twin words", opts).some((h) => h.id === twin.id), "found by its own words");
+  assert.ok(!searchSettings("align mode", opts).some((h) => h.id === twin.id), "not by the real declaration's");
 });
 
 test("the find box's count reads all 22, from the page list, and an empty query matches nothing", () => {

@@ -80,7 +80,7 @@ export const ALIGNMENT = screen("alignment", {
         context: "page",
         when: "at-once",
         note: "stages Eagerness, Writing style and Draw when it helps back to their defaults; Save Changes writes them, as any edit (Adversarial review keeps its value)",
-        by: ["src/lib/alignment-draft.ts"],
+        by: ["src/components/form/page.tsx", "src/lib/settings-pages/alignment.ts"],
       },
     ],
   }),

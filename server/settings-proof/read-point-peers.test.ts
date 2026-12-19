@@ -15,7 +15,7 @@
 // reading the sources for the scan; meshInForce itself is a JSON parse and one validatePeers over the file.
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
@@ -264,6 +264,63 @@ describe("the mesh runtime hands each setting out through the read point", () =>
   });
 });
 
+describe("a damaged peers.json never hands out default settings beside the peer list the runtime holds", () => {
+  const B_PEER = { id: "b", label: "B", nodeId: "nB", dnsName: "b.lab.ts.net" };
+  const goodDoc = () => ({
+    version: 1,
+    self: { id: "box", label: "Stored Name", home: { path: realpathSync(dirname(peersFile())), ...(homeDeps.machine() ? { machine: homeDeps.machine() } : {}) } },
+    peers: [B_PEER],
+    sync: { settings: false, themes: false, extensions: false, logins: false },
+    frontDoor: "https://door-a.example",
+    loginKinds: "api-keys",
+  });
+  const GOOD = { hostLabel: "Stored Name", sync: { settings: false, themes: false, extensions: false, logins: false }, frontDoor: "https://door-a.example", loginKinds: "api-keys" } as const;
+  const settingsOf = (s: { hostLabel: string; sync: Record<string, boolean>; frontDoor: string | null; loginKinds?: string }) => ({
+    hostLabel: s.hostLabel,
+    sync: s.sync,
+    frontDoor: s.frontDoor,
+    loginKinds: s.loginKinds ?? "all",
+  });
+  const damage: Record<string, (file: string) => void> = {
+    "not JSON": (file) => writeFileSync(file, "not json"),
+    "one value of the wrong type": (file) => writeFileSync(file, JSON.stringify({ ...goodDoc(), sync: { logins: "no" } })),
+    "a peer entry the owner refuses": (file) => writeFileSync(file, JSON.stringify({ ...goodDoc(), peers: [{ ...B_PEER, nodeId: "" }] })),
+    "an empty file": (file) => writeFileSync(file, ""),
+    "a deleted file": (file) => rmSync(file, { force: true }),
+  };
+
+  test("each of the five kinds of damage: keep the last good settings with the held peer list, or turn the mesh off, never defaults", async () => {
+    for (const [how, hurt] of Object.entries(damage)) {
+      const file = peersFile();
+      writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+      reloadMesh();
+      assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], `${how}: loaded with one peer`);
+      assert.equal(meshApi.enabled(), true, `${how}: the mesh is on`);
+      assert.deepEqual(settingsOf(meshApi.settings()), GOOD, `${how}: before the damage`);
+      hurt(file);
+      // Asked without a reload: no reloadMesh, no meshApi.config(), no peer call that notices the stat.
+      const asked = meshApi.settings();
+      const on = meshApi.enabled();
+      const held = meshApi.peers().map((p) => p.id);
+      if (on && held.length > 0) {
+        // The runtime still holds the peer list: every hand-out gives the settings it last loaded, never defaults.
+        assert.deepEqual(settingsOf(asked), GOOD, `${how}: meshApi.settings keeps the last good settings while the peer list is held`);
+        assert.deepEqual(settingsOf(readMeshSettings()), GOOD, `${how}: readMeshSettings keeps the last good settings`);
+        assert.equal(meshSelf().label, GOOD.hostLabel, `${how}: meshSelf keeps the last good name`);
+        const c = readMeshConfig();
+        assert.ok(c, `${how}: readMeshConfig still answers while the peer list is held`);
+        assert.deepEqual({ sync: c.sync, frontDoor: c.frontDoor, loginKinds: c.loginKinds ?? "all" }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor, loginKinds: GOOD.loginKinds }, `${how}: readMeshConfig keeps the last good settings`);
+        const card = await meshCardState();
+        assert.deepEqual({ sync: card.sync, frontDoor: card.frontDoor }, { sync: GOOD.sync, frontDoor: GOOD.frontDoor }, `${how}: meshCardState keeps the last good settings`);
+      } else {
+        // Off at once: no peer list is in use beside any setting.
+        assert.equal(on, false, `${how}: the mesh is off at once`);
+        assert.deepEqual(held, [], `${how}: no peer list is held`);
+      }
+    }
+  });
+});
+
 // ── The scan ────────────────────────────────────────────────────────────────
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -284,6 +341,7 @@ const ACCESS = [/\.frontDoor\b/, /\bself(?:\(\))?\??\.label\b/, /\.loginKinds\b/
 const SHOW_ONLY: Record<string, string> = {
   "server/auth-hosts-wiring.ts": "hands the mesh's names, the front door among them, to the auth gate (server/auth.ts setAuthHosts, a place), which reads them at each request",
   "server/sova-mesh-settings.ts": "a Create chat's mesh settings card reads and writes the file as Settings → Mesh does",
+  "shared/mesh-access.ts": "the shared mesh view types and the pure selfNameOf reader (its own `.self?.label` is naming a host, not reading a Mesh setting); the client's mesh state and the server's resync card both use it",
   "shared/settings/mesh.ts": "the declarations themselves: a key's name is no read",
   "src/lib/settings-forms/mesh.ts": "Settings → Mesh's own form: reads the row's GET and saves the seven settings",
 };

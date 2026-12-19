@@ -156,7 +156,7 @@ export function SwitchRow(props: RowProps<boolean>) {
           />
           <span class="toggle-box" aria-hidden="true" />
         </label>
-        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`}>{p()}</span>}</Show>
+        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
@@ -228,7 +228,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
             }}
           </For>
         </div>
-        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`}>{p()}</span>}</Show>
+        <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
           <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
         </span>
@@ -267,6 +267,7 @@ function boxProps<T>(field: FieldBinding<T>, copy: LinesCopy | undefined, fid: s
     get error() {
       return field.problem();
     },
+    errorMark: `${id}#problems`,
     get disabled() {
       return field.disabled() !== null;
     },

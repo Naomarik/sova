@@ -95,7 +95,7 @@ describe("model row: worker picker (Backend, Model, Effort)", () => {
       rows.ModelRow({ field: badField, copy: { picker: "worker" } }),
     );
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error">Choose a model\.<\/span>/);
+    assert.match(bad, /<span class="field-error" id="setting-memory\.fallback-error" data-item="memory\.fallback#problems">Choose a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3, "each select");
     assert.match(bad, /aria-describedby="setting-memory\.fallback-error setting-memory\.fallback-hint"/);
 
@@ -178,7 +178,7 @@ describe("model row: pick picker (Provider, Model, Thinking)", () => {
     const badField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "pick" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
-    assert.match(bad, /Pick a model\./);
+    assert.match(bad, /<span class="field-error" id="setting-organizations\.assistant-model-error" data-item="organizations\.assistant-model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 3);
     const offField = await bindForTest("organizations.assistant-model", { stored: { model: "zai/glm-5.3" } }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "pick" } }));
@@ -220,6 +220,7 @@ describe("model row: ref picker (a model ref over the model list)", () => {
     const badField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { problem: () => "Pick a model." });
     const bad = html(() => rows.ModelRow({ field: badField, copy: { picker: "ref" } }));
     assert.equal(count(bad, /class="field-error"/g), 1);
+    assert.match(bad, /<span class="field-error" id="setting-overseer\.model-error" data-item="overseer\.model#problems">Pick a model\.<\/span>/);
     assert.equal(count(bad, /aria-invalid="true"/g), 1);
     const offField = await bindForTest("overseer.model", { stored: "zai/glm-5.3" }, { disabled: () => "Saving…" });
     const off = html(() => rows.ModelRow({ field: offField, copy: { picker: "ref" } }));

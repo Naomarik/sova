@@ -113,6 +113,19 @@ describe("what a landing runs", () => {
     for (const f of ["src/components/Sidebar.tsx", "package.json", "server/merge-queue/run.ts", "src/lib/settings-forms-roundtrip.test.ts"]) assert.ok(!run([f]).ran.includes("forms"), f);
   });
 
+  test("a typing fixture or its test-only builder change runs Forms in a browser (the one Chrome file)", () => {
+    const chrome = "server/forms-dialog-frame-browser.integration.test.ts";
+    assert.equal(groupOf(chrome)?.name, "forms", "the one Chrome file is in the group");
+    for (const f of ["server/typing-fixture/Fixture.tsx", "server/typing-fixture-build.test.helper.ts"]) {
+      assert.deepEqual(triggersHit([f]).forms, [f], `${f} triggers forms`);
+      for (const mode of ["landing", "changed"] as const) {
+        const r = selectFiles([chrome, everyday], [f], { mode });
+        assert.ok(r.ran.includes("forms"), `${f} (${mode}) runs forms`);
+        assert.ok(r.files.includes(chrome), `${f} (${mode}) selects the Chrome file`);
+      }
+    }
+  });
+
   test("Forms in a browser keeps the Chrome files left on disk: they fire on form code and kept screen parts, and not on server/updates/routes.ts", () => {
     // The files the group still runs, read from disk: settings-browser and each area's forms-<area>-browser file.
     const chrome = ["server/settings-browser.integration.test.ts", ...globSync("server/forms-*browser.integration.test.ts", { cwd: REPO })].sort();

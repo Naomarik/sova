@@ -40,7 +40,8 @@ function server(s: { briefing: boolean; cpu: boolean; keyFrom?: "file" | "env"; 
 
 const BRIEF = "experimental.briefing-mode";
 const CPU = "general.agent-cpu";
-const finds = async (query: string, id: string): Promise<boolean> => findSettings(query, await readSettingsFacts()).some((h) => h.id === id);
+// A kit-drawn screen's section of one item folds the setting hit into the section hit, which names the row it opens (item).
+const finds = async (query: string, id: string): Promise<boolean> => findSettings(query, await readSettingsFacts()).some((h) => h.id === id || h.item === id);
 
 test("the find box finds a guarded setting only while the server says it is shown and available", async () => {
   for (const briefing of [true, false]) {

@@ -23,8 +23,25 @@ import { UPDATES_ACTIONS, UPDATES_BINDINGS } from "./updates.test.helper";
 import { MOVE_CHATS } from "./chats-folder.test.helper";
 
 const done = () => new Response("{}");
+/**
+ * Lets a chat the proof made go, once nothing more observes it: a chat left held and pristine is rebuilt by another
+ * setting's save (server/projects/skills-chats.ts refreshFolderChats), which only made those saves slower here. The
+ * session file it wrote stays on disk, which is the place's own observation.
+ */
+async function release(path: string): Promise<void> {
+  const { closeChat } = await import("../../chat-handle");
+  await closeChat(path, "the settings proof let it go").catch(() => {});
+}
 /** A page drawn before the save redraws from the page's signal: Solid's server build here draws once. */
-const DRAWN = { pending: "a view drawn before the save, which the page redraws from its signal: Solid's server build here draws once" } as const;
+/**
+ * An already-open page at a moment that follows at once: the page's own reactive read (this process's module, the one
+ * the page loaded) is taken before the save and read again after it. Solid's reactive build is proven in
+ * src/lib/general-open-page.browser.test.ts: a render effect held on each reading follows the screen's own form save.
+ */
+const openPage = <O>(read: () => Promise<O>) => ({
+  take: async () => ({ opened: await read() }),
+  observe: async (_h: unknown) => read(),
+});
 
 /** A page loading next: the module loaded again (its own copy, as a new page has), reading this browser's storage. */
 let pages = 0;
@@ -177,7 +194,14 @@ async function aWorkerOf(env: ProofEnv, parent: string): Promise<string> {
 }
 const workerExpect = (v: boolean) => (v ? "its own home, its record beside it" : "pi's folder");
 /** A thing made before the save: where it is written stays where it was. */
-const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({ take: make, observe: async (path: unknown) => layoutOf(path as string) });
+const madeBefore = (make: (env: ProofEnv) => Promise<string>) => ({
+  take: make,
+  observe: async (path: unknown) => {
+    const said = await layoutOf(path as string);
+    await release(path as string);
+    return said;
+  },
+});
 
 // ---- New context files and skills start on ---------------------------------------------------------------------
 
@@ -210,8 +234,51 @@ function onTheProofModel(env: ProofEnv): void {
   writeFileSync(join(env.agentDir, "settings.json"), JSON.stringify({ defaultProvider: provider, defaultModel: model, defaultThinkingLevel: "off", retry: { enabled: false } }));
   writeFileSync(join(env.agentDir, "model-policy.json"), JSON.stringify({ version: 1, disabledProviders: ["claude-code"], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] }));
 }
+let proofTurns = 0;
+/**
+ * One message into the chat at `path`, as the page's send reaches it (chat.handle prompt, the same call profiles'
+ * proof helper makes), and its turn's model request body: the request goes to the proof's offline model address and
+ * fails there at once. The observation is that request's own text, so only the request is waited for (a promise the
+ * fetch stub answers), never the mirror polled. Each turn's chat is new (or, for a handle, re-held after dispose), so
+ * nothing waits for a previous turn's end.
+ */
+async function aTurnRequest(path: string): Promise<string> {
+  const { acquireChat } = await import("../../chat-manager");
+  const chat = await acquireChat(path);
+  const was = globalThis.fetch;
+  const text = `Go on. (proof turn ${++proofTurns})`;
+  let body: string | undefined;
+  let heard!: (b: string) => void;
+  let heardTimer: ((err: Error) => void) | undefined;
+  const timer = setTimeout(() => heardTimer?.(new Error(`the turn's model request never came: ${text}`)), 10_000);
+  timer.unref?.();
+  const heardBody = new Promise<string>((resolve, reject) => {
+    heard = (b) => {
+      clearTimeout(timer);
+      resolve(b);
+    };
+    heardTimer = reject;
+  });
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("http://127.0.0.1:9/") && body === undefined) {
+      const sent = typeof init?.body === "string" ? init.body : await new Request(input as Request, init).text();
+      if (sent.includes(text)) {
+        body = sent;
+        heard(sent);
+      }
+    }
+    return was(input, init);
+  }) as typeof fetch;
+  try {
+    chat.handle({ send: () => {} } as never, { type: "prompt", text } as never);
+    return await heardBody;
+  } finally {
+    globalThis.fetch = was;
+  }
+}
 /** A turn of the chat at `path`: whether the folder's context file is in the model request it sends. */
-const aTurnOf = async (env: ProofEnv, path: string) => markerIn(await (await import("./profiles.test.helper")).aTurn(env, path));
+const aTurnOf = async (_env: ProofEnv, path: string) => markerIn(await aTurnRequest(path));
 /**
  * A chat whose first message went before the save: its next turn, on a build made after it. (One opened but not sent yet is still a new chat: its
  * build reads the switch again at its first send, and the save tells such chats, server/projects/skills-chats.ts.)
@@ -226,7 +293,10 @@ const startedBefore = (make: (env: ProofEnv) => Promise<string>) => ({
   observe: async (path: unknown, env: ProofEnv) => {
     const p = path as string;
     await (await import("../../chat-manager")).disposeHeldChat(p, "the settings proof let it go");
-    return aTurnOf(env, await (await import("./profiles.test.helper")).hold(p));
+    const held = await (await import("./profiles.test.helper")).hold(p);
+    const said = await aTurnOf(env, held);
+    await release(held);
+    return said;
   },
 });
 
@@ -377,7 +447,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/Sidebar.tsx (the Recent region, and src/lib/recent-preload.ts its preload): src/lib/recent.ts sidebarRecent, the count as set by setRecentCount",
           observe: async () => recentRows(await import("../../../src/lib/recent")),
           expect: (v: number) => v,
-          opened: DRAWN,
+          opened: openPage(async () => recentRows(await import("../../../src/lib/recent"))),
         },
         {
           seam: "src/components/Sidebar.tsx on a page loading next: src/lib/recent.ts sidebarRecent, the count as the module reads this browser's storage",
@@ -397,7 +467,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/Thread.tsx (a transcript's working rows and blocks): src/lib/work-compression.ts workRuns and drawsWhenCompressed, as set by setCompressWork",
           observe: async () => runsOf(await import("../../../src/lib/work-compression")),
           expect: runsExpect,
-          opened: DRAWN,
+          opened: openPage(async () => runsOf(await import("../../../src/lib/work-compression"))),
         },
         {
           seam: "src/components/Thread.tsx on a page loading next: src/lib/work-compression.ts workRuns and drawsWhenCompressed, as the module reads this browser's storage",
@@ -406,7 +476,7 @@ const GENERAL_SETTINGS = {
           opened: { none: "a page loading next reads the storage as it loads; one loaded before the save is the page above" },
         },
         // Thread.tsx's second use of the switch, in its own markup: whether a streaming row is wrapped as a chain row.
-        { pending: "the live row's wrap (<Show when={compressWork()}> around a streaming block): drawn only by the streaming transcript, which this world doesn't draw", by: "src/components/Thread.tsx" },
+        { pending: "the live row's wrap (<Show when={compressWork()}> around a streaming block): drawn only by the streaming transcript, which this world doesn't draw; future proof: a browser-conditions test rendering Thread's streaming row over a reactive compressWork read", by: "src/components/Thread.tsx" },
       ],
     },
   },
@@ -419,7 +489,7 @@ const GENERAL_SETTINGS = {
           seam: "src/components/SessionBoardRow.tsx (an Agents board row, drawn): its summary line under showSummaries(), as set by setShowSummaries",
           observe: summaryLine,
           expect: (v: boolean) => v,
-          opened: DRAWN,
+          opened: openPage(summaryLine),
         },
         {
           seam: "src/components/SessionBoardRow.tsx on a page loading next: src/lib/summary-line.ts showSummaries as the module reads this browser's storage",
@@ -439,7 +509,7 @@ const GENERAL_SETTINGS = {
           seam: "src/lib/row-card-scope.ts useRowTip (a sidebar row's tooltip, in the sidebar's RowCardScope) over rowHoverCard(), as set by setRowHoverCard",
           observe: sidebarTip,
           expect: (v: boolean) => (v ? "the card says it" : "its own tooltip"),
-          opened: DRAWN,
+          opened: openPage(sidebarTip),
         },
         {
           seam: "src/lib/row-card-scope.ts on a page loading next: src/lib/row-hover-card.ts rowHoverCard as the module reads this browser's storage",
@@ -456,19 +526,34 @@ const GENERAL_SETTINGS = {
       "new-chats": [
         {
           seam: "server/app.ts POST /api/sessions → server/chat-homes/place.ts createNewChatFile: where the new chat's conversation is written",
-          observe: async (env) => layoutOf(await aNewChat(env)),
+          observe: async (env) => {
+            const p = await aNewChat(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aNewChat),
         },
         {
           seam: "server/build-loadout.ts makeSessionFile (New Coding Session, POST /api/projects/<id>/overseer/coding): where the coding session's conversation is written",
-          observe: async (env) => layoutOf(await aCodingSession(env)),
+          observe: async (env) => {
+            const p = await aCodingSession(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aCodingSession),
         },
         {
           seam: "server/session-fork-routes.ts POST /api/sessions/fork → newChatPlacer: where the fork's conversation is written",
-          observe: async (env) => layoutOf(await aFork(env)),
+          observe: async (env) => {
+            const p = await aFork(env);
+            const said = await layoutOf(p);
+            await release(p);
+            return said;
+          },
           expect: homesExpect,
           opened: madeBefore(aFork),
         },
@@ -483,24 +568,39 @@ const GENERAL_SETTINGS = {
     },
   },
   "general.context-approval": {
-    prepare: async (env) => onTheProofModel(env),
+    // The save tells open chats in a coalescing window a burst shares (GATHER.ms, 120 ms; product source: "tests set
+    // 0"): the proof's saves each wait it otherwise, and it proves the switch at a chat's first message, not the window.
+    prepare: async (env) => {
+      onTheProofModel(env);
+      (await import("../../projects/skills-chats")).GATHER.ms = 0;
+    },
     save: (v: boolean, env) => env.request("/api/settings/context-approval", json("PUT", { allowWithoutAsking: v })),
     places: {
       "new-chats": {
         seam: "server/chat-manager.ts a new chat's build (folderRuleFor) → server/approvals.ts approvalLookupForCwd: whether an undecided context file reaches its first turn",
-        observe: async (env) => aTurnOf(env, await aChatBesideAFile(env)),
+        observe: async (env) => {
+          const p = await aChatBesideAFile(env);
+          const said = await aTurnOf(env, p);
+          await release(p);
+          return said;
+        },
         expect: loaded,
         opened: startedBefore(aChatBesideAFile),
       },
       "project-sessions": {
         seam: "server/projects/folder-rule.ts folderRuleForCwd (New Coding Session in a project) → whether the project's undecided context file reaches its first turn",
-        observe: async (env) => aTurnOf(env, await aCodingSessionBesideAFile(env)),
+        observe: async (env) => {
+          const p = await aCodingSessionBesideAFile(env);
+          const said = await aTurnOf(env, p);
+          await release(p);
+          return said;
+        },
         expect: loaded,
         opened: startedBefore(aCodingSessionBesideAFile),
       },
       overseer: {
         pending:
-          "the Overseer's loadout takes its folder's rule at each build (server/overseer.ts overseerFolderRule, loader.folderRule.asking): Team Process's start-record tests, server/settings-proof/handoff-overseer.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+          "the Overseer's loadout takes its folder's rule at each build (server/overseer.ts overseerFolderRule, loader.folderRule.asking): server/settings-proof/handoff-overseer.test.ts proves the start record follows the switch (R5 layer 1); future proof: a proveOnePlace over the Overseeer's own loadout folder-rule read (a chat started by the Overseer against an undecided AGENTS.md)",
       },
     },
   },
@@ -536,7 +636,7 @@ const GENERAL_SETTINGS = {
           opened: { none: "at each tick the monitor asks the one function its server made at the start; this place asks that very function, made before every save" },
         },
         // server/index.ts's other read: at the start, macOS only.
-        { pending: "macOS only: at Sova's start with the limit saved on, what a server before it left paused under the limit runs again (server/agent-cpu-mac/ resumeLeftover); this proof's AgentCpu is Linux's", by: "server/index.ts" },
+        { pending: "macOS only: at Sova's start with the limit saved on, what a server before it left paused under the limit runs again (server/agent-cpu-mac/ resumeLeftover); this proof's AgentCpu is Linux's; future proof: an AgentCpu with platform darwin and a stand-in throttler/paused set at applyAtStart", by: "server/index.ts" },
         {
           seam: "server/agent-cpu-wiring.ts applyAgentCpuAtStart (server/index.ts at Sova's start) on a server made now (its own AgentCpu), with systemd holding sova.slice to another ceiling: the one it holds after",
           // A server of its own on a systemd of its own, so the running server's steps and hold are left as they are.
@@ -575,7 +675,7 @@ const GENERAL_SETTINGS = {
           opened: acrossTheSave(async () => agentsSaid(coresOn((await TREE_OF()).agents))),
         },
         // queue.ts's own read: the hold the queue's view carries while it checks (agentsHoldFor over holdFact, the place above).
-        { pending: "the Checking now row's note of the agents' hold (MergeQueue's view: agentsHoldFor over AgentCpu.holdFact): shown only while a queue's run or dry run checks, which this world doesn't run", by: "server/merge-queue/queue.ts" },
+        { pending: "the Checking now row's note of the agents' hold (MergeQueue's view: agentsHoldFor over AgentCpu.holdFact): shown only while a queue's run or dry run checks, which this world doesn't run; future proof: a MergeQueue view test with a checking run and holdFact set", by: "server/merge-queue/queue.ts" },
         {
           seam: "server/merge-queue/cpu-limit.ts runInLimit (a step the queue runs: a check, a setup or install step, the docs step, the page build): where the queue's latest step runs",
           observe: async () => lastRan,

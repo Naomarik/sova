@@ -1,6 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stateRoot } from "./state-root";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { GENERAL } from "../shared/settings/general";
 
 /**
  * The Sova-wide "Allow context files and skills without asking" switch, kept on this computer only:
@@ -22,27 +25,47 @@ function failClosed(why: string): false {
   return false;
 }
 
-export function allowWithoutAsking(): boolean {
-  let text: string;
+export type ContextApprovalInForce = InForceOf<"general.context-approval">;
+
+/**
+ * The store's one read point (rule R3): New context files and skills start on, its value in force, what is stored and
+ * why, by the shared in-force rule over its declaration, read afresh from the file at every call. No file: on (the
+ * default). A file that can't be read, isn't JSON or holds no boolean fails closed (asking first); one warning is
+ * logged per distinct trouble, as before.
+ */
+export function contextApprovalInForce(): ContextApprovalInForce {
+  let doc: unknown;
+  let why: string | null = null;
   try {
-    text = readFileSync(contextApprovalPath(), "utf8");
+    const text = readFileSync(contextApprovalPath(), "utf8");
+    try {
+      const v = JSON.parse(text) as { allowWithoutAsking?: unknown } | null;
+      doc = v !== null && typeof v === "object" ? v : {};
+      if (typeof v?.allowWithoutAsking !== "boolean") why = "no allowWithoutAsking true or false in it";
+      else warned = "";
+    } catch {
+      doc = {};
+      why = "not JSON";
+    }
   } catch (err) {
-    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return true;
-    return failClosed(`unreadable (${err instanceof Error ? err.message : String(err)})`);
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") {
+      doc = undefined;
+      warned = "";
+    } else {
+      doc = {};
+      why = `unreadable (${err instanceof Error ? err.message : String(err)})`;
+    }
   }
-  let v: unknown;
-  try {
-    v = (JSON.parse(text) as { allowWithoutAsking?: unknown } | null)?.allowWithoutAsking;
-  } catch {
-    return failClosed("not JSON");
-  }
-  if (typeof v !== "boolean") return failClosed("no allowWithoutAsking true or false in it");
-  warned = "";
-  return v;
+  if (why !== null) failClosed(why);
+  return { "general.context-approval": inForce(GENERAL["general.context-approval"], { doc }) };
+}
+
+export function allowWithoutAsking(): boolean {
+  return contextApprovalInForce()["general.context-approval"].value;
 }
 
 /** Whether new chats ask first (the switch is off). */
-export const askingFirst = (): boolean => !allowWithoutAsking();
+export const askingFirst = (): boolean => !contextApprovalInForce()["general.context-approval"].value;
 
 export function setAllowWithoutAsking(on: boolean): void {
   const file = contextApprovalPath();

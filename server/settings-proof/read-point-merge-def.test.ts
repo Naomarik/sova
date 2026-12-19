@@ -345,7 +345,19 @@ const NAMED_ACCESS: Record<string, string> = {
 };
 
 const sources = productSources();
-const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT);
+/**
+ * What a module takes from the owner module. PER's wildcard allowance covers taking the pure parser and types as a
+ * module (a dynamic or type-position import); it does not put out of the scans a PER module whose text names the read
+ * point — that module is scanned like any other — and a PER module naming none does not read the point.
+ */
+function takenBy(m: string): string[] {
+  const src = sources.find((f) => f.path === m)!;
+  const names = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+  if (!PER[m] || !names.includes("*")) return names;
+  return [...names.filter((n) => n !== "*"), ...READ_POINT.filter((n) => new RegExp(`(^|[^\\w.$])${n}\\b`).test(src.text))];
+}
+/** Modules that call the read point: every importer; PER's wildcard importers only when their text names the read point. */
+const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) => !PER[m] || READ_POINT.some((n) => takenBy(m).includes(n)));
 const named = new Set(SETTINGS.flatMap((d) => placesOf(d).flatMap((p) => p.by ?? [])));
 /** What each use of the read point reads: the setting it takes off the answer, or all eight for the whole answer. */
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
@@ -371,7 +383,7 @@ describe("the merge definition has one read point", () => {
   test("every caller of the read point is a declared place or a show-only module, with a planted caller red", () => {
     const found = callers();
     assert.deepEqual(
-      found.filter((m) => m !== OWNER && !PER[m] && !named.has(m) && !SHOW_ONLY[m]),
+      found.filter((m) => m !== OWNER && !named.has(m) && !SHOW_ONLY[m]),
       [],
       "a module that reads the merge definition's working file through the read point is a declared place of its settings or show-only: add it to the follower's by or SHOW_ONLY with why",
     );
@@ -393,10 +405,10 @@ describe("the merge definition has one read point", () => {
 
   test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
     const stray = callers()
-      .filter((m) => m !== OWNER && !PER[m] && !named.has(m))
+      .filter((m) => m !== OWNER && !named.has(m))
       .flatMap((m) => {
         const src = sources.find((f) => f.path === m)!;
-        const taken = src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names);
+        const taken = takenBy(m);
         const read = [...new Set(readsThrough(src.text, READERS, taken))];
         const show = SHOW_ONLY[m];
         if (show) {
@@ -409,6 +421,8 @@ describe("the merge definition has one read point", () => {
     assert.deepEqual(stray, [], "a module that reads the merge definition's values is one of its places, or reads only what it shows");
   });
 
+  // This source check is the one that guards the single read: a plant calling mergeDefInForce(root) again (without
+  // svc) leaves the per-setting scan green, because the settings taken off the answer are unchanged (desk 5 N2).
   test("project-settings reads the working file once and hands that text to the read point", () => {
     const f = sources.find((x) => x.path === "server/project-settings.ts")!;
     assert.equal((f.text.match(/readText\(join\(root, CONTRACT_FILE\)\)/g) ?? []).length, 1, "one read of the working file for the services and merge-queue rows");

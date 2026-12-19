@@ -21,6 +21,9 @@ import { decisionsInForce } from "../decide-settings";
 import { publicLinksInForce } from "../public-links";
 import { visitorLoggingInForce } from "../visitor-logging";
 import { shareAccountTokenInForce } from "../share/tunnel/account-token";
+import { contextApprovalInForce } from "../context-approval-setting";
+import { agentCpuInForce } from "../agent-cpu";
+import { updatesInForce } from "../updates/state";
 import { jevKeyInForce } from "../decide-secret";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
@@ -73,6 +76,12 @@ export const READ_POINTS: ReadPoints = {
   "share-account-token": { by: "server/share/tunnel/account-token.ts#shareAccountTokenInForce", read: () => shareAccountTokenInForce() },
   // The two visitor switches, read whole and afresh.
   "visitor-logging": { by: "server/visitor-logging.ts#visitorLoggingInForce", read: () => visitorLoggingInForce() },
+  // Settings → General's context-approval.json.
+  "context-approval": { by: "server/context-approval-setting.ts#contextApprovalInForce", read: () => contextApprovalInForce() },
+  // Settings → General's agent-cpu.json.
+  "agent-cpu": { by: "server/agent-cpu.ts#agentCpuInForce", read: () => agentCpuInForce() },
+  // Settings → General's updates.json.
+  updates: { by: "server/updates/state.ts#updatesInForce", read: () => updatesInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
   auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
@@ -137,7 +146,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "memory", "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "outreach", "browser-theme", "browser-typography",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),

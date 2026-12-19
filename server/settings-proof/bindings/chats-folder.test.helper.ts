@@ -72,8 +72,8 @@ export const MOVE_CHATS: ActionBinding = {
     { what: "a folder inside Sova's own settings folder", send: (env) => env.request("/api/chats-folder/move", json("POST", { path: join(env.agentDir, "chats-inside") })), error: "That folder is inside Sova's own settings folder" },
   ],
   parts: {
-    resume: { pending: "Resume Move goes on with a move the server's stop interrupted (the journal of files already checked): this world never stops its server partway" },
-    cancel: { pending: "Cancel Move stops a move while it stops chats or copies (before its switch): a move here copies a few small files and switches before a press could land" },
+    resume: { pending: "Resume Move goes on with a move the server's stop interrupted (the journal of files already checked): this world never stops its server partway; future proof: a move-routes test that interrupts the move journal, then posts the resume route and sees the switch reach the new folder" },
+    cancel: { pending: "Cancel Move stops a move while it stops chats or copies (before its switch): a move here copies a few small files and switches before a press could land; future proof: a move-routes test that holds the copy of a large fixture open and posts cancel, then sees the partial copy gone and the old folder in force" },
   },
   // The screen's step: Change… opens the dialog titled src/lib/chats-folder.ts's question, where the folder is chosen,
   // above Move Chats and Cancel; only Move Chats sends the press. Accepted, it moves to the folder the last arrange made

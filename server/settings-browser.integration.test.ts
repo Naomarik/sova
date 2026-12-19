@@ -164,22 +164,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await checkbox("Allow subagents to use zai").isChecked(), false);
   });
 
-  test("General: Sessions in Recent saves as typed and, on leaving, repairs to the nearest count it can show, saying so", async () => {
-    // The operator's exception to "keep it red" (no Save: it is this browser's own setting).
-    const recent = () => box("#recent-count");
-    await open("general", recent);
-    for (const [typed, fixed] of [["7.5", "8"], ["0", "3"], ["999", "20"], ["7.4", "7"]] as const) {
-      await recent().fill("");
-      await recent().pressSequentially(typed);
-      await recent().press("Tab");
-      await until(`"${typed}" becomes ${fixed} on leaving`, async () => (await recent().inputValue()) === fixed);
-      await until(`the repair to ${fixed} is announced`, async () => (await page.getByText(`Recent shows ${fixed} sessions.`).count()) > 0);
-      assert.equal(await saveButton().count(), 0, "Sessions in Recent never holds Save");
-    }
-    await open("general", recent);
-    assert.equal(await recent().inputValue(), "7", "a reload keeps the repaired count");
-  });
-
   test("Profiles: a pasted 60-character name stays whole and red with its count, Save waits, and shortening it clears that (D10)", async () => {
     // The Subagents tab's rows are Profiles' Models part now (§chat.subagent-profiles/settings).
     const row = (name: string) => box(".profiles-pick").filter({ hasText: name });
@@ -315,7 +299,7 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       ["overseer", "Running at once", () => box("#overseer-cap-concurrentSessions")],
       ["overseer", "Standing notes", () => box("#overseer-notes")],
       ["models", "zai's At once", () => dialog().getByLabel("Requests at once for zai", { exact: true })],
-      ["general", "Sessions in Recent", () => box("#recent-count")],
+      ["general", "Sessions in Recent", () => box('[id="setting-general.recent-count"]')],
       ["decisions", "Exclusions", () => box("#decisions-exclusions")],
       ["summaries", "Session titles' minutes", () => box("#session-titles-interval")],
     ];

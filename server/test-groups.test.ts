@@ -191,25 +191,6 @@ describe("what a landing runs", () => {
     for (const f of ["src/components/Sidebar.tsx", "pi-config/extensions/mode/routing.ts", "server/settings-proof/decisions.test.ts", "package.json"]) assert.ok(!run([f], "landing").ran.includes("settings-sweeps"), f);
   });
 
-  test("Forms in a browser keeps the Chrome files left on disk: they fire on form code and kept screen parts, and not on server/updates/routes.ts", () => {
-    // The files the group still runs, read from disk: settings-browser and each area's forms-<area>-browser file.
-    const chrome = ["server/settings-browser.integration.test.ts", ...globSync("server/forms-*browser.integration.test.ts", { cwd: REPO })].sort();
-    assert.ok(chrome.includes("server/settings-browser.integration.test.ts") && chrome.length >= 2, "the remaining Chrome files are on disk");
-    for (const f of chrome) assert.equal(groupOf(f)?.name, "forms", f);
-    // Form code — the kit's box and the dialog/frame — runs the group and selects every one of them.
-    for (const form of ["src/components/form/TextField.tsx", "src/components/SettingsDialog.tsx"]) {
-      const r = selectFiles(chrome, [form], { mode: "landing" });
-      assert.ok(r.ran.includes("forms"), form);
-      for (const f of chrome) assert.ok(r.files.includes(f), `${form} runs ${f}`);
-    }
-    // The dropped trigger no longer fires the group; a kept screen part (until its screen is rebuilt) still does.
-    assert.deepEqual(triggersHit(["server/updates/routes.ts"]).forms, []);
-    assert.ok(!selectFiles(chrome, ["server/updates/routes.ts"], { mode: "landing" }).ran.includes("forms"), "server/updates/routes.ts no longer runs Forms in a browser");
-    const kept = selectFiles(chrome, ["src/components/VoiceSetup.tsx"], { mode: "landing" });
-    assert.ok(kept.ran.includes("forms"), "VoiceSetup still runs Forms in a browser");
-    for (const f of chrome) assert.ok(kept.files.includes(f), `VoiceSetup runs ${f}`);
-  });
-
   test("a changed test file triggers only its own group, never the area it sits in", () => {
     assert.deepEqual(triggersHit(["server/team-inbox.test.ts"]).trial, []);
     assert.deepEqual(triggersHit([trial]).trial, [trial]);

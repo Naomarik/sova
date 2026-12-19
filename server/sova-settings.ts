@@ -32,7 +32,7 @@ import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writ
 import { readSummaryLineLimits, saveSummaryLineLimits, type SummaryLineLimit } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
-import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
+import { webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
 import { parseProviderLimits, providerLimitsInForce } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
@@ -273,7 +273,7 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "alignment.review": {
     files: () => [settingsFile()],
-    read: () => reviewInForce().value,
+    read: () => webInForce()["alignment.review"].value,
     check: (v) => (typeof v === "boolean" ? null : "Expected true or false."),
     write: async (v) => errorOf(writeWebSettings({ alignment: { review: v } })),
   },

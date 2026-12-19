@@ -98,7 +98,6 @@ const profiles = await import("./profiles-draft");
 const lib0 = (d: Json): string => Object.keys(d.library)[0]!;
 const summarizer = await import("./summarizer-draft");
 const summarizerForm = await import("./summarizer-form");
-const updates = await import("./updates-draft");
 
 type Json = any;
 /** A value, or one made from the field's current value (a box held as text or as a number). */
@@ -183,19 +182,6 @@ const overseerCaps = Object.fromEntries(
 );
 
 const ROWS: Row[] = [
-  {
-    label: "Updates",
-    load: async () => updates.setUpdatesSaved((await api.getUpdates()).settings),
-    draft: () => updates.updatesDraft(),
-    setDraft: updates.setUpdatesDraft,
-    fields: {
-      source: { valid: "branch", with: { branch: "master" } },
-      branch: { valid: "master", with: { source: "branch" }, invalid: ["", "   "] },
-      tag: { elsewhere: "a release saves only once a check listed it from Sova's repository (server/updates tests)", with: { source: "release" }, invalid: [""] },
-      autoCheck: { valid: false },
-      autoUpgrade: { valid: true },
-    },
-  },
   {
     label: "Request limits",
     load: async () => limits.setLimitsSaved((await api.getProviderLimits()).limits),

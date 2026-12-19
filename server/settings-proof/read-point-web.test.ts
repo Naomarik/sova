@@ -12,6 +12,7 @@
 // caller reads through the read point (each reader it calls, by the setting that reader answers;
 // read-point-picks.test.helper.ts) is one it is a place of, or one it only shows. This replaces the
 // store's rows in server/settings-readers.test.ts (READ_POINTS there).
+// Time (R6): 0.7-1.1 s fresh at load 21-30; four settings' pairs with hand edits and the source scan are the work.
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";

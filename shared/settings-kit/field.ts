@@ -229,9 +229,12 @@ export interface PartSpec<C, P> {
   label: string;
   /**
    * A list part (item 123) holds an array picked whole (never typed), like a list setting: its rows move entries
-   * through `pick` (ReorderButtons) or edit them; `kind: "list"` refuses typed input and a non-array pick.
+   * through `pick` (ReorderButtons) or edit them; `kind: "list"` refuses typed input and a non-array pick. A model
+   * part (item 113) holds a model value (a ref string or null, a ModelRefPick pair, a ModelPick or a WorkerChoice)
+   * picked whole through ModelRow from a live choice list (the model catalogue or Delegate's options), never typed;
+   * `kind: "model"` refuses typed input and a pick that isn't a model value.
    */
-  kind: "text" | "number" | "switch" | "choice" | "list";
+  kind: "text" | "number" | "switch" | "choice" | "list" | "model";
   rule?: Rule;
   choices?: readonly P[];
   /** A secret's box (a password box, never filled in). */
@@ -481,6 +484,49 @@ export interface UncheckedCopy {
 }
 
 /**
+ * A model row's plain-data words (item 113), in the screen's own wording; each key left out keeps the kit's wording
+ * today (Delegate's "Choose a model" / "Checking…" / "Choose" / " — off for subagents" / " — not verified" /
+ * " — not offered", the ref picker's "pi's default" and "(not available)", "Model", "Effort", "Model default").
+ * Plain data, no functions.
+ */
+export interface ModelWords {
+  /** A worker row's empty model option while the list is ready ("Choose a model"). */
+  choose?: string;
+  /** A worker row's empty model option while the list still loads ("Checking…"). */
+  checking?: string;
+  /** An effort select's empty option when no effort is picked yet ("Choose"). */
+  chooseEffort?: string;
+  /** After a model the policy turned off for subagents (" — off for subagents"): still choosable. */
+  offForSubagents?: string;
+  /** After a stored model the list doesn't hold and couldn't verify (" — not verified"). */
+  notVerified?: string;
+  /** After a stored model the backend no longer offers (" — not offered"). */
+  notOffered?: string;
+  /** The ref model select's first option, for keeping the screen's own model ("Keeps the chat's own model"; left out "pi's default"). */
+  keepOwn?: string;
+  /** A Claude Code model's label suffix in the ref list (" · Claude Code"): the model reads "<name> · Claude Code". */
+  claudeCode?: string;
+  /** The ref row's effort select's first option, for the model's own effort ("Its default"; left out "Model default"). */
+  effortDefault?: string;
+  /** The ref model select's label ("This chat model"; left out "Model"). */
+  modelLabel?: string;
+  /** The ref effort select's label ("This chat effort"; left out "Effort"). */
+  effortLabel?: string;
+}
+
+/**
+ * A ref-shaped model row's value when the row also edits the model's effort (item 113: Profiles' "This chat model"
+ * and "This chat effort"): `model` is the model ref, or null for the screen's own model ("Keeps the chat's own
+ * model"); `thinking` is the effort level, null for the model's own effort ("Its default"), or "" when a model
+ * change left the effort unset (the screen's form problem holds Save). A plain string (or null) stays the ref-only
+ * row (Overseer's Model, "pi's default").
+ */
+export interface ModelRefPick {
+  model: string | null;
+  thinking?: string | null;
+}
+
+/**
  * The screen's live offer read (item 107): whether the model list couldn't be read (`failed`), and the read again every
  * "couldn't check" Check Again button calls (`retry`). A screen hands it to PageView; PageView passes its `failed()`
  * and `retry` to each model row, and both to each editor (EditorProps.offer, contract change 13).
@@ -629,10 +675,26 @@ export type RowCopy<T> = {
    */
   picker?: "worker" | "pick" | "ref";
   /**
+   * A model row's plain-data words (item 113): the worker picker's empty options and option suffixes, and the ref
+   * picker's first option, Claude Code label suffix, effort select and labels. Left out, the kit's own wording stays
+   * (today's Delegate words and the model list's). Plain data; ignored on other rows.
+   */
+  words?: ModelWords;
+  /**
    * A model row: the options list couldn't be read. A warn banner under `<id>#options-unchecked` with `title`, `body`
    * and a `retry` button that reads the list again; drawn only while the value isn't none.
    */
   unchecked?: UncheckedCopy;
+  /**
+   * A model row's plain-data warning state (SUM-019: Summaries' "Neither title model can run right now." when neither
+   * configured title model can run — today's words and condition at src/components/SessionTitleSettings.tsx:50-55, :89):
+   * ModelRow draws a warning banner under the row, marked `<id>#unusable` (or `<of>#unusable` when `of` names the
+   * setting whose state it reports: Summaries draws it on the fallback row while its parity mark names the primary,
+   * `summaries.titles-primary#unusable`). Plain data, no functions: the screen decides when it holds (today: the primary
+   * can't run and the fallback is unset or can't run either) and gives `title` and `body` ("Primary: <why>. Fallback:
+   * <why>."); left out, no banner is drawn.
+   */
+  unusable?: { title: string; body: string; of?: string };
   /**
    * The words after the server's reason when a save is refused naming this setting (`SaveFailure.setting`): the row
    * says "<reason> <refused>" under `<id>#refused` until the next edit, and the form's banner keeps its title alone.

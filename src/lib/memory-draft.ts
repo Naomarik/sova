@@ -9,7 +9,7 @@ import { pageTransport, solidCells } from "./settings-kit/solid";
 /**
  * Settings → Memory's one form (§app.settings-dialog/memory), made by the Settings kit from its FormSpec
  * (src/lib/settings-forms/memory.ts): the summarizer (its primary and optional fallback) and each type's Summary
- * size, kept in mode-memory.json. It saves with the footer (staged), so it joins the footer and the close-hold once,
+ * size, kept in the memory store's file. It saves with the footer (staged), so it joins the footer and the close-hold once,
  * here.
  */
 export const memoryForm = createForm(MEMORY_FORM, pageTransport, solidCells);

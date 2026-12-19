@@ -766,7 +766,6 @@
     "src/components/FolderApprovalsDialog.tsx": ["document"],
     "src/components/GroupView.tsx": ["window"],
     "src/components/InsightStrip.tsx": ["document"],
-    "src/components/KeyboardSettings.tsx": ["window"],
     "src/components/LandingBar.tsx": ["document","document"],
     "src/components/RowHoverCard.tsx": ["global"],
     "src/components/Sidebar.tsx": ["global"],

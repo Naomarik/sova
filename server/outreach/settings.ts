@@ -6,6 +6,9 @@ import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
 import { ENTRY_ID, labelProblem, NUMBER_ID, type LocalNumber, type OutreachFile, type OutreachPatch, type SenderRoute } from "../../shared/outreach";
 import { agentRoot, stateRoot } from "../state-root";
 import { noteRead } from "../idle-readout";
+import { inForce } from "../../shared/settings/in-force";
+import { OUTREACH } from "../../shared/settings/outreach";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 
 /**
  * `<stateRoot>/outreach.json` (§app.outreach/sender-route): how this host reaches the WhatsApp
@@ -138,24 +141,73 @@ export function parseOutreach(raw: unknown): OutreachFile {
   return out;
 }
 
-/** The setting and, when the file is there but unreadable, why (it then reads as off). */
-export function readOutreachState(): { file: OutreachFile; problem?: string } {
+/** Settings → Outreach's read point answer: the six settings of outreach.json, each value, what is stored and why. */
+export type OutreachInForce = InForceOf<
+  "outreach.sender" | "outreach.numbers" | "outreach.labels" | "outreach.accept-from" | "outreach.paused" | "outreach.org-senders"
+>;
+
+type OutreachRead = { raw?: Record<string, unknown>; file?: OutreachFile; problem?: string; bytes: number };
+
+/** One read of outreach.json: its parsed object, the strict whole-file parse (when it passes) and why not, and its bytes. */
+function parseOutreachFile(file: string): OutreachRead {
   let text: string;
   try {
-    text = readFileSync(outreachFile(), "utf8");
+    text = readFileSync(file, "utf8");
   } catch {
-    noteRead("outreach settings", 0);
-    return { file: { ...OFF } };
+    return { bytes: 0 };
   }
-  noteRead("outreach settings", text.length);
   try {
-    return { file: parseOutreach(JSON.parse(text)) };
+    const raw = JSON.parse(text) as unknown;
+    const parsed = parseOutreach(raw);
+    return { raw: raw as Record<string, unknown>, file: parsed, bytes: text.length };
   } catch (err) {
-    return { file: { ...OFF }, problem: err instanceof ParseError ? err.message : "not JSON" };
+    return { problem: err instanceof ParseError ? err.message : "not JSON", bytes: text.length };
   }
 }
 
-export const readOutreach = (): OutreachFile => readOutreachState().file;
+/** The file's field for each declared setting's id (the strict parse gives each value, or the field is absent). */
+const FIELD_OF: Record<keyof OutreachInForce, keyof OutreachFile> = {
+  "outreach.sender": "sender",
+  "outreach.numbers": "numbers",
+  "outreach.labels": "labels",
+  "outreach.accept-from": "acceptFrom",
+  "outreach.paused": "paused",
+  "outreach.org-senders": "orgs",
+};
+
+/**
+ * The one read point of Settings → Outreach's file (rule R3): its six settings, read afresh at every call through the
+ * shared in-force rule over the owner's strict whole-file parse (parseOutreach). No file, an unreadable or refused file
+ * holds every default (off, no numbers, no labels, accepts no hosts, not paused, no organization senders); a valid file
+ * stores each field it holds (an absent field is its default). readOutreachState and readOutreach answer through the
+ * same parse (the file's internal keys stay its own).
+ */
+export function outreachInForce(file: string = outreachFile()): OutreachInForce {
+  const st = parseOutreachFile(file);
+  const read = (id: keyof OutreachInForce) => {
+    const decl = OUTREACH[id];
+    if (!st.file || !st.raw) return inForce(decl, { doc: undefined, parse: () => undefined });
+    return inForce(decl, { doc: st.raw, parse: () => st.file![FIELD_OF[id]] });
+  };
+  return {
+    "outreach.sender": read("outreach.sender"),
+    "outreach.numbers": read("outreach.numbers"),
+    "outreach.labels": read("outreach.labels"),
+    "outreach.accept-from": read("outreach.accept-from"),
+    "outreach.paused": read("outreach.paused"),
+    "outreach.org-senders": read("outreach.org-senders"),
+  } as OutreachInForce;
+}
+
+/** The setting and, when the file is there but unreadable, why (it then reads as off). */
+export function readOutreachState(file: string = outreachFile()): { file: OutreachFile; problem?: string } {
+  const st = parseOutreachFile(file);
+  noteRead("outreach settings", st.bytes);
+  if (st.file) return { file: st.file };
+  return { file: { ...OFF }, ...(st.problem ? { problem: st.problem } : {}) };
+}
+
+export const readOutreach = (file: string = outreachFile()): OutreachFile => readOutreachState(file).file;
 
 function write(file: OutreachFile): void {
   const path = outreachFile();

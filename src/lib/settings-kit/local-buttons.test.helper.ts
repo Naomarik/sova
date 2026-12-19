@@ -130,6 +130,12 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
     name: "Chart Options",
     why: "view-only: opens the chart's options menu; changes no setting, sends no write",
   },  {
+    file: "src/components/MergeQueueControls.tsx",
+    name: "Project picker",
+    why: "view-only project chooser: switches which project's Merge Queue settings the screen shows (asking before dropping unsaved edits); changes no setting, saves nothing, sends no write",
+    kind: "input",
+  },
+  {
     file: "src/components/FolderPicker.tsx",
     name: "Filter folders",
     why: "view-only filter: narrows the folder list already loaded to the typed text; changes no setting, saves nothing, sends no write",

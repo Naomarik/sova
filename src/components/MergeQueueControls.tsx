@@ -24,6 +24,7 @@ export function MergeQueueSelect(props: {
   return (
     <Select
       id={props.id}
+      data-local="Project picker"
       label={props.label}
       hideLabel={props.hideLabel}
       class={props.class}

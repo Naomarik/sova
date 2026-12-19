@@ -1,0 +1,120 @@
+// The Settings change card in a real transcript, in Chrome (components/SettingsToolCardLazy.tsx): its code loads only
+// when a row draws one, and until it comes the row holds a placeholder at the card's estimated height, so the first
+// card shows with no layout jump: the row after it stays where it was when the card replaces the placeholder.
+// The card's code is held back (page.route) so the placeholder is seen; each card shape is measured at desktop and
+// phone width against settingsCardEstimate. A failed load says so; Try Again imports the code afresh, draws the card
+// and puts focus on its title.
+// For now its own file: it folds into the one Chrome file for the Settings kit and frame when that is written.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import type { SettingsCardView, SettingsToolDetails } from "../shared/project-settings";
+import { formsBrowser, until } from "./forms-browser.test.helper";
+
+const h = formsBrowser({ width: 1440, height: 960 });
+
+const kept = (n: number) => Array.from({ length: n }, (_, i) => ({ field: `field${i}`, label: `A setting ${i + 1}`, from: false, to: true, fromText: "Off", toText: "On" }));
+const card = (over: Partial<SettingsCardView>): SettingsCardView =>
+  ({ id: "sw_1", kind: "sova", place: "Sova-wide", state: "waiting", title: "Turn on the review desk", why: "You asked for a second look at each branch.", by: { kind: "project-overseer" }, createdAt: new Date().toISOString(), kept: kept(2), files: [], grants: [], lands: null, diff: "", fingerprint: "f1", ...over }) as SettingsCardView;
+
+const grant = { key: "g1", setting: "experimental" as never, what: "lets chats run unattended" };
+const file = (path: string) => ({ setting: "profiles" as never, path, change: "changed" as const, summary: "A profile" });
+/** Each shape a transcript can carry (its details, as the tool result records them), and the widths it is measured at. */
+const SHAPES: { name: string; details: SettingsToolDetails; widths: number[] }[] = [
+  { name: "a Sova-wide card: why, where, one row", details: { kind: "settings-card", projectId: null, card: card({ kept: kept(1) }), appliedNow: [] }, widths: [1440, 390] },
+  { name: "three rows and a grant, no why", details: { kind: "settings-card", projectId: null, card: card({ why: "", kept: kept(3), grants: [grant] }), appliedNow: [] }, widths: [1440, 390] },
+  // On a phone its words wrap (the foot's hint, the commit line), which no estimate from the details can know.
+  { name: "a project's files", details: { kind: "settings-card", projectId: "p1", card: card({ id: "sc_1", kind: undefined, place: undefined, kept: [], lands: "main in /srv/app", files: [file(".sova/profiles/a.md"), file(".sova/profiles/b.md")] }), appliedNow: [] }, widths: [1440] },
+  { name: "applied at once", details: { kind: "settings-card", projectId: "p1", card: null, appliedNow: [0, 1].map((i) => ({ id: `h${i}`, at: new Date().toISOString(), field: `field${i}`, from: false, to: true, by: { kind: "project-overseer" as const } })) }, widths: [1440] },
+];
+
+/** A chat whose transcript has a question, the sova_settings call with `details`, and an answer after it. */
+function seed(agentDir: string, details: SettingsToolDetails): string {
+  const sid = randomUUID();
+  const now = Date.now();
+  const iso = (k: number) => new Date(now - 60_000 + k * 1000).toISOString();
+  const cwd = join(agentDir, "proj");
+  const dir = join(agentDir, "sessions", `--${cwd.replace(/^\//, "").replace(/\//g, "-")}--`);
+  mkdirSync(dir, { recursive: true });
+  mkdirSync(cwd, { recursive: true });
+  const path = join(dir, `${iso(0).replace(/[:.]/g, "-")}_${sid}.jsonl`);
+  let parent: string | null = null;
+  const lines: unknown[] = [{ type: "session", version: 3, id: sid, timestamp: iso(0), cwd }];
+  const msg = (k: number, message: unknown) => {
+    const id = `e${k}`;
+    lines.push({ type: "message", message: { ...(message as object), timestamp: now - 50_000 + k * 1000 }, id, parentId: parent, timestamp: iso(k) });
+    parent = id;
+  };
+  msg(1, { role: "user", content: [{ type: "text", text: "Turn on the review desk." }] });
+  msg(2, { role: "assistant", content: [{ type: "toolCall", id: "call_1", name: "sova_settings", arguments: {} }] });
+  msg(3, { role: "toolResult", toolCallId: "call_1", toolName: "sova_settings", content: [{ type: "text", text: "Prepared a card." }], details, isError: false });
+  msg(4, { role: "assistant", content: [{ type: "text", text: "The card waits for your Apply." }] });
+  writeFileSync(path, `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+  return path;
+}
+
+describe("the Settings change card in a browser", { timeout: 180_000, skip: h.skip }, () => {
+  test("the first card shows with no layout jump: its placeholder holds the card's height, at desktop and phone width", async () => {
+    const { page, s } = h;
+    const jumps: string[] = [];
+    for (const { name, details, widths } of SHAPES) {
+      const path = seed(s.agentDir, details);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: width > 500 ? 960 : 844 });
+        // A fresh page each time: the card's code is not loaded yet, and is held back until released.
+        let release!: () => void;
+        const held = new Promise<void>((r) => (release = r));
+        await page.route(/SettingsChangeCard[^/]*\.js$/, async (route) => {
+          await held;
+          await route.continue();
+        });
+        await page.goto("about:blank");
+        await page.goto(`${s.base}/#/s/${encodeURIComponent(path)}`);
+        const pending = page.locator("[data-settings-card-pending]");
+        await pending.waitFor({ timeout: 30_000 });
+        const after = page.getByText("The card waits for your Apply.").last();
+        await after.waitFor();
+        // How far below the card's row the row after it sits: unchanged when the card replaces its placeholder.
+        const gap = async (row: typeof pending) => Math.round((await after.boundingBox())!.y - (await row.boundingBox())!.y);
+        const placeholder = Math.round((await pending.boundingBox())!.height);
+        const before = await gap(pending);
+        release();
+        const drawn = page.locator("[data-settings-card]");
+        await drawn.waitFor({ timeout: 30_000 });
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const real = Math.round((await drawn.boundingBox())!.height);
+        const moved = (await gap(drawn)) - before;
+        await page.unroute(/SettingsChangeCard[^/]*\.js$/);
+        // A pixel or two of rounding is no jump; the old estimate (104 + 44 a row) moved the next row 73 to 108 px.
+        if (Math.abs(moved) > 4) jumps.push(`${name} at ${width}px: placeholder ${placeholder}, card ${real}, the next row moved ${moved}px`);
+      }
+    }
+    assert.deepEqual(jumps, []);
+  });
+
+  test("a failed load offers Try Again; Try Again imports the card's code afresh, draws the card and focuses its title", async () => {
+    const { page, s } = h;
+    await page.setViewportSize({ width: 1440, height: 960 });
+    const path = seed(s.agentDir, SHAPES[0]!.details);
+    // The card's code can't be fetched until the failure shows; then it can, and only Try Again may ask for it.
+    let failing = true;
+    let asked = 0;
+    await page.route(/SettingsChangeCard[^/]*\.js$/, (route) => (failing ? route.abort() : (asked++, route.continue())));
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/s/${encodeURIComponent(path)}`);
+    await page.locator("[data-settings-card-failed]").waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator("[data-settings-card]").count(), 0, "no card while its code failed");
+    failing = false;
+    await page.waitForTimeout(500);
+    assert.equal(asked, 0, "nothing asks for the code again on its own");
+    await page.locator("[data-settings-card-retry]").click();
+    const drawn = page.locator("[data-settings-card]");
+    await drawn.waitFor({ timeout: 30_000 });
+    assert.ok(asked >= 1, "Try Again asked for the card's code again");
+    assert.equal(await page.locator("[data-settings-card-failed]").count(), 0);
+    await until("focus lands on the card's title", () => drawn.locator(".card-title").evaluate((el) => el === document.activeElement), 5_000, () => page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? "none"));
+    await page.unroute(/SettingsChangeCard[^/]*\.js$/);
+  });
+});

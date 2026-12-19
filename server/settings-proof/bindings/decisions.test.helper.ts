@@ -529,7 +529,7 @@ const DECISIONS_SETTINGS = {
     prepare: jevOn,
     values: [KEY_A, KEY_B],
     save: (v, env) => putKey(v, env),
-    malformed: [{ body: "short", error: "Paste the whole key", send: (b, env) => putKey(b, env) }],
+    malformed: [{ body: "short", error: "That doesn't look like a Jev key.", send: (b, env) => putKey(b, env) }],
     places: {
       decisions: {
         seam: "server/decide-runtime.ts decisionRuntime().provider.decide (Jev, with the stored key)",
@@ -687,7 +687,7 @@ const DECISIONS_BUTTONS = {
     },
     refusals: [
       { what: "a key Jev rejects", send: (env) => putKey("proof-key-rejected-cccccccc", env), error: "rejected" },
-      { what: "a key too short", send: (env) => putKey("short", env), error: "Paste the whole key" },
+      { what: "a key too short", send: (env) => putKey("short", env), error: "That doesn't look like a Jev key." },
     ],
   },
   "decisions.remove-key": {

@@ -316,7 +316,7 @@ export function PageView<S extends Screen>(props: PageViewProps<S>): JSX.Element
       </Show>
       <For each={props.forms}>{(form) => <ReadFailed form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>
       {/* The page's one "Not read yet." line sits in the first section's head (ReadLine). */}
-      <ReadingScope screen={screen} reading={loading}>
+      <ReadingScope screen={screen} reading={loading} failed={() => props.forms.some((f) => f.loadError() !== null)}>
         <For each={props.page.sections}>{(s, i) => <SectionView section={s} view={props} line={i() === 0 ? loading : undefined} />}</For>
       </ReadingScope>
       <For each={props.forms}>{(form) => <SaveLines form={form} words={formWordsFor(props.words, form)} screen={screen} />}</For>

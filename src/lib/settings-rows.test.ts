@@ -28,6 +28,8 @@ const count = (out: string, piece: RegExp | string) => (typeof piece === "string
 
 const howMemory = SETTINGS["memory.how-it-works"];
 const checkNow = SETTINGS["general.check-now"];
+/** A key the Jev key rule takes (shared/decision-limits.ts JEV_KEY_RULE: 20 to 512 characters, no spaces). */
+const JEV_KEY = "jev_live_0123456789abcdef";
 
 const eagerCopy = {
   hint: "Either way, nothing is built until you confirm a card.",
@@ -312,7 +314,7 @@ describe("text row", () => {
   });
 
   test("a secret's box hides what was typed, never spellchecked or filled in; any other box is plain text", async () => {
-    const key = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
+    const key = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
     const out = html(() => rows.TextRow({ field: key }));
     assert.equal(attr(out, "input", "type"), "password");
     assert.equal(attr(out, "input", "autocomplete"), "off");
@@ -342,8 +344,8 @@ describe("text row", () => {
     const picked = await bindForTest("decisions.jev-key", { picked: LEAK });
     assert.doesNotMatch(html(() => rows.TextRow({ field: picked })), new RegExp(LEAK));
     // What was typed is drawn, so the box shows the keys pressed (hidden by the password box).
-    const typed = await bindForTest("decisions.jev-key", { typed: "jev_live_1" });
-    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), "jev_live_1");
+    const typed = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(attr(html(() => rows.TextRow({ field: typed })), "input", "value"), JEV_KEY);
   });
 
   test("a secret that is also pinned draws only what was typed, never its value in force", async () => {
@@ -378,13 +380,13 @@ describe("text row", () => {
   test("an immediate text saves on its commit (Enter: commitText), never per key; a red or staged box commits nothing", async () => {
     const key = await bindForTest("decisions.jev-key", { stored: "" });
     key.input("j");
-    key.input("jev_live_1");
+    key.input(JEV_KEY);
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(key.saved(), "", "typing saved nothing");
     assert.equal(key.form.saving(), false);
     const out = await rows.commitText(key);
     assert.equal(out?.status, "saved");
-    assert.equal(ownerHolds(key), "jev_live_1", "the commit saved what was typed");
+    assert.equal(ownerHolds(key), JEV_KEY, "the commit saved what was typed");
     assert.equal(key.saved(), "", "a key is never read back");
     assert.equal(rows.commitText(key), null, "nothing left to commit");
     const red = await bindForTest("decisions.jev-key", { stored: "", typed: "x" }, { problem: () => "That doesn't look like a Jev key." });

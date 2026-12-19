@@ -15,6 +15,7 @@
 import { createSignal, Index, Show } from "solid-js";
 import type { RowProps } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
+import { boxInput } from "./index";
 import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 /** The lines of a list row's textarea: each trimmed as Folders' rule reads them, blank lines dropped. */
@@ -73,13 +74,13 @@ export function ListRow(props: RowProps<string[]>) {
                         placeholder={(props.copy as { placeholder?: string } | undefined)?.placeholder}
                         disabled={off().disabled}
                         aria-disabled={off().ariaDisabled}
+                        readOnly={off().ariaDisabled === "true" ? true : undefined}
                         aria-label={`${field.decl.label} ${i + 1}`}
                         aria-invalid={problem() ? "true" : undefined}
                         aria-describedby={describedBy()}
                         onInput={(e) => {
-                          if (off().ignore) return;
-                          const raw = e.currentTarget.value;
-                          set(items().map((v, j) => (j === i ? raw : v)));
+                          const el = e.currentTarget as unknown as { value: string };
+                          boxInput(el, off().ariaDisabled === "true", item(), (raw) => set(items().map((v, j) => (j === i ? raw : v))));
                         }}
                       />
                       <button
@@ -128,12 +129,13 @@ export function ListRow(props: RowProps<string[]>) {
               spellcheck={false}
               disabled={off().disabled}
               aria-disabled={off().ariaDisabled}
+              readOnly={off().ariaDisabled === "true" ? true : undefined}
               aria-label={field.decl.label}
               aria-invalid={problem() ? "true" : undefined}
               aria-describedby={describedBy()}
               onInput={(e) => {
-                if (off().ignore) return;
-                onLines(e.currentTarget.value);
+                const el = e.currentTarget as unknown as { value: string };
+                boxInput(el, off().ariaDisabled === "true", linesText(), onLines);
               }}
             />
           )}

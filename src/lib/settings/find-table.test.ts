@@ -11,13 +11,14 @@ import { searchLabelOf, type Decl, type Screen } from "../../../shared/settings/
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
 import { sectionIds } from "../settings-kit/section";
-import { normalizeWords } from "./find-core";
+import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
 import { findTable, renderFindTable } from "./find-table-source";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
 import { drawsNothing, searchSectionsOfPages } from "./page-sections";
+import { PAGES as SCREEN_PAGES } from "./pages";
 import { searchSettings } from "./search";
 
 const GENERATED = new URL("./find-table.generated.ts", import.meta.url);
@@ -97,6 +98,28 @@ function cases(): { queries: string[]; facts: SettingsFacts[] } {
 
 const key = (e: { kind: string; screen: string; id?: string; label: string; section?: string; sectionTitle?: string; group: string; screenTitle: string }) =>
   [e.kind, e.screen, e.id ?? "", e.label, e.section ?? "", e.sectionTitle ?? "", e.group, e.screenTitle].join("|");
+
+test("every find entry on a kit-drawn screen carries the section its page places it in", () => {
+  const table = findTable(settingsList(), KIT_PAGES, kitDraws);
+  const world = { shown: () => true, unavailable: () => null };
+  const sections = (screen: Screen) => (table.sections[screen] ?? []).map((row) => searchSectionOf(row, world));
+  const entries = indexOver(SCREEN_PAGES, table.rows, { sections, visibility: () => ({ shown: true, available: true }) });
+  const problems: string[] = [];
+  let checked = 0;
+  for (const e of entries) {
+    if (!kitDraws(e.screen) || !e.id) continue;
+    checked++;
+    const holders = KIT_PAGES[e.screen].sections.filter((s) => sectionIds(s.items).includes(e.id!)).map((s) => s.id);
+    if (holders.length === 0) problems.push(`${e.screen}: ${e.id} ("${e.label}") is in no section of its page`);
+    else if (holders.length > 1) problems.push(`${e.screen}: ${e.id} is in ${holders.length} sections (${holders.join(", ")})`);
+    if (!e.section) problems.push(`${e.screen}: ${e.id} ("${e.label}") carries no section`);
+    else if (holders.length === 1 && e.section !== holders[0]) problems.push(`${e.screen}: ${e.id} carries section ${e.section}, its page places it in ${holders[0]}`);
+  }
+  assert.deepEqual(problems, []);
+  assert.ok(checked > 0, "no kit-drawn screen has a find entry");
+  const reset = entries.find((e) => e.screen === "alignment" && e.id === "alignment.reset");
+  assert.equal(reset?.section, "defaults", "Alignment's Reset Alignment to Defaults is found at its section");
+});
 
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {
   const { queries, facts } = cases();

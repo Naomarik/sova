@@ -265,3 +265,4 @@ export const SearchField = (props: Omit<TextFieldProps, "hideLabel" | "rule">) =
 export { SwitchRow, ChoiceRow, NumberRow, TextRow, FactRow, ButtonRow } from "./rows";
 export { ListRow } from "./list-row";
 export { ModelRow } from "./model-row";
+export { Editor, type EditorDraw } from "./editor";

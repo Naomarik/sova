@@ -733,6 +733,7 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
       "summary",
       "label.toggle",
       "label.choice",
+      "label.confirm-option",
     ].join(", ");
     const tabs = await page.locator(".settings-rail .settings-tab").evaluateAll((els) => els.map((e) => e.id.replace(/^settings-tab-/, "")));
     assert.equal(tabs.length, 22, "the rail doesn't hold all 22 screens");
@@ -769,6 +770,21 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     assert.ok(probeSmall.includes("Probe Button Link"), `a button-class link wasn't flagged: ${JSON.stringify(probeSmall)}`);
     // The inline text links the check exempted stay visible in the output (today: Profiles' "File Format").
     if (exempted.length) console.log(`phone: inline text links exempt from the 44px check: ${exempted.join(" | ")}`);
+    // The Remove confirm's option row (Extensions; Kit 116): one whole-row label.confirm-option wrapping its checkbox
+    // and words, at least 44px tall on a phone (SettingsDialog.css's phone rule: min-height var(--tap-min)).
+    mkdirSync(join(s.agentDir, "sova"), { recursive: true });
+    writeFileSync(join(s.agentDir, "sova", "extensions.json"), JSON.stringify({ version: 1, extensions: [{ id: "phone-ext", title: "Phone Extension" }] }));
+    await open("extensions");
+    const remove = page.getByRole("button", { name: "Remove Phone Extension" });
+    await remove.waitFor({ timeout: 15_000 });
+    await remove.click();
+    const option = page.locator('[data-item="extensions.remove#delete-data"]');
+    await option.waitFor({ timeout: 10_000 });
+    assert.equal(await option.evaluate((e) => e.tagName === "LABEL" && !!e.querySelector('input[type="checkbox"]') && !!e.querySelector(".confirm-option-label")), true, "the confirm option is one label wrapping its checkbox and words");
+    const confirmScan = await page.evaluate(scanPhoneTargets, { sel: TARGETS, screen: "extensions", allowed: INLINE_LINK_ALLOW });
+    assert.deepEqual(confirmScan.small, [], `targets under 44px in Extensions' Remove confirm: ${JSON.stringify(confirmScan.small)}`);
+    assert.ok(confirmScan.doc[0]! <= confirmScan.doc[1]!, `the confirm scrolls the page sideways: ${confirmScan.doc}`);
+    assert.ok(confirmScan.panel[0]! <= confirmScan.panel[1]! + 1, `Extensions' panel scrolls sideways: ${confirmScan.panel}`);
   });
 
   test("every screen: the frame can't be scrolled and every hidden checkbox and radio sits inside its own row", async () => {

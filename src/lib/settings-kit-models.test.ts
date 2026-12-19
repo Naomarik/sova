@@ -2,7 +2,7 @@
 // Settings → Models' two staged forms (src/lib/settings-forms/models.ts) over a fake server: reads, writes, the
 // fresh-read rebase of each list/box, the At once rule and its words, the two forms saving together through the
 // footer and each keeping its own failure (MOD-002, MOD-036), and the unreadable limits lock. No socket, no process.
-// Time (R6): under 0.2 s warm.
+// Time (R6): 0.4 s fresh at load 40 (no shared compile; plain cells).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ProviderLimitsInfo } from "../../shared/provider-limits";

@@ -61,6 +61,9 @@ export interface ModelsSource extends ModelsData {
   checkOllamaBlocked(): string | null;
   /** Why Fireworks' Check Now is off now, or null. */
   checkFireworksBlocked(): string | null;
+  /** The declared Check Now actions' bindings, as ButtonRow draws them. */
+  ollamaAction(): ActionBinding;
+  fireworksAction(): ActionBinding;
 }
 
 export interface ModelsLive {
@@ -196,8 +199,10 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
         await refreshModels(g);
         return { status: "saved", notes: [] };
       }
+      // The check line says "Couldn't check: <reason>" (today's screen); the button row keeps no second copy of the
+      // server's raw words.
       state.setCheckError(a.message);
-      return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
+      return { status: "skipped", why: "clean" };
     } finally {
       if (g === generation) {
         state.setChecking(false);
@@ -220,8 +225,9 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
         await refreshModels(g);
         return { status: "saved", notes: [] };
       }
+      // As above: the check line says it, in today's words.
       state.setFireworksAskError(a.message);
-      return { status: a.outcome, message: a.message, partial: false, ...(a.status ? { http: a.status } : {}) };
+      return { status: "skipped", why: "clean" };
     } finally {
       if (g === generation) {
         state.setFireworksChecking(false);
@@ -237,7 +243,12 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     transport,
     cells,
     {
-      disabled: () => (state.check() && !state.check()!.enabled ? "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)" : null),
+      disabled: () => {
+        const s = modelsData.check();
+        if (s && !s.enabled) return "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
+        if (modelsData.checking() || s?.checking) return "";
+        return null;
+      },
     },
   );
   const checkFireworksAction = createAction(
@@ -245,7 +256,14 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     () => pressFireworks(),
     transport,
     cells,
-    { disabled: () => checkNowBlocked(state.fireworks() ?? undefined) },
+    {
+      disabled: () => {
+        const blocked = checkNowBlocked(modelsData.fireworks() ?? undefined);
+        if (blocked) return blocked;
+        if (modelsData.fireworksChecking() || modelsData.fireworks()?.checking) return "";
+        return null;
+      },
+    },
   );
 
   const source: ModelsSource = {
@@ -265,11 +283,13 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     },
     addFireworksKey: () => deps.openAccounts?.(),
     checkOllamaBlocked: () => {
-      const s = state.check();
+      const s = modelsData.check();
       if (!s) return "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
       return s.enabled ? null : "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
     },
-    checkFireworksBlocked: () => checkNowBlocked(state.fireworks() ?? undefined),
+    checkFireworksBlocked: () => checkNowBlocked(modelsData.fireworks() ?? undefined),
+    ollamaAction: () => checkOllamaAction,
+    fireworksAction: () => checkFireworksAction,
   };
 
   return {

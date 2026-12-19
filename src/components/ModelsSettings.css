@@ -43,14 +43,21 @@ details.models-provider > summary::-webkit-details-marker { display: none; }
 
 .models-group-body { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .models-models { margin: 0; padding: 0; border-left: var(--stroke-thin) solid var(--color-border); list-style: none; }
+.models-editor .model-policy-head {
+  position: static;
+  margin: 0 0 var(--space-1);
+  grid-template-columns: minmax(0, 1fr) 72px 88px 72px;
+}
 .models-model-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 72px 88px 72px;
+  gap: var(--space-1) var(--space-2);
   align-items: center;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  min-height: var(--tap-min);
+  padding: var(--space-1) var(--space-2);
 }
-.models-model-row > .row-switch { min-width: 0; }
+.models-model-row > .row-switch { min-width: 0; justify-content: center; padding: 0; margin: 0; min-height: var(--tap-min); }
+.models-no-limit { display: block; }
 .models-model-name { font-size: var(--fs-body); color: var(--color-ink); overflow-wrap: anywhere; }
 .models-model-name .fireworks-kept { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 .models-new { display: inline-flex; align-items: center; gap: 4px; }
@@ -59,13 +66,24 @@ details.models-provider > summary::-webkit-details-marker { display: none; }
 .models-skeleton { display: flex; flex-direction: column; gap: var(--space-2); }
 
 @container settings-panel (min-width: 620px) {
-  .models-model-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
-  .models-model-row > span[aria-hidden="true"] { display: none; }
+  /* The column heads name the model row's switches: their short labels stay for screen readers only. */
+  .models-model-row .row-switch .toggle-title,
+  .models-model-row .row-switch .row-why {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 @container settings-panel (max-width: 619px) {
   .disc-body { padding-left: var(--space-2); }
   .models-sum-meta { flex-basis: 100%; justify-content: flex-start; text-align: left; margin-inline-start: 0; }
+  .models-editor .model-policy-head { display: none; }
+  .models-model-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-left: var(--space-2); }
+  .models-no-limit { display: none; }
 }
 
 @media (max-width: 767px) {

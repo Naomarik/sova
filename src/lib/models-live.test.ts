@@ -3,7 +3,7 @@
 // its two forms, the footer join, the seven reads on open, the check actions and their model-list reloads, the
 // Fireworks poll, Try Again, Retry on the limits banner, the Add-a-key opener and the visit's temporary state reset
 // (desk 3). Driven over a fake server with plain cells and fake timers, so breaking any live call turns a test red.
-// Time (R6): under 0.3 s warm.
+// Time (R6): 0.3 s fresh at load 40 (plain cells, fake timers, fake server; no app import).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelInfo, ProviderKeysInfo } from "../../shared/protocol";
@@ -206,7 +206,8 @@ test("Ollama Check Now: POSTs its route, updates the check line, reloads the mod
   s.calls.length = 0;
   s.checkPost = { status: 500, body: { error: "ollama unreachable" } };
   const failed = await live.checkOllamaAction.press(() => Promise.resolve(false));
-  assert.equal(failed.status, "failed");
+  assert.equal(failed.status, "skipped", "the check line says the failure, not the button row");
+  assert.equal(live.checkOllamaAction.error(), null, "no raw server words under the button");
   assert.equal(modelsLiveState.checkError(), "ollama unreachable");
   assert.equal(s.calls.filter((c) => c.method === "GET").length, 0, "a failed press doesn't reload the list");
 
@@ -235,7 +236,8 @@ test("Fireworks Check Now: POSTs its route, updates the status and reloads the m
 
   s.fireworksPost = { status: 409, body: { error: "Model checks are off" } };
   const failed = await live.checkFireworksAction.press(() => Promise.resolve(false));
-  assert.equal(failed.status, "refused");
+  assert.equal(failed.status, "skipped");
+  assert.equal(live.checkFireworksAction.error(), null);
   assert.equal(modelsLiveState.fireworksAskError(), "Model checks are off");
 
   // The four blocked reasons, in today's words (checkNowBlocked).

@@ -1,5 +1,6 @@
-import { createMemo, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { createMemo, For, onCleanup, Show, type JSX } from "solid-js";
 import type { FireworksModelState, ModelCheckStatus, ModelInfo } from "../../shared/protocol";
+import type { FormStatus } from "../../shared/settings-kit";
 import { LIMIT_RULE } from "../../shared/provider-limits";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { fireworksLine, keptNote, newFireworksRefs, reasonText, checkNowBlocked } from "../lib/fireworks-check";
@@ -14,8 +15,8 @@ import { limitPartSpec, modelOffSpec, providerOffSpec, subagentModelSpec, subage
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
 import { MODELS_FORM_OPTIONS } from "../lib/settings-forms/models";
 import { PAGE } from "../lib/settings-pages/models";
-import { PageView, type FormWords, type PageWords, type ViewContext } from "./form/page";
-import { NumberRow, readLineId, rowBusy, SwitchRow } from "./form/rows";
+import { PageView, type FormWords, type MultiFormWords, type ViewContext } from "./form/page";
+import { ButtonRow, NumberRow, readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { ModelsSearch } from "./ModelsSearch";
 import { Banner, Icon } from "./ui";
 import { sentence } from "./WorkerSlotRow";
@@ -23,8 +24,12 @@ import "./ModelsSettings.css";
 
 const OLLAMA_CLOUD = "ollama-cloud";
 
-/** The words each form's failures are said in (MOD-003, MOD-009, MOD-010, MOD-012). */
-export const MODELS_WORDS: PageWords = (form): FormWords =>
+/**
+ * The words each form's failures are said in (MOD-003, MOD-009, MOD-010, MOD-012). With both forms failed the one
+ * banner keeps today's policy title (the list is replaced by it, as today); one form failed keeps that form's words.
+ */
+export const MODELS_WORDS: MultiFormWords & ((form: FormStatus) => FormWords) = Object.assign(
+  (form: FormStatus): FormWords =>
   form.label === "Models"
     ? {
         readFailed: "Couldn't read the model policy",
@@ -37,7 +42,9 @@ export const MODELS_WORDS: PageWords = (form): FormWords =>
         readUnchanged: "The At once fields are off until they load. Nothing was changed.",
         saveFailed: "Couldn't save the request limits.",
         saveUnchanged: "Your saved limits are unchanged.",
-      };
+      },
+  { readFailedPage: "Couldn't read the model policy" },
+);
 
 const listOf = (f: { value(): unknown }): string[] => (f.value() as string[] | undefined) ?? [];
 
@@ -102,41 +109,30 @@ function ModelRow(props: {
       </span>
       <SwitchRow field={props.enable() as never} />
       <SwitchRow field={props.subagent() as never} />
-      <span aria-hidden="true" />
+      {/* A model row has no At once box: the limit is its provider's (MOD-034). */}
+      <span class="models-no-limit" aria-hidden="true" data-item="models.request-limits#per-provider" />
     </li>
   );
 }
 
-function OllamaCheck(props: { source: ModelsSource; status: ModelCheckStatus; reading: boolean }) {
-  const blocked = () => (props.status.enabled ? null : "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)");
+function OllamaCheck(props: { source: ModelsSource; status: ModelCheckStatus }) {
   const line = () =>
     props.source.checkError() ? `Couldn't check: ${sentence(props.source.checkError()!)}` : checkLine(props.status, props.source.now(), props.source.checking());
-  const busy = () => props.source.checking() || props.status.checking;
   return (
     <div class="model-policy-check models-check">
       <span class="model-policy-check-line" data-item="models.ollama-check" aria-live="polite">
         {line()}
       </span>
-      <span class="models-check-action" data-item="models.check-ollama" title={blocked() ?? `Check ${providerName(OLLAMA_CLOUD)}'s model list now`}>
-        <button
-          type="button"
-          class="button button-sm"
-          disabled={props.reading || busy() || blocked() !== null}
-          aria-describedby={props.reading ? readLineId("models") : undefined}
-          onClick={() => props.source.checkOllama()}
-        >
-          Check Now
-        </button>
-        <Show when={blocked() && !props.reading}>{(why) => <span class="field-hint models-check-why">{why()}</span>}</Show>
+      <span class="models-check-action" data-item="models.check-ollama">
+        <ButtonRow action={props.source.ollamaAction()} />
       </span>
     </div>
   );
 }
 
-function FireworksCheck(props: { source: ModelsSource; reading: boolean }) {
+function FireworksCheck(props: { source: ModelsSource }) {
   const c = props.source;
   const status = () => c.fireworks();
-  const blocked = () => checkNowBlocked(status() ?? undefined);
   const askError = () => c.fireworksAskError();
   const loadError = () => c.fireworksLoadError();
   const line = () => {
@@ -145,51 +141,36 @@ function FireworksCheck(props: { source: ModelsSource; reading: boolean }) {
     if (askError()) return `Couldn't check: ${sentence(askError()!)}`;
     return s ? fireworksLine(s, c.now(), c.fireworksChecking()) : "";
   };
-  const busy = () => c.fireworksChecking() || !!status()?.checking;
   const tryAgain = () => !status() && !!loadError();
-  const tip = "Check which Fireworks models this key can use now";
   return (
     <div class="model-policy-check models-check fireworks-check">
       <span class="model-policy-check-line" data-item="models.fireworks-check" aria-live="polite">
         {line()}
       </span>
       <Show when={status() && !status()!.hasKey}>
-        <button
-          type="button"
+        <a
           class="button-link"
+          href="#/settings/accounts/fireworks"
           data-item="models.check-fireworks#add-key"
-          disabled={props.reading}
-          aria-describedby={props.reading ? readLineId("models") : undefined}
-          onClick={() => c.addFireworksKey()}
+          onClick={(e) => {
+            e.preventDefault();
+            c.addFireworksKey();
+          }}
         >
           Add a key in Accounts
-        </button>
+        </a>
       </Show>
       <Show
         when={tryAgain()}
         fallback={
-          <span class="models-check-action" data-item="models.check-fireworks" title={blocked() ?? tip}>
-            <button
-              type="button"
-              class="button button-sm"
-              disabled={props.reading || busy() || blocked() !== null}
-              aria-describedby={props.reading ? readLineId("models") : undefined}
-              onClick={() => c.checkFireworks()}
-            >
-              Check Now
-            </button>
-            <Show when={blocked() && !props.reading}>{(why) => <span class="field-hint models-check-why">{why()}</span>}</Show>
+          <span class="models-check-action" data-item="models.check-fireworks">
+            <ButtonRow action={c.fireworksAction()} />
           </span>
         }
       >
         <span class="models-check-action" data-item="models.check-fireworks#try-again">
-          <button
-            type="button"
-            class="button button-sm"
-            disabled={props.reading}
-            aria-describedby={props.reading ? readLineId("models") : undefined}
-            onClick={() => void c.refreshFireworks()}
-          >
+          {/* View-only button waiting on Kit item 88 (ruling: no BUTTON_INTERIMS). */}
+          <button type="button" class="button button-sm" onClick={() => void c.refreshFireworks()}>
             Try Again
           </button>
         </span>
@@ -383,6 +364,7 @@ function ProvidersEditor(props: {
                   title="Couldn't read the request limits."
                   body={`${sentence(why())} The defaults apply, and Save won't overwrite the file until it's fixed or removed.`}
                   action={
+                    // View-only button waiting on Kit item 88 (ruling: no BUTTON_INTERIMS).
                     <button type="button" class="button button-sm" onClick={() => void source.retryLimits()}>
                       Retry
                     </button>
@@ -421,10 +403,10 @@ function ProvidersEditor(props: {
                         <>
                           {controls}
                           <Show when={group.provider === OLLAMA_CLOUD && source.check()?.provider === group.provider ? source.check() : null}>
-                            {(status) => <OllamaCheck source={source} status={status()} reading={reading()} />}
+                            {(status) => <OllamaCheck source={source} status={status()} />}
                           </Show>
                           <Show when={group.provider === FIREWORKS_PROVIDER}>
-                            <FireworksCheck source={source} reading={reading()} />
+                            <FireworksCheck source={source} />
                           </Show>
                           <Show when={hasRows(group)}>
                             <div class="models-group-body">
@@ -558,13 +540,10 @@ function SearchView(props: { source: ModelsSource; ctx: ViewContext }) {
   );
 }
 
-/** Settings → Models' views: the filter and count, and the declaration holder for the checks drawn in the editor. */
+/** Settings → Models' views: the filter, its status count under it and the no-match line. */
 export function makeModelsViews(source: ModelsSource): Readonly<Record<string, (ctx: ViewContext) => JSX.Element>> {
   return {
     search: (ctx) => <SearchView source={source} ctx={ctx} />,
-    // The check rows and the facts they draw sit inside the editor (under models.list#providers); this page item
-    // declares the screen's actions and facts so the find box places them in this section and R1 checks them there.
-    checks: () => <></>,
   };
 }
 
@@ -592,7 +571,9 @@ export { MODELS_FORM_OPTIONS };
  * (src/lib/models-live.ts createModelsLive); the component hands it the page's transport, cells and Accounts' opener.
  */
 export function ModelsPanel() {
-  onMount(() => void modelsLive.open());
+  // The tab opened: read the visit's state clean before the first render reads it (desk 3: the last visit's search
+  // and opened groups must not flash or feed the details' toggle handler), then read the routes.
+  void modelsLive.open();
   onCleanup(() => modelsLive.close());
   return (
     <PageView

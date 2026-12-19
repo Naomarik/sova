@@ -4,7 +4,10 @@
 // settings are hand-written kinds at G3 (four lists drawn as per-item switches — Kit item 93 — and the request-limits
 // composite), so r2Suite here proves the coverage (every declaration drawn and in a form, each with its named
 // exemption); the forms' own saves, rebases and refusals are proven in src/lib/settings-kit-models.test.ts.
-// Time (R6): about 2 s fresh; about 85% is importing server/app.ts for the in-process app (testApp), as Alignment's.
+// Time (R6): 4.2 s fresh alone at load 40 (7.2 s at load 53): about half is importing server/app.ts for the in-process
+// app (testApp), as Alignment's, and the rest the 13 generated cases over the real routes (4 list settings: missing,
+// limits, valid save + owner read-back, refusal, seeded neighbours). Under the 5 s ceiling; the cause is the app
+// import the suite shares with every R2 file.
 import { r2Suite } from "./settings-kit/r2.test.helper";
 import { FORMS } from "./settings-forms/index";
 

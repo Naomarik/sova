@@ -5,8 +5,9 @@
 // Known red until Kit item 93 lands: the four list settings are drawn as per-item switches marked
 // `<id>#<item>` (models.providers-off#zai and so on), while R1's row checks still expect one row a setting
 // (`models.providers-off`) named its template label and edits non-composite fields only as a whole.
-// Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (2-5 s); later runs reuse
-// .cache/settings-kit-ssr by content hash.
+// Time (R6): 1.0-1.2 s fresh in this worktree (measured at load 40-46); a fresh checkout adds the kit's shared Solid
+// SSR compile of the PageView graph (2-5 s), shared with every screen; later runs reuse .cache/settings-kit-ssr by
+// content hash.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("models", {

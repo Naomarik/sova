@@ -1,6 +1,7 @@
 import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelInfo, ProviderKeysInfo } from "../../shared/protocol";
 import type { ProviderLimitsInfo } from "../../shared/provider-limits";
-import type { FormBinding } from "../../shared/settings-kit";
+import type { FormBinding, FormStatus } from "../../shared/settings-kit";
+import type { FormWords } from "../components/form/page";
 import { Banner } from "../components/ui";
 import {
   MODELS_ACTIONS,
@@ -97,8 +98,10 @@ const policyForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.l
 const limitsForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Request limits")!;
 const pick = (forms: readonly FormBinding<any>[], id: string, value: string[]) => (policyForm(forms).field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
 
-const pw = (label: string) =>
-  (MODELS_WORDS as (f: { label: string }) => { readFailed: string; readUnchanged: string; saveFailed: string; saveUnchanged: string })({ label });
+const pw = (label: string): Required<FormWords> => {
+  const w = (MODELS_WORDS as unknown as (f: FormStatus) => FormWords)({ label } as FormStatus);
+  return { readFailed: w.readFailed, readUnchanged: w.readUnchanged ?? "", saveFailed: w.saveFailed ?? "", saveUnchanged: w.saveUnchanged ?? "" };
+};
 
 const banner = (mark: "frame:models#load-error" | "frame:models#save-error", label: string, kind: "read" | "save"): R1Bindings => {
   const w = pw(label);
@@ -107,7 +110,7 @@ const banner = (mark: "frame:models#load-error" | "frame:models#save-error", lab
   return {
     views: {
       ...(MODELS_VIEWS as Record<string, (ctx?: unknown) => unknown>),
-      checks: () => (
+      search: () => (
         <div data-item={mark}>
           <Banner tone="error" title={title} body={body} />
         </div>

@@ -258,7 +258,7 @@ export const FIND_CONDITIONS: Readonly<Record<string, { visibleWhen?: Condition;
 
 export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSectionRow[]>>> = {
   "general": [["server","Server",0,[]]],
-  "models": [],
+  "models": [["providers-and-models","",1,["models.providers-off","models.models-off","models.subagent-providers-off","models.subagent-models-off","models.request-limits","models.check-ollama","models.check-fireworks"]]],
   "accounts": [],
   "mcp-servers": [],
   "search": [],

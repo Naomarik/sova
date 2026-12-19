@@ -262,7 +262,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "mcp-servers": [],
   "search": [],
   "extensions": [["add-extension","",1,[]],["installed","Installed extensions",1,["extensions.installed","extensions.link-trust"]],["other-computers","",1,[]]],
-  "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,[]]],
+  "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],
   "profiles": [["profiles","",0,["profiles.helpers"]]],
   "overseer": [["overseer-limits","Limits",0,[]]],
   "notifications": [],

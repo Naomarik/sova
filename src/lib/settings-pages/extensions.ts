@@ -23,7 +23,6 @@ export const PAGE = {
           view: "add",
           parts: [
             "extensions.add#start",
-            "extensions.add",
             "extensions.add#confirm",
             "extensions.add#folder",
             "extensions.add#folder-keys",
@@ -36,7 +35,6 @@ export const PAGE = {
             "extensions.add#cancel",
             "extensions.add#review",
             "extensions.add#review-failed",
-            "extensions.approve",
             "extensions.approve#confirm",
             "extensions.approve#changed",
             "extensions.approve#review-keys",
@@ -57,7 +55,6 @@ export const PAGE = {
             "extensions.approve#no-service-manager",
             "extensions.approve#failed",
             "extensions.approve#cancel",
-            "extensions.choose-folder",
             "extensions.choose-folder#confirm",
           ],
         },

@@ -351,6 +351,7 @@ test("T1: Tab from the key button lands on No Key and Enter saves it with one PU
     const tab = pressWindowKey("Tab", "Tab");
     assert.equal(tab.prevented, false, "Tab is not taken from the browser");
     noKeyBtn.focus!();
+    await tick(); // the Tab event's task ends and microtasks (the recorder's deferred stop) run before Enter
     assert.equal(doc.activeElement, noKeyBtn, "Tab lands focus on No Key");
     assert.equal(byMark(root, "keyboard.sets#no-key").length, 1, "No Key stays drawn while focus is on it");
     // Enter on the focused No Key button activates it (click) and saves one PUT.

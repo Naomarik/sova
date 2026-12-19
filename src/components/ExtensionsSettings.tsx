@@ -1,14 +1,10 @@
-import { createEffect, createMemo, For, Match, on, onMount, Show, Switch, type JSX } from "solid-js";
-import type { ExtensionAsks, ExtensionInspect, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, SaveOutcome, SettingIdsOf } from "../../shared/settings-kit";
-import { EXTENSIONS } from "../../shared/settings/extensions";
+import { createEffect, createMemo, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
+import type { ExtensionAsks, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
+import type { EditorProps, FieldBinding, FormBinding, SettingIdsOf } from "../../shared/settings-kit";
 import { getExtensionsInstalled, getUpdates } from "../lib/api";
 import { onPart, trustPart } from "../lib/extensions-parts";
-import { createPoll } from "../lib/poll";
 import {
-  asksCards,
   countLine,
-  EXT_APPROVE_CHANGED,
   EXT_CARDS_NOTE,
   EXT_CHANGED_LEAD,
   EXT_KEY_LINE,
@@ -31,33 +27,12 @@ import {
   throughWords,
 } from "../lib/extensions-settings";
 import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
-import {
-  closeAdd,
-  extensionsAdd,
-  extensionsAnswer,
-  extensionsFlowError,
-  extensionsRestartAvailable,
-  extensionsRowError,
-  extensionsScreen,
-  noteExtensionsAnswer,
-  openConfirm,
-  patchRowUi,
-  replyConfirm,
-  rowUiOf,
-  setExtensionsAdd,
-  setExtensionsFlowError,
-  setExtensionsRestartAvailable,
-  setExtensionsRowError,
-  type FolderAdd,
-  type ReviewAdd,
-} from "../lib/extensions-screen";
+import { createExtensionsLive, type ExtensionsViewSource, type FolderAdd, type ReviewAdd } from "../lib/extensions-screen";
 import { tildePath } from "../lib/format";
 import { ensureHome } from "../lib/home-folder";
-import { createAction } from "../lib/settings-kit/actions";
-import { createForm, same } from "../lib/settings-kit/form";
-import { route, type RouteAnswer } from "../lib/settings-kit/http";
+import { same } from "../lib/settings-kit/form";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
-import { EXTENSIONS_FORM, installedEntries, installedValueOf, trustValueOf } from "../lib/settings-forms/extensions";
+import { installedEntries, installedValueOf, trustValueOf } from "../lib/settings-forms/extensions";
 import { PAGE } from "../lib/settings-pages/extensions";
 import { announce, copyText, home, toast } from "../lib/ui-state";
 import { extensionListChanged } from "../lib/extension-list-refresh";
@@ -67,162 +42,13 @@ import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, CopyButton, trapFocus } from "./ui";
 import "./ExtensionsSettings.css";
 
-/** How often the tab reads the installed list again while it is open. */
-export const EXTENSIONS_POLL_MS = 3000;
-
 /** The words Extensions' banner says when the list can't be read (EXT-006). */
 export const EXTENSIONS_WORDS: FormWords = { readFailed: "Couldn't read the extension list.", readUnchanged: "Nothing was changed." };
 
-const done: SaveOutcome = { status: "saved", notes: [] };
-const failed = (message: string, partial = false): SaveOutcome => ({ status: "failed", message, partial });
-const refused = (a: Extract<RouteAnswer<unknown>, { ok: false }>): SaveOutcome => ({
-  status: a.outcome,
-  message: a.message,
-  partial: false,
-  ...(a.status ? { http: a.status } : {}),
-});
 const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
-const extPath = (id: string, tail = ""): string => `/api/extensions/${encodeURIComponent(id)}${tail}`;
-
-/** A declared action as the screen presses it: a local part's copy strips the declaration's ask, a declared action keeps it. */
-const partOf = (decl: (typeof EXTENSIONS)[keyof typeof EXTENSIONS], id: string, label: string) =>
-  ({ ...decl, id, label, confirm: undefined, confirmBy: undefined }) as never;
-
-/** Add Extension (EXT-009, a reviewed local part): opens the inline add flow, never asks. */
-const addStart = createAction(
-  partOf(EXTENSIONS["extensions.add"], "extensions.add#start", "Add Extension"),
-  async () => {
-    setExtensionsFlowError(null);
-    setExtensionsAdd({ step: "folder", browsing: true, picked: "" });
-    return done;
-  },
-  pageTransport,
-  solidCells,
-  {
-    disabled: () => (!extensionsAnswer() ? "Not read yet." : extensionsAnswer()!.through ? throughWords(extensionsAnswer()!.through!) : null),
-    hidden: () => extensionsAdd().step !== "closed" || !extensionsAnswer() || !!extensionsAnswer()?.through,
-  },
-);
 
 /** The home folder the list answered with, else the app's. */
-const homeOf = (): string | null => extensionsAnswer()?.home ?? home();
-
-let inspectSeq = 0;
-/** Inspects a folder as the picker browses it: the answer names the extension or says why it can't be used. */
-async function inspectFolder(path: string): Promise<void> {
-  const at = extensionsAdd();
-  if (at.step !== "folder") return;
-  const mine = ++inspectSeq;
-  setExtensionsFlowError(null);
-  setExtensionsAdd({ ...at, picked: path, inspect: { state: "loading" } });
-  const a = await route<ExtensionInspect>(pageTransport, "/api/extensions/inspect", {
-    method: "POST",
-    body: { folder: path, ...(at.forId ? { id: at.forId } : {}) },
-  });
-  const now = extensionsAdd();
-  if (mine !== inspectSeq || now.step !== "folder") return;
-  if (!a.ok) setExtensionsAdd({ ...now, inspect: { state: "error", reason: sentence(a.message) } });
-  else if (a.body.ok) setExtensionsAdd({ ...now, inspect: { state: "ok", review: a.body.review } });
-  else setExtensionsAdd({ ...now, inspect: { state: "error", reason: sentence(a.body.reason) } });
-}
-
-/** From the picked folder to its review panel: only once inspection named the extension (EXT-021). */
-function openReview(): void {
-  const at = extensionsAdd();
-  if (at.step !== "folder" || at.inspect?.state !== "ok") return;
-  setExtensionsFlowError(null);
-  setExtensionsAdd({
-    step: "review",
-    mode: at.forId ? "folder" : "install",
-    review: at.inspect.review,
-    ...(at.picked ? { folder: at.picked } : {}),
-    ...(at.forId ? { forId: at.forId } : {}),
-    ...(at.changed ? { changed: true } : {}),
-  });
-}
-
-/** The review panel's extension, when one is open. */
-function reviewNow(): ExtensionReview | null {
-  const at = extensionsAdd();
-  return at.step === "review" ? at.review : null;
-}
-
-const installAction = createAction(
-  EXTENSIONS["extensions.add"],
-  async (t) => {
-    const at = extensionsAdd();
-    if (at.step !== "review" || !at.folder) return failed("Nothing is being reviewed.");
-    const a = await route<unknown>(t, "/api/extensions/install", { method: "POST", body: { folder: at.folder, version: at.review.version } });
-    if (!a.ok) return refused(a);
-    return done;
-  },
-  pageTransport,
-  solidCells,
-  { question: () => reviewTitle("install", reviewNow()?.title ?? "") },
-);
-
-const approveAction = createAction(
-  EXTENSIONS["extensions.approve"],
-  async (t) => {
-    const at = extensionsAdd();
-    if (at.step !== "review") return failed("Nothing is being reviewed.");
-    const a = await route<unknown>(t, extPath(at.review.id, "/approve"), { method: "POST", body: { version: at.review.version } });
-    if (!a.ok) return refused(a);
-    return done;
-  },
-  pageTransport,
-  solidCells,
-  { question: () => reviewTitle("approve", reviewNow()?.title ?? "") },
-);
-
-const folderAction = createAction(
-  EXTENSIONS["extensions.choose-folder"],
-  async (t) => {
-    const at = extensionsAdd();
-    if (at.step !== "review" || !at.folder || !at.forId) return failed("Nothing is being reviewed.");
-    const a = await route<unknown>(t, extPath(at.forId, "/folder"), { method: "POST", body: { folder: at.folder, version: at.review.version } });
-    if (!a.ok) return refused(a);
-    return done;
-  },
-  pageTransport,
-  solidCells,
-  { question: () => reviewTitle("folder", reviewNow()?.title ?? "") },
-);
-
-/** A landed install, approval or folder replacement: refresh the list first, then close and announce (EXT-044). */
-async function landedReview(review: ExtensionReview): Promise<void> {
-  extensionsScreen.refresh();
-  closeAdd();
-  extensionsScreen.announce(onToast(review.title, asksCards(review.asks)));
-}
-
-/** The review panel's primary press: the panel's question is already asked; the button is the yes. */
-async function pressReviewPrimary(): Promise<void> {
-  const at = extensionsAdd();
-  if (at.step !== "review") return;
-  const action = at.mode === "install" ? installAction : at.mode === "approve" ? approveAction : folderAction;
-  setExtensionsFlowError(null);
-  const out = await action.press(() => Promise.resolve(true));
-  if (out.status === "refused" || out.status === "failed") {
-    setExtensionsFlowError(at.mode !== "install" && /changed/i.test(out.message) ? EXT_APPROVE_CHANGED : sentence(out.message));
-    return;
-  }
-  if (out.status === "saved") await landedReview(at.review);
-}
-
-/** Restart Sova / Open Updates (EXT-065, a reviewed local part): switches to General at Server, never restarts here. */
-const updatesAction = (label: string) =>
-  createAction(
-    partOf(EXTENSIONS["extensions.add"], "extensions.installed#restart-sova", label),
-    async () => {
-      extensionsScreen.openGeneralServer();
-      return done;
-    },
-    pageTransport,
-    solidCells,
-  );
-const restartSova = updatesAction("Restart Sova");
-const openUpdates = updatesAction("Open Updates");
+const homeOf = (source: ExtensionsViewSource): string | null => source.answer()?.home ?? home();
 
 /** One row's state: the chip with the state's word and its parity mark (EXT-050…EXT-058). */
 function StateChip(props: { state: ExtensionRow["state"] }) {
@@ -253,121 +79,14 @@ const emphasised = (state: ExtensionRow["state"]): string | null => {
   }
 };
 
-/** Runs a row action through its kit binding: busy while it runs, its failure on the row (EXT-066). */
-async function pressRow(key: string, action: ActionBinding, opts: { ask?: (q: string) => Promise<boolean>; onFailure?: (message: string) => void; onLanded?: () => void } = {}): Promise<void> {
-  if (action.running() || rowUiOf(key).busy) return;
-  patchRowUi(key, { busy: true, error: null });
-  const out = await action.press(opts.ask ?? (() => Promise.resolve(true)));
-  if (out.status === "refused" || out.status === "failed") {
-    if (opts.onFailure) opts.onFailure(out.message);
-    else patchRowUi(key, { error: out.message });
-  } else if (out.status === "saved") {
-    opts.onLanded?.();
-  }
-  patchRowUi(key, { busy: false });
-}
-
 /** One installed extension card (EXT-046…EXT-071): its name and folder, state, two switches, toolbar and confirm. */
-function Card(props: { row: ExtensionRow; home: string | null; through?: string; form: FormBinding<SettingIdsOf<"extensions">>; field: FieldBinding<unknown[]> }) {
+function Card(props: { source: ExtensionsViewSource; row: ExtensionRow; home: string | null; through?: string; form: FormBinding<SettingIdsOf<"extensions">>; field: FieldBinding<unknown[]> }) {
   const r = () => props.row;
   const key = () => r().key;
-  const ui = () => rowUiOf(key());
+  const ui = () => props.source.rowUi(key());
   const reading = () => rowReading(props.field);
   const describedBy = () => readingId(props.field) || undefined;
   const folder = () => tildePath(r().folder ?? "", props.home);
-
-  // Newer code here and this copy can restart itself: the Needs a Newer Sova row offers Restart Sova, else Open Updates.
-  createEffect(() => {
-    if (r().state !== "needs-newer") return;
-    void getUpdates().then(
-      (u) => setExtensionsRestartAvailable(!!(u?.running?.diskAhead && u?.running?.canRestart)),
-      () => setExtensionsRestartAvailable(false),
-    );
-  });
-
-  const inspectEntry = createAction(
-    partOf(EXTENSIONS["extensions.approve"], "extensions.approve#open", "Review"),
-    async (t) => {
-      const a = await route<ExtensionInspect>(t, "/api/extensions/inspect", { method: "POST", body: { id: r().id } });
-      if (!a.ok) return refused(a);
-      if (!a.body.ok) return failed(sentence(a.body.reason));
-      setExtensionsFlowError(null);
-      setExtensionsAdd({ step: "review", mode: "approve", review: a.body.review, ...(r().state === "changed" ? { changed: true } : {}) });
-      return done;
-    },
-    pageTransport,
-    solidCells,
-  );
-  const startAction = createAction(
-    EXTENSIONS["extensions.program"],
-    async (t) => {
-      const a = await route<unknown>(t, extPath(key(), "/program"), { method: "POST", body: { action: "start" } });
-      if (!a.ok) return refused(a);
-      extensionsScreen.refresh();
-      return done;
-    },
-    pageTransport,
-    solidCells,
-  );
-  const restartAction = createAction(
-    partOf(EXTENSIONS["extensions.program"], "extensions.program#restart", "Restart Program"),
-    async (t) => {
-      const a = await route<unknown>(t, extPath(key(), "/program"), { method: "POST", body: { action: "restart" } });
-      if (!a.ok) return refused(a);
-      extensionsScreen.refresh();
-      return done;
-    },
-    pageTransport,
-    solidCells,
-  );
-  const chooseFolderAction = createAction(
-    partOf(EXTENSIONS["extensions.choose-folder"], "extensions.choose-folder", "Choose Folder"),
-    async () => {
-      setExtensionsFlowError(null);
-      setExtensionsAdd({ step: "folder", forId: r().id, ...(r().state === "changed" ? { changed: true } : {}), browsing: true, picked: "" });
-      return done;
-    },
-    pageTransport,
-    solidCells,
-  );
-  const removeAction = createAction(
-    EXTENSIONS["extensions.remove"],
-    async (t) => {
-      const a = await route<unknown>(t, extPath(key()), { method: "DELETE", body: { deleteData: rowUiOf(key()).deleteData === true } });
-      if (!a.ok) return refused(a);
-      patchRowUi(key(), { confirm: false });
-      extensionsScreen.refresh();
-      return done;
-    },
-    pageTransport,
-    solidCells,
-    { question: () => removeQuestion(r().title) },
-  );
-
-  /** "Review": inspects the entry on the list; a failure is said at list level (EXT-010), not on the row. */
-  const openEntryReview = () =>
-    void pressRow(key(), inspectEntry, {
-      onFailure: (message) => {
-        patchRowUi(key(), { error: null });
-        setExtensionsRowError(message);
-      },
-    });
-
-  /** Remove's inline confirm (EXT-067…EXT-071): the action's ask opens the panel and waits on the answer. */
-  const pressRemove = () =>
-    void pressRow(key(), removeAction, {
-      ask: () =>
-        new Promise<boolean>((resolve) => {
-          openConfirm(key(), resolve);
-        }),
-    });
-
-  const toggleLog = async (): Promise<void> => {
-    if (ui().log !== null && ui().log !== undefined) return void patchRowUi(key(), { log: null });
-    const a = await route<{ lines: { t: string; text: string }[] }>(pageTransport, extPath(key(), "/log"));
-    if (!a.ok) return void patchRowUi(key(), { error: sentence(a.message) });
-    patchRowUi(key(), { log: a.body.lines.map((l) => l.text), error: null });
-  };
 
   const buttonClass = (name: string) => `button button-sm${emphasised(r().state) === name && name !== "remove" ? " button-primary" : ""}${name === "remove" ? " button-destructive" : ""}`;
   const busy = () => reading() || ui().busy === true;
@@ -412,27 +131,27 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
             {(a) => (
               <>
                 <Show when={a === "review"}>
-                  <button type="button" class={buttonClass("review")} data-item="extensions.approve#open" disabled={busy()} aria-describedby={describedBy()} onClick={openEntryReview}>
+                  <button type="button" class={buttonClass("review")} data-item="extensions.approve#open" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressReview(r())}>
                     Review
                   </button>
                 </Show>
                 <Show when={a === "start"}>
-                  <button type="button" class={buttonClass("start")} data-item="extensions.program" disabled={busy()} aria-describedby={describedBy()} onClick={() => void pressRow(key(), startAction)}>
+                  <button type="button" class={buttonClass("start")} data-item="extensions.program" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressStart(r())}>
                     Start
                   </button>
                 </Show>
                 <Show when={a === "restart"}>
-                  <button type="button" class={buttonClass("restart")} data-item="extensions.program#restart" disabled={busy()} aria-describedby={describedBy()} onClick={() => void pressRow(key(), restartAction)}>
+                  <button type="button" class={buttonClass("restart")} data-item="extensions.program#restart" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressRestart(r())}>
                     Restart Program
                   </button>
                 </Show>
                 <Show when={a === "log"}>
-                  <button type="button" class="button button-sm button-ghost" data-item="extensions.installed#log" aria-expanded={ui().log !== null && ui().log !== undefined} disabled={reading()} aria-describedby={describedBy()} onClick={() => void toggleLog()}>
+                  <button type="button" class="button button-sm button-ghost" data-item="extensions.installed#log" aria-expanded={ui().log !== null && ui().log !== undefined} disabled={reading()} aria-describedby={describedBy()} onClick={() => void props.source.toggleLog(r())}>
                     View Log
                   </button>
                 </Show>
                 <Show when={a === "choose-folder"}>
-                  <button type="button" class={buttonClass("choose-folder")} data-item="extensions.choose-folder" disabled={busy()} aria-describedby={describedBy()} onClick={() => void pressRow(key(), chooseFolderAction)}>
+                  <button type="button" class={buttonClass("choose-folder")} data-item="extensions.choose-folder" disabled={busy()} aria-describedby={describedBy()} onClick={() => void props.source.pressChooseFolder(r())}>
                     Choose Folder
                   </button>
                 </Show>
@@ -443,13 +162,13 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
                     data-item="extensions.installed#restart-sova"
                     disabled={busy()}
                     aria-describedby={describedBy()}
-                    onClick={() => void pressRow(key(), extensionsRestartAvailable() ? restartSova : openUpdates)}
+                    onClick={() => void props.source.pressUpdates(r())}
                   >
-                    {extensionsRestartAvailable() ? "Restart Sova" : "Open Updates"}
+                    {props.source.restartAvailable() ? "Restart Sova" : "Open Updates"}
                   </button>
                 </Show>
                 <Show when={a === "remove"}>
-                  <button type="button" class={buttonClass("remove")} data-item="extensions.remove" disabled={busy()} aria-describedby={describedBy()} aria-expanded={ui().confirm === true} onClick={pressRemove}>
+                  <button type="button" class={buttonClass("remove")} data-item="extensions.remove" disabled={busy()} aria-describedby={describedBy()} aria-expanded={ui().confirm === true} onClick={() => void props.source.pressRemove(r())}>
                     Remove
                   </button>
                 </Show>
@@ -464,10 +183,10 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
             {removeQuestion(r().title)}
           </p>
           <span class="button-row">
-            <button type="button" class="button button-sm button-destructive" data-item="extensions.remove#confirm-button" disabled={busy()} aria-describedby={describedBy()} onClick={() => replyConfirm(key(), true)}>
+            <button type="button" class="button button-sm button-destructive" data-item="extensions.remove#confirm-button" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), true)}>
               Remove
             </button>
-            <button type="button" class="button button-sm button-ghost" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => replyConfirm(key(), false)}>
+            <button type="button" class="button button-sm button-ghost" data-item="extensions.remove#keep" disabled={busy()} aria-describedby={describedBy()} onClick={() => props.source.replyConfirm(key(), false)}>
               Keep
             </button>
           </span>
@@ -494,8 +213,8 @@ function Card(props: { row: ExtensionRow; home: string | null; through?: string;
 }
 
 /** The "Choose the extension's folder" step (EXT-012…EXT-021): today's folder picker, inspected as it is browsed. */
-function FolderStep() {
-  const at = () => extensionsAdd() as FolderAdd;
+function FolderStep(props: { source: ExtensionsViewSource }) {
+  const at = () => props.source.add() as FolderAdd;
   const browsing = () => at().browsing !== false;
   const inspect = () => at().inspect ?? null;
   const ready = () => inspect()?.state === "ok";
@@ -510,7 +229,7 @@ function FolderStep() {
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
-          closeAdd();
+          props.source.closeAdd();
         }
       }}
     >
@@ -521,17 +240,14 @@ function FolderStep() {
         fallback={
           <div class="stack-2">
             <p class="field-hint" data-item="extensions.add#folder-nav">
-              <span class="text-mono">{tildePath(at().picked ?? "", homeOf())}</span>
+              <span class="text-mono">{tildePath(at().picked ?? "", homeOf(props.source))}</span>
             </p>
             <div>
               <button
                 type="button"
                 class="button button-sm"
                 data-item="extensions.add#another-folder"
-                onClick={() => {
-                  inspectSeq++;
-                  setExtensionsAdd({ ...at(), browsing: true, inspect: null });
-                }}
+                onClick={() => props.source.pickAnotherFolder()}
               >
                 Choose Another Folder
               </button>
@@ -547,8 +263,8 @@ function FolderStep() {
                   start={at().picked ?? ""}
                   recents={[]}
                   mark="extensions.add#folder-loading"
-                  onPick={(path) => void inspectFolder(path)}
-                  onClose={() => setExtensionsAdd({ ...at(), browsing: false })}
+                  onPick={(path) => void props.source.inspectFolder(path)}
+                  onClose={() => props.source.closePicker()}
                 />
               </div>
             </div>
@@ -570,10 +286,10 @@ function FolderStep() {
         </Switch>
       </div>
       <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-item="extensions.add#cancel" onClick={() => closeAdd()}>
+        <button type="button" class="button button-ghost" data-item="extensions.add#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
-        <button type="button" class="button button-primary" data-item="extensions.add#review" disabled={!ready()} onClick={() => openReview()}>
+        <button type="button" class="button button-primary" data-item="extensions.add#review" disabled={!ready()} onClick={() => props.source.openReview()}>
           Review
         </button>
       </div>
@@ -592,8 +308,8 @@ function AskRow(props: { part: string; term: string; children: JSX.Element }) {
 }
 
 /** The approval/review view (EXT-022…EXT-045): what the extension is and asks for, before anything runs. */
-function ReviewStep() {
-  const at = () => extensionsAdd() as ReviewAdd;
+function ReviewStep(props: { source: ExtensionsViewSource }) {
+  const at = () => props.source.add() as ReviewAdd;
   const r = () => at().review;
   const a = (): ExtensionAsks => r().asks;
   const places = () => placeLines(a().screens);
@@ -601,7 +317,7 @@ function ReviewStep() {
   const confirmMark = () => (at().mode === "approve" ? "extensions.approve#confirm" : at().mode === "folder" ? "extensions.choose-folder#confirm" : "extensions.add#confirm");
   const primaryLabel = () => (at().mode === "install" ? "Install and Turn On" : "Approve");
   const primaryMark = () => (at().mode === "install" ? "extensions.add" : "extensions.approve");
-  const busy = () => (at().mode === "install" ? installAction : at().mode === "approve" ? approveAction : folderAction).running();
+  const busy = () => props.source.reviewBusy();
   return (
     <section
       class="exts-flow exts-review"
@@ -613,7 +329,7 @@ function ReviewStep() {
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
-          closeAdd();
+          props.source.closeAdd();
         }
       }}
     >
@@ -633,7 +349,7 @@ function ReviewStep() {
           <Show when={r().folder}>
             {(f) => (
               <AskRow part="folder" term="Folder">
-                <span class="text-mono">{tildePath(f(), homeOf())}</span>
+                <span class="text-mono">{tildePath(f(), homeOf(props.source))}</span>
               </AskRow>
             )}
           </Show>
@@ -709,7 +425,7 @@ function ReviewStep() {
         </p>
       </Show>
       <p class="mcp-line">{EXT_TRUST}</p>
-      <Show when={extensionsFlowError()}>
+      <Show when={props.source.flowError()}>
         {(message) => (
           <p class="field-error" role="alert" data-item="extensions.approve#failed">
             {message()}
@@ -717,10 +433,10 @@ function ReviewStep() {
         )}
       </Show>
       <div class="confirm-actions">
-        <button type="button" class="button button-ghost" data-item="extensions.approve#cancel" onClick={() => closeAdd()}>
+        <button type="button" class="button button-ghost" data-item="extensions.approve#cancel" onClick={() => props.source.closeAdd()}>
           Cancel
         </button>
-        <button type="button" class="button button-primary" data-item={primaryMark()} disabled={busy()} onClick={() => void pressReviewPrimary()}>
+        <button type="button" class="button button-primary" data-item={primaryMark()} disabled={busy()} onClick={() => void props.source.pressReviewPrimary()}>
           {primaryLabel()}
         </button>
       </div>
@@ -729,31 +445,31 @@ function ReviewStep() {
 }
 
 /** The page's first section: Add Extension, and the inline add flow when it is open. */
-function AddView() {
-  const add = () => extensionsAdd();
+function AddView(props: { source: ExtensionsViewSource }) {
+  const add = () => props.source.add();
   return (
     <div class="exts-add">
       <Show when={add().step === "closed"}>
         <div class="exts-add-head">
-          <ButtonRow action={addStart} />
+          <ButtonRow action={props.source.addStart} />
         </div>
       </Show>
       <Show when={add().step === "folder"}>
-        <FolderStep />
+        <FolderStep source={props.source} />
       </Show>
       <Show when={add().step === "review"}>
-        <ReviewStep />
+        <ReviewStep source={props.source} />
       </Show>
     </div>
   );
 }
 
 /** The installed section's standing lines: review failure, through another computer, empty state, when-it-applies. */
-function InstalledTop() {
-  const info = () => extensionsAnswer();
+function InstalledTop(props: { source: ExtensionsViewSource }) {
+  const info = () => props.source.answer();
   return (
     <div class="exts-installed-top stack-2">
-      <Show when={extensionsRowError()}>
+      <Show when={props.source.rowError()}>
         {(reason) => (
           <div data-item="extensions.add#review-failed">
             <Banner tone="error" title={reason()} />
@@ -782,8 +498,8 @@ function InstalledTop() {
 }
 
 /** The peers' extensions: their names, the computer they came from, and Not Installed Here (EXT-011). */
-function OtherComputers() {
-  const others = () => extensionsAnswer()?.others ?? [];
+function OtherComputers(props: { source: ExtensionsViewSource }) {
+  const others = () => props.source.answer()?.others ?? [];
   return (
     <Show when={others().length}>
       <div data-item="extensions.installed#other-computers">
@@ -807,10 +523,11 @@ function OtherComputers() {
 }
 
 /** The installed cards (gate G3): one card per row over the two composites' part bindings. */
-function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.link-trust">) {
+function InstalledEditor(props: { source: ExtensionsViewSource } & EditorProps<"extensions.installed" | "extensions.link-trust">) {
+  const p = props;
   const form = p.fields["extensions.installed"].form as unknown as FormBinding<SettingIdsOf<"extensions">>;
   const field = p.fields["extensions.installed"];
-  const info = () => extensionsAnswer();
+  const info = () => p.source.answer();
   const rows = () => info()?.rows ?? [];
   const homeOf = () => info()?.home ?? home();
   const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
@@ -825,7 +542,7 @@ function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.lin
               {countLine(rows())}
             </p>
             <div class="exts-cards">
-              <For each={rows()}>{(row) => <Card row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
+              <For each={rows()}>{(row) => <Card source={props.source} row={row} home={homeOf()} through={info()?.through} form={form} field={field} />}</For>
             </div>
           </Show>
         </Show>
@@ -834,54 +551,59 @@ function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.lin
   );
 }
 
-/** Extensions' own parts that save nothing, by the page's view names. */
-export const EXTENSIONS_VIEWS: Readonly<Record<string, () => JSX.Element>> = {
-  add: () => <AddView />,
-  "installed-top": () => <InstalledTop />,
-  "other-computers": () => <OtherComputers />,
-};
+/** Extensions' own parts that save nothing, by the page's view names, over the source they draw. */
+export function makeExtensionsViews(source: ExtensionsViewSource): Readonly<Record<string, () => JSX.Element>> {
+  return {
+    add: () => <AddView source={source} />,
+    "installed-top": () => <InstalledTop source={source} />,
+    "other-computers": () => <OtherComputers source={source} />,
+  };
+}
 
-/** Extensions' bespoke editor, by the page's editor name. */
-export const EXTENSIONS_EDITORS = {
-  installed: (p: EditorProps<"extensions.installed" | "extensions.link-trust">) => <InstalledEditor {...p} />,
-};
+/** Extensions' bespoke editor, by the page's editor name, over the source it draws. */
+export function makeExtensionsEditors(source: ExtensionsViewSource) {
+  return {
+    installed: (p: EditorProps<"extensions.installed" | "extensions.link-trust">) => <InstalledEditor source={source} {...p} />,
+  };
+}
 
 /**
  * Settings → Extensions (§app.settings-dialog/extensions): this computer's extensions. Drawn by the Settings kit from
  * its page (src/lib/settings-pages/extensions.ts) over its one immediate form (settings-forms/extensions.ts), so its
- * two switches per card are parts of the composites, over field bindings. The list polls while the tab is open; every
- * change saves at once and reloads the list.
+ * two switches per card are parts of the composites, over field bindings. The live wiring (actions, the add flow's
+ * inspection, removal, restart, log, list refresh and announcements) is one DOM-free factory
+ * (src/lib/extensions-screen.ts createExtensionsLive); the component hands it Sova's functions and the tests and R1
+ * states hand it stand-ins. The list polls while the tab is open; every change saves at once and reloads the list.
  */
 export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } = {}) {
-  const form = createForm(EXTENSIONS_FORM, pageTransport, solidCells);
-  const poll = createPoll<ExtensionsInstalled>(getExtensionsInstalled, EXTENSIONS_POLL_MS, { cacheKey: "extensions:installed" });
-
-  extensionsScreen.refresh = () => {
-    poll.refetch();
-    extensionListChanged();
-  };
-  extensionsScreen.announce = (text) => {
-    toast(text);
-    announce(text);
-  };
-  extensionsScreen.openGeneralServer = () => props.onOpenServer?.();
+  const live = createExtensionsLive({
+    transport: pageTransport,
+    cells: solidCells,
+    fetchInstalled: getExtensionsInstalled,
+    updates: getUpdates,
+    every: (ms, fn) => {
+      const timer = setInterval(fn, ms);
+      return () => clearInterval(timer);
+    },
+    announce: (text) => {
+      toast(text);
+      announce(text);
+    },
+    openGeneralServer: () => props.onOpenServer?.(),
+    listChanged: extensionListChanged,
+  });
+  onCleanup(() => live.dispose());
+  const form = live.form;
+  const source = live.source;
 
   onMount(() => {
-    setExtensionsAdd({ step: "closed" });
-    setExtensionsFlowError(null);
-    void form.load();
     void ensureHome();
+    void live.open();
   });
 
-  // The standing the views and editors draw: the last answer of the poll.
+  // A standing read elsewhere reaches the switches while the form holds no edit.
   createEffect(() => {
-    const d = poll.data();
-    if (d) noteExtensionsAnswer(d);
-  });
-
-  // A standing read elsewhere (another tab, the command line) reaches the switches while the form holds no edit.
-  createEffect(() => {
-    const d = poll.data();
+    const d = source.answer();
     if (!d || form.saving()) return;
     const savedInstalled = form.field("extensions.installed").saved();
     const savedTrust = form.field("extensions.link-trust").saved();
@@ -893,10 +615,7 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
   createEffect(() => {
     const a = form.field("extensions.installed").atOnce();
     const b = form.field("extensions.link-trust").atOnce();
-    if (a?.state === "saved" || b?.state === "saved") {
-      poll.refetch();
-      extensionListChanged();
-    }
+    if (a?.state === "saved" || b?.state === "saved") live.refresh();
   });
 
   // Turning an extension on says so: on, and whether only new chats gain its cards (EXT-048).
@@ -909,8 +628,8 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
       const before = new Map(lastSaved.map((e) => [e.id, e.off]));
       for (const e of now) {
         if (before.get(e.id) === true && e.off === false) {
-          const row = extensionsAnswer()?.rows.find((r) => r.key === e.id);
-          extensionsScreen.announce(onToast(row?.title ?? e.id, row?.hasCards === true));
+          const row = source.answer()?.rows.find((r) => r.key === e.id);
+          live.announce(onToast(row?.title ?? e.id, row?.hasCards === true));
         }
       }
     }
@@ -918,9 +637,8 @@ export function ExtensionsSettingsSection(props: { onOpenServer?: () => void } =
   });
 
   // A program turned on here takes a moment to start: once a row's state changes, what it adds to the page comes at once.
-  const states = createMemo(() => poll.data()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
+  const states = createMemo(() => source.answer()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
   createEffect(on(states, (_, before) => before !== undefined && extensionListChanged(), { defer: true }));
 
-  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={EXTENSIONS_VIEWS} editors={EXTENSIONS_EDITORS} />;
+  return <PageView page={PAGE} forms={[form]} words={EXTENSIONS_WORDS} views={makeExtensionsViews(source)} editors={makeExtensionsEditors(source)} />;
 }
-

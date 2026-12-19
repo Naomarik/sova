@@ -1,23 +1,16 @@
-import { createSignal } from "solid-js";
-import type { ExtensionReview, ExtensionsInstalled } from "../../shared/extension-loader";
+import type { ExtensionInspect, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
+import type { ActionBinding, FormBinding, SaveOutcome, SettingIdsOf, Transport } from "../../shared/settings-kit";
+import { EXTENSIONS } from "../../shared/settings/extensions";
+import { removeQuestion, reviewTitle } from "../../shared/extension-questions";
+import { asksCards, EXT_APPROVE_CHANGED, onToast, throughWords } from "./extensions-settings";
+import { createAction } from "./settings-kit/actions";
+import type { Cell, Cells } from "./settings-kit/cells";
+import { createForm } from "./settings-kit/form";
+import { route, type RouteAnswer } from "./settings-kit/http";
+import { EXTENSIONS_FORM } from "./settings-forms/extensions";
 
-/**
- * Settings → Extensions' standing and its screen-local state, outside the component so the R1 render check's named
- * states (src/lib/extensions-r1.test.helper.tsx) can put the screen in a state and draw the same views and
- * editors. Solid signals: views and editors read them reactively; the named states set them.
- */
-
-/** The last GET /api/extensions/installed answer: the list the views and editors draw. */
-const [answer, setAnswer] = createSignal<ExtensionsInstalled | null>(null);
-export const extensionsAnswer = answer;
-export function noteExtensionsAnswer(next: ExtensionsInstalled | null): void {
-  setAnswer(next);
-}
-
-/** The review-failure line at the list level (EXT-010): Review on a row whose entry couldn't be inspected. */
-const [rowError, setRowError] = createSignal<string | null>(null);
-export const extensionsRowError = rowError;
-export const setExtensionsRowError = setRowError;
+/** How often the tab reads the installed list again while it is open. */
+export const EXTENSIONS_POLL_MS = 3000;
 
 /** What inspecting the chosen folder answered. */
 export type InspectState = { state: "loading" } | { state: "ok"; review: ExtensionReview } | { state: "error"; reason: string } | null;
@@ -34,23 +27,6 @@ export type ReviewAdd = {
 };
 export type AddState = { step: "closed" } | FolderAdd | ReviewAdd;
 
-const [add, setAdd] = createSignal<AddState>({ step: "closed" });
-export const extensionsAdd = add;
-export const setExtensionsAdd = setAdd;
-export function closeAdd(): void {
-  setAdd({ step: "closed" });
-}
-
-/** The review panel's inline failure (EXT-042), cleared when the flow closes or another press starts. */
-const [flowError, setFlowError] = createSignal<string | null>(null);
-export const extensionsFlowError = flowError;
-export const setExtensionsFlowError = setFlowError;
-
-/** Whether newer code is on this computer and this copy can restart itself (Needs a Newer Sova's Restart Sova). */
-const [restartAvailable, setRestartAvailable] = createSignal(false);
-export const extensionsRestartAvailable = restartAvailable;
-export const setExtensionsRestartAvailable = setRestartAvailable;
-
 /** Per-row UI state: a press's busy state, its error line, the open removal confirm and the log's lines. */
 export interface RowUi {
   busy?: boolean;
@@ -59,48 +35,489 @@ export interface RowUi {
   deleteData?: boolean;
   log?: string[] | null;
 }
-const [rowUi, setRowUi] = createSignal<Readonly<Record<string, RowUi>>>({});
-export const extensionsRowUi = rowUi;
-export const rowUiOf = (key: string): RowUi => rowUi()[key] ?? {};
-export function patchRowUi(key: string, patch: Partial<RowUi>): void {
-  setRowUi((all) => ({ ...all, [key]: { ...(all[key] ?? {}), ...patch } }));
+
+/** What the live screen keeps, as cells (Solid's signals in the component, plain cells in tests and R1 states). */
+export interface ExtensionsState {
+  answer: Cell<ExtensionsInstalled | null>;
+  rowError: Cell<string | null>;
+  add: Cell<AddState>;
+  flowError: Cell<string | null>;
+  restartAvailable: Cell<boolean>;
+  rowUi: Cell<Readonly<Record<string, RowUi>>>;
+  /** The resolvers of open inline removal confirmations, by row key (not reactive: the panel shows through state). */
+  confirms: Map<string, (yes: boolean) => void>;
 }
 
-/** The resolvers of open inline removal confirmations, by row key (not reactive: the panel shows through state). */
-const confirms = new Map<string, (yes: boolean) => void>();
-
-/** Opens a row's removal confirmation: the action's ask() waits on the person's answer. */
-export function openConfirm(key: string, resolve: (yes: boolean) => void): void {
-  confirms.get(key)?.(false);
-  confirms.set(key, resolve);
-  patchRowUi(key, { confirm: true, error: null });
+export function createExtensionsState(cells: Cells): ExtensionsState {
+  return {
+    answer: cells.cell<ExtensionsInstalled | null>(null),
+    rowError: cells.cell<string | null>(null),
+    add: cells.cell<AddState>({ step: "closed" }),
+    flowError: cells.cell<string | null>(null),
+    restartAvailable: cells.cell(false),
+    rowUi: cells.cell<Readonly<Record<string, RowUi>>>({}),
+    confirms: new Map(),
+  };
 }
 
-/** The person's answer in a row's removal confirmation (Keep: false; Remove: true). */
-export function replyConfirm(key: string, yes: boolean): void {
-  const resolve = confirms.get(key);
-  confirms.delete(key);
-  if (!yes) patchRowUi(key, { confirm: false });
-  resolve?.(yes);
+const rowUiIn = (all: Readonly<Record<string, RowUi>>, key: string): RowUi => all[key] ?? {};
+
+/** What the Updates button reads and offers: newer code is here and this copy can restart itself. */
+export interface UpdatesAnswer {
+  running?: { diskAhead?: unknown; canRestart?: boolean } | null;
 }
 
 /**
- * What the live screen lends the module-level views and editors: refresh the list, announce a landed change, and
- * the way into Settings → General at Server. No-ops until the tab mounts (and in the R1 render check).
+ * What the live Extensions screen needs from outside itself: its transport, the list fetch, the folder/entry
+ * inspection, the updates probe, a timer for the list's refresh, and how it announces a landed change. Every one is
+ * injected, so the whole wiring runs without a DOM.
  */
-export const extensionsScreen = {
-  refresh: (): void => {},
-  announce: (_text: string): void => {},
-  openGeneralServer: (): void => {},
-};
+export interface ExtensionsDeps {
+  transport: Transport;
+  cells: Cells;
+  /** The installed list now (component: getExtensionsInstalled; tests: a stand-in). */
+  fetchInstalled: () => Promise<ExtensionsInstalled>;
+  /** getUpdates() for Needs a Newer Sova (component: getUpdates; tests: a stand-in). */
+  updates: () => Promise<UpdatesAnswer | null>;
+  /** Call fn every ms while the screen is open; returns a cancel. */
+  every: (ms: number, fn: () => void) => () => void;
+  /** Announce a landed change (component: toast + the app's live region; tests: a spy). */
+  announce: (text: string) => void;
+  /** Switch to Settings → General at Server (Restart Sova / Open Updates). */
+  openGeneralServer: () => void;
+  /** The app's extension-list refresh signal (component: extensionListChanged). */
+  listChanged?: () => void;
+  /** Inspect a folder or an installed entry (default: POST /api/extensions/inspect over the transport). */
+  inspect?: (what: { folder?: string; id?: string }) => Promise<RouteAnswer<ExtensionInspect>>;
+}
 
-/** Back to the closed, quiet state with no standing: the starting point of every named R1 state. */
-export function resetExtensionsScreen(): void {
-  setAnswer(null);
-  setRowError(null);
-  setAdd({ step: "closed" });
-  setRowUi({});
-  setFlowError(null);
-  setRestartAvailable(false);
-  confirms.clear();
+/** What the screen's views and editors read and call: the standing, the add flow, per-row UI and every action. */
+export interface ExtensionsViewSource {
+  answer(): ExtensionsInstalled | null;
+  rowError(): string | null;
+  add(): AddState;
+  flowError(): string | null;
+  restartAvailable(): boolean;
+  rowUi(key: string): RowUi;
+  addStart: ActionBinding;
+  reviewBusy(): boolean;
+  inspectFolder(path: string): Promise<void>;
+  pickAnotherFolder(): void;
+  closePicker(): void;
+  openReview(): void;
+  closeAdd(): void;
+  pressReviewPrimary(): Promise<void>;
+  pressReview(row: ExtensionRow): Promise<void>;
+  pressStart(row: ExtensionRow): Promise<void>;
+  pressRestart(row: ExtensionRow): Promise<void>;
+  pressChooseFolder(row: ExtensionRow): Promise<void>;
+  pressRemove(row: ExtensionRow): Promise<void>;
+  pressUpdates(row: ExtensionRow): Promise<void>;
+  toggleLog(row: ExtensionRow): Promise<void>;
+  replyConfirm(key: string, yes: boolean): void;
+}
+
+/** The live screen: its source, its form and the lifecycle/state hooks the component and tests share. */
+export interface ExtensionsLive {
+  source: ExtensionsViewSource;
+  form: FormBinding<SettingIdsOf<"extensions">>;
+  state: ExtensionsState;
+  /** Read the form and the list now, then keep the list fresh on the injected timer. */
+  open(): Promise<void>;
+  /** Stop the timer (the tab closed). */
+  dispose(): void;
+  /** Read the list again and tell the app its extensions may have changed. */
+  refresh(): void;
+  /** Say a landed change through the screen's announcement (the app's toast and live region). */
+  announce(text: string): void;
+  /** Read GET /api/extensions/installed into the standing (a failure keeps the last answer). */
+  readInstalled(): Promise<void>;
+  /** The standing, for the R1 named states. */
+  noteAnswer(next: ExtensionsInstalled | null): void;
+  setRowError(reason: string | null): void;
+  setAdd(next: AddState): void;
+  setFlowError(reason: string | null): void;
+  setRestartAvailable(on: boolean): void;
+  patchRow(key: string, patch: Partial<RowUi>): void;
+  reset(): void;
+}
+
+const done: SaveOutcome = { status: "saved", notes: [] };
+const failed = (message: string, partial = false): SaveOutcome => ({ status: "failed", message, partial });
+const refused = (a: Extract<RouteAnswer<unknown>, { ok: false }>): SaveOutcome => ({
+  status: a.outcome,
+  message: a.message,
+  partial: false,
+  ...(a.status ? { http: a.status } : {}),
+});
+const sentence = (text: string): string => (/[.?!]$/.test(text) ? text : `${text}.`);
+const extPath = (id: string, tail = ""): string => `/api/extensions/${encodeURIComponent(id)}${tail}`;
+
+/** A declared action as the screen presses it: a local part's copy strips the declaration's ask, a declared action keeps it. */
+const partOf = (decl: (typeof EXTENSIONS)[keyof typeof EXTENSIONS], id: string, label: string) =>
+  ({ ...decl, id, label, confirm: undefined, confirmBy: undefined }) as never;
+
+/** The live Extensions screen in one DOM-free factory: every action, the add flow's inspection, removal, restart,
+ * log, refresh and announcement over injected outside calls. The component calls it with Sova's own functions; the
+ * tests and the R1 named states call it with stand-ins. */
+export function createExtensionsLive(deps: ExtensionsDeps): ExtensionsLive {
+  const state = createExtensionsState(deps.cells);
+  const form = createForm(EXTENSIONS_FORM, deps.transport, deps.cells);
+
+  const patchRow = (key: string, patch: Partial<RowUi>): void => {
+    state.rowUi.set({ ...state.rowUi.get(), [key]: { ...rowUiIn(state.rowUi.get(), key), ...patch } });
+  };
+  const rowUi = (key: string): RowUi => rowUiIn(state.rowUi.get(), key);
+
+  const openConfirm = (key: string, resolve: (yes: boolean) => void): void => {
+    state.confirms.get(key)?.(false);
+    state.confirms.set(key, resolve);
+    patchRow(key, { confirm: true, error: null });
+  };
+  const replyConfirm = (key: string, yes: boolean): void => {
+    const resolve = state.confirms.get(key);
+    state.confirms.delete(key);
+    if (!yes) patchRow(key, { confirm: false });
+    resolve?.(yes);
+  };
+
+  let stopTimer: (() => void) | null = null;
+
+  const noteAnswer = (next: ExtensionsInstalled | null): void => {
+    state.answer.set(next);
+    if (!next || !next.rows.some((r) => r.state === "needs-newer")) return;
+    void deps.updates().then(
+      (u) => state.restartAvailable.set(!!(u?.running?.diskAhead && u?.running?.canRestart)),
+      () => state.restartAvailable.set(false),
+    );
+  };
+
+  const readInstalled = async (): Promise<void> => {
+    try {
+      noteAnswer(await deps.fetchInstalled());
+    } catch {
+      /* the last good answer stays, as the list's poll did */
+    }
+  };
+
+  const listChanged = (): void => deps.listChanged?.();
+  const refresh = (): void => {
+    void readInstalled();
+    listChanged();
+  };
+
+  // ---- the add flow and the review panel ----------------------------------------------------------------
+
+  const addStart = createAction(
+    partOf(EXTENSIONS["extensions.add"], "extensions.add#start", "Add Extension"),
+    async () => {
+      state.flowError.set(null);
+      state.add.set({ step: "folder", browsing: true, picked: "" });
+      return done;
+    },
+    deps.transport,
+    deps.cells,
+    {
+      disabled: () => {
+        const a = state.answer.get();
+        return !a ? "Not read yet." : a.through ? throughWords(a.through) : null;
+      },
+      hidden: () => state.add.get().step !== "closed" || !state.answer.get() || !!state.answer.get()?.through,
+    },
+  );
+
+  let inspectSeq = 0;
+  const inspect = deps.inspect ?? ((what: { folder?: string; id?: string }) => route<ExtensionInspect>(deps.transport, "/api/extensions/inspect", { method: "POST", body: what }));
+
+  const inspectFolder = async (path: string): Promise<void> => {
+    const at = state.add.get();
+    if (at.step !== "folder") return;
+    const mine = ++inspectSeq;
+    state.flowError.set(null);
+    state.add.set({ ...at, picked: path, inspect: { state: "loading" } });
+    const a = await inspect({ folder: path, ...(at.forId ? { id: at.forId } : {}) });
+    const now = state.add.get();
+    if (mine !== inspectSeq || now.step !== "folder") return;
+    if (!a.ok) state.add.set({ ...now, inspect: { state: "error", reason: sentence(a.message) } });
+    else if (a.body.ok) state.add.set({ ...now, inspect: { state: "ok", review: a.body.review } });
+    else state.add.set({ ...now, inspect: { state: "error", reason: sentence(a.body.reason) } });
+  };
+
+  const pickAnotherFolder = (): void => {
+    const at = state.add.get();
+    if (at.step !== "folder") return;
+    inspectSeq++;
+    state.add.set({ ...at, browsing: true, inspect: null });
+  };
+
+  const closePicker = (): void => {
+    const at = state.add.get();
+    if (at.step !== "folder") return;
+    state.add.set({ ...at, browsing: false });
+  };
+
+  const openReview = (): void => {
+    const at = state.add.get();
+    if (at.step !== "folder" || at.inspect?.state !== "ok") return;
+    state.flowError.set(null);
+    state.add.set({
+      step: "review",
+      mode: at.forId ? "folder" : "install",
+      review: at.inspect.review,
+      ...(at.picked ? { folder: at.picked } : {}),
+      ...(at.forId ? { forId: at.forId } : {}),
+      ...(at.changed ? { changed: true } : {}),
+    });
+  };
+
+  const closeAdd = (): void => {
+    state.add.set({ step: "closed" });
+  };
+
+  const reviewNow = (): ExtensionReview | null => {
+    const at = state.add.get();
+    return at.step === "review" ? at.review : null;
+  };
+
+  const installAction = createAction(
+    EXTENSIONS["extensions.add"],
+    async (t) => {
+      const at = state.add.get();
+      if (at.step !== "review" || !at.folder) return failed("Nothing is being reviewed.");
+      const a = await route<unknown>(t, "/api/extensions/install", { method: "POST", body: { folder: at.folder, version: at.review.version } });
+      if (!a.ok) return refused(a);
+      return done;
+    },
+    deps.transport,
+    deps.cells,
+    { question: () => reviewTitle("install", reviewNow()?.title ?? "") },
+  );
+
+  const approveAction = createAction(
+    EXTENSIONS["extensions.approve"],
+    async (t) => {
+      const at = state.add.get();
+      if (at.step !== "review") return failed("Nothing is being reviewed.");
+      const a = await route<unknown>(t, extPath(at.review.id, "/approve"), { method: "POST", body: { version: at.review.version } });
+      if (!a.ok) return refused(a);
+      return done;
+    },
+    deps.transport,
+    deps.cells,
+    { question: () => reviewTitle("approve", reviewNow()?.title ?? "") },
+  );
+
+  const folderAction = createAction(
+    EXTENSIONS["extensions.choose-folder"],
+    async (t) => {
+      const at = state.add.get();
+      if (at.step !== "review" || !at.folder || !at.forId) return failed("Nothing is being reviewed.");
+      const a = await route<unknown>(t, extPath(at.forId, "/folder"), { method: "POST", body: { folder: at.folder, version: at.review.version } });
+      if (!a.ok) return refused(a);
+      return done;
+    },
+    deps.transport,
+    deps.cells,
+    { question: () => reviewTitle("folder", reviewNow()?.title ?? "") },
+  );
+
+  const reviewAction = (mode: ReviewAdd["mode"]): ActionBinding => (mode === "install" ? installAction : mode === "approve" ? approveAction : folderAction);
+  const reviewBusy = (): boolean => {
+    const at = state.add.get();
+    return at.step === "review" ? reviewAction(at.mode).running() : false;
+  };
+
+  const landedReview = async (review: ExtensionReview): Promise<void> => {
+    refresh();
+    closeAdd();
+    deps.announce(onToast(review.title, asksCards(review.asks)));
+  };
+
+  const pressReviewPrimary = async (): Promise<void> => {
+    const at = state.add.get();
+    if (at.step !== "review") return;
+    const action = reviewAction(at.mode);
+    state.flowError.set(null);
+    const out = await action.press(() => Promise.resolve(true));
+    if (out.status === "refused" || out.status === "failed") {
+      state.flowError.set(at.mode !== "install" && /changed/i.test(out.message) ? EXT_APPROVE_CHANGED : sentence(out.message));
+      return;
+    }
+    if (out.status === "saved") await landedReview(at.review);
+  };
+
+  // ---- the installed rows' actions and per-row UI -------------------------------------------------------
+
+  const updatesAction = (label: string) =>
+    createAction(
+      partOf(EXTENSIONS["extensions.add"], "extensions.installed#restart-sova", label),
+      async () => {
+        deps.openGeneralServer();
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+    );
+  const restartSova = updatesAction("Restart Sova");
+  const openUpdates = updatesAction("Open Updates");
+
+  /** Runs a row action through its kit binding: busy while it runs, its failure on the row (EXT-066). */
+  const pressRow = async (
+    key: string,
+    action: ActionBinding,
+    opts: { ask?: (q: string) => Promise<boolean>; onFailure?: (message: string) => void; onLanded?: () => void } = {},
+  ): Promise<void> => {
+    if (action.running() || rowUi(key).busy) return;
+    patchRow(key, { busy: true, error: null });
+    const out = await action.press(opts.ask ?? (() => Promise.resolve(true)));
+    if (out.status === "refused" || out.status === "failed") {
+      if (opts.onFailure) opts.onFailure(out.message);
+      else patchRow(key, { error: out.message });
+    } else if (out.status === "saved") {
+      opts.onLanded?.();
+    }
+    patchRow(key, { busy: false });
+  };
+
+  const inspectEntry = (row: ExtensionRow): ActionBinding =>
+    createAction(
+      partOf(EXTENSIONS["extensions.approve"], "extensions.approve#open", "Review"),
+      async (t) => {
+        const a = await route<ExtensionInspect>(t, "/api/extensions/inspect", { method: "POST", body: { id: row.id } });
+        if (!a.ok) return refused(a);
+        if (!a.body.ok) return failed(sentence(a.body.reason));
+        state.flowError.set(null);
+        state.add.set({ step: "review", mode: "approve", review: a.body.review, ...(row.state === "changed" ? { changed: true } : {}) });
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+    );
+
+  const programAction = (row: ExtensionRow, action: "start" | "restart", decl: never): ActionBinding =>
+    createAction(
+      decl,
+      async (t) => {
+        const a = await route<unknown>(t, extPath(row.key, "/program"), { method: "POST", body: { action } });
+        if (!a.ok) return refused(a);
+        refresh();
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+    );
+
+  const startAction = (row: ExtensionRow): ActionBinding => programAction(row, "start", EXTENSIONS["extensions.program"] as never);
+  const restartAction = (row: ExtensionRow): ActionBinding =>
+    programAction(row, "restart", partOf(EXTENSIONS["extensions.program"], "extensions.program#restart", "Restart Program") as never);
+
+  const chooseFolderAction = (row: ExtensionRow): ActionBinding =>
+    createAction(
+      partOf(EXTENSIONS["extensions.choose-folder"], "extensions.choose-folder", "Choose Folder"),
+      async () => {
+        state.flowError.set(null);
+        state.add.set({ step: "folder", forId: row.id, ...(row.state === "changed" ? { changed: true } : {}), browsing: true, picked: "" });
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+    );
+
+  const removeAction = (row: ExtensionRow): ActionBinding =>
+    createAction(
+      EXTENSIONS["extensions.remove"],
+      async (t) => {
+        const a = await route<unknown>(t, extPath(row.key), { method: "DELETE", body: { deleteData: rowUi(row.key).deleteData === true } });
+        if (!a.ok) return refused(a);
+        patchRow(row.key, { confirm: false });
+        refresh();
+        return done;
+      },
+      deps.transport,
+      deps.cells,
+      { question: () => removeQuestion(row.title) },
+    );
+
+  const pressReview = (row: ExtensionRow): Promise<void> =>
+    pressRow(row.key, inspectEntry(row), {
+      onFailure: (message) => {
+        patchRow(row.key, { error: null });
+        state.rowError.set(message);
+      },
+    });
+  const pressStart = (row: ExtensionRow): Promise<void> => pressRow(row.key, startAction(row));
+  const pressRestart = (row: ExtensionRow): Promise<void> => pressRow(row.key, restartAction(row));
+  const pressChooseFolder = (row: ExtensionRow): Promise<void> => pressRow(row.key, chooseFolderAction(row));
+  const pressRemove = (row: ExtensionRow): Promise<void> =>
+    pressRow(row.key, removeAction(row), {
+      ask: () =>
+        new Promise<boolean>((resolve) => {
+          openConfirm(row.key, resolve);
+        }),
+    });
+  const pressUpdates = (row: ExtensionRow): Promise<void> => pressRow(row.key, state.restartAvailable.get() ? restartSova : openUpdates);
+
+  const toggleLog = async (row: ExtensionRow): Promise<void> => {
+    if (rowUi(row.key).log !== null && rowUi(row.key).log !== undefined) return void patchRow(row.key, { log: null });
+    const a = await route<{ lines: { t: string; text: string }[] }>(deps.transport, extPath(row.key, "/log"));
+    if (!a.ok) return void patchRow(row.key, { error: sentence(a.message) });
+    patchRow(row.key, { log: a.body.lines.map((l) => l.text), error: null });
+  };
+
+  const source: ExtensionsViewSource = {
+    answer: () => state.answer.get(),
+    rowError: () => state.rowError.get(),
+    add: () => state.add.get(),
+    flowError: () => state.flowError.get(),
+    restartAvailable: () => state.restartAvailable.get(),
+    rowUi,
+    addStart,
+    reviewBusy,
+    inspectFolder,
+    pickAnotherFolder,
+    closePicker,
+    openReview,
+    closeAdd,
+    pressReviewPrimary,
+    pressReview,
+    pressStart,
+    pressRestart,
+    pressChooseFolder,
+    pressRemove,
+    pressUpdates,
+    toggleLog,
+    replyConfirm,
+  };
+
+  return {
+    source,
+    form,
+    state,
+    async open() {
+      await Promise.all([form.load(), readInstalled()]);
+      stopTimer = deps.every(EXTENSIONS_POLL_MS, () => void readInstalled());
+    },
+    dispose() {
+      stopTimer?.();
+      stopTimer = null;
+    },
+    refresh,
+    announce: (text) => deps.announce(text),
+    readInstalled,
+    noteAnswer,
+    setRowError: (reason) => state.rowError.set(reason),
+    setAdd: (next) => state.add.set(next),
+    setFlowError: (reason) => state.flowError.set(reason),
+    setRestartAvailable: (on) => state.restartAvailable.set(on),
+    patchRow,
+    reset() {
+      state.answer.set(null);
+      state.rowError.set(null);
+      state.add.set({ step: "closed" });
+      state.rowUi.set({});
+      state.flowError.set(null);
+      state.restartAvailable.set(false);
+      state.confirms.clear();
+    },
+  };
 }

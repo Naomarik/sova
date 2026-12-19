@@ -243,7 +243,10 @@ test("R1: a rebuilt settings screen draws only kit rows over field bindings", ()
  * that name and why. It is checked both ways: every data-local button drawn in a kit-drawn screen has an entry (file +
  * name) with a non-empty why, and every entry is drawn somewhere (an entry whose button is gone fails as stale).
  */
-const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [];
+const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
+  { file: "src/components/ModelsSettings.tsx", name: "Try Again", why: "view-only: reads Fireworks' last check again when it couldn't be loaded (MOD-026)" },
+  { file: "src/components/ModelsSettings.tsx", name: "Retry", why: "view-only: reads the request limits file again when it can't be read (MOD-011)" },
+];
 
 /**
  * Raw `<button>` elements a kit-drawn screen still draws itself, waiting on kit work (General's hand-drawn confirms,

@@ -7,6 +7,7 @@ import {
   MODELS_ACTIONS,
   MODELS_EDITORS,
   MODELS_FORM_OPTIONS,
+  MODELS_ROW_DRAWERS,
   MODELS_VIEWS,
   MODELS_WORDS,
 } from "../components/ModelsSettings";
@@ -14,7 +15,7 @@ import { limitPartSpec } from "./models-parts";
 import { emptyModelsSnapshot, setModelsOverride, type ModelsSnapshot } from "./models-state";
 import type { R1Bindings, R1State, R1States } from "./settings-kit/r1.test.helper";
 
-export { MODELS_ACTIONS, MODELS_EDITORS, MODELS_FORM_OPTIONS, MODELS_VIEWS, MODELS_WORDS };
+export { MODELS_ACTIONS, MODELS_EDITORS, MODELS_FORM_OPTIONS, MODELS_ROW_DRAWERS, MODELS_VIEWS, MODELS_WORDS };
 
 const NOW = 1_700_000_000_000;
 const FW = "accounts/fireworks/models/glm-5p3-flash";
@@ -98,7 +99,7 @@ const policyForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.l
 const limitsForm = (forms: readonly FormBinding<any>[]) => forms.find((f) => f.label === "Request limits")!;
 const pick = (forms: readonly FormBinding<any>[], id: string, value: string[]) => (policyForm(forms).field(id as never) as unknown as { pick(v: unknown): void }).pick(value);
 
-const pw = (label: string): Required<FormWords> => {
+const pw = (label: string): { readFailed: string; readUnchanged: string; saveFailed: string; saveUnchanged: string } => {
   const w = (MODELS_WORDS as unknown as (f: FormStatus) => FormWords)({ label } as FormStatus);
   return { readFailed: w.readFailed, readUnchanged: w.readUnchanged ?? "", saveFailed: w.saveFailed ?? "", saveUnchanged: w.saveUnchanged ?? "" };
 };

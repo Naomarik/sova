@@ -7,7 +7,7 @@
  * tab is left or reopened (desk 3).
  */
 import type { ClaudeAccountsInfo, FireworksCheckStatus, ModelCheckStatus, ModelInfo, ProviderKeysInfo } from "../../shared/protocol";
-import type { ActionBinding, FormBinding, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, FormBinding, FormSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { MODELS } from "../../shared/settings/models";
 import { awaitingFirstCheck, CHECK_START_MS, checkNowBlocked } from "./fireworks-check";
 import { loadModels } from "./models";
@@ -95,17 +95,78 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     spec.label === MODELS_LIMITS_FORM.label
       ? { locked: (): string | null => (state.limits()?.error ? "Couldn't read the request limits." : null) }
       : {};
-  const policyForm = createForm(MODELS_POLICY_FORM, transport, cells, formOptions(MODELS_POLICY_FORM));
-  const limitsForm = createForm(MODELS_LIMITS_FORM, transport, cells, formOptions(MODELS_LIMITS_FORM));
-  forms = [policyForm, limitsForm];
-  const join = deps.join ?? joinFooter;
-  join(policyForm);
-  join(limitsForm);
 
   let generation = 0;
   let closed = true;
   let timer: unknown;
   let openedAt = now();
+  /** True while open() runs its own reads, so a form's read there is the open read, never a Try Again. */
+  let opening = false;
+  let retryScheduled = false;
+  let inRetryBurst = false;
+  const retryForms = new Set<"policy" | "limits">();
+  let policyForm!: FormBinding<any>;
+  let limitsForm!: FormBinding<any>;
+
+  /**
+   * Reads the screen's own state on open (the model list, both checks, Accounts' key rows and Claude logins). The
+   * model list is read once for the whole page (a shared catalog read); refreshFireworks skips its own reload here
+   * because this read covers it, and reloads it on a later change as today.
+   */
+  const readScreen = async (g: number): Promise<void> => {
+    await Promise.all([
+      refreshModels(g),
+      refreshCheck(g).catch(() => undefined),
+      refreshFireworks(g, false),
+      refreshKeys(g),
+      refreshClaude(g),
+    ]);
+  };
+
+  /**
+   * Desk rule (Try Again after a failed read redoes EVERY read the screen does on open): Kit's failed-read banner
+   * Try Again calls load() on every failed form. A form read that is a retry (its last read failed, outside open())
+   * schedules one burst that reads the screen again: the other form (if Kit didn't already start it in the same
+   * synchronous loop) and the screen's own five reads, exactly once each.
+   */
+  const scheduleRetry = (which: "policy" | "limits"): void => {
+    if (inRetryBurst) return;
+    retryForms.add(which);
+    if (retryScheduled) return;
+    retryScheduled = true;
+    queueMicrotask(() => {
+      retryScheduled = false;
+      const pending = new Set(retryForms);
+      retryForms.clear();
+      const g = generation;
+      if (closed || g !== generation) return;
+      inRetryBurst = true;
+      try {
+        if (!pending.has("policy") && !policyForm.saving()) void policyForm.load();
+        if (!pending.has("limits") && !limitsForm.saving()) void limitsForm.load();
+      } finally {
+        inRetryBurst = false;
+      }
+      void readScreen(g);
+    });
+  };
+
+  /** A form's spec with its read wrapped: a failed read's Try Again starts the screen-wide re-read burst. */
+  const retrying = (base: FormSpec<any>, which: "policy" | "limits"): FormSpec<any> => ({
+    ...base,
+    read: async (t) => {
+      const binding = which === "policy" ? policyForm : limitsForm;
+      if (!opening && !inRetryBurst && !binding.saving() && binding.loadError() !== null) scheduleRetry(which);
+      return base.read(t);
+    },
+  });
+
+  policyForm = createForm(retrying(MODELS_POLICY_FORM, "policy"), transport, cells, formOptions(MODELS_POLICY_FORM));
+  limitsForm = createForm(retrying(MODELS_LIMITS_FORM, "limits"), transport, cells, formOptions(MODELS_LIMITS_FORM));
+  forms = [policyForm, limitsForm];
+  const join = deps.join ?? joinFooter;
+  join(policyForm);
+  join(limitsForm);
 
   const readModels =
     deps.readModels ??
@@ -153,13 +214,19 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     if (a.ok && g === generation) state.setCheck(a.body);
   };
 
-  /** Reads Fireworks' last check; when its findings changed, the model list is read again first (as today). */
-  const refreshFireworks = async (g: number): Promise<void> => {
+  /**
+   * Reads Fireworks' last check; when its findings changed, the model list is read again first (today's
+   * createFireworksStatus.take: the first answer after nothing loaded counts as a change, so Try Again reads the
+   * list too). During open() the page already reads the list once, so the open read passes reloadModelsOnChange
+   * false and the shared catalog read stays one read for the whole page.
+   */
+  const refreshFireworks = async (g: number, reloadModelsOnChange = true): Promise<void> => {
     try {
       const next = await readRoute<FireworksCheckStatus>(transport, FIREWORKS_CHECK);
       if (g !== generation) return;
       const before = state.fireworks();
-      if (before !== null && findingsOf(next) !== findingsOf(before)) await refreshModels(g);
+      const changed = findingsOf(next) !== findingsOf(before);
+      if (reloadModelsOnChange && changed) await refreshModels(g);
       if (g !== generation) return;
       state.setFireworksLoadError(null);
       state.setFireworks(next);
@@ -220,9 +287,11 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
       const a = await route<FireworksCheckStatus>(transport, FIREWORKS_CHECK, { method: "POST" });
       if (g !== generation) return { status: "failed", message: "The tab was closed.", partial: false };
       if (a.ok) {
+        const before = state.fireworks();
+        if (findingsOf(a.body) !== findingsOf(before)) await refreshModels(g);
+        if (g !== generation) return { status: "failed", message: "The tab was closed.", partial: false };
         state.setFireworksLoadError(null);
         state.setFireworks(a.body);
-        await refreshModels(g);
         return { status: "saved", notes: [] };
       }
       // As above: the check line says it, in today's words.
@@ -277,6 +346,7 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
     checkFireworks: () => void checkFireworksAction.press(() => Promise.resolve(false)),
     refreshFireworks: async () => {
       await refreshFireworks(generation);
+      if (!closed) arm();
     },
     retryLimits: async () => {
       await limitsForm.load();
@@ -314,15 +384,14 @@ export function createModelsLive(deps: ModelsLiveDeps): ModelsLive {
       state.setNow(now());
       state.setLimits(null);
       state.setModelsLoading(true);
-      await Promise.all([
-        policyForm.load(),
-        limitsForm.load(),
-        refreshModels(g),
-        refreshCheck(g).catch(() => undefined),
-        refreshFireworks(g),
-        refreshKeys(g),
-        refreshClaude(g),
-      ]);
+      opening = true;
+      try {
+        // The seven reads on open: the two forms' routes (policy, limits) and the screen's five (the model list,
+        // both checks, Accounts' key rows and Claude logins). One read each, once per open.
+        await Promise.all([policyForm.load(), limitsForm.load(), readScreen(g)]);
+      } finally {
+        opening = false;
+      }
       if (g === generation) arm();
     },
     close() {

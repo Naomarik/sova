@@ -16,6 +16,7 @@ import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
 import { MODELS_FORM_OPTIONS } from "../lib/settings-forms/models";
 import { PAGE } from "../lib/settings-pages/models";
 import { PageView, type FormWords, type MultiFormWords, type ViewContext } from "./form/page";
+import { LIST_ROW_DRAWER } from "./form/list-row";
 import { ButtonRow, NumberRow, readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { ModelsSearch } from "./ModelsSearch";
 import { Banner, Icon } from "./ui";
@@ -124,7 +125,14 @@ function OllamaCheck(props: { source: ModelsSource; status: ModelCheckStatus }) 
         {line()}
       </span>
       <span class="models-check-action" data-item="models.check-ollama">
-        <ButtonRow action={props.source.ollamaAction()} />
+        <ButtonRow
+          action={props.source.ollamaAction()}
+          title={
+            props.status.enabled
+              ? `Check ${OLLAMA_CLOUD}'s model list now`
+              : "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)"
+          }
+        />
       </span>
     </div>
   );
@@ -164,13 +172,16 @@ function FireworksCheck(props: { source: ModelsSource }) {
         when={tryAgain()}
         fallback={
           <span class="models-check-action" data-item="models.check-fireworks">
-            <ButtonRow action={c.fireworksAction()} />
+            <ButtonRow
+              action={c.fireworksAction()}
+              title={c.checkFireworksBlocked() ?? "Check which Fireworks models this key can use now"}
+            />
           </span>
         }
       >
         <span class="models-check-action" data-item="models.check-fireworks#try-again">
-          {/* View-only button waiting on Kit item 88 (ruling: no BUTTON_INTERIMS). */}
-          <button type="button" class="button button-sm" onClick={() => void c.refreshFireworks()}>
+          {/* View-only local button (Kit item 88): reads Fireworks' last check again. */}
+          <button type="button" class="button button-sm" data-local="Try Again" onClick={() => void c.refreshFireworks()}>
             Try Again
           </button>
         </span>
@@ -222,7 +233,9 @@ function ProvidersEditor(props: {
   const policyForm = pf.form;
   const limitsForm = lf.form;
   const policyFailed = () => policyForm.loadError() !== null;
-  const reading = () => (!policyForm.loaded() && policyForm.loadError() === null) || (!limitsForm.loaded() && limitsForm.loadError() === null);
+  // MOD-005: the three skeleton rows stay until the policy and the model list are both in (the limits have their own
+  // banner and disabled boxes, as today); while the limits load, only the At once boxes wait.
+  const reading = () => !policyForm.loaded() && policyForm.loadError() === null;
   const loading = () => reading() || source.modelsLoading();
 
   const policyNow = createMemo(() => policyOfFields({ providers: pf, models: mf, subProviders: spf, subModels: smf }));
@@ -364,8 +377,8 @@ function ProvidersEditor(props: {
                   title="Couldn't read the request limits."
                   body={`${sentence(why())} The defaults apply, and Save won't overwrite the file until it's fixed or removed.`}
                   action={
-                    // View-only button waiting on Kit item 88 (ruling: no BUTTON_INTERIMS).
-                    <button type="button" class="button button-sm" onClick={() => void source.retryLimits()}>
+                    // View-only local button (Kit item 88): reads the request limits file again.
+                    <button type="button" class="button button-sm" data-local="Retry" onClick={() => void source.retryLimits()}>
                       Retry
                     </button>
                   }
@@ -393,9 +406,12 @@ function ProvidersEditor(props: {
                         <div class="models-item-head">
                           <SwitchRow field={providerOff(group.provider) as never} />
                           <SwitchRow field={subagentProvider(group.provider) as never} />
-                          <div class="models-limit-cell" data-item="models.request-limits" title={limitTip(group.provider)}>
+                          <div class="models-limit-cell" data-item="models.request-limits">
                             <span class="field-label visually-hidden">At once</span>
-                            <NumberRow field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never} copy={{ placeholder: "No limit" }} />
+                            <NumberRow
+                              field={props.part("models.request-limits", limitPartSpec(group.provider) as never) as never}
+                              copy={{ placeholder: "No limit", title: limitTip(group.provider) }}
+                            />
                           </div>
                         </div>
                       );
@@ -554,6 +570,9 @@ export function makeModelsEditors(source: ModelsSource) {
   };
 }
 
+/** The row drawers PageView takes (Kit item 138): the page draws list settings (models.providers-off and its siblings). */
+export const MODELS_ROW_DRAWERS = { list: LIST_ROW_DRAWER };
+
 export const MODELS_VIEWS = makeModelsViews(modelsLive.source);
 export const MODELS_EDITORS = makeModelsEditors(modelsLive.source);
 export const MODELS_ACTIONS = {
@@ -583,6 +602,7 @@ export function ModelsPanel() {
       views={MODELS_VIEWS}
       editors={MODELS_EDITORS}
       actions={MODELS_ACTIONS}
+      rowDrawers={MODELS_ROW_DRAWERS}
     />
   );
 }

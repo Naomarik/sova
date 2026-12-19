@@ -43,6 +43,8 @@ function gate(): Gate {
 function fakeServer() {
   const s = {
     calls: [] as Call[],
+    policy: POLICY,
+    limits: LIMITS,
     models: [MODEL],
     modelsGate: null as Gate | null,
     checkGetGate: null as Gate | null,
@@ -53,25 +55,51 @@ function fakeServer() {
     fireworksGetFail: null as { status: number; error: string } | null,
     fireworksPost: null as { status: number; body: unknown } | null,
     fireworksGetList: [FW()] as FireworksCheckStatus[],
-    limits: LIMITS,
+    // Outage switches for the tests (a failed read of each route).
+    policyFail: null as { status: number; error: string } | null,
+    limitsFail: null as { status: number; error: string } | null,
+    modelsFail: null as { status: number; error: string } | null,
+    checkFail: null as { status: number; error: string } | null,
+    keysFail: null as { status: number; error: string } | null,
+    claudeFail: null as { status: number; error: string } | null,
+    policyPutFail: null as { status: number; error: string } | null,
+    limitsPutFail: null as { status: number; error: string } | null,
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   const t: Transport = async (path, req) => {
     const method = req?.method ?? "GET";
     const body = req?.body ? (JSON.parse(String(req.body)) as unknown) : undefined;
     s.calls.push({ method, path, body });
-    if (path === "/api/settings/models") return json(method === "PUT" ? body : POLICY);
-    if (path === "/api/settings/provider-limits") return json(method === "PUT" ? s.limits : s.limits);
+    if (path === "/api/settings/models") {
+      if (method === "PUT") {
+        if (s.policyPutFail) return json({ error: s.policyPutFail.error }, s.policyPutFail.status);
+        s.policy = body as typeof POLICY;
+        return json(s.policy);
+      }
+      if (s.policyFail) return json({ error: s.policyFail.error }, s.policyFail.status);
+      return json(s.policy);
+    }
+    if (path === "/api/settings/provider-limits") {
+      if (method === "PUT") {
+        if (s.limitsPutFail) return json({ error: s.limitsPutFail.error }, s.limitsPutFail.status);
+        s.limits = { ...s.limits, limits: (body as { limits: Record<string, number> }).limits };
+        return json(s.limits);
+      }
+      if (s.limitsFail) return json({ error: s.limitsFail.error }, s.limitsFail.status);
+      return json(s.limits);
+    }
     if (path === "/api/models") {
       if (s.modelsGate) {
         s.modelsGate.entered?.();
         await s.modelsGate.promise;
       }
+      if (s.modelsFail) return json({ error: s.modelsFail.error }, s.modelsFail.status);
       return json(s.models);
     }
     if (path === "/api/settings/models/check") {
       if (method === "GET") {
         if (s.checkGetGate) await s.checkGetGate.promise;
+        if (s.checkFail) return json({ error: s.checkFail.error }, s.checkFail.status);
         return json(s.check);
       }
       if (s.checkPostGate) {
@@ -88,8 +116,14 @@ function fakeServer() {
       s.fireworksGet = next;
       return json(next);
     }
-    if (path === "/api/settings/accounts/keys") return json(KEYS);
-    if (path === "/api/claude/accounts") return json(CLAUDE);
+    if (path === "/api/settings/accounts/keys") {
+      if (s.keysFail) return json({ error: s.keysFail.error }, s.keysFail.status);
+      return json(KEYS);
+    }
+    if (path === "/api/claude/accounts") {
+      if (s.claudeFail) return json({ error: s.claudeFail.error }, s.claudeFail.status);
+      return json(CLAUDE);
+    }
     return json({ error: "no route" }, 404);
   };
   return { s, t };
@@ -323,4 +357,212 @@ test("the search and opened groups are this visit's state only: set, then cleare
   await live.open();
   assert.equal(modelsLiveState.query(), "");
   assert.deepEqual(modelsLiveState.opened(), []);
+});
+
+/** Request counts per moment, pinned against master's Models screen (desk rule 2). */
+test("request counts match master's: open 7 (5 master + 2 for addition #16), idle 0, save fresh-read+PUT per form, Check Now POST+list, Try Again, Retry", async () => {
+  // Master citations (git show master:<file>):
+  // - open: src/components/SettingsDialog.tsx:669 (ensureModels: GET /api/models), :672 (loadModelPolicy:
+  //   GET /api/settings/models), :687 (getProviderLimits: GET /api/settings/provider-limits), :709 (getModelCheck:
+  //   GET /api/settings/models/check); src/lib/fireworks-status.ts:54-57 refresh on mount (GET
+  //   /api/settings/models/check/fireworks).
+  // - addition #16 (the provider groups' account words, master:src/lib/api.ts:477,504): ProviderKeys.tsx:52 reads
+  //   GET /api/settings/accounts/keys and AccountsSettings.tsx:585 reads GET /api/claude/accounts — one each.
+  const { s, timers, live } = setup();
+  await live.open();
+  assert.deepEqual(getPaths(s), [
+    "/api/claude/accounts",
+    "/api/models",
+    "/api/settings/accounts/keys",
+    "/api/settings/models",
+    "/api/settings/models/check",
+    "/api/settings/models/check/fireworks",
+    "/api/settings/provider-limits",
+  ]);
+  assert.equal(s.calls.length, 7, "exactly seven reads on open, one per route (the model list is one catalog read for the page)");
+  s.calls.length = 0;
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(s.calls.length, 0, "idle: nothing read while the 30 s poll waits");
+  assert.equal(timers.timers.filter((x) => !x.cleared).length, 1, "the idle poll is armed once");
+
+  // Save: Kit's fresh read before a save (the rebase) is accepted: GET + PUT per form (master wrote PUT only).
+  s.calls.length = 0;
+  live.policyForm.part("models.providers-off" as never, (await import("./models-parts")).providerOffSpec("zai") as never).pick(false);
+  live.limitsForm.part("models.request-limits" as never, (await import("./models-parts")).limitPartSpec("zai") as never).input("7");
+  assert.equal((await live.policyForm.save()).status, "saved");
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/models", "PUT /api/settings/models"]);
+  s.calls.length = 0;
+  assert.equal((await live.limitsForm.save()).status, "saved");
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/provider-limits", "PUT /api/settings/provider-limits"]);
+
+  // Check Now (Ollama Cloud): master SettingsDialog.tsx:722-723 runs the check POST then reloads the shared list.
+  s.calls.length = 0;
+  await live.checkOllamaAction.press(() => Promise.resolve(false));
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check", "GET /api/models"]);
+
+  // Check Now (Fireworks): master fireworks-status.ts:67-74 POSTs, then take() (:47-49) reloads the list only when
+  // the findings changed.
+  s.calls.length = 0;
+  s.fireworksGet = FW({ checkedAt: NOW - 1000, models: [{ ref: "fireworks/x", name: "X", state: "usable" }] });
+  await live.checkFireworksAction.press(() => Promise.resolve(false));
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check/fireworks", "GET /api/models"]);
+  s.calls.length = 0;
+  s.fireworksPost = { status: 200, body: s.fireworksGet };
+  await live.checkFireworksAction.press(() => Promise.resolve(false));
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["POST /api/settings/models/check/fireworks"], "unchanged findings: no list reload (master :47-49)");
+
+  // Retry on the unreadable limits banner: master SettingsDialog.tsx:1011 refetchLimits reads the one route.
+  s.calls.length = 0;
+  s.limits = { ...LIMITS, error: "bad json" };
+  await live.source.retryLimits();
+  assert.deepEqual(s.calls.map((c) => `${c.method} ${c.path}`), ["GET /api/settings/provider-limits"]);
+  s.limits = LIMITS;
+
+  // Try Again (MOD-026, master FireworksModels.tsx:43 c.refresh): master fireworks-status.ts:45-57 reads the check
+  // and the first answer counts as a change, so the list is read too.
+  const second = setup();
+  second.s.fireworksGetFail = { status: 500, error: "boom" };
+  await second.live.open();
+  assert.equal(modelsLiveState.fireworks(), null);
+  assert.equal(modelsLiveState.fireworksLoadError(), "boom");
+  second.s.calls.length = 0;
+  second.s.fireworksGetFail = null;
+  second.s.fireworksGetList = [FW({ checkedAt: NOW - 1000, models: [{ ref: "fireworks/x", name: "X", state: "usable" }] })];
+  await second.live.source.refreshFireworks();
+  assert.deepEqual(second.s.calls.map((c) => `${c.method} ${c.path}`), [
+    "GET /api/settings/models/check/fireworks",
+    "GET /api/models",
+  ]);
+  assert.equal(modelsLiveState.fireworksLoadError(), null);
+  assert.equal(modelsLiveState.fireworks()?.checkedAt, NOW - 1000);
+});
+
+test("Try Again after a failed read redoes every read the screen does on open: both forms failed and one form failed, once per route", async () => {
+  const routes = [
+    "/api/claude/accounts",
+    "/api/models",
+    "/api/settings/accounts/keys",
+    "/api/settings/models",
+    "/api/settings/models/check",
+    "/api/settings/models/check/fireworks",
+    "/api/settings/provider-limits",
+  ];
+  // Both forms failed and the whole outage took the screen's own reads with them.
+  const both = setup();
+  both.s.policyFail = { status: 500, error: "policy down" };
+  both.s.limitsFail = { status: 500, error: "limits down" };
+  both.s.modelsFail = { status: 500, error: "models down" };
+  both.s.checkFail = { status: 500, error: "check down" };
+  both.s.fireworksGetFail = { status: 500, error: "fireworks down" };
+  both.s.keysFail = { status: 500, error: "keys down" };
+  both.s.claudeFail = { status: 500, error: "claude down" };
+  await both.live.open();
+  assert.notEqual(both.live.policyForm.loadError(), null);
+  assert.notEqual(both.live.limitsForm.loadError(), null);
+  assert.equal(modelsLiveState.models(), null);
+  assert.equal(modelsLiveState.check(), null);
+  assert.equal(modelsLiveState.fireworks(), null);
+  assert.equal(modelsLiveState.keys(), null);
+  assert.equal(modelsLiveState.claudeAccounts(), null);
+  assert.equal(modelsLiveState.fireworksLoadError(), "fireworks down");
+  both.s.calls.length = 0;
+  both.s.policyFail = null;
+  both.s.limitsFail = null;
+  both.s.modelsFail = null;
+  both.s.checkFail = null;
+  both.s.fireworksGetFail = null;
+  both.s.keysFail = null;
+  both.s.claudeFail = null;
+  // Kit's failed-read banner Try Again (components/form/page.tsx tryAgainFailed): load() on every failed form.
+  for (const f of [both.live.policyForm, both.live.limitsForm]) if (f.loadError() !== null) void f.load();
+  await until(
+    () =>
+      both.live.policyForm.loaded() &&
+      both.live.limitsForm.loaded() &&
+      modelsLiveState.models() !== null &&
+      modelsLiveState.check() !== null &&
+      modelsLiveState.fireworks() !== null &&
+      modelsLiveState.keys() !== null &&
+      modelsLiveState.claudeAccounts() !== null,
+  );
+  assert.deepEqual(getPaths(both.s), routes, "every open read again, once each");
+  assert.equal(both.s.calls.length, 7);
+  assert.equal(both.live.policyForm.loadError(), null);
+  assert.equal(both.live.limitsForm.loadError(), null);
+  assert.equal(modelsLiveState.fireworksLoadError(), null);
+  assert.equal(modelsLiveState.check()?.provider, "ollama-cloud");
+  assert.equal(modelsLiveState.fireworks()?.provider, "fireworks");
+
+  // Only the policy form failed: Try Again still reads every open read (the limits form too), once each.
+  const one = setup();
+  one.s.policyFail = { status: 500, error: "policy down" };
+  await one.live.open();
+  assert.notEqual(one.live.policyForm.loadError(), null);
+  assert.equal(one.live.limitsForm.loadError(), null);
+  one.s.calls.length = 0;
+  one.s.policyFail = null;
+  void one.live.policyForm.load();
+  await until(() => one.live.policyForm.loaded() && one.s.calls.filter((c) => c.path === "/api/settings/provider-limits").length === 1 && one.s.calls.filter((c) => c.path === "/api/settings/models/check/fireworks").length === 1);
+  await until(() => modelsLiveState.models() !== null && modelsLiveState.check() !== null && modelsLiveState.fireworks() !== null && modelsLiveState.keys() !== null && modelsLiveState.claudeAccounts() !== null);
+  assert.deepEqual(getPaths(one.s), routes, "every open read again, once each");
+  assert.equal(one.s.calls.length, 7);
+});
+
+test("a failed save's and a failed action's reason survive a re-read (the poll and a check's list reload)", async () => {
+  const { s, timers, live } = setup();
+  await live.open();
+  // A failed save keeps its reason when the screen re-reads the Fireworks check and the model list.
+  live.policyForm.part("models.providers-off" as never, (await import("./models-parts")).providerOffSpec("zai") as never).pick(false);
+  s.policyPutFail = { status: 500, error: "disk full" };
+  assert.equal((await live.policyForm.save()).status, "failed");
+  assert.equal(live.policyForm.error()?.message, "disk full");
+  s.calls.length = 0;
+  timers.timers.at(-1)!.fn();
+  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  assert.equal(live.policyForm.error()?.message, "disk full", "the failed save's reason survived the re-read");
+  s.policyPutFail = null;
+
+  // A failed Ollama Cloud check keeps its reason on the check line through the poll's re-read.
+  s.checkPost = { status: 500, body: { error: "ollama unreachable" } };
+  await live.checkOllamaAction.press(() => Promise.resolve(false));
+  assert.equal(modelsLiveState.checkError(), "ollama unreachable");
+  s.calls.length = 0;
+  timers.timers.at(-1)!.fn();
+  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  assert.equal(modelsLiveState.checkError(), "ollama unreachable", "the failed action's reason survived the re-read");
+  s.checkPost = null;
+
+  // A failed Fireworks check keeps its reason through the poll's re-read too.
+  s.fireworksPost = { status: 500, body: { error: "Fireworks is down" } };
+  await live.checkFireworksAction.press(() => Promise.resolve(false));
+  assert.equal(modelsLiveState.fireworksAskError(), "Fireworks is down");
+  s.calls.length = 0;
+  timers.timers.at(-1)!.fn();
+  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  assert.equal(modelsLiveState.fireworksAskError(), "Fireworks is down", "the failed action's reason survived the re-read");
+  s.fireworksPost = null;
+});
+
+test("leaving and reopening clears the screen's failures (search, opened groups, check errors) and arms the poll afresh", async () => {
+  const { s, live } = setup();
+  await live.open();
+  s.checkPost = { status: 500, body: { error: "ollama unreachable" } };
+  await live.checkOllamaAction.press(() => Promise.resolve(false));
+  s.fireworksPost = { status: 500, body: { error: "Fireworks is down" } };
+  await live.checkFireworksAction.press(() => Promise.resolve(false));
+  live.source.setQuery("glm");
+  live.source.toggleProvider("zai");
+  assert.equal(modelsLiveState.checkError(), "ollama unreachable");
+  assert.equal(modelsLiveState.fireworksAskError(), "Fireworks is down");
+  live.close();
+  s.checkPost = null;
+  s.fireworksPost = null;
+  await live.open();
+  assert.equal(modelsLiveState.checkError(), null);
+  assert.equal(modelsLiveState.fireworksAskError(), null);
+  assert.equal(modelsLiveState.fireworksLoadError(), null);
+  assert.equal(modelsLiveState.query(), "");
+  assert.deepEqual(modelsLiveState.opened(), []);
+  assert.equal(live.checkOllamaAction.error(), null);
+  assert.equal(live.checkFireworksAction.error(), null);
 });

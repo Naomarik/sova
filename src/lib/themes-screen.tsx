@@ -15,6 +15,7 @@ import type { ActionBinding, CompositeGridCopy, EditorCopy, EditorProps, FieldBi
 import type { CompositeOption } from "../components/form/composite-choice";
 import { CHOICE_SELECT_DRAWER } from "../components/form/choice-select";
 import { CompositeGrid } from "../components/form/composite-grid";
+import { FACT_ROW_DRAWER } from "../components/form/fact-row";
 import type { FormWords } from "../components/form/page";
 import { ButtonRow } from "../components/form/rows";
 import { TypographyPreview } from "../components/TypographySection";
@@ -31,8 +32,8 @@ import { copyText, home } from "./ui-state";
 export { THEMES_WORDS };
 export type { ScreenOverrides };
 
-/** The page's select-row drawer (Kit 147): the font rows (themes.text-font / themes.code-font) draw through it. */
-export const THEMES_ROW_DRAWERS = { select: CHOICE_SELECT_DRAWER };
+/** The page's row drawers (Kit 147/151): the font rows draw through the select drawer, the Theme files fact through its own. */
+export const THEMES_ROW_DRAWERS = { select: CHOICE_SELECT_DRAWER, fact: FACT_ROW_DRAWER };
 
 const SWATCH_KEYS = ["bg", "surface", "accent", "status-error", "ink"] as const;
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

@@ -47,6 +47,13 @@ const SUBJECTS = [
   [S["decisions.message-labels"], D["decisions.message-labels"] as Binding],
 ] as const;
 
+/** Photos' gathering-sessions path through server/baton-images.ts photosFor: the first of that place's paths (the run's
+    prompt and the strip's line are proven beside it). Each check below narrows the place to that one path. */
+const photosPlace = (b: Binding) => {
+  const p = b.places["gathering-sessions"];
+  return (Array.isArray(p) ? p[0] : p) as import("./engine.test.helper").PlaceProof<boolean, boolean>;
+};
+
 test("each subject is proven as it stands (so a red below is the mutant's)", async () => {
   for (const [d, b] of SUBJECTS) assert.deepEqual(await proveSetting(d, b, env), [], d.id);
 });
@@ -113,7 +120,7 @@ test("a place that keeps the value it had when it started, where the promise is 
   // at its start, and kept it is the stale cache this catches.
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
-  const p = b.places["gathering-sessions"] as import("./engine.test.helper").PlaceProof<boolean, boolean>;
+  const p = photosPlace(b);
   const stale = { take: async (e: typeof env) => p.observe(e), observe: async (h: unknown) => h as boolean };
   const fails = await proveSetting(d, { ...b, places: { ...b.places, "gathering-sessions": { ...p, opened: stale } } }, env);
   assert.ok(fails.some((f) => /should follow it to/.test(f)), `a stale session passed: ${JSON.stringify(fails)}`);
@@ -385,7 +392,7 @@ test("a key its owner can't do without is proven missing with the store's file g
 test("a place that follows saves only is restarted before it is looked at with nothing stored, and only then: one that ignores saves stays red", async () => {
   const [d, b] = SUBJECTS[0];
   type Place = import("./engine.test.helper").PlaceProof<boolean, boolean>;
-  const p = b.places["gathering-sessions"] as Place;
+  const p: Place = photosPlace(b);
   // A stand-in place that takes the switch when it is made and on each save's change event, never from its file
   // edited by hand (the share listener's promise): `held` is what it acts on, taken through the real place.
   let held: boolean | undefined;
@@ -477,7 +484,7 @@ test("a button that is a step of an action is proven by its press's route, a ref
 test("an expectation that can't tell the values apart is refused before anything runs", async () => {
   const d = S["organizations.photos"];
   const b = B["organizations.photos"] as Binding;
-  const p = b.places["gathering-sessions"]!;
+  const p = photosPlace(b);
   const fails = await proveSetting(d, { ...b, places: { ...b.places, "gathering-sessions": { ...p, expect: () => true } } }, env);
   assert.equal(fails.length, 1);
   assert.match(fails[0]!, /every value tried is expected to come out the same/);

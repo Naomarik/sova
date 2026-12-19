@@ -5,6 +5,14 @@
 // reuse .cache/settings-kit-ssr by content hash (0.2-0.3 s).
 import { r1Render } from "./settings-kit/r1.test.helper";
 
+// The price fact (ORGANIZATIONS_FACTS) reads the hand-off settings' route through the page's transport as the screen's
+// module loads. Its server here answers that route with nothing saved (no default, so no price line), as a host that
+// never set one does; the forms themselves read and write in memory (the render check's own).
+globalThis.fetch = (async (input: unknown) =>
+  String(input).split("?")[0] === "/api/baton/settings"
+    ? Response.json({ messagesMax: 50, photos: { enabled: true, perMessage: 4, maxBytes: 5 * 1024 * 1024, perConversation: 40 }, files: { maxBytes: 25 * 1024 * 1024 }, assistant: null })
+    : new Response("no route", { status: 404 })) as typeof fetch;
+
 await r1Render("organizations", {
   component: new URL("../components/BatonSettings.tsx", import.meta.url),
   words: "ORGANIZATIONS_WORDS",

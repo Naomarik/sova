@@ -1,12 +1,14 @@
 // Image attachments: validating picked/pasted/dropped files and uploading
 // each one the moment it's attached, into the session's attachments folder, so it's part of the
 // draft and survives a reload. Like pi's TUI, the prompt then names each file's path and the
-// model reads it with the read tool; no base64 goes over the socket.
+// model reads it with the read tool; no base64 goes over the socket. A large picture is made smaller
+// on the device first (photo-resize.ts); the size limit applies to what would be uploaded.
 
 import type { UploadResult } from "../../shared/protocol";
 import { uploadImage } from "./api";
 import { isObj, str } from "./message";
 import { routeUrl } from "./mesh";
+import { shrinkForAttach } from "./photo-resize";
 
 /** The formats model providers accept. */
 export const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -20,7 +22,7 @@ export interface PendingImage extends UploadResult {
   previewUrl: string;
 }
 
-/** A file that passed validation and is about to upload. */
+/** A file that passed the type and count checks: it's made smaller if need be, checked for size, then uploaded. */
 export interface AcceptedFile {
   id: number;
   name: string;
@@ -30,7 +32,8 @@ export interface AcceptedFile {
 export interface RejectedFile {
   id: number;
   name: string;
-  /** "Unsupported type" / "Over 5 MB" / "Over 8 images" / "Upload failed" (fits the ~18-character meta line). */
+  /** "Unsupported type" / "Over 5 MB" (only what couldn't be made smaller: a GIF, or a picture the browser
+      can't open) / "Over 8 images" / "Upload failed" (fits the ~18-character meta line). */
   reason: string;
 }
 
@@ -38,25 +41,52 @@ let nextId = 0;
 
 const displayName = (file: File, pasted: boolean) => (pasted || !file.name ? "Pasted image" : file.name);
 
-/** Splits files into ones to upload and rejections, given how many are already pending (uploaded
-    or still uploading). */
+/** Splits files into ones to prepare and upload and rejections, by type and count, given how many are
+    already pending (uploaded, or still being made smaller or uploading). Size is checked later, on
+    what `prepareAccepted` would upload. */
 export function acceptFiles(files: File[], pendingCount: number, pasted = false): { accepted: AcceptedFile[]; rejected: RejectedFile[] } {
   const accepted: AcceptedFile[] = [];
   const rejected: RejectedFile[] = [];
   for (const file of files) {
     const name = displayName(file, pasted);
     if (!ACCEPTED_TYPES.includes(file.type)) rejected.push({ id: ++nextId, name, reason: "Unsupported type" });
-    else if (file.size > MAX_IMAGE_BYTES) rejected.push({ id: ++nextId, name, reason: "Over 5 MB" });
     else if (pendingCount + accepted.length >= MAX_IMAGES) rejected.push({ id: ++nextId, name, reason: "Over 8 images" });
     else accepted.push({ id: ++nextId, name, file });
   }
   return { accepted, rejected };
 }
 
-/** Uploads one accepted file into `sessionPath`'s attachments folder. The row keeps the name the
+/** One accepted file made ready to upload: smaller when the rule says so, then held to the size limit.
+    Never rejects. */
+export async function prepareAccepted(a: AcceptedFile): Promise<{ blob: Blob; resized: boolean } | { reason: string }> {
+  const out = await shrinkForAttach(a.file, MAX_IMAGE_BYTES);
+  return out.blob.size > MAX_IMAGE_BYTES ? { reason: "Over 5 MB" } : out;
+}
+
+/** Stored paths whose picture was made smaller before upload, for the chip's note. Kept for the page's
+    life: the draft record holds no such field, so after a reload the chip shows only the size. */
+const resizedPaths = new Set<string>();
+export const wasResized = (path: string) => resizedPaths.has(path);
+
+/** Uploads one prepared file into `sessionPath`'s attachments folder. The row keeps the name the
     user knows ("Pasted image", or the picked file's own), not the stored one. */
-export const uploadAccepted = (a: AcceptedFile, sessionPath: string): Promise<UploadResult> =>
-  uploadImage(a.file, sessionPath).then((u) => ({ ...u, name: a.name }));
+export const uploadPrepared = (a: AcceptedFile, prepared: { blob: Blob; resized: boolean }, sessionPath: string): Promise<UploadResult> =>
+  uploadImage(prepared.blob, sessionPath).then((u) => {
+    if (prepared.resized) resizedPaths.add(u.path);
+    return { ...u, name: a.name };
+  });
+
+/** What the live region says once a batch is ready: how many attached, how many of them were made
+    smaller, then each refusal. One sentence group: the live region only speaks its latest text. Pure. */
+export function attachAnnouncement(attached: number, resized: number, refused: { name: string; reason: string }[]): string {
+  const said: string[] = [];
+  if (attached) {
+    const head = `${attached} ${attached === 1 ? "image" : "images"} attached`;
+    said.push(!resized ? `${head}.` : attached === 1 ? `${head}, resized.` : `${head}, ${resized} of them resized.`);
+  }
+  for (const r of refused) said.push(`${r.name} wasn't attached. ${r.reason}.`);
+  return said.join(" ");
+}
 
 const previewUrl = (path: string) => routeUrl(`/api/attachment?path=${encodeURIComponent(path)}`);
 

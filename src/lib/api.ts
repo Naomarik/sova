@@ -1230,7 +1230,7 @@ export const fetchShellOutput = (path: string, entry: string, from = 0) =>
 
 /** Stores an image in the session's attachments folder the moment it's attached, so it survives
     a reload as part of the draft; the prompt text then names its path. */
-export const uploadImage = (file: File, sessionPath: string) =>
+export const uploadImage = (file: Blob, sessionPath: string) =>
   request<UploadResult>(`/api/upload?draft=${encodeURIComponent(sessionPath)}`, {
     method: "POST",
     headers: { "content-type": file.type },

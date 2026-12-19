@@ -328,6 +328,9 @@ test("the roster: today's hint, the Default chip on the chosen row, Manage absen
   assert.equal((selectedRow.match(/data-item="outreach.sender#manage"/g) ?? []).length, 0, "Manage is absent on the selected sender");
   assert.equal((out.match(/data-item="outreach\.sender#manage"/g) ?? []).length, 2, "Manage on each other saved sender (office and the peer)");
   assert.ok(text.includes(`Refreshes every 5 seconds. Last: ${stampTime(new Date(Date.UTC(2026, 11, 1, 12, 0, 0)).toISOString(), Date.now())}.`), "the refresh line says the last read in the same clock as Since");
+  const note = /<p[^>]*class="note"[^>]*>[\s\S]*?<\/p>/.exec(out)?.[0] ?? "";
+  assert.match(textOf(note), /Refreshes every 5 seconds\./, "the refresh line is drawn");
+  assert.doesNotMatch(note, /role="status"/, "the refresh line is not a live region (not read out every 5 seconds)");
   assert.ok(text.includes("Another sender") === false, "the add form is closed");
   assert.equal(elementsOf(out, "outreach.numbers#add").length, 1);
 });
@@ -390,4 +393,16 @@ test("the sender's words and parts: every state's chip, the facts' order, and th
   assert.deepEqual(senderActions({ selected: "local", sender: { state: "unpaired" } }), { reconnect: false, pause: "pause", start: false, link: true, unlink: false });
   assert.deepEqual(senderActions({ selected: "local", sender: { state: "blocked", paused: true } }).reconnect, "blocked");
   assert.equal(senderActions({ selected: "peer:n", sender: { state: "down" } }).pause, null);
+});
+
+test("the screen component draws both forms, the staged page and the paused switch", async () => {
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const mod = (await importSsr(new URL("../components/OutreachSettings.tsx", import.meta.url), (s: string) => import.meta.resolve(s))) as { OutreachSettingsSection: () => unknown };
+  const out = renderToString((() => mod.OutreachSettingsSection()) as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+  assert.ok(out.includes('data-section="sender-numbers"'));
+  assert.ok(out.includes('data-section="defaults"'));
+  assert.ok(out.includes('data-item="outreach.paused"'), "the page is given both forms: the paused switch is drawn");
 });

@@ -6,7 +6,8 @@
 // editor's field changes the form and shows in the rows.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { EditorProps, FormRead, FormSpec, PartSpec } from "../../shared/settings-kit";
+import type { EditorProps, FormRead, FormSpec, PartSpec, Transport } from "../../shared/settings-kit";
+import { dirtyForms, joinFooter } from "./settings-draft";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
@@ -54,7 +55,7 @@ describe("editor host", () => {
           settings: ["alignment.eagerness", "alignment.review"] as const,
           copy: { intro: "Bespoke words for this editor." },
         },
-        form,
+        forms: [form],
         editors: {
           probe: (p: EditorProps<Ids>) => {
             seen = p;
@@ -90,13 +91,13 @@ describe("editor host", () => {
         return draw(p);
       },
     };
-    const before = html(() => host.Editor({ item, form, editors }));
+    const before = html(() => host.Editor({ item, forms: [form], editors }));
     assert.match(before, /data-item="alignment\.eagerness#eager"><input[^>]*checked/);
     assert.doesNotMatch(before, /Changed/);
     seen.fields["alignment.eagerness"].pick("careful");
     assert.equal(form.field("alignment.eagerness").value(), "careful");
     assert.equal(form.dirty(), true);
-    const after = html(() => host.Editor({ item, form, editors }));
+    const after = html(() => host.Editor({ item, forms: [form], editors }));
     assert.match(after, /data-item="alignment\.eagerness#careful"><input[^>]*checked/);
     assert.match(after, /Changed/);
   });
@@ -118,7 +119,7 @@ describe("editor host", () => {
     const out = html(() =>
       host.Editor({
         item: { editor: "probe", settings: ["public-links.gateway"] as const },
-        form,
+        forms: [form],
         editors: {
           probe: (p: EditorProps<"public-links.gateway">) => {
             seen = p;
@@ -140,7 +141,7 @@ describe("editor host", () => {
     html(() =>
       host.Editor({
         item: { editor: "probe", settings: ["alignment.review"] as const },
-        form,
+        forms: [form],
         editors: {
           probe: (p: EditorProps<Ids>) => {
             seen = p;
@@ -155,10 +156,116 @@ describe("editor host", () => {
       () =>
         host.Editor({
           item: { editor: "missing", settings: ["alignment.review"] as const },
-          form,
+          forms: [form],
           editors: {},
         }),
       /no editor "missing" on this screen/,
     );
+  });
+
+  test("item 104: ButtonRow renders inside a G3 editor over editor.actions, so a screen's editor buttons are kit rows (no raw <button>)", async () => {
+    const { createAction } = await import("./settings-kit/actions");
+    const { SETTINGS } = await import("../../shared/settings/index");
+    const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+    const fixture = await importSsr(new URL("./settings-kit/editor-button.test.helper.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+    const form = createForm(spec, noTransport, plainCells);
+    await form.load();
+    const action = createAction(SETTINGS["alignment.reset"], async () => ({ status: "saved", notes: [] as string[] }), noTransport, plainCells);
+    const editors = {
+      "button-editor": (p: EditorProps<Ids>) => fixture.EditorWithButton({ id: "alignment.eagerness", action, field: p.fields["alignment.review"] }),
+    };
+    const item = { editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] as const };
+    const out = html(() => host.Editor({ item, forms: [form], editors }));
+    const root = /<fieldset class="editor" data-item="alignment\.eagerness">[\s\S]*<\/fieldset>/.exec(out)?.[0] ?? "";
+    assert.match(root, /<div class="field row-button" data-row="alignment\.reset"><div class="cluster"><button[^>]*type="button"[^>]*class="button"[^>]*data-item="alignment\.reset"[^>]*>Reset Alignment to Defaults<\/button>/, "ButtonRow's own kit row and button (not a raw <button>), inside the editor's root");
+    assert.equal([...out.matchAll(/<button\b/g)].length, 1, "the editor draws no other button");
+    assert.equal([...root.matchAll(/data-item="alignment\.eagerness"/g)].length, 1, "the root is the editor's own mark");
+    // R1's declared-drawn check: the action is drawn inside the editor's root; it passes when declared, and an
+    // undeclared action inside an editor is red (so the editor lists it in editor.actions).
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"], actions: ["alignment.reset"] }], [out]), []);
+    assert.deepEqual(declaredDrawnProblems("alignment", [{ editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] }], [out]), ["editor button-editor: draws action alignment.reset, which it doesn't declare (actions)"]);
+  });
+
+  test("item 98: an editor's settings may span several forms: each field is its form's, part(id) calls that form, and each form saves, fails and reverts on its own (the footer counts both)", async () => {
+    type Ids2 = "public-links.gateway" | "public-links.log-visitors";
+    const writeModes = { a: "fail" as "fail" | "ok", b: "ok" as "fail" | "ok" };
+    const writes: Record<string, unknown>[] = [];
+    const makeTransport = (which: "a" | "b"): Transport => async (_path, init) => {
+      if (!init?.method) return Response.json({});
+      if (writeModes[which] === "fail") return Response.json({ error: "Gateway couldn't be saved." }, { status: 400 });
+      writes.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Response.json({});
+    };
+    const specA: FormSpec<"public-links.gateway"> = {
+      screen: "public-links",
+      label: "Gateway",
+      save: "staged",
+      settings: ["public-links.gateway"],
+      read: async () => ({ values: { "public-links.gateway": { publicUrl: "https://share.example.com", port: 4802 } } }),
+      write: async (t, next) => {
+        const r = await t("/api/gateway", { method: "PUT", body: JSON.stringify(next) });
+        return r.ok ? { ok: true, read: { values: next } } : { ok: false, outcome: "refused", message: "Gateway couldn't be saved.", partial: false };
+      },
+    };
+    const specB: FormSpec<"public-links.log-visitors"> = {
+      screen: "public-links",
+      label: "Visitor logging",
+      save: "staged",
+      settings: ["public-links.log-visitors"],
+      read: async () => ({ values: { "public-links.log-visitors": false } }),
+      write: async (t, next) => {
+        const r = await t("/api/log", { method: "PUT", body: JSON.stringify(next) });
+        return r.ok ? { ok: true, read: { values: next } } : { ok: false, outcome: "refused", message: "Couldn't save.", partial: false };
+      },
+    };
+    const formA = createForm(specA, makeTransport("a"), plainCells);
+    const formB = createForm(specB, makeTransport("b"), plainCells);
+    await Promise.all([formA.load(), formB.load()]);
+    const part: PartSpec<Record<string, unknown> | null, number> = { key: "port", label: "Local port", kind: "number" };
+    let seen!: EditorProps<Ids2>;
+    const out = html(() =>
+      host.Editor({
+        item: { editor: "probe", settings: ["public-links.gateway", "public-links.log-visitors"] as const },
+        forms: [formA, formB],
+        editors: {
+          probe: (p: EditorProps<Ids2>) => {
+            seen = p;
+            return rows.SwitchRow({ field: p.fields["public-links.log-visitors"] });
+          },
+        },
+      }),
+    );
+    assert.match(out, /data-item="public-links\.log-visitors"/);
+    assert.equal(seen.fields["public-links.gateway"], formA.field("public-links.gateway"), "each field is the form holding it");
+    assert.equal(seen.fields["public-links.gateway"].form, formA);
+    assert.equal(seen.fields["public-links.log-visitors"], formB.field("public-links.log-visitors"));
+    assert.equal(seen.fields["public-links.log-visitors"].form, formB);
+    assert.equal(seen.part("public-links.gateway", part), formA.part("public-links.gateway", part), "part(id, spec) calls the form holding the setting");
+    // Both forms dirty: the footer counts both.
+    seen.part("public-links.gateway", part).input("4900");
+    seen.fields["public-links.log-visitors"].pick(true);
+    const leaveA = joinFooter(formA);
+    const leaveB = joinFooter(formB);
+    try {
+      assert.deepEqual(dirtyForms().map((f) => f.label).sort(), ["Gateway", "Visitor logging"], "the footer counts both forms");
+      // One form's save fails, the other's lands: the landed one is saved, the failed one keeps its draft and says why.
+      const [a, b] = await Promise.all([formA.save(), formB.save()]);
+      assert.equal(a.status, "refused");
+      assert.equal(b.status, "saved");
+      assert.equal(formA.error()?.message, "Gateway couldn't be saved.");
+      assert.equal(formB.error(), null);
+      assert.deepEqual(seen.fields["public-links.gateway"].value(), { publicUrl: "https://share.example.com", port: 4900 }, "the failed form keeps its draft");
+      assert.equal(formA.dirty(), true, "the failed form still waits");
+      assert.equal(formB.dirty(), false, "the landed form is clean");
+      assert.deepEqual(writes, [{ "public-links.log-visitors": true }], "only the landed form wrote");
+      // The failed form reverts on its own, leaving the landed one as it is.
+      formA.discard();
+      assert.deepEqual(formA.field("public-links.gateway").value(), { publicUrl: "https://share.example.com", port: 4802 });
+      assert.equal(formA.dirty(), false);
+      assert.equal(formB.field("public-links.log-visitors").value(), true, "the other form keeps what landed");
+    } finally {
+      leaveA();
+      leaveB();
+    }
   });
 });

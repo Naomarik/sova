@@ -72,6 +72,13 @@ export interface R1Parts {
    * mark is drawn nowhere (a drawn item is proven by its mark).
    */
   provenBy?: Readonly<Record<string, ProvenBy>>;
+  /**
+   * The named state (one of `states`) whose editors draw the rows R1 edits through, when the read state draws none: a
+   * composite listing items (Extensions' installed list) holds none by default, so its editor binds no parts. R1 puts
+   * the forms of every state it edits in (save failed, saving, saved in part, with notes, changed, a check's line, while
+   * a form saves) in this state first, by its own enter(), and draws them with its bindings.
+   */
+  primeFrom?: string;
 }
 
 /** The test that proves a behaviour-only parity item: its file (from the project root) and its own title. */
@@ -570,6 +577,49 @@ function editablesOf(form: FormBinding<any>): Editable[] {
 }
 
 /**
+ * Puts forms R1 is about to edit in place and draws them once, so the screen's editors bind their parts; answers the
+ * drawer for every later render of those forms (in the same state).
+ */
+export type Primer = (forms: readonly FormBinding<any>[]) => Promise<() => string>;
+
+/** The plain primer: the forms as read, drawn by `render`. */
+export const primerOver =
+  (render: (forms: readonly FormBinding<any>[]) => string): Primer =>
+  async (forms) => {
+    render(forms);
+    return () => render(forms);
+  };
+
+/**
+ * The screen's primer: its named state `primeFrom` entered over the forms (its own enter(), no sample values), and the
+ * page drawn with that state's bindings; without one, the forms as read.
+ */
+export function primerOf(loaded: R1Screen, page: Page<any>, html: (f: () => unknown) => string, primeFrom?: string): Primer {
+  const { PageView, words, views, editors, facts, actions, states } = loaded;
+  const state = primeFrom === undefined ? undefined : states?.[primeFrom];
+  if (primeFrom !== undefined) assert.ok(state, `r1: R1Parts.primeFrom names "${primeFrom}", which isn't one of the screen's named states (R1Parts.states)`);
+  return async (forms) => {
+    const b: R1Bindings = state ? await state.enter({ forms }) : {};
+    const draw = () => html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: { ...actions, ...b.actions } }));
+    draw();
+    return draw;
+  };
+}
+
+/**
+ * Why nothing could be edited to show `what`, for the assertion: and, when a composite of these forms bound no parts
+ * (its editor drew no rows), where to name the state that draws them.
+ */
+export function noEditMessage(screen: string, what: string, forms: readonly FormBinding<any>[], primeFrom?: string): string {
+  const bare = forms.flatMap((f) => (f.spec.settings as readonly string[]).filter((id) => isComposite(id) && partsOf(f, id).length === 0));
+  const head = `r1: ${screen}: no drawn field can be changed to show ${what}`;
+  if (bare.length === 0) return head;
+  return primeFrom === undefined
+    ? `${head}: ${bare.join(", ")} bind no parts as read (their editors draw no rows); name a named state whose editors draw them in R1Parts.primeFrom`
+    : `${head}: ${bare.join(", ")} bind no parts in R1Parts.primeFrom's state "${primeFrom}" either`;
+}
+
+/**
  * Makes one valid edit in the screen's forms so a save can fail: a declared field, or a part of a composite its editor
  * bound. Answers the edited binding's id (`<id>`, or a part's `<id>#<key>`), or null when nothing drawn can be changed.
  */
@@ -595,6 +645,7 @@ export function makeDirty(forms: readonly FormBinding<any>[]): string | null {
 export async function checkLineProblems(
   makeForms: () => FormBinding<any>[],
   render: (forms: readonly FormBinding<any>[]) => string,
+  prime: Primer = primerOver(render),
 ): Promise<{ states: number; problems: string[] }> {
   const problems: string[] = [];
   let states = 0;
@@ -605,7 +656,7 @@ export async function checkLineProblems(
     if (!form.spec.check) continue;
     for (const f of forms) await f.load();
     showConditionalRows(forms);
-    render(forms);
+    const draw = await prime(forms);
     const ids = form.spec.settings as readonly string[];
     const fieldsOk = () => ids.every((id) => (form.field(id as SettingOnlyId) as FieldBinding<any>).problem() === null);
     const sentenceNow = () => form.spec.check!(Object.fromEntries(ids.map((id) => [id, form.field(id as SettingOnlyId).value()])) as never);
@@ -616,7 +667,7 @@ export async function checkLineProblems(
           const sentence = fieldsOk() ? sentenceNow() : null;
           if (sentence) {
             states++;
-            const out = render(forms);
+            const out = draw();
             const lines = ids.flatMap((sid) => elementsOf(out, `${sid}#problems`)).map(textOf);
             if (!lines.some((l) => l.includes(sentence))) problems.push(`${form.label}: "${sentence}" (its check, after an edit of ${p.decl.id}) is said under no <id>#problems line of its settings (${id}#problems)`);
             break found;
@@ -1085,6 +1136,7 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
 export async function controlsWhileEachSaves(
   makeHung: () => FormBinding<any>[],
   render: (forms: readonly FormBinding<any>[]) => string,
+  prime: Primer = primerOver(render),
 ): Promise<{ states: number; problems: string[] }> {
   const problems: string[] = [];
   let states = 0;
@@ -1095,11 +1147,11 @@ export async function controlsWhileEachSaves(
     if (form.saves === "immediate") continue;
     for (const f of forms) await f.load();
     showConditionalRows(forms);
-    render(forms); // its editors bind their parts
+    const draw = await prime(forms); // its editors bind their parts
     if (!makeDirty([form]) || form.problem() !== null) continue;
     void sendOf(form);
     states++;
-    problems.push(...savingControlProblems(render(forms), forms, form));
+    problems.push(...savingControlProblems(draw(), forms, form));
   }
   return { states, problems };
 }
@@ -1197,6 +1249,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
   const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts, actions }));
+  // Every state R1 edits in is drawn in the screen's priming state, when it names one (its editors draw the rows).
+  const prime = primerOf(loaded, page, html, parts.primeFrom);
+  const noEdit = (what: string, forms: readonly FormBinding<any>[]) => noEditMessage(screen, what, forms, parts.primeFrom);
 
   test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
     const items = parityItemsOf(screen);
@@ -1217,21 +1272,25 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // Save failed: a valid edit whose write fails.
     // One state per form that can be edited, only that form's save failed, so each banner is read against its own words.
     const failedStates: (FormState & { form: FormBinding<any> })[] = [];
+    let lastBare: readonly FormBinding<any>[] = [];
     for (let i = 0; i < (FORMS[screen] ?? []).length; i++) {
       const forms = makeForms(screen, { write: "fail" }, options);
       for (const f of forms) await f.load();
       showConditionalRows(forms);
       const form = forms[i]!;
-      render(forms); // its editors bind their parts
+      const draw = await prime(forms); // its editors bind their parts
       const edited = makeDirty([form]);
-      if (!edited) continue;
+      if (!edited) {
+        lastBare = forms;
+        continue;
+      }
       assert.ok(form.dirty() && form.problem() === null, `r1: ${screen}: ${form.label} isn't a valid edit after the edit`);
       const outcome = await sendOf(form);
       assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
       assert.ok(form.error() !== null, `r1: ${screen}: the failed save set no form error`);
-      failedStates.push({ out: render(forms), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited });
+      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited });
     }
-    assert.ok(failedStates.length > 0, `r1: ${screen}: no drawn field can be changed to show the save-failed state`);
+    assert.ok(failedStates.length > 0, noEdit("the save-failed state", lastBare));
     const failing = failedStates[0]!.form;
     const saveFailed = failedStates[0]!.out;
 
@@ -1239,33 +1298,33 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const savingForms = makeForms(screen, { write: "hang" }, options);
     for (const f of savingForms) await f.load();
     showConditionalRows(savingForms);
-    render(savingForms);
-    assert.ok(makeDirty(savingForms), `r1: ${screen}: no drawn field can be changed to show the saving state`);
+    const drawSaving = await prime(savingForms);
+    assert.ok(makeDirty(savingForms), noEdit("the saving state", savingForms));
     const inFlight = savingForms.find((f) => f.dirty() && f.problem() === null)!;
     void sendOf(inFlight);
-    const saving = render(savingForms);
+    const saving = drawSaving();
 
     // Saved in part: one part landed, the rest didn't.
     const partForms = makeForms(screen, { write: "partial" }, options);
     for (const f of partForms) await f.load();
     showConditionalRows(partForms);
-    render(partForms);
+    const drawPartial = await prime(partForms);
     const partEdited = makeDirty(partForms);
-    assert.ok(partEdited, `r1: ${screen}: no drawn field can be changed to show the partial state`);
+    assert.ok(partEdited, noEdit("the partial state", partForms));
     const partForm = partForms.find((f) => f.dirty() && f.problem() === null)!;
     await sendOf(partForm);
-    const partial = render(partForms);
+    const partial = drawPartial();
 
     // Saved, with notes: a valid edit whose write lands, the server saying something about it.
     const notedForms = makeForms(screen, { write: "notes" }, options);
     for (const f of notedForms) await f.load();
     showConditionalRows(notedForms);
-    render(notedForms);
-    assert.ok(makeDirty(notedForms), `r1: ${screen}: no drawn field can be changed to show the saved-with-notes state`);
+    const drawNoted = await prime(notedForms);
+    assert.ok(makeDirty(notedForms), noEdit("the saved-with-notes state", notedForms));
     const noted = notedForms.find((f) => f.dirty() && f.problem() === null)!;
     const notedOut = await sendOf(noted);
     assert.equal(notedOut.status, "saved", `r1: ${screen}: a landing write answered ${notedOut.status}`);
-    const savedWithNotes = render(notedForms);
+    const savedWithNotes = drawNoted();
 
     const ready = render(readyForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
@@ -1337,7 +1396,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen, {}, options), words, views, editors, facts, actions }))), [], `${screen}: controls on before the read`);
     // While one staged form saves: its own controls are off, and so is the page's save; every other form's stay on
     // unless its own binding has them off (the screen's form options lock it).
-    const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render);
+    const whileSaving = await controlsWhileEachSaves(() => makeForms(screen, { write: "hang" }, options), render, prime);
     if (inFlight.saves !== "immediate") assert.ok(whileSaving.states > 0, `r1: ${screen}: no staged form could be put in flight`);
     assert.deepEqual(whileSaving.problems, [], `${screen}: controls wrong while a form saves`);
 
@@ -1386,9 +1445,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const changedForms = makeForms(screen, {}, options);
     for (const f of changedForms) await f.load();
     showConditionalRows(changedForms);
-    render(changedForms);
-    assert.ok(makeDirty(changedForms), `r1: ${screen}: no drawn field can be changed to check a changed row's name`);
-    const changedOut = render(changedForms);
+    const drawChanged = await prime(changedForms);
+    assert.ok(makeDirty(changedForms), noEdit("a changed row (to check its name)", changedForms));
+    const changedOut = drawChanged();
     const changedRows = changedRowProblems(changedOut, changedForms);
     assert.deepEqual(changedRows.problems, [], `${screen}: changed rows that don't say Changed as a description of their control`);
     assert.ok(changedRows.checked > 0, `r1: ${screen}: no changed row drawn to check its name`);
@@ -1399,7 +1458,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
 
     // A composite's problem across its parts (its form's check) is said on the page, under <id>#problems.
-    const lines = await checkLineProblems(() => makeForms(screen, {}, options), render);
+    const lines = await checkLineProblems(() => makeForms(screen, {}, options), render, prime);
     assert.deepEqual(lines.problems, [], `${screen}: a form's check over a composite said nowhere on the page`);
 
     // A choice card's radio is named by its title only (the page's words for that option), and its sentence is its

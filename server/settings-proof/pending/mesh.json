@@ -5,8 +5,6 @@
     "mesh.host-name × accounts × opened",
     "mesh.host-name × server × server/transport/routes.ts",
     "mesh.front-door × page × src/lib/mesh-details.ts",
-    "mesh.host-name × mesh × server/sync/docs.ts",
-    "mesh.front-door × page × opened",
-    "mesh.host-name × page × opened"
+    "mesh.host-name × mesh × server/sync/docs.ts"
   ]
 }

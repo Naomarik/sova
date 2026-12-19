@@ -72,19 +72,31 @@ async function meshPageName(env: ProofEnv): Promise<string> {
   return selfLabel();
 }
 
+/** The open page's mesh state, filled from GET /api/mesh as the page fills it (src/lib/mesh.ts setMeshState), read back as meshState. */
+async function meshPageState(env: ProofEnv): Promise<MeshInfoView | null> {
+  const res = await env.request("/api/mesh");
+  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const { setMeshState, meshState } = await import("../../../src/lib/mesh");
+  setMeshState((await res.json()) as never);
+  return meshState();
+}
+/** The Mesh page's Front door card's "Yours is" (src/lib/mesh-front-door.ts yourFrontDoor) over the page's mesh state. */
+async function meshPageDoor(env: ProofEnv): Promise<string | null> {
+  const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
+  return yourFrontDoor(await meshPageState(env));
+}
 /**
- * An already-open page takes Mesh's saved host name and front door through the screen's own form effect
- * (src/lib/mesh-draft.ts: a save refetches GET /api/mesh into meshState). Solid's reactive build runs that effect; this
- * Node proof's server build runs none, so the open page is proven in src/lib/mesh-page-open.browser.test.ts and waits
- * here (pending, naming that proof) until Kit's page-test proof form exists — as Alignment's alignment.reset points
- * at its page test. The fresh-read places above observe GET /api/mesh themselves, as a page opened after the save does.
+ * An already-open page (mesh.host-name and mesh.front-door × page × opened): the page took its mesh state as it opened.
+ * After a save, it shows what Settings → Mesh's own form effect makes it show (src/lib/mesh-draft.ts: a save reads GET
+ * /api/mesh again into the same meshState), read through the place's own client reader. Solid runs that effect in the
+ * browser, where src/lib/mesh-page-open.browser.test.ts proves it on the page's own reads (a reactive read held before
+ * the save, read again after it). This Node proof drives the same client source over the real server, so a GET
+ * /api/mesh that keeps an old value fails, as does a page that keeps its first read.
  */
-const OPEN_PAGE_PENDING = {
-  pending: "an already-open page takes the saved host name through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
-} as const;
-const OPEN_PAGE_DOOR_PENDING = {
-  pending: "an already-open Mesh page's Front door card takes the saved address through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
-} as const;
+const openPage = <O>(read: (env: ProofEnv) => Promise<O>) => ({
+  take: async (env: ProofEnv) => ({ opened: await read(env) }),
+  observe: async (_h: unknown, env: ProofEnv) => read(env),
+});
 /** The Claude pool's banner as Settings → Accounts draws it: keysOnlyNote over GET /api/claude/accounts's pool. */
 async function accountsBanner(env: ProofEnv): Promise<string | null> {
   const res = await env.request("/api/claude/accounts");
@@ -394,25 +406,25 @@ export const MESH_BINDINGS = {
           seam: "src/lib/mesh.ts selfLabel/selfName over the mesh state (meshState, filled from GET /api/mesh): the name the page calls this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_PENDING,
+          opened: openPage(meshPageName),
         },
         {
           seam: "src/components/MeshView.tsx the host name (selfName over the page's mesh state, src/lib/mesh.ts selfLabel): the Served by line and this host's row",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_PENDING,
+          opened: openPage(meshPageName),
         },
         {
           seam: "src/components/MeshHostMenu.tsx selfName (selfLabel over meshState, GET /api/mesh's state): the host menu's name for this host",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_PENDING,
+          opened: openPage(meshPageName),
         },
         {
           seam: "src/App.tsx loadMesh's servedBy (selfName over the GET /api/mesh answer it sets as meshState): the host a page reached through the front door says served it",
           observe: meshPageName,
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_PENDING,
+          opened: openPage(meshPageName),
         },
         {
           seam: "src/lib/links.ts linkHostLabel over the mesh state (selfNameOf of GET /api/mesh's self.label): the name a linked agent on this host is shown under",
@@ -424,7 +436,8 @@ export const MESH_BINDINGS = {
             return linkHostLabel({ self: false, nodeId: "n-proof", hostLabel: "session host" }, { self: { ...info.self, nodeId: "n-proof" }, peers: [] });
           },
           expect: (v: string | null) => v ?? hostId,
-          opened: OPEN_PAGE_PENDING,
+          // The links list reads the page's mesh state (selfNameOf of meshState's self.label): the open page's name.
+          opened: openPage(meshPageName),
         },
         {
           seam: "src/lib/mesh-resync.ts sheetText (over GET /api/mesh/resync, as the Update hosts sheet loads it): the host its job runs from",
@@ -619,14 +632,9 @@ export const MESH_BINDINGS = {
       page: [
         {
           seam: "src/components/MeshView.tsx FrontDoorSection's \"Yours is\" (src/lib/mesh-front-door.ts yourFrontDoor over GET /api/mesh, the state the Mesh page polls): the address the card names as yours",
-          observe: async (env) => {
-            const res = await env.request("/api/mesh");
-            if (!res.ok) throw new Error(`the mesh answered ${res.status}`);
-            const { yourFrontDoor } = await import("../../../src/lib/mesh-front-door");
-            return yourFrontDoor((await res.json()) as MeshInfoView);
-          },
+          observe: meshPageDoor,
           expect: (v: string | null) => v,
-          opened: OPEN_PAGE_DOOR_PENDING,
+          opened: openPage(meshPageDoor),
         },
         { pending: "a host's details' Front door row (src/lib/mesh-details.ts keeps the details in a Solid signal of its own module, which no proof loads): closed by a client test over fetchMeshDetails/frontDoorLine in a browser-conditions pass, or when details move onto the client mesh source", by: "src/lib/mesh-details.ts" },
       ],

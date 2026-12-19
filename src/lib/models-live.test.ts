@@ -517,8 +517,15 @@ test("a failed save's and a failed action's reason survive a re-read (the poll a
   assert.equal((await live.policyForm.save()).status, "failed");
   assert.equal(live.policyForm.error()?.message, "disk full");
   s.calls.length = 0;
-  timers.timers.at(-1)!.fn();
-  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  const pollOnce = async () => {
+    const before = timers.timers.length;
+    timers.timers.at(-1)!.fn();
+    // The poll's refreshFireworks lands, then arm() sets the next timer: wait for the new timer so the state write
+    // has happened (not just the route call).
+    await until(() => timers.timers.length > before);
+    assert.ok(s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"), "the poll re-read Fireworks' last check");
+  };
+  await pollOnce();
   assert.equal(live.policyForm.error()?.message, "disk full", "the failed save's reason survived the re-read");
   s.policyPutFail = null;
 
@@ -527,8 +534,7 @@ test("a failed save's and a failed action's reason survive a re-read (the poll a
   await live.checkOllamaAction.press(() => Promise.resolve(false));
   assert.equal(modelsLiveState.checkError(), "ollama unreachable");
   s.calls.length = 0;
-  timers.timers.at(-1)!.fn();
-  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  await pollOnce();
   assert.equal(modelsLiveState.checkError(), "ollama unreachable", "the failed action's reason survived the re-read");
   s.checkPost = null;
 
@@ -537,8 +543,7 @@ test("a failed save's and a failed action's reason survive a re-read (the poll a
   await live.checkFireworksAction.press(() => Promise.resolve(false));
   assert.equal(modelsLiveState.fireworksAskError(), "Fireworks is down");
   s.calls.length = 0;
-  timers.timers.at(-1)!.fn();
-  await until(() => s.calls.some((c) => c.path === "/api/settings/models/check/fireworks"));
+  await pollOnce();
   assert.equal(modelsLiveState.fireworksAskError(), "Fireworks is down", "the failed action's reason survived the re-read");
   s.fireworksPost = null;
 });

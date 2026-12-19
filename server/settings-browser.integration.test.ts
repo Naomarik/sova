@@ -149,8 +149,6 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await prompt().inputValue(), "Land what's ready.");
   });
 
-  });
-
   test("Profiles: a pasted 60-character name stays whole and red with its count, Save waits, and shortening it clears that (D10)", async () => {
     // The Subagents tab's rows are Profiles' Models part now (§chat.subagent-profiles/settings).
     const row = (name: string) => box(".profiles-pick").filter({ hasText: name });

@@ -11,6 +11,7 @@ import type { FormRead, FormSpec, SettingOnlyId, Transport, Values } from "../..
 import { plainCells } from "./settings-kit/cells";
 import { createForm, parseTyped } from "./settings-kit/form";
 import { route, readRoute } from "./settings-kit/http";
+import { bindForTest } from "./settings-kit/testing.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const MB = 1024 * 1024;
@@ -321,4 +322,19 @@ test("a save that landed in part reads again: what landed stops being an edit, t
   assert.equal(doc["organizations.messages-max"], 40, "it landed on the server");
   assert.equal(form.field("organizations.messages-max").saved(), 30, "the last read stands");
   assert.ok(form.field("organizations.messages-max").dirty() && form.field("organizations.photos").dirty());
+});
+
+test("a text whose default is none (null) holds none for an empty box, as its owner stores it, never an empty string", async () => {
+  const door = await bindForTest("mesh.front-door", { stored: null, typed: "" });
+  assert.equal(door.value(), null, "an empty Front door box is none (null), not \"\"");
+  assert.equal(door.problem(), null);
+  assert.equal(door.dirty(), false, "an empty box over a stored none is no change");
+  assert.equal(door.text(), "", "the box shows what was typed");
+  const spaces = await bindForTest("mesh.front-door", { stored: "https://sova.example.ts.net", typed: "   " });
+  assert.equal(spaces.value(), null, "a box of spaces is none once the rule trims it");
+  assert.equal(spaces.dirty(), true, "clearing a stored front door is a change, to none");
+  assert.deepEqual(parseTyped(declOf("mesh.front-door") as Setting<unknown>, ""), { ok: true, value: null });
+  // A text whose default is a string keeps "" as typed: only a declared none maps to none.
+  const named = { ...(declOf("mesh.front-door") as Setting<unknown>), default: "" };
+  assert.deepEqual(parseTyped(named, ""), { ok: true, value: "" });
 });

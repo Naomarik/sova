@@ -98,6 +98,7 @@ function WorkerPicker(props: { field: RowProps<unknown>["field"]; fid: string; p
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Model"
+        data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         value={choice().model}
         disabled={off()}
@@ -187,6 +188,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Model"
+        data-item={`${props.field.decl.id}#value`}
         selectClass="text-mono"
         value={ref()}
         disabled={off()}
@@ -215,6 +217,7 @@ function PickPicker(props: { field: RowProps<unknown>["field"]; fid: string; pro
         aria-invalid={props.problem ? "true" : undefined}
         describedBy={props.describedBy}
         label="Thinking"
+        data-item={`${props.field.decl.id}#thinking`}
         value={value()?.thinking ?? ""}
         disabled={off() || !ref() || levels().length <= 1}
         onChange={(v) => pickThinking(v)}
@@ -240,6 +243,7 @@ function RefPicker(props: { field: RowProps<unknown>["field"]; fid: string; prob
       aria-invalid={props.problem ? "true" : undefined}
       describedBy={props.describedBy}
       label="Model"
+      data-item={`${props.field.decl.id}#value`}
       selectClass="text-mono"
       value={ref()}
       disabled={off()}

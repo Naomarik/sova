@@ -17,7 +17,7 @@ import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).
-const { PageView, words, views } = await loadR1Screen("alignment", {
+const { PageView, tryAgain, words, views } = await loadR1Screen("alignment", {
   component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
   words: "ALIGNMENT_WORDS",
   views: "ALIGNMENT_VIEWS",
@@ -144,4 +144,20 @@ test("Reset Alignment to Defaults stages Plan choices' defaults only; Adversaria
   assert.deepEqual(s.puts, [], "staged: nothing written until Save");
   await form.save();
   assert.deepEqual(s.puts, ['align {"version":1,"style":"pm","visuals":false}']);
+});
+
+test("a failed read's banner offers Try Again, which reads again; once read, the banner is gone", async () => {
+  const { s, t } = server();
+  s.readFails = true;
+  const form = createForm(ALIGNMENT_FORM, t, plainCells);
+  await form.load();
+  const failed = render(form);
+  assert.match(failed, /data-item="frame:alignment#load-error"/);
+  assert.match(failed, /<button[^>]*>Try Again<\/button>/);
+  s.readFails = false;
+  tryAgain(form)();
+  for (let i = 0; i < 50 && !form.loaded(); i++) await new Promise((r) => setTimeout(r, 1));
+  assert.ok(form.loaded(), "Try Again didn't read the form again");
+  const read = render(form);
+  assert.doesNotMatch(read, /frame:alignment#load-error|Try Again/);
 });

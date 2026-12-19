@@ -26,8 +26,9 @@ export const PAGE = {
             "models.subagent-models-off",
             "models.request-limits",
           ],
-          // The check rows sit inside the provider list this editor draws; their declared buttons are the screen's.
+          // The check rows, the model list and their facts sit inside the provider list this editor draws.
           actions: ["models.check-ollama", "models.check-fireworks"],
+          facts: ["models.list", "models.ollama-check", "models.fireworks-check"],
         },
       ],
     },

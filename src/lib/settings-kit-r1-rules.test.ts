@@ -48,6 +48,54 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
 });
 
+test("R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere", async () => {
+  const { provenByProblems } = await import("./settings-kit/r1.test.helper");
+  const items: [string, ParityItem][] = [
+    ["PUB-046", item("public-links.gateway#trailing-slash")],
+    ["PUB-048", item("public-links.gateway#accept-order")],
+  ];
+  const here = "src/lib/settings-kit-r1-rules.test.ts";
+  const title = "R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere";
+  // Listed: no mark is looked for.
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046", "PUB-048"])), []);
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046"])), ["PUB-048 → public-links.gateway#accept-order"]);
+  // A test that is there, by its title, in a file that is there: it holds.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set()]), []);
+  // A title the file has no test for, a file that isn't there, an id that isn't the screen's.
+  assert.deepEqual(
+    provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" }, "PUB-048": { file: "src/lib/no-such.test.ts", test: title }, "PUB-999": { file: here, test: title } }, [new Set()]),
+    [`PUB-046: ${here} has no test "no test is called this"`, "PUB-048: src/lib/no-such.test.ts doesn't exist", "PUB-999: no such parity item on this screen"],
+  );
+  // Words that are only in the file's text, not a test's title, aren't a test.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" } }, [new Set()], () => `const s = "no test is called this";`), [
+    `PUB-046: ${here} has no test "no test is called this"`,
+  ]);
+  // A listed item whose mark is drawn, in any state: its mark proves it.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set(), new Set(["public-links.gateway#trailing-slash"])]), [
+    "PUB-046: public-links.gateway#trailing-slash is drawn, so its mark proves it: take it off provenBy",
+  ]);
+});
+
+test("R1 reads a box's placeholder as drawn text: a quote of it is said inside the row's mark (DEC-013 \"Paste a key\", DEC-040 \"~/work/client\")", async () => {
+  const { bindForTest } = await import("./settings-kit/testing.test.helper");
+  // @ts-expect-error untyped .mjs import
+  const { importSsr } = await import("./align-card-ssr.mjs");
+  const { renderToString } = await import("solid-js/web");
+  const rows = await importSsr(new URL("../components/form/rows.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const lists = await importSsr(new URL("../components/form/list-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const key = await bindForTest("decisions.jev-key", {});
+  const keyOut = html(() => rows.TextRow({ field: key, copy: { placeholder: "Paste a key" } }));
+  assert.deepEqual(unsaidWords(`The key box says "Paste a key".`, textsOfMark("decisions.jev-key", keyOut, [])), []);
+  const folders = await bindForTest("decisions.exclusions", { stored: ["/srv/x"] });
+  const foldersOut = html(() => lists.ListRow({ field: folders, copy: { placeholder: "~/work/client" } }));
+  assert.deepEqual(unsaidWords(`Folders, one per line, "~/work/client".`, textsOfMark("decisions.exclusions", foldersOut, [])), []);
+  // Only a box's placeholder: words in another attribute (a title, a label for screen readers) aren't drawn text.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"><input title="Paste a key"></div>`, [])), ["Paste a key"]);
+  // A placeholder outside the row's mark says nothing for it.
+  assert.deepEqual(unsaidWords(`"Paste a key"`, textsOfMark("x", `<div data-item="x"></div><input placeholder="Paste a key">`, [])), ["Paste a key"]);
+});
+
 test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
   assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
   for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);
@@ -90,6 +138,15 @@ test("a quote's <name> placeholder stands for any text within one marked element
   assert.ok(!saysQuote("… Opens Settings → Memory.", ["Choose a model. Opens Settings → Models."]), "a tail that differs is unsaid");
   assert.ok(saysQuote("… · couldn't check it: <reason>.", ["gpt-5.2 · couldn’t check it: the server is offline."]), "a tail with a placeholder and a curly quote");
   assert.deepEqual(unsaidWords(`"… <a> and <b>" "… <a> and <n> others"`, ["atlas and vega"]), ["… <a> and <n> others"]);
+});
+
+test("a quote's {name} placeholder stands for any text, as a <name> one does", () => {
+  assert.ok(saysQuote("Remove {title}? Its program stops.", ["Remove Browser? Its program stops."]));
+  assert.ok(saysQuote("From {target} at {short commit}", ["From main at 1a2b3c4"]), "two placeholders, one with a space");
+  assert.ok(!saysQuote("Remove {title}?", ["Remove ?"]), "a placeholder stands for some text, not none");
+  assert.ok(!saysQuote("Remove {title}?", ["Delete Browser?"]), "the words around a placeholder must match");
+  assert.ok(!saysQuote("Remove {title}? Its program stops.", ["Remove Browser?", "Its program stops."]), "never across two marked elements");
+  assert.deepEqual(unsaidWords(`"Let {name} list files"`, ["Let Browser list files"]), []);
 });
 
 test("a quote's trailing \" …\" stands for the end of its sentence, like the leading one; a \"…\" on a word is the word's own", () => {

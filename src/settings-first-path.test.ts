@@ -4,8 +4,9 @@
 // form components the whole app uses are on it. The first-load size limit (scripts/bundle-size.ts) is the byte guard;
 // this names what may never ride on the first path, whatever its size.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -23,6 +24,13 @@ const NEVER: readonly [RegExp, string][] = [
   [/^src\/components\/[A-Za-z]*Settings\.tsx$/, "a Settings screen"],
   [/^src\/components\/settings\//, "a Settings screen's part"],
 ];
+
+/**
+ * Kit files the app-wide form components need, each a leaf: it imports nothing relative, so it can never become a door
+ * to the rest of the kit. The form kit's ModelRow (src/components/form/model-row.tsx) shares one live model list
+ * through shared-read.ts, a 39-line Solid helper.
+ */
+const LEAF_EXCEPTIONS = new Set(["src/lib/settings-kit/shared-read.ts"]);
 
 function staticImports(file: string): string[] {
   const src = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -48,9 +56,10 @@ function resolveSpec(from: string, spec: string): string | null {
   return null;
 }
 
-test("no settings declaration, Kit page or kit, find index or Settings screen is on the app's first load", () => {
-  const seen = new Map<string, string>([[MAIN, ""]]);
-  const queue = [MAIN];
+/** Walks every static import from `main` and answers each module on that path that `NEVER` names, with its chain. */
+function firstPath(root: string, main: string): { seen: string[]; found: string[] } {
+  const seen = new Map<string, string>([[main, ""]]);
+  const queue = [main];
   while (queue.length) {
     const file = queue.shift()!;
     for (const spec of staticImports(file)) {
@@ -61,12 +70,54 @@ test("no settings declaration, Kit page or kit, find index or Settings screen is
       }
     }
   }
-  const rel = (f: string) => relative(ROOT, f).replace(/\\/g, "/");
+  const rel = (f: string) => relative(root, f).replace(/\\/g, "/");
   const chain = (f: string): string => (seen.get(f) ? `${chain(seen.get(f)!)} → ${rel(f)}` : rel(f));
-  const found = [...seen.keys()].flatMap((f) => NEVER.filter(([re]) => re.test(rel(f))).map(([, what]) => `${what}: ${chain(f)}`));
+  const found = [...seen.keys()].flatMap((f) => (LEAF_EXCEPTIONS.has(rel(f)) ? [] : NEVER.filter(([re]) => re.test(rel(f)))).map(([, what]) => `${what}: ${chain(f)}`));
+  return { seen: [...seen.keys()].map(rel), found };
+}
+
+test("no settings declaration, Kit page or kit, find index or Settings screen is on the app's first load", () => {
+  const { seen, found } = firstPath(ROOT, MAIN);
   assert.deepEqual(found, []);
   // The walk itself reaches the openers, so an empty answer isn't a walk that went nowhere.
   for (const opener of ["src/lib/settings-nav.ts", "src/lib/settings/address.ts", "shared/settings-screen-names.ts"]) {
-    assert.ok([...seen.keys()].some((f) => rel(f) === opener), `${opener} is on the first path`);
+    assert.ok(seen.includes(opener), `${opener} is on the first path`);
+  }
+});
+
+test("each allowed kit file on the first path stays a leaf: it imports nothing relative", () => {
+  for (const f of LEAF_EXCEPTIONS) {
+    assert.deepEqual(staticImports(resolve(ROOT, f)).filter((spec) => spec.startsWith(".")), [], f);
+  }
+});
+
+// The walk's own edges, on a throwaway tree: what loads nothing passes, what loads the module fails.
+test("the walk: a type-only import of a declaration passes, a value import of it fails", () => {
+  const dir = mkdtempSync(join(tmpdir(), "first-path-"));
+  try {
+    mkdirSync(join(dir, "src"), { recursive: true });
+    mkdirSync(join(dir, "shared/settings"), { recursive: true });
+    writeFileSync(join(dir, "shared/settings/index.ts"), "export type Decl = { id: string };\nexport const ALL: Decl[] = [];\n");
+    const run = (main: string) => {
+      writeFileSync(join(dir, "src/main.tsx"), main);
+      return firstPath(dir, join(dir, "src/main.tsx")).found;
+    };
+    const erased = [
+      'import type { Decl } from "../shared/settings/index";',
+      'import { type Decl } from "../shared/settings/index";',
+      'export type { Decl } from "../shared/settings/index";',
+    ];
+    for (const line of erased) assert.deepEqual(run(`${line}\n`), [], line);
+    const loads = [
+      'import { ALL } from "../shared/settings/index";',
+      'import { type Decl, ALL } from "../shared/settings/index";',
+      'import "../shared/settings/index";',
+      'export { ALL } from "../shared/settings/index";',
+    ];
+    for (const line of loads) {
+      assert.deepEqual(run(`${line}\n`), ["a settings declaration (shared/settings/*): src/main.tsx → shared/settings/index.ts"], line);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -20,6 +20,7 @@ import { modeFile, parseModePatch, readMode, writeMode, type ModePatch } from ".
 import { outreachFile, parseOutreach, readOutreach, readOutreachState } from "./outreach/settings";
 import { saveProviderLimits } from "./provider-limits";
 import { parsePushSettings, pushSettingsFile, readPushSettings, writePushSettings } from "./push-store";
+import { overseerSettingsFile, readOverseerDocument } from "./overseer-store";
 import { parseSessionTitleSettings, readSessionTitleSettings, sessionTitleSettingsFile, writeSessionTitleSettings } from "./session-titles-settings";
 import { cardCredential, credentialRefusal } from "./card-refusals";
 import { agentRoot, stateRoot } from "./state-root";
@@ -330,8 +331,8 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
     },
   },
   "overseer.global": {
-    files: () => [join(stateRoot(), "overseer.json")],
-    read: () => readJson(join(stateRoot(), "overseer.json")),
+    files: () => [overseerSettingsFile()],
+    read: () => readOverseerDocument(),
     check: async (v) => (await import("./overseer")).overseerSettingsProblem(v),
     async write(v) {
       const { saveOverseerSettings } = await import("./overseer");

@@ -2,7 +2,9 @@
 // setting, over edges generated from its kind (missing, both switch states, rule edges and one past them,
 // every choice, wrong types, an old key alone and beside the new one, a document of the wrong version),
 // `inForce(decl, {doc}).value` equals what the owner reads from the same file. Where they disagree, the row
-// would say one thing and Sova do another.
+// would say one thing and Sova do another. An owner that reads through the rule itself (Adversarial review's
+// reviewInForce) would only be compared with itself: such a setting carries its value written out by hand
+// (`expect`), and the rule and the owner are each held to that.
 import "./testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
 import { after, describe, test } from "node:test";
@@ -65,7 +67,11 @@ describe("the value in force is what the owner reads", () => {
       const adjust = o.adjust as ((value: unknown, doc: unknown) => unknown) | undefined;
       for (const doc of docs) {
         const inherited: { value: unknown; from: string } | undefined = o.inherited?.(doc);
-        assert.deepEqual(inForce(d, { doc, parse, adjust, ...(inherited ? { inherited } : {}) }).value, o.pick(store.read(doc)), `${d.id} over ${JSON.stringify(doc)?.slice(0, 200)}`);
+        const at = `${d.id} over ${JSON.stringify(doc)?.slice(0, 200)}`;
+        const owner: unknown = o.pick(store.read(doc));
+        const want: unknown = o.expect ? o.expect(doc) : owner;
+        assert.deepEqual(inForce(d, { doc, parse, adjust, ...(inherited ? { inherited } : {}) }).value, want, at);
+        if (o.expect) assert.deepEqual(owner, want, `the owner, ${at}`);
       }
     });
   }

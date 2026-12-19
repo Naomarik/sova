@@ -39,7 +39,7 @@ import { createOutsideCardRows } from "../lib/outside-card-rows";
 import { cardInfoRank } from "../lib/merge-queue-card";
 import { createMergeCards } from "../lib/merge-cards";
 import type { OfferCard } from "../../shared/session-offers";
-import { SettingsCardContext } from "./SettingsChangeCard";
+import { SettingsCardContext } from "./settings-card-context";
 import type { OverseerApprovals } from "./OverseerApprovalsPanel";
 import { CARD_TOOL, type OverseerCard } from "../../shared/overseer-card";
 import { cardFold, openCards } from "../lib/overseer";

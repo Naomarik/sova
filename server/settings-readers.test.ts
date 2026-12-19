@@ -11,6 +11,13 @@ import { NOT_PLACES, READERS } from "./settings-readers/registry.test.helper";
 
 const ROOT = join(import.meta.dirname, "..");
 
+/**
+ * Stores with one read point (rule R3): each setting's value in force comes from one exported function of the store's
+ * owner, and the store's own generated test scans that only the owner opens the file and only its places, the row's
+ * read or a show-only module call the read point. Such a store leaves READERS and NOT_PLACES.
+ */
+const READ_POINTS: Partial<Record<StoreId, string>> = { align: "server/settings-proof/read-point-align.test.ts" };
+
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
@@ -67,7 +74,14 @@ function readersOf(store: StoreId, exempt = false, key?: string): string[] {
 const declaredStores = [...new Set(settingsList().flatMap((d) => (isSetting(d) ? [d.store] : isAction(d) && d.store ? [d.store] : [])))];
 
 test("every store with declared settings has its readers listed here", () => {
-  assert.deepEqual(declaredStores.filter((s) => !(STORES[s] as Store).single && !READERS[s]), []);
+  assert.deepEqual(declaredStores.filter((s) => !(STORES[s] as Store).single && !READERS[s] && !READ_POINTS[s]), []);
+});
+
+test("a store with one read point has its test and no rows here", () => {
+  for (const [store, file] of Object.entries(READ_POINTS)) {
+    assert.ok(statSync(join(ROOT, file!)).isFile(), `${store}: ${file} is its read point's test`);
+    assert.equal(READERS[store as StoreId], undefined, `${store}: its read point's test scans its readers`);
+  }
 });
 
 for (const store of declaredStores.filter((s) => READERS[s]))

@@ -4,7 +4,10 @@ import { readTeamBriefing, writeTeamBriefing } from "../pi-config/extensions/sub
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 import { agentRoot, stateRoot } from "./state-root";
-import type { AlignmentWebSettings, BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
+import { ALIGNMENT } from "../shared/settings/alignment";
+import { inForce, type InForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import type { BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
 
 /**
  * Sova's own settings — the ones that belong to the webapp rather than to pi or to an
@@ -71,14 +74,11 @@ function storedTeamBriefing(agentDir: string = agentRoot()): TeamBriefingInfo {
 }
 
 /**
- * The stored review switch: `alignment.review` when it is a boolean, else (a file an older build
- * wrote) Experimental's `adversarialReview`, else off.
+ * Adversarial review in a document of this file, by the shared in-force rule over its declaration
+ * (shared/settings/alignment.ts): `alignment.review` when it is a boolean, else (a file an older build wrote)
+ * Experimental's `adversarialReview`, else off.
  */
-function storedReview(data: Record<string, unknown>): boolean {
-  const alignment = isObject(data.alignment) ? data.alignment : {};
-  if (typeof alignment.review === "boolean") return alignment.review;
-  return isObject(data.experimental) && data.experimental.adversarialReview === true;
-}
+const reviewIn = (doc: unknown): InForce<boolean> => inForce(ALIGNMENT["alignment.review"], { doc });
 
 /**
  * Settings → General's storage switch (§app.chat-homes/new-chats): ON unless stored `false`. `chatHomes` off makes new
@@ -102,7 +102,7 @@ export function readWebSettings(): WebSettings {
   try {
     const data = JSON.parse(readFileSync(FILE, "utf8")) as unknown;
     if (!isObject(data) || data.version !== 1) return defaults();
-    return { experimental: experimentalNow(isObject(data.experimental) ? data.experimental : {}), alignment: { review: storedReview(data) }, storage: storedStorage(data), teamBriefing: storedTeamBriefing() };
+    return { experimental: experimentalNow(isObject(data.experimental) ? data.experimental : {}), alignment: { review: reviewIn(data).value }, storage: storedStorage(data), teamBriefing: storedTeamBriefing() };
   } catch {
     return defaults(); // missing or corrupt: the defaults
   }
@@ -177,7 +177,8 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
   // The migration, once: the first write stores the review value as alignment.review (the old
   // Experimental key's, when this file has none), so the old key is never consulted again.
   const storedAlignment = isObject(stored.alignment) ? stored.alignment : {};
-  const alignment = { ...storedAlignment, review: review ?? storedReview(stored) };
+  // The review as stored whatever the file's version, as before the read point (a version-less file still carries it).
+  const alignment = { ...storedAlignment, review: review ?? reviewIn({ ...stored, version: 1 }).value };
   // The first save that turns adversarial review on gives every subagent profile without a
   // reviewer the default one (§chat.alignment-review/route). `seeded` remembers it ran, so an
   // off-and-on again seeds nothing; a library that can't be read leaves it unmarked, to retry.
@@ -207,8 +208,20 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string; p
   return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }), teamBriefing: briefing ? { on: briefing.on, mode: briefing.mode, file: briefing.file } : storedTeamBriefing() };
 }
 
-/** The review switch as saved now, for a chat's first start (chat-manager.ts sessionFlags). */
-export const reviewSaved = (): AlignmentWebSettings["review"] => readWebSettings().alignment.review;
+/**
+ * Settings → Alignment's Adversarial review, its one read point (rule R3): the value in force, what is stored and why,
+ * read afresh from the file at every call. A chat's first start (chat-manager.ts) and the settings card read it here;
+ * the screen's GET (readWebSettings) reads the same rule over the same file.
+ */
+export function reviewInForce(): InForceOf<"alignment.review">["alignment.review"] {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(readFileSync(FILE, "utf8"));
+  } catch {
+    doc = undefined; // missing or corrupt: nothing stored
+  }
+  return reviewIn(doc);
+}
 
 /** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
     Antigravity model would be listed or agy started, so turning it off takes effect at once. */

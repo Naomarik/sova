@@ -120,7 +120,8 @@
   line-height: var(--lh-caption);
   color: var(--color-ink-2);
 }
-.settings-page-save { white-space: nowrap; }
+.settings-page-save { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.settings-page-save > .icon { width: 14px; height: 14px; color: var(--color-ink-muted); }
 
 /* A kit-drawn screen's one line under the title, in J's lead: body size, quiet, tucked under the head. */
 .settings-modal .settings-page > .settings-intro:first-child {
@@ -229,9 +230,17 @@
 .settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
 .settings-modal .sec-body > * { min-width: 0; }
 .settings-modal fieldset.row-choice,
-.settings-modal fieldset.row-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-modal fieldset.row-group,
+.settings-modal fieldset.row-model { border: 0; margin: 0; padding: 0; min-width: 0; }
 .settings-modal .row-choice > .field-label,
+.settings-modal .row-model > .field-label,
 .settings-modal .legend { display: block; padding: 0; margin-bottom: var(--space-2); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+/* A model row's pickers (J): one column, three side by side once the panel is wide enough for them. */
+.settings-modal .settings-panel { container: settings-panel / inline-size; }
+.settings-modal .row-model .picker-grid { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+@container settings-panel (min-width: 620px) {
+  .settings-modal .row-model .picker-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, .9fr); }
+}
 .settings-modal .rows { display: grid; gap: var(--space-2); }
 .settings-modal .field.setrow {
   flex-direction: row;
@@ -308,7 +317,7 @@
   .settings-page-head { min-height: 0; margin-bottom: 0; }
   .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
   .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }
-  .settings-page-head > .settings-page-scope { order: 3; }
+  .settings-page-head > .settings-page-scope { order: 3; flex-basis: 100%; }
   .settings-page-title { font-size: var(--fs-heading-m); line-height: 1.25; letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
   .settings-modal .settings-foot { padding: var(--space-2) var(--space-4); min-height: 60px; }
   /* With unsaved changes: the line on its own row, then Cancel and Save Changes sharing the next. */

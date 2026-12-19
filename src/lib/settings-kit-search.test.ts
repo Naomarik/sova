@@ -10,6 +10,8 @@ import { pathToFileURL } from "node:url";
 import type { SearchSettingsInfo } from "../../shared/protocol";
 import type { FormBinding, Transport } from "../../shared/settings-kit";
 import type { SearchSnapshot, SearchViewSource } from "./search-screen";
+import { searchStartAction } from "./search-screen";
+import { getSearchSettings } from "./api";
 import { SEARCH_SNAPSHOTS } from "./search-states";
 import { parityItemsOf, compileSsr, loadR1Screen } from "./settings-kit/r1.test.helper";
 import { plainCells } from "./settings-kit/cells";
@@ -145,6 +147,81 @@ test("a poll failure with no standing says so when the form itself loaded", asyn
   const out = html(() => PageView({ page: PAGE, forms: [form], words, views: screen.makeSearchViews(source) }));
   assert.match(textOf(out), /Couldn't read the search settings\./);
   assert.match(textOf(out), /The server isn't reachable\./);
+});
+
+test("a network failure never shows the browser's words: read, switch failure, Try Again and the poll say Sova's sentence", async () => {
+  const { UNREACHABLE } = await import("./settings-kit/http");
+  assert.equal(UNREACHABLE, "The Sova server isn't reachable.");
+  const down: Transport = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const emptyViews = screen.makeSearchViews(screen.snapshotSource({}));
+
+  // Form read: the banner says Sova's sentence, never the browser's.
+  const read = createForm(SEARCH_FORM, down, plainCells);
+  await read.load();
+  assert.equal(read.loadError(), UNREACHABLE);
+  const readOut = html(() => PageView({ page: PAGE, forms: [read], words, views: emptyViews }));
+  assert.ok(!readOut.includes("Failed to fetch"), "the read banner shows no browser words");
+  assert.match(textOf(readOut), /The Sova server isn't reachable\./);
+
+  // The switch's failure line: the write's network failure is said in the switch's own sentence plus Sova's reason.
+  const server = fakeServer();
+  let putOffline = false;
+  const flaky: Transport = async (path, init) => {
+    if (putOffline && (init?.method ?? "GET") === "PUT") throw new TypeError("Failed to fetch");
+    return server.t(path, init);
+  };
+  const form = createForm(SEARCH_FORM, flaky, plainCells);
+  await form.load();
+  putOffline = true;
+  form.field("search.local-service").pick(true);
+  const failed = await form.save();
+  assert.equal(failed.status, "failed");
+  assert.equal(form.error()?.message, "Couldn't turn the local search service on. The Sova server isn't reachable.");
+  const failedOut = html(() => PageView({ page: PAGE, forms: [form], words, views: emptyViews }));
+  assert.ok(!failedOut.includes("Failed to fetch"), "the switch failure line shows no browser words");
+  assert.match(textOf(failedOut), /Couldn't turn the local search service on\. The Sova server isn't reachable\./);
+
+  // With the network down for the fresh read too, the row still says Sova's sentence, never the browser's.
+  let offline = false;
+  const netDown: Transport = async (path, init) => {
+    if (offline) throw new TypeError("Failed to fetch");
+    return server.t(path, init);
+  };
+  const downForm = createForm(SEARCH_FORM, netDown, plainCells);
+  await downForm.load();
+  offline = true;
+  downForm.field("search.local-service").pick(true);
+  assert.equal((await downForm.save()).status, "failed");
+  assert.ok(!(downForm.error()?.message ?? "").includes("Failed to fetch"));
+  assert.match(downForm.error()?.message ?? "", /^The Sova server isn't reachable\.?$/);
+  assert.match(textOf(html(() => PageView({ page: PAGE, forms: [downForm], words, views: emptyViews }))), /The Sova server isn't reachable\./);
+
+  // Try Again's action: its failure line carries Sova's sentence too.
+  const action = searchStartAction({ set: () => {} } as never, form, down, plainCells);
+  assert.equal((await action.press(async () => true)).status, "failed");
+  assert.equal(action.error()?.message, "Couldn't start the local search service. The Sova server isn't reachable.");
+
+  // The poll: getSearchSettings (the screen's poll fetcher) maps a browser fetch TypeError to Sova's sentence.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new TypeError("Failed to fetch");
+  }) as typeof fetch;
+  try {
+    await assert.rejects(
+      () => getSearchSettings(),
+      (e: Error) => e.message === UNREACHABLE && !e.message.includes("Failed to fetch"),
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+
+  // A server that answered keeps its own reason (never replaced by the unreachable sentence).
+  const answered: Transport = async () => Response.json({ error: "The search store is broken." }, { status: 500 });
+  const bad = createForm(SEARCH_FORM, answered, plainCells);
+  await bad.load();
+  assert.equal(bad.loadError(), "The search store is broken.");
 });
 
 function formatError(form: FormBinding<any>): string | undefined {

@@ -1,6 +1,6 @@
 // Settings → Merge Queue's field editors (landing/scan override editor, the checks composite editor and the two
 // model rows), loaded on demand: they are the screen's heaviest interactive parts and stay out of its first chunk.
-import { For, Show, createEffect, lazy, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, lazy, type JSX } from "solid-js";
 import type { EditorProps, RowCopy, FieldBinding, PartBinding } from "../../shared/settings-kit";
 import type { LandHowSetting } from "../../shared/merge-queue-settings";
 import type { LandHow } from "../../shared/merge-queue";
@@ -140,6 +140,16 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
   const rows = (): readonly CheckRow[] => (Array.isArray(value()) ? (value() as readonly CheckRow[]) : []);
   const showAll = () => S.showAllChecksNow();
   const visible = () => shownChecks(value() ?? null, showAll());
+  // Keep each check row's identity by its id across an edit: a pick replaces the checks array with fresh row objects,
+  // and <For> keys by reference, so unkeyed rows would be recreated (dropping focus from the chosen radio and with
+  // it Escape's way to the dialog). Rows are read reactively from the field, so reusing the old object loses nothing.
+  const stableVisible = createMemo<readonly CheckRow[]>((prev) => {
+    const next = visible();
+    if (!prev) return next;
+    const byId = new Map(prev.map((row) => [row.id, row]));
+    const out = next.map((row) => byId.get(row.id) ?? row);
+    return out.length === prev.length && out.every((row, i) => row === prev[i]) ? prev : out;
+  });
   const more = () => moreChecksLabel(value() ?? null, showAll());
   const rdNow = () => rd(field);
   const badCheck = (): CheckRow | null => rows().find((row) => props.part("merge-queue.checks", partsFor(field, row).minutes).problem() !== null) ?? null;
@@ -160,7 +170,7 @@ function ChecksEditorInner(props: EditorProps<"merge-queue.checks">): JSX.Elemen
         <p class="text-caption text-muted" data-item="merge-queue.checks#caption">
           {checksCaptionOf(value() ?? null)}
         </p>
-        <For each={visible()}>
+        <For each={stableVisible()}>
           {(row) => {
             const parts = partsFor(field, row);
             const minutesPart = () => props.part("merge-queue.checks", parts.minutes);

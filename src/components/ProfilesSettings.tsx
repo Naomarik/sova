@@ -630,7 +630,7 @@ function StartsView(ctx: { forms: readonly FormBinding<any>[] }) {
         <fieldset class="profiles-starts-group" disabled={readOnly()}>
           <legend class="field-label">Add-ons</legend>
           <div class="profiles-starts-checks">
-            <For each={PROFILE_MINOR_MODES}>{(m) => <SwitchRow field={part((k) => addonPart(k, m))} />}</For>
+            <For each={PROFILE_MINOR_MODES}>{(m) => <SwitchRow field={part((k) => addonPart(k, m))} copy={{ form: "checkbox" }} />}</For>
           </div>
           <Show
             when={starts().minorModes !== undefined}

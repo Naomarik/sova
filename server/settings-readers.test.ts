@@ -33,6 +33,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "context-approval": "server/settings-proof/read-point-context-approval.test.ts",
   "agent-cpu": "server/settings-proof/read-point-agent-cpu.test.ts",
   updates: "server/settings-proof/read-point-updates.test.ts",
+  outreach: "server/settings-proof/read-point-outreach.test.ts",
   "decisions-key": "server/settings-proof/read-point-decisions-key.test.ts",
   extensions: "server/settings-proof/read-point-extensions.test.ts",
   "extension-link-trust": "server/settings-proof/read-point-extension-link-trust.test.ts",

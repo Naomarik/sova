@@ -188,14 +188,22 @@ export interface Landing {
   scan?: "names and secrets" | "secrets only" | "none";
   /** The target pushed to origin after the landing. */
   pushed?: boolean;
+  /** The landed tree's work file at the landed commit, read from the target (carries the proof's nonce). */
+  workMore?: string;
 }
 const SETTLED = ["landed", "cancelled", "needs-fix", "pushed", "closed", "requested", "behaviour-differs", "review-flagged", "unattributed", "drafts-changed", "request-review", "needs-user"];
+/** The fresh nonce the next real landing carries into the landed tree (set by the proof hook for this run). */
+let landingNonce = "";
+/** Sets the nonce the next real landing writes into the landed tree; the proof's hook reads it back from there. */
+export function setLandingNonce(nonce: string): void {
+  landingNonce = nonce;
+}
 /** The world's branch, given one more commit and Landed as the page lands one, and what its landing did (a real run). */
 async function landing(env: ProofEnv): Promise<Landing> {
   const w = await world!;
   const [{ sh, until }, { mergeQueues }, { SCAN_STEP_ID }] = await Promise.all([import("../../merge-queue/testing/queue-kit"), import("../../merge-queue/wire"), import("../../merge-queue/names-step")]);
   const wt = sh(w.repo.root, "worktree", "list", "--porcelain").match(new RegExp(`^worktree (.*)\\nHEAD .*\\nbranch refs/heads/${w.branch}$`, "m"))![1]!;
-  w.repo.commitOn(wt, { "work-more.txt": "two\n" }, "And more");
+  w.repo.commitOn(wt, { "work-more.txt": `two\nproof-nonce:${landingNonce || "none"}\n` }, "And more");
   const res = await verb(env, "merge.add", { branch: w.branch, commit: w.repo.head(w.branch) });
   const id = ((await res.json()) as { merge?: { entry?: { id: string } } }).merge?.entry?.id;
   if (!id) throw new Error(`Land was refused: ${res.status}`);
@@ -211,6 +219,7 @@ async function landing(env: ProofEnv): Promise<Landing> {
     ...(tip ? { oneCommit: sh(w.repo.root, "rev-list", "--parents", "-n", "1", tip).split(" ").length === 2 } : {}),
     scan: !scan ? "none" : /: private names and secrets,/.test(scan.why ?? "") ? "names and secrets" : /: secrets \(/.test(scan.why ?? "") ? "secrets only" : (scan.why as never),
     ...(tip ? { pushed: sh(w.repo.root, "ls-remote", "origin", `refs/heads/${w.repo.target}`).startsWith(tip) } : {}),
+    ...(tip ? { workMore: sh(w.repo.root, "show", `${tip}:work-more.txt`) } : {}),
   };
 }
 

@@ -1,9 +1,11 @@
-// Run: pnpm test -- src/lib/outreach.test.ts. Settings → Outreach's sender panel (§app.settings-dialog/outreach,
-// §app.outreach/sender-controls): the state in words, its figures, and which controls the page offers.
+// Run: pnpm test -- src/lib/outreach-words.test.ts
+// Settings → Outreach's sender words, figures and controls (R7: the cases the retired src/lib/outreach.test.ts held,
+// brought back over senderWords, senderFactLines and senderActions): the state in words, its figures, and which
+// controls the page offers. Desk 3 broke each case once and no test went red; these hold them again.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OutreachInfo, SenderStatus } from "../../shared/outreach";
-import { entryChoice, entryPicked, labelsOf, numberWords, outreachDraftOf, outreachProblem, routeOf, sameOutreach, senderActions, senderFacts, senderUse, senderWords } from "./outreach";
+import { senderActions, senderFactLines, senderUse, senderWords } from "./outreach";
 
 const now = new Date(2026, 9, 9, 14, 20).getTime();
 const at = (h: number, m: number) => new Date(2026, 9, 9, h, m).toISOString();
@@ -25,8 +27,17 @@ test("down with a next try says when it reconnects on its own and why it stopped
 
 test("the figures: since when, the number, sends and automatic reconnects against their limits", () => {
   const s: SenderStatus = { state: "down", since: at(14, 5), me: "…111", usage: { hour: 1, day: 4 }, limits: { gapS: 3, perHour: 20, perDay: 60 }, reconnects: { hour: 3, day: 3, perHour: 3, perDay: 10 } };
-  assert.deepEqual(senderFacts(s, now), ["Since 2:05 PM", "Number …111", "Sends: 1 of 20 this hour, 4 of 60 in 24 h", "Automatic reconnects: 3 of 3 this hour, 3 of 10 in 24 h"]);
-  assert.deepEqual(senderFacts({ state: "open", since: at(14, 5) }, now), [], "open needs no since");
+  assert.deepEqual(
+    senderFactLines(s, now).map((f) => [f.part, f.text]),
+    [
+      ["since", "Since 2:05 PM"],
+      ["phone-number", "Number …111"],
+      ["sends-used", "Sends: 1 of 20 this hour, 4 of 60 in 24 h"],
+      ["reconnects-used", "Automatic reconnects: 3 of 3 this hour, 3 of 10 in 24 h"],
+    ],
+  );
+  assert.deepEqual(senderFactLines({ state: "open", since: at(14, 5) }, now), [], "open needs no since");
+  assert.deepEqual(senderFactLines({ state: "off", since: at(14, 5) }, now), [], "off needs no since");
 });
 
 test("controls: Reconnect for down, replaced and a backoff wait, from either route; blocked only here, behind its warning; Pause and Start only here", () => {
@@ -43,7 +54,7 @@ test("controls: Reconnect for down, replaced and a backoff wait, from either rou
   assert.equal(via({ state: "blocked" }).reconnect, false, "never from another host");
   assert.equal(local({ state: "unreachable" }, { name: "sova-whatsapp.service", active: "inactive" }).start, true);
   assert.equal(local({ state: "unreachable" }, { name: "sova-whatsapp.service", active: "failed" }).start, true);
-  assert.equal(local({ state: "unreachable" }, { name: "sova-whatsapp.service", active: "activating" }).start, false);
+  assert.equal(local({ state: "unreachable" }, { name: "sova-whatsapp.service", active: "activating" }).start, false, "not while its unit is starting");
   assert.deepEqual(local({ state: "unreachable" }), { reconnect: false, pause: null, start: false, link: false, unlink: false });
 });
 
@@ -70,32 +81,7 @@ test("not paired and logged out say what to do here, and point a host sending th
   assert.equal(senderWords({ state: "linking" }, now, true).chip, "Linking");
 });
 
-test("the list: each entry's use against its limits, and the setting each one stands for", () => {
+test("the list: each entry's use against its limits", () => {
   assert.equal(senderUse({ state: "open", usage: { hour: 1, day: 4 }, limits: { gapS: 3, perHour: 20, perDay: 60 } }), "4 of 60 sent in 24 h, 1 of 20 this hour");
   assert.equal(senderUse({ state: "unreachable" }), null);
-  const local = { id: "local", where: "local" as const, label: "This host", status: { state: "open" as const }, chosen: true };
-  const gate = { id: "peer:nGATE", where: "peer" as const, nodeId: "nGATE", label: "Gateway", status: { state: "open" as const }, chosen: false };
-  const viaGate = outreachDraftOf({ version: 1, sender: { via: { nodeId: "nGATE" } }, acceptFrom: [], paused: false });
-  assert.equal(entryPicked(gate, viaGate), true);
-  assert.equal(entryPicked(local, viaGate), false);
-  assert.deepEqual(entryChoice(gate), { sender: "peer:nGATE" });
-  assert.deepEqual(entryChoice(local), { sender: "local" });
-});
-
-test("the draft: the default by entry id, added numbers and labels, round-tripping to the file an earlier version wrote", () => {
-  const old = { version: 1 as const, sender: { local: { socket: "/run/wa.sock" } }, acceptFrom: [] as string[], paused: false };
-  const d = outreachDraftOf(old);
-  assert.deepEqual([d.sender, d.socket, d.numbers, d.labels], ["local", "/run/wa.sock", [], {}]);
-  assert.equal(sameOutreach(d, old), true, "an earlier file reads as unchanged");
-  assert.deepEqual(routeOf(d), old.sender);
-  const two = { ...d, sender: "local:sales", numbers: [{ id: "sales", socket: "/run/sales.sock" }], labels: { local: "Office", "local:sales": " Sales ", "peer:n": "" } };
-  assert.deepEqual(routeOf(two), { number: { id: "sales" } });
-  assert.deepEqual(labelsOf(two), { local: "Office", "local:sales": "Sales" });
-  assert.equal(sameOutreach(two, old), false);
-  assert.equal(sameOutreach(two, { ...old, sender: { number: { id: "sales" } }, numbers: [{ id: "sales", socket: "/run/sales.sock" }], labels: { "local:sales": "Sales", local: "Office" } } as never), true);
-  assert.equal(outreachProblem(two), null);
-  assert.match(outreachProblem({ ...two, numbers: [] }) ?? "", /default number was removed/);
-  assert.match(outreachProblem({ ...two, labels: { local: "+971 50 123 4567" } }) ?? "", /phone number/);
-  assert.match(outreachProblem({ ...two, numbers: [{ id: "Sales!", socket: "/x" }] }) ?? "", /lowercase/);
-  assert.equal(numberWords({ label: "Sales", me: "…456" }), "Sales …456");
 });

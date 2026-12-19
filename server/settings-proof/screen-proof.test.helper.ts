@@ -9,10 +9,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Context, Screen, Setting } from "../../shared/settings";
 import type { ProofEnv } from "./engine.test.helper";
+import type { ProofHook } from "./proof-files.test.helper";
 import type { StoreFiles } from "./store-io.test.helper";
 import { PARTS } from "./parts.test.helper";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { pathWithoutClaude } from "../testing/path-without-claude";
+
+/** Hooks and this run's fresh nonce proveScreenWithHooks hands proveScreen for the call it wraps, keyed by screen and part. */
+const stagedHooks = new Map<string, { hooks: readonly ProofHook[]; nonce: string }>();
 
 
 /**
@@ -35,6 +39,22 @@ export async function proveScreen(
   process.env.PATH = pathWithoutClaude();
   mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
   await import("../testing/in-process-chats");
+  // The screen's part numbers: PARTS' entries for the screen have that many parts; an unsplit screen is part 0.
+  const p = part ?? 0;
+  const screenParts = Object.entries(PARTS).filter(([id]) => id.startsWith(`${screen}.`));
+  const partsCount = screenParts.length === 0 ? 1 : Math.max(...screenParts.map(([, parts]) => parts.length));
+  if (!Number.isInteger(p) || p < 0 || p >= partsCount)
+    throw new Error(`proveScreen: ${screen}: part ${p} is not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
+  const staged = stagedHooks.get(`${screen}:${p}`);
+  const hooks = staged?.hooks ?? [];
+  const nonce = staged?.nonce ?? "";
+  for (const hook of hooks) {
+    if (!Number.isInteger(hook.part) || hook.part < 0 || hook.part >= partsCount)
+      throw new Error(`proveScreen: ${screen}: hook ${JSON.stringify(hook.name)} is for part ${hook.part}, not in PARTS (the screen has ${partsCount} part${partsCount === 1 ? "" : "s"})`);
+    if (!hook.name || typeof hook.observe !== "function") throw new Error(`proveScreen: ${screen}: hook at part ${hook.part} needs a name and an observe function`);
+  }
+  const split = screenParts.length > 0;
+  let registered = 0;
   const { SETTINGS, isSetting, isAction } = await import("../../shared/settings");
   const { coverageOf, proveSetting, proveAction, isPending, isActionBinding } = await import("./engine.test.helper");
   const { SERVER_BINDINGS } = await import("./bindings.test.helper");
@@ -52,9 +72,11 @@ export async function proveScreen(
     const b = (SERVER_BINDINGS as Record<string, Parameters<typeof isPending>[0]>)[decl.id];
     if (!b || isPending(b)) continue;
     const parts = PARTS[decl.id];
-    if (part !== undefined && !parts && part !== 0) continue;
+    if (part !== undefined && !parts && p !== 0) continue;
     if (isSetting(decl) && !isActionBinding(b) && parts && part !== undefined) {
-      const ctxs = parts[part] ?? [];
+      const ctxs = parts[p] ?? [];
+      if (ctxs.length === 0) continue;
+      registered++;
       test(`${decl.id} is followed everywhere it says, at ${ctxs.join(", ")}`, async () => {
         assert.deepEqual(coverageOf(decl, b), [], "the whole binding covers every follower");
         const { confirm, ...rest } = b;
@@ -63,13 +85,60 @@ export async function proveScreen(
         const places = Object.fromEntries(Object.entries(b.places).filter(([c]) => ctxs.includes(c as Context)));
         assert.deepEqual(await proveSetting(narrowed, { ...rest, ...(part === 0 && confirm ? { confirm } : {}), places }, env), []);
       });
-    } else if (isSetting(decl) && !isActionBinding(b))
+    } else if (isSetting(decl) && !isActionBinding(b)) {
+      registered++;
       test(`${decl.id} is followed everywhere it says`, async () => {
         assert.deepEqual(await proveSetting(decl, b, env), []);
       });
-    else if (isAction(decl) && isActionBinding(b))
-      test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
-        assert.deepEqual(await proveAction(decl, b, env), []);
-      });
+    } else if (isAction(decl) && isActionBinding(b)) {
+      if (parts) {
+        const ctxs = parts[p] ?? [];
+        if (ctxs.length === 0) continue;
+        registered++;
+        test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
+          assert.deepEqual(await proveAction(decl, b, env), []);
+        });
+      } else {
+        if (split) throw new Error(`proveScreen: ${screen}: button ${decl.id} is not named in any PARTS part`);
+        if (part !== undefined && p !== 0) continue;
+        registered++;
+        test(`${decl.id} does what it says where it says, and refuses what it must`, async () => {
+          assert.deepEqual(await proveAction(decl, b, env), []);
+        });
+      }
+    }
+  }
+  for (const hook of hooks) {
+    if (hook.part !== p) continue;
+    registered++;
+    test(hook.name, async () => {
+      assert.deepEqual(await hook.observe(nonce), nonce);
+    });
+  }
+  if (registered === 0) throw new Error(`proveScreen: ${screen}: part ${p} registered no proofs`);
+}
+
+/**
+ * One generated proof file's call: proveScreen plus the world module's declared proof hooks for that screen part.
+ * The hooks and this run's fresh nonce are staged for proveScreen so each hook's test registers, observes the real
+ * result with that nonce and counts toward the part's registered proofs; a screen with no hooks uses the same call
+ * with an empty list. Test code only.
+ */
+export async function proveScreenWithHooks(
+  screen: Screen,
+  part: number | undefined,
+  world: ((env: ProofEnv) => Promise<Partial<StoreFiles>>) | undefined,
+  hooks?: readonly ProofHook[],
+  nonce?: string,
+): Promise<void> {
+  const key = `${screen}:${part ?? 0}`;
+  if (hooks?.length) {
+    if (!nonce) throw new Error(`proveScreenWithHooks: ${screen}: hooks need this run's fresh nonce`);
+    stagedHooks.set(key, { hooks, nonce });
+  }
+  try {
+    await proveScreen(screen, part, world);
+  } finally {
+    stagedHooks.delete(key);
   }
 }

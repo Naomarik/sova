@@ -5,7 +5,11 @@
 import type { Context } from "../../../shared/settings";
 
 export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = {
-  "general.summary-line": [[], ["page"]],
-  "general.chat-homes": [[], [], ["new-chats", "workers"]],
+  "general.summary-line": [[], ["page"], [], [], []],
+  "general.chat-homes": [[], [], ["new-chats", "workers"], [], []],
   "general.context-approval": [[], [], [], ["new-chats", "overseer"], ["project-sessions"]],
+  "general.move-chats": [["new-chats"], [], [], [], []],
+  "general.restart": [["server"], [], [], [], []],
+  "general.upgrade": [["updates"], [], [], [], []],
+  "general.check-now": [["updates"], [], [], [], []],
 };

@@ -26,6 +26,7 @@ import { contextApprovalInForce } from "../context-approval-setting";
 import { agentCpuInForce } from "../agent-cpu";
 import { updatesInForce } from "../updates/state";
 import { jevKeyInForce } from "../decide-secret";
+import { outreachInForce } from "../outreach/settings";
 import { linkTrustInForce } from "../extension-link-trust";
 import { extensionsInForce } from "../extensions";
 import { mcpListInForce } from "../mcp/config";
@@ -85,6 +86,8 @@ export const READ_POINTS: ReadPoints = {
   "agent-cpu": { by: "server/agent-cpu.ts#agentCpuInForce", read: () => agentCpuInForce() },
   // Settings → General's updates.json.
   updates: { by: "server/updates/state.ts#updatesInForce", read: () => updatesInForce() },
+  // Default sender, added numbers, labels, accept-from, pause all sending and each organization's sender: one fresh read of the file.
+  outreach: { by: "server/outreach/settings.ts#outreachInForce", read: () => outreachInForce() },
   // Settings → Accounts' API keys: pi auth.json's stored api_key map (a secret; a missing or other-shaped file holds none).
   auth: { by: "server/harness/pi/sign-in.ts#authInForce", read: () => authInForce() },
   // The Jev key: a secret, its value never shown; the read point answers it with the environment's override.
@@ -157,7 +160,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
   (
     [
       "browser-recent-count",
-      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "outreach", "browser-keyboard-set",
+      "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "browser-keyboard-set",
     ] as StoreId[]
   ).map((s) => [s, NOT_MOVED]),
   ),

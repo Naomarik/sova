@@ -1,4 +1,6 @@
-// Settings whose places are proven in several test files, for this screen.
+// Settings and buttons whose places/effects are proven in several test files, for this screen. Each setting's
+// contexts are split across the three parts; each button sits in exactly one part (all its effect contexts listed in
+// that part's list, the other parts' lists empty).
 import type { Context } from "../../../shared/settings";
 
 export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = {
@@ -33,5 +35,8 @@ export const PARTS: Readonly<Record<string, readonly (readonly Context[])[]>> = 
       "mesh",
       "teams"
     ]
-  ]
+  ],
+  "profiles.hide": [["new-chats"], [], []],
+  "profiles.approve": [["new-chats", "project-overseer"], [], []],
+  "profiles.restore-library": [["workers"], [], []]
 };

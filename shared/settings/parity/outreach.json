@@ -295,7 +295,7 @@
     "OUT-059": {
       "kind": "warning",
       "text": "“Country code first, digits only: 7 to 15.” for invalid input — saves: n/a; kept: host; src/components/SenderLink.tsx:98",
-      "to": "outreach.link-phone#problems"
+      "to": "outreach.sender#link-phone#problems"
     },
     "OUT-060": {
       "kind": "button",
@@ -390,12 +390,12 @@
     "OUT-078": {
       "kind": "option",
       "text": "“No other host” clears allowed peers — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
-      "to": "outreach.accept-from#none"
+      "to": "outreach.accept-from#mode#none"
     },
     "OUT-079": {
       "kind": "option",
       "text": "“All peers” disables individual checkboxes — saves: footer; kept: host; src/components/OutreachSettings.tsx:427",
-      "to": "outreach.accept-from#all"
+      "to": "outreach.accept-from#mode#all"
     },
     "OUT-080": {
       "kind": "option",

@@ -85,7 +85,6 @@ await import("./alignment-draft");
 await import("./baton-settings-draft");
 await import("./decisions-draft");
 await import("./memory-draft");
-const outreach = await import("./outreach");
 const overseer = await import("./overseer-draft");
 const titles = await import("./session-title-settings-draft");
 const titleForm = await import("./session-title-settings-form");
@@ -267,19 +266,6 @@ const ROWS: Row[] = [
     },
     defaults: async () => (await api.getSummarizerSettings()).defaults,
     resets: [{ name: "Summaries", apply: (_d, def) => summarizerForm.cloneSummarizer(def), spoil: { primary: { backend: "pi", model: "" } } }],
-  },
-  {
-    label: "Outreach",
-    load: async () => outreach.acceptOutreachInfo(await outreach.getOutreach()),
-    draft: () => outreach.outreachDraft(),
-    setDraft: outreach.setOutreachDraft,
-    fields: {
-      sender: { elsewhere: "a local sender is probed on its socket and unit", invalid: [] },
-      socket: { elsewhere: "probed", with: { sender: "local" }, invalid: ["relative.sock"] },
-      numbers: { elsewhere: "probed", invalid: [[{ id: "Work!", socket: "/run/test/w.sock" }], [{ id: "work", socket: "relative.sock" }], [{ id: "a", socket: "/s" }, { id: "a", socket: "/t" }]] },
-      labels: { elsewhere: "a label names a sender entry, and every entry is probed" },
-      acceptFrom: { valid: "all" },
-    },
   },
 ];
 

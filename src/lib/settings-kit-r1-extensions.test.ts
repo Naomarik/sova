@@ -3,12 +3,11 @@
 // Extensions' page drawn by the kit's PageView over its one immediate form, its views and editors from
 // ExtensionsSettings.tsx, and its own named states (EXTENSIONS_STATES, keyed by parity target) for the installed list's
 // states, the empty list, peers' lists, other computers' extensions and the review-failure line.
-// Known reds until Kit lands them: item 56 (R1 drives a G3-only screen's composites through their form.part bindings,
-// primed from a named state whose editor draws rows): the generic save states are red on "no drawn field can be
-// changed to show the save-failed state"; item 63 (a named state declares its loading marks): the reused
-// FolderPicker's own loading listbox carries aria-busy in the "extensions.add#folders" state; item 62 (the declared
-// extensions.remove confirm option draws "Also delete its data"): EXT-069 is not drawn yet. The nine {…} placeholder
-// quotes (EXT-007, 011, 018, 022, 023, 024, 048, 049, 068) were found once Kit item 54 (309774f2d) was merged.
+// Known red until Kit item 62 lands: the declared extensions.remove confirm option draws "Also delete its data" as
+// extensions.remove#delete-data; EXT-069 is not drawn yet. R1 primes the two composites' part rows from the named
+// state "extensions.installed#running" (R1Parts.primeFrom, item 56 addition d1777334a), and the reused FolderPicker's
+// loading listbox is declared in "extensions.add#folders" (R1State.loading, item 63). The nine {…} placeholder quotes
+// (EXT-007, 011, 018, 022, 023, 024, 048, 049, 068) were found once Kit item 54 (309774f2d) was merged.
 // Time (R6): the first run in a fresh checkout compiles the component's TSX graph for Solid's SSR build
 // (shared kit compile, cached under .cache/settings-kit-ssr by content hash); a warm run measures well under 2 s.
 import { r1Render } from "./settings-kit/r1.test.helper";
@@ -19,6 +18,7 @@ await r1Render("extensions", {
   views: "EXTENSIONS_VIEWS",
   editors: "EXTENSIONS_EDITORS",
   states: "EXTENSIONS_STATES",
+  primeFrom: "extensions.installed#running",
   unquoted: {
     "EXT-015": { "Recent folders": "today's reused FolderPicker shows its Recent view (and that crumb) only after its Recent button is pressed; its button reads Recent and the current path is its breadcrumb" },
   },

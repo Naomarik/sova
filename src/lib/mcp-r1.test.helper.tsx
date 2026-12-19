@@ -245,11 +245,18 @@ export const MCP_STATES: R1States = {
     opened: true,
     ui: { error: "The server didn't answer." },
   }),
-  "mcp-servers.remove-server#confirm": card(
-    ["mcp-servers.remove-server#confirm", "mcp-servers.remove-server#confirm-button", "mcp-servers.remove-server#keep", "mcp-servers.remove-server"],
-    connected,
-    { opened: true, ui: { confirm: true } },
-  ),
+  // Kit's confirm (item 65) lives on the binding: pressing Remove with an ask that doesn't answer yet opens it.
+  "mcp-servers.remove-server#confirm": {
+    shows: ["mcp-servers.remove-server#confirm", "mcp-servers.remove-server#confirm-button", "mcp-servers.remove-server#keep", "mcp-servers.remove-server"],
+    enter(): R1Bindings {
+      r1Live.reset();
+      r1Live.noteAnswer(serversOf([connected]));
+      r1Live.patchRow(connected.id, { opened: true });
+      const binding = r1Live.source.removeAction(connected);
+      void binding.press(() => new Promise(() => {}));
+      return { actions: { "mcp-servers.remove-server": binding } };
+    },
+  },
   // Kept LAST: R1 renders the page again after the named states over a fresh screen with no standing, as the screen
   // is before any list answer and with the Add/Edit form closed.
   "mcp-servers.servers#closed": state([], () => {}),

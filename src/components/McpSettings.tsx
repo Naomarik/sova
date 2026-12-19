@@ -13,7 +13,6 @@ import {
   NO_CHECK,
   NO_ERRORS,
   refusedLines,
-  removeQuestion,
   replacedLine,
   rowStatusLine,
   SECRET_HINT,
@@ -471,36 +470,13 @@ function Card(props: { row: McpServerRow; source: McpViewSource; p: EditorProps<
                   Edit
                 </button>
               </Show>
-              <ButtonRow action={props.source.removeAction(r())} name={`Remove ${r().name}`} />
+              <ButtonRow
+                action={props.source.removeAction(r())}
+                name={`Remove ${r().name}`}
+                confirmCopy={{ confirm: "Remove", cancel: "Keep", parts: { question: "confirm", yes: "confirm-button", cancel: "keep" } }}
+              />
             </Show>
           </div>
-          <Show when={ui().confirm}>
-            <div class="confirm mcps-confirm" role="group" aria-label={`Remove ${r().name}`}>
-              <p class="mcps-line" data-item="mcp-servers.remove-server#confirm">
-                {removeQuestion(r().name)}
-              </p>
-              <span class="button-row">
-                <button
-                  type="button"
-                  class="button button-sm button-destructive"
-                  data-item="mcp-servers.remove-server#confirm-button"
-                  disabled={reading() || busy()}
-                  onClick={() => props.source.replyConfirm(r(), true)}
-                >
-                  Remove
-                </button>
-                <button
-                  type="button"
-                  class="button button-sm button-ghost"
-                  data-item="mcp-servers.remove-server#keep"
-                  disabled={reading() || busy()}
-                  onClick={() => props.source.replyConfirm(r(), false)}
-                >
-                  Keep
-                </button>
-              </span>
-            </div>
-          </Show>
         </div>
       </Show>
       <Show when={signInOpen()}>
@@ -670,13 +646,7 @@ function ServerDetailsEditor(props: { source: McpViewSource; p: EditorProps<RowI
   const rows = createKeyedRows(() => props.source.servers());
   const field = () => props.p.fields["mcp-servers.new-chats"];
   return (
-    <div
-      class="mcps-cards"
-      role="group"
-      data-item="mcp-servers.new-chats"
-      aria-busy={rowBusy(field()) ? "true" : undefined}
-      aria-labelledby="mcps-cards-name"
-    >
+    <div class="mcps-cards" data-item="mcp-servers.new-chats" aria-busy={rowBusy(field()) ? "true" : undefined} aria-labelledby="mcps-cards-name">
       <span class="field-label visually-hidden" id="mcps-cards-name">
         New Chats
       </span>

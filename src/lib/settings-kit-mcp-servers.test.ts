@@ -123,6 +123,12 @@ function wire(over: Partial<McpDeps> = {}): Wired {
   return { live, timers, opened, closed };
 }
 
+/** Kit's confirm ask held open (item 65): the test answers it, as pressing the confirm's Remove or Keep would. */
+function heldAsk(): { ask: () => Promise<boolean>; answer: (yes: boolean) => void } {
+  let answer!: (v: boolean) => void;
+  return { ask: () => new Promise<boolean>((r) => (answer = r)), answer: (yes) => answer(yes) };
+}
+
 const partOf = (live: McpServersLive, spec: Parameters<McpServersLive["formServers"]["part"]>[1]) => live.formServers.part("mcp-servers.servers", spec as never);
 
 /** A transport that records every request it carries, so request counts can be held (Desk 3 P3). */
@@ -388,19 +394,22 @@ describe("the live factory's actions", () => {
     assert.deepEqual(runs, ["alpha: node alpha.js"]);
     assert.equal(w.live.source.servers().find((r) => r.name === "alpha")!.lastCheck?.ok, true);
 
-    // Keep leaves it there.
-    let pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    // Keep leaves it there: pressing Remove opens Kit's confirm on the binding; Keep is its cancel answer.
+    let held = heldAsk();
+    let pending = w.live.source.removeAction(alpha).press(held.ask);
     await flush();
-    assert.equal(w.live.source.rowUi(alpha.id).confirm, true);
-    w.live.source.replyConfirm(alpha, false);
+    assert.ok(w.live.source.removeAction(alpha).asking() !== null, "pressing Remove opens Kit's confirm");
+    held.answer(false);
     await pending;
-    assert.equal(w.live.source.rowUi(alpha.id).confirm, false);
+    assert.equal(w.live.source.removeAction(alpha).asking(), null, "Keep closes the confirm");
     assert.ok(listed().includes("alpha"));
 
     // Confirm deletes the server and its row.
-    pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    held = heldAsk();
+    pending = w.live.source.removeAction(alpha).press(held.ask);
     await flush();
-    w.live.source.replyConfirm(alpha, true);
+    assert.ok(w.live.source.removeAction(alpha).asking() !== null);
+    held.answer(true);
     await pending;
     await flush();
     assert.deepEqual(listed(), []);
@@ -555,19 +564,22 @@ describe("per-item temporary state resets on switching server, leaving the scree
     assert.equal(partOf(w.live, ADD_ADDRESS_PART).text(), "https://beta.example/mcp");
     assert.equal(w.live.source.nameError(), null);
 
-    // Remove confirm on alpha, then Remove on beta: alpha's confirm closes (declined), beta's opens.
+    // Remove confirm on alpha, then Remove on beta: alpha's confirm closes, beta's opens (Kit's confirm on the binding).
     w.live.source.pressCancelForm();
-    const pA = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    const heldA = heldAsk();
+    const pA = w.live.source.removeAction(alpha).press(heldA.ask);
     await flush();
-    assert.equal(w.live.source.rowUi("alpha").confirm, true);
-    const pB = w.live.source.removeAction(beta).press(() => Promise.resolve(true));
+    assert.ok(w.live.source.removeAction(alpha).asking() !== null, "alpha's remove confirm is open");
+    const heldB = heldAsk();
+    const pB = w.live.source.removeAction(beta).press(heldB.ask);
     await flush();
-    assert.equal(w.live.source.rowUi("alpha").confirm, false, "switching server closes the old confirm");
-    assert.equal(w.live.source.rowUi("beta").confirm, true);
+    assert.equal(w.live.source.removeAction(alpha).asking(), null, "pressing Remove on another server closes the old confirm");
+    assert.ok(w.live.source.removeAction(beta).asking() !== null, "beta's remove confirm is open");
+    heldA.answer(false); // the old ask settles declined
     await pA;
-    w.live.source.replyConfirm(beta, false);
+    heldB.answer(false);
     await pB;
-    assert.equal(w.live.source.rowUi("beta").confirm, false);
+    assert.equal(w.live.source.removeAction(beta).asking(), null);
 
     // Sign-in in progress on alpha, then Sign In on beta: alpha's sign-in is cancelled and its address box cleared.
     w.live.source.openSignIn(alpha);
@@ -615,13 +627,16 @@ describe("per-item temporary state resets on switching server, leaving the scree
     // A remove confirm open on leave is declined and closed; an open form is closed with its errors cleared.
     const w2 = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
     await w2.live.open();
-    const pending = w2.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    const removed2 = w2.live.source.removeAction(alpha);
+    const held2 = heldAsk();
+    const pending = removed2.press(held2.ask);
     await flush();
-    w2.live.source.pressEdit(alpha);
+    assert.ok(removed2.asking() !== null, "the remove confirm is open before leaving");
     w2.live.setAddError("old error");
     w2.live.dispose();
+    assert.equal(removed2.asking(), null, "the open confirm is closed on leave");
+    held2.answer(false); // the ask settles declined so the press ends
     await pending;
-    assert.notEqual(w2.live.source.rowUi("alpha").confirm, true, "the open confirm is closed on leave");
     assert.equal(w2.live.source.add().step, "closed");
     assert.equal(w2.live.source.addError(), null);
 
@@ -629,7 +644,6 @@ describe("per-item temporary state resets on switching server, leaving the scree
     const w3 = wire({ transport: fake, fetchServers: async () => ({ servers: [alpha] }) });
     assert.equal(w3.live.source.add().step, "closed");
     assert.equal(w3.live.source.signIn(), null);
-    assert.equal(w3.live.source.rowUi("alpha").confirm, undefined);
     w3.live.dispose();
   });
 });
@@ -859,8 +873,6 @@ describe("Desk 3 P3: request counts match today's screen", () => {
     // Remove, confirmed: the DELETE and one list read.
     const beforeRemove = c.calls.length;
     const pending = w.live.source.removeAction(beta).press(() => Promise.resolve(true));
-    await flush();
-    w.live.source.replyConfirm(beta, true);
     await pending;
     await flush();
     assert.deepEqual(c.since(beforeRemove), [`DELETE /api/mcp/rows/${beta.id}`, "GET /api/mcp/servers"], "Remove sends the DELETE and one list read");
@@ -1009,20 +1021,21 @@ describe("Desk 3 P4: the component's own bindings hold the work", () => {
     w.live.source.openSignIn(beta);
     await w.live.source.pressOpenPage(beta);
     await flush();
-    const pending = w.live.source.removeAction(alpha).press(() => Promise.resolve(true));
+    const heldA = heldAsk();
+    const pending = w.live.source.removeAction(alpha).press(heldA.ask);
     await flush();
-    assert.equal(w.live.source.rowUi("alpha").confirm, true, "alpha's remove confirm is open");
+    assert.ok(w.live.source.removeAction(alpha).asking() !== null, "alpha's remove confirm is open");
     assert.equal(w.live.source.signIn()?.rowId, "beta", "beta's sign-in dialog is open");
     w.live.source.pressEdit(alpha);
     await flush();
     // Assertions first, so a break that leaves the confirm or the dialog open fails at once, never waits.
-    assert.equal(w.live.source.rowUi("alpha").confirm, false, "Edit closed the other server's remove confirm");
+    assert.equal(w.live.source.removeAction(alpha).asking(), null, "Edit closed the other server's remove confirm");
     assert.equal(w.live.source.signIn(), null, "Edit closed the other server's sign-in dialog");
     assert.ok(calls.some((c) => c.method === "DELETE" && c.path === "/api/mcp/rows/beta/sign-in"), "the sign-in in flight was cancelled at the server");
     const st = w.live.source.add();
     assert.equal(st.step === "form" && st.mode, "edit");
-    w.live.source.replyConfirm(alpha, false); // a break that left it open still lets the press settle here
-    await pending; // Edit declined the confirm
+    heldA.answer(false); // a break that left it open still lets the press settle here
+    await pending; // Edit cleared the open confirm
     w.live.dispose();
   });
 

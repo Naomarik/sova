@@ -264,8 +264,8 @@ const LOCAL_BUTTONS: readonly { file: string; name: string; why: string }[] = [
 const BUTTON_INTERIMS: Readonly<Record<string, { count: number; why: string }>> = {
   "src/components/GeneralSettings.tsx": { count: 10, why: "General's hand-drawn confirms, waiting on item 65 (confirm text and buttons)" },
   "src/components/McpSettings.tsx": {
-    count: 18,
-    why: "6 raw buttons waiting on Kit 52 (Cancel sign-in, Open Sign-in Page, Finish Sign-In, Save Secret) and Kit 65 (Remove confirm, Keep); the 12 view-only local buttons are named in LOCAL_BUTTONS",
+    count: 16,
+    why: "4 raw buttons waiting on Kit 52 (Cancel sign-in, Open Sign-in Page, Finish Sign-In, Save Secret); the 12 view-only local buttons are named in LOCAL_BUTTONS, and the Remove confirm and Keep are Kit's confirm (item 65)",
   },
 };
 

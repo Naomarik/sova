@@ -28,7 +28,7 @@ import {
   signInAddressPart,
   type AddDraft,
 } from "./mcp-servers-parts";
-import { createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
+import { clearActionConfirms, createAction, type ActionOptions, type ActionRun } from "./settings-kit/actions";
 import type { Cell, Cells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import {
@@ -56,12 +56,11 @@ export interface SignInState {
   sending: boolean;
 }
 
-/** Per-card UI state: opened, a press running, checking, its remove confirmation, its error, its secret to replace. */
+/** Per-card UI state: opened, a press running, checking, its error, its secret to replace. */
 export interface RowUi {
   opened?: boolean;
   busy?: boolean;
   checking?: boolean;
-  confirm?: boolean;
   error?: string | null;
   replacing?: readonly string[];
 }
@@ -120,7 +119,6 @@ export interface McpViewSource {
   pressSaveEdit(): Promise<void>;
   toggleRow(row: McpServerRow): void;
   openRow(id: string): void;
-  replyConfirm(row: McpServerRow, yes: boolean): void;
   pressSaveSecret(row: McpServerRow, name: string): Promise<void>;
   pressReplaceSecret(row: McpServerRow, name: string): void;
   pressCancelReplaceSecret(row: McpServerRow, name: string): void;
@@ -592,47 +590,25 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     return b;
   }
 
-  const confirms = new Map<string, (yes: boolean) => void>();
-  /** Close every open inline confirmation (declined): switching server or leaving the screen resets it. */
+  /** Close every open remove confirmation (Kit's confirm, item 65, lives on the binding): switching server, opening the
+   * Add/Edit form or the sign-in dialog, or leaving the screen resets it. */
   const closeAllConfirms = (): void => {
-    for (const [id, resolve] of [...confirms]) {
-      confirms.delete(id);
-      patchRow(id, { confirm: false });
-      resolve(false);
-    }
-  };
-  const openConfirm = (id: string, resolve: (yes: boolean) => void): void => {
-    closeAllConfirms();
-    confirms.set(id, resolve);
-    patchRow(id, { confirm: true, error: null });
-  };
-  const replyConfirm = (row: McpServerRow, yes: boolean): void => {
-    const resolve = confirms.get(row.id);
-    confirms.delete(row.id);
-    if (!yes) patchRow(row.id, { confirm: false });
-    resolve?.(yes);
+    clearActionConfirms([...removeBindings.values()]);
   };
   function removeAction(row: McpServerRow): ActionBinding {
     let b = removeBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
-      b = screenConfirmAction(
+      const base = createAction(
         MCP_SERVERS["mcp-servers.remove-server"],
         async (t): Promise<SaveOutcome> => {
-          const yes = await new Promise<boolean>((resolve) => {
-            openConfirm(rowId, (ok) => {
-              if (ok) patchRow(rowId, { busy: true });
-              resolve(ok);
-            });
-          });
-          if (!yes) return { status: "skipped", why: "clean" };
           patchRow(rowId, { busy: true, error: null });
           const a = await mcpApi.remove(t, rowId);
           if (!a.ok) {
             patchRow(rowId, { busy: false, error: sentence(a.message) });
             return { status: "skipped", why: "clean" };
           }
-          patchRow(rowId, { busy: false, confirm: false });
+          patchRow(rowId, { busy: false });
           // Remove, confirmed: the DELETE and one list read (today's count, P3).
           try {
             await readListNow();
@@ -644,8 +620,18 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { disabled: () => rowWhy(rowId) },
+        // Kit's confirm (items 65/101): the declared question with {name} filled; McpSettings.tsx's ButtonRow draws it
+        // with this screen's marks and words (Remove / Keep).
+        { disabled: () => rowWhy(rowId), values: { name: row.name } },
       );
+      // One confirm at a time: pressing Remove on another server closes any confirm already open. The binding keeps
+      // its identity (Kit keys its look, error and confirm resets on this very object).
+      const press = base.press;
+      base.press = (ask) => {
+        for (const [id, other] of removeBindings) if (id !== rowId) clearActionConfirms([other]);
+        return press(ask);
+      };
+      b = base;
       removeBindings.set(row.id, b);
     }
     return b;
@@ -832,7 +818,6 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     pressSaveEdit,
     toggleRow,
     openRow,
-    replyConfirm,
     pressSaveSecret,
     pressReplaceSecret,
     pressCancelReplaceSecret,
@@ -883,7 +868,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     setSignIn: (next) => state.signIn.set(next),
     reset() {
       stopSignInTimer();
-      confirms.clear();
+      closeAllConfirms();
       state.answer.set(null);
       state.add.set({ step: "closed" });
       state.addError.set(null);

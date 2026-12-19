@@ -99,6 +99,8 @@ export function closeOutreach(): void {
 /** A view-only local button (drawn as a raw `<button data-local>` in the screen, Kit item 88): no declaration. */
 export interface LocalButton {
   disabled(): string | null;
+  /** Off because its own staged form is saving (Kit item 119: draw aria-disabled, not native disabled). */
+  saving(): boolean;
   press(): void | Promise<void>;
 }
 
@@ -226,6 +228,7 @@ export function createOutreachScreen(forms: readonly FormBinding<any>[], t: Tran
   const idle = (): string | null => (anyRunning() ? "" : null);
   const local = (run: () => void | Promise<void>, disabled: () => string | null = () => null): LocalButton => ({
     disabled: () => waits() ?? disabled(),
+    saving: () => staged.saving(),
     press: () => run(),
   });
 

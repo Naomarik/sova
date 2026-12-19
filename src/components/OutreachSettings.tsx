@@ -350,8 +350,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                             data-local="Manage"
                             data-item="outreach.sender#manage"
                             aria-label={`Manage ${sc.labelFor(e.id)}`}
-                            disabled={sc.manageButton(e.id).disabled() !== null}
-                            onClick={() => void sc.manageButton(e.id).press()}
+                            disabled={sc.manageButton(e.id).disabled() !== null && !sc.manageButton(e.id).saving()}
+                            aria-disabled={sc.manageButton(e.id).disabled() !== null && sc.manageButton(e.id).saving() ? "true" : undefined}
+                            onClick={() => {
+                              if (sc.manageButton(e.id).disabled() !== null) return;
+                              void sc.manageButton(e.id).press();
+                            }}
                           >
                             Manage
                           </button>
@@ -362,8 +366,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                             class="button button-ghost"
                             data-local="Remove Unsaved Number"
                             data-item="outreach.numbers#remove-unsaved"
-                            disabled={sc.removeUnsavedButton(e.id).disabled() !== null}
-                            onClick={() => void sc.removeUnsavedButton(e.id).press()}
+                            disabled={sc.removeUnsavedButton(e.id).disabled() !== null && !sc.removeUnsavedButton(e.id).saving()}
+                            aria-disabled={sc.removeUnsavedButton(e.id).disabled() !== null && sc.removeUnsavedButton(e.id).saving() ? "true" : undefined}
+                            onClick={() => {
+                              if (sc.removeUnsavedButton(e.id).disabled() !== null) return;
+                              void sc.removeUnsavedButton(e.id).press();
+                            }}
                           >
                             Remove Number
                           </button>
@@ -396,8 +404,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       class="button"
                       data-local="Add a Number"
                       data-item="outreach.numbers#add"
-                      disabled={sc.addOpenButton.disabled() !== null}
-                      onClick={() => void sc.addOpenButton.press()}
+                      disabled={sc.addOpenButton.disabled() !== null && !sc.addOpenButton.saving()}
+                      aria-disabled={sc.addOpenButton.disabled() !== null && sc.addOpenButton.saving() ? "true" : undefined}
+                      onClick={() => {
+                        if (sc.addOpenButton.disabled() !== null) return;
+                        void sc.addOpenButton.press();
+                      }}
                     >
                       Add a Number
                     </button>
@@ -419,8 +431,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       class="button"
                       data-local="Add Number"
                       data-item="outreach.numbers#stage"
-                      disabled={sc.stageAddButton.disabled() !== null}
-                      onClick={() => void sc.stageAddButton.press()}
+                      disabled={sc.stageAddButton.disabled() !== null && !sc.stageAddButton.saving()}
+                      aria-disabled={sc.stageAddButton.disabled() !== null && sc.stageAddButton.saving() ? "true" : undefined}
+                      onClick={() => {
+                        if (sc.stageAddButton.disabled() !== null) return;
+                        void sc.stageAddButton.press();
+                      }}
                     >
                       Add Number
                     </button>
@@ -429,8 +445,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       class="button button-ghost"
                       data-local="Cancel"
                       data-item="outreach.numbers#cancel"
-                      disabled={sc.cancelAddButton.disabled() !== null}
-                      onClick={() => void sc.cancelAddButton.press()}
+                      disabled={sc.cancelAddButton.disabled() !== null && !sc.cancelAddButton.saving()}
+                      aria-disabled={sc.cancelAddButton.disabled() !== null && sc.cancelAddButton.saving() ? "true" : undefined}
+                      onClick={() => {
+                        if (sc.cancelAddButton.disabled() !== null) return;
+                        void sc.cancelAddButton.press();
+                      }}
                     >
                       Cancel
                     </button>
@@ -470,8 +490,12 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                           class="button button-destructive"
                           data-local="Remove Number"
                           data-item="outreach.numbers#remove"
-                          disabled={sc.removeStagedButton(id).disabled() !== null}
-                          onClick={() => void sc.removeStagedButton(id).press()}
+                          disabled={sc.removeStagedButton(id).disabled() !== null && !sc.removeStagedButton(id).saving()}
+                          aria-disabled={sc.removeStagedButton(id).disabled() !== null && sc.removeStagedButton(id).saving() ? "true" : undefined}
+                          onClick={() => {
+                            if (sc.removeStagedButton(id).disabled() !== null) return;
+                            void sc.removeStagedButton(id).press();
+                          }}
                         >
                           Remove Number
                         </button>

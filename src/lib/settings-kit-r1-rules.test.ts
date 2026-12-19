@@ -978,7 +978,7 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   const { partPickProblems } = await import("./settings-kit/r1.test.helper");
   const page = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"], copy: { choose: "Use This Model" } }] }] };
   const editor = (body: string) => `<div class="editor-host" data-editor="models">${body}</div>`;
-  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
   // The mark is found in the read state or a named state that draws it; its name equals the editor's copy word.
   assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model"))]), []);
   assert.deepEqual(partPickProblems("voice", page as never, ["<div></div>", editor(button("voice.model#choose", "Use This Model"))]), []);
@@ -998,6 +998,10 @@ test("item 120: R1 checks a part-pick button's accessible name against the edito
   assert.deepEqual(partPickProblems("voice", page as never, [button("voice.model#choose", "Elsewhere")]), []);
   const other = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.device-settings"], copy: { choose: "Use This Model" } }] }] };
   assert.deepEqual(partPickProblems("voice", other as never, [editor(button("voice.model#choose", "Elsewhere"))]), []);
+  // A raw screen button with a part mark but no data-part-pick is not a PartPickButton (item 120): existing screens'
+  // legacy part buttons keep their own R1 checks and form-inventory reds, not this name check.
+  const raw = `<button type="button" data-item="voice.model#choose">Use This Model</button>`;
+  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
 });
 
 test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {

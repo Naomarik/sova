@@ -7,8 +7,8 @@ import { describe, test } from "node:test";
 import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
+import { drawnRows, isPerRowStore, R2_CHECKS, R2_PI_MODEL_REFS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -693,6 +693,27 @@ test("per-row store (mcp-servers.new-chats): generated for a seeded row through 
   const otherRow = R2_CHECKS.find((c) => c.key === "other-row")!;
   assert.equal(otherRow.title(decl.id as never), "mcp-servers.new-chats: saving one row of its store leaves a second row untouched");
   await assert.rejects(otherRow.run(decl, bad.spec, bad.world), /changed the second row r2-second-row/, "a write that writes every row is red");
+});
+
+test("item 21: drawnRows counts a { switch } group's head as a drawn row and still walks the group's body", () => {
+  const page = {
+    screen: "experimental",
+    sections: [
+      {
+        id: "features",
+        items: [
+          { group: { switch: "experimental.antigravity" }, items: [{ view: "antigravity-account", parts: [] }] },
+          { group: { switch: "experimental.team-briefing" }, items: [{ row: "experimental.briefing-mode" }] },
+          { group: "Plain", items: [{ row: "experimental.plan-to-workers" }] },
+        ],
+      },
+    ],
+  } as unknown as Page<Screen>;
+  assert.deepEqual(
+    [...drawnRows(page)].sort(),
+    ["experimental.antigravity", "experimental.briefing-mode", "experimental.plan-to-workers", "experimental.team-briefing"],
+    "a switch group head is drawn by its legend row, and its body's rows are drawn too",
+  );
 });
 
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });

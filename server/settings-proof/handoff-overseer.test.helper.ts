@@ -9,6 +9,9 @@
  * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
  * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
  * 3.0 s on this machine. Ceiling 5 s.
+ *
+ * Gaps (a follower this record can't separate from one it obliges, kept `outside` with its proof):
+ * - memory.size-* declared identically to overseer.memory; a declaration fix would let the rule separate them
  */
 import "../testing/scratch-agent-dir";
 import { join } from "node:path";
@@ -76,12 +79,20 @@ export const OPTIONS: HandOffTestOptions = {
   moments: ["next-turn", "next-message"], elsewhere: { ...MCP_ELSEWHERE, },
   outside: {
     // Its start keeps the model it was saved with (the policy is checked when the Overseer's own settings are saved);
+    // proveOnePlace there proves its next turn (each message and brief the server sends it is refused).
     // its first turn is refused by an open chat's gate, in its words, for a typed message and a brief alike.
     "models.providers-off × overseer changes the record": { provenIn: "server/settings-proof/receiver-overseer-model.test.ts", why: "a turn's model gate" },
     "models.models-off × overseer changes the record": { provenIn: "server/settings-proof/receiver-overseer-model.test.ts", why: "a turn's model gate" },
-    // attentionDigest, read by a turn's tool.
-    "decisions.attention × overseer changes the record": { provenIn: "server/settings-proof/decisions.test.ts", why: "a turn's digest" },
-    // The memory engine's size at each message (server/harness/pi/memory.ts).
+    // The switch gates only the digest's stalled teams (server/overseer.ts attentionDigest, stallsOn), and a stalled team
+    // is a decide item (server/attention.ts sessionItems). The start reads the digest's act items alone: the run note's
+    // cleared blockers (overseer-run-note.ts runNote, input.act). So no arrangement of this world can change the record;
+    // the Overseer meets the stall in a turn's sova_attention answer (overseer-tools.ts, deps.digest), proven where the
+    // Decisions screen's proof reads the digest.
+    "decisions.attention × overseer changes the record": { provenIn: "server/settings-proof/decisions.test.ts", why: "the stall is a decide item, read only by a turn's sova_attention" },
+    // The size is read per message by the memory engine (server/chat-manager.ts, the chat's memory choice at each
+    // message), never at the start. Its declaration names the same moment (next-message) and the same `by`
+    // (chat-manager.ts, overseer.ts) as overseer.memory, which the start does carry (the loadout's memory), so the
+    // moment and `by` can't tell the rule which of the two the record must follow (header, Gaps).
     "memory.size-uniichat × overseer changes the record": { provenIn: "server/settings-proof/memory.test.ts", why: "the memory engine at each message" },
     "memory.size-zoomable × overseer changes the record": { provenIn: "server/settings-proof/memory.test.ts", why: "the memory engine at each compaction" },
   },

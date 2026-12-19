@@ -456,9 +456,10 @@ function globalList(key: "disabledProviders" | "disabledModels", values: string[
 /** The places of the global lists not driven yet, each with why. */
 const GLOBAL_NEXT = {
   // server/overseer.ts reads the policy only as its settings are saved (a model turned off refused, the explorer warned
-  // of); after that its conversation's next message is refused by the chat's own gate (server/chat-manager.ts, proven at
-  // models) and its explorer's spawn by the subagents extension in its process.
-  overseer: { pending: "the Overseer's model and explorer after a save of the policy: its conversation's next run and its explorer's spawn, in the Overseer's own chat process" },
+  // of); after that its conversation's next message is refused by the chat's own gate (server/chat-manager.ts): proven
+  // at the Overseer by proveOnePlace in server/settings-proof/receiver-overseer-model.test.ts, with its briefs, its
+  // check's brief and a job's end. What waits is its explorer's spawn, refused by the subagents extension in its process.
+  overseer: { pending: "the Overseer's explorer after a save of the policy: its spawn, refused by the subagents extension in the Overseer's own chat process (its model's next turn is proven in receiver-overseer-model.test.ts)" },
   "open-chats": { pending: "a design run's model choices (server/design/*: the coordinator's design_models, reached only through a design run's ports) and describing an image for a model that can't see (the vision-delegate extension, in the chat's process)" },
 } satisfies SettingBinding<string[]>["places"];
 

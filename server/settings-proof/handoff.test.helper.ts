@@ -81,6 +81,8 @@ export function firstDiff(a: unknown, b: unknown, at = ""): string | null {
 }
 
 const REPO = join(import.meta.dirname, "..", "..");
+/** The places whose proof is still to be bound (settings-proof/pending.json, reviewed; only ever shrinks). */
+const PENDING: readonly string[] = (JSON.parse(readFileSync(join(import.meta.dirname, "pending.json"), "utf8")) as { pending: string[] }).pending;
 /** Plain JSON with the world's paths named, so a record never holds where this run's scratch dir happens to be. */
 export function normalized(v: unknown, world: HandOffWorld): Json {
   // The world's own roots, then this checkout (the code's own files a record names) and the run's home folder.
@@ -149,13 +151,23 @@ export const MCP_ELSEWHERE = {
  * device calibration (no model downloaded, none calibrated), the agents' CPU (the test copy runs with
  * SOVA_AGENT_CPU=off) and the merge queue's project settings (kept per project, in a project with a repository).
  */
-const UNWRITABLE_HERE: Partial<Record<SettingId, { provenIn: string; why: string }>> = Object.fromEntries([
+const UNWRITABLE_HERE: Partial<Record<SettingId, Elsewhere>> = Object.fromEntries([
   ...(["accounts.pool-keeper", "accounts.pool-order", "accounts.pool-logins"] as const).map((id) => [id, { provenIn: "server/settings-proof/accounts.test.ts", why: "the mesh is off in this world: there is no pool" }]),
   ...(["voice.model", "voice.device-settings"] as const).map((id) => [id, { provenIn: "server/settings-proof/voice.test.ts", why: "no voice model is downloaded or calibrated in this world" }]),
   ["general.agent-cpu", { provenIn: "server/settings-proof/general.test.ts", why: "the test copy leaves the agents' CPU alone (SOVA_AGENT_CPU=off)" }],
   ...(
-    ["merge-queue.on", "merge-queue.land", "merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.scan-here", "merge-queue.checks", "merge-queue.reuse", "merge-queue.review", "merge-queue.review-model", "merge-queue.thread-model"] as const
+    ["merge-queue.on", "merge-queue.land", "merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review", "merge-queue.review-model", "merge-queue.thread-model"] as const
   ).map((id) => [id, { provenIn: "server/settings-proof/merge-queue.test.ts", why: "kept per project, in a project with a repository that file's world makes" }]),
+  // Its workers place (a worktree's setup rule) has no engine proof yet: its binding waits whole in pending.json, and the
+  // setup rule's receiver contract is receiver-worktrees-setup-rule.test.ts.
+  [
+    "merge-queue.checks",
+    {
+      provenIn: "server/settings-proof/merge-queue.test.ts",
+      why: "kept per project, in a project with a repository that file's world makes; its workers place waits (receiver contract: receiver-worktrees-setup-rule.test.ts)",
+      pending: "merge-queue.checks",
+    },
+  ],
 ]);
 
 export const OUTREACH_ELSEWHERE = Object.fromEntries(
@@ -164,6 +176,17 @@ export const OUTREACH_ELSEWHERE = Object.fromEntries(
     { provenIn: "server/settings-proof/outreach.test.ts", why: "its save reaches the WhatsApp sender's socket and service, which that file's world stands in for" },
   ]),
 ) as Partial<Record<SettingId, { provenIn: string; why: string }>>;
+
+/**
+ * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending.json that
+ * says its proof at the kind's contexts the file can't prove is still to be bound (the setting alone, or "<id> × <context>…");
+ * the line must be there, and must go once the file proves them.
+ */
+export interface Elsewhere {
+  provenIn: string;
+  why: string;
+  pending?: string;
+}
 
 /** A kind's own world for one setting, after its binding's `prepare` and before the first record (test-side). */
 export type Arrange = (env: ProofEnv, binding: SettingBinding | null) => Promise<void>;
@@ -283,13 +306,14 @@ export interface HandOffTestOptions {
   prepared?: readonly SettingId[];
   /**
    * Settings this unit-tier test can't write (their save needs a process, say), each with why and the test file that
-   * proves them in these contexts instead. Each is a test of its own that the file exists and names the setting; the
-   * setting is then neither varied nor counted as unwritten. Anything else nothing could write fails.
+   * proves them in these contexts instead. Each is a test of its own that the file proves it at each of the kind's
+   * contexts it has a follower at (provesThere); the setting is then neither varied nor counted as unwritten. Anything
+   * else nothing could write fails.
    */
-  elsewhere?: Partial<Record<SettingId, { provenIn: string; why: string }>>;
+  elsewhere?: Partial<Record<SettingId, Elsewhere>>;
   /**
    * Obliged followers this record shows only part of (a team's start, where the rest acts after it), by test words: the
-   * record must still change, and the place's proof is the named file, which must exist and name the setting.
+   * record must still change, and the place's proof is the named file, which must prove it there (provesThere).
    */
   partOnly?: Readonly<Record<string, { provenIn: string; why: string }>>;
   /** The sweep's own world, made after the prepared settings' bindings (a default profile chosen, say). */
@@ -297,19 +321,23 @@ export interface HandOffTestOptions {
   /**
    * Followers that act after the start, outside the record (a turn's gate, a loop's check, a tool's read), by test words
    * ("<id> × <context> changes the record"): the test file that proves each where it acts, and why it is not the
-   * record's. Such a test asserts the record stays unchanged and that the file exists and names the setting, so a
+   * record's. Such a test asserts the record stays unchanged and that the file proves it there (provesThere), so a
    * follower that moves into the record, or a proof that goes, turns it red.
    */
   outside?: Readonly<Record<string, { provenIn: string; why: string }>>;
 }
 
 /**
- * Does `file` prove `id` at `context`: it exists, and either names the setting (a proof of its own) or is the setting's
- * screen's proof (server/settings-proof/<screen>.test.ts) and the setting's binding drives a seam at that context.
+ * Does `file` prove `id` at `context`: it exists, and either runs the engine's one-place proof for exactly that setting
+ * and context (`proveOnePlace(SETTINGS["<id>"], "<context>", …)`, or a button's proveOneEffect, as bindings.test.ts
+ * requires of a place "proven in" a file of its own), or it is the setting's screen's proof
+ * (server/settings-proof/<screen>.test.ts) and the setting's binding drives a seam at that context. A file that only
+ * names the setting (a comment, a test's title) proves nothing.
  */
-function provesThere(id: SettingId, context: string, file: string): boolean {
+export function provesThere(id: SettingId, context: string, file: string): boolean {
   if (!existsSync(join(REPO, file))) return false;
-  if (readFileSync(join(REPO, file), "utf8").includes(id)) return true;
+  const text = readFileSync(join(REPO, file), "utf8");
+  if ([`proveOnePlace(SETTINGS["${id}"], "${context}",`, `proveOneEffect(SETTINGS["${id}"], "${context}",`].some((call) => text.includes(call))) return true;
   const place = (bindingOf(id)?.places as Record<string, unknown> | undefined)?.[context];
   const entries = Array.isArray(place) ? place : place === undefined ? [] : [place];
   return file === `server/settings-proof/${id.split(".")[0]}.test.ts` && entries.some((e) => !!e && typeof e === "object" && "seam" in e);
@@ -353,10 +381,23 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
   });
 
   for (const [id, e] of Object.entries(elsewhere))
-    test(`${id} is written elsewhere: proven in ${e!.provenIn} (${e!.why})`, () => {
-      // Its screen's own proof file, or a file that names it: where its save is made and what follows it is proven.
-      const screen = e!.provenIn === `server/settings-proof/${id.split(".")[0]}.test.ts` && existsSync(join(REPO, e!.provenIn));
-      assert.ok(screen || h.contexts.some((ctx) => provesThere(id as SettingId, ctx, e!.provenIn)), `${id}: ${e!.provenIn} doesn't prove it (gone, or neither its screen's proof nor names it)`);
+    test(`${id} is written elsewhere: proven in ${e!.provenIn}${e!.pending ? `, its place here pending ("${e!.pending}")` : ""} (${e!.why})`, () => {
+      // Where its save is made: its screen's own proof, or a file of its own. Each of this kind's contexts it declares a
+      // follower at is proven there by the same rule as an `outside` entry's (provesThere); one it declares none at
+      // has no place to prove, and its screen's proof (or that file) existing is all this kind can ask.
+      const decl = declFor(id);
+      const here = h.contexts.filter((ctx) => decl.followers.some((f) => f.context === ctx));
+      const screen = e!.provenIn === `server/settings-proof/${id.split(".")[0]}.test.ts`;
+      if (!here.length) return assert.ok(existsSync(join(REPO, e!.provenIn)) && (screen || /proveOne(Place|Effect)\(SETTINGS\["/.test(readFileSync(join(REPO, e!.provenIn), "utf8"))), `${id}: ${e!.provenIn} is gone, or is neither its screen's proof nor a file of one-place proofs`);
+      const unproven = here.filter((ctx) => !provesThere(id as SettingId, ctx, e!.provenIn));
+      if (e!.pending) {
+        assert.ok(PENDING.includes(e!.pending), `${id}: "${e!.pending}" isn't in settings-proof/pending.json: its place is bound now, so ${e!.provenIn} must prove it (take \`pending\` out)`);
+        assert.ok(unproven.length > 0, `${id}: ${e!.provenIn} proves it at every context now: take \`pending\` out`);
+        const covers = (ctx: string) => e!.pending === id || e!.pending === `${id} × ${ctx}` || e!.pending!.startsWith(`${id} × ${ctx} × `);
+        assert.deepEqual(unproven.filter((ctx) => !covers(ctx)), [], `${id}: "${e!.pending}" doesn't cover these contexts`);
+        return;
+      }
+      assert.deepEqual(unproven, [], `${id}: ${e!.provenIn} doesn't prove it at ${unproven.join(", ")} (no proveOnePlace call for that setting and context, and no seam of its screen's binding there)`);
     });
   for (const c of obliged)
     for (const context of c.obliged) {
@@ -366,8 +407,8 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
       const out = opts.outside?.[name];
       const part = opts.partOnly?.[name];
       test(why ? `${name} (known: ${why})` : out ? `${name} (outside the record: proven in ${out.provenIn})` : part ? `${name} (its part at the start only: the place is proven in ${part.provenIn})` : name, async () => {
-        if (out) assert.ok(provesThere(c.id, context, out.provenIn), `${name}: ${out.provenIn} doesn't prove it (gone, or neither names ${c.id} nor is its screen's proof of a ${context} seam)`);
-        if (part) assert.ok(provesThere(c.id, context, part.provenIn), `${name}: ${part.provenIn} doesn't prove the place (gone, or doesn't name ${c.id})`);
+        if (out) assert.ok(provesThere(c.id, context, out.provenIn), `${name}: ${out.provenIn} doesn't prove it (gone, or holds no proveOnePlace call for ${c.id} at ${context} and isn't its screen's proof of a ${context} seam)`);
+        if (part) assert.ok(provesThere(c.id, context, part.provenIn), `${name}: ${part.provenIn} doesn't prove the place (gone, or holds no proveOnePlace call for ${c.id} at ${context} and isn't its screen's proof of a ${context} seam)`);
         const { env, world } = await once();
         const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id));
         const by = c.followers.filter((f) => f.context === context).flatMap((f) => f.by).join(", ") || "(no module)";

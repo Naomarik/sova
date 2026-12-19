@@ -17,7 +17,7 @@ import { type FireworksAttempt, fireworksEntry, fireworksFile, type FireworksLis
 import { keyFingerprint } from "../../key-fingerprint";
 import { agentRoot } from "../../state-root";
 import { createModelCheck, type ModelCheck } from "./model-sync";
-import { storedKeyOf } from "./sign-in";
+import { apiKeyInForce, piAuthPath, storedKeyOf } from "./sign-in";
 
 type PiModel = ReturnType<Provider["getModels"]>[number];
 type StreamArgs = Parameters<Provider["streamSimple"]>;
@@ -26,6 +26,8 @@ type StreamSimple = NonNullable<ProviderConfig["streamSimple"]>;
 
 /** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
 const OURS = Symbol("sova.fireworks");
+/** The file the user's own provider entries and keys live in, as pi names it. */
+const MODELS_FILE = "models.json";
 /** offered: usable with the key in use. held: not offered, and a chat here is on it. standin: what a models.json entry inherits from. */
 type Ours = "offered" | "held" | "standin";
 const oursOf = (m: unknown): Ours | undefined => (m as { [OURS]?: Ours } | undefined)?.[OURS];
@@ -75,7 +77,7 @@ let handRead: { file: string; stamp: string; value: HandWritten; whole: boolean 
 /** What the user wrote about Fireworks in models.json: read only, and again only when the file changed. One that can't
     be parsed, caught half-written above all, keeps what it last held. */
 function handWritten(): HandWritten {
-  const file = join(agentRoot(), "models.json");
+  const file = join(agentRoot(), MODELS_FILE);
   const none: HandWritten = { models: new Map(), any: false };
   let stamp: string;
   try {
@@ -108,7 +110,7 @@ const handWrittenWhole = (): boolean => (handWritten(), handRead?.whole ?? true)
 let storedLast: { file: string; value: StoredProviderKey } | null = null;
 /** What auth.json holds now. pi rewrites that file in place, so one caught half-written keeps what it last held. */
 function storedKey(): StoredProviderKey {
-  const file = join(agentRoot(), "auth.json");
+  const file = piAuthPath();
   let value = storedKeyOf(FIREWORKS_PROVIDER, file);
   if (value.kind === "none" && storedLast?.file === file) {
     try {
@@ -129,8 +131,12 @@ function keyWritten(): KeyWritten {
   const stored = storedKey();
   if (stored.kind === "key") return { kind: "key", raw: stored.key };
   if (stored.kind !== "none") return { kind: stored.kind === "command" ? "command" : "none" };
-  const raw = handWritten().apiKey ?? process.env.FIREWORKS_API_KEY;
-  return !raw ? { kind: "none" } : raw.startsWith("!") && handWritten().apiKey ? { kind: "command" } : { kind: "key", raw };
+  // Inherited through the owner's read point: models.json's own key (as written), else FIREWORKS_API_KEY.
+  const written = handWritten().apiKey;
+  const inForce = apiKeyInForce(FIREWORKS_PROVIDER, written !== undefined ? { modelsApiKey: written, modelsFrom: MODELS_FILE, env: {} } : {})["accounts.api-keys"];
+  const raw = inForce.value[FIREWORKS_PROVIDER];
+  if (inForce.why !== "inherited" || typeof raw !== "string" || raw === "") return { kind: "none" };
+  return inForce.from === MODELS_FILE && raw.startsWith("!") ? { kind: "command" } : { kind: "key", raw };
 }
 
 /** One process's Fireworks provider. `stop` is a test's: a process keeps its own for its life. */
@@ -356,8 +362,8 @@ export async function installFireworks(runtime: Runtime, o: {
   await sync();
 
   const listFile = fireworksFile();
-  const authFile = join(agentRoot(), "auth.json");
-  const modelsFile = join(agentRoot(), "models.json");
+  const authFile = piAuthPath();
+  const modelsFile = join(agentRoot(), MODELS_FILE);
   type Seen = { mtimeMs: number; ino: number; size: number };
   // By path, through any link to what it points at now: a file replaced, or a link pointed elsewhere, is a change too.
   const onChange = (then: () => void) => (cur: Seen, prev: Seen) => {

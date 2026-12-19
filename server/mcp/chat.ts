@@ -6,7 +6,7 @@ import { plan, readStoredCwd } from "../git-summary";
 import { readBranch } from "../harness/pi/reader";
 import { MCP_LIST, PROFILE, SANDBOX } from "../harness/state-kinds";
 import { stateView } from "../harness/state-view";
-import { readComputerList } from "./config";
+import { mcpListInForce } from "./config";
 import { chatListOf, setupOf, type McpChatList } from "./list";
 import { folderOf } from "./places";
 
@@ -33,7 +33,7 @@ export interface McpSetupAsk {
   off: { offMcp?: string[]; onMcp?: string[] } | null;
 }
 
-const hasServers = () => readComputerList().entries.length > 0;
+const hasServers = () => (mcpListInForce()["mcp-servers.servers"].value as unknown[]).length > 0;
 
 /** The held chat's profile: a pick before the first message isn't in the file yet, since pi writes a session from its first reply. */
 const heldProfile = (path: string) => chatHandle(path)?.mirror.profile?.profile;

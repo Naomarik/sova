@@ -493,6 +493,10 @@ const GENERAL_SETTINGS = {
         expect: loaded,
         opened: startedBefore(aCodingSessionBesideAFile),
       },
+      overseer: {
+        pending:
+          "the Overseer's loadout takes its folder's rule at each build (server/overseer.ts overseerFolderRule, loader.folderRule.asking): Team Process's start-record tests, server/settings-proof/handoff-overseer.test.ts and its .integration.test.ts on feat/settings-process, not yet on this branch",
+      },
     },
   },
   "general.agent-cpu": {

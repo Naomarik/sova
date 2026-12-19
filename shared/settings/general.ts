@@ -91,6 +91,8 @@ export const GENERAL = screen("general", {
     followers: [
       { context: "new-chats", when: "first-message", note: "their context files and skills load, or ask first; one opened before the save follows it at its first message", by: ["server/chat-manager.ts", "server/projects/folder-rule.ts", "server/approvals.ts"] },
       { context: "project-sessions", when: "next-session", note: "a project folder's own files", by: ["server/projects/folder-rule.ts", "server/project-settings.ts"] },
+      // The Overseer's loadout takes its folder's rule, asking or not, at each build (server/overseer.ts overseerFolderRule).
+      { context: "overseer", when: "next-turn", note: "its context files and skills load, or what waits stays off (no one answers there)", by: ["server/overseer.ts", "server/projects/folder-rule.ts"] },
     ],
   }),
   "general.agent-cpu": setting<number | null>({

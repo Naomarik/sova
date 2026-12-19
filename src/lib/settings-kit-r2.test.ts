@@ -593,6 +593,53 @@ describe("R2 generator: a text with no rule over the real field model (item 117)
   });
 });
 
+describe("R2 generator: a switch list (item 93)", () => {
+  const IDS = ["models.providers-off", "models.models-off", "models.subagent-providers-off", "models.subagent-models-off"] as const;
+  const KEYS: Record<string, string> = {
+    "models.providers-off": "disabledProviders",
+    "models.models-off": "disabledModels",
+    "models.subagent-providers-off": "subagentDisabledProviders",
+    "models.subagent-models-off": "subagentDisabledModels",
+  };
+  test("models' four switch lists: a template list is not exempt, and the switch-list check is registered for them only", () => {
+    const check = R2_CHECKS.find((c) => (c.key as string) === "switch-list");
+    assert.ok(check, "R2 has a switch-list check for a list drawn one switch per item");
+    for (const id of IDS) {
+      const d = declOf(id) as Setting<any>;
+      assert.equal(r2Exception(d), null, `${id} is not exempt`);
+      assert.equal(r2Applies(check, d, stubWorld([d])), true, `${id} gets the switch-list check`);
+      assert.match(check.title(id as SettingOnlyId), /: one sample item switches off and on, each read back through its owner, while a second item stays untouched$/);
+    }
+    const notList = declOf("decisions.exclusions") as Setting<any>;
+    assert.equal(r2Applies(check, notList, stubWorld([notList])), false, "a list whose label is no template isn't a switch list");
+  });
+  test("each of models' four switch lists: a sample item off then on, read back through the owner, and a second item untouched", async () => {
+    const check = R2_CHECKS.find((c) => (c.key as string) === "switch-list")!;
+    assert.ok(check, "R2 has a switch-list check");
+    for (const id of IDS) {
+      const decl = declOf(id) as Setting<any>;
+      const base = stubWorld([decl]);
+      const puts: unknown[] = [];
+      const transport: Transport = async (path, init) => {
+        if (init?.method === "PUT") puts.push((JSON.parse(String(init.body)) as Record<string, unknown>)[id]);
+        return base.transport(path, init);
+      };
+      const world: R2World = { ...base, transport, makeForm: (s) => createForm(s, transport, plainCells) as FormBinding<any> as never };
+      const spec = stubSpec([decl], "models", "Models");
+      await check.run(decl, spec, world);
+      assert.ok(KEYS[id], `${id}: its store key`);
+      // The sample items: zai / zai/glm-5.3 first, openai / openai/gpt-5.2 second (the R2 world's pi models).
+      const first = decl.label.includes("<provider>") ? "zai" : "zai/glm-5.3";
+      const second = decl.label.includes("<provider>") ? "openai" : "openai/gpt-5.2";
+      assert.equal(puts.length, 3, `${id}: three saves (second off, first off, first on) went through the form`);
+      assert.deepEqual(puts[0], [second], `${id}: the second item switched off is saved as [${second}]`);
+      assert.deepEqual([...(puts[1] as string[])].sort(), [first, second].sort(), `${id}: the first item switched off joins it`);
+      assert.deepEqual(puts[2], [second], `${id}: the first item switched on leaves the second untouched`);
+      assert.deepEqual(await world.readOwner(id as SettingOnlyId), [second], `${id}: the owner reads the second item still off and the first on`);
+    }
+  });
+});
+
 test("item 134: R2 accepts a condition naming a declared fact (mesh.on) and prepares it through the world's fact answer", async () => {
   const FACTED = setting<boolean>({
     id: "organizations.r2-facted",

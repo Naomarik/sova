@@ -330,7 +330,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
   assert.match(out, /<span class="field-label">Chats folder<\/span>/);
   assert.match(out, /<span class="fact-value">~\/sova\/chats<\/span>/);
   assert.match(out, /Where chats live\./);
-  assert.match(out, /<button[^>]*type="button"[^>]*class="button"[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*type="button"[^>]*class="button"[^>]*>Check Now<\/button>/);
   assert.match(out, /Asks Sova about updates now\./);
   assert.doesNotMatch(out, /Reading…|field-error/);
 });
@@ -374,6 +374,40 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
     () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact } })),
     /general's page draws the button general\.check-now, which the screen doesn't bind/,
   );
+});
+
+test("item 11: a fact's or button's visibleWhen is transitive: it is hidden while the declaration its condition names is itself hidden", async () => {
+  const { createForm } = await import("./settings-kit/form");
+  const { knowDeclarations } = await import("./settings-kit/declarations");
+  knowDeclarations({ "experimental.team-briefing": SETTINGS["experimental.team-briefing"], "experimental.briefing-mode": SETTINGS["experimental.briefing-mode"] });
+  const form = createForm(
+    {
+      screen: "experimental",
+      label: "Experimental",
+      save: "staged",
+      settings: ["experimental.team-briefing", "experimental.briefing-mode"],
+      read: async () => ({ values: { "experimental.team-briefing": false, "experimental.briefing-mode": "all" } }),
+      write: async () => ({ ok: false, outcome: "failed", message: "x", partial: false }),
+    } as never,
+    okTransport,
+    plainCells,
+  );
+  await form.load();
+  // The condition's value holds ("all"), but experimental.briefing-mode is hidden (team briefing is off): hidden too.
+  const decl = declareAction({
+    id: "general.probe-transitive",
+    label: "Probe",
+    visibleWhen: { setting: "experimental.briefing-mode", equals: "all", because: "Choose All at once first." },
+    effects: [{ context: "new-chats", when: "at-once", by: ["server/app.ts"] }],
+  });
+  knowDeclarations({ "general.probe-transitive": decl });
+  const bound = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
+  const probePage: Page<"general"> = { screen: "general", sections: [{ id: "probe", items: [{ button: "general.probe-transitive" as never }] }] };
+  const draw = (f: typeof form) =>
+    html(() => PageView({ page: probePage, forms: [f], words: { readFailed: "x" }, actions: { "general.probe-transitive": bound } as never }));
+  assert.doesNotMatch(draw(form), /general\.probe-transitive/, "hidden while the declaration its condition names is hidden");
+  form.field("experimental.team-briefing").pick(true);
+  assert.match(draw(form), /data-item="general\.probe-transitive"/);
 });
 
 test("the render check loads a screen's facts (R1Parts.facts), so a page that draws a fact renders it with its mark", async () => {
@@ -421,7 +455,7 @@ test("the render check loads a screen's buttons (R1Parts.actions), so a page tha
   await assert.rejects(() => loadR1Screen("general", { component, words: "FACT_WORDS", actions: "NO_SUCH_ACTIONS" }), /exports no actions "NO_SUCH_ACTIONS"/);
   const buttonPage: Page<"general"> = { screen: "general", sections: [{ id: "updates", title: "Updates", items: [{ button: "general.check-now" }] }] };
   const out = html(() => screen.PageView({ page: buttonPage, forms: [], words: screen.words, actions: screen.actions }));
-  assert.match(out, /<button[^>]*data-item="general\.check-now"[^>]*>Check Now<\/button>/);
+  assert.match(out, /<div class="field row-button" data-row="general\.check-now" data-item="general\.check-now"[^>]*>[\s\S]*?<button[^>]*>Check Now<\/button>/);
 });
 
 test("a fact says nothing of its own while its page's read failed: the banner says the screen's own words only, never the server's or the fact's text (items 58, 118)", async () => {

@@ -49,7 +49,7 @@ import {
   providerGroups,
   providerOf,
 } from "./model-catalog";
-import { AtOnceLines, ChangedMark, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
+import { AtOnceLines, ChangedMark, checkboxChange, controlOff, readingId, RowLines, rowBusy, rowDescribedBy, rowWhy, UncheckedBanner, type LinesCopy } from "./rows";
 
 /** The row's shared frame: legend with the declared label and Changed word, head (a none choice or switch), picker, problem, copy lines, why. */
 function RowFrame(props: {
@@ -433,11 +433,16 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
       void loadModelPolicy().catch(() => undefined);
     }
   };
-  // copy.refused: the server's reason and the row's words while a refused save names this setting.
+  // copy.refused: the server's reason and the row's words while a refused save names this setting (or, on a part
+  // row, the composite setting when the refused save wrote this part: item 94).
   const refusal = () => {
     const refused = copy()?.refused;
     const err = field.form.error();
-    return refused && err && err.setting === id ? `${sentence(err.message)} ${refused}` : null;
+    if (!refused || !err) return null;
+    const part = "of" in field.decl;
+    const named = part ? field.decl.of.id : id;
+    const wrote = !part || (field as { written(): boolean }).written();
+    return err.setting === named && wrote ? `${sentence(err.message)} ${refused}` : null;
   };
   const head = () => {
     if (none === undefined) return undefined;
@@ -456,10 +461,12 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
               disabled={ctl().disabled}
               aria-disabled={ctl().ariaDisabled}
               aria-describedby={[describedBy(), !on() && offId].filter(Boolean).join(" ") || undefined}
-              onChange={(e) => {
-                if (ctl().ignore) return;
-                choose(e.currentTarget.checked ? "some" : "none");
+              onClick={(e) => {
+                if (ctl().ignore) e.preventDefault();
               }}
+              onChange={(e) =>
+                void checkboxChange(e.currentTarget, on(), ctl().ignore, () => choose(e.currentTarget.checked ? "some" : "none"))
+              }
             />
             <span class="toggle-box" aria-hidden="true" />
           </label>
@@ -491,10 +498,12 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
                   aria-disabled={ctl().ariaDisabled}
                   aria-labelledby={`${oid}-title`}
                   aria-describedby={radioDescribedBy}
-                  onChange={() => {
-                    if (ctl().ignore) return;
-                    choose(o.key);
+                  onClick={(e) => {
+                    if (ctl().ignore) e.preventDefault();
                   }}
+                  onChange={(e) =>
+                    void checkboxChange(e.currentTarget, o.key === "none" ? !on() : on(), ctl().ignore, () => choose(o.key))
+                  }
                 />
                 <span class="toggle-box" aria-hidden="true" />
                 <span class="choice-text">

@@ -362,8 +362,11 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (flight) {
       // Nothing changed since the running save started: it is the answer.
       if (u(() => draft.get() === flightState!.draft && typed.get() === flightState!.typed)) return flight;
-      follow ??= flight.then(() => {
+      follow ??= flight.then((out) => {
         follow = null;
+        // With dropLaterEditsOnFailure (item 112, Keyboard): an edit made while a failed write was in flight is dropped
+        // with it — no follow-up write (the failure already put the draft back to what is saved).
+        if (spec.dropLaterEditsOnFailure === true && (out.status === "refused" || out.status === "failed")) return out;
         return saveAtOnce();
       });
       return follow;
@@ -403,10 +406,20 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
             if (r === null || draft.get() === null) return;
             const t = typed.get();
             const typedHere = (id: string) => Object.keys(t).some((k) => typedFor(k, id));
-            const back = carried.filter((id) => untouched(id) && !typedHere(id));
+            // With dropLaterEditsOnFailure (item 112, Keyboard): the failed write takes the later edits made while it was
+            // in flight with it — every picked field changed since it started goes back to what is saved. Left out,
+            // only carried fields nobody changed since revert; the later edit stays for the follow-up save.
+            const back =
+              spec.dropLaterEditsOnFailure === true
+                ? ids.filter((id) => !typedHere(id) && (carried.includes(id) || !same(u(() => draft.get()?.[id]), r[id])))
+                : carried.filter((id) => untouched(id) && !typedHere(id));
             draft.set({ ...draft.get()!, ...Object.fromEntries(back.map((id) => [id, r[id]])) });
           });
-          mark((id) => (u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null)));
+          // With dropLaterEditsOnFailure the failed write still claims the fields it carried, even if a later edit
+          // cleared their saving mark before it failed.
+          mark((id) =>
+            spec.dropLaterEditsOnFailure === true || u(atOnce.get)[id]?.state === "saving" ? { state: "failed", failure } : (u(atOnce.get)[id] ?? null),
+          );
         }
         return out;
       })

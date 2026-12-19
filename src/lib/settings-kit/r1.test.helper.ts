@@ -23,7 +23,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { Screen } from "../../../shared/settings/declare";
+import { conditionValue, type Screen } from "../../../shared/settings/declare";
 import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
@@ -617,6 +617,10 @@ function showConditionalRows(forms: readonly FormBinding<any>[]): void {
         const target = fields.get(c.setting);
         const cond = declOf(c.setting);
         if (!target || !cond || !isSetting(cond)) continue;
+        // A condition on a composite (public-links.route: "account", "self", or a variant { via }) is a choice among
+        // routes: left as read here, so the read state stays the screen's default, and the screen's named states show
+        // the other routes' rows (their marks, headings and declared draws are checked across all the states).
+        if (c.variant || (cond.kind !== "switch" && cond.kind !== "choice" && cond.kind !== "text" && cond.kind !== "number")) continue;
         if (typeof c.equals === "boolean" || cond.kind === "choice") target.pick(c.equals as never);
         else target.input(String(c.equals));
       }
@@ -711,12 +715,17 @@ export function noEditMessage(screen: string, what: string, forms: readonly Form
  * bound. Answers the edited binding's id (`<id>`, or a part's `<id>#<key>`), or null when nothing drawn can be changed.
  */
 export function makeDirty(forms: readonly FormBinding<any>[]): string | null {
-  for (const form of forms) {
-    for (const b of editablesOf(form)) {
-      for (const edit of editsOf(b)) {
-        edit();
-        if (form.dirty() && b.problem() === null && form.problem() === null) return b.decl.id;
-        form.discard();
+  // A shown row first (a changed row must be drawn to check its name), else a hidden one (a form whose rows are
+  // hidden in the read state, e.g. behind a route's visibleWhen, still has its save-failed state checked).
+  for (const shownOnly of [true, false]) {
+    for (const form of forms) {
+      for (const b of editablesOf(form)) {
+        if (b.shown() !== shownOnly) continue;
+        for (const edit of editsOf(b)) {
+          edit();
+          if (form.dirty() && b.problem() === null && form.problem() === null) return b.decl.id;
+          form.discard();
+        }
       }
     }
   }
@@ -794,6 +803,17 @@ function elementAt(out: string, start: number): string | null {
 export function elementsOf(out: string, mark: string): string[] {
   const found: string[] = [];
   const needle = `data-item="${mark}"`;
+  for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
+    const el = elementAt(out, out.lastIndexOf("<", at));
+    if (el !== null) found.push(el);
+  }
+  return found;
+}
+
+/** Every element carrying `attr="value"`, whole (its tag through its matching close), in a string render. */
+export function elementsByAttribute(out: string, attr: string, value: string): string[] {
+  const found: string[] = [];
+  const needle = ` ${attr}="${value}"`;
   for (let at = out.indexOf(needle); at >= 0; at = out.indexOf(needle, at + needle.length)) {
     const el = elementAt(out, out.lastIndexOf("<", at));
     if (el !== null) found.push(el);
@@ -1142,7 +1162,9 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
   const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
   for (const it of flat(items)) {
     if ("editor" in it) {
-      const roots = (out: string) => (it.settings as readonly string[]).flatMap((id) => elementsOf(out, id)).join("\n");
+      // The Editor host's marker element wraps everything the editor draws: R1 checks the editor's declared actions
+      // and facts against this drawn region (item 99's growth), not the union of its settings' marks.
+      const roots = (out: string) => elementsByAttribute(out, "data-editor", it.editor).join("\n");
       const declared = (it.actions ?? []) as readonly string[];
       for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
       for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
@@ -1315,6 +1337,13 @@ export function rowNameProblems(out: string, forms: readonly FormBinding<any>[])
  * button) are their own screen's to check.
  */
 export function savingControlProblems(out: string, forms: readonly FormBinding<any>[], inFlight: FormBinding<any>): string[] {
+  // A declared action's ButtonRow (data-row on .row-button) belongs to no form: every control inside one is left out
+  // of the marked rows' saving ranges (item 99's growth), so an action inside an editor row is never judged by its form.
+  const actionRanges: { from: number; to: number }[] = [];
+  for (const m of out.matchAll(/<div\b[^>]*\bclass="[^"]*\brow-button\b[^"]*"[^>]*>/g)) {
+    const el = elementAt(out, m.index!) ?? "";
+    actionRanges.push({ from: m.index!, to: m.index! + el.length });
+  }
   // A setting's row, a composite's editor root and each part row its editor bound: a part's control follows the part.
   const ranges: { from: number; to: number; form: FormBinding<any>; id: string; binding: Editable }[] = [];
   for (const t of rowTargets(forms)) {
@@ -1328,6 +1357,7 @@ export function savingControlProblems(out: string, forms: readonly FormBinding<a
   const problems: string[] = [];
   for (const m of out.matchAll(/<(input|button|select|textarea)\b[^>]*>/g)) {
     const at = m.index!;
+    if (actionRanges.some((r) => r.from <= at && at < r.to)) continue;
     const off = /\sdisabled(?:=""|\s|>|\/)/.test(m[0]);
     const owner = ranges.filter((r) => r.from <= at && at < r.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     if (!owner) {
@@ -1511,10 +1541,6 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     showConditionalRows(readyForms);
     const readyOut = render(readyForms);
     const drawn = marksOf(readyOut);
-    // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
-    // to it. An untitled section has no heading and needs none.
-    const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawn.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
-    fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
     // Item 59: a titled section's live suffix (a view's text) is drawn inside its heading mark, after the title.
     const suffixTextOf = (name: string): string | null => {
       const draw = views?.[name] as ((ctx: unknown) => unknown) | undefined;
@@ -1593,6 +1619,12 @@ export async function r1Failures<S extends Screen>(screen: S, parts: R1Parts): P
     const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    // Every titled section's heading draws its mark `frame:<screen>#section-<id>` (item 30): a heading parity item maps
+    // to it, in the read render or in a named state that shows the section (a section hidden by a condition is drawn
+    // in its own route's state). An untitled section has no heading and needs none.
+    const drawnAnywhere = new Set([...drawn, ...named.flatMap((n) => [...n.marks])]);
+    const unmarkedSections = page.sections.filter((s) => s.title !== undefined && !drawnAnywhere.has(`frame:${screen}#section-${s.id}`)).map((s) => `${s.id} (frame:${screen}#section-${s.id})`);
+    fail(unmarkedSections, `${screen}: titled sections whose heading doesn't draw its mark`);
     // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
     const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)]);
     fail(itemProblems, `${screen}: editors' actions and views' facts that don't match what they draw`);

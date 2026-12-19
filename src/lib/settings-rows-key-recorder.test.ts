@@ -1,7 +1,7 @@
 // Run: pnpm test -- src/lib/settings-rows-key-recorder.test.ts
 // Item 100: the key-recorder row (src/components/form/key-recorder.tsx) over a part binding (a composite's part),
 // rendered with Solid's SSR build. The capture rules themselves are driven DOM-free in
-// src/lib/settings-kit/key-recorder.test.ts; here the row's drawing for each state: the button's current chord,
+// src/lib/settings-kit-key-recorder.test.ts; here the row's drawing for each state: the button's current chord,
 // accessible name, title, marks, Changed word, problem, disabled reason, unread state and copy as plain data.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -44,7 +44,7 @@ async function form(chord: string | null = null, load = true) {
     read: async () => ({ values: { [GW]: { chord } } }) as never,
     write: async () => ({ ok: true, read: { values: { [GW]: { chord } } } }) as never,
   };
-  const f = createForm(spec, (async () => new Response("{}")) as Transport, plainCells);
+  const f = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
   if (load) await f.load();
   return { f, part: f.part(GW, CHORD_PART) };
 }

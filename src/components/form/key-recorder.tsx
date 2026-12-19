@@ -16,7 +16,7 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import type { RowBinding } from "../../../shared/settings-kit";
 import { formatChord } from "../../lib/key-bindings";
-import { IDLE, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
+import { IDLE, isListening, KeyCaptureSession, keyCaptureClock, type KeyCapture, type KeyCaptureOutcome } from "../../lib/settings-kit/key-recorder";
 import { keyPlatform } from "../../lib/type-anywhere";
 import { announce } from "../../lib/ui-state";
 import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, whyMark, type LinesCopy } from "./rows";
@@ -79,7 +79,16 @@ type WordKey = keyof typeof KEY_RECORDER_WORDS;
 /** Plain-data placeholders: `{name}` takes `values[name]`, anything else is left as written. */
 const fill = (text: string, values: Readonly<Record<string, string>>): string => text.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
 
-export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?: KeyRecorderCopy; buttonMark?: string }) {
+export function KeyRecorderRow(props: {
+  field: RowBinding<string | null>;
+  copy?: KeyRecorderCopy;
+  buttonMark?: string;
+  /**
+   * Told the row's recording state whenever it changes (item 100b): listening while the person records a chord, not
+   * while idle. A screen keeps its own controls (today's "No Key" and Reset show only while recording) off it.
+   */
+  onRecording?: (recording: boolean) => void;
+}) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
@@ -133,8 +142,18 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
       }
     }
   };
+  let toldListening: boolean | undefined;
+  const tellListening = (next: KeyCapture) => {
+    const now = isListening(next);
+    if (now === toldListening) return;
+    toldListening = now;
+    props.onRecording?.(now);
+  };
   const session = new KeyCaptureSession(keyCaptureClock, (next, outcome) => {
     setCapture(next);
+    // The exposed recording state (item 100b; DOM-free rule isListening): told when it changes, including a capture,
+    // Escape, Tab and the row turning off.
+    tellListening(next);
     onOutcome(outcome);
   });
 
@@ -163,7 +182,10 @@ export function KeyRecorderRow(props: { field: RowBinding<string | null>; copy?:
   createEffect(() => {
     if (off() && recording()) session.feed({ kind: "stop" });
   });
-  onCleanup(() => session.dispose());
+  onCleanup(() => {
+    if (toldListening) props.onRecording?.(false);
+    session.dispose();
+  });
 
   return (
     <Show when={field.shown()}>

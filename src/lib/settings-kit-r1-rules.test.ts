@@ -264,6 +264,13 @@ test("R1 while a form saves: its own controls and the page's save are off; every
   assert.deepEqual(savingControlProblems(`<div>${on}</div>`, [file!], file!), [`the page's Save Changes is on while Align file saves: <button type="button" class="button">`]);
   assert.deepEqual(savingControlProblems(`<div><button type="button" class="button" disabled>Save Changes</button></div>`, [file!], file!), []);
   assert.deepEqual(savingControlProblems(`<div><button type="button" class="button">Open Log</button></div>`, [file!], file!), [], "a view's own button is its screen's to check");
+  // Item 99's growth: controls inside a ButtonRow (.row-button, data-row) belong to no form, even inside an ancestor
+  // marked row (an editor's region): they are left out of the row's saving range, so an action button stays on while
+  // its form saves. A plain control inside the same row is still judged by the row's form.
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const buttonRow = `<div class="field row-button" data-row="general.check-now"><div class="cluster"><button type="button" class="button" data-item="general.check-now">Check Now</button></div><div class="confirm"><button type="button" class="button">Check Now</button><button type="button" class="button button-ghost">Cancel</button></div></div>`;
+  assert.deepEqual(savingControlProblems(inRow(buttonRow), [file!], file!), [], "a ButtonRow's controls (and its confirm's) belong to no form");
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button">Raw</button>`), [file!], file!), ['alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button">'], "a plain control inside the same row is still the form's");
 });
 
 /**
@@ -398,17 +405,29 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
 test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
   const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
   const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
-  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  const drawnEditor = '<div class="editor-host" data-editor="e"><div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div></div>';
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
   // Item 99: an editor declares the facts it draws, checked both ways; an empty editor (or view) declaring one is red.
   const editorFact = (facts?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
-  const drawnFact = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  const drawnFact = '<div class="editor-host" data-editor="e"><div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div></div>';
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact]), [], "declared and drawn passes");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(), [drawnFact]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside an editor is declared");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), ["<p>nothing</p>"]), ["editor e: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
   assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [drawnFact, drawnFact]), [], "one state drawing it is enough");
+  // Item 99's growth: R1 checks the editor's actions and facts against the Editor host's marker element (its drawn
+  // region), not the union of its settings' marks: a mark inside the region but outside the settings' marks counts.
+  const region = (inner: string) => `<div class="editor-host" data-editor="e">${inner}</div>`;
+  const actionOutside = region('<div data-item="general.summary-line"></div><button data-item="general.check-now">Check Now</button>');
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [actionOutside]), [], "an action drawn in the editor's region but outside its settings' marks is drawn by the editor");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [actionOutside]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an undeclared action drawn anywhere in the editor's region is red");
+  const factOutside = region('<div data-item="general.summary-line"></div><span data-item="general.version">v0.42</span>');
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(["general.version"]), [factOutside]), [], "a fact drawn in the editor's region but outside its settings' marks is drawn by the editor");
+  assert.deepEqual(declaredDrawnProblems("general", editorFact(), [factOutside]), ["editor e: draws fact general.version, which it doesn't declare (facts)"], "an undeclared fact drawn anywhere in the editor's region is red");
+  // A mark outside the editor's marker element is not the editor's drawing.
+  const outsideRegion = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [region("<p>nothing</p>") + outsideRegion]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"]);
   // An empty view declaring a fact (no parts elements to draw it in) is red.
   assert.deepEqual(declaredDrawnProblems("general", [{ view: "v", parts: [], facts: ["general.version"] }] as never, ["<p>nothing</p>"]), ['view v: declares fact general.version, whose mark isn\'t drawn inside it in any state'], "an empty view can't declare a fact it doesn't draw");
   const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
@@ -542,7 +561,9 @@ async function compositeScreen(screenId: "public-links" | "extensions", editor: 
     renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+  // The gateway fixture holds only the composite, whose visibleWhen names public-links.route (another form): outside.
+  const forms = ((s, mode, options) => r1.formsOver(s, mode, options ?? (() => ({ outside: () => "self" })))) as typeof r1.formsOver;
+  return { r1: { ...r1, formsOver: forms }, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
 }
 
 type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];

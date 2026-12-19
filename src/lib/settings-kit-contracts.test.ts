@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
+import type { ActionPartSpec } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -213,6 +214,10 @@ export const PART_ID_NO_KEY: ActionPartDecl = { id: "voice.device-settings", lab
 export const PART_OF_FACT: ActionPartDecl = { id: "voice.status#entry", label: "Entry", of: SETTINGS["voice.status"] };
 // @ts-expect-error a part binding carries its confirm state too
 export const PART_MISSING_CONFIRM_STATE: ActionPartBinding = { decl: PART_OF_SETTING(SETTINGS["voice.device-settings"]), press: async () => ({ status: "saved", notes: [] }), running: () => false, error: () => null, disabled: () => null };
+// Item 127/main-chat ruling: a part only shown while something is in progress opts out of find with find: false (plain data).
+export const PART_FIND_FALSE: ActionPartSpec = { key: "cancel", label: "Cancel", find: false };
+// @ts-expect-error only find: false is allowed: a part is findable unless it opts out
+export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", find: true };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

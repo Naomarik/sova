@@ -61,10 +61,15 @@ test("the table holds every word, name, condition and section a person can find,
     }
     if (setElsewhere !== ("setElsewhere" in d && d.setElsewhere ? 1 : 0)) problems.push(`${d.id}: set-elsewhere flag wrong`);
     if (visibleWhen !== (d.visibleWhen ? 1 : 0) || available !== (d.available ? 1 : 0)) problems.push(`${d.id}: condition flags wrong`);
-    // Item 52: each declared part has a row of its own, with its label and its base declaration's kind and flags.
-    for (const p of (d as { parts?: readonly { key: string; label: string }[] }).parts ?? []) {
+    // Item 52: each declared part meant for finding has a row of its own, with its label and its base declaration's
+    // kind and flags; a part marked find: false (only while something is in progress) has none.
+    for (const p of (d as { parts?: readonly { key: string; label: string; find?: false }[] }).parts ?? []) {
       const partId = `${d.id}#${p.key}`;
       const pr = rows.get(partId);
+      if (p.find === false) {
+        if (pr) problems.push(`${partId}: marked find: false has a row`);
+        continue;
+      }
       if (!pr) {
         problems.push(`${partId}: no row`);
         continue;
@@ -222,6 +227,17 @@ test("item 121: voice.device-settings declares its Apply and Revert buttons as p
     assert.equal(row[2], label, `${id}: its label`);
     assert.ok(` ${row[3]} `.includes(` ${normalizeWords(label)} `), `${id}: "${label}" among its words`);
     assert.ok(row[4].includes(normalizeWords(label)), `${id}: "${label}" among its names`);
+  }
+});
+
+test("item 127: accounts.add-login and accounts.openai-sign-in declare their in-flow Cancel buttons as find: false parts with no find row", () => {
+  for (const baseId of ["accounts.add-login", "accounts.openai-sign-in"] as const) {
+    const d = declOf(baseId)!;
+    assert.equal(d.kind, "action", `${baseId}: an action`);
+    const parts = (d as { parts?: readonly { key: string; label: string; find?: false }[] }).parts;
+    assert.deepEqual(parts, [{ key: "cancel", label: "Cancel", find: false }], `${baseId}: its cancel part with today's label, find: false (only shown while a sign-in is in progress)`);
+    const id = `${baseId}#cancel`;
+    assert.equal(FIND_ROWS.find((r) => r[0] === id), undefined, `${id}: no find row`);
   }
 });
 

@@ -82,15 +82,24 @@ export type SearchInForce = InForceOf<"search.local-service">;
 /**
  * The file's one read point (rule R3): the Local search service switch's value in force, what is stored and why, by the
  * shared in-force rule over its declaration, read afresh at every call. The file is read through the state store
- * (state-file.ts readStore), which sets a damaged file aside and refuses writes over a newer or unreadable one; a file
- * it can't use holds nothing, so the switch is off. The server's service (LocalService.on) and the GET answer through it.
+ * (state-file.ts readStore), which refuses writes over a newer or unreadable one; a file it can't use holds nothing, so
+ * the switch is off, with `from` saying it can't be read. The read point never moves a damaged file (`quarantine:false`);
+ * only the service's first read may set one aside (LocalService.on asks `quarantine: true` once). The server's service
+ * (LocalService.on) and the GET answer through it.
  */
-export function searchInForce(file = searchSettingsFile()): SearchInForce {
+export function searchInForce(file = searchSettingsFile(), opts: { quarantine?: boolean } = {}): SearchInForce {
   const read = readStore(file, (raw): StoreParse<unknown> => {
     const judged = parseStored(raw);
     return judged.ok ? { ok: true, value: raw } : judged;
-  }, { label: "search settings" });
-  return { "search.local-service": inForce(SEARCH["search.local-service"], { doc: read.state === "ok" ? read.value : undefined }) };
+  }, { label: "search settings", quarantine: opts.quarantine === true });
+  const answer = inForce(SEARCH["search.local-service"], { doc: read.state === "ok" ? read.value : undefined });
+  const why =
+    read.state === "newer"
+      ? `saved by a newer Sova (${read.why})`
+      : read.state === "damaged" || read.state === "unreadable"
+        ? `unreadable (${read.why})`
+        : undefined;
+  return { "search.local-service": why ? { ...answer, from: why } : answer };
 }
 
 /** The stored settings in their shape, through the read point; missing or unusable reads as the defaults (off). */
@@ -214,8 +223,9 @@ export class LocalService implements LocalWebService {
   on(): boolean {
     const file = this.settingsFile();
     if (this.seen === null) {
-      // The first read sets the standing with no effects (a damaged file is set aside, as the store does).
-      const on = searchInForce(file)["search.local-service"].value;
+      // The first read sets the standing with no effects (a damaged file is set aside, as the store does; only this
+      // read may set one aside — later reads and the GET never move it).
+      const on = searchInForce(file, { quarantine: true })["search.local-service"].value;
       this.seen = on;
       this.setPhase(on ? "ready" : "off");
       return on;

@@ -91,7 +91,7 @@ Paths in "Where" are under `server/`.
 | P55 native-provider-over-builtin | semantic | `installFireworks` (harness/pi/fireworks.ts), `plainJson` (harness/pi/fireworks.ts), `getModelRuntime` (harness/pi/open.ts) | `ModelRuntime.registerNativeProvider`, `ModelRuntime.getProvider`, `ModelRuntime.refresh`, `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `Provider.filterModels`, `composeModelProvider`, `SimpleStreamOptions.apiKey`, `ApiKeyAuth.check`, `ApiKeyAuth.resolve`, `ModelRuntime.hasConfiguredAuth`, `stripJsonComments` | pi's built-in Fireworks provider lists what the key can call and picks its region's address itself |
 | P56 available-list-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `ModelRuntime.getModels`, `ModelRegistry.getAvailable` | pi makes its available list when it is asked for, or tells a process that its credentials changed and lets a provider announce a new list |
 | P57 provider-registration-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.registerProvider`, `ModelRuntime.getRegisteredProviderConfig`, `ModelRuntime.getRegisteredNativeProvider`, `ModelRegistry.getRegisteredProviderConfig`, `ExtensionAPI.registerProvider` | pi lays a registered stream over a native provider instead of dropping it, or neither extension registers providers any more |
-| P58 auth-json-shape | private-read | `authInForce` (harness/pi/sign-in.ts), `apiKeyInForce` (harness/pi/sign-in.ts), `piAuthFacts` (harness/pi/sign-in.ts) | `readStoredCredential`, pi auth.json's object shape | pi exports a store that lists its stored entries and their kinds, or a read of the oauth sign-in's facts |
+| P59 auth-json-shape | private-read | `authInForce` (harness/pi/sign-in.ts), `apiKeyInForce` (harness/pi/sign-in.ts), `piAuthFacts` (harness/pi/sign-in.ts) | `readStoredCredential`, pi auth store's object shape | pi exports a store that lists its stored entries and their kinds, or a read of the oauth sign-in's facts |
 | T1 scripted-model (test-only) | private-write | `ScriptedModel.attach` (harness/pi/testing/scripted-model.ts) | `AgentSession._modelRuntime`, `Agent.getApiKey`, `Agent.streamFunction` | pi offers a public test model hook |
 
 ## What each one relies on
@@ -430,11 +430,11 @@ Any other registration of `fireworks` goes to pi, which has it in Sova's place f
 
 Canary: `P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both`.
 
-### P58 auth-json-shape
+### P59 auth-json-shape
 
 pi keeps its credentials in one JSON object at `<agent dir>/auth.json`, keyed by provider id: an api_key's entry is `{ type: "api_key", key }` (a key starting with `!` is a command pi runs; Sova's reads keep its text and never run it), and an OAuth sign-in's entry is another shape (`openai-codex`'s `{ type: "oauth", access, refresh, expires, ... }`). Sova's Settings → Accounts owner (`sign-in.ts`) reads the object's own provider ids to answer the stored API-key map (`authInForce`, each entry read with pi's `readStoredCredential`, never resolving a key, oauth entries left out), narrows it to one provider with its inherited key (`apiKeyInForce`: the saved key, else the provider's environment variable, else models.json's key when the caller reads one), and reads the openai-codex sign-in's numbers and email claim and which providers have a key stored for the usage view (`piAuthFacts`). Chats and workers read the file through pi itself.
 
-Canary: `P58 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map`.
+Canary: `P59 auth-json-shape: pi's AuthStorage writes an api_key and an oauth entry into a JSON object keyed by provider id, and Sova's owner reads the api-keys map and the sign-in's facts from it, skipping the oauth entry for the key map`.
 
 ### T1 scripted-model (test-only)
 

@@ -29,10 +29,10 @@ import { saveSubagentProfileDefault, saveSubagentProfiles, subagentProfilesInfo 
 import { settingsSpreadNow } from "./sync/spreads";
 import { parseTargets, targetsFile, loadTargets, writeTargets } from "./targets";
 import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writeSummarizerSettings } from "./topic-outline-settings";
-import { checkSummarizerLimits, readSummarizerLimits, writeSummarizerLimits } from "../pi-config/extensions/topic-outline/config.ts";
+import { lineModelsInForce, saveSummaryLineLimits } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
-import { reviewInForce, writeWebSettings } from "./web-settings";
+import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
 import { parseProviderLimits, readProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
@@ -221,13 +221,13 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   ),
   "workers.priority": {
     files: () => [settingsFile()],
+    // The setting general.worker-priority, read through the owner's read point (what is stored) and saved through its writer.
     read() {
-      const all = readJson(settingsFile());
-      return isObj(all) ? (all.workerNice ?? null) : null;
+      return webInForce()["general.worker-priority"].stored ?? null;
     },
     check: (v) => (typeof v === "number" && parseNice(v) === v ? null : "Expected a whole number, 0 to 19."),
     async write(v) {
-      mergeKeys(settingsFile(), { workerNice: v });
+      writeWorkerNice(v as number);
       return null;
     },
   },
@@ -298,12 +298,29 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "summaries.limits": {
     files: () => [topicOutlineFile()],
-    // The per-entry timeoutMs / maxBudgetUsd are the topic-outline owner's (config.ts) until they are declared settings.
-    read: () => readSummarizerLimits(dirname(topicOutlineFile())),
-    check: (v) => checkSummarizerLimits(v, dirname(topicOutlineFile())),
-    async write(v) {
-      writeSummarizerLimits(v, dirname(topicOutlineFile()));
+    // The members timeoutMs / maxBudgetUsd of the Summary line, read through the owner's read point and saved through its writer.
+    read() {
+      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
+      if (p.why === "default") return [];
+      const lim = (m: { timeoutMs?: number; maxBudgetUsd?: number }) => ({ ...(m.timeoutMs !== undefined ? { timeoutMs: m.timeoutMs } : {}), ...(m.maxBudgetUsd !== undefined ? { maxBudgetUsd: m.maxBudgetUsd } : {}) });
+      return [lim(p.value.primary), ...(p.value.fallback ? [lim(p.value.fallback)] : [])];
+    },
+    check(v) {
+      const p = lineModelsInForce(dirname(topicOutlineFile()))["summaries.line-models"];
+      if (p.why === "default") return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
+      const n = p.value.fallback ? 2 : 1;
+      if (!Array.isArray(v) || v.length !== n) return `Expected ${n} entries, one per summarizer.`;
+      for (const e of v) {
+        if (!isObj(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
+        for (const [k, x] of Object.entries(e)) {
+          if (k !== "timeoutMs" && k !== "maxBudgetUsd") return `"${k}" isn't a limit: timeoutMs or maxBudgetUsd.`;
+          if (typeof x !== "number" || x <= 0) return `${k} is a number above 0.`;
+        }
+      }
       return null;
+    },
+    async write(v) {
+      return saveSummaryLineLimits(v as { timeoutMs?: number; maxBudgetUsd?: number }[], dirname(topicOutlineFile()));
     },
   },
   "summaries.titles": {

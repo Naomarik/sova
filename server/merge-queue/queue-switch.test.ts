@@ -44,6 +44,22 @@ describe("the switch, kept on this computer", () => {
     writeFileSync(file, "{ not json");
     assert.equal(new QueueSwitch(base).isOn(root), true, "a file that doesn't parse reads on");
   });
+
+  test("an edit outside the QueueSwitch (a hand edit, another server on the same state root) is seen at the next read, not after a restart", () => {
+    const base = mkdtempSync(join(tmpdir(), "mq-switch-"));
+    const root = mkdtempSync(join(tmpdir(), "mq-switch-root-"));
+    const s = new QueueSwitch(base);
+    assert.equal(s.set(root, false), true);
+    const file = join(base, projectKey(servedKey(root)), SWITCH_FILE);
+    assert.equal(s.isOn(root), false);
+    writeFileSync(file, JSON.stringify({ v: 1, on: true, at: "2026-11-29T00:00:00.000Z" }));
+    assert.equal(s.isOn(root), true, "a hand edit of the file is read at the next call of the same QueueSwitch");
+    writeFileSync(file, JSON.stringify({ v: 1, on: false, at: "2026-11-29T00:00:00.000Z" }));
+    assert.equal(s.isOn(root), false);
+    const other = new QueueSwitch(base);
+    other.set(root, true);
+    assert.equal(s.isOn(root), true, "another QueueSwitch on the same state root is seen at the next call");
+  });
 });
 
 describe("the served rule's four standings: listed × set up × switched on", () => {

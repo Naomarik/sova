@@ -31,6 +31,7 @@ import { defaultProfileInForce } from "../default-profile";
 import { voiceSettingsInForce } from "../voice/settings";
 import { mergeDefInForce } from "../../shared/project-contract";
 import { strategyInForce } from "../merge-queue/strategy";
+import { queueSwitchInForce } from "../merge-queue/switch";
 import { subagentProfilesInForce } from "../../pi-config/extensions/subagents/subagent-profiles.ts";
 import { providerLimitsInForce } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { overseerInForce, overseerNotesInForce } from "../overseer-store";
@@ -73,6 +74,8 @@ export const READ_POINTS: ReadPoints = {
   "claude-accounts": { by: "pi-config/extensions/claude-code/accounts.ts#claudeAccountsInForce", read: () => claudeAccountsInForce() as unknown as InForceOf<"accounts.claude-logins" | "accounts.claude-order"> },
   // Settings → Merge Queue's landing override: this computer's choice in the project's queue folder (strategy.json).
   "merge-queue-strategy": { by: "server/merge-queue/strategy.ts#strategyInForce", read: () => strategyInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
+  // Settings → Merge Queue's switch: this computer's on/off in the project's queue folder (switch.json).
+  "merge-queue-switch": { by: "server/merge-queue/switch.ts#queueSwitchInForce", read: () => queueSwitchInForce(join(stateRoot(), "merge-queue", "read-point-probe")) },
   // Settings → Merge Queue's project values: the working .sova/project.json's merge section, parsed whole.
   "merge-def": { by: "shared/project-contract.ts#mergeDefInForce", read: () => mergeDefInForce(process.cwd()) as unknown as InForceOf<"merge-queue.land" | "merge-queue.squash" | "merge-queue.push" | "merge-queue.delete-branches" | "merge-queue.scan" | "merge-queue.checks" | "merge-queue.reuse" | "merge-queue.review"> },
   // Settings → Voice: the active voice model and each device's decoding settings of <voice dir>/settings.json.
@@ -114,7 +117,7 @@ export const PENDING_STORES: Partial<Record<StoreId, string>> = {
     [
       "baton",
       "memory",
-      "merge-queue-switch", "merge-queue-scan", "merge-queue-models", "browser-recent-count",
+      "merge-queue-scan", "merge-queue-models", "browser-recent-count",
       "browser-compress-work", "browser-show-summaries", "browser-row-hover-card", "context-approval", "agent-cpu", "updates", "peers", "public-links", "visitor-logging", "outreach", "browser-theme", "browser-typography",
       "browser-text-size", "keyboard-sets", "browser-keyboard-set",
     ] as StoreId[]

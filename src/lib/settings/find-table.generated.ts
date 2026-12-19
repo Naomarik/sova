@@ -275,7 +275,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "themes": [],
   "keyboard": [],
   "mesh": [],
-  "public-links": [],
+  "public-links": [["address","Address",1,[]],["where","Where links open",1,["public-links.route"]],["free","Cloudflare Free",1,[]],["account","Cloudflare Account",1,["public-links.account","public-links.account-token"]],["gateway","Gateway on this host",1,["public-links.gateway"]],["hosts-sending","Hosts sending links here",1,[]],["through","Through another computer",1,["public-links.ingress-port"]],["visitors","Visitor logging",1,["public-links.log-visitors","public-links.forward-ip"]]],
   "outreach": [],
   "voice": [],
   "experimental": [],

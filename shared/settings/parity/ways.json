@@ -196,6 +196,11 @@
       "kind": "way-in",
       "text": "Key editor opens Keyboard focused on requested action — saves: n/a; kept: browser; src/lib/keyboard-sets.ts:364",
       "to": "way:key-editor"
+    },
+    "WAY-040": {
+      "kind": "way-in",
+      "text": "New in the rebuild, not on today's screen (design J's J-153): the Antigravity Account link in Experimental's Features opens Accounts at the Antigravity provider part, shown only while Antigravity is saved on — saves: n/a; kept: browser; src/lib/experimental-account-link.ts",
+      "to": "way:experimental.account"
     }
   },
   "dropped": {}

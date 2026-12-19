@@ -87,6 +87,7 @@ export const WAYS: readonly WayIn[] = [
   way({ id: "baton-strip", kind: "opener", label: "The hand-off strip", opens: ["public-links"], by: ["src/components/BatonStrip.tsx"] }),
   way({ id: "share-sheet", kind: "opener", label: "The share sheet", opens: ["public-links"], by: ["src/components/ShareSheet.tsx"] }),
   way({ id: "share-page", kind: "opener", label: "The share page", opens: ["public-links"], by: ["src/components/SharePage.tsx"] }),
+  way({ id: "experimental.account", kind: "opener", label: "Experimental's Antigravity Account link", opens: ["accounts"], at: ["account"], by: ["src/lib/experimental-account-link.ts"] }),
 ];
 
 export const wayOf = (id: string): WayIn | undefined => WAYS.find((w) => w.id === id);

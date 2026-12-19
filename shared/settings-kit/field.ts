@@ -262,13 +262,28 @@ export interface FactBinding {
   error(): string | null;
 }
 
+/** One declared confirm option, as the ask offers it. */
+export interface ConfirmOptionAsk {
+  key: string;
+  label: string;
+  default: boolean;
+}
+
+/** A confirm's answer: go ahead or not, and each option's value by key. A plain boolean is yes/no with the defaults. */
+export type ConfirmAnswer = boolean | { yes: boolean; options: Readonly<Record<string, boolean>> };
+
 /**
- * A button's row: its declaration (label, confirm question, effects) and its press. `press` asks first through
- * `ask` when the declaration has a question, then runs over the page's transport.
+ * A button's row: its declaration (label, confirm question, options, effects) and its press. `press` asks first
+ * through `ask` when the declaration has a question, then runs over the page's transport.
  */
 export interface ActionBinding {
   readonly decl: Action;
-  press(ask: (question: string) => Promise<boolean>): Promise<SaveOutcome>;
+  /**
+   * Asks first, through `ask(question, options)`: the declaration's confirm words (or the screen's built ones) and its
+   * `confirmOptions` (empty when none). `ask` answers the yes/no and each option's value; a plain boolean leaves each
+   * option at its `default`. While it runs, `running()` is true and a second press is skipped as busy.
+   */
+  press(ask: (question: string, options: readonly ConfirmOptionAsk[]) => Promise<ConfirmAnswer>): Promise<SaveOutcome>;
   running(): boolean;
   error(): SaveFailure | null;
   disabled(): string | null;
@@ -313,11 +328,15 @@ export type RowCopy<T> = {
 } & (null extends T
   ? {
       /**
-       * A model setting that may hold none: a two-way choice before its picker. `none` (`<id>#none`) picks none; `some`
-       * (`<id>#model`) opens the picker, and nothing is picked until a whole choice is (the model row's own state).
-       * Words only.
+       * A model setting that may hold none: how its row offers "none".
+       * - `form: "cards"` (left out): the two cards: `none` (`<id>#none`) picks null; `some` (`<id>#model`) opens the
+       *   picker, nothing picked until a whole choice is (the row's own state).
+       * - `form: "switch"`: one switch labelled `label` (`<id>#none`): on shows the picker under `<id>#model`; off picks
+       *   null and draws `offLine` under the switch ("No fallback: …"). Turning it on is the same "start choosing" the
+       *   cards' `some` does (the model row's own behaviour, no half-made value): the value stays null until a whole
+       *   model is picked, and turning it off picks null.
        */
-      none?: { none: OptionCopy; some: OptionCopy };
+      none?: { form?: "cards"; none: OptionCopy; some: OptionCopy } | { form: "switch"; label: string; offLine: string };
     }
   : { none?: never }) &
   (IsChoice<T> extends true ? { choices: { readonly [K in ChoiceKey<T>]: OptionCopy } } : { choices?: { readonly [K in ChoiceKey<T>]?: OptionCopy } });
@@ -347,5 +366,10 @@ export interface ButtonRowProps {
  */
 export interface EditorProps<Ids extends SettingOnlyId> {
   fields: { readonly [I in Ids]: FieldBinding<ValueOf<I>> };
+  /**
+   * One part of one of its settings, bound by its form (`FormBinding.part`): the Editor host passes its own form's
+   * `part`, so an editor's parts are the form's (their typed text, rule, dirty and save are the form's).
+   */
+  part<I extends Ids, P>(id: I, spec: PartSpec<ValueOf<I>, P>): PartBinding<P>;
   copy?: Readonly<Record<string, string>>;
 }

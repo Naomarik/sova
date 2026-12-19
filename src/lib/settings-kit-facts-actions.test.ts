@@ -4,11 +4,12 @@
 // FactRow and ButtonRow (src/components/form/page.tsx, rendered with Solid's SSR build).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ConfirmOptionAsk, FactBinding, Page, SaveOutcome, Transport } from "../../shared/settings-kit";
+import { action as declareAction } from "../../shared/settings/declare";
 import { SETTINGS } from "../../shared/settings/index";
 import { createAction } from "./settings-kit/actions";
 import { plainCells } from "./settings-kit/cells";
-import { createFact, FACT_READ_FAILED } from "./settings-kit/facts";
+import { createFact } from "./settings-kit/facts";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -21,6 +22,12 @@ const html = (f: () => unknown) =>
     .replace(/<!--[\s\S]*?-->/g, "");
 
 const okTransport: Transport = async () => Response.json({});
+
+// A fact's options are required, and `failed` with them: the kit has no failure words of its own (no kit default).
+// @ts-expect-error a fact needs its screen's options
+export const factWithoutOptions = createFact(SETTINGS["general.version"], async () => null, okTransport, plainCells);
+// @ts-expect-error and its options must say what a failed read says
+export const factWithoutWords = createFact(SETTINGS["general.version"], async () => null, okTransport, plainCells, {});
 
 test("createFact: reads through the transport at once, loading until the answer, text or error, reload again", async () => {
   const version = SETTINGS["general.version"];
@@ -37,7 +44,7 @@ test("createFact: reads through the transport at once, loading until the answer,
     if (fail) throw fail;
     return answer;
   };
-  const fact = createFact(version, read, t, plainCells);
+  const fact = createFact(version, read, t, plainCells, { failed: "Couldn't read the version." });
   assert.equal(fact.decl, version);
   assert.equal(fact.loading(), true, "starts loading as it is made");
   await fact.reload();
@@ -52,7 +59,7 @@ test("createFact: reads through the transport at once, loading until the answer,
   fail = new Error("The server isn't reachable.");
   await fact.reload();
   assert.equal(fact.loading(), false);
-  assert.equal(fact.error(), FACT_READ_FAILED, "the kit's words, never the server's");
+  assert.equal(fact.error(), "Couldn't read the version.", "the screen's words, never the server's");
   assert.equal(fact.reason(), "The server isn't reachable.");
   fail = null;
   answer = "v0.43.0 · def5678";
@@ -64,7 +71,7 @@ test("createFact: reads through the transport at once, loading until the answer,
 test("createFact: a read that answers after a newer reload is ignored", async () => {
   const pending: ((s: string | null) => void)[] = [];
   const read = () => new Promise<string | null>((resolve) => pending.push(resolve));
-  const fact = createFact(SETTINGS["general.version"], read, okTransport, plainCells);
+  const fact = createFact(SETTINGS["general.version"], read, okTransport, plainCells, { failed: "Couldn't read the version." });
   const second = fact.reload();
   const third = fact.reload();
   assert.equal(pending.length, 3, "the first read and two reloads");
@@ -166,6 +173,75 @@ test("createAction: a confirmBy declaration needs the screen's question builder;
   assert.deepEqual(declined, { status: "skipped", why: "clean" });
 });
 
+test("Extensions' four confirmBy declarations ask the shared builders' own words (item 55)", async () => {
+  const { reviewTitle, removeQuestion } = await import("../../shared/extension-questions");
+  const TITLE = "Stand-in";
+  const fill = (words: string) => words.replace("{title}", TITLE);
+  for (const [id, mode] of [
+    ["extensions.add", "install"],
+    ["extensions.approve", "approve"],
+    ["extensions.choose-folder", "folder"],
+  ] as const) {
+    const decl = SETTINGS[id];
+    assert.deepEqual(decl.confirmBy, { module: "shared/extension-questions.ts", name: "reviewTitle" }, id);
+    const built = reviewTitle(mode, TITLE);
+    assert.equal(built, fill(decl.confirm!), `${id}: the declared question is the builder's words`);
+    const asked: string[] = [];
+    // The screen's question is the builder's output, not a literal: the words asked equal what the builder built.
+    const action = createAction(decl, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => reviewTitle(mode, TITLE) });
+    assert.deepEqual(await action.press(async (q) => (asked.push(q), false)), { status: "skipped", why: "clean" });
+    assert.deepEqual(asked, [built], `${id}: the question asked is the builder's own output`);
+  }
+  const remove = SETTINGS["extensions.remove"];
+  assert.deepEqual(remove.confirmBy, { module: "shared/extension-questions.ts", name: "removeQuestion" });
+  const built = removeQuestion(TITLE);
+  assert.equal(built, fill(remove.confirm!));
+  const asked: string[] = [];
+  const action = createAction(remove, async () => ({ status: "saved", notes: [] }), okTransport, plainCells, { question: () => removeQuestion(TITLE) });
+  await action.press(async (q) => (asked.push(q), false));
+  assert.deepEqual(asked, [built]);
+});
+
+test("createAction: a confirm's options are offered with their declared defaults and the run gets each value (a plain boolean means the defaults)", async () => {
+  const probe = declareAction({
+    id: "extensions.probe-confirm",
+    label: "Probe",
+    confirm: "Do it?",
+    confirmOptions: [
+      { key: "delete-data", label: "Also delete its data" },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    effects: [{ context: "extensions", when: "at-once", by: ["server/app.ts"] }],
+  });
+  const runs: Record<string, boolean>[] = [];
+  const binding = createAction(probe, async (_t, chosen) => (runs.push({ ...chosen }), { status: "saved", notes: [] }), okTransport, plainCells);
+  let askedQ = "";
+  let askedOptions: readonly ConfirmOptionAsk[] = [];
+  const out = await binding.press(async (q, options) => {
+    askedQ = q;
+    askedOptions = options;
+    return true;
+  });
+  assert.equal(askedQ, "Do it?");
+  assert.deepEqual(
+    askedOptions,
+    [
+      { key: "delete-data", label: "Also delete its data", default: false },
+      { key: "keep-copy", label: "Keep a copy", default: true },
+    ],
+    "each option is offered with a boolean default: off unless declared on",
+  );
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.deepEqual(runs[0], { "delete-data": false, "keep-copy": true }, "a plain yes leaves each option at its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": true } }));
+  assert.deepEqual(runs[1], { "delete-data": true, "keep-copy": true }, "chosen values reach the run; a key left out is its default");
+  await binding.press(async () => ({ yes: true, options: { "delete-data": false, "keep-copy": false } }));
+  assert.deepEqual(runs[2], { "delete-data": false, "keep-copy": false });
+  const before = runs.length;
+  assert.deepEqual(await binding.press(async () => ({ yes: false, options: { "delete-data": true } })), { status: "skipped", why: "clean" }, "no: nothing runs");
+  assert.equal(runs.length, before);
+});
+
 const page: Page<"general"> = {
   screen: "general",
   sections: [
@@ -182,7 +258,7 @@ const page: Page<"general"> = {
 
 test("PageView draws a page's fact and button items through the kit's rows, with their words and marks", async () => {
   const factDecl = SETTINGS["general.chats-folder"];
-  const fact = createFact(factDecl, async () => "~/sova/chats", okTransport, plainCells);
+  const fact = createFact(factDecl, async () => "~/sova/chats", okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   await fact.reload();
   const action = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const out = html(() =>
@@ -207,7 +283,7 @@ test("PageView draws a page's fact and button items through the kit's rows, with
 test("PageView: a fact still reading says Reading…, a failed one says its screen's words (never the server's), and an unbound fact or button throws", async () => {
   let release!: (s: string | null) => void;
   let pending = new Promise<string | null>((resolve) => (release = resolve));
-  const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells);
+  const fact = createFact(SETTINGS["general.chats-folder"], () => pending, okTransport, plainCells, { failed: "Couldn't read the chats folder." });
   const action = createAction(SETTINGS["general.check-now"], async () => ({ status: "saved", notes: [] }), okTransport, plainCells);
   const loading = html(() =>
     PageView({ page, forms: [], words: { readFailed: "x" }, facts: { "general.chats-folder": fact }, actions: { "general.check-now": action } }),
@@ -231,10 +307,10 @@ test("PageView: a fact still reading says Reading…, a failed one says its scre
   await own.reload();
   assert.match(drawn(own), /<span class="field-error" role="alert">Couldn't read the chats folder\.<\/span>/);
   assert.equal(own.reason(), SERVER, "the server's text is kept for a log");
-  const plain = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells);
-  await plain.reload();
-  assert.match(drawn(plain), new RegExp(`<span class="field-error" role="alert">${FACT_READ_FAILED}</span>`));
-  for (const f of [own, plain]) assert.doesNotMatch(drawn(f), /ENOENT/, "the server's text is never drawn");
+  const other = createFact(SETTINGS["general.chats-folder"], throws, okTransport, plainCells, { failed: "The chats folder couldn't be read." });
+  await other.reload();
+  assert.match(drawn(other), /<span class="field-error" role="alert">The chats folder couldn't be read\.<\/span>/, "each fact says its own screen's words");
+  for (const f of [own, other]) assert.doesNotMatch(drawn(f), /ENOENT/, "the server's text is never drawn");
   assert.throws(
     () => html(() => PageView({ page, forms: [], words: { readFailed: "x" }, actions: { "general.check-now": action } })),
     /general's page draws the fact general\.chats-folder, which the screen doesn't bind/,
@@ -270,7 +346,7 @@ test("a fact can read a field's draft: an unsaved pick shows its own price, the 
     return pick?.model ? PRICES[pick.model] : undefined;
   };
   // The server prices only what is saved.
-  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Its price shows once saved.", okTransport, plainCells, { draft: priceOfPick });
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Its price shows once saved.", okTransport, plainCells, { draft: priceOfPick, failed: "Couldn't read the price." });
   await fact.reload();
   assert.equal(fact.text(), "Its price shows once saved.", "with no edit, the server's line");
   field.pick({ model: "openai/gpt-5.2" } as never);
@@ -298,7 +374,7 @@ test("a fact says nothing of its own while its page's read failed: the banner al
   const { FORMS } = await import("./settings-forms/index");
   const forms = formsOver(FORMS.alignment, { read: "fail" });
   for (const f of forms) await f.load();
-  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells);
+  const fact = createFact(SETTINGS["memory.how-it-works"], async () => "Kept per chat, in layers.", okTransport, plainCells, { failed: "Couldn't read how memory works." });
   await fact.reload();
   const factPage: Page<"memory"> = { screen: "memory", sections: [{ id: "how", title: "How memory works", items: [{ fact: "memory.how-it-works" }] }] };
   const draw = (facts: Record<string, FactBinding>) => html(() => PageView({ page: factPage, forms, words: { readFailed: "Couldn't read the memory settings." }, facts }));

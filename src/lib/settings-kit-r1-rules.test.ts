@@ -171,6 +171,23 @@ test("a named state may draw busy only a button it has running; a row busy as if
   assert.deepEqual(busyInState(rowOfButton, running), [rowOfButton], "the button's row is busy only while the page reads");
 });
 
+test("a named state may draw busy a loading mark it declares (R1State.loading), and nothing else undeclared", async () => {
+  const { busyInState, staleLoading } = await import("./settings-kit/r1.test.helper");
+  // Extensions' Add: the reused FolderPicker's list, loading under extensions.add#folders.
+  const folders = `<div class="folder-list" data-item="extensions.add#folders" aria-busy="true">`;
+  const drawn = `<div>${folders}Loading…</div></div>`;
+  assert.deepEqual(busyInState(drawn, new Set(), new Set(["extensions.add#folders"])), [], "a declared loading mark is allowed");
+  assert.deepEqual(busyInState(drawn, new Set()), [folders], "an undeclared loading mark is refused");
+  const other = `<div class="row-text" data-item="extensions.add#name" aria-busy="true">`;
+  assert.deepEqual(busyInState(`${drawn}${other}</div>`, new Set(), new Set(["extensions.add#folders"])), [other], "another busy element stays refused");
+  const unmarked = `<ul aria-busy="true">`;
+  assert.deepEqual(busyInState(`${unmarked}</ul>`, new Set(), new Set(["extensions.add#folders"])), [unmarked], "a busy element with no mark is refused");
+  // A declared mark the state draws not busy (or not at all) is stale.
+  assert.deepEqual(staleLoading(drawn, ["extensions.add#folders"]), []);
+  assert.deepEqual(staleLoading(`<div data-item="extensions.add#folders">x</div>`, ["extensions.add#folders"]), ["extensions.add#folders"]);
+  assert.deepEqual(staleLoading("<div></div>", ["extensions.add#folders"]), ["extensions.add#folders"]);
+});
+
 test("R1: a form not read draws no problem: the kit's boxes, reading or after a failed read, are never red with their rule", async () => {
   const { unreadProblems } = await import("./settings-kit/r1.test.helper");
   const { bindForTest } = await import("./settings-kit/testing.test.helper");
@@ -279,9 +296,10 @@ async function bannerCheck(
     return { out: draw(forms), sentences: screen.sentencesOf(form), immediate: form.saves === "immediate", forms };
   };
   const read = await state({ read: "fail" }, null);
+  const pageTitle = specs.length > 1 ? (pageWords as { readFailedPage?: string }).readFailedPage : undefined;
   return bannerProblems(s, {
     ready: (await state({}, null)).out,
-    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf) },
+    readFailed: { out: read.out, sentences: read.forms.map(screen.sentencesOf), ...(pageTitle !== undefined ? { pageTitle } : {}) },
     saveFailed: await Promise.all(specs.map((_, i) => state({ write: "fail" }, i))),
     partial: await state({ write: "partial" }, 0),
     savedWithNotes: await state({ write: "notes" }, 0),
@@ -377,6 +395,117 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
+test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
+  const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+  const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", view(), [drawnView]), ["view v: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), ["<p>nothing</p>"]), ["view v: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView, drawnView]), [], "one state drawing it is enough");
+  // Item 80's addition: a view declares the actions it draws (Summaries' shorten titles).
+  const drawnAction = (actions?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const viewWithAction = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(), [viewWithAction]), ["view v: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), ["<p>nothing</p>"]), ["view v: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", drawnAction(["general.check-now"]), [viewWithAction, viewWithAction]), [], "one state drawing it is enough");
+  assert.deepEqual(
+    declaredDrawnProblems("general", [{ view: "v", parts: ["general.summary-line"] }] as never, [drawnView + viewWithAction.replace("</div>", '<span data-item="general.version">v</span></div>')]),
+    ["view v: draws fact general.version, which it doesn't declare (facts)", "view v: draws action general.check-now, which it doesn't declare (actions)"],
+    "a view's facts and actions are each checked both ways",
+  );
+});
+
+test("item 59: R1 requires a titled section's live suffix inside its heading mark after the title (a quote of Sources · 4 matches)", async () => {
+  const { suffixProblems, textsOfMark, unsaidWords } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "search", sections: [{ id: "sources", title: "Sources", suffix: "sources-count", items: [] }] } as never;
+  const good = '<h3 data-item="frame:search#section-sources">Sources · 4</h3>';
+  assert.deepEqual(suffixProblems(page, good, () => " · 4"), [], "the heading carries the title and its suffix");
+  assert.deepEqual(suffixProblems(page, '<h3 data-item="frame:search#section-sources">Sources</h3>', () => " · 4"), ['sources: its heading doesn\'t carry its suffix "· 4"'], "a suffix drawn outside the heading mark is red");
+  assert.deepEqual(suffixProblems(page, good, () => null), ["sources: names the view sources-count, which the screen doesn't draw"], "a suffix naming no view the screen draws is red");
+  assert.deepEqual(suffixProblems(page, "<p>nothing</p>", () => " · 4"), ["sources: its heading (frame:search#section-sources) isn't drawn"], "a missing heading is red");
+  assert.deepEqual(unsaidWords('"Sources · 4"', textsOfMark("frame:search#section-sources", good, [])), [], "a quote of Sources · 4 matches inside the heading mark");
+});
+
+test("item 85: R1 requires ONE load-error banner for the page, titled by readFailedPage when a page has several forms", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const empty = "<div></div>";
+  const sentences = [{ readFailed: "Couldn't read A.", readUnchanged: "Nothing was changed.", saveFailed: "Couldn't save the change.", saveUnchanged: "Your saved setting is unchanged.", savedWithNotes: "Saved, with notes." }];
+  const pageTitle = "Couldn't load the alignment settings.";
+  const bannerHtml = (title: string, body: string) => `<div data-item="frame:alignment#load-error"><p>${title}</p><p>${body}</p><button>Try Again</button></div>`;
+  const renders = (readOut: string, pageTitle?: string) => ({
+    ready: empty,
+    readFailed: { out: readOut, sentences, ...(pageTitle !== undefined ? { pageTitle } : {}) },
+    saveFailed: [],
+    partial: { out: `<div data-item="frame:alignment#save-error">${sentences[0]!.saveFailed} one part.</div>`, sentences: sentences[0]!, immediate: false },
+    savedWithNotes: { out: `<div data-item="frame:alignment#save-notes">${sentences[0]!.savedWithNotes} ${R1_NOTES.join(" ")}</div>`, sentences: sentences[0]!, immediate: false },
+  });
+  assert.deepEqual(bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed."), pageTitle)), [], "one banner saying the page's title passes");
+  const two = bannerProblems("alignment", renders(bannerHtml(pageTitle, "boom. Nothing was changed.") + bannerHtml(pageTitle, "second. Nothing was changed."), pageTitle));
+  assert.ok(two.some((p) => /the read-failed state draws 2 load-error banners, not one/.test(p)), `two banners are red: ${two.join(" | ")}`);
+  const wrongTitle = bannerProblems("alignment", renders(bannerHtml("Couldn't read A.", "boom. Nothing was changed."), pageTitle));
+  assert.ok(wrongTitle.some((p) => p.includes(`the read-failed banner doesn't say "${pageTitle}"`)), `a missing readFailedPage title is red: ${wrongTitle.join(" | ")}`);
+});
+
+test("item 81: R1 gathers every failure of a run: two independent faults are both reported, and each alone is red", async () => {
+  const { r1Failures } = await import("./settings-kit/r1.test.helper");
+  const unquoted = { "ALN-014": { default: "the stored value of Technical, never shown" } };
+  const parts = {
+    component: new URL("../components/AlignmentSettings.tsx", import.meta.url),
+    words: "ALIGNMENT_WORDS",
+    views: "ALIGNMENT_VIEWS",
+    unquoted,
+  };
+  const staleUnquoted = { unquoted: { ...unquoted, "ALN-001": { "not one of its quoted words": "why" } } };
+  const bogusProven = { provenBy: { "ALN-999": { file: "src/lib/settings-kit-r1-rules.test.ts", test: "no such test" } } };
+  const quote = await r1Failures("alignment", { ...parts, ...staleUnquoted });
+  assert.equal(quote.length, 1, `one fault, one failure: ${quote.join(" | ")}`);
+  assert.match(quote[0]!, /unquoted entries that exempt nothing: ALN-001: "not one of its quoted words" isn't one of its quoted words/);
+  const proven = await r1Failures("alignment", { ...parts, ...bogusProven });
+  assert.equal(proven.length, 1, `the other fault alone is red too: ${proven.join(" | ")}`);
+  assert.match(proven[0]!, /provenBy entries that don't hold: ALN-999: no such parity item on this screen/);
+  const both = await r1Failures("alignment", { ...parts, ...staleUnquoted, ...bogusProven });
+  assert.equal(both.length, 2, `both faults are reported together: ${both.join(" | ")}`);
+  assert.ok(both.some((f) => /unquoted entries that exempt nothing/.test(f)), "the quote failure is reported");
+  assert.ok(both.some((f) => /provenBy entries that don't hold/.test(f)), "the provenBy failure is reported");
+  // A broken fixture whose connected view draws nothing: its missing mark and the quote lost with it are reported
+  // too, and a mark fault plus an independent quote fault are both red in the same run.
+  const broken = { component: new URL("./settings-kit/r1-faults.test.helper.tsx", import.meta.url), words: "FAULT_WORDS", views: "FAULT_VIEWS" };
+  const missing = await r1Failures("alignment", { ...broken, unquoted });
+  assert.ok(missing.some((f) => /parity items missing their data-item mark: ALN-006 → alignment\.eagerness#profiles/.test(f)), `the missing mark is reported: ${missing.join(" | ")}`);
+  assert.ok(missing.some((f) => /parity items whose quoted words aren't inside their marked element: ALN-006/.test(f)), `the quote lost with it is reported: ${missing.join(" | ")}`);
+  const two = await r1Failures("alignment", { ...broken, ...staleUnquoted });
+  assert.ok(two.some((f) => /parity items missing their data-item mark: ALN-006/.test(f)), "the mark fault is reported");
+  assert.ok(two.some((f) => /unquoted entries that exempt nothing: ALN-001/.test(f)), "the quote fault is reported");
+});
+
+test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
+  const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
+  const { announcement } = await import("./ui-state");
+  const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
+  const component = new URL("./settings-kit/r1-states.test.helper.tsx", import.meta.url);
+  const screen = await loadR1Screen("alignment", { component, words: "STATE_WORDS", states: "STATE_ANNOUNCE" });
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const page = { screen: "alignment", sections: [{ id: "review", title: "Review", items: [{ row: "alignment.review" }] }] };
+  const named = await drawNamedStates(screen, page as never, STATE_SPECS, html);
+  assert.deepEqual(named.map((n) => n.spoken), ["Review is on.", ""], "the live region's words, read in the announcing state and cleared after");
+  assert.equal(announcement(), "", "the announcement never leaks past its state");
+  // The quote is said in the state that announces, and unsaid in the quiet state that draws the same mark.
+  const text = '"Review is on."';
+  const to = "alignment.review";
+  const said = (n: typeof named[number]) => textsOfMark(to, named[0]!.out, [n.out], [n.spoken]);
+  assert.deepEqual(unsaidWords(text, said(named[0]!)), [], "an announcement counts as drawn text");
+  assert.deepEqual(unsaidWords(text, said(named[1]!)), ["Review is on."], "a quiet state says none of it");
+  assert.deepEqual(unsaidWords(text, textsOfMark(to, named[0]!.out, [named[0]!.out])), ["Review is on."], "a quote nowhere drawn is unsaid");
+});
+
 test("R1's named states: the buttons a state has running are the ones it may draw busy", async () => {
   const { loadR1Screen, drawNamedStates, busyInState } = await import("./settings-kit/r1.test.helper");
   const { STATE_SPECS } = await import("./settings-kit/r1-states.test.helper");
@@ -390,4 +519,296 @@ test("R1's named states: the buttons a state has running are the ones it may dra
   assert.match(n!.out, /<button[^>]*data-item="alignment\.reset"[^>]*aria-busy="true"/);
   assert.deepEqual(busyInState(n!.out, n!.running), [], "the running button refused");
   assert.equal(busyInState(n!.out, new Set()).length, 1);
+});
+
+/** A screen of composites only (r1-composite.test.helper.tsx), each drawn by one of its editors; R1's renders of it. */
+async function compositeScreen(screenId: "public-links" | "extensions", editor: string) {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const fx = await import("./settings-kit/r1-composite-specs.test.helper");
+  const screen = await r1.loadR1Screen(screenId, { component: new URL("./settings-kit/r1-composite.test.helper.tsx", import.meta.url), words: "COMPOSITE_WORDS", editors: "COMPOSITE_EDITORS", states: "COMPOSITE_STATES" });
+  const specs = screenId === "public-links" ? fx.GATEWAY_SPECS : fx.TRUST_SPECS;
+  const { renderToString } = await import("solid-js/web");
+  const page = { screen: screenId, sections: [{ id: "all", title: "All", items: [{ editor, settings: specs[0]!.settings }] }] };
+  const draw = (forms: readonly import("../../shared/settings-kit").FormBinding<any>[]) =>
+    renderToString((() => screen.PageView({ page: page as never, forms, words: screen.words, editors: screen.editors })) as never)
+      .replace(/ data-hk="[^"]*"/g, "")
+      .replace(/<!--[\s\S]*?-->/g, "");
+  return { r1, fx, screen, specs, draw, page, html: (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "") };
+}
+
+type Forms = readonly import("../../shared/settings-kit").FormBinding<any>[];
+
+/**
+ * The other way an editor may draw a composite: its root alone (`data-item="<id>"`) says it all, busy while reading,
+ * and its controls carry no part mark. Made from the fixture's render: the part marks taken off (a part's failure line
+ * becomes the root's `<id>#failed`), the root busy until read.
+ */
+const rootOnly = (id: string) => (out: string, forms: Forms) =>
+  out
+    .replace(new RegExp(`data-item="${id.replace(/\./g, "\\.")}#[a-zA-Z]+#failed"`, "g"), `data-item="${id}#failed"`)
+    .replace(new RegExp(` data-item="${id.replace(/\./g, "\\.")}#(?!problems"|failed")[a-zA-Z]+"`, "g"), "")
+    .replace(`data-item="${id}"`, forms[0]!.loaded() ? `data-item="${id}"` : `data-item="${id}" aria-busy="true"`);
+
+const asDrawn = (out: string) => out;
+
+test("R1 drives a composite through the parts its editor binds: a valid edit of a part, its rows busy while reading, Changed and named by the part", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    // Reading: the parts are bound as the editor draws, and the composite is busy (each part row, or its root).
+    const reading = r1.formsOver(specs);
+    const readingOut = show(reading);
+    assert.deepEqual(r1.partsOf(reading[0]!, fx.GW).map((p) => p.decl.id), [`${fx.GW}#publicUrl`, `${fx.GW}#port`], `${variant}: the editor's parts aren't recorded`);
+    assert.ok(r1.drawnRows(readingOut, reading).length > 0, `${variant}: no row of the composite drawn while reading`);
+    assert.deepEqual(r1.readingRowProblems(readingOut, reading), [], `${variant}: reading`);
+    // Read: nothing busy; an edit of a part is a valid edit of the form, and its row (or the root) says Changed.
+    const forms = r1.formsOver(specs);
+    for (const f of forms) await f.load();
+    assert.deepEqual(r1.stillBusyRows(show(forms), forms), [], `${variant}: read`);
+    assert.equal(r1.makeDirty(forms), `${fx.GW}#publicUrl`, `${variant}: the edit isn't the first part's`);
+    assert.ok(forms[0]!.dirty() && forms[0]!.problem() === null);
+    assert.deepEqual(r1.changedRowProblems(show(forms), forms), { checked: 1, problems: [] }, `${variant}: changed`);
+    assert.deepEqual(r1.rowNameProblems(show(forms), forms), [], `${variant}: a part row is named by its part's label`);
+  }
+});
+
+test("R1 over composites: a part row without Changed after its edit, and one still busy after the read, are red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  draw(forms);
+  r1.makeDirty(forms);
+  const out = draw(forms);
+  const url = `${fx.GW}#publicUrl`;
+  // The part row's Changed taken off; then the root's, when the root alone says it.
+  const noChanged = (html: string) => html.replace(/<span class="chip row-changed"[\s\S]*?<\/span>\s*<span class="visually-hidden"[^>]*>\s*Changed\s*<\/span>/g, "");
+  assert.notEqual(noChanged(out), out);
+  assert.deepEqual(r1.changedRowProblems(noChanged(out), forms).problems, [`the changed row ${url} draws no Changed word`]);
+  assert.deepEqual(r1.changedRowProblems(noChanged(rootOnly(fx.GW)(out, forms)), forms).problems, [`the changed row ${fx.GW} draws no Changed word`]);
+  // The port's row left busy once read.
+  const port = `${fx.GW}#port`;
+  assert.deepEqual(r1.stillBusyRows(out.replace(`data-item="${port}"`, `data-item="${port}" aria-busy="true"`), forms), [port]);
+  // While reading, a part row that isn't busy (and no busy root) is red; a busy root covers its parts; a root alone must be busy.
+  const reading = r1.formsOver(specs);
+  const readingOut = draw(reading);
+  const portRow = r1.elementsOf(readingOut, port)[0]!;
+  const notBusy = readingOut.replace(portRow, portRow.replace(/^(<[^>]*?)\saria-busy="true"/, "$1"));
+  assert.deepEqual(r1.readingRowProblems(notBusy, reading), [port]);
+  assert.deepEqual(r1.readingRowProblems(notBusy.replace(`data-item="${fx.GW}"`, `data-item="${fx.GW}" aria-busy="true"`), reading), []);
+  assert.deepEqual(r1.readingRowProblems(rootOnly(fx.GW)(readingOut, reading).replace(`data-item="${fx.GW}" aria-busy="true"`, `data-item="${fx.GW}"`), reading), [fx.GW]);
+});
+
+test("R1 over composites: a form's check across a composite's parts is said under <id>#problems; a page saying it nowhere is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  for (const [variant, as] of [["part rows", asDrawn], ["root only", rootOnly(fx.GW)]] as const) {
+    const show = (forms: Forms) => as(draw(forms), forms);
+    assert.deepEqual(await r1.checkLineProblems(() => r1.formsOver(specs), show), { states: 1, problems: [] }, `${variant}: said`);
+    const silent = (forms: Forms) => show(forms).replace(new RegExp(`<span[^>]*data-item="${fx.GW}#problems"[^>]*>[^<]*</span>`), "");
+    assert.deepEqual(
+      await r1.checkLineProblems(() => r1.formsOver(specs), silent),
+      { states: 1, problems: [`Gateway: "${fx.LAST_PORT}" (its check, after an edit of ${fx.GW}#port) is said under no <id>#problems line of its settings (${fx.GW}#problems)`] },
+      `${variant}: unsaid`,
+    );
+  }
+});
+
+test("R1 over an immediate composite: its failed change is said on the edited part's row (<id>#<key>#failed) or on the editor root (<id>#failed)", async () => {
+  const { r1, fx, screen, specs, draw } = await compositeScreen("extensions", "trust-rows");
+  const banners = (state: import("./settings-kit/r1.test.helper").FormState) =>
+    r1.bannerProblems("extensions", { ready: state.out, readFailed: { out: "", sentences: [] }, saveFailed: [state], partial: state, savedWithNotes: { ...state, out: "" } }).filter((p) => /failed save|partial save/.test(p));
+  for (const [variant, as, mark] of [
+    ["part rows", asDrawn, `${fx.TRUST}#browser#failed`],
+    ["root only", rootOnly(fx.TRUST), `${fx.TRUST}#failed`],
+  ] as const) {
+    const forms = r1.formsOver(specs, { write: "fail" });
+    for (const f of forms) await f.load();
+    draw(forms);
+    const edited = r1.makeDirty(forms);
+    assert.equal(edited, `${fx.TRUST}#browser`, variant);
+    await forms[0]!.save();
+    const out = as(draw(forms), forms);
+    assert.ok(r1.marksOf(out).has(mark), `${variant}: no ${mark}`);
+    const state = { out, sentences: screen.sentencesOf(forms[0]!), immediate: true, edited: edited! };
+    assert.deepEqual(banners(state), [], variant);
+    // The failure said on another setting's line: red.
+    assert.deepEqual(
+      banners({ ...state, out: out.replace(`data-item="${mark}"`, `data-item="extensions.installed#failed"`) }),
+      [
+        `an immediate form's failed save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+        `an immediate form's partial save of ${fx.TRUST}#browser isn't said under ${fx.TRUST}#browser#failed or ${fx.TRUST}#failed`,
+      ],
+      variant,
+    );
+  }
+});
+
+test("R1 over composites while their form saves: each part row's controls are off; one left on is red", async () => {
+  const { r1, fx, specs, draw } = await compositeScreen("public-links", "gateway-rows");
+  const r = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), draw);
+  assert.deepEqual(r, { states: 1, problems: [] });
+  // The port's box drawn on while its form saves.
+  const port = `${fx.GW}#port`;
+  const leftOn = (forms: Forms) => {
+    const out = draw(forms);
+    const row = r1.elementsOf(out, port)[0]!;
+    return out.replace(row, row.replace(/(<input\b[^>]*?)\sdisabled(?:="")?/, "$1"));
+  };
+  const on = await r1.controlsWhileEachSaves(() => r1.formsOver(specs, { write: "hang" }), leftOn);
+  assert.equal(on.problems.length, 1);
+  assert.match(on.problems[0]!, new RegExp(`^${port.replace(/\./g, "\\.")} \\(Gateway\\) is on while its own form saves`));
+});
+
+test("R1 primes a list composite's parts from the named state R1Parts.primeFrom names: with none, its empty list binds nothing and the message says where to name it", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  // As read: the list is empty (none by default), so the editor binds no part and nothing can be edited.
+  const bare = r1.formsOver(specs);
+  for (const f of bare) await f.load();
+  await r1.primerOf(screen, page as never, html)(bare);
+  assert.deepEqual(r1.partsOf(bare[0]!, fx.TRUST), []);
+  assert.equal(r1.makeDirty(bare), null);
+  assert.equal(
+    r1.noEditMessage("extensions", "the save-failed state", bare),
+    `r1: extensions: no drawn field can be changed to show the save-failed state: ${fx.TRUST} bind no parts as read (their editors draw no rows); name a named state whose editors draw them in R1Parts.primeFrom`,
+  );
+  // Primed from the screen's own state: its enter() lists one item, the editor draws its row, and a part is edited.
+  const forms = r1.formsOver(specs, { write: "fail" });
+  for (const f of forms) await f.load();
+  const drawPrimed = await r1.primerOf(screen, page as never, html, "trust#listed")(forms);
+  assert.equal(r1.makeDirty(forms), `${fx.TRUST}#browser`);
+  await forms[0]!.save();
+  assert.ok(r1.marksOf(drawPrimed()).has(`${fx.TRUST}#browser#failed`), "the primed state's render draws the failure on the item's row");
+  // A state the screen doesn't have is refused by name.
+  assert.throws(() => r1.primerOf(screen, page as never, html, "trust#nowhere"), /R1Parts\.primeFrom names "trust#nowhere", which isn't one of the screen's named states/);
+});
+
+test("R1 names a marked group (a composite's editor root) by its legend, or by aria-labelledby pointing at its section heading when that says the declaration's label; a nameless or differently named one is red", async () => {
+  const { r1, fx, screen, specs } = await compositeScreen("public-links", "gateway-rows");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // The editor's section: its heading's words are the label the declaration gives the composite.
+  const draw = (title: string, forms: Forms) =>
+    html(() =>
+      screen.PageView({
+        page: { screen: "public-links", sections: [{ id: "all", title, items: [{ editor: "gateway-rows", settings: specs[0]!.settings }] }] } as never,
+        forms,
+        words: screen.words,
+        editors: screen.editors,
+      }),
+    );
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  const legend = `<legend>Gateway on this host</legend>`;
+  const root = `<fieldset class="editor" data-item="${fx.GW}">`;
+  // Named by its legend, as the kit's rows are.
+  const byLegend = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(byLegend, forms), []);
+  // aria-labelledby pointing at the section heading: named by the heading, which says the declaration's label.
+  const byHeading = (title: string) =>
+    draw(title, forms)
+      .replace(legend, "")
+      .replace(root, `<fieldset class="editor" data-item="${fx.GW}" aria-labelledby="settings-public-links-all-title">`);
+  assert.deepEqual(r1.rowNameProblems(byHeading("Gateway on this host"), forms), []);
+  // The heading's words differ from the label: red.
+  assert.deepEqual(r1.rowNameProblems(byHeading("All"), forms), [`${fx.GW} is named "All", not "Gateway on this host"`]);
+  // A group with no name at all: red.
+  const bare = (out: string) => out.replace(/<fieldset class="editor" data-item="public-links\.gateway">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.GW}"></fieldset>`);
+  assert.notEqual(bare(byLegend), byLegend);
+  assert.deepEqual(r1.rowNameProblems(bare(byLegend), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+  // Changed: the editor root is drawn in the changed render too, and a nameless one fails there.
+  r1.makeDirty(forms);
+  const changed = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(changed, forms), []);
+  assert.deepEqual(r1.rowNameProblems(bare(changed), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+});
+
+test("R1's named states carry the forms they drew over, so a composite editor drawn only in a state is name-checked there", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  const named = await r1.drawNamedStates(screen, page as never, specs, html);
+  const listed = named.find((n) => n.name === "trust#listed")!;
+  assert.ok(listed, "the screen's named state isn't drawn");
+  assert.deepEqual(r1.rowNameProblems(listed.out, listed.forms), []);
+  // An editor root drawn in that state with no name fails.
+  const bare = listed.out.replace(/<fieldset class="editor" data-item="extensions\.link-trust">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.TRUST}"></fieldset>`);
+  assert.notEqual(bare, listed.out);
+  assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
+});
+
+test("R1 reads a screen's named states from a test helper module beside the component (R1Parts.helper) and refuses states exported by a component", async () => {
+  const { mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { fileURLToPath, pathToFileURL } = await import("node:url");
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const component = new URL("../components/AlignmentSettings.tsx", import.meta.url);
+  const dir = fileURLToPath(new URL("../../.cache/", import.meta.url));
+  mkdirSync(dir, { recursive: true });
+  const helperFile = join(dir, `r1-split-${process.pid}.test.helper.tsx`);
+  writeFileSync(helperFile, `export const HELPER_STATES = { "alignment.review#on": { shows: [], enter: () => ({}) } };\n`);
+  try {
+    // Words and views come from the component; the named states from the helper beside it.
+    const screen = await r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", helper: pathToFileURL(helperFile), states: "HELPER_STATES" });
+    assert.equal((screen.words as { readFailed: string }).readFailed, "Couldn't read the alignment settings.");
+    assert.ok(screen.views?.connected);
+    assert.deepEqual(Object.keys(screen.states ?? {}), ["alignment.review#on"]);
+    // R1Parts.helper must name a test helper, never a component.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, helper: component, words: "ALIGNMENT_WORDS" }),
+      /R1Parts\.helper must name a test helper module \(a \*\.test\.helper\.tsx file beside the component\), never a component/,
+    );
+    // A component exporting its R1 named states is refused.
+    await assert.rejects(
+      () => r1.loadR1Screen("alignment", { component, words: "ALIGNMENT_WORDS", views: "ALIGNMENT_VIEWS", states: "ALIGNMENT_VIEWS" }),
+      /AlignmentSettings\.tsx exports the R1 named states "ALIGNMENT_VIEWS": a screen's component exports no R1States; move them to a test helper beside it/,
+    );
+  } finally {
+    rmSync(helperFile, { force: true });
+  }
+});
+
+test("R1 reads a refused save both ways: a drawn row's <setting>#refused (role alert, the reason) leaves the banner its title alone; with no row saying it the banner carries the reason and unchanged sentence", async () => {
+  const { bannerProblems, R1_NOTES } = await import("./settings-kit/r1.test.helper");
+  const sentences = {
+    readFailed: "Couldn't read the decisions settings.",
+    readUnchanged: "Nothing was changed.",
+    saveFailed: "Couldn't save the change.",
+    saveUnchanged: "Your saved setting is unchanged.",
+    savedWithNotes: "Saved, with notes.",
+  };
+  const reason = "Fallback model: that model is off for subagents";
+  const banner = (body?: string) =>
+    `<div data-item="frame:decisions#save-error"><div class="banner banner-error"><p class="banner-title">Couldn't save the change.</p>${body === undefined ? "" : `<p class="banner-body">${body}</p>`}</div></div>`;
+  const notes = `<div data-item="frame:decisions#save-notes"><div class="banner banner-warn"><p class="banner-title">Saved, with notes.</p><p class="banner-body">${R1_NOTES.join("<br>")}</p></div></div>`;
+  const refusedRow = `<span class="field-error row-refused" role="alert" data-item="decisions.fallback#refused">${reason}. Your saved fallback model is unchanged.</span>`;
+  const state = (out: string, extra: { refused?: { setting: string }; reason?: string } = {}) => ({ out, sentences, immediate: false, ...extra });
+  const renders = (failed: ReturnType<typeof state>, partial = state(banner(`${reason}.`))) => ({
+    ready: "<div></div>",
+    readFailed: {
+      out: `<div data-item="frame:decisions#load-error"><div class="banner banner-error"><p class="banner-title">Couldn't read the decisions settings.</p><p class="banner-body">Nothing was changed.</p></div></div>`,
+      sentences: [],
+    },
+    saveFailed: [failed],
+    partial,
+    savedWithNotes: state(notes),
+  });
+  // A row says it: role alert under <setting>#refused with the reason's sentence, and the banner keeps its title alone.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))), []);
+  // The banner says it again (reason, or the unchanged sentence): red.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { refused: { setting: "decisions.fallback" }, reason }))), [
+    `the refused save's banner says the server's reason again: "${reason}."`,
+    `the refused save's banner says "Your saved setting is unchanged." again`,
+  ]);
+  // A refused row without role alert, or without the reason: red.
+  const noAlert = refusedRow.replace(' role="alert"', "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noAlert}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).includes('decisions.fallback#refused isn\'t role="alert"'));
+  const noReason = refusedRow.replace(`${reason}. `, "");
+  assert.ok(bannerProblems("decisions", renders(state(`${noReason}${banner()}`, { refused: { setting: "decisions.fallback" }, reason }))).some((p) => p.startsWith("the refused row doesn't say the server's reason")));
+  // No row says it: the banner must carry the reason and the unchanged sentence, and no refused line may be drawn.
+  assert.deepEqual(bannerProblems("decisions", renders(state(`${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))), []);
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(`${refusedRow}${banner(`${reason}. Your saved setting is unchanged.`)}`, { reason }))),
+    ["a failed save no row says draws a refused line: decisions.fallback#refused"],
+  );
+  assert.deepEqual(
+    bannerProblems("decisions", renders(state(banner(`${reason}.`), { reason }))),
+    [`a save that landed nothing doesn't say "Your saved setting is unchanged."`],
+  );
 });

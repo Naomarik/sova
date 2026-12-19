@@ -3,8 +3,9 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
+import type { ActionPartSpec } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -191,6 +192,32 @@ export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
 export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
 // @ts-expect-error an unchecked banner needs its button's words too
 export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
+
+// Item 52 (contract field): a button row draws over a declared action or a part of one (ButtonBinding). A part's
+// declaration is never an Action or Setting: its id carries "#<key>" and `of` names its base (action or setting).
+export const PART_BUTTON: ButtonRowProps = {
+  action: {
+    decl: { id: "voice.device-settings#entry", label: "Use These Settings", of: SETTINGS["voice.device-settings"] },
+    press: async () => ({ status: "saved", notes: [] }),
+    running: () => false,
+    error: () => null,
+    disabled: () => null,
+    asking: () => null,
+    typed: () => "",
+    input: () => {},
+  },
+};
+export const PART_OF_SETTING = (d: typeof SETTINGS["voice.device-settings"]): ActionPartDecl => ({ id: "voice.device-settings#entry", label: "Use These Settings", of: d });
+// @ts-expect-error a part's mark carries its key after the declaration's id
+export const PART_ID_NO_KEY: ActionPartDecl = { id: "voice.device-settings", label: "Use These Settings", of: SETTINGS["voice.device-settings"] };
+// @ts-expect-error a part belongs to an action or a setting, never a fact
+export const PART_OF_FACT: ActionPartDecl = { id: "voice.status#entry", label: "Entry", of: SETTINGS["voice.status"] };
+// @ts-expect-error a part binding carries its confirm state too
+export const PART_MISSING_CONFIRM_STATE: ActionPartBinding = { decl: PART_OF_SETTING(SETTINGS["voice.device-settings"]), press: async () => ({ status: "saved", notes: [] }), running: () => false, error: () => null, disabled: () => null };
+// Item 127/main-chat ruling: a part only shown while something is in progress opts out of find with find: false (plain data).
+export const PART_FIND_FALSE: ActionPartSpec = { key: "cancel", label: "Cancel", find: false };
+// @ts-expect-error only find: false is allowed: a part is findable unless it opts out
+export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", find: true };
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

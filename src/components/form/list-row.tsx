@@ -13,7 +13,7 @@
  * Marks: the row root `data-item="<id>"`; the hint/when line `"<id>#applies"`; copy notes `"<id>#<part>"`.
  */
 import { createSignal, Index, Show } from "solid-js";
-import type { RowProps } from "../../../shared/settings-kit";
+import type { RowDrawer, RowProps } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
 import { boxInput } from "./index";
 import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
@@ -150,3 +150,18 @@ export function ListRow(props: RowProps<string[]>) {
     </Show>
   );
 }
+
+/**
+ * PageView's drawer for a page `list` row (item 138): draws ListRow with the page's field and copy. Pass it in
+ * `PageView`'s `rowDrawers.list` from the screen's own module, so ListRow's code stays in that screen's chunk and
+ * never the shared page chunk.
+ */
+export const LIST_ROW_DRAWER: RowDrawer = (props) =>
+  ListRow({
+    get field() {
+      return props.field;
+    },
+    get copy() {
+      return props.copy;
+    },
+  } as never);

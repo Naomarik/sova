@@ -231,6 +231,8 @@ export const FIND_ROWS: readonly FindRow[] = [
   ["outreach.unlink","action","Unlink Number","unlink number unlink this number unlink logs this device out of whatsapp",["unlink number"],0,0,0],
   ["voice.model","choice","Model","model use this model in use whisper parakeet dictation speech to text",["model"],0,0,0],
   ["voice.device-settings","composite","This device's settings","this device s settings calibration decoding beam voice detection use these settings revert to previous",["this device s settings"],0,0,0],
+  ["voice.device-settings#entry","composite","Use These Settings","use these settings",["use these settings"],0,0,0],
+  ["voice.device-settings#revert","composite","Revert to Previous","revert to previous",["revert to previous"],0,0,0],
   ["voice.setup","action","Set Up Voice","set up voice install whisper cpp check again use cpu instead retry gpu cpu",["set up voice"],0,0,0],
   ["voice.cancel-setup","action","Cancel Setup","cancel setup stop setup",["cancel setup"],0,0,0],
   ["voice.repair","action","Repair","repair whisper server self test check files",["repair"],0,0,0],

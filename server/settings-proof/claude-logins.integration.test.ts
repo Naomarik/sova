@@ -5,11 +5,11 @@
 // pi-config extensions linked into the scratch agent dir. Their `claude` is the runner's stand-in
 // (scripts/fake-claude.mjs, first on PATH in this tier), which answers each turn naming the login directory it ran in
 // ("Fake answer from login <dir>."): an added login's id, or Claude Code's own directory (CLAUDE_CONFIG_DIR here,
-// signed in), and records each one-shot's login. The worker and summaries real-process cases were dropped to meet the
-// everyday integration budget: their place proofs (values, missing=default, refusals, save cycle, opened handles) and
-// the bindings' provenIn entries are in settings-proof/receiver-claude-logins-places.test.ts, and the worker child's
-// env is asserted at the fake spawn port in receiver-claude-provider.test.ts; the summaries env builder is
-// receiver-topic-outline-claude-cli.test.ts. The bindings' provenIn no longer names this file.
+// signed in), and records each one-shot's login. The unit place proofs are receiver-claude-logins-places.test.ts
+// (search), receiver-claude-provider.test.ts (a chat's and a worker's Claude child at the fake spawn port, the
+// running child held across a save) and receiver-topic-outline-claude-cli.test.ts (the summaries env); the real
+// one-shot summaries witness is claude-logins-summaries.integration.test.ts. The bindings' provenIn no longer names
+// this file.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

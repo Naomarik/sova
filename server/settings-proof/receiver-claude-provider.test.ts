@@ -7,6 +7,11 @@
 //   (which Sova's composer calls directly) resolves the pick through the same registry and refuses a
 //   login that is off or absent.
 // Settings covered: `accounts.claude-logins` and `accounts.claude-order` (file claude-accounts.json).
+// Also the places proven in the unit tier through the engine (proveOnePlace, binding saved through the app's
+// routes): a chat's and a worker's Claude child at its start, observed at the fake spawn port's
+// CLAUDE_CONFIG_DIR; a child held running across the save keeps its login, while the next child takes the new one.
+// Loads the in-process proof app for the screen's save (about 2 s alone; more under load).
+import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -24,13 +29,14 @@ after(() => {
   if (heldClaudeDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = heldClaudeDir;
   rmSync(root, { recursive: true, force: true });
+  dropScratchAgentDir();
 });
 
 // By computed paths: pi-config's provider code is outside Sova's root tsconfig program (ES2023 lib),
 // as server/team-member-tools.test.ts pulls the subagents extension.
 const pulled = (file: string): Promise<any> => import(new URL(`../../pi-config/extensions/claude-code/${file}`, import.meta.url).href);
 const { SessionBridge } = await pulled("provider/session-bridge.ts");
-const { registerProviderIfEnabled, CLAUDE_PROVIDER_FLAG } = await pulled("provider/index.ts");
+const { registerProviderIfEnabled, CLAUDE_PROVIDER_FLAG, CLAUDE_MODEL_FLAG, REGISTERED_MARKER } = await pulled("provider/index.ts");
 const { ClaudeLogins, writeAccounts, loginDir, DEFAULT_LOGIN_ID } = await import("../../pi-config/extensions/claude-code/accounts.ts");
 
 const A = "l-0000000a";
@@ -239,4 +245,233 @@ test("provider/index's /claude-login command acts on the registry: a login switc
   assert.equal(switched[0]!.to.id, B);
   assert.equal(switched[0]!.to.env.CLAUDE_CONFIG_DIR, loginDir(agentDir, B), "the login's own directory is handed to the bridge");
   assert.equal(switched[0]!.from.id, B, "with no recorded entry, the chat's would-be login is the order's first (B)");
+});
+
+// ── the chat and worker places, observed at the fake spawn port through the provider's loadout ──────────
+
+const { SETTINGS } = await import("../../shared/settings");
+const { proveOnePlace } = await import("./engine.test.helper");
+const { ACCOUNTS_BINDINGS } = await import("./bindings/accounts.test.helper");
+const { proofEnv } = await import("./harness.test.helper");
+import type { ProofEnv, SettingBinding } from "./engine.test.helper";
+
+const PROOF_OWN = join(scratchAgentDir, "own-claude");
+mkdirSync(join(scratchAgentDir, "sessions", "live"), { recursive: true });
+mkdirSync(join(PROOF_OWN, "projects"), { recursive: true });
+writeFileSync(join(PROOF_OWN, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fake", refreshToken: "fake", expiresAt: Date.now() + 8 * 3600_000 } }));
+const proofWorld = await proofEnv(scratchAgentDir);
+const proofEnvOf = (agentDir: string): NodeJS.ProcessEnv => ({
+  ...process.env,
+  PI_CODING_AGENT_DIR: agentDir,
+  CLAUDE_CONFIG_DIR: PROOF_OWN,
+  SOVA_DEVICE_ID: "local",
+});
+/** The app's routes and the pi-config readers act on the scratch agent dir of the proof's save. */
+const useProofEnv = (): void => {
+  process.env.PI_CODING_AGENT_DIR = scratchAgentDir;
+  process.env.CLAUDE_CONFIG_DIR = PROOF_OWN;
+  process.env.SOVA_DEVICE_ID = "local";
+  delete process.env.SOVA_CLAUDE_LOGIN_CONTEXT;
+};
+const signedInAt = (dir: string): void => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fake", refreshToken: "fake", expiresAt: Date.now() + 8 * 3600_000 } }));
+};
+/** B signed in too (the binding's prepare signs in only A), so either login answers when chosen. */
+const withBSignedIn = (b: SettingBinding): SettingBinding => ({
+  ...b,
+  prepare: async (e: ProofEnv) => {
+    signedInAt(join(e.agentDir, "claude-accounts", B));
+    await b.prepare?.(e);
+  },
+});
+type Login = { id: string; enabled: boolean };
+type Device = { order: string[]; defaultEnabled?: boolean };
+/** The login a Claude process takes for each value, as each binding's chip place says (the order's first usable, else its first). */
+const firstOfLogins = (v: Login[]): string => v.find((l) => l.enabled)?.id ?? "default";
+const firstOfOrder = (v: Record<string, Device>): string => (v.local?.defaultEnabled !== false ? "default" : v.local!.order.filter((id) => id !== "default")[0]!);
+const loginOfDir = (agentDir: string, dir: string | undefined): string =>
+  dir === loginDir(agentDir, A) ? A : dir === loginDir(agentDir, B) ? B : "default";
+const PROOF_LOGINS = withBSignedIn(ACCOUNTS_BINDINGS["accounts.claude-logins"] as SettingBinding);
+const PROOF_ORDER = withBSignedIn(ACCOUNTS_BINDINGS["accounts.claude-order"] as SettingBinding);
+
+/** A model id the catalog does not offer, a worker's own: CLAUDE_MODEL_FLAG is the worker loadout's flag. */
+const WORKER_MODEL = "claude-worker-proof-1";
+const CHAT_MODEL = "claude-opus-5-5";
+interface Loadout {
+  kind: "chat" | "worker";
+  model: string;
+}
+interface ProcessHandle {
+  agentDir: string;
+  children: FakeCli[];
+  model: unknown;
+  turn(text: string): Promise<string[]>;
+  close(): Promise<void>;
+}
+/** A pi process of the claude-code provider extension, started with `loadout`'s flags and a bridge whose spawn port is a FakeCli. */
+const startProcess = (agentDir: string, loadout: Loadout, sessionId: string): ProcessHandle => {
+  const logins = new ClaudeLogins({ agentDir, env: proofEnvOf(agentDir), now: () => 1_000 });
+  const children: FakeCli[] = [];
+  const bridge = new SessionBridge({
+    cwd: join(agentDir, "proof-cwd"),
+    projectsRoot: join(agentDir, "projects"),
+    resumeDir: false,
+    logins,
+    executable: "claude",
+    spawnImpl: ((_c: string, argv: string[], options: { env?: Record<string, string> }) => {
+      const child = new FakeCli(options, 7000 + children.length);
+      child.argv = argv;
+      children.push(child);
+      return child as never;
+    }) as never,
+    signalGroupImpl: (pid: number) => children.find((c) => c.pid === pid)?.kill(),
+    timings: { requestTimeoutMs: 500, eofGraceMs: 20, termGraceMs: 20, pipeDrainMs: 5, abortGraceMs: 200 },
+    onDebug: () => {},
+  });
+  const previous = (globalThis as Record<symbol, { stopWatch?: () => void } | undefined>)[REGISTERED_MARKER];
+  previous?.stopWatch?.();
+  delete (globalThis as Record<symbol, unknown>)[REGISTERED_MARKER];
+  const flags: Record<string, unknown> = { [CLAUDE_PROVIDER_FLAG]: true, ...(loadout.kind === "worker" ? { [CLAUDE_MODEL_FLAG]: loadout.model } : {}) };
+  const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+  let config: any;
+  const pi = {
+    registerFlag() {},
+    getFlag: (name: string) => flags[name],
+    on: (event: string, handler: (event: unknown, ctx: unknown) => unknown) => handlers.set(event, handler),
+    registerProvider: (_name: string, providerConfig: unknown) => {
+      config = providerConfig;
+    },
+    registerCommand() {},
+    appendEntry() {},
+  };
+  registerProviderIfEnabled(pi as never, bridge as never);
+  const ctx = { cwd: join(agentDir, "proof-cwd"), sessionManager: { getSessionId: () => sessionId, getBranch: () => [] }, ui: { notify() {} } };
+  handlers.get("session_start")?.({}, ctx);
+  if (!config) throw new Error("the loadout did not register the Claude provider");
+  const def = config.models.find((m: { id: string }) => m.id === loadout.model);
+  if (!def) throw new Error(`the claude-code provider did not offer ${loadout.model}: ${config.models.map((m: { id: string }) => m.id).join(", ")}`);
+  const model = { ...def, provider: "claude-code-cli", api: "claude-code-cli", baseUrl: "claude-code-cli://local" };
+  const messages: unknown[] = [];
+  const turn = async (text: string): Promise<string[]> => {
+    messages.push({ role: "user", content: text, timestamp: 1 });
+    const stream = config.streamSimple(model, { systemPrompt: "You are pi.", tools: [], messages: [...messages] }, { sessionId });
+    const events: string[] = [];
+    for await (const event of stream as AsyncIterable<{ type: string }>) events.push(event.type);
+    messages.push(reply("ok"));
+    return events;
+  };
+  const close = async (): Promise<void> => {
+    handlers.get("session_shutdown")?.({}, ctx);
+    await bridge.disposeAll("proof done");
+    const after = (globalThis as Record<symbol, { stopWatch?: () => void } | undefined>)[REGISTERED_MARKER];
+    after?.stopWatch?.();
+    delete (globalThis as Record<symbol, unknown>)[REGISTERED_MARKER];
+  };
+  return { agentDir, children, model, turn, close };
+};
+
+test("a worker's loadout starts its Claude child on the saved login at the fake spawn port, holds a running child's login across the save, and starts the next child on the new one", async () => {
+  const loadout: Loadout = { kind: "worker", model: WORKER_MODEL };
+  useProofEnv();
+  writeAccounts(scratchAgentDir, {
+    version: 1,
+    logins: [
+      { id: A, addedAt: 1, enabled: true, device: "local", identity: null },
+      { id: B, addedAt: 2, enabled: true, device: "local", identity: null },
+    ] as never,
+    devices: { local: { order: [A, B, DEFAULT_LOGIN_ID] as never } },
+  });
+  const running = startProcess(scratchAgentDir, loadout, "worker-running");
+  try {
+    await running.turn("hello");
+    assert.equal(running.children.length, 1, "the worker loadout spawned its Claude child");
+    assert.equal(running.children[0]!.env.CLAUDE_CONFIG_DIR, loginDir(scratchAgentDir, A), "the fake spawn port received the chosen login's CLAUDE_CONFIG_DIR");
+    assert.ok(running.children[0]!.argv.includes("--model") && running.children[0]!.argv.includes(WORKER_MODEL), "the worker's own model id is the child's --model");
+
+    // The order is saved B first while the child runs: the running child keeps A; the next worker's child starts on B.
+    writeAccounts(scratchAgentDir, {
+      version: 1,
+      logins: [
+        { id: A, addedAt: 1, enabled: true, device: "local", identity: null },
+        { id: B, addedAt: 2, enabled: true, device: "local", identity: null },
+      ] as never,
+      devices: { local: { order: [B, A, DEFAULT_LOGIN_ID] as never } },
+    });
+    await running.turn("again");
+    assert.equal(running.children.length, 1, "the running worker's child was reused, not restarted");
+    assert.equal(running.children[0]!.env.CLAUDE_CONFIG_DIR, loginDir(scratchAgentDir, A), "the running child kept its login");
+
+    const next = startProcess(scratchAgentDir, loadout, "worker-next");
+    try {
+      await next.turn("hello");
+      assert.equal(next.children.length, 1);
+      assert.equal(next.children[0]!.env.CLAUDE_CONFIG_DIR, loginDir(scratchAgentDir, B), "the next worker's child got the new first login at the spawn port");
+    } finally {
+      await next.close();
+    }
+  } finally {
+    await running.close();
+  }
+});
+
+const CHAT_SEAM = "pi-config/extensions/claude-code/provider/index.ts registerClaudeCodeProvider → session-bridge chooseLogin at a chat's Claude child start: the login its CLAUDE_CONFIG_DIR names at the fake spawn port";
+const WORKER_SEAM = "pi-config/extensions/claude-code/provider/index.ts registerClaudeCodeProvider with a worker's loadout flags (claude-code-provider, claude-code-model) → session-bridge chooseLogin at the worker's Claude child start: the login its CLAUDE_CONFIG_DIR names at the fake spawn port";
+
+/** A child started on demand, and one held running before a save: its next turn keeps its child and login. */
+const processPlace = (seam: string, loadout: Loadout, expect: (v: never) => string) => ({
+  seam,
+  observe: async (e: ProofEnv) => {
+    useProofEnv();
+    const proc = startProcess(e.agentDir, loadout, `obs-${++childSeq}`);
+    try {
+      await proc.turn("hello");
+      assert.equal(proc.children.length, 1, "one child spawned");
+      return loginOfDir(e.agentDir, proc.children[0]!.env.CLAUDE_CONFIG_DIR);
+    } finally {
+      await proc.close();
+    }
+  },
+  expect,
+  opened: {
+    take: async (e: ProofEnv) => {
+      useProofEnv();
+      const proc = startProcess(e.agentDir, loadout, `held-${++childSeq}`);
+      await proc.turn("hello");
+      assert.equal(proc.children.length, 1, "the held child spawned");
+      return proc;
+    },
+    observe: async (h: unknown, e: ProofEnv) => {
+      const proc = h as ProcessHandle;
+      try {
+        await proc.turn("again");
+        assert.equal(proc.children.length, 1, "the running child was reused, not restarted");
+        return loginOfDir(e.agentDir, proc.children[0]!.env.CLAUDE_CONFIG_DIR);
+      } finally {
+        await proc.close();
+      }
+    },
+  },
+});
+let childSeq = 0;
+
+test("accounts.claude-logins is taken by a chat's Claude process as it starts (unit)", async () => {
+  useProofEnv();
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-logins"], "open-chats", "pi-config/extensions/claude-code/provider/index.ts", PROOF_LOGINS, processPlace(CHAT_SEAM, { kind: "chat", model: CHAT_MODEL }, firstOfLogins as never) as never, proofWorld);
+  assert.deepEqual(fails, []);
+});
+test("accounts.claude-logins is taken by a worker's Claude process as it starts (unit)", async () => {
+  useProofEnv();
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-logins"], "workers", "pi-config/extensions/claude-code/provider/index.ts", PROOF_LOGINS, processPlace(WORKER_SEAM, { kind: "worker", model: WORKER_MODEL }, firstOfLogins as never) as never, proofWorld);
+  assert.deepEqual(fails, []);
+});
+test("accounts.claude-order is taken by a chat's Claude process as it starts (unit)", async () => {
+  useProofEnv();
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "open-chats", "pi-config/extensions/claude-code/provider/index.ts", PROOF_ORDER, processPlace(CHAT_SEAM, { kind: "chat", model: CHAT_MODEL }, firstOfOrder as never) as never, proofWorld);
+  assert.deepEqual(fails, []);
+});
+test("accounts.claude-order is taken by a worker's Claude process as it starts (unit)", async () => {
+  useProofEnv();
+  const fails = await proveOnePlace(SETTINGS["accounts.claude-order"], "workers", "pi-config/extensions/claude-code/provider/index.ts", PROOF_ORDER, processPlace(WORKER_SEAM, { kind: "worker", model: WORKER_MODEL }, firstOfOrder as never) as never, proofWorld);
+  assert.deepEqual(fails, []);
 });

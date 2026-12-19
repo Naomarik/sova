@@ -48,7 +48,7 @@ const API_KEYS = {
         opened: { take: theRuntime, observe: runtimeOffers },
       },
       "open-chats": { pending: "a chat on the provider's models sends with the key in use (server/harness/pi/open.ts)" },
-      workers: { pending: "a worker on the provider's models, in its own pi process" },
+      workers: { provenIn: "server/settings-proof/experimental-teams.integration.test.ts", by: "pi-config/extensions/subagents/index.ts" },
       "new-chats": { pending: "the built-in profile the connected accounts give" },
       decisions: { pending: "whether Decisions' model has a key or a sign-in (server/decide-availability.ts)" },
       usage: { pending: "each provider's standing and usage in the usage view" },
@@ -324,14 +324,21 @@ async function transportUsable(): Promise<boolean> {
   return liveAgentDeps({ request: () => Promise.reject(new Error("not asked")) } as never).claudeUsable();
 }
 const OWN_PICK: Pick = { id: OWN, name: "This computer's own login" };
-const CLAUDE_PROCESSES = "server/settings-proof/claude-logins.integration.test.ts";
+const CLAUDE_PROVIDER_TESTS = "server/settings-proof/receiver-claude-provider.test.ts";
+const CLAUDE_LOGINS_PLACES = "server/settings-proof/receiver-claude-logins-places.test.ts";
+const CLAUDE_SUMMARIES_TESTS = "server/settings-proof/claude-logins-summaries.integration.test.ts";
 const CLAUDE_ELSEWHERE = {
-  // A chat's and a worker's Claude process: real chats and workers on the runner's stand-in `claude`, in the integration tier.
-  turn: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
-  workers: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/claude-code/provider/index.ts" },
-  // A researched answer's helper and a summary on a Claude Code line: each a recorded `claude -p` run, in the same file.
-  search: { provenIn: CLAUDE_PROCESSES, by: "server/web/depth.ts" },
-  summaries: { provenIn: CLAUDE_PROCESSES, by: "pi-config/extensions/topic-outline/summarizers/claude-cli.ts" },
+  // A chat's and a worker's Claude process: unit proofs at the provider loadout's fake spawn port (a worker's
+  // own flags), the running child held across the save (receiver-claude-provider.test.ts). Those tests build the
+  // SessionBridge and its ClaudeLogins themselves and hand them to the provider; the provider's own construction of
+  // them (registerClaudeCodeProvider: the process-wide bridge over hostLogins) is seen only by the kept real chat
+  // witness, claude-logins.integration.test.ts.
+  turn: { provenIn: CLAUDE_PROVIDER_TESTS, by: "pi-config/extensions/claude-code/provider/index.ts" },
+  workers: { provenIn: CLAUDE_PROVIDER_TESTS, by: "pi-config/extensions/claude-code/provider/index.ts" },
+  // A researched answer's helper: its CLAUDE_CONFIG_DIR at the fake spawn port, at each request.
+  search: { provenIn: CLAUDE_LOGINS_PLACES, by: "server/web/depth.ts" },
+  // A summary on a Claude Code line: the real one-shot (`claude -p`) run's login, a process of its own.
+  summaries: { provenIn: CLAUDE_SUMMARIES_TESTS, by: "pi-config/extensions/topic-outline/summarizers/claude-cli.ts" },
   usage: { pending: "the usage view's Claude logins are fetched in pi-config's usage-status extension, in a chat's pi process" },
   mesh: { pending: "the pool agent mirrors the registry only with the mesh on (proven with the pool's settings)" },
 } as const;

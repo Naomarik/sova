@@ -8,7 +8,9 @@
 // (server/modes/engine.ts) is covered by its place proof (server/settings-proof/bindings/alignment.test.helper.ts,
 // open-chats). Then a profile's override (stored kept, the profile's value in force, why), a document the strict
 // parse refuses (every field its default), and a scan over every form of import: only the owner reaches the
-// extension's readers, and only the row's GET, a show-only card or a module a declaration names calls the read point.
+// extension's readers, and only the row's GET, a show-only card or a module a declaration names calls the read point,
+// and each setting a caller reads through it (the part of each reader's answer it takes,
+// read-point-picks.test.helper.ts) is one it is a place of, or one it only shows.
 // This replaces the store's rows in server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
@@ -17,6 +19,7 @@ import { dirname, join, normalize, relative } from "node:path";
 import { describe, test } from "node:test";
 import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } from "../../shared/settings";
 import { importsOf } from "./imports.test.helper";
+import { readsThrough, type Use } from "./read-point-picks.test.helper";
 import { handEdit, type HandEdited } from "./read-point.test.helper";
 import { alignInForce, alignInForcePick, alignSettingsFile, alignSettingsInfo, saveAlignSettingsBody, type AlignInForce } from "../align-settings";
 
@@ -130,10 +133,21 @@ const EXTENSION_ALLOWED: Record<string, { names: string[]; why: string }> = {
 };
 /** The read point's functions. */
 const READ_POINT = ["alignInForce", "alignInForcePick", "alignSettingsInfo"];
-/** Callers that only show or save the settings, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/app.ts": "the row's own GET /api/settings/align",
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
+/** Callers that only show or save the settings, the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: "all"; why: string }> = {
+  "server/app.ts": { shows: "all", why: "the row's own GET /api/settings/align" },
+  "server/sova-settings.ts": { shows: "all", why: "a Create chat's settings card reads and writes the file as the screen does" },
+};
+/**
+ * Each function of the read point and the settings one use of its answer reads (read-point-picks.test.helper.ts
+ * usesOf): alignInForce and alignInForcePick by id (whole, all three), the row's read by its settings.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const byId = (u: Use) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL());
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  alignInForce: byId,
+  alignInForcePick: byId,
+  alignSettingsInfo: (u) => ("whole" in u || u.field === "settings" ? ALL() : []),
 };
 
 function files(dir: string): string[] {
@@ -149,7 +163,8 @@ const imports = ["server", "src", "shared", "pi-config/extensions"]
   .map((p) => {
     const path = relative(ROOT, p);
     const from = (spec: string) => (spec.startsWith(".") ? normalize(join(dirname(path), spec)) : spec).replace(/\.tsx?$/, "");
-    return { path, found: importsOf(readFileSync(p, "utf8")).map((i) => ({ from: from(i.spec), names: i.names })) };
+    const text = readFileSync(p, "utf8");
+    return { path, text, found: importsOf(text).map((i) => ({ from: from(i.spec), names: i.names })) };
   });
 const importersOf = (module: string, names: string[]) =>
   imports.filter((f) => f.found.some((i) => i.from === module && i.names.some((n) => n === "*" || names.includes(n)))).map((f) => f.path).sort();
@@ -187,5 +202,27 @@ describe("align has one read point", () => {
     assert.deepEqual(callers.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows an align setting is one of its places: add it to the follower's by");
     // The scan finds what it should: both declared consumers, and both show-only modules still call it.
     for (const m of ["server/modes/engine.ts", "server/chat-manager.ts", ...Object.keys(SHOW_ONLY)]) assert.ok(callers.includes(m), `${m} calls the read point`);
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = importersOf("server/align-settings", READ_POINT)
+      .filter((m) => m !== OWNER && !SHOW_ONLY[m])
+      .flatMap((m) => {
+        const src = imports.find((f) => f.path === m)!;
+        return readsThrough(src.text, READERS, src.found.filter((i) => i.from === "server/align-settings").flatMap((i) => i.names))
+          .filter((id) => !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
+          .map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads an align setting is one of that setting's places (or shows it, SHOW_ONLY)");
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => new RegExp(`\\b${n}\\b`).test(text)));
+    assert.deepEqual(r('const v = alignInForcePick(pick)["alignment.visuals"].value;'), ["alignment.visuals"]);
+    assert.deepEqual(r("return alignValues(alignInForce(subs, dir));"), ALL().sort());
+    assert.deepEqual(r("const f = alignSettingsInfo().file;"), []);
+    assert.deepEqual(r("read: () => alignSettingsInfo().settings,"), ALL().sort());
   });
 });

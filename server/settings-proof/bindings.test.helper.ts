@@ -71,7 +71,6 @@ export const SERVER_BINDINGS: Table = {
   ...MODELS_BINDINGS,
   "merge-queue.land": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
   "merge-queue.checks": pending("Merge Queue: the queue's next run, landing, review or cleanup: next"),
-  "general.worker-priority": pending("a worker's niceness at its spawn and its tool commands (server/process-priority.ts readWorkerNice through server/chat-host.ts, server/chat-handle.ts and pi-config/extensions/subagents/priority.ts); Process's start-record sweep reads it"),
   "themes.theme-fonts": pending("a button: its effect and refusal"),
   "themes.refresh": pending("a button: its effect and refusal"),
   "keyboard.new-set": pending("a button: its effect and refusal"),

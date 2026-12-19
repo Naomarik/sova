@@ -20,6 +20,7 @@ import { modeFile, parseModePatch, readMode, writeMode, type ModePatch } from ".
 import { outreachFile, parseOutreach, readOutreach, readOutreachState } from "./outreach/settings";
 import { saveProviderLimits } from "./provider-limits";
 import { parsePushSettings, pushSettingsFile, readPushSettings, writePushSettings } from "./push-store";
+import { overseerSettingsFile, readOverseerDocument } from "./overseer-store";
 import { parseSessionTitleSettings, readSessionTitleSettings, sessionTitleSettingsFile, writeSessionTitleSettings } from "./session-titles-settings";
 import { cardCredential, credentialRefusal } from "./card-refusals";
 import { agentRoot, stateRoot } from "./state-root";
@@ -28,9 +29,10 @@ import { saveSubagentProfileDefault, saveSubagentProfiles, subagentProfilesInfo 
 import { settingsSpreadNow } from "./sync/spreads";
 import { parseTargets, targetsFile, loadTargets, writeTargets } from "./targets";
 import { parseSummarizerSettings, readSummarizerSettings, topicOutlineFile, writeSummarizerSettings } from "./topic-outline-settings";
+import { readSummaryLineLimits, saveSummaryLineLimits, type SummaryLineLimit } from "../pi-config/extensions/topic-outline/config.ts";
 import { writeFileAtomic } from "./sync/logins-stores";
 import { loadDefaults, saveDefaults } from "./web-defaults";
-import { reviewInForce, writeWebSettings } from "./web-settings";
+import { reviewInForce, webInForce, writeWebSettings, writeWorkerNice } from "./web-settings";
 import { parseNice } from "../pi-config/extensions/subagents/priority.ts";
 import { parseProviderLimits, readProviderLimits } from "../pi-config/extensions/provider-limits/gate.ts";
 import { parseAlignSettings } from "../pi-config/extensions/mode/align-settings.ts";
@@ -219,13 +221,13 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   ),
   "workers.priority": {
     files: () => [settingsFile()],
+    // The setting general.worker-priority, read through the owner's read point (what is stored) and saved through its writer.
     read() {
-      const all = readJson(settingsFile());
-      return isObj(all) ? (all.workerNice ?? null) : null;
+      return webInForce()["general.worker-priority"].stored ?? null;
     },
     check: (v) => (typeof v === "number" && parseNice(v) === v ? null : "Expected a whole number, 0 to 19."),
     async write(v) {
-      mergeKeys(settingsFile(), { workerNice: v });
+      writeWorkerNice(v as number);
       return null;
     },
   },
@@ -296,16 +298,16 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   },
   "summaries.limits": {
     files: () => [topicOutlineFile()],
+    // Every summarizer's timeoutMs / maxBudgetUsd in the file, in order, as the card always listed them (through the
+    // owner's reader), saved through the owner's writer.
     read() {
-      const all = readJson(topicOutlineFile());
-      const list = isObj(all) && Array.isArray(all.summarizers) ? all.summarizers : [];
-      return list.map((e) => (isObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => k === "timeoutMs" || k === "maxBudgetUsd")) : {}));
+      return readSummaryLineLimits(dirname(topicOutlineFile())).entries;
     },
     check(v) {
-      const all = readJson(topicOutlineFile());
-      const list = isObj(all) && Array.isArray(all.summarizers) ? all.summarizers : null;
-      if (!list) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
-      if (!Array.isArray(v) || v.length !== list.length) return `Expected ${list.length} entries, one per summarizer.`;
+      const listed = readSummaryLineLimits(dirname(topicOutlineFile()));
+      if (!listed.present) return "The summary chain is still the default: set Summary line's model first, so there is a chain to limit.";
+      const n = listed.entries.length;
+      if (!Array.isArray(v) || v.length !== n) return `Expected ${n} entries, one per summarizer.`;
       for (const e of v) {
         if (!isObj(e)) return "Each entry is {timeoutMs?, maxBudgetUsd?}.";
         for (const [k, x] of Object.entries(e)) {
@@ -316,14 +318,7 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
       return null;
     },
     async write(v) {
-      const all = readJson(topicOutlineFile()) as { summarizers: Record<string, unknown>[] };
-      const limits = v as Record<string, unknown>[];
-      const summarizers = all.summarizers.map((e, i) => {
-        const { timeoutMs: _t, maxBudgetUsd: _b, ...rest } = e;
-        return { ...rest, ...limits[i] };
-      });
-      mergeKeys(topicOutlineFile(), { summarizers });
-      return null;
+      return saveSummaryLineLimits(v as SummaryLineLimit[], dirname(topicOutlineFile()));
     },
   },
   "summaries.titles": {
@@ -351,8 +346,8 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
     },
   },
   "overseer.global": {
-    files: () => [join(stateRoot(), "overseer.json")],
-    read: () => readJson(join(stateRoot(), "overseer.json")),
+    files: () => [overseerSettingsFile()],
+    read: () => readOverseerDocument(),
     check: async (v) => (await import("./overseer")).overseerSettingsProblem(v),
     async write(v) {
       const { saveOverseerSettings } = await import("./overseer");

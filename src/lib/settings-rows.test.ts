@@ -308,6 +308,34 @@ describe("text row", () => {
     assert.match(out, /<span class="field-error" id="setting-mesh\.host-name-error" data-item="mesh\.host-name#problems">This host needs a name\.<\/span>/);
   });
 
+  test("the Jev key's own rule draws its three sentences inside the key's row (decisions.jev-key); the valid JEV_KEY draws none", async () => {
+    // JEV_KEY_RULE (shared/decision-limits.ts), the same rule the server's PUT checks: trimmed, no spaces, 20 to 512.
+    const cases = [
+      ["   ", "Paste a key."],
+      ["jev live key", "A key has no spaces."],
+      ["jev_live_x", "That doesn't look like a Jev key."],
+    ] as const;
+    for (const [typed, sentence] of cases) {
+      const field = await bindForTest("decisions.jev-key", { typed });
+      assert.equal(field.problem(), sentence, `typed ${JSON.stringify(typed)}`);
+      const out = html(() => rows.TextRow({ field }));
+      assert.match(out, /<div class="row-text" data-item="decisions\.jev-key"/, "the key's own row mark");
+      assert.equal(attr(out, "input", "aria-invalid"), "true");
+      assert.match(attr(out, "input", "aria-describedby") ?? "", /setting-decisions\.jev-key-error/);
+      assert.equal(count(out, /class="field-error"/g), 1, "one sentence under the box");
+      assert.ok(out.includes(`<span class="field-error" id="setting-decisions.jev-key-error" data-item="decisions.jev-key#problems">${sentence}</span>`), `the problem inside the key's row: ${sentence}`);
+      const rowAt = out.indexOf('data-item="decisions.jev-key"');
+      assert.ok(rowAt >= 0 && out.indexOf('data-item="decisions.jev-key#problems"') > rowAt, "the problem is drawn inside the row's mark, not elsewhere");
+    }
+    // A key the rule takes carries no problem and no invalid mark; the box never echoes a stored key.
+    const good = await bindForTest("decisions.jev-key", { typed: JEV_KEY });
+    assert.equal(good.problem(), null);
+    const ok = html(() => rows.TextRow({ field: good }));
+    assert.doesNotMatch(ok, /data-item="decisions\.jev-key#problems"/);
+    assert.equal(attr(ok, "input", "aria-invalid"), undefined);
+    assert.equal(attr(ok, "input", "value"), JEV_KEY, "what was typed shows in the password box (hidden)");
+  });
+
   test("a box nobody typed in isn't red, though its rule needs a value once typed (a setting that holds none)", async () => {
     const field = await bindForTest("mesh.host-name", { stored: null });
     assert.equal(field.problem(), null);

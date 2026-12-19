@@ -97,6 +97,12 @@ export const NONE_COPY: RowCopy<WorkerChoice | null> = { picker: "worker", none:
 export const NONE_ON_PRIMARY: RowCopy<WorkerChoice> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" } } };
 // @ts-expect-error None is words, never a function that makes a value
 export const NONE_START: RowCopy<WorkerChoice | null> = { picker: "worker", none: { none: { label: "None" }, some: { label: "A model" }, start: () => null } };
+// Change 9 (round 4's fallback switch, amending change 4): a fallback switch's words; offLine is required, cards' options are not it.
+export const NONE_SWITCH: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback: sessions keep their titles." } };
+// @ts-expect-error a switch says what is shown while it is off
+export const NONE_NO_OFF: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback" } };
+// @ts-expect-error a switch has no cards' options
+export const NONE_MIX: RowCopy<WorkerChoice | null> = { picker: "worker", none: { form: "switch", label: "Fallback", offLine: "No fallback.", some: { label: "A model" } } };
 
 // Change 8 (item 62): a button's confirm carries boolean options (ConfirmOptionAsk, ConfirmAnswer; ActionBinding.press
 // widened). An answer is a plain boolean or `{ yes, options }`; each offered option has a boolean default.

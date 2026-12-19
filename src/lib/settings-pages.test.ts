@@ -177,7 +177,8 @@ test("item 24: a select row (copy.as: \"select\") is a choice row, and outside/o
       if (!copy) continue;
       const kind = settingOf(i.row).kind;
       if (copy.as !== undefined && (copy.as !== "select" || kind !== "choice")) bad.push(`${s}: ${i.row} asks for as: ${JSON.stringify(copy.as)} but it is a ${kind} (only a choice row can be a select)`);
-      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select")) bad.push(`${s}: ${i.row} names outside words without being a choice select row`);
+      const optionsFrom = (settingOf(i.row) as { optionsFrom?: unknown }).optionsFrom !== undefined;
+      if ((copy.outside !== undefined || copy.outsideHint !== undefined) && (kind !== "choice" || copy.as !== "select" || optionsFrom)) bad.push(`${s}: ${i.row} names outside words without being a choice select row (or whose options come from another setting)`);
     }
   }
   assert.deepEqual(bad, []);
@@ -209,6 +210,11 @@ test("a choice row's words name exactly its declared choices", () => {
       if (d.kind !== "choice") continue;
       const words = Object.keys((i.copy as RowCopy<unknown> | undefined)?.choices ?? {}).sort();
       const declared = (d.choices ?? []).map(key).sort();
+      // Item 142: a choice whose options come from another setting's live value names no static choice words.
+      if (d.optionsFrom !== undefined) {
+        if (words.length > 0) bad.push(`${s}: ${i.row} has static choice words [${words}], but its options come from ${d.optionsFrom.setting}`);
+        continue;
+      }
       if (JSON.stringify(words) !== JSON.stringify(declared)) bad.push(`${s}: ${i.row} has words for [${words}], its choices are [${declared}]`);
     }
   }

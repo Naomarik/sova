@@ -43,6 +43,7 @@ const RUNS_BUT_ROWS: Followers = [RUNS_FIRST, ...RUNS_REST.filter((f) => f.conte
 const WORKERS: Followers = [
   { context: "workers", when: "next-worker", note: "a worker's model, discovery and spawn", by: ["pi-config/extensions/subagents/index.ts", "server/playbook-runs/env.ts", "server/overseer.ts", "server/harness/pi/modes.ts"] },
   { context: "teams", when: "next-worker", note: "a team's coordinator, monitor and members: one whose model is off for subagents runs on its fallback, or is refused", by: ["pi-config/extensions/subagents/index.ts"] },
+  { context: "open-chats", when: "next-message", note: "a design run's model choices: a provider or model barred for workers is refused, and the Setup card and design_models leave it out", by: ["server/design/setup.ts"] },
 ];
 
 /**

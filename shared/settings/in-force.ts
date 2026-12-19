@@ -78,7 +78,10 @@ export function byKind<T>(decl: Setting<T>, raw: unknown): T | undefined {
     case "text":
       return typeof raw === "string" && ruleHolds(decl.rule, raw) ? (raw as T) : undefined;
     case "choice":
-      return decl.choices?.some((c) => Object.is(c, raw)) ? (raw as T) : undefined;
+      // An optionsFrom choice's options are live (another setting's value): its owner reads the stored pick (parse) or
+      // the pick's own shape; a declared choice is checked against its choices.
+      if (decl.choices) return decl.choices.some((c) => Object.is(c, raw)) ? (raw as T) : undefined;
+      return decl.optionsFrom && (raw === null || isRecord(raw)) ? (raw as T) : undefined;
     case "list":
       return Array.isArray(raw) ? (raw as T) : undefined;
     case "model":

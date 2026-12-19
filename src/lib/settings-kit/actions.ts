@@ -27,11 +27,13 @@ import type {
   ConfirmAsk,
   ConfirmOptionAsk,
   ConfirmQuestion,
+  PageAction,
+  RowConfirmBinding,
   SaveFailure,
   SaveOutcome,
   Transport,
 } from "../../../shared/settings-kit";
-import type { Action, ConfirmGate, ConfirmOption, Setting } from "../../../shared/settings/declare";
+import type { Action, ActionPartSpec, ConfirmGate, ConfirmOption, Setting } from "../../../shared/settings/declare";
 import type { Cells } from "./cells";
 
 /**
@@ -85,8 +87,8 @@ const plainLook: ActionLook = { hidden: () => false };
  * clears only the actions the page was given (its items' and views' bindings), never another page's; declarations and
  * running state stay.
  */
-const errorClearers = new WeakMap<ButtonBinding, () => void>();
-export function clearActionErrors(actions: readonly ButtonBinding[] = []): void {
+const errorClearers = new WeakMap<object, () => void>();
+export function clearActionErrors(actions: readonly PageAction[] = []): void {
   for (const a of actions) errorClearers.get(a)?.();
 }
 
@@ -95,8 +97,8 @@ export function clearActionErrors(actions: readonly ButtonBinding[] = []): void 
  * gate text, keyed by its binding (a WeakMap, released with the binding). `clearActionConfirms(actions)` runs at the
  * visit's end for the page's own actions.
  */
-const confirmResets = new WeakMap<ButtonBinding, () => void>();
-export function clearActionConfirms(actions: readonly ButtonBinding[] = []): void {
+const confirmResets = new WeakMap<object, () => void>();
+export function clearActionConfirms(actions: readonly PageAction[] = []): void {
   for (const a of actions) confirmResets.get(a)?.();
 }
 
@@ -122,13 +124,13 @@ export function fillTemplate(id: string, words: string, values: Readonly<Record<
 }
 
 /** The plain-data values each binding was made with (item 101), for a placement's own confirm group name (item 131). */
-const actionValues = new WeakMap<ButtonBinding, Readonly<Record<string, string>> | undefined>();
+const actionValues = new WeakMap<object, Readonly<Record<string, string>> | undefined>();
 
 /**
- * Fills a placement's confirm group name template (`confirmCopy.name`, item 131) from the action's item 101 values.
- * A template without placeholders is returned as it is, so a screen may build the words itself.
+ * Fills a placement's confirm group name template (`confirmCopy.name`, item 131; RowConfirmCopy.name too) from the
+ * action's item 101 values. A template without placeholders is returned as it is, so a screen may build the words itself.
  */
-export function fillConfirmName(binding: ButtonBinding, template: string): string {
+export function fillConfirmName(binding: ButtonBinding | RowConfirmBinding, template: string): string {
   return /\{[^{}]+\}/.test(template) ? fillTemplate(binding.decl.id, template, actionValues.get(binding), "confirm name") : template;
 }
 
@@ -241,19 +243,99 @@ export function createAction(decl: Action, run: ActionRun, transport: Transport,
  * `{…}` placeholders filled from `opts.values`), or `opts.question` when given; press, refusal and error are as
  * createAction's.
  */
+/** The templates in a part's label and variants, and whether `values` fills every one of its placeholders. */
+function fillableTemplate(template: string, values: Readonly<Record<string, string>> | undefined): boolean {
+  for (const m of template.matchAll(/\{([^{}]+)\}/g)) if (typeof values?.[m[1]!] !== "string") return false;
+  return true;
+}
+
+/**
+ * A part's label for this binding (item 142): a plain-data template filled from `values` (101's map), or a declared
+ * variant. The first placeholder-bearing template of the label and its variants that `values` fills is shown; with none
+ * filled, the first without placeholders ("Reset" beside "Back to {default}", "Take It From Both" beside
+ * "Take It From {action}"); if neither exists, fillTemplate throws naming the missing placeholder.
+ */
+function partLabel(id: string, part: ActionPartSpec, values: Readonly<Record<string, string>> | undefined): string {
+  const templates = [part.label, ...(part.variants ?? [])];
+  const hasPlaceholder = (t: string) => /\{[^{}]+\}/.test(t);
+  const chosen = templates.filter(hasPlaceholder).find((t) => fillableTemplate(t, values)) ?? templates.find((t) => !hasPlaceholder(t));
+  return fillTemplate(id, chosen ?? part.label, values, "label");
+}
+
 export function createActionPart(decl: Action | Setting, key: string, run: ActionRun, transport: Transport, cells: Cells, opts: ActionOptions = {}): ActionPartBinding {
   const part = (decl.parts ?? []).find((p) => p.key === key);
   if (!part) throw new Error(`settings kit: ${decl.id}#${key} is not a declared part of ${decl.id}: declare it in its parts`);
   const id = `${decl.id}#${key}` as const;
   const partDecl: ActionPartDecl = {
     id,
-    label: part.label,
+    label: partLabel(id, part, opts.values),
     of: decl,
     ...(part.confirm !== undefined ? { confirm: part.confirm } : {}),
     ...(part.icon !== undefined ? { icon: part.icon } : {}),
     ...(part.iconSmall !== undefined ? { iconSmall: part.iconSmall } : {}),
     ...(part.size !== undefined ? { size: part.size } : {}),
+    ...(part.look !== undefined ? { look: part.look } : {}),
   };
   const shape: ActionShape = { id, ...(part.confirm !== undefined ? { confirm: part.confirm } : {}) };
   return made(shape, run, transport, cells, opts, (core) => ({ decl: partDecl, ...core }));
+}
+
+
+export interface RowConfirmOptions {
+  /** Plain-data values for the declaration's `confirmName` template (item 101). */
+  values?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Makes a declared confirm with no opener (item 142: keyboard.sets' judged key confirm, raised by KeyRecorderRow from
+ * the declaration's `confirmBy`). The declaration must ask a question (`confirm` or `confirmBy`); its `confirmOptions`,
+ * `confirmGate` and `confirmName` (filled from `opts.values`) are the same a button's inline confirm carries. `ask`
+ * raises it with the screen's words (the declaration's confirmBy builder's output, as createAction's `question`), one at
+ * a time: a second raise while one is open answers `false` (ask-once). `answer` settles the open ask; the visit's end
+ * (`clearActionConfirms`) cancels it.
+ */
+export function createRowConfirm(decl: Action | Setting, cells: Cells, opts: RowConfirmOptions = {}): RowConfirmBinding {
+  if (!decl.confirm?.trim() && !decl.confirmBy) throw new Error(`settings kit: ${decl.id} asks no question: give it confirm or confirmBy to raise its confirm`);
+  const shape = decl as { confirmOptions?: readonly ConfirmOption[]; confirmGate?: ConfirmGate };
+  const options: readonly ConfirmOptionAsk[] = (shape.confirmOptions ?? []).map((o) => ({ key: o.key, label: o.label, default: o.default === true }));
+  const gate = shape.confirmGate;
+  const declaredName: string | undefined = decl.confirmName === undefined ? undefined : fillTemplate(decl.id, decl.confirmName, opts.values, "confirm name");
+  const asking = cells.cell<ConfirmAsk | null>(null);
+  const typed = cells.cell("");
+  let settle: ((reply: ConfirmAnswer) => void) | null = null;
+  const settleWith = (reply: ConfirmAnswer) => {
+    const resolve = settle;
+    settle = null;
+    asking.set(null);
+    typed.set("");
+    resolve?.(reply);
+  };
+  const binding: RowConfirmBinding = {
+    decl,
+    asking: () => asking.get(),
+    typed: () => typed.get(),
+    input: (raw: string) => typed.set(raw),
+    ask(question: ConfirmQuestion) {
+      if (asking.get() !== null) return Promise.resolve(false);
+      asking.set({ question, options, ...(gate ? { gate } : {}), ...(declaredName !== undefined ? { name: declaredName } : {}) });
+      typed.set("");
+      return new Promise<ConfirmAnswer>((resolve) => {
+        settle = resolve;
+      });
+    },
+    answer(reply: ConfirmAnswer) {
+      if (asking.get() === null) return;
+      settleWith(reply);
+    },
+    cancel() {
+      if (asking.get() === null) return;
+      settleWith(false);
+    },
+  };
+  actionValues.set(binding, opts.values);
+  confirmResets.set(binding, () => {
+    if (asking.get() !== null) settleWith(false);
+    else typed.set("");
+  });
+  return binding;
 }

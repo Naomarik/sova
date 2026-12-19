@@ -942,7 +942,24 @@ test("item 111: an R1 named state holding an action error, rendered after anothe
   const held = named.find((n) => n.name === "visit-held")!;
   assert.ok(held.out.includes("r1: the press failed"), `the held action error isn't drawn after the SSR render: ${held.out}`);
   assert.equal(screen.actions?.["general.check-now"]!.error()?.message, "r1: the press failed", "the action keeps its error across the named states' renders");
-  // Leaving the screen still clears it (item 92 stays green).
-  endVisit([]);
+  // Leaving the screen still clears it (item 92 stays green): the visit's end is given the page's own actions.
+  endVisit([], [screen.actions!["general.check-now"]!]);
   assert.equal(screen.actions?.["general.check-now"]!.error(), null);
+});
+
+test("desk 2 (c): R1's named states tick once before each state's enter, so the previous render's deferred cleanup has run and can't wipe what the next state prepared", async () => {
+  const r1 = await import("./settings-kit/r1.test.helper");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  const screen = await r1.loadR1Screen("general", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "CLEANUP_WORDS",
+    states: "CLEANUP_STATES",
+  });
+  const specs = [{ screen: "general", label: "General", save: "immediate", settings: ["general.summary-line"] }] as never;
+  const page = { screen: "general", sections: [{ id: "all", title: "All", items: [{ view: "probe", parts: ["frame:general#intro"] }] }] } as never;
+  const named = await r1.drawNamedStates(screen, page, specs, html);
+  const held = named.find((n) => n.name === "cleanup-held")!;
+  assert.ok(held.out.includes(">disposed,prepared<"), `the previous state's cleanup ran after the next state's enter: ${held.out}`);
+  assert.ok(!held.out.includes("prepared,disposed"), "the prepared value was wiped by the previous state's deferred cleanup");
 });

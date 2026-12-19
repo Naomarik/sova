@@ -1081,6 +1081,9 @@ export async function drawNamedStates(
     for (const f of forms) await f.load();
     showConditionalRows(forms);
     clearSpoken();
+    // Desk 2 (c) / item 111: one tick before the state sets itself up, so the previous render's deferred SSR cleanup
+    // (cleanNode: a view's or row's onCleanup) has run first and can't wipe what this state prepares (an action error).
+    await new Promise((r) => setTimeout(r, 0));
     const b = await state.enter({ forms });
     // The app's one live region (`GlobalRegions`, src/components/ui.tsx) speaks what `announce()` set; a state leaves
     // its announcement in it when `enter` resolves. Read it and clear it so it never leaks into the next state.

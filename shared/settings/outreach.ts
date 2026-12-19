@@ -57,6 +57,7 @@ export const OUTREACH = screen("outreach", {
     // Reconnect Anyway shows only inside the blocked confirm (OutreachSettings.tsx:354-364), while a reconnect asks.
     parts: [{ key: "anyway", label: "Reconnect Anyway", find: false }],
     confirm: "WhatsApp blocked this account. Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
+    confirmBy: { module: "src/lib/outreach.ts", name: "blockedReconnectQuestion" },
     effects: [{ context: "outreach", when: "at-once", note: "the sender tries once to connect again", by: ["server/outreach/routes.ts", "server/outreach/ipc-client.ts"] }],
   }),
   "outreach.pause-sender": action({
@@ -104,6 +105,7 @@ export const OUTREACH = screen("outreach", {
     // Its confirm's Cancel (SenderLink.tsx:269 setConfirming(false)/setTyped("")) closes the confirm only: Kit's confirm draws it (no part).
     parts: [{ key: "open", label: "Unlink This Number" }],
     confirm: "Unlinking logs this device out of WhatsApp and deletes its keys on this host. Sending from this number stops until you link a phone again; the chats on the phone stay.",
+    confirmGate: { label: "Type UNLINK to confirm", word: "UNLINK", field: "confirm" },
     effects: [{ context: "outreach", when: "at-once", note: "the sender logs out and deletes its keys: nothing is sent until linked again", by: ["server/outreach/link.ts"] }],
   }),
 });

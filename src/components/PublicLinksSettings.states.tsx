@@ -56,16 +56,16 @@ function state(shows: readonly string[], answer: Partial<PublicLinksInfo>, edit?
 const routeTo =
   (r: unknown, extra?: (links: FormBinding<any>) => void): Edit =>
   (links) => {
-    links.field("public-links.route").pick(r);
+    links.field("public-links.route").pick(r as never);
     extra?.(links);
   };
-const gatewayTo = (g: Partial<ShareGatewaySetting>): Edit => routeTo("self", (l) => l.field("public-links.gateway").pick({ ...GATEWAY, ...g }));
+const gatewayTo = (g: Partial<ShareGatewaySetting>): Edit => routeTo("self", (l) => l.field("public-links.gateway").pick({ ...GATEWAY, ...g } as never));
 /** This host as the gateway, with one of its addresses typed. */
 const typed =
   (part: typeof GATEWAY_URL, raw: string): Edit =>
   (links) => {
     gatewayTo({})(links);
-    links.part("public-links.gateway", part).input(raw);
+    links.part("public-links.gateway" as never, part as never).input(raw);
   };
 const SELF_FILE = { version: 1 as const, route: "self" as const, gateway: GATEWAY };
 const VIA = { via: { nodeId: "nVps" } };
@@ -197,12 +197,12 @@ export const PUBLIC_LINKS_STATES = {
   "a new Cloudflare Account": state(
     ["public-links.account#ready", "public-links.account", "public-links.account-token", "public-links.account-token#needed", "public-links.verify#save-account-first"],
     {},
-    routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" })),
+    routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never)),
   ),
   "a saved Cloudflare Account, its token failing to go": state(
     ["public-links.remove-token", "public-links.remove-token#failed"],
     { file: { version: 1, route: "account", account: { publicUrl: "https://share.example.com" } }, account: { hasToken: true }, share: { state: "configured", source: "account", publicUrl: "https://share.example.com" } },
-    routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" })),
+    routeTo("account", (l) => l.field("public-links.account").pick({ publicUrl: "https://share.example.com" } as never)),
     { actions: { "public-links.remove-token": failedAction("public-links.remove-token", "The token file is read-only. The token is unchanged.") } },
   ),
   "an address waiting for its Verify": state(["public-links.verify#waiting", "public-links.verify#failed", "public-links.verify#cancel"], {

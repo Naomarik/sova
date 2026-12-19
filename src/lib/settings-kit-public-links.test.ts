@@ -99,7 +99,7 @@ test("the route: only a changed route is sent, and over a setting that can't be 
 });
 
 test("the gateway: addresses saved without their trailing slash (PUB-046); its accept list's order alone is no edit (PUB-048)", async () => {
-  const gw = { publicUrl: "https://share.example.com", front: "external" as const, sharePort: 4802, acceptFrom: ["nA", "nB"] };
+  const gw = { publicUrl: "https://share.example.com", front: "vhost" as const, sharePort: 4802, acceptFrom: ["nA", "nB"] };
   const { s, form } = await loaded({ route: "self", gateway: gw });
   const field = form.field("public-links.gateway");
   field.pick({ ...gw, acceptFrom: ["nB", "nA"] });
@@ -108,7 +108,7 @@ test("the gateway: addresses saved without their trailing slash (PUB-046); its a
   field.pick({ ...gw, publicUrl: "https://links.example.com//", previewUrl: "https://*.Example.com/" });
   await form.save();
   assert.deepEqual(s.puts, [
-    'links {"gateway":{"publicUrl":"https://links.example.com","front":"external","sharePort":4802,"acceptFrom":["nA","nB"],"previewUrl":"https://*.example.com"}}',
+    'links {"gateway":{"publicUrl":"https://links.example.com","front":"vhost","sharePort":4802,"acceptFrom":["nA","nB"],"previewUrl":"https://*.example.com"}}',
   ]);
 });
 
@@ -118,7 +118,7 @@ test("Pick the gateway. (PUB-105) and the gateway's own field problems block the
   assert.equal(form.problem(), "Public links: Pick the gateway.");
   const self = await loaded({ route: "quick" });
   self.form.field("public-links.route").pick("self");
-  self.form.field("public-links.gateway").pick({ publicUrl: "http://x.example.com", front: "external", sharePort: 4802, acceptFrom: "all" });
+  self.form.field("public-links.gateway").pick({ publicUrl: "http://x.example.com", front: "vhost", sharePort: 4802, acceptFrom: "all" });
   assert.equal(self.form.problem(), "Public links: The public address must start with https://.");
   assert.deepEqual(s.puts, []);
 });

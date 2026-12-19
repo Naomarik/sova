@@ -1,6 +1,6 @@
 import { createSignal, For, Match, onMount, Show, Switch, type JSX } from "solid-js";
 import { FRONT_LABELS, type CloudflareAccountSetting, type PublicLinksInfo, type RoutedHost, type ShareGatewaySetting, type ShareRoute, type VerifyResult } from "../../shared/public-links";
-import type { ActionBinding, EditorProps, FormBinding, FormStatus, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FormBinding, FormStatus, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
 import { settingsPath } from "../../shared/settings-screen-names";
 import { PUBLIC_LINKS } from "../../shared/settings/public-links";
 import { fetchMeshResync } from "../lib/api";
@@ -102,6 +102,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   const draftAccount = () => asAccount(links.field("public-links.account").value());
   const pinOf = (field: keyof typeof PIN_OF) => ((info()?.pinnedByEnv ?? []).includes(PIN_OF[field]) ? PIN_OF[field] : null);
   const reload = () => void links.load();
+  /** One part of the form's composite (its declarations type a composite's value loosely: the spec says its shape). */
+  const partOf = <P,>(id: "public-links.gateway" | "public-links.account", spec: PartSpec<any, P>): PartBinding<P> =>
+    (links as FormBinding<any>).part(id as never, spec as never) as unknown as PartBinding<P>;
 
   /** Every button waits for the read, and for a save of the setting (PUB-008, PUB-069). */
   const waits = (): string | null => (!links.loaded() ? "Not read yet." : links.saving() ? "Saving the public links setting." : null);
@@ -675,8 +678,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
       <Show when={info() && draftRoute() === "account"}>
         <fieldset class="field stack-2" data-item="public-links.account">
           <legend class="field-label">Cloudflare Account</legend>
-          <TextRow field={links.part("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
-          <TextRow field={links.part("public-links.account", ACCOUNT_PREVIEW)} copy={{ placeholder: "https://*.example.com" }} />
+          <TextRow field={partOf("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
+          <TextRow field={partOf("public-links.account", ACCOUNT_PREVIEW)} copy={{ placeholder: "https://*.example.com" }} />
         </fieldset>
       </Show>
     ),
@@ -687,7 +690,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     gateway: (_p: EditorProps<"public-links.gateway">) => (
       <Show when={info() && draftRoute() === "self"}>
         {(_) => {
-          const accept = () => links.part("public-links.gateway", GATEWAY_ACCEPT);
+          const accept = () => partOf("public-links.gateway", GATEWAY_ACCEPT);
           const hosts = () => {
             const rows = meshPeers().map((peer) => ({ nodeId: peer.nodeId, name: peer.label || peer.id }));
             const list = draftGateway()?.acceptFrom ?? "all";
@@ -697,9 +700,9 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
           return (
             <fieldset class="field stack-2" data-item="public-links.gateway">
               <legend class="field-label">Gateway on this host</legend>
-              <TextRow field={links.part("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
+              <TextRow field={partOf("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
               <TextRow
-                field={links.part("public-links.gateway", GATEWAY_PREVIEW)}
+                field={partOf("public-links.gateway", GATEWAY_PREVIEW)}
                 copy={{
                   placeholder: "https://*.example.com",
                   hint: "Optional. Preview links open each app at its own name under this domain. It needs a wildcard DNS record and certificate; the steps below say how.",
@@ -707,18 +710,18 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
               />
               <Show when={WEB_SERVER_FRONTS.includes(draftGateway()?.front ?? "vhost")}>
                 <ChoiceRow
-                  field={links.part("public-links.gateway", GATEWAY_FRONT)}
+                  field={partOf("public-links.gateway", GATEWAY_FRONT)}
                   copy={{ choices: { vhost: { label: FRONT_LABELS.vhost, part: "front-web-server" }, caddy: { label: FRONT_LABELS.caddy, part: "front-caddy" } } } as never}
                 />
               </Show>
-              <NumberRow field={links.part("public-links.gateway", GATEWAY_PORT)} />
+              <NumberRow field={partOf("public-links.gateway", GATEWAY_PORT)} />
               <ChoiceRow
                 field={accept()}
                 copy={{ choices: { all: { label: "All hosts", part: "accept-all" }, some: { label: "These hosts", part: "accept-these" } } } as never}
               />
               <Show when={accept().value() === "some"}>
                 <div class="stack-2 public-links-accept-list" data-item="public-links.gateway#accept-host">
-                  <For each={hosts()}>{(h) => <SwitchRow field={links.part("public-links.gateway", hostPart(h.nodeId, h.name))} />}</For>
+                  <For each={hosts()}>{(h) => <SwitchRow field={partOf("public-links.gateway", hostPart(h.nodeId, h.name))} />}</For>
                 </div>
               </Show>
             </fieldset>

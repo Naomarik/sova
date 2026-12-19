@@ -16,12 +16,21 @@ import type { Cells } from "./cells";
 /** What a fact says now: its line, or null when it has none. */
 export type FactRead = (t: Transport) => Promise<string | null>;
 
+/**
+ * What a fact says from a field's unsaved draft, when the draft says something the server can't yet: a string (or
+ * null, nothing to say) speaks instead of the server's read; undefined leaves the server's read to speak. A screen
+ * passes it when the fact describes a setting being edited (Hand-off defaults' price of the model being picked), so
+ * an unsaved pick shows its own price, not "shows once saved". Read through the field binding, so it is reactive
+ * wherever the field is.
+ */
+export type FactDraft = () => string | null | undefined;
+
 /** A fact binding and the way to read it again. */
 export interface FactHandle extends FactBinding {
   reload(): Promise<void>;
 }
 
-export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells): FactHandle {
+export function createFact(decl: Fact, read: FactRead, transport: Transport, cells: Cells, opts: { draft?: FactDraft } = {}): FactHandle {
   const text = cells.cell<string | null>(null);
   const loading = cells.cell(true);
   const error = cells.cell<string | null>(null);
@@ -29,9 +38,13 @@ export function createFact(decl: Fact, read: FactRead, transport: Transport, cel
 
   const handle: FactHandle = {
     decl,
-    text: () => text.get(),
-    loading: () => loading.get(),
-    error: () => error.get(),
+    // While the draft speaks, it is the fact's line: nothing to wait for and nothing failed.
+    text: () => {
+      const d = opts.draft?.();
+      return d !== undefined ? d : text.get();
+    },
+    loading: () => opts.draft?.() === undefined && loading.get(),
+    error: () => (opts.draft?.() === undefined ? error.get() : null),
     async reload() {
       const gen = ++generation;
       loading.set(true);

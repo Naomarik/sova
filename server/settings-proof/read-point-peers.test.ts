@@ -6,6 +6,8 @@
 // time, size and inode, read. A cached answer, even one keyed on the file's stat, fails at the second save or the hand
 // edit. Then SOVA_SYNC_LOGIN_KINDS overriding subscriptions (stored kept), a missing or unreadable file (defaults, the
 // name inherited), and the row's GET through the same read point.
+// Time (R6): about 1-2 s fresh; most of it is importing server/mesh/index.ts for the row's GET (meshSettingsRead);
+// meshInForce itself is a JSON parse and one validatePeers over the file.
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
 import { readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";

@@ -14,11 +14,14 @@
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { isServer } from "solid-js/web";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormStatus, OfferRead, Page, PageCondition, PageItem, RowCopy, SaveFailure, Section, SettingOnlyId } from "../../../shared/settings-kit";
-import { conditionValue, type Condition, type Screen } from "../../../shared/settings/declare";
+import { conditionValue, type Condition, type Decl, type Screen } from "../../../shared/settings/declare";
+import type { SyncCategory } from "../../../shared/settings/stores";
+import type { WhereWord } from "../../lib/settings/where-when";
 import { Banner } from "../ui";
 import { clearFormSaveError, same } from "../../lib/settings-kit/form";
 import { clearActionConfirms, clearActionErrors } from "../../lib/settings-kit/actions";
 import { pageConditionHolds, sectionState, type SectionWorld } from "../../lib/settings-kit/section";
+import { groupWhere, pageHeadWhere, sectionWhere, visibleWhere, type Syncing } from "../../lib/settings-kit/section-where";
 import { Editor, type EditorDraw } from "./editor";
 import { ListRow } from "./list-row";
 import { ModelRow } from "./model-row";
@@ -145,6 +148,11 @@ export interface PageViewProps<S extends Screen> {
    * answer holds no condition.
    */
   probe?: (id: string) => unknown;
+  /**
+   * The live sync switch Frame's head reads (`SyncCategory` -> synced now), for a section's or group's derived where
+   * tag (item 21). Absent, every store reads not synced. The tag is omitted when it is the head's own place.
+   */
+  syncing?: Syncing;
   /** The screen's own parts that save nothing, by the page's `view` name; each gets the page's context. */
   views?: Readonly<Record<string, View>>;
   /** The screen's bespoke editors, by the page's `editor` name (gate G3). */
@@ -223,9 +231,34 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(<ButtonRow action={action} hint={item.hint} />);
   }
   if ("group" in item) {
+    const head = item.group as string | { switch: string };
+    const switchId = typeof head === "object" && head !== null ? (head as { switch: string }).switch : undefined;
+    const groupCopy = (item as { copy?: RowCopy<unknown> }).copy;
+    const where = () =>
+      pageWhereTag(
+        props.view,
+        groupWhere(switchId, item.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)),
+      );
+    const scope = () => (
+      <Show when={where()}>{(w) => <span class="scope">{w().word}</span>}</Show>
+    );
     return addressed(
       <fieldset class="field row-group">
-        <legend class="legend">{item.group}</legend>
+        <Show
+          when={switchId}
+          fallback={
+            <legend class="legend">
+              {head as string} {scope()}
+            </legend>
+          }
+        >
+          {(id) => (
+            <legend class="legend">
+              <SwitchRow field={fieldOf(forms, id() as never) as never} copy={groupCopy as never} />
+              {scope()}
+            </legend>
+          )}
+        </Show>
         <Show when={item.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>
         <div class="rows">
           <For each={item.items}>{(inner) => <Item item={inner} view={props.view as PageViewProps<Screen>} />}</For>
@@ -327,12 +360,44 @@ function pageSectionWorld(view: PageViewProps<any>): SectionWorld {
   };
 }
 
+/** The live sync switch PageView reads: the screen's, or every store not synced. */
+const pageSyncing = (view: PageViewProps<any>): Syncing => view.syncing ?? (() => false);
+
+/** A declaration the page draws, by id: a form's field, a bound fact or a bound action. */
+function pageDecl(view: PageViewProps<any>, id: string): Decl | undefined {
+  for (const f of view.forms) if ((f.spec.settings as readonly string[]).includes(id)) return f.field(id as SettingOnlyId).decl;
+  return view.facts?.[id]?.decl ?? view.actions?.[id]?.decl;
+}
+
+/** Every declaration the page knows (forms' settings, facts, actions), for the screen head's scope. */
+function pageDecls(view: PageViewProps<any>): Decl[] {
+  const out: Decl[] = [];
+  const seen = new Set<string>();
+  const add = (d: Decl | undefined) => {
+    if (d && !seen.has(d.id)) {
+      seen.add(d.id);
+      out.push(d);
+    }
+  };
+  for (const f of view.forms) for (const id of f.spec.settings as readonly string[]) add(f.field(id as SettingOnlyId).decl);
+  for (const fact of Object.values(view.facts ?? {})) add(fact.decl);
+  for (const action of Object.values(view.actions ?? {})) add(action.decl);
+  return out;
+}
+
+/** A derived where tag as PageView draws it (item 21): omitted when it is the screen head's own place. */
+function pageWhereTag(view: PageViewProps<any>, word: WhereWord | undefined): WhereWord | undefined {
+  return visibleWhere(word, pageHeadWhere(view.page.screen, pageSyncing(view), pageDecls(view)));
+}
+
 function SectionView<S extends Screen>(props: { section: Section<S>; view: PageViewProps<S>; line?: () => boolean }): JSX.Element {
   const s = props.section;
   const screen = props.view.page.screen;
   // A section whose every declared item is hidden now (its items' visibleWhen; sectionState) draws nothing at all:
   // no heading, no body — each route's section shows only on its own route. A hidden row draws no because words.
   const hidden = () => sectionState(s, pageSectionWorld(props.view)).hidden !== undefined;
+  // A section's derived where tag (item 21): the place its declared items agree on, never typed on the page.
+  const where = () => pageWhereTag(props.view, sectionWhere(s.items as readonly PageItem<Screen>[], pageSyncing(props.view), (id) => pageDecl(props.view, id)));
   // A live suffix (item 59) is one of the screen's views, drawn inside the same heading after its title; never
   // drawn without a title, and a name the screen doesn't supply throws as any named view does.
   const suffix = () => {
@@ -360,7 +425,9 @@ function SectionView<S extends Screen>(props: { section: Section<S>; view: PageV
                 </div>
               )}
             </Show>
-            <span class="sec-scope scope" data-when="" />
+            <span class="sec-scope scope" data-when="">
+              {where()?.word}
+            </span>
           </div>
         </Show>
         <Show when={s.hint}>{(h) => <p class="field-hint">{h()}</p>}</Show>

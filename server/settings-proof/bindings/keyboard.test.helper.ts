@@ -17,10 +17,12 @@
 import type { ActionBinding, ConfirmStep, EffectProof, ProofEnv, SettingBinding } from "../engine.test.helper";
 import type { KeyboardSet, KeyboardSets } from "../../../shared/keyboard-sets";
 import { defaultChordOf, keyRow } from "../../../src/commands/keys";
-import { addSet, deleteQuestion, deleteSet, dismissMoved, renameSet, resetAllKeys, resetAllQuestion, tellsMoved } from "../../../src/lib/keyboard-edits";
-import { activeSet, activeSetId, confirmedSets, currentPick, forgetPick, keyboardSets, offerResetUndo, pickSet } from "../../../src/lib/keyboard-sets";
+import { dismissMoved, tellsMoved } from "../../../src/lib/keyboard-edits";
+import { activeSet, activeSetId, confirmedSets, currentPick, forgetPick, keyboardSets, offerResetUndo } from "../../../src/lib/keyboard-sets";
 import { makeKeyboardForm } from "../../../src/lib/settings-forms/keyboard";
+import { makeKeyboardActions, type Naming } from "../../../src/lib/keyboard-actions";
 import { plainCells } from "../../../src/lib/settings-kit/cells";
+import type { SaveOutcome } from "../../../shared/settings-kit";
 
 const ROW = "session.new";
 type KSet = { id: string; name: string; defaults: Record<string, unknown>; overrides: Record<string, string | null> };
@@ -100,38 +102,51 @@ async function recordStep(answer: boolean, env: ProofEnv, kind: "clash" | "warni
   throw new Error(`no ${kind} key found to record`);
 }
 
-/** Delete Set's press: the set in force removed through the form, this browser's pick cleared. */
+/** Delete Set's press: the screen's keyboard.delete-set binding, answered at its own confirm question. */
 async function pressDelete(env: ProofEnv): Promise<Response> {
-  const form = await pageForm(env);
-  const doc = confirmedSets()!.document;
-  const s = activeSet(doc, pickValue(form)?.id ?? null);
-  const r = deleteSet(doc, s.id);
-  if ("error" in r) return failed(r.error);
-  forgetPick();
-  setsOf(form).pick(r.doc.sets);
-  const out = await form.save();
-  if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
-  const now = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
-  const { announce, announcement, unannounce } = await import("../../../src/lib/ui-state");
-  const line = `Deleted the set ${s.name}. ${now.name} is in force in this browser now.`;
-  const prior = announcement();
-  if (prior) unannounce(prior);
-  announce(line);
-  await new Promise((r2) => setTimeout(r2, 0));
-  return done();
+  const { out } = await pressAction(env, "keyboard.delete-set", true);
+  return outcomeResponse(out);
 }
 
-/** Reset All Keys' press: every key of the set in force back on Sova's defaults, Undo on offer. */
+/** Reset All Keys' press: the screen's keyboard.reset-all binding, answered at its own confirm question. */
 async function pressResetAll(env: ProofEnv): Promise<Response> {
+  const { out } = await pressAction(env, "keyboard.reset-all", true);
+  return outcomeResponse(out);
+}
+
+/** The screen's own action bindings (the shared runs in src/lib/keyboard-actions.ts) over the proof's form/route. */
+async function screenActions(env: ProofEnv, namingAt: Naming | null = null) {
   const form = await pageForm(env);
-  const doc = confirmedSets()!.document;
-  const s = activeSet(doc, pickValue(form)?.id ?? null);
-  const next = resetAllKeys(doc, s.id);
-  setsOf(form).pick(next.sets);
-  const out = await form.save();
-  if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
-  offerResetUndo(s);
-  return done();
+  let naming = namingAt;
+  let resetting = false;
+  const actions = makeKeyboardActions({
+    form,
+    transport: (path, init) => env.request(path, init),
+    cells: plainCells,
+    naming: () => naming,
+    setNaming: (v) => void (naming = v),
+    resetting: () => resetting,
+    setResetting: (v) => void (resetting = v),
+    setJudged: () => {},
+    setActionFailure: () => {},
+    told: () => false,
+    focusId: () => {},
+  });
+  return { form, actions, setNaming: (v: Naming | null) => void (naming = v), naming: () => naming };
+}
+const outcomeResponse = (out: SaveOutcome, asked?: string): Response =>
+  out.status === "saved" ? done() : failed(`${asked ?? ""}${"message" in out ? out.message : out.status}`.trim());
+
+/** Presses one of the screen's action bindings with its own question answered yes (or not), capturing the question asked. */
+async function pressAction(env: ProofEnv, id: string, answer: boolean, namingAt: Naming | null = null): Promise<{ out: SaveOutcome; asked: string | null }> {
+  const { actions, setNaming } = await screenActions(env, namingAt);
+  if (namingAt) setNaming(namingAt);
+  let asked: string | null = null;
+  const out = await actions[id]!.press(async (q) => {
+    asked = typeof q === "string" ? q : q.join(" ");
+    return answer;
+  });
+  return { out, asked };
 }
 
 export const KEYBOARD_BINDINGS = {
@@ -184,19 +199,8 @@ export const KEYBOARD_BINDINGS = {
 
   "keyboard.new-set": {
     press: async (env) => {
-      const form = await pageForm(env);
-      const doc = confirmedSets()!.document;
-      const r = addSet(doc, "Desk", activeSet(doc, pickValue(form)?.id ?? null));
-      if ("error" in r) return failed(r.error);
-      setsOf(form).pick(r.doc.sets);
-      const out = await form.save();
-      if (out.status !== "saved") return failed("message" in out ? out.message : out.status);
-      const made = pickSet(r.id!);
-      if (made) {
-        pickOf(form).pick({ id: made.id, name: made.name });
-        await form.save();
-      }
-      return done();
+      const { out } = await pressAction(env, "keyboard.new-set", true, { mode: "new", text: "Desk", error: null });
+      return outcomeResponse(out);
     },
     places: {
       page: {
@@ -214,14 +218,8 @@ export const KEYBOARD_BINDINGS = {
   },
   "keyboard.rename-set": {
     press: async (env) => {
-      const form = await pageForm(env);
-      const doc = confirmedSets()!.document;
-      const s = activeSet(doc, pickValue(form)?.id ?? null);
-      const r = renameSet(doc, s.id, "Work");
-      if ("error" in r) return failed(r.error);
-      setsOf(form).pick(r.doc.sets);
-      const out = await form.save();
-      return out.status === "saved" ? done() : failed("message" in out ? out.message : out.status);
+      const { out } = await pressAction(env, "keyboard.rename-set", true, { mode: "rename", text: "Work", error: null });
+      return outcomeResponse(out);
     },
     places: {
       page: {
@@ -266,14 +264,10 @@ export const KEYBOARD_BINDINGS = {
       } satisfies EffectProof<{ ids: string[]; active: string | null; said: string }>,
     },
     confirm: {
-      seam: "src/lib/keyboard-edits.ts deleteQuestion: what Settings → Keyboard asks before deleting the set",
+      seam: "src/lib/keyboard-actions.ts keyboard.delete-set's live confirm (src/lib/keyboard-edits.ts deleteQuestion fills today's sentence before deleting the set)",
       step: (async (answer, env) => {
-        const form = await pageForm(env);
-        const setNow = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
-        const asked = deleteQuestion(setNow);
-        if (!answer) return { asked, sent: false };
-        const r = await pressDelete(env);
-        return { asked, sent: r.ok };
+        const { out, asked } = await pressAction(env, "keyboard.delete-set", answer);
+        return { asked: asked ?? "", sent: out.status === "saved" };
       }) as ConfirmStep,
     },
   },
@@ -297,14 +291,10 @@ export const KEYBOARD_BINDINGS = {
       } satisfies EffectProof<{ fires: string | null; undo: string | null }>,
     },
     confirm: {
-      seam: "src/lib/keyboard-edits.ts resetAllQuestion: what Settings → Keyboard asks before Reset All Keys",
+      seam: "src/lib/keyboard-actions.ts keyboard.reset-all's live confirm (src/lib/keyboard-edits.ts resetAllQuestion fills today's counts before Reset All Keys)",
       step: (async (answer, env) => {
-        const form = await pageForm(env);
-        const s = activeSet(confirmedSets()!.document, pickValue(form)?.id ?? null);
-        const asked = resetAllQuestion(s);
-        if (!answer) return { asked, sent: false };
-        const r = await pressResetAll(env);
-        return { asked, sent: r.ok };
+        const { out, asked } = await pressAction(env, "keyboard.reset-all", answer);
+        return { asked: asked ?? "", sent: out.status === "saved" };
       }) as ConfirmStep,
     },
   },
@@ -314,11 +304,9 @@ export const KEYBOARD_BINDINGS = {
       forgetDismissed("default");
       await saveSets(env, [set("default", "Default", {}, { ...(await import("../../../shared/key-defaults")).KEY_DEFAULTS, [ROW]: "Alt+J" })]);
     },
-    press: async () => {
-      const doc = confirmedSets()!.document;
-      const s = activeSet(doc, currentPick()?.id ?? null);
-      dismissMoved(s);
-      return done();
+    press: async (env) => {
+      const { out } = await pressAction(env, "keyboard.dismiss-moved", true);
+      return outcomeResponse(out);
     },
     places: {
       page: {

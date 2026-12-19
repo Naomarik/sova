@@ -285,7 +285,7 @@ test("KEY-020: Enter submits the set's name and Escape cancels without saving", 
   sc.startNew();
   sc.setNaming({ mode: "new", text: "Desk", error: null });
   let prevented = false;
-  sc.nameKeyDown({ key: "Enter", preventDefault: () => (prevented = true) });
+  sc.nameKeyDown({ key: "Enter", target: { id: "kb-set-name" }, preventDefault: () => (prevented = true) });
   for (let i = 0; i < 50 && sc.naming() !== null; i++) await new Promise((r) => setTimeout(r, 2));
   assert.ok(prevented, "Enter is handled by the name field");
   assert.equal(s.puts.length, 1, "Enter submits the name once");
@@ -591,20 +591,20 @@ test("a failed action's reason survives a re-read and clears when the visit ends
   const b = sc.actions["keyboard.delete-set"]!;
   s.failPut = { status: 500, body: { error: "disk full." } };
   const out = await b.press(async () => true);
-  assert.equal(out.status, "failed");
-  assert.equal(b.error()?.message, "disk full.");
+  assert.equal(out.status, "skipped", "the form's failure line owns the reason (no raw ButtonRow error)");
+  assert.equal(b.error(), null);
   await form.load();
-  assert.equal(b.error()?.message, "disk full.", "the reason survives a re-read");
-  const { clearActionConfirms, clearActionErrors } = await import("./settings-kit/actions");
-  clearActionErrors(Object.values(sc.actions));
-  clearActionConfirms(Object.values(sc.actions));
-  assert.equal(b.error(), null, "cleared when the visit ends");
+  const kept = render(form);
+  const lines = elementsOf(kept, "keyboard.sets#failed");
+  assert.equal(lines.length, 1, "the failed action's reason survives a re-read");
+  assert.equal(textOf(lines[0]!), "Couldn't save that. disk full. Nothing changed.");
+  sc.reset();
+  assert.equal(elementsOf(render(form), "keyboard.sets#failed").length, 0, "and clears when the visit ends");
   const r = sc.actions["keyboard.reset-all"]!;
   void r.press(() => new Promise<never>(() => {}));
   await new Promise((res) => setTimeout(res, 0));
   assert.ok(r.asking() !== null);
-  clearActionErrors(Object.values(sc.actions));
-  clearActionConfirms(Object.values(sc.actions));
+  sc.reset();
   assert.equal(r.asking(), null, "an open confirm clears at the visit's end");
 });
 

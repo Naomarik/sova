@@ -31,22 +31,18 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX, defaultKeyboardSets, type KeyboardSet, type KeyboardSetPick, type KeyboardSets } from "../../shared/keyboard-sets";
-import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, SaveOutcome, Transport } from "../../shared/settings-kit";
+import type { ActionBinding, EditorProps, FieldBinding, FormBinding, PartBinding, PartSpec, Transport } from "../../shared/settings-kit";
 import { KeyRecorderRow } from "../components/form/key-recorder";
 import { ButtonRow, readLineId, rowBusy } from "../components/form/rows";
 import { SearchField, Select, TextField } from "../components/form";
 import { Banner, Icon } from "../components/ui";
 import { formatChord } from "./key-bindings";
 import {
-  addSet,
   canResetAll,
   changedIn,
   clashSentence,
-  deleteQuestion,
   deleteRefusal,
-  deleteSet,
   dismissMoved,
-  forgetDismissed,
   judgeRecording,
   judgeReset,
   keepKey,
@@ -56,9 +52,6 @@ import {
   NOT_MOVED_LINE,
   pendingKey,
   recordingQuestion,
-  renameSet,
-  resetAllKeys,
-  resetAllQuestion,
   resetKey,
   rowNote,
   setKey,
@@ -83,13 +76,13 @@ import {
   NEWER_LINE,
   offerResetUndo,
   openedOnRemembered,
-  pickSet,
   REBINDABLE,
   rowOf,
   STALE_LINE,
   undoableReset,
 } from "./keyboard-sets";
-import { clearActionConfirms, createAction, type ActionRun } from "./settings-kit/actions";
+import { makeKeyboardActions } from "./keyboard-actions";
+import { clearActionConfirms } from "./settings-kit/actions";
 import type { Cells } from "./settings-kit/cells";
 import { plainCells } from "./settings-kit/cells";
 import { solidCells } from "./settings-kit/solid";
@@ -114,14 +107,6 @@ const titleCase = (s: string) => s.replace(/\b([a-z])([a-z']*)/g, (w, c: string,
 const keysWord = (n: number) => `${n} ${n === 1 ? "key" : "keys"}`;
 /** "A", "A and B", "A, B, and C". */
 const listOf = (names: string[]) => (names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`);
-/** The part of Delete Set's declared confirm template this set fills: "... go" or "... goes". */
-const deletePhrase = (s: KeyboardSet): string => deleteQuestion(s).replace(/ away\. Your other sets stay\.$/, "");
-/** The part of Reset All Keys' declared confirm template this set fills (without the shared ending). */
-const resetPhrase = (s: KeyboardSet, mac: boolean): string => resetAllQuestion(s, mac).replace(/ Your other sets stay\. To keep a copy of these keys, use New Set first\.$/, "");
-
-const done: SaveOutcome = { status: "saved", notes: [] };
-const skipped: SaveOutcome = { status: "skipped", why: "clean" };
-
 export interface KeyboardState {
   words: { readFailed: string; get readUnchanged(): string; saveFailed: string; saveUnchanged: string };
   actions: Record<string, ActionBinding>;
@@ -143,6 +128,8 @@ export interface KeyboardState {
   /** The row whose key recorder is listening (Kit 100b's onRecording); No Key shows only on that row, with a key. */
   recording(): KeyId | null;
   setRecording(id: KeyId | null): void;
+  /** KeyRecorderRow's onRecording(id, on), and the test/named-state way to drive it. */
+  recordingChange(id: KeyId, on: boolean): void;
   only(): ReadonlySet<KeyId> | null;
   query(): string;
   setQuery(q: string): void;
@@ -156,8 +143,8 @@ export interface KeyboardState {
   startNew(): void;
   startRename(): void;
   submitName(): Promise<void>;
-  /** The naming form's keys: Enter submits the name, Escape cancels without saving. */
-  nameKeyDown(e: { key: string; stopPropagation?(): void; preventDefault?(): void }): void;
+  /** The naming form's keys: Enter in the name box submits it, Escape cancels without saving. */
+  nameKeyDown(e: { key: string; target?: { id?: string } | null; stopPropagation?(): void; preventDefault?(): void }): void;
   openDelete(): void;
   openResetAll(): void;
   undoAll(): Promise<void>;
@@ -203,10 +190,12 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   const [focusedRow, setFocusedRow] = createSignal<KeyId | null>(null);
   const [recordingRow, setRecordingRow] = createSignal<KeyId | null>(null);
+  const [stoppingRow, setStoppingRow] = createSignal<KeyId | null>(null);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
   const [resetting, setResetting] = createSignal(false);
+  const [actionFailure, setActionFailure] = createSignal<string | null>(null);
 
   const focusRowButton = (id: KeyId): void => {
     if (typeof document === "undefined") return;
@@ -222,6 +211,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   };
 
   const resetAllState = (): void => {
+    const rec = recordingRow();
+    if (rec !== null) setStoppingRow(rec); // the kit row stops its capture session when its field turns off
     setFocusedRow(null);
     setRecordingRow(null);
     setNaming(null);
@@ -230,6 +221,16 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     setOnly(null);
     setQuery("");
     setResetting(false);
+  };
+  const recordingChange = (id: KeyId, on: boolean): void => {
+    if (on) {
+      setStoppingRow(null);
+      setJudged(null);
+      setRecordingRow(id);
+    } else {
+      if (recordingRow() === id) setRecordingRow(null);
+      if (stoppingRow() === id) setStoppingRow(null);
+    }
   };
   let seenSet = `${activeSetId() ?? ""} ${keysReadOnly()}`;
   const syncSet = (): void => {
@@ -297,6 +298,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   // ---- recording (the key-recorder row, Kit item 100, captures the chord and calls the part's pick) ----
   /** A chord captured by the key-recorder row: judged first; a refused, warned or taken key asks under the row. */
   const recorded = async (id: KeyId, chord: string): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const s = set();
     const row = keyOf(id);
@@ -315,6 +317,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
 
   // ---- row edits ----
   const removeKey = async (id: KeyId): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const row = keyOf(id);
     const part = editorPart(id);
@@ -325,6 +328,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   };
   const resetSaid = (row: KeyRow) => `${row.label} is on Sova's default now: ${fmt(defaultChordOf(row, mac)) || "no key"}.`;
   const resetRow = async (id: KeyId): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const row = keyOf(id);
     const r = judgeReset(set(), id);
@@ -337,6 +341,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     focusRowButton(id); // its Reset has gone
   };
   const keepKeyWith = async (id: KeyId, others: readonly KeyRow[]): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const next = keepKey(doc(), set().id, id, mac).sets;
     setsField().pick(next);
@@ -344,6 +349,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     focusRowButton(id);
   };
   const accept = async (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const reset = judged()?.reset === true;
     setJudged(null);
@@ -363,143 +369,32 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     focusRowButton(id);
   };
 
-  // ---- the declared actions, run through the form ----
-  const act = (id: keyof typeof KEYBOARD, run: ActionRun, opts: { hidden?: () => boolean } = {}): ActionBinding => {
-    if (o.actions?.[id]) return o.actions[id]!;
-    const values: Readonly<Record<string, string>> | undefined =
-      id === "keyboard.delete-set" ? { "the set and the keys you chose in it": "" } : id === "keyboard.reset-all" ? { "what goes to Sova's defaults": "" } : undefined;
-    // Kit 101 fills a declared template at creation; the question option gives the same words from live values at ask time.
-    const question = id === "keyboard.delete-set" ? () => deleteQuestion(set()) : id === "keyboard.reset-all" ? () => resetAllQuestion(set(), mac) : undefined;
-    return createAction(KEYBOARD[id] as never, run, transport, cells, {
-      disabled: () => {
-        if (!form.loaded()) return form.loadError() === null ? "Not read yet." : "Your keyboard sets couldn't be read.";
-        if (keysReadOnly()) return NEWER_LINE;
-        if (id === "keyboard.reset-all" && !canResetAll(set())) return `Every key in ${set().name} is Sova's default, on every system.`;
-        return null;
-      },
-      ...(question ? { question } : {}),
-      ...(values ? { values } : {}),
-      ...(opts.hidden ? { hidden: opts.hidden } : {}),
-    });
-  };
-
-  const actions: Record<string, ActionBinding> = {};
-  const newSetRun: ActionRun = async () => {
-    const n = naming();
-    const d = doc();
-    const s = set();
-    if (!n || !d || !s) return skipped;
-    const r = addSet(d, n.text, s);
-    if ("error" in r) {
-      setNaming({ ...n, error: r.error });
-      return { status: "skipped", why: "invalid" };
-    }
-    const id = r.id!;
-    setsField().pick(r.doc.sets);
-    const out = await form.save();
-    if (out.status === "refused" || out.status === "failed") return out;
-    const c = confirmedSets();
-    const landed = !!c && same(c.document.sets, r.doc.sets);
-    if (!landed) {
-      if (keysReadOnly()) setNaming(null);
-      return skipped; // stale: the reloaded keys show with their notice; the name to try again stays
-    }
-    forgetDismissed(id);
-    const made = pickSet(id);
-    if (made) {
-      // Keep the form's pick in step with the browser pick just stored (no request: the pick is this browser's).
-      pickField().pick({ id: made.id, name: made.name });
-      await form.save();
-      announce(`Made the set ${made.name}; it's in force in this browser now.`);
-    }
-    setNaming(null);
-    return done;
-  };
-  const renameSetRun: ActionRun = async () => {
-    const n = naming();
-    const d = doc();
-    const s = set();
-    if (!n || !d || !s) return skipped;
-    const r = renameSet(d, s.id, n.text);
-    if ("error" in r) {
-      setNaming({ ...n, error: r.error });
-      return { status: "skipped", why: "invalid" };
-    }
-    setsField().pick(r.doc.sets);
-    const out = await form.save();
-    if (out.status === "refused" || out.status === "failed") return out;
-    const c = confirmedSets();
-    const landed = !!c && same(c.document.sets, r.doc.sets);
-    if (!landed) {
-      if (keysReadOnly()) setNaming(null);
-      return skipped;
-    }
-    announce(`Renamed the set to ${activeSet(r.doc, pickId()).name}.`);
-    setNaming(null);
-    return done;
-  };
-  const deleteSetRun: ActionRun = async () => {
-    const d = doc();
-    const s = set();
-    if (!d || !s) return skipped;
-    const r = deleteSet(d, s.id);
-    if ("error" in r) return { status: "refused", message: r.error, partial: false };
-    const oldPick: KeyboardSetPick = { id: s.id, name: s.name };
-    forgetPick();
-    setsField().pick(r.doc.sets);
-    const out = await form.save();
-    const c = confirmedSets();
-    const landed = out.status === "saved" && !!c && same(c.document.sets, r.doc.sets);
-    if (!landed) {
-      if (c?.document.sets.some((x) => x.id === s.id)) {
-        pickField().pick(oldPick);
-        await form.save();
-      }
-      return out.status === "refused" || out.status === "failed" ? out : skipped;
-    }
-    const now = activeSet(c!.document, pickId());
-    announce(`Deleted the set ${s.name}. ${now.name} is in force in this browser now.`);
-    return done;
-  };
-  const resetAllRun: ActionRun = async () => {
-    const d = doc();
-    const s = set();
-    if (!d || !s || resetting()) return { status: "skipped", why: "busy" };
-    setResetting(true);
-    setJudged(null);
-    try {
-      const next = resetAllKeys(d, s.id).sets;
-      setsField().pick(next);
-      const out = await form.save();
-      if (out.status === "refused" || out.status === "failed") return out;
-      const c = confirmedSets();
-      if (!c || !same(c.document.sets, next)) return skipped; // stale or newer: its notice says what happened
-      offerResetUndo(s);
-      announce(`Every key in ${s.name} is on Sova's defaults now.`);
-      return done;
-    } finally {
-      setResetting(false);
-    }
-  };
-  const dismissRun: ActionRun = async () => {
-    const s = set();
-    if (s) dismissMoved(s);
-    announce("Hidden in this browser until Sova's defaults change again.");
-    focusId("kb-set");
-    return done;
-  };
-  actions["keyboard.new-set"] = act("keyboard.new-set", newSetRun);
-  actions["keyboard.rename-set"] = act("keyboard.rename-set", renameSetRun);
-  actions["keyboard.delete-set"] = act("keyboard.delete-set", deleteSetRun);
-  actions["keyboard.reset-all"] = act("keyboard.reset-all", resetAllRun);
-  actions["keyboard.dismiss-moved"] = act("keyboard.dismiss-moved", dismissRun, { hidden: () => !told() });
+  // ---- the declared actions, run through the form (shared runs: src/lib/keyboard-actions.ts) ----
+  const actions = makeKeyboardActions({
+    form,
+    transport,
+    cells,
+    ...(o.actions ? { overrides: o.actions } : {}),
+    naming,
+    setNaming,
+    resetting,
+    setResetting,
+    setJudged: (v) => setJudged(v),
+    setActionFailure,
+    told,
+    focusId,
+  });
 
   const startNew = (): void => {
     syncSet();
+    clearActionConfirms(Object.values(actions));
+    setJudged(null);
     setNaming({ mode: "new", text: "", error: null });
   };
   const startRename = (): void => {
     syncSet();
+    clearActionConfirms(Object.values(actions));
+    setJudged(null);
     setNaming({ mode: "rename", text: set().name, error: null });
   };
   const submitName = async (): Promise<void> => {
@@ -509,13 +404,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     if (n.mode === "new") await actions["keyboard.new-set"]!.press(() => Promise.resolve(true));
     else await actions["keyboard.rename-set"]!.press(() => Promise.resolve(true));
   };
-  const nameKeyDown = (e: { key: string; stopPropagation?(): void; preventDefault?(): void }): void => {
+  const nameKeyDown = (e: { key: string; target?: { id?: string } | null; stopPropagation?(): void; preventDefault?(): void }): void => {
     if (e.key === "Escape") {
       e.stopPropagation?.();
       setNaming(null);
       return;
     }
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && e.target?.id === "kb-set-name") {
       e.preventDefault?.();
       void submitName();
     }
@@ -534,6 +429,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     void actions["keyboard.reset-all"]!.press(() => new Promise<never>(() => {}));
   };
   const undoAll = async (): Promise<void> => {
+    setActionFailure(null);
     syncSet();
     const before = undoableReset();
     const d = doc();
@@ -595,10 +491,9 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   // ---- what the views and editors draw ----
   const failureText = (): string | null => {
     const err = form.error();
-    if (!err) return null;
-    const at = setsField().atOnce();
-    if (at?.state !== "failed") return null;
-    return `Couldn't save that. ${err.message} Nothing changed.`;
+    if (err && setsField().atOnce()?.state === "failed") return `Couldn't save that. ${err.message} Nothing changed.`;
+    const kept = actionFailure();
+    return kept ? `Couldn't save that. ${kept} Nothing changed.` : null;
   };
   const noticeMark = (text: string): string | undefined => (text === DAMAGED_LINE ? "keyboard.sets#damaged" : text === STALE_LINE ? "keyboard.sets#stale" : undefined);
   const renderPick = (field: FieldBinding<KeyboardSetPick | null>): JSX.Element => {
@@ -723,6 +618,11 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         const n = naming();
         if (n) setNaming({ ...n, text, error: null });
       },
+      ref: (el: HTMLInputElement) =>
+        queueMicrotask(() => {
+          el.focus();
+          el.select();
+        }),
     };
     return (
       <>
@@ -795,7 +695,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                 >
                   <ButtonRow action={actions["keyboard.new-set"]!} label="Create Set" size="sm" />
                 </Show>
-                <button type="button" class="button button-sm button-ghost" data-local="Cancel Naming" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
+                <button type="button" id="kb-set-cancel" class="button button-sm button-ghost" data-local="Cancel Naming" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
                   Cancel
                 </button>
               </div>
@@ -873,13 +773,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
         <div data-item="frame:keyboard#search">
           <SearchField {...searchBox} />
         </div>
-        <Show when={failureText()}>
-          {(text) => (
-            <p class="field-error" role="alert" data-item="keyboard.sets#failed">
-              {text()}
-            </p>
-          )}
-        </Show>
         <Show
           when={groups().length > 0}
           fallback={
@@ -889,15 +782,18 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
           }
         >
           <div data-item="keyboard.sets#rows">
-            <For each={groups()}>
-              {(g) => (
-                <div class="kb-group" role="group" aria-labelledby={`kb-group-${g.group.replace(/\W+/g, "-")}`}>
-                  <h4 class="text-eyebrow kb-group-head" id={`kb-group-${g.group.replace(/\W+/g, "-")}`}>
-                    {g.group}
+            {/* By group name string, as today: a save or a search keystroke redraws a row's key, not the row. */}
+            <For each={groups().map((x) => x.group)}>
+              {(groupName) => {
+                const g = () => groups().find((x) => x.group === groupName)!;
+                return (
+                <div class="kb-group" role="group" aria-labelledby={`kb-group-${groupName.replace(/\W+/g, "-")}`}>
+                  <h4 class="text-eyebrow kb-group-head" id={`kb-group-${groupName.replace(/\W+/g, "-")}`}>
+                    {groupName}
                   </h4>
                   <ul class="list kb-list">
                     {/* By id, so a save redraws a row's key, not the row: focus stays where it was. */}
-                    <For each={g.rows.map((x) => x.row.id)}>
+                    <For each={g().rows.map((x) => x.row.id)}>
                       {(id) => {
                         const row = keyOf(id);
                         const p = bind(id);
@@ -913,7 +809,16 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                         };
                         const backLabel = () => `Back to ${fmt(defaultChordOf(row, mac)) || "No Key"}`;
                         // The key-recorder row (Kit item 100) captures the chord and calls pick: the screen judges it first.
-                        const recField = { ...p, pick: (v: string | null) => void recorded(id, v ?? "") };
+                        // The form's one failure line owns a failed save: no per-part raw "failed" line under the row.
+                        const recField = {
+                          ...p,
+                          pick: (v: string | null) => void recorded(id, v ?? ""),
+                          disabled: () => p.disabled() ?? (stoppingRow() === id ? "The keyboard set changed." : null),
+                          atOnce: () => {
+                            const a = p.atOnce();
+                            return a?.state === "failed" ? null : a;
+                          },
+                        };
                         return (
                           <li
                             class="list-row kb-row"
@@ -926,7 +831,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                               field={recField}
                               copy={{ hint: row.does }}
                               buttonMark="keyboard.sets#entry"
-                              onRecording={(on) => setRecordingRow(on ? id : recordingRow() === id ? null : recordingRow())}
+                              onRecording={(on) => recordingChange(id, on)}
                             />
                             <Show when={note()}>
                               {(n) => (
@@ -1039,7 +944,8 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                     </For>
                   </ul>
                 </div>
-              )}
+                );
+              }}
             </For>
           </div>
         </Show>
@@ -1059,6 +965,7 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     },
     reset() {
       resetAllState();
+      setActionFailure(null);
       seenSet = `${activeSetId() ?? ""} ${keysReadOnly()}`;
     },
     syncSet,
@@ -1074,7 +981,13 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
     focusRow: (id: KeyId | null) => setFocusedRow(id),
     focused: focusedRow,
     recording: recordingRow,
-    setRecording: (id: KeyId | null) => setRecordingRow(id),
+    setRecording: (id: KeyId | null) => {
+      if (id === null) {
+        const cur = recordingRow();
+        if (cur !== null) recordingChange(cur, false);
+      } else recordingChange(id, true);
+    },
+    recordingChange,
     only,
     query,
     setQuery,

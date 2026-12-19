@@ -2,7 +2,7 @@ import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { PAGE } from "../lib/settings-pages/keyboard";
 import { KEYBOARD_OPTIONS, makeKeyboardForm } from "../lib/settings-forms/keyboard";
 import { KEYBOARD_EDITORS, KEYBOARD_VIEWS, keyboardScreen } from "../lib/keyboard-screen";
-import { activeSetId, keyChangeRequest, keyboardSets, keysReadOnly } from "../lib/keyboard-sets";
+import { activeSetId, keyChangeRequest, keyboardSets, keysReadOnly, undoableReset } from "../lib/keyboard-sets";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
 import { PageView } from "./form/page";
 import "./KeyboardSettings.css";
@@ -45,15 +45,37 @@ export function KeyboardSettingsSection() {
   createEffect(() => {
     if (keyChangeRequest() && _form.loaded()) LIVE.pursueKeyChange();
   });
-  // Reset All Keys' kit confirm: Cancel returns focus to its opener (KEY-040), as today's own confirm did.
+  // Reset All Keys' kit confirm focus moves (KEY-040): opening focuses the confirm (with today's id/tabindex and
+  // described-by question, set on the kit's group), Cancel returns focus to its opener, and a landed reset focuses
+  // Undo.
   let wasAskingReset = false;
   createEffect(() => {
     const a = LIVE.actions["keyboard.reset-all"]!;
     const asking = a.asking() !== null;
+    if (asking && !wasAskingReset && typeof document !== "undefined") {
+      queueMicrotask(() => {
+        const group = document.querySelector('[data-item="keyboard.reset-all#confirm"]') as HTMLElement | null;
+        if (!group) return;
+        group.id = "kb-reset-all";
+        group.setAttribute("tabindex", "-1");
+        const q = group.querySelector("p");
+        if (q && !q.id) {
+          q.id = "kb-reset-all-why";
+          group.setAttribute("aria-describedby", q.id);
+        }
+        group.focus?.();
+      });
+    }
     if (wasAskingReset && !asking && !a.running() && typeof document !== "undefined") {
       queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all"] button') as HTMLElement | null)?.focus?.());
     }
     wasAskingReset = asking;
+  });
+  createEffect(() => {
+    const before = undoableReset();
+    if (before && before.id === activeSetId() && typeof document !== "undefined") {
+      queueMicrotask(() => (document.querySelector('[data-item="keyboard.reset-all#undo"]') as HTMLElement | null)?.focus?.());
+    }
   });
   onCleanup(() => {
     LIVE.reset();

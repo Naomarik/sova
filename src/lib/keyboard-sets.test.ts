@@ -2,6 +2,8 @@
 // the document one the server accepts, a recorded key is judged before anything changes, and the set edits keep their
 // rules (a copy of the set in force, names unique, the last set stays). Which set is in force is the browser's pick
 // (keyboard-client-source.test.ts and the kit tests); here every reading names it: "laptop" unless said.
+// Time (R6): 3.7-5.2 s fresh at load 40-79 (about 0.5 s quiet; the rest is machine contention): pure module edits and
+// recording judgments, no app, browser or SSR compile.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { KEY_DEFAULTS } from "../../shared/key-defaults";

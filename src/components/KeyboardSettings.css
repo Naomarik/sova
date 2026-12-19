@@ -1,17 +1,19 @@
-/* ---- SETTINGS · KEYBOARD (KeyboardSettings.tsx on the form kit). The read-only set pick, the notices and set
-   actions with their inline naming and delete confirm, then the search box and one bordered list per group: each
-   row its action, its key (a button that records a new one) and Reset once it differs from Sova's default. A judged
-   key (refused, warned or taken) and a standing clash drop under its row; Reset All Keys with its confirm and Undo
-   sits last. ---- */
+/* ---- SETTINGS · KEYBOARD (KeyboardSettings.tsx on the form kit). The set pick, its notices and set actions with
+   the inline naming form and kit confirms, then the search box and one bordered list per group: each row its action,
+   its key (a button that records a new one) and Reset once it differs from Sova's default. A judged key (refused,
+   warned or taken) and a standing clash drop under its row; Reset All Keys with its confirm and Undo sits last. ---- */
 
 .kb-set { margin: 0; }
-.kb-pick-name { margin: 0; color: var(--color-ink); }
 .kb-set .field-hint { margin: 0; }
 
-.kb-set-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kb-set-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
+/* The Delete Set ButtonRow's confirm sits full width below the actions, as today's own confirm did. */
+.kb-set-actions > .row-button { display: contents; }
+.kb-set-actions > .row-button > .cluster { display: contents; }
+.kb-set-actions > .row-button > .confirm { flex: 1 1 100%; order: 10; }
 
-.kb-name,
-.kb-confirm {
+.kb-set-actions .confirm,
+.kb-foot .confirm {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -20,7 +22,22 @@
   border-radius: var(--r-lg);
   background: var(--color-surface);
 }
-.kb-confirm > p { margin: 0; }
+.kb-set-actions .confirm > p,
+.kb-foot .confirm > p { margin: 0; }
+.kb-set-actions .confirm .confirm-actions,
+.kb-foot .confirm .confirm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kb-set-actions .confirm .confirm-actions .button,
+.kb-foot .confirm .confirm-actions .button { flex: 0 1 auto; }
+
+.kb-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+}
 .kb-name-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .kb-find { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -33,11 +50,7 @@
   background: var(--color-surface);
 }
 .kb-row { flex-wrap: wrap; }
-/* The words keep room to be read: the key and its Reset go under them where both don't fit (a phone). */
-.kb-row > .list-main { flex: 1 1 10rem; }
-.kb-row .list-title, .kb-row .list-meta { white-space: normal; }
 .kb-row .list-meta { color: var(--color-ink-muted); font-size: var(--fs-caption); }
-.kb-row-recording { background: var(--color-accent-tint); }
 .kb-row-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); flex-shrink: 0; }
 
 /* The key itself: machine text, so mono; a fixed floor so the column of keys lines up. */

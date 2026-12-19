@@ -779,9 +779,12 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
                 <TextField {...box} />
               </div>
               <div class="kb-name-actions">
-                <button type="submit" class="button button-sm button-primary" data-item={n().mode === "new" ? "keyboard.new-set" : "keyboard.rename-set"} disabled={(n().mode === "new" ? actions["keyboard.new-set"] : actions["keyboard.rename-set"])!.running()}>
-                  {n().mode === "new" ? "Create Set" : "Rename Set"}
-                </button>
+                <Show
+                  when={n().mode === "new"}
+                  fallback={<ButtonRow action={actions["keyboard.rename-set"]!} label="Rename Set" size="sm" />}
+                >
+                  <ButtonRow action={actions["keyboard.new-set"]!} label="Create Set" size="sm" />
+                </Show>
                 <button type="button" class="button button-sm button-ghost" data-local="Cancel Naming" data-item="keyboard.new-set#cancel" onClick={() => setNaming(null)}>
                   Cancel
                 </button>

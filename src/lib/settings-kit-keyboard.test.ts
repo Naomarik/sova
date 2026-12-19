@@ -281,6 +281,23 @@ test("KEY-020: Enter submits the set's name and Escape cancels without saving", 
   assert.equal(sc.naming(), null);
 });
 
+test("the naming form's Create Set and Rename Set are Kit ButtonRows over keyboard.new-set and keyboard.rename-set with today's labels (Kit 82)", async () => {
+  const { form, sc } = await setup();
+  render(form);
+  sc.startNew();
+  sc.setNaming({ mode: "new", text: "Desk", error: null });
+  const created = elementsOf(render(form), "keyboard.new-set#form")[0] ?? "";
+  assert.match(created, /class="[^"]*\brow-button\b[^"]*"/, "the submit is a kit ButtonRow, not a raw submit button");
+  assert.match(created, /data-row="keyboard\.new-set"/);
+  assert.match(created, />Create Set<\/button>/);
+  assert.equal((created.match(/<button\b[^>]*type="submit"/g) ?? []).length, 0, "no raw submit button");
+  sc.startRename();
+  sc.setNaming({ mode: "rename", text: "Desk", error: null });
+  const renamed = elementsOf(render(form), "keyboard.new-set#form")[0] ?? "";
+  assert.match(renamed, /data-row="keyboard\.rename-set"/);
+  assert.match(renamed, />Rename Set<\/button>/);
+});
+
 test("the set actions: a new set copies the set in force and picks it here, rename updates it, a repeated name never sends", async () => {
   const { s, form, sc } = await setup({ sets: [{ ...DEFAULT_KEYS, overrides: { "session.new": "Alt+Y" } }] });
   render(form);

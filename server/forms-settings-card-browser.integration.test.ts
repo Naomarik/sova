@@ -118,3 +118,117 @@ describe("the Settings change card in a browser", { timeout: 180_000, skip: h.sk
     await page.unroute(/SettingsChangeCard[^/]*\.js$/);
   });
 });
+
+describe("Settings: a link inside a screen switches screens and takes focus into the new panel", { timeout: 180_000, skip: h.skip }, () => {
+  test("Accounts' Open Models link opens Models with focus on the new screen's heading", async () => {
+    const { page, s } = h;
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/accounts/deepseek`);
+    const panel = page.locator("#settings-panel-accounts");
+    await panel.waitFor({ timeout: 30_000 });
+    // DeepSeek is turned off in Models: its key row then carries the link, which calls openSettings("models") with no section.
+    const policy = (await page.evaluate(async () => (await fetch("/api/settings/models")).json())) as { disabledProviders: string[] };
+    const saved = policy.disabledProviders;
+    try {
+      const put = await page.evaluate(
+        async (p) => {
+          const r = await fetch("/api/settings/models", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+          return { ok: r.ok, status: r.status, text: await r.text() };
+        },
+        { ...policy, disabledProviders: [...saved, "deepseek"] },
+      );
+      assert.ok(put.ok, `couldn't turn DeepSeek off in Models: ${put.status} ${put.text}`);
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/settings/accounts/deepseek`);
+      await panel.waitFor({ timeout: 30_000 });
+      const link = panel.getByRole("button", { name: "Open Models" });
+      await link.waitFor({ timeout: 15_000 });
+      await link.click();
+      await page.locator("#settings-panel-models").waitFor({ timeout: 30_000 });
+      await until(
+        "focus is on the Models heading inside its panel",
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            return a?.id === "settings-page-title-models" && !!a.closest("#settings-panel-models");
+          }),
+        5_000,
+        () =>
+          page.evaluate(() => {
+            const a = document.activeElement as HTMLElement | null;
+            return `${a?.tagName}#${a?.id ?? ""} in ${a?.closest(".settings-panel")?.id ?? "no panel"}`;
+          }),
+      );
+    } finally {
+      if (!page.url().startsWith(s.base)) await page.goto(s.base);
+      await page.evaluate(
+        async ([p, list]) => {
+          await fetch("/api/settings/models", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(p as object), disabledProviders: list }) });
+        },
+        [policy, saved] as const,
+      );
+    }
+  });
+});
+
+describe("Settings: a find-box item hit brings its row into view and focuses it", { timeout: 180_000, skip: h.skip }, () => {
+  test("'Reset Alignment to Defaults' opens Alignment, scrolls the reset row into view and focuses its button", async () => {
+    const { page, s } = h;
+    await page.setViewportSize({ width: 900, height: 500 });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/alignment`);
+    const panel = page.locator("#settings-panel-alignment");
+    await panel.waitFor({ timeout: 30_000 });
+    const row = panel.locator('[data-item="alignment.reset"]');
+    const button = row.getByRole("button", { name: "Reset Alignment to Defaults" });
+    await button.waitFor({ timeout: 30_000 });
+    const before = await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+      const r = p.querySelector<HTMLElement>('[data-item="alignment.reset"]')!.getBoundingClientRect();
+      const b = p.getBoundingClientRect();
+      return { scrollTop: p.scrollTop, rowTop: r.top, rowBottom: r.bottom, panelTop: b.top, panelBottom: b.bottom };
+    });
+    assert.ok(before.rowBottom > before.panelBottom + 1, `the reset row is already inside the panel (${JSON.stringify(before)}): the scroll wouldn't show`);
+    // The find box: `/`, type the hit's words, Enter on the one match.
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 15_000 });
+    await box.fill("Reset Alignment to Defaults");
+    await until("the find box lists the reset action", async () => (await page.locator(".settings-find-option").count()) === 1, 10_000, () => page.locator(".settings-find-option").allTextContents().then((t) => JSON.stringify(t)));
+    await page.keyboard.press("Enter");
+    await until(
+      "focus is on the reset's button and its row is inside the panel",
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          if (!p) return false;
+          const row = p.querySelector<HTMLElement>('[data-item="alignment.reset"]');
+          const a = document.activeElement as HTMLElement | null;
+          if (!row || !a || !row.contains(a)) return false;
+          const r = row.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-alignment");
+          const row = p?.querySelector<HTMLElement>('[data-item="alignment.reset"]');
+          const a = document.activeElement as HTMLElement | null;
+          return `panel ${p?.id ?? "none"} scrollTop ${p?.scrollTop}; active ${a?.tagName} "${(a?.textContent ?? "").trim().slice(0, 40)}" in row ${!!row && !!a && row.contains(a)}`;
+        }),
+    );
+    const after = await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>("#settings-panel-alignment")!;
+      const r = p.querySelector<HTMLElement>('[data-item="alignment.reset"]')!.getBoundingClientRect();
+      const b = p.getBoundingClientRect();
+      const row = p.querySelector<HTMLElement>('[data-item="alignment.reset"]')!;
+      const a = document.activeElement as HTMLElement | null;
+      return { scrollTop: p.scrollTop, rowTop: r.top, rowBottom: r.bottom, panelTop: b.top, panelBottom: b.bottom, focused: a?.tagName, inRow: !!a && (a === row || row.contains(a)), text: (a?.textContent ?? "").trim() };
+    });
+    assert.ok(after.scrollTop > before.scrollTop, `the panel didn't scroll to the row (${before.scrollTop} -> ${after.scrollTop})`);
+    assert.ok(after.inRow, `focus isn't on the reset row (${after.focused} "${after.text}")`);
+    assert.match(after.text, /^Reset Alignment to Defaults/);
+  });
+});

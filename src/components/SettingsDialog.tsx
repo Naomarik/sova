@@ -31,6 +31,14 @@ const RAIL: readonly SettingsTab[] = PAGES.map((p) => p.id);
 /** Two spellings of one name, case and spacing aside: a screen's own heading that repeats its title. */
 const sameName = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
+/** A find-box item hit focuses the row itself; one that can't take focus as drawn (a reset's cluster, a fact) is made
+    focusable for the moment, so the row is what reads and the next Tab reaches its control. */
+const NATURALLY_FOCUSABLE = "button, [href], input, select, textarea";
+function focusRow(row: HTMLElement): void {
+  if (!row.hasAttribute("tabindex") && !row.matches(NATURALLY_FOCUSABLE)) row.setAttribute("tabindex", "-1");
+  row.focus({ preventScroll: true });
+}
+
 /**
  * The Settings dialog: a modal with a rail of 22 screens in five groups and one panel. Models edits the
  * policy file every session reads — this browser, the TUI, and every subagent — so a switch here
@@ -48,8 +56,27 @@ export function SettingsDialog(props: {
   // another) is also the one `onMount` focuses: the two have to agree, or the dialog opens with
   // focus on a tab that isn't the selected one.
   const [tab, setTab] = createSignal<SettingsTab>(props.initialTab ?? "general");
-  // An openSettings while the dialog is open (Profiles' Open Accounts) moves it to that tab.
-  createEffect(on(settingsTabRequest, (ask) => ask && setTab(ask.tab), { defer: true }));
+  // An openSettings while the dialog is open (a link inside a screen) moves it to that tab. When focus was in the
+  // old screen's panel, the new screen's heading takes it; a rail click keeps the rail's focus, and a section ask
+  // leaves focus to the panel's scroller. ScreenHead's title is focusable for this.
+  createEffect(
+    on(
+      settingsTabRequest,
+      (ask) => {
+        if (!ask) return;
+        const switched = ask.tab !== tab();
+        const fromPanel = !!document.activeElement?.closest(".settings-panel");
+        setTab(ask.tab);
+        const section = settingsSectionAsk();
+        if (!switched || !fromPanel || (section && section.tab === ask.tab)) return;
+        requestAnimationFrame(() => {
+          const heading = document.getElementById(`settings-page-title-${ask.tab}`) ?? tabButtons.get(ask.tab);
+          if (heading && document.contains(heading)) heading.focus({ preventScroll: true });
+        });
+      },
+      { defer: true },
+    ),
+  );
   // A link's reason for stopping at its screen is said on that screen only, and goes once another tab opens.
   createEffect(on(tab, (t) => settingsNotice() && settingsNotice()!.tab !== t && clearSettingsNotice(), { defer: true }));
 
@@ -200,9 +227,9 @@ export function SettingsDialog(props: {
           <SettingsFind
             current={tab()}
             unsaved={unsavedTabs()}
-            onPick={(screen, section) => {
+            onPick={(screen, section, item) => {
               setTab(screen);
-              if (section) showSettingsSection(screen, section);
+              if (section) showSettingsSection(screen, section, item);
               tabButtons.get(screen)?.focus();
             }}
           />
@@ -361,7 +388,8 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
   // The one scroller for every screen's sections: a section asked for (a link, a find-box pick, an opener) is the
   // element `settings-<screen>-<id>` (the kit's PageView names each section so; a screen drawn by hand gives its
   // section the same id). Once it is in the panel, the panel alone scrolls to it (scrollIntoView would also scroll
-  // the modal, hiding its title), its heading takes focus, and the ask is answered. A screen that reads before it
+  // the modal, hiding its title), its heading takes focus, and the ask is answered. A find-box item hit names a row
+  // inside the section (`item`): that row comes into view and takes focus instead. A screen that reads before it
   // draws puts the section in later, so the panel watches for it. An ask the screen never answers goes when the
   // screen is left, so it never fires on a later visit.
   createEffect(() => {
@@ -370,13 +398,18 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
     const target = `settings-${id}-${ask.id}`;
     let answered = false;
     const answer = () => {
-      const el = answered ? null : document.getElementById(target);
-      if (!el || !panel.contains(el)) return;
+      if (answered) return;
+      const section = document.getElementById(target);
+      if (!section || !panel.contains(section)) return;
+      const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
+      if (ask.item && !row) return;
+      const el = row ?? section;
       answered = true;
       clearSettingsSection(ask);
       requestAnimationFrame(() => {
         panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-        document.getElementById(`${target}-title`)?.focus({ preventScroll: true });
+        if (row) focusRow(row);
+        else document.getElementById(`${target}-title`)?.focus({ preventScroll: true });
       });
     };
     answer();
@@ -413,7 +446,7 @@ export function ScreenHead(props: { id: SettingsTab; title: string; scope: Scree
   const scope = () => props.scope;
   return (
     <div class="settings-page-head" data-item={frameMark(props.id, "heading")}>
-      <h3 class="settings-page-title" id={`settings-page-title-${props.id}`}>
+      <h3 class="settings-page-title" id={`settings-page-title-${props.id}`} tabindex="-1">
         {props.title}
       </h3>
       <Show when={scope().where || scope().save}>

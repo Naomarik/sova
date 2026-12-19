@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { SETTINGS_TABS, type SettingsTab } from "../../shared/settings-screen-names";
 import type { Pages } from "../../shared/settings-kit";
 import { parseSettingsAddress, resolveSettingsAddress, type ResolvedSettingsAddress, type SectionsOf } from "./settings/address";
+import type { SettingsFacts } from "./settings/find-world";
 
 /**
  * Which Settings tab is open, app-wide; null = the dialog is closed. A module signal rather than
@@ -57,10 +58,12 @@ export const subagentSettingsChat = chatKey;
     machine); null = the tab's top. Section ids are append-only: an old link names the same section. */
 export type SettingsSection = string;
 /** One ask to bring a section of one screen into view: a fresh object per ask, so asking again for the same section
-    scrolls again, and an answer or a give-up clears only its own ask. */
+    scrolls again, and an answer or a give-up clears only its own ask. `item` names a declaration inside the section (a
+    find-box hit): the scroller brings that row into view and focuses it instead of the section's heading. */
 export interface SectionAsk {
   tab: SettingsTab;
   id: SettingsSection;
+  item?: string;
 }
 const [sectionAsk, setSectionAsk] = createSignal<SectionAsk | null>(null);
 
@@ -72,9 +75,10 @@ export const settingsSection = (): SettingsSection | null => sectionAsk()?.id ??
 export const clearSettingsSection = (ask?: SectionAsk): void => {
   if (!ask || sectionAsk() === ask) setSectionAsk(null);
 };
-/** Inside an open dialog (a find-box pick): bring one of a screen's sections into view. */
-export const showSettingsSection = (tab: SettingsTab, id: SettingsSection): void => {
-  setSectionAsk({ tab, id });
+/** Inside an open dialog (a find-box pick): bring one of a screen's sections into view, and the row `item` names
+    when the pick was a declaration hit, not a section. */
+export const showSettingsSection = (tab: SettingsTab, id: SettingsSection, item?: string): void => {
+  setSectionAsk({ tab, id, ...(item ? { item } : {}) });
 };
 
 /** Why the last address opened its screen rather than the section it named, for that screen; null = nothing to say. */
@@ -136,12 +140,13 @@ export function openSettings(tab: SettingsTab = "general", at: SettingsSection |
  * by Kit's sectionState under the facts the server answers now (lib/settings/find-facts.ts), so a link to a section
  * not shown here opens its screen and says why. The pages carry every declaration, so they stay off the app's first
  * load: they are read, and the facts read again, each time a link names a section (loadSettingsSections), and asking
- * before the first is a mistake. `pages`/`drawn` stand in for Kit's pages and kit-drawn.ts in tests.
+ * before the first is a mistake. `pages`/`drawn`/`facts` stand in for Kit's pages, kit-drawn.ts and the server's answers in tests.
  */
 let pageSections: SectionsOf | null = null;
-export async function loadSettingsSections(opts: { pages?: Pages; drawn?: (screen: SettingsTab) => boolean } = {}): Promise<SectionsOf> {
-  const [{ PAGES }, { linkSectionsOf }, { readSettingsFacts }] = await Promise.all([import("./settings-pages"), import("./settings/page-sections"), import("./settings/find-facts")]);
-  pageSections = linkSectionsOf(opts.pages ?? PAGES, await readSettingsFacts(), opts.drawn);
+export async function loadSettingsSections(opts: { pages?: Pages; drawn?: (screen: SettingsTab) => boolean; facts?: SettingsFacts } = {}): Promise<SectionsOf> {
+  const [{ PAGES }, { linkSectionsOf }] = await Promise.all([import("./settings-pages"), import("./settings/page-sections")]);
+  const facts = opts.facts ?? (await (await import("./settings/find-facts")).readSettingsFacts());
+  pageSections = linkSectionsOf(opts.pages ?? PAGES, facts, opts.drawn);
   return pageSections;
 }
 export const settingsSections: SectionsOf = (screen) => {

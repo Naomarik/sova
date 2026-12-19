@@ -26,7 +26,9 @@ function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
     if (name === "node_modules" || name.startsWith(".")) return [];
-    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper/.test(name) ? [p] : [];
+    // The one generated data file (the find box's table) reads no store: skipped by its exact path, never by a glob,
+    // so another *.generated.ts is scanned like any other source.
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) && !/\.test\.|test\.helper/.test(name) && p !== join(ROOT, "src", "lib", "settings", "find-table.generated.ts") ? [p] : [];
   });
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -15,6 +15,7 @@ import { indexOver, normalizeWords, searchSectionOf } from "./find-core";
 import { findIn, findSettings } from "./find-index";
 import { FIND_CONDITIONS, FIND_ROWS, FIND_SECTIONS } from "./find-table.generated";
 import { findTable, renderFindTable } from "./find-table-source";
+import { hitDesc } from "./find-label";
 import { conditionsNamed, settingsWorld, type SettingsFacts } from "./find-world";
 import { kitDraws } from "./kit-drawn";
 import { drawsNothing, searchSectionsOfPages } from "./page-sections";
@@ -143,6 +144,42 @@ test("a setting hit folds into its section hit when it is the section's only ite
   // Alignment's one-row "Adversarial review" section folds the same way (its row carries that label).
   const review = searchSettings("Adversarial review", { sections: (s) => (s === "alignment" ? [{ id: "review", title: "Adversarial review", items: ["alignment.review"] }] : []), visibility: vis });
   assert.deepEqual(review.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Adversarial review", "review", "alignment.review"]]);
+  // A folded hit reads the setting's own name when it differs from the section's heading (F2 ruling), still opening at its row.
+  const plan = (q: string) => searchSettings(q, { sections: (s) => (s === "alignment" ? [{ id: "plan", title: "Plan choices", items: ["alignment.eagerness"] }] : []), visibility: vis }).filter((e) => e.screen === "alignment");
+  assert.deepEqual(plan("Plan choices").map((e) => [e.kind, e.label, e.section, e.sectionTitle, e.item]), [["section", "Eagerness", "plan", "Plan choices", "alignment.eagerness"]]);
+  for (const q of ["Eagerness", "eager", "careful"])
+    assert.ok(plan(q).some((e) => e.kind === "section" && e.label === "Eagerness" && e.section === "plan" && e.item === "alignment.eagerness"), q);
+});
+
+test("an item hit in an untitled section carries that section's id, and the table adds no words for the untitled section", () => {
+  // A kit-drawn page with an untitled section holding one declared row: it places its row, but names no heading.
+  const pages = { ...KIT_PAGES, alignment: { screen: "alignment", sections: [{ id: "untitled-block", items: [{ row: "alignment.eagerness" }] }] } as unknown as Page<"alignment"> };
+  const table = findTable(settingsList(), pages, () => true);
+  assert.deepEqual(table.sections.alignment, [["untitled-block", "", 1, ["alignment.eagerness"]]]);
+  const find = findIn(table);
+  const hit = find("Eagerness", { values: {}, holds: {} }).find((e) => e.id === "alignment.eagerness")!;
+  assert.equal(hit.section, "untitled-block", "the item hit carries its section's id");
+  assert.equal(hit.sectionTitle, undefined, "an untitled section names no title");
+  // The untitled section contributes no words of its own: its id finds nothing, and no section hit exists for it.
+  const world = { shown: () => true, unavailable: () => null };
+  const entries = indexOver(SCREEN_PAGES, table.rows, {
+    sections: (screen) => (table.sections[screen] ?? []).map((row) => searchSectionOf(row, world)),
+    visibility: () => ({ shown: true, available: true }),
+  });
+  assert.deepEqual(entries.filter((e) => e.kind === "section" && e.section === "untitled-block"), []);
+  assert.deepEqual(find("untitled block", { values: {}, holds: {} }).filter((e) => e.screen === "alignment"), []);
+});
+
+test("a folded hit found by its section's heading shows the setting's name and the section's name on its line", () => {
+  const sections = (screen: string) => (screen === "public-links" ? [{ id: "through", title: "Through another computer", items: ["public-links.ingress-port"] }] : []);
+  const hit = searchSettings("Through another computer", { sections, visibility: () => ({ shown: true, available: true }) }).find((e) => e.section === "through")!;
+  assert.equal(hit.label, "Ingress port", "the one hit reads the setting's own name");
+  assert.equal(hit.sectionTitle, "Through another computer");
+  assert.equal(hitDesc(hit, "Public links", "Projects and sharing"), "In Public links · Through another computer", "the line names the heading too, so why it matched is on the row");
+  // A section hit already named by its label doesn't repeat the heading; a normal item hit still names its section.
+  assert.equal(hitDesc({ kind: "section", label: "Plan choices", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment");
+  assert.equal(hitDesc({ kind: "choice", label: "Eagerness", sectionTitle: "Plan choices" }, "Alignment", "Agent behavior"), "In Alignment · Plan choices");
+  assert.equal(hitDesc({ kind: "screen", label: "Alignment" }, "Alignment", "Agent behavior"), "Agent behavior");
 });
 
 test("the find box over the table answers as search over the declarations and Kit's pages, today and with every screen kit-drawn", () => {

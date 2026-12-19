@@ -194,6 +194,9 @@ export const GROUPS = [
       "shared/*-limits.ts",
       "server/forms-browser.test.helper.ts",
       "server/settings-browser-temp.test.helper.ts",
+      // The one Chrome file's typing check reads its test-only fixture page and the helper that bundles it.
+      "server/typing-fixture/**",
+      "server/typing-fixture-build.test.helper.ts",
       "src/components/*Settings*.tsx",
       // Settings' own parts whose names don't say so (wave 1 of the form kit).
       "src/components/HoursFields.tsx",

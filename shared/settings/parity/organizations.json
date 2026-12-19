@@ -65,7 +65,7 @@
     "ORG-013": {
       "kind": "fact",
       "text": "“Default model” with model and thinking if set, unset by default. “Every organization uses it unless it picks its own.” — saves: n/a; kept: host; src/components/BatonSettings.tsx:108",
-      "to": "organizations.assistant-model#value"
+      "to": "organizations.assistant-model"
     },
     "ORG-014": {
       "kind": "button",

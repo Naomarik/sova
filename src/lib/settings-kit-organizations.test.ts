@@ -7,7 +7,11 @@
 // R6: over 2 s cold (2.9 s under load): the cause is Solid's SSR compile of the screen's module tree on a fresh checkout;
 // later runs reuse .cache/settings-kit-ssr by content hash (1.2 s).
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { MB, type BatonSettings } from "../../shared/baton";
 import type { FactBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import { ORGANIZATIONS } from "../../shared/settings/organizations";
@@ -18,9 +22,9 @@ import { assistantWarning, priceDraft, readAssistantPrice, UNSAVED_PRICE } from 
 import { ORGANIZATIONS_FORM } from "./settings-forms/organizations";
 import { PAGE } from "./settings-pages/organizations";
 import { plainCells } from "./settings-kit/cells";
-import { createFact } from "./settings-kit/facts";
+import { createFact, type FactHandle } from "./settings-kit/facts";
 import { createForm } from "./settings-kit/form";
-import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import { compileSsr, elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
@@ -171,4 +175,87 @@ test("the default's price: the saved pick's line from the route; a changed pick 
   assert.equal(price.text(), "$1 in / $2 out per million tokens");
   const none = await loaded();
   assert.equal(await readAssistantPrice(none.t), null, "no default: no price line");
+});
+
+// ── The screen's own views and facts in each state ──────────────────────────
+// The warning view and the price fact are the component's own (ORGANIZATIONS_VIEWS, ORGANIZATIONS_FACTS), over its own
+// form (baton-settings-draft.ts organizationsForm) and the model list and Models policy they read, all from one SSR
+// graph, with a fake server behind fetch (the page's transport). Each state is put through that form, and its words
+// must be inside their marks. The price read again after a save is the component's effect, which an SSR render doesn't
+// run: src/lib/organizations-price-open.browser.test.ts proves it.
+
+/** The screen's module graph with the singletons its views and facts read, compiled once for Solid's SSR build. */
+async function ownScreen() {
+  const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+  const dir = join(ROOT, ".cache", "settings-kit-ssr");
+  mkdirSync(dir, { recursive: true });
+  const rel = (url: string) => {
+    const r = relative(dir, fileURLToPath(new URL(url, import.meta.url)));
+    return JSON.stringify(r.startsWith(".") ? r : `./${r}`);
+  };
+  const text = [
+    `export { PageView } from ${rel("../components/form/page.tsx")};`,
+    `export * as screen from ${rel("../components/BatonSettings.tsx")};`,
+    `export { organizationsForm } from ${rel("./baton-settings-draft.ts")};`,
+    `export { loadModels } from ${rel("./models.ts")};`,
+    `export { cacheModelPolicy, EMPTY_POLICY } from ${rel("./model-policy.ts")};`,
+    "",
+  ].join("\n");
+  const entry = join(dir, `entry-organizations-own-${createHash("sha1").update(text).digest("hex").slice(0, 8)}.tsx`);
+  writeFileSync(entry, text);
+  return (await import(pathToFileURL(compileSsr(entry)).href)) as {
+    PageView: (props: unknown) => unknown;
+    screen: { ORGANIZATIONS_WORDS: unknown; ORGANIZATIONS_VIEWS: unknown; ORGANIZATIONS_FACTS: { "organizations.assistant-price": FactHandle } };
+    organizationsForm: FormBinding<any>;
+    loadModels: typeof loadModels;
+    cacheModelPolicy: typeof cacheModelPolicy;
+    EMPTY_POLICY: typeof EMPTY_POLICY;
+  };
+}
+
+test("the screen's own warning and price say each state's words inside their marks: a blind pick, one the list lacks, one Models turned off, a changed pick, after a save", async () => {
+  const own = await ownScreen();
+  const { s, t } = server({ assistant: { model: "anthropic/claude-opus-5-5", price: { input: 5, output: 25 } } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: unknown, init?: RequestInit) => t(String(input), init)) as typeof fetch;
+  try {
+    const model = (ref: string, input: ModelInfo["input"]): ModelInfo => ({ ref, provider: ref.split("/")[0]!, id: ref.split("/")[1]!, favorite: false, thinkingLevels: ["off"], input }) as ModelInfo;
+    await own.loadModels(async () => [model("anthropic/claude-opus-5-5", ["text", "image"]), model("zai/glm-5.3", ["text"]), model("zai/glm-off", ["text", "image"])]);
+    own.cacheModelPolicy({ ...own.EMPTY_POLICY, disabledModels: ["zai/glm-off"] });
+    const form = own.organizationsForm;
+    const price = own.screen.ORGANIZATIONS_FACTS["organizations.assistant-price"];
+    await form.load();
+    await price.reload();
+    const draw = () =>
+      html(() => own.PageView({ page: PAGE, forms: [form], words: own.screen.ORGANIZATIONS_WORDS, views: own.screen.ORGANIZATIONS_VIEWS, facts: own.screen.ORGANIZATIONS_FACTS }));
+    const said = (mark: string) => elementsOf(draw(), mark).map(textOf).join(" ").replace(/\s+/g, " ").trim();
+    const WARNING = "organizations.assistant-model#warning";
+    const PRICE = "organizations.assistant-price";
+    const pickModel = (ref: string) => form.field("organizations.assistant-model").pick({ model: ref } as never);
+
+    assert.equal(said(WARNING), "", "the saved default sees photos and is on: no warning");
+    assert.match(said(PRICE), /\$5 in \/ \$25 out per million tokens/, "the saved default's price");
+
+    pickModel("zai/glm-5.3");
+    assert.match(said(WARNING), /This model can't see photos: owners who follow it won't get an attach button\./, "a blind pick (ORG-021)");
+    assert.match(said(PRICE), /Its price shows once saved\./, "a changed pick (ORG-018)");
+    assert.doesNotMatch(said(PRICE), /\$5 in/, "never the saved pick's price beside it");
+
+    pickModel("x/gone");
+    assert.match(said(WARNING), /This host can't run this model: organizations that follow it aren't ready\./, "a pick the list lacks (ORG-019)");
+
+    pickModel("zai/glm-off");
+    assert.match(said(WARNING), /Settings → Models turned this model off: organizations that follow it aren't ready\./, "a pick Models turned off (ORG-020)");
+
+    pickModel("zai/glm-5.3");
+    assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+    assert.equal(s.assistant?.model, "zai/glm-5.3");
+    assert.match(said(WARNING), /This model can't see photos/, "after the save the saved blind pick still warns");
+    assert.doesNotMatch(said(PRICE), /Its price shows once saved\./, "after the save the pick is no draft");
+    await price.reload(); // the component's effect on the saved pick (proven in organizations-price-open.browser.test.ts)
+    assert.match(said(PRICE), /\$3 in \/ \$15 out per million tokens/, "after the save, the saved pick's price");
+  } finally {
+    globalThis.fetch = realFetch;
+    own.cacheModelPolicy(own.EMPTY_POLICY);
+  }
 });

@@ -1,7 +1,7 @@
-import { createEffect, on, onMount } from "solid-js";
+import { onMount } from "solid-js";
 import { ORGANIZATIONS } from "../../shared/settings/organizations";
 import { organizationsForm } from "../lib/baton-settings-draft";
-import { assistantWarning, priceDraft, readAssistantPrice } from "../lib/organizations-assistant";
+import { assistantWarning, priceDraft, readAssistantPrice, reloadPriceOnSave } from "../lib/organizations-assistant";
 import { PAGE } from "../lib/settings-pages/organizations";
 import { createFact } from "../lib/settings-kit/facts";
 import { pageTransport, solidCells } from "../lib/settings-kit/solid";
@@ -44,7 +44,7 @@ export const ORGANIZATIONS_FACTS = { "organizations.assistant-price": price };
  * rebases on the read.
  */
 export function BatonSettingsSection() {
-  createEffect(on(() => pick().saved(), () => void price.reload(), { defer: true }));
+  reloadPriceOnSave(pick(), price);
   onMount(() => {
     void organizationsForm.load();
     void price.reload();

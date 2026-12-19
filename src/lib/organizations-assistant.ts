@@ -1,3 +1,4 @@
+import { createEffect, on } from "solid-js";
 import type { BatonSettings } from "../../shared/baton";
 import type { Transport } from "../../shared/settings-kit";
 import { settingsPath } from "../../shared/settings-screen-names";
@@ -10,7 +11,7 @@ import { readRoute } from "./settings-kit/http";
 /**
  * Settings → Hand-off defaults' Project Assistant parts that save nothing: the default's warning and its price line
  * (§app.settings-dialog/organizations), today's words and order. Pure over the model list, Settings → Models' policy
- * and the hand-off settings' route; no DOM.
+ * and the hand-off settings' route; no DOM (the price's follow is one Solid effect).
  */
 
 /** Why the picked default won't answer or can't see photos, in the order that matters; null when nothing applies. */
@@ -35,3 +36,11 @@ export const UNSAVED_PRICE = "Its price shows once saved.";
 
 /** The price fact's word from the draft (createFact's `draft`): while the pick on screen isn't the saved one, that its price shows once saved. */
 export const priceDraft = (field: { dirty(): boolean }) => (): string | undefined => (field.dirty() ? UNSAVED_PRICE : undefined);
+
+/**
+ * The price read again whenever a save changes the saved default, never at the page's first read (its mount reads it):
+ * the price fact keeps the line it read, so an open page would otherwise show the old default's price.
+ */
+export function reloadPriceOnSave(field: { saved(): unknown }, price: { reload(): Promise<void> }): void {
+  createEffect(on(() => field.saved(), () => void price.reload(), { defer: true }));
+}

@@ -11,6 +11,7 @@ import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, SaveFailure, 
 import { drawnRows, isPerRowStore, provenByBinding, R2_CHECKS, R2_PI_MODEL_REFS, R2_PROVEN_BY, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Applies, r2Edges, r2Exception, r2PiModelsJson, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
+import { knowDeclarations } from "./settings-kit/declarations";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
 import "./settings-kit/all-declarations.test.helper";
 
@@ -837,6 +838,40 @@ test("item 21: drawnRows counts a { switch } group's head as a drawn row and sti
     ["experimental.antigravity", "experimental.briefing-mode", "experimental.plan-to-workers", "experimental.team-briefing"],
     "a switch group head is drawn by its legend row, and its body's rows are drawn too",
   );
+});
+
+describe("R2 generator: a cross-field rule (item 140)", () => {
+  const followers2 = [{ context: "new-chats", when: "at-once", by: ["server/x.ts"] }] as const;
+  const mk = (id: string) =>
+    setting<"a" | "b" | "c">({ id, kind: "choice", label: id, choices: ["a", "b", "c"], default: "a", store: "baton", key: id.slice(id.indexOf(".") + 1), save: "staged", followers: followers2 });
+  const A = mk("organizations.r2-pair-a");
+  const B = mk("organizations.r2-pair-b");
+  knowDeclarations(Object.fromEntries([A, B].map((d) => [d.id, d])));
+  const pairWorld = (decls: readonly Setting<any>[]): R2World => {
+    const w = stubWorld(decls);
+    return { ...w, makeForm: (s) => createForm(s as never, w.transport, plainCells) as FormBinding<any> as never };
+  };
+  test("seeding neighbours and every valid edge keep the form's own cross-field check valid (the two fields must differ)", async () => {
+    const decls = [A, B];
+    const spec: FormSpec<any> = {
+      ...stubSpec(decls, "organizations", "Pair"),
+      check: (next: Record<string, unknown>) => (next[A.id] === next[B.id] ? "Fallback must differ from primary." : null),
+    } as FormSpec<any>;
+    const world = pairWorld(decls);
+    const valid = R2_CHECKS.find((c) => c.key === "valid")!;
+    await valid.run(A, spec, world);
+    await valid.run(B, spec, world);
+  });
+  test("when no valid combination exists the check fails clearly, naming the setting and the rule's sentence", async () => {
+    const decls = [A, B];
+    const world = pairWorld(decls);
+    const impossible: FormSpec<any> = { ...stubSpec(decls, "organizations", "Pair"), check: () => "Both fields can never agree." } as FormSpec<any>;
+    await assert.rejects(
+      R2_CHECKS.find((c) => c.key === "valid")!.run(A, impossible, world),
+      /organizations\.r2-pair-a.*Both fields can never agree\./,
+      "the check names the setting and the cross-field rule's sentence",
+    );
+  });
 });
 
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });

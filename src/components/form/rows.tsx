@@ -337,7 +337,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const why = rowWhy(field);
   const off = () => controlOff(field);
   // The group carries the row's lines; each radio names the page's reading line itself, as every control does.
-  const describedBy = rowDescribedBy(field, fid, why, { reading: false });
+  const describedBy = rowDescribedBy(field, fid, why);
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];

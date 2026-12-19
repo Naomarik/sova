@@ -7,6 +7,7 @@ import { HANDOFF_KINDS, type EditorProps, type FieldBinding, type HandOff, type 
 import { SETTINGS } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
+import "./settings-kit/all-declarations.test.helper";
 
 const ok: HandOff<{ review: boolean }> = {
   kind: "chat",

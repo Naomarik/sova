@@ -10,6 +10,7 @@ import { route, readRoute } from "./settings-kit/http";
 import { sectionIds, sectionState } from "./settings-kit/section";
 import { solidCells } from "./settings-kit/solid";
 import { dirtyForms, discardAllDrafts, invalidForms, joinFooter, resetAllDrafts, saveAllDrafts } from "./settings-draft";
+import "./settings-kit/all-declarations.test.helper";
 
 type Ids = "overseer.running-at-once" | "overseer.sessions-created";
 const IDS: readonly Ids[] = ["overseer.running-at-once", "overseer.sessions-created"];

@@ -11,6 +11,7 @@ import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { createHeld } from "./settings-kit/held";
 import { readRoute, route } from "./settings-kit/http";
+import "./settings-kit/all-declarations.test.helper";
 
 type Ids = "merge-queue.squash" | "merge-queue.delete-branches" | "merge-queue.checks";
 const IDS: readonly Ids[] = ["merge-queue.squash", "merge-queue.delete-branches", "merge-queue.checks"];

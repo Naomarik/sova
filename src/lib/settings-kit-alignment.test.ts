@@ -13,6 +13,7 @@ import { PAGE } from "./settings-pages/alignment";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import "./settings-kit/all-declarations.test.helper";
 
 const { renderToString } = await import("solid-js/web");
 // PageView and Alignment's own words and views, from one compiled SSR graph (cached by file content).

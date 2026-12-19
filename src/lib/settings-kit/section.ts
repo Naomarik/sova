@@ -6,13 +6,14 @@
  */
 import type { PageItem, Section } from "../../../shared/settings-kit";
 import type { Screen } from "../../../shared/settings/declare";
-import { declOf } from "../../../shared/settings/index";
 
 export interface SectionWorld {
   /** Whether a declaration's item is shown now (a field binding's `shown()`; a fact's or a button's condition). */
   shown(id: string): boolean;
   /** Why this computer can't have it now (its `available` doesn't hold), or null. */
   unavailable(id: string): string | null;
+  /** Why it isn't shown now (its declaration's `visibleWhen.because`), when it says. */
+  hiddenBecause?(id: string): string | undefined;
 }
 
 export interface SectionState {
@@ -36,7 +37,7 @@ export function sectionState<S extends Screen>(section: Section<S>, world: Secti
   const ids = sectionIds(section.items);
   // A section of views alone (no declared item) is always shown.
   if (ids.length === 0) return {};
-  if (ids.every((id) => !world.shown(id))) return { hidden: { because: declOf(ids[0]!)?.visibleWhen?.because ?? "Not shown now." } };
+  if (ids.every((id) => !world.shown(id))) return { hidden: { because: world.hiddenBecause?.(ids[0]!) ?? "Not shown now." } };
   const why = ids.map((id) => world.unavailable(id));
   if (why.every((w) => w !== null)) return { unavailable: { because: why[0]! } };
   return {};

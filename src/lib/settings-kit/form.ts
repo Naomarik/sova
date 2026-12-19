@@ -15,7 +15,7 @@ import { check } from "../../../shared/form-rules";
 import type { Condition, Setting } from "../../../shared/settings/declare";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
-import { declOf } from "../../../shared/settings/index";
+import { knownDeclaration } from "./declarations";
 
 export interface FormOptions {
   /**
@@ -77,8 +77,9 @@ export function listProblem(decl: Setting<unknown>, value: unknown): string | nu
 }
 
 const settingOf = (id: string): Setting<unknown> => {
-  const d = declOf(id);
-  if (!d || d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a declared setting`);
+  const d = knownDeclaration(id);
+  if (!d) throw new Error(`settings kit: ${id} isn't known to the kit: its screen's forms file hands over its declarations (knowDeclarations, src/lib/settings-kit/declarations.ts)`);
+  if (d.kind === "action" || d.kind === "fact") throw new Error(`settings kit: ${id} isn't a declared setting`);
   return d as Setting<unknown>;
 };
 

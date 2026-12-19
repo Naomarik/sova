@@ -86,7 +86,7 @@ export const ALIGNMENT_BINDINGS = {
     save: (v: boolean, env) => env.request("/api/settings", json("PUT", { alignment: { review: v } })),
     places: {
       "new-chats": {
-        seam: "server/chat-manager.ts alignLaunchOf (reviewSaved) → the adversarial review a new chat's launch record starts it with",
+        seam: "server/chat-manager.ts alignLaunchOf (server/web-settings.ts reviewInForce) → the adversarial review a new chat's launch record starts it with",
         observe: async (env) => launchReview(await plainChat(env)),
         expect: (v: boolean) => v,
         opened: { take: async (env) => hold(await plainChat(env)), observe: async (h) => launchReview(h as string) },

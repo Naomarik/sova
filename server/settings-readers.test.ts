@@ -39,7 +39,7 @@ const READERS: Partial<Record<StoreId, Reader[]>> = {
   "session-titles": [{ module: "session-titles-settings", names: ["readSessionTitleSettings", "normalizeSessionTitleSettings", "sessionTitleSettingsInfo"] }],
   // A new chat's place is read through chat-homes/place.ts, which reads the chat homes switch itself.
   web: [
-    { module: "web-settings", names: ["readWebSettings", "reviewSaved", "antigravityOn", "chatHomesOn"] },
+    { module: "web-settings", names: ["readWebSettings", "antigravityOn", "chatHomesOn"] },
     { module: "chat-homes/place", names: ["newChatPlace", "createNewChatFile", "newChatPlacer"] },
   ],
   "context-approval": [{ module: "context-approval-setting", names: ["allowWithoutAsking"] }],

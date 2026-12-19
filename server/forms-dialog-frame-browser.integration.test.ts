@@ -458,6 +458,13 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.evaluate(() => {
       document.querySelector<HTMLElement>("#settings-panel-outreach")!.scrollTop = 0;
     });
+    // Choosing the default sender and picking Off work through the composite choice's real radios.
+    const card = (mark: string) => panel.locator(`label[data-item="${mark}"]`);
+    await card("outreach.sender#this-host").click();
+    await until("This host is the chosen default", async () => /default/i.test(await card("outreach.sender#this-host").innerText()) && !/default/i.test(await card("outreach.sender#off").innerText()), 10_000);
+    await card("outreach.sender#off").click();
+    await until("Off is the chosen default again", async () => /default/i.test(await card("outreach.sender#off").innerText()) && !/default/i.test(await card("outreach.sender#this-host").innerText()), 10_000);
+    await page.locator("#settings-page-title-outreach").focus();
     const before = await panel.evaluate((p) => p.scrollTop);
     await page.keyboard.press("/");
     const box = page.locator("#settings-find-q");

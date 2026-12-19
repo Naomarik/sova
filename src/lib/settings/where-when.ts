@@ -54,6 +54,8 @@ export const storeOfDecl = (d: Decl): StoreId | undefined => (isSetting(d) ? d.s
 
 /** A declaration's where-kept tag; undefined for a fact the server probes (nothing is kept). */
 export const whereOf = (d: Decl, syncing: (category: SyncCategory) => boolean): WhereWord | undefined => {
+  // A probe fact that declares its where (item 21): what it asks runs on that place, never synced.
+  if (!isSetting(d) && !isAction(d) && d.source === "probe" && d.where !== undefined) return { word: PLACES[d.where], place: d.where, synced: false };
   const store = storeOfDecl(d);
   return store ? whereWord(store, syncing) : undefined;
 };

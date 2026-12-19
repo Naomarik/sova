@@ -493,17 +493,31 @@ const MODELS_OFF = globalList("disabledModels", [["proof-pi/thinker", "proof-vis
   ...GLOBAL_NEXT,
 });
 
-/** One of the two subagent lists: the workers place alone. */
-const subagentList = (key: "subagentDisabledProviders" | "subagentDisabledModels", values: string[][], expect: (v: string[]) => string | null): SettingBinding<string[]> => ({
+/**
+ * A design call's model choice: design/setup.ts designModelAllowed over the saved policy, read at each design call
+ * (the Setup card, design_models, a new design's model check): whether PROOF_PI_MODEL may run a design.
+ */
+async function designAllows(ref: string): Promise<boolean> {
+  const [{ readModelPolicy }, { designModelAllowed }] = await Promise.all([import("../../model-policy"), import("../../design/setup")]);
+  return designModelAllowed(readModelPolicy(), ref);
+}
+/** The open-chats place of a subagent list: the next design call reads the saved policy (false/true by the list value). */
+const DESIGN_OPEN_CHATS = (expectAllowed: (v: string[]) => boolean) => ({
+  seam: "server/design/setup.ts designModelAllowed over server/model-policy.ts readModelPolicy (a design run's model choices at its next call: the Setup card, design_models and a new design's model check): whether PROOF_PI_MODEL may run a design",
+  observe: () => designAllows(PROOF_PI_MODEL),
+  expect: (v: string[]) => expectAllowed(v),
+  opened: { take: async () => (ref: string) => designAllows(ref), observe: async (h: unknown) => (h as (ref: string) => Promise<boolean>)(PROOF_PI_MODEL) },
+});
+/** One of the two subagent lists: the workers place, a team's roles, and a design run's model choices in an open chat. */
+const subagentList = (key: "subagentDisabledProviders" | "subagentDisabledModels", values: string[][], expect: (v: string[]) => string | null, expectDesign: (v: string[]) => boolean): SettingBinding<string[]> => ({
   values,
   save: (v, env) => savePolicy(env, key, v),
   malformed: [{ body: { [key]: ["one", 2] }, error: "Expected { disabledProviders, subagentDisabledProviders: string[]", send: (b, env) => env.request("/api/settings/models", json("PUT", b)) }],
-  places: { workers: [cardHelper(expect), ...WORKERS_WAITING, OVERSEER_WORKERS_WAITING], teams: TEAMS_WAITING },
+  places: { workers: [cardHelper(expect), ...WORKERS_WAITING, OVERSEER_WORKERS_WAITING], teams: TEAMS_WAITING, "open-chats": DESIGN_OPEN_CHATS(expectDesign) },
 });
-const SUBAGENT_PROVIDERS_OFF = subagentList("subagentDisabledProviders", [["proof-pi"], ["groq"]], (v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi")));
+const SUBAGENT_PROVIDERS_OFF = subagentList("subagentDisabledProviders", [["proof-pi"], ["groq"]], (v) => helperOn(v.includes("proof-pi"), v.includes("proof-pi")), (v) => !v.includes("proof-pi"));
 const SUBAGENT_MODELS_OFF = subagentList("subagentDisabledModels", [["proof-pi/thinker"], ["proof-pi/plain"], ["proof-pi/plain", "proof-pi/thinker"]], (v) =>
-  helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER)),
-);
+  helperOn(v.includes(PROOF_PI_MODEL), v.includes(PROOF_PI_MODEL) && v.includes(PROOF_PI_OTHER)), (v) => !v.includes(PROOF_PI_MODEL));
 
 // ---- At once: how many requests each provider may have at once on this device ----------------------------------
 

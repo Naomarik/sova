@@ -54,6 +54,8 @@ export const PUBLIC_LINKS = screen("public-links", {
     words: ["Public address", "Preview address", "Front", "Caddy", "Your web server", "Local port", "Accept links from", "All hosts", "These hosts"],
     default: null,
     ownerParse: true,
+    // Only on the route that runs this host as the gateway; a hidden row draws no because words.
+    visibleWhen: { setting: "public-links.route", equals: "self", because: "Choose Your own web server to set the gateway on this host." },
     resolves: { overridden: "SOVA_SHARE_PUBLIC_URL, SOVA_SHARE_PREVIEW_URL, SOVA_SHARE_HOST and SOVA_SHARE_PORT pin their fields" },
     store: "public-links",
     key: "gateway",
@@ -75,6 +77,8 @@ export const PUBLIC_LINKS = screen("public-links", {
     words: ["Public address", "Preview address", "tunnel", "your own address"],
     default: null,
     ownerParse: true,
+    // Only on the Account route; a hidden row draws no because words.
+    visibleWhen: { setting: "public-links.route", equals: "account", because: "Choose Cloudflare Account to set its address and token." },
     store: "public-links",
     key: "account",
     save: "staged",
@@ -89,6 +93,8 @@ export const PUBLIC_LINKS = screen("public-links", {
     rule: INGRESS_PORT_RULE,
     default: SHARE_PORT_DEFAULT,
     ownerParse: true,
+    // Only on Through another computer ({ via: { nodeId } } is the "via" variant); a hidden row draws no because words.
+    visibleWhen: { setting: "public-links.route", equals: "via", variant: true, because: "Choose Through another computer to set the ingress port." },
     store: "public-links",
     key: "ingressPort",
     save: "staged",
@@ -107,6 +113,8 @@ export const PUBLIC_LINKS = screen("public-links", {
     default: "",
     store: "share-account-token",
     key: "",
+    // Only on the Account route, as today's screen hides the token box otherwise; a hidden row draws no because words.
+    visibleWhen: { setting: "public-links.route", equals: "account", because: "Choose Cloudflare Account to use a connector token." },
     // Pasted, it is staged with the panel's other fields and written by Save Changes (src/lib/public-links.ts, the
     // draft's save); Remove Token is its own button, acting at once (public-links.remove-token).
     save: "staged",

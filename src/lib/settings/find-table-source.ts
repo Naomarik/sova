@@ -5,7 +5,7 @@
  * written by `node --import tsx scripts/settings-find-table.ts`; find-table.test.ts fails while the two differ.
  * Never in the find box's chunk: it loads every declaration and Kit's pages.
  */
-import type { Page, Pages } from "../../../shared/settings-kit";
+import type { Page, PageItem, Pages } from "../../../shared/settings-kit";
 import type { Availability, Condition, Decl, Screen } from "../../../shared/settings/declare";
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
@@ -20,12 +20,27 @@ export interface FindTable {
   readonly sections: Readonly<Partial<Record<Screen, readonly FindSectionRow[]>>>;
 }
 
+/** Facts a page draws: fact items, and facts its editors and views declare (item 134: a fact both drawn and used as a condition keeps its find row). */
+export function placedFacts(pages: Pages = KIT_PAGES): Set<string> {
+  const out = new Set<string>();
+  const walk = (items: readonly PageItem<Screen>[]) => {
+    for (const it of items) {
+      if ("fact" in it) out.add(it.fact as string);
+      else if ("editor" in it) for (const f of it.facts ?? []) out.add(f as string);
+      else if ("view" in it) for (const f of it.facts ?? []) out.add(f as string);
+      else if ("group" in it && Array.isArray(it.items)) walk(it.items as readonly PageItem<Screen>[]);
+    }
+  };
+  for (const page of Object.values(pages) as Page<Screen>[]) walk(page.sections.flatMap((s) => s.items));
+  return out;
+}
+
 export function findTable(decls: readonly Decl[] = settingsList(), pages: Pages = KIT_PAGES, drawn: (screen: Screen) => boolean = kitDraws): FindTable {
   const conditions = Object.fromEntries(
     decls.filter((d) => d.visibleWhen || d.available).map((d) => [d.id, { ...(d.visibleWhen ? { visibleWhen: d.visibleWhen } : {}), ...(d.available ? { available: d.available } : {}) }]),
   );
   const sections = Object.fromEntries((Object.entries(pages) as [Screen, Page<Screen>][]).map(([screen, page]) => [screen, findSectionRows(page, drawn)]));
-  return { rows: rowsOf(decls), conditions, sections };
+  return { rows: rowsOf(decls, placedFacts(pages)), conditions, sections };
 }
 
 /** The generated file's text: one row, condition or screen per line, so a change reads as the lines it touches. */

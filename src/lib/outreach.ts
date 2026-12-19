@@ -75,6 +75,11 @@ export const BLOCKED_RECONNECT_QUESTION = {
   body: "Reconnecting soon after a block can get the number banned for good; waiting a day or more is safer. Sending stays paused until you press Resume Sender too.",
 } as const;
 
+/** Reconnect Now's question: the blocked warning only while the sender is blocked by WhatsApp (senderActions says "blocked"), else null (ask nothing). */
+export function blockedReconnectQuestion(info: Pick<OutreachInfo, "selected" | "sender" | "unit">): readonly string[] | null {
+  return senderActions(info).reconnect === "blocked" ? [BLOCKED_RECONNECT_QUESTION.title, BLOCKED_RECONNECT_QUESTION.body] : null;
+}
+
 /** The senders this host can use (§app.outreach/sender-list). */
 export const getSenders = () => call<SenderList>("/api/outreach/senders", { cache: "no-store" }).then((l) => l.senders);
 

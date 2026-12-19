@@ -145,7 +145,16 @@ export function Select(
               <For each={own.options}>{(o) => <span>{typeof o.label === "string" || typeof o.label === "number" ? o.label : null}</span>}</For>
             </span>
           </Show>
-          <select class={cls("select", own.selectClass)} {...rest} {...aria} onChange={(e) => own.onChange(e.currentTarget.value, e.currentTarget)}>
+          <select
+            class={cls("select", own.selectClass)}
+            {...rest}
+            {...aria}
+            onChange={(e) => {
+              // Item 119: a select drawn aria-disabled (its own write runs) ignores changes, so focus stays on it.
+              if (rest.disabled || (rest as Record<string, unknown>)["aria-disabled"] === "true") return;
+              own.onChange(e.currentTarget.value, e.currentTarget);
+            }}
+          >
             <For each={own.options}>
               {(o) => (
                 <option value={o.value} selected={o.value === own.value}>

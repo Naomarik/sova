@@ -48,6 +48,34 @@ test("R1 leaves retired targets and the frame's own parts to their owners, and s
   assert.equal(notInPage("frame:search#heading", "search", new Set()), null, "with no frame part known, every frame: target is looked for");
 });
 
+test("R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere", async () => {
+  const { provenByProblems } = await import("./settings-kit/r1.test.helper");
+  const items: [string, ParityItem][] = [
+    ["PUB-046", item("public-links.gateway#trailing-slash")],
+    ["PUB-048", item("public-links.gateway#accept-order")],
+  ];
+  const here = "src/lib/settings-kit-r1-rules.test.ts";
+  const title = "R1's provenBy: a behaviour-only item needs no mark, but its test must exist by its title, and its mark must be drawn nowhere";
+  // Listed: no mark is looked for.
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046", "PUB-048"])), []);
+  assert.deepEqual(missingMarks("public-links" as never, items, new Set(), {}, new Set(), [], new Set(["PUB-046"])), ["PUB-048 → public-links.gateway#accept-order"]);
+  // A test that is there, by its title, in a file that is there: it holds.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set()]), []);
+  // A title the file has no test for, a file that isn't there, an id that isn't the screen's.
+  assert.deepEqual(
+    provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" }, "PUB-048": { file: "src/lib/no-such.test.ts", test: title }, "PUB-999": { file: here, test: title } }, [new Set()]),
+    [`PUB-046: ${here} has no test "no test is called this"`, "PUB-048: src/lib/no-such.test.ts doesn't exist", "PUB-999: no such parity item on this screen"],
+  );
+  // Words that are only in the file's text, not a test's title, aren't a test.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: "no test is called this" } }, [new Set()], () => `const s = "no test is called this";`), [
+    `PUB-046: ${here} has no test "no test is called this"`,
+  ]);
+  // A listed item whose mark is drawn, in any state: its mark proves it.
+  assert.deepEqual(provenByProblems(items, { "PUB-046": { file: here, test: title } }, [new Set(), new Set(["public-links.gateway#trailing-slash"])]), [
+    "PUB-046: public-links.gateway#trailing-slash is drawn, so its mark proves it: take it off provenBy",
+  ]);
+});
+
 test("R1 skips exactly Frame's own list (FRAME_DRAWS, src/lib/settings/frame-draws.ts), never a copy of it", () => {
   assert.deepEqual([...frameDrawnParts()].sort(), [...FRAME_DRAWS].sort(), "R1's frame parts aren't Frame's FRAME_DRAWS");
   for (const p of FRAME_DRAWS) assert.equal(notInPage(`frame:search#${p}`, "search", frameDrawnParts()), "the frame draws it", `frame:search#${p} is Frame's, yet R1 looks for it in the page`);

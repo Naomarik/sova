@@ -560,6 +560,16 @@ export type RowCopy<T> = {
    */
   unchecked?: UncheckedCopy;
   /**
+   * A model row's plain-data warning state (SUM-019: Summaries' "Neither title model can run right now." when neither
+   * configured title model can run — today's words and condition at src/components/SessionTitleSettings.tsx:50-55, :89):
+   * ModelRow draws a warning banner under the row, marked `<id>#unusable` (or `<of>#unusable` when `of` names the
+   * setting whose state it reports: Summaries draws it on the fallback row while its parity mark names the primary,
+   * `summaries.titles-primary#unusable`). Plain data, no functions: the screen decides when it holds (today: the primary
+   * can't run and the fallback is unset or can't run either) and gives `title` and `body` ("Primary: <why>. Fallback:
+   * <why>."); left out, no banner is drawn.
+   */
+  unusable?: { title: string; body: string; of?: string };
+  /**
    * The words after the server's reason when a save is refused naming this setting (`SaveFailure.setting`): the row
    * says "<reason> <refused>" under `<id>#refused` until the next edit, and the form's banner keeps its title alone.
    */

@@ -417,6 +417,8 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
   const on = () => value() !== null || choosing();
   const showPicker = () => none === undefined || on();
   const choose = (which: "none" | "some") => chooseNone(field as RowProps<unknown>["field"], which, setChoosing);
+  // copy.unusable: the plain-data warning state (SUM-019), drawn under the row while the screen passes it.
+  const unusable = () => copy()?.unusable;
   // copy.unchecked: the warn banner while the options list couldn't be read and the value isn't none.
   const unchecked = () => copy()?.unchecked;
   const optionsFailed = () => props.optionsFailed === true || (live !== null && live[0].error === true);
@@ -534,6 +536,13 @@ export function ModelRow<T>(props: ModelRowProps<T>) {
         atOnce={<AtOnceLines field={field} fid={fid} />}
         after={
           <>
+            <Show when={unusable()}>
+              {(u) => (
+                <div data-item={`${u().of ?? id}#unusable`}>
+                  <Banner tone="warn" title={u().title} body={u().body} />
+                </div>
+              )}
+            </Show>
             <Show when={uncheckedNow()}>
               {(u) => <UncheckedBanner id={id} copy={u()} failed retry={retryOptions} disabled={off()} describedBy={readingId(field) || undefined} />}
             </Show>

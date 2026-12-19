@@ -618,3 +618,55 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     await ps;
   });
 });
+
+describe("model row: neither model can run (SUM-019)", () => {
+  /** Today's Summaries words and condition (src/components/SessionTitleSettings.tsx:50-55, :89): shown when the primary
+   * can't run and the fallback is unset or can't run either; "Primary: <why>." then "Fallback: <why>." when it is set. */
+  const todayNeither = (u: { primary?: string; fallback?: string }, fallbackSet: boolean): { title: string; body: string } | null => {
+    if (!u.primary || (fallbackSet && !u.fallback)) return null;
+    return { title: "Neither title model can run right now.", body: [`Primary: ${u.primary}.`, ...(u.fallback ? [`Fallback: ${u.fallback}.`] : [])].join(" ") };
+  };
+
+  test("copy.unusable draws a warning banner under the row with the screen's plain words, marked <of>#unusable or its own <id>#unusable; left out, none is drawn", async () => {
+    const title = "Neither title model can run right now.";
+    // Today's condition, case by case: primary can't run and no fallback set -> Primary alone.
+    const alone = todayNeither({ primary: "No Claude login here" }, false);
+    assert.deepEqual(alone, { title, body: "Primary: No Claude login here." });
+    // Primary can't run, fallback is set and can run: no warning.
+    assert.equal(todayNeither({ primary: "No Claude login here" }, true), null);
+    // Primary runs: no warning.
+    assert.equal(todayNeither({ fallback: "The model is turned off" }, true), null);
+    // Both configured models can't run: both reasons, today's sentence.
+    const both = todayNeither({ primary: "No Claude login here", fallback: "The model is turned off" }, true);
+    assert.deepEqual(both, { title, body: "Primary: No Claude login here. Fallback: The model is turned off." });
+
+    // Drawn on the fallback model row (its switch is off with no fallback): the parity mark names the primary setting
+    // whose state it is, via `of` (summaries.titles-primary#unusable).
+    const fallbackField = await bindForTest("summaries.titles-fallback", { stored: null });
+    const offLine = "No fallback: when the primary can't run, sessions keep their titles until it can.";
+    const out = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...alone!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(out, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    assert.match(out, /<p class="banner-title">Neither title model can run right now\.<\/p>/);
+    assert.match(out, /<p class="banner-body">Primary: No Claude login here\.<\/p>/);
+    // Both models can't run: the body carries both reasons, plain data as given.
+    const bothOut = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...both!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(bothOut, /<p class="banner-body">Primary: No Claude login here\. Fallback: The model is turned off\.<\/p>/);
+    // Without `of`, the banner is marked with the row's own setting: <id>#unusable.
+    const primaryField = await bindForTest("summaries.titles-primary", { stored: sonnet });
+    const own = html(() => rows.ModelRow({ field: primaryField, copy: { picker: "worker", unusable: both! } }));
+    assert.match(own, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    // Left out (or the condition doesn't hold: the screen passes nothing): no banner at all.
+    const none = html(() => rows.ModelRow({ field: fallbackField, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine } } }));
+    assert.doesNotMatch(none, /unusable|Neither title model|banner/);
+  });
+});

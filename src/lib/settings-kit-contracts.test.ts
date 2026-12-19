@@ -231,6 +231,12 @@ export const REORDER_PROPS = (field: RowBinding<string[]>, part: PartBinding<str
   { field: part, index: 1, count: 2, item: "B", copy: REORDER_COPY, part: "move", disabled: "One action is running." },
 ];
 export const EDITOR_COPY_REORDER: EditorCopy = { "accounts.claude-order#move": REORDER_COPY, replace: "Replace" };
+
+// SUM-019 (RowCopy words field, plain data): a model row's warning state ("Neither title model can run right now.").
+export const ROW_UNUSABLE: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login. Fallback: Off." } };
+export const ROW_UNUSABLE_OF: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login.", of: "summaries.titles-primary" } };
+// @ts-expect-error the warning carries its body as well as its title
+export const ROW_UNUSABLE_NO_BODY: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now." } };
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;

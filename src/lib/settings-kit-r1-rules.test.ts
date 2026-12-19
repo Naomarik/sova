@@ -394,6 +394,21 @@ test("R1 loads a screen's named states (R1Parts.states) and draws each one its o
   for (const n of named) assert.deepEqual(stateProblems(n.name, screen.states![n.name]!, new Set(["alignment.review"]), n.marks), [], `${n.name} doesn't draw what it shows`);
 });
 
+test("item 80: an editor declares the actions it draws and a view the facts; a missing or undeclared mark is red both ways", async () => {
+  const { declaredDrawnProblems } = await import("./settings-kit/r1.test.helper");
+  const editor = (actions?: string[]) => [{ editor: "e", settings: ["general.summary-line"], ...(actions ? { actions } : {}) }] as never;
+  const drawnEditor = '<div data-item="general.summary-line"><button data-item="general.check-now">Check Now</button></div>';
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), [drawnEditor]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", editor(), [drawnEditor]), ["editor e: draws action general.check-now, which it doesn't declare (actions)"], "an action drawn inside an editor is declared");
+  assert.deepEqual(declaredDrawnProblems("general", editor(["general.check-now"]), ["<p>nothing</p>"]), ["editor e: declares action general.check-now, whose mark isn't drawn inside it in any state"], "a declared action is drawn");
+  const view = (facts?: string[]) => [{ view: "v", parts: ["general.summary-line"], ...(facts ? { facts } : {}) }] as never;
+  const drawnView = '<div data-item="general.summary-line"><span data-item="general.version">v0.42</span></div>';
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView]), [], "declared and drawn passes");
+  assert.deepEqual(declaredDrawnProblems("general", view(), [drawnView]), ["view v: draws fact general.version, which it doesn't declare (facts)"], "a fact drawn inside a view is declared");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), ["<p>nothing</p>"]), ["view v: declares fact general.version, whose mark isn't drawn inside it in any state"], "a declared fact is drawn");
+  assert.deepEqual(declaredDrawnProblems("general", view(["general.version"]), [drawnView, drawnView]), [], "one state drawing it is enough");
+});
+
 test("R1 reads the app's one live region in the state that announces: an announced quote is said in that state only (item 44)", async () => {
   const { loadR1Screen, drawNamedStates } = await import("./settings-kit/r1.test.helper");
   const { announcement } = await import("./ui-state");
@@ -588,4 +603,56 @@ test("R1 primes a list composite's parts from the named state R1Parts.primeFrom 
   assert.ok(r1.marksOf(drawPrimed()).has(`${fx.TRUST}#browser#failed`), "the primed state's render draws the failure on the item's row");
   // A state the screen doesn't have is refused by name.
   assert.throws(() => r1.primerOf(screen, page as never, html, "trust#nowhere"), /R1Parts\.primeFrom names "trust#nowhere", which isn't one of the screen's named states/);
+});
+
+test("R1 names a marked group (a composite's editor root) by its legend, or by aria-labelledby pointing at its section heading when that says the declaration's label; a nameless or differently named one is red", async () => {
+  const { r1, fx, screen, specs } = await compositeScreen("public-links", "gateway-rows");
+  const { renderToString } = await import("solid-js/web");
+  const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
+  // The editor's section: its heading's words are the label the declaration gives the composite.
+  const draw = (title: string, forms: Forms) =>
+    html(() =>
+      screen.PageView({
+        page: { screen: "public-links", sections: [{ id: "all", title, items: [{ editor: "gateway-rows", settings: specs[0]!.settings }] }] } as never,
+        forms,
+        words: screen.words,
+        editors: screen.editors,
+      }),
+    );
+  const forms = r1.formsOver(specs);
+  for (const f of forms) await f.load();
+  const legend = `<legend>Gateway on this host</legend>`;
+  const root = `<fieldset class="editor" data-item="${fx.GW}">`;
+  // Named by its legend, as the kit's rows are.
+  const byLegend = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(byLegend, forms), []);
+  // aria-labelledby pointing at the section heading: named by the heading, which says the declaration's label.
+  const byHeading = (title: string) =>
+    draw(title, forms)
+      .replace(legend, "")
+      .replace(root, `<fieldset class="editor" data-item="${fx.GW}" aria-labelledby="settings-public-links-all-title">`);
+  assert.deepEqual(r1.rowNameProblems(byHeading("Gateway on this host"), forms), []);
+  // The heading's words differ from the label: red.
+  assert.deepEqual(r1.rowNameProblems(byHeading("All"), forms), [`${fx.GW} is named "All", not "Gateway on this host"`]);
+  // A group with no name at all: red.
+  const bare = (out: string) => out.replace(/<fieldset class="editor" data-item="public-links\.gateway">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.GW}"></fieldset>`);
+  assert.notEqual(bare(byLegend), byLegend);
+  assert.deepEqual(r1.rowNameProblems(bare(byLegend), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+  // Changed: the editor root is drawn in the changed render too, and a nameless one fails there.
+  r1.makeDirty(forms);
+  const changed = draw("All", forms);
+  assert.deepEqual(r1.rowNameProblems(changed, forms), []);
+  assert.deepEqual(r1.rowNameProblems(bare(changed), forms), [`${fx.GW} is named "null", not "Gateway on this host"`]);
+});
+
+test("R1's named states carry the forms they drew over, so a composite editor drawn only in a state is name-checked there", async () => {
+  const { r1, fx, screen, specs, page, html } = await compositeScreen("extensions", "trust-list");
+  const named = await r1.drawNamedStates(screen, page as never, specs, html);
+  const listed = named.find((n) => n.name === "trust#listed")!;
+  assert.ok(listed, "the screen's named state isn't drawn");
+  assert.deepEqual(r1.rowNameProblems(listed.out, listed.forms), []);
+  // An editor root drawn in that state with no name fails.
+  const bare = listed.out.replace(/<fieldset class="editor" data-item="extensions\.link-trust">[\s\S]*?<\/fieldset>/, `<fieldset class="editor" data-item="${fx.TRUST}"></fieldset>`);
+  assert.notEqual(bare, listed.out);
+  assert.deepEqual(r1.rowNameProblems(bare, listed.forms), [`${fx.TRUST} is named "null", not "Let it link computers without asking"`]);
 });

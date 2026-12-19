@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import { SETTINGS_TABS, type SettingsTab } from "../../shared/settings-screen-names";
 import type { Pages } from "../../shared/settings-kit";
 import { parseSettingsAddress, resolveSettingsAddress, type ResolvedSettingsAddress, type SectionsOf } from "./settings/address";
+import type { SettingsFacts } from "./settings/find-world";
 
 /**
  * Which Settings tab is open, app-wide; null = the dialog is closed. A module signal rather than
@@ -136,12 +137,13 @@ export function openSettings(tab: SettingsTab = "general", at: SettingsSection |
  * by Kit's sectionState under the facts the server answers now (lib/settings/find-facts.ts), so a link to a section
  * not shown here opens its screen and says why. The pages carry every declaration, so they stay off the app's first
  * load: they are read, and the facts read again, each time a link names a section (loadSettingsSections), and asking
- * before the first is a mistake. `pages`/`drawn` stand in for Kit's pages and kit-drawn.ts in tests.
+ * before the first is a mistake. `pages`/`drawn`/`facts` stand in for Kit's pages, kit-drawn.ts and the server's answers in tests.
  */
 let pageSections: SectionsOf | null = null;
-export async function loadSettingsSections(opts: { pages?: Pages; drawn?: (screen: SettingsTab) => boolean } = {}): Promise<SectionsOf> {
-  const [{ PAGES }, { linkSectionsOf }, { readSettingsFacts }] = await Promise.all([import("./settings-pages"), import("./settings/page-sections"), import("./settings/find-facts")]);
-  pageSections = linkSectionsOf(opts.pages ?? PAGES, await readSettingsFacts(), opts.drawn);
+export async function loadSettingsSections(opts: { pages?: Pages; drawn?: (screen: SettingsTab) => boolean; facts?: SettingsFacts } = {}): Promise<SectionsOf> {
+  const [{ PAGES }, { linkSectionsOf }] = await Promise.all([import("./settings-pages"), import("./settings/page-sections")]);
+  const facts = opts.facts ?? (await (await import("./settings/find-facts")).readSettingsFacts());
+  pageSections = linkSectionsOf(opts.pages ?? PAGES, facts, opts.drawn);
   return pageSections;
 }
 export const settingsSections: SectionsOf = (screen) => {

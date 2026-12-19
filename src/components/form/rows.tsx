@@ -255,7 +255,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
               // The radio's name is the card's title only; its sentence is its description, not part of its name.
               const oid = `${fid}-${key}`;
               return (
-                <label class="choice" data-item={`${id}#${part}`}>
+                <label class="choice" data-item={`${id}#${part}`} data-disabled={field.disabled() !== null ? "true" : undefined}>
                   <input
                     type="radio"
                     name={fid}

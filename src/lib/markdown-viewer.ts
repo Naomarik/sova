@@ -1,5 +1,5 @@
 // The reader's state (§app/markdown-viewer): one viewer app-wide, opened from anywhere with
-// openMarkdown. MarkdownViewer (mounted once, in GlobalRegions) draws whatever this holds. No DOM
+// openMarkdown. MarkdownViewer (mounted once, in GlobalRegions.tsx) draws whatever this holds. No DOM
 // here beyond reading the focused element, so it tests under tsx.
 
 import { createSignal } from "solid-js";

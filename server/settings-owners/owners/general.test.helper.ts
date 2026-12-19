@@ -1,4 +1,8 @@
 // The owners' readers for this screen's settings.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseNice } from "../../../pi-config/extensions/subagents/priority.ts";
+import { stateRoot } from "../../state-root";
 import { allowWithoutAsking, normalizeRecentCount, parseSource } from "../helpers.test.helper";
 import type { Owner, SettingId } from "../helpers.test.helper";
 
@@ -15,6 +19,21 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
       const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
       return !(obj(doc) && doc.version === 1 && obj(doc.storage) && doc.storage.chatHomes === false);
     },
+  },
+  // The owner's reader (server/process-priority.ts readWorkerNice) reads workerNice from settings.json when its
+  // version is 1, as the in-force rule's requires does; SOVA_WORKER_NICE is the override, not stored.
+  "general.worker-priority": {
+    store: "web",
+    pick: () => {
+      try {
+        const data = JSON.parse(readFileSync(join(stateRoot(), "settings.json"), "utf8")) as Record<string, unknown> | null;
+        if (data?.version !== 1) return 10;
+        return parseNice(data.workerNice) ?? 10;
+      } catch {
+        return 10; // no file: the default, as readWorkerNice answers
+      }
+    },
+    samples: [0, 1, 19],
   },
   "general.context-approval": {
     store: "context-approval",

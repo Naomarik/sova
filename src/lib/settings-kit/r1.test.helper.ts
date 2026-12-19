@@ -21,7 +21,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
-import { declOf, isSetting } from "../../../shared/settings/index";
+import { declOf, isAction, isFact, isSetting, settingsList } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
 import type { Rule } from "../../../shared/form-rules";
 import type { ActionBinding, FactBinding, FieldBinding, FormBinding, FormRead, FormStatus, FormSpec, Page, PageItem, PartBinding, PartSpec, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
@@ -792,8 +792,16 @@ export function withoutHidden(out: string): string {
   return out;
 }
 
-/** A drawn row's visible name: the text of its first legend, label or .field-label, aria-hidden parts taken out. */
-export function rowNameOf(row: string): string | null {
+/**
+ * A drawn row's visible name, as a browser computes it for the kit's rows and editors: the text the row's own root
+ * names in aria-labelledby (resolved in `out`, the whole render: a section's heading, or an element inside the row),
+ * else the text of its first legend, label or .field-label (aria-hidden parts taken out). A group may be named by the
+ * section heading it sits under, when that heading's words are the declaration's label.
+ */
+export function rowNameOf(row: string, out: string = row): string | null {
+  const open = /^<[^>]*>/.exec(row)?.[0] ?? "";
+  const labelledBy = /\saria-labelledby="([^"]*)"/.exec(open)?.[1]?.split(/\s+/).filter(Boolean) ?? [];
+  if (labelledBy.length) return labelledBy.map((id) => textOf(withoutHidden(elementById(out, id) ?? ""))).filter(Boolean).join(" ");
   const m = /<(?:legend|label)\b|<[a-zA-Z][a-zA-Z0-9-]*\s[^>]*class="(?:[^"]*\s)?field-label(?:\s[^"]*)?"/.exec(row);
   if (!m) return null;
   return textOf(withoutHidden(elementAt(row, m.index) ?? ""));
@@ -967,16 +975,16 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
 /**
  * The screen's named states (`R1Parts.states`), each drawn by PageView: from forms over these specs made with the
  * screen's options and read (conditional rows shown), put in the state by its `enter`, and drawn with the bindings it
- * answers over the screen's own. In the states' order.
+ * answers over the screen's own. In the states' order. Each carries the forms it drew over, so its rows can be checked.
  */
 export async function drawNamedStates(
   loaded: R1Screen,
   page: Page<any>,
   specs: readonly FormSpec<any>[],
   html: (f: () => unknown) => string,
-): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[]> {
+): Promise<{ name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[]> {
   const { PageView, words, views, editors, facts, actions, options, states } = loaded;
-  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string }[] = [];
+  const named: { name: string; out: string; marks: Set<string>; running: Set<string>; spoken: string; forms: readonly FormBinding<any>[] }[] = [];
   const clearSpoken = () => {
     const held = announcement();
     if (held) unannounce(held);
@@ -996,7 +1004,7 @@ export async function drawNamedStates(
     const out = html(() => PageView({ page, forms, words, views: b.views ?? views, editors, facts: { ...facts, ...b.facts }, actions: all }));
     // The buttons this state has running: the only things it may draw busy.
     const running = new Set(Object.entries(all).flatMap(([id, a]) => (a.running() ? [id] : [])));
-    named.push({ name, out, marks: marksOf(out), running, spoken });
+    named.push({ name, out, marks: marksOf(out), running, spoken, forms });
   }
   return named;
 }
@@ -1020,6 +1028,40 @@ export function busyInState(out: string, running: ReadonlySet<string>, loading: 
 /** A state's declared loading marks (`R1State.loading`) it doesn't draw busy: each is stale. */
 export function staleLoading(out: string, loading: readonly string[]): string[] {
   return loading.filter((mark) => !elementsOf(out, mark).some((el) => /^<[^>]*\saria-busy="true"/.test(el)));
+}
+
+/**
+ * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
+ * draws (`editor.actions`) and a view the facts it draws (`view.facts`). Each declared id's mark is drawn inside that
+ * editor's mark(s) (its settings' `data-item`) or inside the elements of the view's `parts` in some state; and an
+ * action drawn inside an editor (not a page-level button) or a fact inside a view (not already named by its parts)
+ * is declared. Each problem is one line.
+ */
+export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<Screen>[], states: readonly string[]): string[] {
+  const problems: string[] = [];
+  const own = (kind: "action" | "fact") =>
+    settingsList()
+      .filter((d) => d.id.startsWith(`${screen}.`) && (kind === "action" ? isAction(d) : isFact(d)))
+      .map((d) => d.id);
+  const actions = own("action");
+  const facts = own("fact");
+  const draws = (out: string, mark: string) => out.includes(`data-item="${mark}"`);
+  const flat = (list: readonly PageItem<Screen>[]): PageItem<Screen>[] => list.flatMap((i) => ("group" in i ? [i, ...flat(i.items)] : [i]));
+  for (const it of flat(items)) {
+    if ("editor" in it) {
+      const roots = (out: string) => (it.settings as readonly string[]).flatMap((id) => elementsOf(out, id)).join("\n");
+      const declared = (it.actions ?? []) as readonly string[];
+      for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
+      for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
+    }
+    if ("view" in it) {
+      const drawn = (out: string) => (it.parts as readonly string[]).flatMap((p) => elementsOf(out, p)).join("\n");
+      const declared = (it.facts ?? []) as readonly string[];
+      for (const f of declared) if (!states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declared.includes(f) && !(it.parts as readonly string[]).includes(f) && states.some((out) => draws(drawn(out), f))) problems.push(`view ${it.view}: draws fact ${f}, which it doesn't declare (facts)`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -1098,14 +1140,12 @@ export function changedRowProblems(out: string, forms: readonly FormBinding<any>
   return { checked, problems };
 }
 
-/** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's. A composite's editor root isn't a row. */
+/** Rows whose name isn't their label: a setting's row its declaration's, a part row its part's, a composite's editor root the composite's. */
 export function rowNameProblems(out: string, forms: readonly FormBinding<any>[]): string[] {
-  return drawnRows(out, forms)
-    .filter((r) => r.t.mark !== r.t.composite)
-    .flatMap((r) => {
-      const name = rowNameOf(r.el);
-      return name === r.t.binding.decl.label ? [] : [`${r.t.mark} is named "${name}", not "${r.t.binding.decl.label}"`];
-    });
+  return drawnRows(out, forms).flatMap((r) => {
+    const name = rowNameOf(r.el, out);
+    return name === r.t.binding.decl.label ? [] : [`${r.t.mark} is named "${name}", not "${r.t.binding.decl.label}"`];
+  });
 }
 
 /**
@@ -1295,7 +1335,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
 
     // Save failed: a valid edit whose write fails.
     // One state per form that can be edited, only that form's save failed, so each banner is read against its own words.
-    const failedStates: (FormState & { form: FormBinding<any> })[] = [];
+    const failedStates: (FormState & { form: FormBinding<any>; forms: readonly FormBinding<any>[] })[] = [];
     let lastBare: readonly FormBinding<any>[] = [];
     for (let i = 0; i < (FORMS[screen] ?? []).length; i++) {
       const forms = makeForms(screen, { write: "fail" }, options);
@@ -1312,7 +1352,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       const outcome = await sendOf(form);
       assert.ok(outcome.status === "failed" || outcome.status === "refused", `r1: ${screen}: a failing write answered ${outcome.status}`);
       assert.ok(form.error() !== null, `r1: ${screen}: the failed save set no form error`);
-      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited });
+      failedStates.push({ out: draw(), sentences: sentencesOf(form), immediate: form.saves === "immediate", form, edited, forms });
     }
     assert.ok(failedStates.length > 0, noEdit("the save-failed state", lastBare));
     const failing = failedStates[0]!.form;
@@ -1351,8 +1391,13 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const savedWithNotes = drawNoted();
 
     const ready = render(readyForms);
+    const readingForms = makeForms(screen, {}, options);
+    const readingOut = render(readingForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
     const named = await drawNamedStates(loaded, page, FORMS[screen] as readonly FormSpec<any>[], html);
+    // Item 80: an editor declares the actions it draws, a view the facts; each direction is checked in every state.
+    const itemProblems = declaredDrawnProblems(screen, page.sections.flatMap((s) => s.items), [ready, readFailed, saveFailed, saving, partial, savedWithNotes, ...named.map((n) => n.out)]);
+    assert.deepEqual(itemProblems, [], `${screen}: editors' actions and views' facts that don't match what they draw`);
     const targets = new Set(items.flatMap(([, it]) => (it.to ? [it.to] : [])));
     const badStates = named.flatMap((n) => stateProblems(n.name, states![n.name]!, targets, n.marks));
     assert.deepEqual(badStates, [], `${screen}: named states that don't draw what they show`);
@@ -1428,8 +1473,6 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     // readers only and draws no line of its own (so it keeps its final height), and every control off then names the
     // page's line as its description, so a switch says why it is off.
     const lineId = `settings-${screen}-not-read`;
-    const readingForms = makeForms(screen, {}, options);
-    const readingOut = render(readingForms);
     const notRead = textOf(readingOut).split("Not read yet.").length - 1;
     assert.equal(notRead, 1, `${screen}: "Not read yet." shows ${notRead} times while reading, not once for the page`);
     assert.equal(textOf(elementById(readingOut, lineId) ?? ""), "Not read yet.", `${screen}: the page's line (#${lineId}) doesn't say "Not read yet." while reading`);
@@ -1475,9 +1518,18 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const changedRows = changedRowProblems(changedOut, changedForms);
     assert.deepEqual(changedRows.problems, [], `${screen}: changed rows that don't say Changed as a description of their control`);
     assert.ok(changedRows.checked > 0, `r1: ${screen}: no changed row drawn to check its name`);
+    // Every state's rows are named too, composite editors included: each editor the screen draws in a state is checked
+    // there (Gateway and Account draw only in the states that show them, never in the read one).
     const misnamed = [
       ...rowNameProblems(ready, readyForms).map((p) => `read: ${p}`),
       ...rowNameProblems(changedOut, changedForms).map((p) => `changed: ${p}`),
+      ...rowNameProblems(readingOut, readingForms).map((p) => `reading: ${p}`),
+      ...rowNameProblems(readFailed, badForms).map((p) => `read failed: ${p}`),
+      ...failedStates.flatMap((s) => rowNameProblems(s.out, s.forms).map((p) => `save failed: ${p}`)),
+      ...rowNameProblems(saving, savingForms).map((p) => `saving: ${p}`),
+      ...rowNameProblems(partial, partForms).map((p) => `saved in part: ${p}`),
+      ...rowNameProblems(savedWithNotes, notedForms).map((p) => `saved with notes: ${p}`),
+      ...named.flatMap((n) => rowNameProblems(n.out, n.forms).map((p) => `state ${n.name}: ${p}`)),
     ];
     assert.deepEqual(misnamed, [], `${screen}: rows whose name isn't their label`);
 

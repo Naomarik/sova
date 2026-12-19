@@ -676,8 +676,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     /** Cloudflare Account's addresses (PUB-065, PUB-066): two typed parts of the composite, each with its own rule. */
     account: (p: EditorProps<"public-links.account">) => (
       <Show when={info() && draftRoute() === "account"}>
-        <fieldset class="field row-group stack-2" data-item="public-links.account">
-          <legend class="legend">Cloudflare Account</legend>
+        {/* Named by its section's heading, which says the same words (never said twice). */}
+        <fieldset class="field row-group stack-2" data-item="public-links.account" aria-labelledby="settings-public-links-account-title">
           <TextRow field={partOf("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
           <TextRow field={partOf("public-links.account", ACCOUNT_PREVIEW)} copy={{ placeholder: "https://*.example.com" }} />
         </fieldset>
@@ -698,8 +698,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             return rows;
           };
           return (
-            <fieldset class="field row-group stack-2" data-item="public-links.gateway">
-              <legend class="legend">Gateway on this host</legend>
+            // Named by its section's heading, which says the same words (never said twice).
+            <fieldset class="field row-group stack-2" data-item="public-links.gateway" aria-labelledby="settings-public-links-gateway-title">
               <TextRow field={partOf("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
               <TextRow
                 field={partOf("public-links.gateway", GATEWAY_PREVIEW)}

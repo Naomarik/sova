@@ -12,10 +12,19 @@ import type { Transport } from "../../shared/settings-kit";
 import { ACCOUNT_TOKEN_ROUTE, followLinksAnswers, gatewayProblem, linkPatch, linkProblem, linkValuesOf, PUBLIC_LINKS_FORM, PUBLIC_LINKS_ROUTE, VISITOR_LOGGING_FORM, VISITOR_LOGGING_ROUTE } from "./settings-forms/public-links";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
-import { loadR1Screen } from "./settings-kit/r1.test.helper";
+import { formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
+import { FORMS } from "./settings-forms/index";
+import { PAGE } from "./settings-pages/public-links";
 import "./settings-kit/all-declarations.test.helper";
 
-const { words } = await loadR1Screen("public-links", { component: new URL("../components/PublicLinksSettings.tsx", import.meta.url), words: "PUBLIC_LINKS_WORDS" });
+const screen = await loadR1Screen("public-links", {
+  component: new URL("../components/PublicLinksSettings.tsx", import.meta.url),
+  words: "PUBLIC_LINKS_WORDS",
+  views: "PUBLIC_LINKS_VIEWS",
+  editors: "PUBLIC_LINKS_EDITORS",
+  states: "PUBLIC_LINKS_STATES",
+});
+const { words } = screen;
 
 const VIA = { via: { nodeId: "nGateway1CNTRL" } };
 
@@ -269,4 +278,35 @@ test("each form's banners in its own words: the setting's (PUB-007, PUB-110) and
   const of = (label: string) => (typeof words === "function" ? words({ label } as never) : words);
   assert.deepEqual(of("Public links"), { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save the public links setting." });
   assert.deepEqual(of("Visitor logging"), { readFailed: "Couldn't read the public links setting.", saveFailed: "Couldn't save visitor logging." });
+});
+
+const { renderToString } = await import("solid-js/web");
+/** The page in one of the screen's named states (PublicLinksSettings.states.tsx), as R1 draws it. */
+async function drawn(state: string): Promise<string> {
+  const forms = formsOver(FORMS["public-links"] as never);
+  for (const f of forms) await f.load();
+  const b = await screen.states![state]!.enter({ forms });
+  return renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: b.views ?? screen.views, editors: screen.editors })) as never)
+    .replace(/ data-hk="[^"]*"/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+}
+/** One section of a render, from its tag to the next section's. */
+const sectionOf = (out: string, id: string): string => {
+  const at = out.indexOf(`data-section="${id}"`);
+  assert.ok(at >= 0, `no section ${id}`);
+  const next = out.indexOf("data-section=", at + 1);
+  return out.slice(out.lastIndexOf("<section", at), next < 0 ? undefined : out.lastIndexOf("<section", next));
+};
+
+test("an editor under a section of its own name is named by that heading, whose words show once", async () => {
+  for (const [state, id, mark, heading] of [
+    ["this host as the gateway, unreachable", "gateway", "public-links.gateway", "Gateway on this host"],
+    ["a new Cloudflare Account", "account", "public-links.account", "Cloudflare Account"],
+  ] as const) {
+    const sec = sectionOf(await drawn(state), id);
+    const group = new RegExp(`<fieldset[^>]*data-item="${mark.replace(".", "\\.")}"[^>]*>`).exec(sec)?.[0] ?? "";
+    assert.match(group, new RegExp(`aria-labelledby="settings-public-links-${id}-title"`), `${heading}: the group is named by its section's heading`);
+    assert.match(sec, new RegExp(`<h3[^>]*id="settings-public-links-${id}-title"[^>]*>${heading}</h3>`), `${heading}: the heading it names`);
+    assert.equal(textOf(sec).split(heading).length - 1, 1, `${heading}: said once in its section`);
+  }
 });

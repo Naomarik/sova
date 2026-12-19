@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Screen } from "../../../shared/settings/declare";
 import { declOf, isSetting } from "../../../shared/settings/index";
 import { readParity } from "../../../shared/settings/parity-files.test.helper";
-import type { FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
+import type { FactBinding, FieldBinding, FormBinding, FormRead, FormSpec, Page, PageItem, ScreenForm, SettingOnlyId, Transport, WriteAnswer } from "../../../shared/settings-kit";
 import { FORMS } from "../settings-forms/index";
 import { PAGES } from "../settings-pages/index";
 import { plainCells } from "./cells";
@@ -42,6 +42,8 @@ export interface R1Parts {
   views?: string;
   /** The export name of its editors by page editor name (PageView's `editors`), when its page names an editor. */
   editors?: string;
+  /** The export name of its facts by declaration id (PageView's `facts`), when its page draws a fact. */
+  facts?: string;
   /**
    * Words a parity item quotes that the page itself doesn't draw, by item id, each with why ("the footer's name": the
    * dialog's footer draws it). Every other quoted word must be inside its item's marked element.
@@ -51,10 +53,20 @@ export interface R1Parts {
 
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
-  PageView: (props: { page: Page<any>; forms: readonly FormBinding<any>[]; words: { readFailed: string }; views?: Record<string, () => unknown>; editors?: Record<string, unknown> }) => unknown;
+  PageView: (props: {
+    page: Page<any>;
+    forms: readonly FormBinding<any>[];
+    words: { readFailed: string };
+    views?: Record<string, () => unknown>;
+    editors?: Record<string, unknown>;
+    facts?: Record<string, FactBinding>;
+  }) => unknown;
+  /** PageView's Try Again on a failed read: what its button runs. */
+  tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
   words: { readFailed: string };
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
+  facts?: Record<string, FactBinding>;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -264,22 +276,25 @@ export function compileSsr(entry: string): string {
  */
 export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Screen> {
   const component = fileURLToPath(parts.component);
-  const entry = join(CACHE_DIR, `entry-${screen}.tsx`);
+  // One entry per screen and component, so two tests loading the same screen from different modules never share one.
+  const entry = join(CACHE_DIR, `entry-${screen}-${createHash("sha1").update(component).digest("hex").slice(0, 8)}.tsx`);
   mkdirSync(CACHE_DIR, { recursive: true });
   const rel = (p: string): string => {
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(entry, `export { PageView, tryAgain } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; screen: Record<string, unknown> };
+  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; screen: Record<string, unknown> };
   const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
   assert.ok(words && typeof words.readFailed === "string", `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed })`);
   const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
   const editors = parts.editors ? (mod.screen[parts.editors] as R1Screen["editors"]) : undefined;
   assert.ok(!parts.views || views, `r1: ${screen}: ${parts.component.href} exports no views "${parts.views}"`);
   assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
-  return { PageView: mod.PageView, words, ...(views ? { views } : {}), ...(editors ? { editors } : {}) };
+  const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
+  assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
+  return { PageView: mod.PageView, tryAgain: mod.tryAgain, words, ...(views ? { views } : {}), ...(editors ? { editors } : {}), ...(facts ? { facts } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -572,14 +587,14 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  *   carry the screen's read-failed words and the save-failed sentence.
  */
 export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Promise<void> {
-  const { PageView, words, views, editors } = await loadR1Screen(screen, parts);
+  const { PageView, words, views, editors, facts } = await loadR1Screen(screen, parts);
   const page = PAGES[screen] as unknown as Page<Screen>;
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown): string =>
     renderToString(f as never)
       .replace(/ data-hk="[^"]*"/g, "")
       .replace(/<!--[\s\S]*?-->/g, "");
-  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors }));
+  const render = (forms: readonly FormBinding<any>[]): string => html(() => PageView({ page, forms, words, views, editors, facts }));
 
   test(`${screen}: the page draws every parity item of the screen by its mark, each in the state it shows in`, async () => {
     const items = parityItemsOf(screen);
@@ -647,6 +662,12 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     for (const [mark, set] of Object.entries(stateMarks)) assert.ok(set.has(mark), `${screen}: no ${mark} mark in its state`);
     assert.ok(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
     assert.match(readFailed, new RegExp(escapeRe(words.readFailed)), `${screen}: the read-failed banner lacks its words`);
+    // A failed read offers Try Again on its banner (PageView's tryAgain reads the form again).
+    assert.match(
+      elementsOf(readFailed, `frame:${screen}#load-error`).join(" "),
+      /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
+      `${screen}: the read-failed banner has no Try Again`,
+    );
     assert.match(readFailed, /Nothing was changed\./);
     assert.match(saveFailed, /Couldn't save the change\./, `${screen}: the save-failed banner lacks its title`);
     assert.match(textOf(elementsOf(saveFailed, `frame:${screen}#save-error`).join(" ")), /Your saved setting is unchanged\./, `${screen}: a save that landed nothing says so`);
@@ -658,7 +679,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
-    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors }))), [], `${screen}: controls on before the read`);
+    assert.deepEqual(on(html(() => PageView({ page, forms: makeForms(screen), words, views, editors, facts }))), [], `${screen}: controls on before the read`);
     if (inFlight.saves !== "immediate") assert.deepEqual(on(saving), [], `${screen}: controls on while the save runs`);
 
     // While the forms are read, the page says "Not read yet." once, on its one line; each drawn row is busy for screen

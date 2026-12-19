@@ -157,7 +157,7 @@ try {
     ["Notifications", dialog.locator("#settings-push-title")],
     ["Decisions", dialog.locator("#decisions-exclusions")],
     ["Summaries", dialog.locator("#settings-summaries-title")],
-    ["Memory", dialog.locator("#settings-memory-title")],
+    ["Memory", dialog.locator("#settings-memory-new-chats")],
     ["Hand-off defaults", dialog.locator("#settings-orgs-title")],
     ["Merge Queue", dialog.locator("#settings-mq-title")],
     ["Themes", dialog.getByRole("radiogroup", { name: "Dark theme", exact: true })],

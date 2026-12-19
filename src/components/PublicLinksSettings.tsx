@@ -619,8 +619,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             return id !== null && key === `through:${id}` && !(i().gateways ?? []).some((g) => g.nodeId === id);
           };
           return (
-            <fieldset class="field opens-at stack-2" data-item="public-links.route">
-              <legend class="field-label">Where links open</legend>
+            <fieldset class="field row-group opens-at stack-2" data-item="public-links.route">
+              <legend class="legend">Where links open</legend>
               <For each={opensAtSections(i(), { selected: selected(), withOff: true })}>
                 {(s) => (
                   <div class="opens-at-section" role="group" aria-label={s.title}>
@@ -676,8 +676,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
     /** Cloudflare Account's addresses (PUB-065, PUB-066): two typed parts of the composite, each with its own rule. */
     account: (p: EditorProps<"public-links.account">) => (
       <Show when={info() && draftRoute() === "account"}>
-        <fieldset class="field stack-2" data-item="public-links.account">
-          <legend class="field-label">Cloudflare Account</legend>
+        <fieldset class="field row-group stack-2" data-item="public-links.account">
+          <legend class="legend">Cloudflare Account</legend>
           <TextRow field={partOf("public-links.account", ACCOUNT_URL)} copy={{ placeholder: "https://share.example.com" }} />
           <TextRow field={partOf("public-links.account", ACCOUNT_PREVIEW)} copy={{ placeholder: "https://*.example.com" }} />
         </fieldset>
@@ -698,8 +698,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             return rows;
           };
           return (
-            <fieldset class="field stack-2" data-item="public-links.gateway">
-              <legend class="field-label">Gateway on this host</legend>
+            <fieldset class="field row-group stack-2" data-item="public-links.gateway">
+              <legend class="legend">Gateway on this host</legend>
               <TextRow field={partOf("public-links.gateway", GATEWAY_URL)} copy={{ placeholder: "https://share.example.com" }} />
               <TextRow
                 field={partOf("public-links.gateway", GATEWAY_PREVIEW)}

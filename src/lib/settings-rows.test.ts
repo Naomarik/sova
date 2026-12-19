@@ -781,6 +781,21 @@ describe("confirm options", () => {
     assert.equal(html(() => rows.ConfirmOptions({ id: "extensions.remove", options: [], values: {}, onChange: () => {} })), "", "no options, no box");
   });
 
+  test("item 116: each option is one whole-row label.confirm-option (the phone tap target) wrapping only its checkbox and its .confirm-option-label words, in that order", async () => {
+    const out = html(() => rows.ConfirmOptions({ id: "extensions.remove", options, values: {}, onChange: () => {} }));
+    const boxes = out.match(/<label class="confirm-option"[\s\S]*?<\/label>/g) ?? [];
+    assert.equal(boxes.length, 2, `one label per option: ${out}`);
+    for (const [i, box] of boxes.entries()) {
+      assert.match(box, new RegExp(`^<label class="confirm-option" data-item="extensions\\.remove#${options[i]!.key}">`), `each is a label.confirm-option marked <id>#<key>: ${box}`);
+      const inner = box.replace(/^<label[^>]*>/, "").replace(/<\/label>$/, "");
+      assert.match(
+        inner,
+        new RegExp(`^<input\\b[^>]*type="checkbox"[^>]*><span class="confirm-option-label">${options[i]!.label}</span>$`),
+        `the label wraps only its checkbox and its .confirm-option-label words, so the whole row is the tap target: ${box}`,
+      );
+    }
+  });
+
   test("a button row draws no option before its confirm asks", async () => {
     const probe = declareAction({
       id: "extensions.probe-confirm",

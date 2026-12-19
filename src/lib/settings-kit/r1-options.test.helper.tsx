@@ -6,6 +6,14 @@ import type { ScreenFormOptions } from "./form";
 
 export const OPTIONS_WORDS = { readFailed: "Couldn't read the alignment settings." };
 
+/** A screen saying every banner sentence its own way (page.tsx FormWords), for R1's banner check. */
+export const OWN_WORDS = {
+  readFailed: "Couldn't read the alignment settings.",
+  readUnchanged: "Your alignment is unchanged.",
+  saveFailed: "Couldn't save the alignment settings.",
+  saveUnchanged: "Your alignment settings are unchanged.",
+};
+
 export const OPTIONS_LOCKED = "The align file is being saved: wait for it.";
 
 const unread = async (): Promise<FormRead<any>> => {

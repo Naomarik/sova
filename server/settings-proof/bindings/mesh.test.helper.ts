@@ -85,16 +85,38 @@ const OPEN_PAGE_PENDING = {
 const OPEN_PAGE_DOOR_PENDING = {
   pending: "an already-open Mesh page's Front door card takes the saved address through the screen's form effect over GET /api/mesh (src/lib/mesh-draft.ts), proven in src/lib/mesh-page-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
 } as const;
+/** The Claude pool's banner as Settings → Accounts draws it: keysOnlyNote over GET /api/claude/accounts's pool. */
+async function accountsBanner(env: ProofEnv): Promise<string | null> {
+  const res = await env.request("/api/claude/accounts");
+  if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
+  const pool = ((await res.json()) as { pool?: ClaudePoolInfo }).pool;
+  if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
+  const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
+  return keysOnlyNote(pool)?.title ?? null;
+}
+/** Whether the open page's mesh state, filled from GET /api/mesh as the page fills it, says this host syncs API keys only. */
+async function meshPageKeysOnly(env: ProofEnv): Promise<boolean> {
+  const res = await env.request("/api/mesh");
+  if (!res.ok) throw new Error(`the mesh page's state answered ${res.status}`);
+  const { setMeshState, meshKeysOnly } = await import("../../../src/lib/mesh");
+  setMeshState((await res.json()) as never);
+  return meshKeysOnly();
+}
 /**
- * An Accounts page already open re-reads its accounts, and so its pool banner, when the mesh state takes a changed
- * "Sync subscriptions to this host" from GET /api/mesh (src/lib/mesh.ts followMeshSubscriptions: after a save through
- * Settings → Mesh's form, or at the app's next poll). Solid's reactive build runs that effect; this Node proof's server
- * build runs none, so the open page is proven in src/lib/accounts-banner-open.browser.test.ts and waits here, as the
- * host name's open page does.
+ * An Accounts page already open: the banner it drew as it opened, and what its mesh state said then. After a save it
+ * shows what src/lib/mesh.ts followMeshSubscriptions makes it show: the mesh state read again from GET /api/mesh (the
+ * Mesh form's effect after its save, or the app's next poll), and the accounts read again only when that says the
+ * setting changed; otherwise the banner it already drew. Solid runs that follow in the browser, where
+ * src/lib/accounts-banner-open.browser.test.ts proves it on the page's own reads; this Node proof drives the same rule
+ * over the real server, so a GET /api/mesh that doesn't carry the setting, or a page that keeps its first read, fails.
  */
-const ACCOUNTS_BANNER_PENDING = {
-  pending: "an Accounts page already open re-reads its pool banner when the mesh state's subscriptions setting changes (src/components/AccountsSettings.tsx over src/lib/mesh.ts followMeshSubscriptions), proven in src/lib/accounts-banner-open.browser.test.ts (browser-conditions client test; this Node proof runs no reactive client), until Kit's page-test proof form exists",
-} as const;
+const ACCOUNTS_BANNER_OPEN = {
+  take: async (env: ProofEnv) => ({ keysOnly: await meshPageKeysOnly(env), banner: await accountsBanner(env) }),
+  observe: async (h: unknown, env: ProofEnv) => {
+    const opened = h as { keysOnly: boolean; banner: string | null };
+    return (await meshPageKeysOnly(env)) === opened.keysOnly ? opened.banner : await accountsBanner(env);
+  },
+};
 /**
  * The Keys tab's Remove question, as the page asks it of a listed key (src/lib/provider-keys.ts removeQuestion over GET
  * /api/settings/accounts/keys's meshSharesLogins): whether it asks to remove the key here and on the mesh computers.
@@ -565,16 +587,9 @@ export const MESH_BINDINGS = {
       ],
       page: {
         seam: "src/components/AccountsSettings.tsx the Claude pool's banner (src/lib/claude-pool.ts keysOnlyNote over GET /api/claude/accounts's pool, as Settings → Accounts loads it): that this device syncs API keys only, so it never borrows or keeps a Claude login",
-        observe: async (env) => {
-          const res = await env.request("/api/claude/accounts");
-          if (!res.ok) throw new Error(`the accounts list answered ${res.status}`);
-          const pool = ((await res.json()) as { pool?: ClaudePoolInfo }).pool;
-          if (!pool) throw new Error("the accounts list has no pool: the mesh's pool agent isn't running");
-          const { keysOnlyNote } = await import("../../../src/lib/claude-pool");
-          return keysOnlyNote(pool)?.title ?? null;
-        },
+        observe: accountsBanner,
         expect: (v: string) => (v === "api-keys" ? "This device syncs API keys only, so it never borrows or keeps a Claude login." : null),
-        opened: ACCOUNTS_BANNER_PENDING,
+        opened: ACCOUNTS_BANNER_OPEN,
       },
     },
   },

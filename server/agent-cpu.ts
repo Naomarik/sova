@@ -3,6 +3,9 @@ import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { agentCoresRule, type AgentCpuHold, type AgentCpuState } from "../shared/agent-cpu";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { GENERAL } from "../shared/settings/general";
 import { check } from "../shared/form-rules";
 import { macCpu, type MacCpu } from "./agent-cpu-mac";
 import { AGENTS_CPU_WEIGHT, CHECKS_CPU_WEIGHT, HELD_SHARE, heldQuotaPercent, REAL_NAMES, REAL_TREE, SLICE_ENV, sliceTree, type SliceTree } from "./agent-slices";
@@ -90,6 +93,40 @@ export const START_CPU_WEIGHT = 1000;
 export const DEFAULT_CPU_WEIGHT = 100;
 export const AGENT_CPU_FILE = "agent-cpu.json";
 export const agentCpuPath = (): string => join(stateRoot(), AGENT_CPU_FILE);
+
+export type AgentCpuInForce = InForceOf<"general.agent-cpu">;
+
+/**
+ * The store's one read point (rule R3): the agents' CPU ceiling, its value in force, what is stored and why, by the
+ * shared in-force rule over its declaration, read afresh from the file at every call. A missing file is no ceiling
+ * (the default); an unreadable or invalid file counts as off with a warning, as before.
+ */
+export function agentCpuInForce(file: string = agentCpuPath()): AgentCpuInForce {
+  let doc: unknown;
+  try {
+    const text = readFileSync(file, "utf8");
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      log(`${file} holds no whole maxCores; no ceiling`);
+      doc = undefined;
+    }
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") log(`${file} unreadable (${msg(err)}); no ceiling`);
+    doc = undefined;
+  }
+  let warned = false;
+  const parse = (v: unknown): number | null | undefined => {
+    if (v === null) return null;
+    if (typeof v === "number" && Number.isInteger(v) && v >= 1) return v;
+    if (v !== undefined && !warned) {
+      warned = true;
+      log(`${file} holds no whole maxCores; no ceiling`);
+    }
+    return undefined;
+  };
+  return { "general.agent-cpu": inForce(GENERAL["general.agent-cpu"], { doc, parse }) };
+}
 const SYSTEMCTL_MS = 5_000;
 /** The units an installed Sova server runs as: install.sh's `sova.service`, and `sova-runtime.service`. */
 export const SOVA_SERVICE_UNITS: readonly string[] = ["sova.service", "sova-runtime.service"];
@@ -333,24 +370,9 @@ export class AgentCpu {
     return this.known.max;
   }
 
-  /** The saved ceiling in cores, or null (no file: off, the default). A file that isn't a whole number ≥ 1 counts as off, with a warning. */
+  /** The saved ceiling in cores, or null (no file: off, the default). Its value comes from the store's read point. */
   saved(): number | null {
-    let text: string;
-    try {
-      text = readFileSync(this.file(), "utf8");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException | null)?.code !== "ENOENT") log(`${this.file()} unreadable (${msg(err)}); no ceiling`);
-      return null;
-    }
-    try {
-      const v = (JSON.parse(text) as { maxCores?: unknown } | null)?.maxCores;
-      if (v === null || v === undefined) return null;
-      if (typeof v === "number" && Number.isInteger(v) && v >= 1) return v;
-    } catch {
-      /* below */
-    }
-    log(`${this.file()} holds no whole maxCores; no ceiling`);
-    return null;
+    return agentCpuInForce(this.file())["general.agent-cpu"].value;
   }
 
   async state(): Promise<AgentCpuState> {

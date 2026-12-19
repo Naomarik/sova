@@ -146,6 +146,19 @@ test("Reset Alignment to Defaults stages Plan choices' defaults only; Adversaria
   assert.deepEqual(s.puts, ['align {"version":1,"style":"pm","visuals":false}']);
 });
 
+test("Reset Alignment to Defaults is off while every setting it names holds its default, on again once one doesn't", async () => {
+  const button = (out: string) => /<div class="cluster" data-item="alignment.reset"><button ([^>]*)>/.exec(out)?.[1] ?? "";
+  const { form } = await loaded({ align: { style: "pm", visuals: false, eagerness: "eager" } });
+  assert.match(button(render(form)), /disabled/, "all three at their defaults: nothing to reset");
+  form.field("alignment.visuals").pick(true);
+  assert.doesNotMatch(button(render(form)), /disabled/, "a staged edit away from the default: Reset has work");
+  form.field("alignment.visuals").pick(false);
+  form.field("alignment.review").pick(true);
+  assert.match(button(render(form)), /disabled/, "Adversarial review isn't one it names");
+  const { form: set } = await loaded({ align: { style: "simplified", visuals: false, eagerness: "eager" } });
+  assert.doesNotMatch(button(render(set)), /disabled/, "a saved value away from the default");
+});
+
 test("a failed read's banner offers Try Again, which reads again; once read, the banner is gone", async () => {
   const { s, t } = server();
   s.readFails = true;

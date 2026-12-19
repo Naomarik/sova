@@ -93,6 +93,8 @@ export const MESH = screen("mesh", {
     default: "all",
     ownerParse: true,
     resolves: { overridden: "SOVA_SYNC_LOGIN_KINDS on this host pins it" },
+    // Pinned there, the row is read-only and says so in the read point's words (MSH-015).
+    pinnedWhenOverridden: true,
     store: "peers",
     key: "loginKinds",
     save: "staged",

@@ -64,6 +64,7 @@ describe("composite choice (item 47)", () => {
     const badOut = html(() => cc.CompositeChoice({ field: bad, options: options() }));
     assert.match(badOut, /<span class="field-error" id="setting-public-links\.route-error" data-item="public-links\.route#problems">Pick a route\.<\/span>/);
     assert.equal(count(badOut, 'aria-invalid="true"'), 3);
+    assert.equal((badOut.match(/<input[^>]*type="radio"[^>]*aria-describedby="[^"]*setting-public-links\.route-error"/g) ?? []).length, 3, "each radio's description names the problem line");
     const changed = await bindForTest("public-links.route", { stored: "quick", picked: "account" });
     const changedOut = html(() => cc.CompositeChoice({ field: changed, options: options() }));
     assert.match(changedOut, /<legend class="field-label">Where links open <span class="chip row-changed" aria-hidden="true">/);

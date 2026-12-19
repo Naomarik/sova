@@ -69,10 +69,11 @@ export type PageItem<S extends Screen> =
   /**
    * A bespoke editor (gate G3), drawn by the screen's own component over these settings' field bindings
    * (field.ts `EditorProps`), with the page's words for it by part. `actions`: the declared buttons whose marks
-   * the editor draws inside it (each counted for its section, and R1 checks each is drawn inside the editor, and
-   * that no other action's mark is).
+   * the editor draws inside it, and `facts`: the declared read-only facts whose marks it draws (each counted for its
+   * section, and R1 checks each declared action's or fact's mark is drawn inside the editor, and that no other
+   * action's or fact's mark is).
    */
-  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>>; actions?: readonly IdsOfKind<S, "action">[] } & Addressed)
+  | ({ editor: string; settings: readonly SettingIdsOf<S>[]; copy?: Readonly<Record<string, string>>; actions?: readonly IdsOfKind<S, "action">[]; facts?: readonly IdsOfKind<S, "fact">[] } & Addressed)
   /** Rows under one legend, with a line saying what they share. */
   | ({ group: string; hint?: string; items: readonly PageItem<S>[] } & Addressed)
   /** Stages these settings' defaults; Save Changes writes them, as any edit. */
@@ -94,6 +95,13 @@ export type PageItem<S extends Screen> =
 export interface Section<S extends Screen> {
   id: string;
   title?: string;
+  /**
+   * A live suffix drawn after the title inside the same heading (" · 4"): the name of one of the screen's views
+   * (PageViewProps.views), which returns what follows the title and follows the screen's live data. The heading keeps
+   * its id (`settings-<screen>-<id>-title`) and its mark `frame:<screen>#section-<id>`; the suffix is no item and has
+   * no mark or parts of its own. Not drawn without a title.
+   */
+  suffix?: string;
   hint?: string;
   items: readonly PageItem<S>[];
 }

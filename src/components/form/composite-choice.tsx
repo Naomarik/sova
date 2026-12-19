@@ -70,7 +70,7 @@ export function CompositeChoice<C>(props: CompositeChoiceProps<C>): JSX.Element 
             checkOption(id, option);
             const oid = `${fid}-${option.key}`;
             const chip = () => option.chip?.() ?? null;
-            const radioDescribedBy = [readingId(field), option.hint && `${oid}-desc`].filter(Boolean).join(" ") || undefined;
+            const radioDescribedBy = [readingId(field), option.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined;
             return (
               <label class="choice" data-item={`${id}#${option.key}`} data-disabled={off() ? "true" : undefined}>
                 <input

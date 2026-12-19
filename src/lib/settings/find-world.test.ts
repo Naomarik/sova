@@ -7,7 +7,8 @@ import type { Page } from "../../../shared/settings-kit";
 import type { Decl, Screen } from "../../../shared/settings/declare";
 import { declOf, settingsList } from "../../../shared/settings/index";
 import { PAGES as KIT_PAGES } from "../settings-pages";
-import { FACT_READ_MS, FACT_READERS, readSettingsFacts } from "./find-facts";
+import { FACT_READERS } from "./find-facts";
+import { FACT_READ_MS, readSettingsFacts } from "./read-settings-facts";
 import { conditionsNamed, settingsWorld } from "./find-world";
 import { worldOf } from "./find-conditions";
 
@@ -59,6 +60,21 @@ test("item 11: a declaration is shown only while its condition holds and the dec
   assert.equal(world({ "a.two": false, "a.three": true }).shown("a.one"), false);
   assert.equal(world({ "a.route": { via: { nodeId: "n" } } }).shown("a.via"), true, "the variant condition reads the route's variant");
   assert.equal(world({ "a.route": "quick" }).shown("a.via"), false);
+});
+
+test("item 11: Mesh's real declarations follow the whole chain, and the hidden link names the failing reason", () => {
+  const world = (values: Record<string, unknown>) => settingsWorld({ values, holds: {} }).world;
+  const allOn = world({ "mesh.on": true, "mesh.sync-logins": true });
+  assert.deepEqual([allOn.shown("mesh.sync-logins"), allOn.shown("mesh.subscriptions")], [true, true]);
+  const meshOff = world({ "mesh.on": false, "mesh.sync-logins": true });
+  assert.deepEqual([meshOff.shown("mesh.sync-logins"), meshOff.shown("mesh.subscriptions")], [false, false]);
+  assert.equal(meshOff.hiddenBecause("mesh.subscriptions"), "Turn on the mesh first.", "the chain's failing link gives the reason");
+  const loginsOff = world({ "mesh.on": true, "mesh.sync-logins": false });
+  assert.deepEqual([loginsOff.shown("mesh.sync-logins"), loginsOff.shown("mesh.subscriptions")], [true, false]);
+  assert.equal(loginsOff.hiddenBecause("mesh.subscriptions"), "Turn on Logins first.");
+  const unknownOn = world({ "mesh.sync-logins": true });
+  assert.equal(unknownOn.shown("mesh.subscriptions"), false, "an unknown mesh.on hides the chain below it");
+  assert.equal(unknownOn.hiddenBecause("mesh.subscriptions"), "Turn on the mesh first.");
 });
 
 test("a declaration is shown while its condition's setting has the value it names, and available while its fact holds", () => {

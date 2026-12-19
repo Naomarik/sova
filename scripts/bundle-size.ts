@@ -7,7 +7,7 @@
 //   node --import tsx scripts/bundle-size.ts [dist]
 //
 // pnpm run build runs it after the app build; a first load over the limit fails the build.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -65,9 +65,12 @@ export const SETTINGS_FIND_LIMIT = 48 * 1024;
 export const SETTINGS_FIND_MODULE = "src/lib/settings/find-index.ts";
 /** The module the Settings frame's chunk is named for. */
 export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
+/** The find box's fact readers; the frame loads them lazily, so a screen's new probe-fact reader never grows its chunk. */
+export const FIND_FACTS_MODULE = "src/lib/settings/find-facts.ts";
 
 interface ChunkNode {
   module: string | null;
+  modules?: string[];
   imports: string[];
   dynamic: string[];
   css: string[];
@@ -124,6 +127,57 @@ export function measureSettings(dist: string): SettingsLoad | null {
   return { frame: cost(SETTINGS_FRAME_MODULE, frameFiles), later };
 }
 
+
+/** The find box's fact readers that ride in the Settings frame's static closure: the frame chunk and what it imports,
+    never a chunk it loads later by import(). Empty when the frame keeps the readers lazy. */
+export function findFactsInFrame(dist: string): string[] {
+  const manifest = join(dist, "assets", "sova-chunks.json");
+  if (!existsSync(manifest)) return [];
+  const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
+  if (!graph) return [];
+  const root = Object.keys(graph).find((f) => graph[f]!.module === SETTINGS_FRAME_MODULE);
+  if (!root) return [];
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const visit = (file: string) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const node = graph[file];
+    if (!node) return;
+    for (const module of [node.module, ...(node.modules ?? [])]) if (module === FIND_FACTS_MODULE) found.add(FIND_FACTS_MODULE);
+    for (const next of node.imports) visit(next);
+  };
+  visit(root);
+  return [...found];
+}
+
+/** The typing fixture (server/typing-fixture/) is test-only: it must never ride in the app's build, behind a flag
+    or not. Answers the production build's chunk modules and asset files that hold it: any module under
+    server/typing-fixture/ (whether the chunk is named for it or folded into another chunk), a module named for it,
+    or its mount marker. */
+export function fixtureInBuild(dist: string): string[] {
+  const found = new Set<string>();
+  const manifest = join(dist, "assets", "sova-chunks.json");
+  if (existsSync(manifest)) {
+    const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
+    for (const node of Object.values(graph ?? {})) {
+      if (!node) continue;
+      for (const module of [node.module, ...(node.modules ?? [])]) {
+        if (typeof module !== "string") continue;
+        if (module.startsWith("server/typing-fixture/") || /typing[-_]?fixture/i.test(module)) found.add(module);
+      }
+    }
+  }
+  const assets = join(dist, "assets");
+  if (existsSync(assets)) {
+    for (const file of readdirSync(assets)) {
+      if (!file.endsWith(".js")) continue;
+      if (/__typingFixture/.test(readFileSync(join(assets, file), "utf8"))) found.add(`/assets/${file}`);
+    }
+  }
+  return [...found].sort();
+}
+
 const kb = (n: number) => `${(n / 1024).toFixed(0)} KB`;
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -155,6 +209,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         over = true;
       }
     }
+  }
+  const readers = findFactsInFrame(dist);
+  if (readers.length) {
+    console.error(`bundle-size: the Settings frame's chunk holds the find box's fact readers (${readers.join(", ")}): load find-facts.ts lazily so each screen's new probe-fact reader stays out of the frame chunk.`);
+    over = true;
+  }
+  const fixtures = fixtureInBuild(dist);
+  if (fixtures.length) {
+    console.error(`bundle-size: the typing fixture is test-only, but the production build holds it (${fixtures.join(", ")}): keep server/typing-fixture/ out of the app's import graph.`);
+    over = true;
   }
   if (over) process.exit(1);
 }

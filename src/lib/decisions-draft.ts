@@ -52,6 +52,8 @@ export interface DecisionsLive {
   actions: { readonly test: ActionBinding; readonly saveKey: ActionBinding; readonly removeKey: ActionBinding };
   /** Read on open: the last save's notes and the probe cleared, both forms loaded, the info and model list read. */
   open(): Promise<void>;
+  /** Leaving the screen: the probe, notes and the key box's typed text are forgotten (the staged draft stays). */
+  close(): void;
 }
 
 /**
@@ -179,7 +181,10 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     optionsFailed: () => optionsFailed.get(),
     probe: () => probe.get(),
     probeError: () => probeError.get(),
-    notes: () => (staged.said() !== null ? decisionWarnings() : null),
+    notes: () => {
+      const w = staged.said() !== null ? decisionWarnings() : null;
+      return w && (w.fallback.length > 0 || w.features.length > 0 || w.other.length > 0) ? w : null;
+    },
     formError: () => staged.error(),
     actions: () => actions,
     keyEditing: () => false,
@@ -187,14 +192,20 @@ export function createDecisionsLive(opts: DecisionsLiveOptions): DecisionsLive {
     readOptions,
   };
 
-  const open = async (): Promise<void> => {
-    clearDecisionWarnings();
+  const clearTemporary = (): void => {
     probe.set(null);
     probeError.set(null);
+    clearDecisionWarnings();
+    // The key box's typed text (and its own save state) is per visit, never carried into the next one.
+    keyForm.reset();
+  };
+  const open = async (): Promise<void> => {
+    clearTemporary();
     await Promise.all([staged.load(), keyForm.load(), readInfo(), readOptions()]);
   };
+  const close = (): void => clearTemporary();
 
-  return { staged, keyForm, forms, source, actions, open };
+  return { staged, keyForm, forms, source, actions, open, close };
 }
 
 // ---- The live page's one instance: the page, R1's render tests and the screen's tests use the export below ----
@@ -213,6 +224,7 @@ export const decisionsKeyForm = decisionsLive.keyForm;
 export const liveDecisionSource = decisionsLive.source;
 export const liveDecisionActions = decisionsLive.actions;
 export const openDecisionsLive = decisionsLive.open;
+export const closeDecisionsLive = decisionsLive.close;
 
 /** The last save's notes by section (DEC-030, DEC-037), from the staged form's own write. */
 export { clearDecisionWarnings, decisionWarnings };

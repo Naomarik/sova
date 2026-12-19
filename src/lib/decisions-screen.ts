@@ -1,3 +1,4 @@
+import { createSignal, onCleanup } from "solid-js";
 import type { DecisionProbeResult, DecisionSettingsInfo, DelegateOptions } from "../../shared/protocol";
 import type { ActionBinding, FieldBinding, FormBinding, SaveFailure } from "../../shared/settings-kit";
 import type { PlacedWarnings } from "./decision-form";
@@ -38,6 +39,31 @@ export function setFormSource(form: object, source: DecisionSource): void {
 /** The source an editor draws from: the one its form was bound to, else the live source. */
 export function sourceOfForm(form: object | undefined, live: DecisionSource): DecisionSource {
   return (form && formSources.get(form)) || live;
+}
+
+/** The key area's own temporary state: whether a replacement is being typed, and the inline remove-confirm question. */
+export interface KeyAreaState {
+  editing: () => boolean;
+  setEditing: (next: boolean) => void;
+  confirm: () => { question: string; resolve: (yes: boolean) => void } | null;
+  setConfirm: (next: { question: string; resolve: (yes: boolean) => void } | null) => void;
+}
+
+/**
+ * The key area's per-mount state (a replacement box opened, the Remove Key confirm asked): it starts from the source's
+ * named-state answer and clears when the screen is left (onCleanup), so a confirm or edit never outlives the visit.
+ */
+export function createKeyAreaState(source: DecisionSource): KeyAreaState {
+  const firstConfirm = source.keyConfirm();
+  const [editing, setEditing] = createSignal(source.keyEditing() === true);
+  const [confirm, setConfirm] = createSignal<{ question: string; resolve: (yes: boolean) => void } | null>(
+    firstConfirm ? { question: firstConfirm, resolve: () => {} } : null,
+  );
+  onCleanup(() => {
+    setEditing(false);
+    setConfirm(null);
+  });
+  return { editing, setEditing, confirm, setConfirm };
 }
 
 /**

@@ -221,3 +221,28 @@ test("a saved fallback can be set back to None (V3)", async () => {
   assert.equal(s.puts[0]!.fallback, null, "saving writes fallback null");
   assert.equal(s.doc.fallback, null, "the owner reads the saved null");
 });
+
+test("leaving and reopening the screen clears the Test Decisions result, the last save's notes and the key box's typed text", async () => {
+  const { s, live } = liveFor({ chainReady: true });
+  await live.open();
+  await live.actions.test.press(() => Promise.resolve(true));
+  assert.ok(live.source.probe() !== null, "the probe result is shown");
+  const keyField = live.keyForm.field("decisions.jev-key" as never) as unknown as { input(raw: string): void; text(): string };
+  keyField.input(`ts_${"a".repeat(32)}`);
+  assert.equal(keyField.text(), `ts_${"a".repeat(32)}`, "the key box holds the typed text");
+  s.warnings = ["Nothing can answer. The features stay unavailable and send nothing until one is."];
+  (live.staged.field("decisions.message-labels" as never) as unknown as { pick(v: unknown): void }).pick(true);
+  await live.staged.save();
+  assert.ok(live.source.notes() !== null, "the last save's notes are shown");
+
+  live.close();
+  assert.equal(live.source.probe(), null, "leaving clears the Test Decisions result");
+  assert.equal(live.source.notes(), null, "leaving clears the last save's notes");
+  assert.equal(keyField.text(), "", "leaving clears the key box's typed text");
+
+  await live.open();
+  assert.equal(live.source.probe(), null, "reopening shows no Test Decisions result");
+  assert.equal(live.source.notes(), null, "reopening shows no old notes");
+  const reopened = live.keyForm.field("decisions.jev-key" as never) as unknown as { text(): string };
+  assert.equal(reopened.text(), "", "reopening starts with an empty key box");
+});

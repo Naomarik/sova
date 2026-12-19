@@ -1,4 +1,4 @@
-import { createSignal, For, onMount, Show, type JSX } from "solid-js";
+import { For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { DecisionKeyInfo } from "../../shared/protocol";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding } from "../../shared/settings-kit";
 import { RECONCILE_DEFAULT } from "../../shared/decisions";
@@ -16,11 +16,12 @@ import {
   DECISIONS_FORM_OPTIONS,
   decisionsForm,
   decisionsKeyForm,
+  closeDecisionsLive,
   liveDecisionActions,
   liveDecisionSource,
   openDecisionsLive,
 } from "../lib/decisions-draft";
-import { fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
+import { createKeyAreaState, fallbackNoneField, sourceOfForm, type DecisionSource } from "../lib/decisions-screen";
 import { tildePath } from "../lib/format";
 import { PAGE } from "../lib/settings-pages/decisions";
 import { copyText, home } from "../lib/ui-state";
@@ -251,11 +252,11 @@ export function makeDecisionsEditors(live: DecisionSource): Readonly<Record<stri
   function SecretKeyEditor(props: EditorProps<"decisions.jev-key">) {
     const field = props.fields["decisions.jev-key"];
     const source = () => sourceOfForm(field.form, live);
-    const [editing, setEditing] = createSignal(source().keyEditing() === true);
-    const firstConfirm = source().keyConfirm();
-    const [confirm, setConfirm] = createSignal<{ question: string; resolve: (yes: boolean) => void } | null>(
-      firstConfirm ? { question: firstConfirm, resolve: () => {} } : null,
-    );
+    const keyArea = createKeyAreaState(source());
+    const editing = keyArea.editing;
+    const setEditing = keyArea.setEditing;
+    const confirm = keyArea.confirm;
+    const setConfirm = keyArea.setConfirm;
     const key = (): DecisionKeyInfo | undefined => source().info()?.key;
     const env = () => key()?.source === "env";
     const present = () => key()?.present === true;
@@ -503,6 +504,7 @@ export { DECISIONS_FORM_OPTIONS };
  */
 export function DecisionSettingsSection() {
   onMount(() => void openDecisionsLive());
+  onCleanup(() => closeDecisionsLive());
   return (
     <PageView
       page={PAGE}

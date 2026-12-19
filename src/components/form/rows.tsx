@@ -45,8 +45,8 @@ import { checkAgain } from "./model-catalog";
 /** A choice value as its copy key: "eager", "30", "null". */
 const keyOf = (value: unknown): string => (value === null ? "null" : String(value));
 
-/** The copy of a page's row, loosely, for the shared parts (hint and notes, the row's title). */
-export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string };
+/** The copy of a page's row, loosely, for the shared parts (hint, hints by state and notes, the row's title). */
+export type LinesCopy = { hint?: string; notes?: Readonly<Record<string, string>>; title?: string; byState?: { readonly [K in string]?: string } };
 
 /**
  * The word a changed row carries (J-008): dot and word, never a bar or an underline. Both parts are hidden from the
@@ -117,8 +117,15 @@ export const rowPinned = (field: RowBinding<any>): boolean => {
 /** The value a row shows: the value in force while pinned, else the field's value. */
 export const rowValue = <T,>(field: RowBinding<T>): T | undefined => (rowPinned(field) ? (field.inForce()!.value as T) : field.value());
 
-/** The why line's parity mark: `<id>#pinned` while the row is pinned. */
-export const whyMark = (field: RowBinding<any>): string | undefined => (rowPinned(field) ? `${field.decl.id}#pinned` : undefined);
+/** Whether the row is unavailable on this computer: declared `available` and its condition doesn't hold now. */
+export const rowUnavailable = (field: RowBinding<any>): boolean => {
+  const a = (field.decl as { available?: { because: string } }).available;
+  return a !== undefined && field.form.loaded() && field.disabled() === a.because;
+};
+
+/** The why line's parity mark: `<id>#pinned` while the row is pinned, `<id>#unavailable` while this computer can't. */
+export const whyMark = (field: RowBinding<any>): string | undefined =>
+  rowPinned(field) ? `${field.decl.id}#pinned` : rowUnavailable(field) ? `${field.decl.id}#unavailable` : undefined;
 
 /** A row's root while its form reads, and only then: busy, for screen readers only. */
 export const rowBusy = (field: RowBinding<any>): "true" | undefined => (rowReading(field) ? "true" : undefined);
@@ -142,9 +149,23 @@ export interface ControlOff {
 export function controlOff(field: RowBinding<any>): ControlOff {
   const why = field.disabled();
   if (why === null) return { disabled: false, ariaDisabled: undefined, ignore: false };
-  const own = field.form.saves === "immediate" ? field.atOnce()?.state === "saving" : field.form.saving();
+  // The form is writing now (staged or at once) and the binding says off: the control is off for its own write.
+  const own = field.form.saving();
   if (own) return { disabled: false, ariaDisabled: "true", ignore: true };
   return { disabled: true, ariaDisabled: undefined, ignore: true };
+}
+
+/**
+ * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
+ * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
+ */
+export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
+  if (ignore) {
+    box.checked = was;
+    return false;
+  }
+  apply();
+  return true;
 }
 
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
@@ -165,14 +186,31 @@ export function rowDescribedBy(field: RowBinding<any>, fid: string, why: () => s
  * The hint and the when-line (its own parity part, `#applies`), then the lines a page adds
  * (`copy.notes`, each keyed by its parity part). A row draws no copy of its own.
  */
-export function RowLines(props: { id: string; copy?: LinesCopy }) {
+export function RowLines(props: { id: string; copy?: LinesCopy; state?: string }) {
+  // A hint by the draft value (item 11): the words for this state stand in place of the row's hint, marked
+  // `<id>#<key>` ("on"/"off" for a switch, the choice's key or its option's part); no words for it keeps the hint.
+  const stateWords = (): string | undefined => (props.state !== undefined ? props.copy?.byState?.[props.state] : undefined);
   return (
     <>
-      {/* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */}
-      <span class="row-applies" data-item={props.copy?.hint ? `${props.id}#applies` : undefined}>
-        <Show when={props.copy?.hint}>{(hint) => <>{hint()} </>}</Show>
-        <span class="row-when" data-when={props.id} />
-      </span>
+      <Show
+        when={stateWords()}
+        fallback={
+          /* The hint's own mark only when there is a hint: a mark on nothing would let a dropped hint pass R1. */
+          <span class="row-applies" data-item={props.copy?.hint ? `${props.id}#applies` : undefined}>
+            <Show when={props.copy?.hint}>{(hint) => <>{hint()} </>}</Show>
+            <span class="row-when" data-when={props.id} />
+          </span>
+        }
+      >
+        {(words) => (
+          <span class="row-applies">
+            <span class="row-state" data-item={`${props.id}#${props.state}`}>
+              {words()}
+            </span>{" "}
+            <span class="row-when" data-when={props.id} />
+          </span>
+        )}
+      </Show>
       <For each={Object.entries(props.copy?.notes ?? {})}>
         {([part, text]) => (
           <>
@@ -241,10 +279,12 @@ export function SwitchRow(props: RowProps<boolean>) {
       aria-disabled={off().ariaDisabled}
       aria-invalid={problem() ? "true" : undefined}
       aria-describedby={describedBy()}
-      onChange={(e) => {
-        if (off().ignore) return;
-        field.pick(e.currentTarget.checked);
+      onClick={(e) => {
+        if (off().ignore) e.preventDefault();
       }}
+      onChange={(e) =>
+        void checkboxChange(e.currentTarget, rowValue(field) === true, off().ignore, () => field.pick(e.currentTarget.checked))
+      }
     />
   );
   return (
@@ -271,7 +311,7 @@ export function SwitchRow(props: RowProps<boolean>) {
         </Show>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
-          <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
+          <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={rowValue(field) === true ? "on" : "off"} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
@@ -296,6 +336,12 @@ export function ChoiceRow<T>(props: RowProps<T>) {
   const words = (value: T): OptionCopy | undefined => {
     const choices = (props.copy as { choices?: Record<string, OptionCopy | undefined> } | undefined)?.choices;
     return choices?.[keyOf(value)];
+  };
+  /** The draft value's key for byState: its option's parity part when it names one, else its ChoiceKey. */
+  const stateKey = (): string | undefined => {
+    const v = rowValue(field);
+    if (v === undefined) return undefined;
+    return words(v)?.part ?? keyOf(v);
   };
   return (
     <Show when={field.shown()}>
@@ -324,10 +370,12 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
                     aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
-                    onChange={() => {
-                      if (off().ignore) return;
-                      field.pick(value);
+                    onClick={(e) => {
+                      if (off().ignore) e.preventDefault();
                     }}
+                    onChange={(e) =>
+                      void checkboxChange(e.currentTarget, Object.is(rowValue(field), value), off().ignore, () => field.pick(value))
+                    }
                   />
                   <span class="toggle-box" aria-hidden="true" />
                   <span class="choice-text">
@@ -349,7 +397,7 @@ export function ChoiceRow<T>(props: RowProps<T>) {
         </div>
         <Show when={problem()}>{(p) => <span class="field-error" id={`${fid}-error`} data-item={`${id}#problems`}>{p()}</span>}</Show>
         <span class="field-hint row-hint" id={`${fid}-hint`}>
-          <RowLines id={id} copy={props.copy as LinesCopy | undefined} />
+          <RowLines id={id} copy={props.copy as LinesCopy | undefined} state={stateKey()} />
         </span>
         <Show when={why()}>{(w) => <span class="field-hint row-why" id={`${fid}-why`} data-item={whyMark(field)}>{w()}</span>}</Show>
         <AtOnceLines field={field} fid={fid} />
@@ -406,6 +454,11 @@ function boxProps<T>(field: RowBinding<T>, copy: LinesCopy | undefined, fid: str
     },
     get "aria-disabled"() {
       return off().ariaDisabled;
+    },
+    // Item 133: a box held while its own write runs is readOnly too, so typing is blocked (and keeps focus).
+    // Undefined when not held: a false boolean attribute renders readOnly="false", which still makes the box read-only.
+    get readOnly() {
+      return off().ariaDisabled === "true" ? true : undefined;
     },
     get describedBy() {
       return [readingId(field), why() && `${fid}-why`, atOnceFailure(field) && `${fid}-failed`, field.dirty() && changedId(fid)].filter(Boolean).join(" ") || undefined;
@@ -549,10 +602,12 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
                 type="checkbox"
                 checked={props.values[o.key] ?? o.default}
                 aria-disabled={props.disabled ? "true" : undefined}
-                onChange={(e) => {
-                  if (props.disabled) return;
-                  props.onChange(o.key, e.currentTarget.checked);
+                onClick={(e) => {
+                  if (props.disabled) e.preventDefault();
                 }}
+                onChange={(e) =>
+                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
+                }
               />
               <span class="confirm-option-label">{o.label}</span>
             </label>
@@ -656,12 +711,12 @@ export function ButtonRow(props: ButtonRowProps) {
   const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
   return (
     <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
+      <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
             class={`button${lookClass()}`}
-            data-item={id}
+            data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
             aria-label={props.name}
             disabled={action.disabled() !== null}
@@ -698,6 +753,7 @@ export function ButtonRow(props: ButtonRowProps) {
                           if (!action.running()) action.input(v);
                         }}
                         aria-disabled={action.running() ? "true" : undefined}
+                        readOnly={action.running() ? true : undefined}
                       />
                     </div>
                   )}

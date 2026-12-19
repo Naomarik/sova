@@ -642,7 +642,7 @@ test("PL1: typing in the token or address box keeps the setup help, a Verify res
   a.sc.watchRoute(a.links.field("public-links.route").value());
   assert.equal(a.sc.openedSetup(), "through", "typing the token keeps the setup help");
   assert.ok(a.sc.lastVerifyResult(), "typing the token keeps the Verify result");
-  a.links.part("public-links.account", ACCOUNT_URL).input("https://other.example.com");
+  a.links.part("public-links.account" as never, ACCOUNT_URL as never).input("https://other.example.com");
   a.sc.watchRoute(a.links.field("public-links.route").value());
   assert.equal(a.sc.openedSetup(), "through", "typing the address keeps the setup help");
   assert.ok(a.sc.lastVerifyResult(), "typing the address keeps the Verify result");

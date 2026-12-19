@@ -431,7 +431,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() || state.busyForm.get() !== null ? "" : null) },
+        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() ? "" : null) },
       );
     }
     return addBindingCache;
@@ -477,7 +477,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() || state.busyForm.get() !== null ? "" : null) },
+        { disabled: () => (!formServers.loaded() && formServers.loadError() === null ? "" : !canSendNow() ? "" : null) },
       );
       editBindings.set(row.id, b);
     }
@@ -520,13 +520,23 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
   const toggleRow = (row: McpServerRow): void => patchRow(row.id, { opened: !rowUi(row.id).opened });
   const openRow = (id: string): void => patchRow(id, { opened: true });
 
-  const rowWhy = (id: string, extra?: () => string | null): string | null =>
-    readingRows() ? "" : rowUi(id).busy || rowUi(id).checking ? "" : (extra?.() ?? null);
+  /**
+   * Why a row's action can't be pressed now: the screen is still reading, or another control on the row is busy while
+   * this binding isn't the one running. A button's own write is createAction's `running()`: ButtonRow draws it
+   * aria-disabled and ignores input (Kit 119), so focus stays on the acted-on control instead of being blurred by a
+   * native disabled attribute.
+   */
+  const rowWhy = (id: string, own?: () => boolean, extra?: () => string | null): string | null => {
+    if (readingRows()) return "";
+    if (rowUi(id).busy || rowUi(id).checking) return own?.() ? null : "";
+    return extra?.() ?? null;
+  };
 
   function approveAction(row: McpServerRow): ActionBinding {
     let b = approveBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
+      let self!: ActionBinding;
       b = createAction(
         MCP_SERVERS["mcp-servers.approve"],
         async (t): Promise<SaveOutcome> => {
@@ -548,8 +558,9 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         deps.cells,
         // The waiting row already shows the declaration's question (waitingLine) above Approve: the screen's own
         // data drew it, so the binding asks nothing through the kit confirm (item 65's question may be null).
-        { disabled: () => rowWhy(rowId), question: () => null },
+        { disabled: () => rowWhy(rowId, () => self.running()), question: () => null },
       );
+      self = b;
       approveBindings.set(row.id, b);
     }
     return b;
@@ -558,6 +569,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     let b = checkBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
+      let self!: ActionBinding;
       b = createAction(
         MCP_SERVERS["mcp-servers.check"],
         async (t): Promise<SaveOutcome> => {
@@ -574,8 +586,9 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { busy: "Checking…", disabled: () => rowWhy(rowId, () => (rowById(rowId)?.checking ? "" : null)) },
+        { busy: "Checking…", disabled: () => rowWhy(rowId, () => self.running(), () => (rowById(rowId)?.checking ? "" : null)) },
       );
+      self = b;
       checkBindings.set(row.id, b);
     }
     return b;
@@ -590,6 +603,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     let b = removeBindings.get(row.id);
     if (!b) {
       const rowId = row.id;
+      let self!: ActionBinding;
       const base = createAction(
         MCP_SERVERS["mcp-servers.remove-server"],
         async (t): Promise<SaveOutcome> => {
@@ -613,7 +627,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         deps.cells,
         // Kit's confirm (items 65/101): the declared question with {name} filled; McpSettings.tsx's ButtonRow draws it
         // with this screen's marks and words (Remove / Keep).
-        { disabled: () => rowWhy(rowId), values: { name: row.name } },
+        { disabled: () => rowWhy(rowId, () => self.running()), values: { name: row.name } },
       );
       // One confirm at a time: pressing Remove on another server closes any confirm already open. The binding keeps
       // its identity (Kit keys its look, error and confirm resets on this very object).
@@ -623,6 +637,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         return press(ask);
       };
       b = base;
+      self = b;
       removeBindings.set(row.id, b);
     }
     return b;
@@ -634,6 +649,7 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
     if (!b) {
       const rowId = row.id;
       const secretName = name;
+      let self!: ActionBinding;
       b = createAction(
         MCP_SERVERS["mcp-servers.remove-secret"],
         async (t): Promise<SaveOutcome> => {
@@ -650,8 +666,9 @@ export function createMcpServersLive(deps: McpDeps): McpServersLive {
         },
         deps.transport,
         deps.cells,
-        { disabled: () => rowWhy(rowId) },
+        { disabled: () => rowWhy(rowId, () => self.running()) },
       );
+      self = b;
       removeSecretBindings.set(key, b);
     }
     return b;

@@ -21,13 +21,6 @@ export function cleanKey(raw: unknown): string | null {
   return c.ok ? (c.value as string) : null;
 }
 
-/** Why `raw` isn't a usable key, in the words the key box says (JEV_KEY_RULE); null when it is. */
-export function keyProblem(raw: unknown): string | null {
-  if (typeof raw !== "string") return "Paste a key.";
-  const c = check(JEV_KEY_RULE, raw);
-  return c.ok ? null : c.message;
-}
-
 export interface StoredKey {
   key: string;
   source: "file" | "env";

@@ -5,7 +5,7 @@
 // (src/components/form/page.tsx) for its sections, hints, read-only cards and font rows. Every parity item of the
 // screen is checked by the generated R1 render test (src/lib/settings-kit-r1-themes.test.ts).
 // Time (R6): first run in a fresh checkout compiles the kit's TSX for Solid's SSR build (0.5-1 s); later runs reuse
-// .cache/settings-kit-ssr by content hash (about 0.3-0.9 s fresh, the compile included).
+// .cache/settings-kit-ssr by content hash (about 0.3-0.9 s fresh on a quiet machine, up to 1.9 s under heavy load, the compile included).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ThemeList } from "../../shared/protocol";

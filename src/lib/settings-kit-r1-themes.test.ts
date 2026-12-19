@@ -3,7 +3,7 @@
 // page drawn by the kit's PageView over its forms in each state, every parity item found by its mark. The screen's
 // named states live in settings-kit-r1-themes.test.helper.tsx (never in the app's own modules).
 // First run in a fresh checkout compiles the kit's TSX for Solid's SSR build (2-5 s); later runs reuse
-// .cache/settings-kit-ssr by content hash (0.2-0.3 s).
+// .cache/settings-kit-ssr by content hash (0.2-0.3 s; 0.9 s on a fresh tree, up to 1.8 s under heavy load for the compile).
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("themes", {

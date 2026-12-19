@@ -93,13 +93,19 @@ function ThemeCards(props: { field: FieldBinding<any>; slot: ThemeBase }): JSX.E
         when={themeList()}
         fallback={
           <Show when={themeListError() === null}>
-            <div class="settings-theme-list" aria-hidden="true">
+            <div class="settings-theme-list" aria-hidden="true" style={{ "grid-template-columns": "repeat(auto-fill, minmax(180px, 1fr))" }}>
               <For each={[0, 1, 2, 3, 4, 5]}>{() => <div class="skeleton settings-theme-skeleton" />}</For>
             </div>
           </Show>
         }
       >
-        <div class="settings-theme-list" role="radiogroup" aria-label={slotLabel(props.slot)} data-item="themes.files#keys">
+        <div
+          class="settings-theme-list"
+          role="radiogroup"
+          aria-label={slotLabel(props.slot)}
+          data-item="themes.files#keys"
+          style={{ "grid-template-columns": "repeat(auto-fill, minmax(180px, 1fr))" }}
+        >
           <For each={rows()}>
             {(t) =>
               t.error ? (

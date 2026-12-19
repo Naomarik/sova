@@ -59,6 +59,24 @@ test("every title is the screen's own name in the one name table, never a copy",
   assert.equal(pageOf("organizations")?.title, SETTINGS_TAB_LABEL.organizations);
 });
 
-test("every screen keeps a typed sections list for its screen brief", () => {
-  for (const p of PAGES) assert.ok(Array.isArray(p.sections), `${p.id} has a sections list`);
+test("every screen keeps a typed sections list for its screen brief, section ids unique per screen", () => {
+  for (const p of PAGES) {
+    assert.ok(Array.isArray(p.sections), `${p.id} has a sections list`);
+    const ids = p.sections.map((s) => s.id);
+    assert.equal(new Set(ids).size, ids.length, `${p.id}: a section id is listed twice`);
+    for (const s of p.sections) {
+      assert.match(s.id, /^[a-z][a-z0-9-]*$/, `${p.id}/${s.id} is an address part`);
+      assert.ok(s.title.trim(), `${p.id}/${s.id} has a title`);
+      assert.ok(Array.isArray(s.items), `${p.id}/${s.id} has an items list`);
+      if (s.hidden) assert.ok(s.hidden.because.trim(), `${p.id}/${s.id}: hidden says why`);
+      if (s.unavailable) assert.ok(s.unavailable.because.trim(), `${p.id}/${s.id}: unavailable says why`);
+    }
+  }
+});
+
+test("today's three deep-link sections are seeded under their address ids, with their headings", () => {
+  const seeded = (id: "general" | "overseer" | "profiles") => pageOf(id)!.sections.map((s) => [s.id, s.title]);
+  assert.deepEqual(seeded("general"), [["server", "Server · this machine"]]);
+  assert.deepEqual(seeded("overseer"), [["overseer-limits", "Limits"]]);
+  assert.deepEqual(seeded("profiles"), [["spec", "Spec writer"]]);
 });

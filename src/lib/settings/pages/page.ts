@@ -13,6 +13,10 @@ export interface PageSection {
   readonly title: string;
   /** The declaration ids it shows (settings, buttons, facts), in order. */
   readonly items: readonly string[];
+  /** The whole section isn't shown now, and why. */
+  readonly hidden?: { readonly because: string };
+  /** The whole section can't be had on this computer now, and why. */
+  readonly unavailable?: { readonly because: string };
 }
 
 /** What a screen's own file (`pages/<screen>.ts`) declares: its id, old screen names, its sections. */

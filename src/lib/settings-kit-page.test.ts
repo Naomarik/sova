@@ -639,3 +639,20 @@ test("item 115: a section's or view's when over a probe fact follows PageView's 
   assert.ok(!unread.includes('data-section="setup"') && !unread.includes('data-section="engine"') && !unread.includes("Ready view."), "an absent probe answer holds no condition");
   assert.match(unread, /data-section="mixed"/);
 });
+
+test("item 132: the page's reading line goes to the first section that isn't hidden by its condition", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  const page: Page<"alignment"> = {
+    screen: "alignment",
+    sections: [
+      { id: "hidden", title: "Hidden", when: { setting: "alignment.visuals", equals: true }, items: [{ row: "alignment.visuals" }] },
+      { id: "shown", title: "Shown", items: [{ row: "alignment.visuals" }] },
+    ],
+  };
+  const out = render(page, form, { readFailed: "Couldn't read it." });
+  assert.doesNotMatch(out, /data-section="hidden"/, "the first section is hidden by its condition");
+  assert.equal((out.match(/Not read yet\./g) ?? []).length, 1, "the reading line draws once, in the first shown section");
+  const shownSec = /<section[^>]*data-section="shown"[\s\S]*?<\/section>/.exec(out)?.[0] ?? "";
+  assert.match(shownSec, /id="settings-alignment-not-read"/, "the reading line sits in the shown section's head");
+});

@@ -746,3 +746,44 @@ test("item 112: an immediate form with dropLaterEditsOnFailure drops an edit mad
   assert.deepEqual(plain.f.value(), later);
   assert.equal(plain.form.dirty(), false);
 });
+
+test("item 124: a save clears typed text only for the fields it carried: typing in A then saving B (staged) keeps A's typed text, draft and dirty state", async () => {
+  const A = "mesh.host-name" as const;
+  const B = "alignment.visuals" as const;
+  const { state, t } = fakeServer({ [A]: "atlas", [B]: false });
+  const form = createForm(specOf([A, B], "staged", "Test"), t, plainCells);
+  await form.load();
+  const a = form.field(A);
+  const b = form.field(B);
+  // Typed text that parses to the stored value (HOST_LABEL_RULE trims): the draft and dirty state stay as they were.
+  a.input(" atlas ");
+  assert.equal(a.text(), " atlas ", "the box keeps what was typed");
+  assert.equal(a.value(), "atlas", "the draft is the stored value");
+  assert.equal(a.dirty(), false, "nothing changed");
+  b.pick(true);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.writes, [{ [A]: "atlas", [B]: true }]);
+  assert.equal(a.text(), " atlas ", "the save of B did not carry A: its typed text stays in the box");
+  assert.equal(a.value(), "atlas", "A's draft is unchanged");
+  assert.equal(a.dirty(), false, "A's dirty state is unchanged");
+});
+
+test("item 124: a secret box over a part its immediate save didn't carry keeps what was typed after an unrelated switch saves", async () => {
+  const HOST = "decisions.jev-key" as const;
+  const B = "general.summary-line" as const;
+  const KEY = "jev_live_0123456789abcdef";
+  const { state, t } = fakeServer({ [HOST]: "", [B]: true });
+  const form = createForm(specOf([HOST, B], "immediate", "Test"), t, plainCells, { available: () => true });
+  await form.load();
+  const part = form.part(HOST, { key: "local", label: "Secret", kind: "text", secret: true, read: () => "", toValue: (w: unknown) => w ?? "" } as never);
+  (part as unknown as { input(raw: string): void }).input(KEY);
+  assert.equal(part.text(), KEY, "the secret box holds what was typed");
+  const draftBefore = form.field(HOST).value();
+  const dirtyBefore = part.dirty();
+  form.field(B).pick(false);
+  assert.equal((await form.save()).status, "saved");
+  assert.deepEqual(state.writes, [{ [HOST]: "", [B]: false }], "only the switch was written");
+  assert.equal(part.text(), KEY, "the unrelated save did not carry the part: the secret box still shows what was typed");
+  assert.equal(form.field(HOST).value(), draftBefore, "the draft is unchanged");
+  assert.equal(part.dirty(), dirtyBefore, "the dirty state is unchanged");
+});

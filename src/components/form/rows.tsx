@@ -149,9 +149,23 @@ export interface ControlOff {
 export function controlOff(field: RowBinding<any>): ControlOff {
   const why = field.disabled();
   if (why === null) return { disabled: false, ariaDisabled: undefined, ignore: false };
-  const own = field.form.saves === "immediate" ? field.atOnce()?.state === "saving" : field.form.saving();
+  // The form is writing now (staged or at once) and the binding says off: the control is off for its own write.
+  const own = field.form.saving();
   if (own) return { disabled: false, ariaDisabled: "true", ignore: true };
   return { disabled: true, ariaDisabled: undefined, ignore: true };
+}
+
+/**
+ * A checkbox or radio change (items 119, 128): while its control is off (aria-disabled), the browser still toggles the
+ * box; put it back to `was` so nothing visibly flips, apply nothing, and report false. Otherwise apply the change.
+ */
+export function checkboxChange(box: { checked: boolean }, was: boolean, ignore: boolean, apply: () => void): boolean {
+  if (ignore) {
+    box.checked = was;
+    return false;
+  }
+  apply();
+  return true;
 }
 
 /** The reason an immediate field's own save failed, or null (`FieldBinding.atOnce`). */
@@ -265,10 +279,12 @@ export function SwitchRow(props: RowProps<boolean>) {
       aria-disabled={off().ariaDisabled}
       aria-invalid={problem() ? "true" : undefined}
       aria-describedby={describedBy()}
-      onChange={(e) => {
-        if (off().ignore) return;
-        field.pick(e.currentTarget.checked);
+      onClick={(e) => {
+        if (off().ignore) e.preventDefault();
       }}
+      onChange={(e) =>
+        void checkboxChange(e.currentTarget, rowValue(field) === true, off().ignore, () => field.pick(e.currentTarget.checked))
+      }
     />
   );
   return (
@@ -354,10 +370,12 @@ export function ChoiceRow<T>(props: RowProps<T>) {
                     aria-invalid={problem() ? "true" : undefined}
                     aria-labelledby={`${oid}-title`}
                     aria-describedby={[readingId(field), copy?.hint && `${oid}-desc`, problem() && `${fid}-error`].filter(Boolean).join(" ") || undefined}
-                    onChange={() => {
-                      if (off().ignore) return;
-                      field.pick(value);
+                    onClick={(e) => {
+                      if (off().ignore) e.preventDefault();
                     }}
+                    onChange={(e) =>
+                      void checkboxChange(e.currentTarget, Object.is(rowValue(field), value), off().ignore, () => field.pick(value))
+                    }
                   />
                   <span class="toggle-box" aria-hidden="true" />
                   <span class="choice-text">
@@ -579,10 +597,12 @@ export function ConfirmOptions(props: ConfirmOptionsProps): JSX.Element {
                 type="checkbox"
                 checked={props.values[o.key] ?? o.default}
                 aria-disabled={props.disabled ? "true" : undefined}
-                onChange={(e) => {
-                  if (props.disabled) return;
-                  props.onChange(o.key, e.currentTarget.checked);
+                onClick={(e) => {
+                  if (props.disabled) e.preventDefault();
                 }}
+                onChange={(e) =>
+                  void checkboxChange(e.currentTarget, props.values[o.key] ?? o.default, props.disabled === true, () => props.onChange(o.key, e.currentTarget.checked))
+                }
               />
               <span class="confirm-option-label">{o.label}</span>
             </label>
@@ -686,12 +706,12 @@ export function ButtonRow(props: ButtonRowProps) {
   const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
   return (
     <Show when={!look.hidden()}>
-      <div class="field row-button" data-row={id} aria-busy={reading() ? "true" : undefined}>
+      <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
         <div class="cluster">
           <button
             type="button"
             class={`button${lookClass()}`}
-            data-item={id}
+            data-item={props.part ? `${id}#${props.part}` : undefined}
             title={props.title}
             aria-label={props.name}
             disabled={action.disabled() !== null}

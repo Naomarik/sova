@@ -1170,14 +1170,25 @@ export async function drawNamedStates(
  * declared loading marks (`R1State.loading`). A row busy as if still reading is never allowed.
  */
 export function busyInState(out: string, running: ReadonlySet<string>, loading: ReadonlySet<string> = new Set()): string[] {
+  // Item 125: an action's mark sits on its ButtonRow root; a running opener button (aria-busy) inside that marked row
+  // is the state's running button (a busy button marked with the id itself also counts).
+  const runningRanges: { from: number; to: number }[] = [];
+  for (const id of running) {
+    for (const m of out.matchAll(new RegExp(`<[a-zA-Z][^>]*\\sdata-item="${escapeRe(id)}"[^>]*>`, "g"))) {
+      const el = elementAt(out, m.index!) ?? "";
+      runningRanges.push({ from: m.index!, to: m.index! + el.length });
+    }
+  }
   return [...out.matchAll(/<[a-zA-Z][^>]*\saria-busy="true"[^>]*>/g)]
-    .map((m) => m[0])
-    .filter((el) => {
+    .map((m) => ({ el: m[0], at: m.index! }))
+    .filter(({ el, at }) => {
       const id = /^<button\b[^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
       if (id !== undefined && running.has(id)) return false;
+      if (/^<button\b/.test(el) && runningRanges.some((r) => r.from <= at && at < r.to)) return false;
       const mark = /^<[a-zA-Z][^>]*\sdata-item="([^"]+)"/.exec(el)?.[1];
       return !(mark !== undefined && loading.has(mark));
-    });
+    })
+    .map(({ el }) => el);
 }
 
 /** A state's declared loading marks (`R1State.loading`) it doesn't draw busy: each is stale. */
@@ -1522,7 +1533,14 @@ export function bannerProblems(screen: Screen, r: BannerRenders): string[] {
     if (!f.edited || !failedRow(f.out)) return;
     const marks = marksOf(f.out);
     const composite = f.edited.includes("#") ? f.edited.slice(0, f.edited.indexOf("#")) : null;
-    need(marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`)), `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    const said = marks.has(`${f.edited}#failed`) || (composite !== null && marks.has(`${composite}#failed`));
+    need(said, `an immediate form's ${what} of ${f.edited} isn't said under ${f.edited}#failed${composite ? ` or ${composite}#failed` : ""}`);
+    // Item 94: the result belongs only to the part the save wrote, never every part of the composite.
+    if (said) {
+      const allowed = new Set([`${f.edited}#failed`, ...(composite !== null ? [`${composite}#failed`] : [])]);
+      const extra = [...marks].filter((m) => m.endsWith("#failed") && !allowed.has(m));
+      need(extra.length === 0, `an immediate form's ${what} of ${f.edited} is also drawn on another row: ${extra.join(", ")}`);
+    }
   };
   const read = banner(r.readFailed.out, "load-error");
   if (r.readFailed.sentences.length > 0) need(read.length === 1, `the read-failed state draws ${read.length} load-error banners, not one`);
@@ -1604,14 +1622,22 @@ export function confirmProblems(screen: Screen, out: string, actions: readonly A
     const buttons = [...group.matchAll(/<button\b[^>]*>/g)].map((m) => elementAt(group, m.index!) ?? m[0]);
     const own = buttons.filter((b) => new RegExp(`\\sdata-item="${esc(id)}#[^"]*"`).test(b));
     if (own.length < 2) problems.push(`confirm ${id}: draws ${own.length} of its own buttons inside the confirm group (a yes button and a cancel button are expected)`);
-    for (const b of buttons) {
-      const mark = /\sdata-item="([^"]+)"/.exec(b)?.[1];
-      if (!mark || mark.startsWith(`${id}#`)) continue;
-      const d = declOf(mark.split("#")[0]!);
-      if (d && isAction(d)) {
-        const named = textOf(b) || /\saria-label="([^"]*)"/.exec(b)?.[1] || "";
-        if (named !== d.label) problems.push(`confirm ${id}: the action ${mark} inside the confirm isn't labelled from its declaration ("${d.label}"): "${named}"`);
-      }
+    // Item 125: a declared action inside the confirm (a confirmAction) is its own ButtonRow: its root carries the
+    // action's mark and its opener is labelled from the declaration.
+    const actionMarks = new Map<string, string>();
+    for (const m of group.matchAll(/<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\sdata-item="([^"]+)"[^>]*>/g)) {
+      const mark = m[2]!;
+      if (mark.startsWith(`${id}#`)) continue;
+      const base = mark.split("#")[0]!;
+      const d = declOf(base);
+      if (d && isAction(d) && !actionMarks.has(mark)) actionMarks.set(mark, elementAt(group, m.index!) ?? m[0]);
+    }
+    for (const [mark, el] of actionMarks) {
+      const b = /<button\b[^>]*>/.exec(el);
+      const btn = b ? (elementAt(el, b.index!) ?? b[0]) : "";
+      const d = declOf(mark.split("#")[0]!)!;
+      const named = textOf(btn) || /\saria-label="([^"]*)"/.exec(btn)?.[1] || "";
+      if (named !== d.label) problems.push(`confirm ${id}: the action ${mark} inside the confirm isn't labelled from its declaration ("${d.label}"): "${named}"`);
     }
   }
   return problems;

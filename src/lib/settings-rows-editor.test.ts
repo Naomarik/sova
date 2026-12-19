@@ -177,7 +177,7 @@ describe("editor host", () => {
     const item = { editor: "button-editor", settings: ["alignment.eagerness", "alignment.review"] as const };
     const out = html(() => host.Editor({ item, forms: [form], editors }));
     const root = /<fieldset class="editor" data-item="alignment\.eagerness">[\s\S]*<\/fieldset>/.exec(out)?.[0] ?? "";
-    assert.match(root, /<div class="field row-button" data-row="alignment\.reset"><div class="cluster"><button[^>]*type="button"[^>]*class="button"[^>]*data-item="alignment\.reset"[^>]*>Reset Alignment to Defaults<\/button>/, "ButtonRow's own kit row and button (not a raw <button>), inside the editor's root");
+    assert.match(root, /<div class="field row-button" data-row="alignment\.reset" data-item="alignment\.reset"><div class="cluster"><button[^>]*type="button"[^>]*class="button"[^>]*>Reset Alignment to Defaults<\/button>/, "ButtonRow's own kit row and button (not a raw <button>), inside the editor's root");
     assert.equal([...out.matchAll(/<button\b/g)].length, 1, "the editor draws no other button");
     assert.equal([...root.matchAll(/data-item="alignment\.eagerness"/g)].length, 1, "the root is the editor's own mark");
     // R1's declared-drawn check: the action is drawn inside the editor's root; it passes when declared, and an

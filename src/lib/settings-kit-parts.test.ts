@@ -177,3 +177,42 @@ test("a condition on a composite's variant: a row shows for every value of that 
   route.pick({ via: { nodeId: "n2" } } as never);
   assert.equal(x.shown(), true);
 });
+
+test("item 94: a part's save result belongs to the part the save wrote: atOnce() and written() stay empty on the other part", async () => {
+  const ID = "mcp-servers.servers" as const;
+  let mode: "ok" | "fail" = "ok";
+  const spec: FormSpec<typeof ID> = {
+    screen: "mcp-servers",
+    label: "Test",
+    save: "immediate",
+    settings: [ID],
+    read: async () => ({ values: { [ID]: { a: false, b: false } } } as never),
+    write: async (_t, next) => {
+      if (mode === "fail") return { ok: false, outcome: "failed", message: "disk full", partial: false, status: 500 };
+      return { ok: true, read: { values: next } as never };
+    },
+  };
+  const form = createForm(spec, async () => new Response("{}"), plainCells);
+  await form.load();
+  const PART_A: PartSpec<unknown[], boolean> = { key: "a", label: "A", kind: "switch", read: (w) => !!((w as unknown as { a?: boolean } | null)?.a), toValue: (w, v) => ({ ...((w as unknown as Record<string, unknown> | null) ?? {}), a: v }) as unknown as unknown[] };
+  const PART_B: PartSpec<unknown[], boolean> = { key: "b", label: "B", kind: "switch", read: (w) => !!((w as unknown as { b?: boolean } | null)?.b), toValue: (w, v) => ({ ...((w as unknown as Record<string, unknown> | null) ?? {}), b: v }) as unknown as unknown[] };
+  const a = form.part(ID, PART_A);
+  const b = form.part(ID, PART_B);
+  assert.equal(a.written(), false, "nothing written before any save");
+  assert.equal(b.written(), false);
+  // Save part A alone: only A has a result and is marked written.
+  a.pick(true);
+  assert.equal((await form.save()).status, "saved");
+  assert.equal(a.written(), true, "A was written by the save");
+  assert.equal(b.written(), false, "B was not written by A's save");
+  assert.equal(a.atOnce()?.state, "saved", "A draws its own result");
+  assert.equal(b.atOnce(), null, "B draws no result for A's save");
+  // A failed save that wrote B alone: only B has the failure and is marked written.
+  mode = "fail";
+  b.pick(true);
+  assert.equal((await form.save()).status, "failed");
+  assert.equal(b.written(), true, "B was written by the failed save");
+  assert.equal(a.written(), false, "A was not written by B's failed save");
+  assert.equal(b.atOnce()?.state, "failed", "B draws its own failure");
+  assert.equal(a.atOnce(), null, "A draws no result for B's failed save");
+});

@@ -72,33 +72,78 @@ export const briefingText = (setting: Pick<TeamBriefing, "on" | "mode">): string
   `${JSON.stringify({ version: 1, on: setting.on === true, mode: isMode(setting.mode) ? setting.mode : BRIEFING_MODES[0] }, null, 2)}\n`;
 
 /**
- * The setting as the file holds it: `state` says whether it is absent, fine or malformed (with the
- * reasons), and `value` is always a whole setting (the default when it is not ok). Never throws, and
- * never writes.
+ * One setting of the file as Sova's settings kit reads it (its read point's shape, written here so this module imports
+ * nothing of Sova's): the value in force, what is stored (undefined: nothing, or a file the strict parse refuses) and
+ * why.
  */
-export function readTeamBriefing(agentDir: string = defaultAgentDir()): { state: "absent" | "ok" | "malformed"; file: string; value: TeamBriefing; errors?: string[] } {
+export interface FileSettingInForce<T> {
+  value: T;
+  why: "stored" | "default";
+  stored: T | undefined;
+}
+
+/** Settings → Experimental's two settings this file keeps, by their ids in Sova's declarations. */
+export type TeamBriefingInForce = {
+  "experimental.team-briefing": FileSettingInForce<boolean>;
+  "experimental.briefing-mode": FileSettingInForce<BriefingMode>;
+};
+
+type FileRead = { state: "absent" | "ok" | "malformed"; file: string; doc?: unknown; parsed?: TeamBriefing; errors?: string[] };
+
+/** The file, read once: absent, a whole setting the strict parse accepts, or malformed with the reasons. Never throws. */
+function readFile(agentDir: string): FileRead {
   const file = briefingPath(agentDir);
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    return { state: "absent", file, value: defaultTeamBriefing() };
+    return { state: "absent", file };
   }
-  let data: unknown;
+  let doc: unknown;
   try {
-    data = JSON.parse(text);
+    doc = JSON.parse(text);
   } catch {
-    return { state: "malformed", file, value: defaultTeamBriefing(), errors: ["The file is not valid JSON."] };
+    return { state: "malformed", file, errors: ["The file is not valid JSON."] };
   }
-  const parsed = parseTeamBriefing(data);
-  if ("error" in parsed) return { state: "malformed", file, value: defaultTeamBriefing(), errors: [parsed.error] };
-  return { state: "ok", file, value: parsed };
+  const parsed = parseTeamBriefing(doc);
+  if ("error" in parsed) return { state: "malformed", file, doc, errors: [parsed.error] };
+  return { state: "ok", file, doc, parsed };
+}
+
+/** Each setting over one read: a field the file holds, as the strict parse reads it, else its default. */
+function inForceOf(read: FileRead): TeamBriefingInForce {
+  const d = defaultTeamBriefing();
+  const field = <K extends "on" | "mode">(key: K): FileSettingInForce<TeamBriefing[K]> => {
+    const stored = read.parsed && isRecord(read.doc) && Object.hasOwn(read.doc, key) ? read.parsed[key] : undefined;
+    return stored === undefined ? { value: d[key], why: "default", stored: undefined } : { value: stored, why: "stored", stored };
+  };
+  return { "experimental.team-briefing": field("on"), "experimental.briefing-mode": field("mode") };
+}
+
+/**
+ * The file's one read point (Sova's settings kit, rule R3): each of its settings' value in force, what is stored and
+ * why, read afresh at every call. Every reader below answers through it.
+ */
+export function teamBriefingInForce(agentDir: string = defaultAgentDir()): TeamBriefingInForce {
+  return inForceOf(readFile(agentDir));
+}
+
+/**
+ * The setting as the file holds it: `state` says whether it is absent, fine or malformed (with the
+ * reasons), and `value` is always a whole setting, the values in force (the default when it is not ok).
+ * Never throws, and never writes.
+ */
+export function readTeamBriefing(agentDir: string = defaultAgentDir()): { state: "absent" | "ok" | "malformed"; file: string; value: TeamBriefing; errors?: string[] } {
+  const read = readFile(agentDir);
+  const now = inForceOf(read);
+  const value: TeamBriefing = { version: 1, on: now["experimental.team-briefing"].value, mode: now["experimental.briefing-mode"].value };
+  return { state: read.state, file: read.file, value, ...(read.errors ? { errors: read.errors } : {}) };
 }
 
 /** The switch as a team's tools read it: off, or the mode the file names. THE one read at a team. */
 export function teamBriefingOf(agentDir: string = defaultAgentDir()): TeamBriefingNow {
-  const { value } = readTeamBriefing(agentDir);
-  return value.on ? value.mode : "off";
+  const now = teamBriefingInForce(agentDir);
+  return now["experimental.team-briefing"].value ? now["experimental.briefing-mode"].value : "off";
 }
 
 /** Whether the switch is on. */
@@ -110,7 +155,7 @@ export const teamBriefingOn = (agentDir: string = defaultAgentDir()): boolean =>
  * so a stored "one" can never read as "all".
  */
 export function briefingMode(agentDir: string = defaultAgentDir()): BriefingMode {
-  return readTeamBriefing(agentDir).value.mode;
+  return teamBriefingInForce(agentDir)["experimental.briefing-mode"].value;
 }
 
 /**

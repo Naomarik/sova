@@ -205,6 +205,26 @@ test("a setting hit folds into its section hit when it is the section's only ite
   assert.deepEqual(review.map((e) => [e.kind, e.label, e.section, e.item]), [["section", "Adversarial review", "review", "alignment.review"]]);
 });
 
+test("item 121: voice.device-settings declares its Apply and Revert buttons as parts with today's words, each with a find row", () => {
+  const d = declOf("voice.device-settings")!;
+  const parts = (d as { parts?: readonly { key: string; label: string }[] }).parts;
+  assert.deepEqual(parts, [
+    { key: "entry", label: "Use These Settings" },
+    { key: "revert", label: "Revert to Previous" },
+  ], "the keys match the parity targets voice.device-settings#entry / #revert, with today's words");
+  for (const [id, label] of [
+    ["voice.device-settings#entry", "Use These Settings"],
+    ["voice.device-settings#revert", "Revert to Previous"],
+  ] as const) {
+    const row = FIND_ROWS.find((r) => r[0] === id);
+    assert.ok(row, `${id}: a find row`);
+    assert.equal(row[1], d.kind, `${id}: its base's kind`);
+    assert.equal(row[2], label, `${id}: its label`);
+    assert.ok(` ${row[3]} `.includes(` ${normalizeWords(label)} `), `${id}: "${label}" among its words`);
+    assert.ok(row[4].includes(normalizeWords(label)), `${id}: "${label}" among its names`);
+  }
+});
+
 test("item 52: a declared part gets a find row of its own, placed in its base's section and hidden with its base", () => {
   const base = { ...declOf("accounts.add-login")!, parts: [{ key: "cancel", label: "Cancel" }] } as Decl;
   const sections = { accounts: [["sign-ins", "Sign-ins", 1, ["accounts.add-login"]]] };

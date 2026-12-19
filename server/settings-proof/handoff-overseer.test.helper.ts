@@ -28,8 +28,12 @@ const { specialHostOf } = await import("../chat-handle");
 const { outreachWorld, stopOutreachWorld } = await import("./bindings/outreach.test.helper");
 after(async () => (await stopOutreachWorld(), dropScratchAgentDir()));
 
-/** The prompt's opening line names the time it was opened: the one part of the loadout a clock decides. */
-const untimed = (text: string): string => text.replace(/\d{4}-\d{2}-\d{2}[T ][\d:.]+Z?/g, "<T>").replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, "<T>");
+/**
+ * The parts of the loadout a clock decides, each replaced whole: the prompt's "This conversation opened at <when>;"
+ * (server/overseer-prompt.md, its NOW) and the run note's "[now] It is <when>." (overseer-run-note.ts nowLine), in
+ * any date format. The stability check builds once more under a clock moved on 400 days, so a date left here is red.
+ */
+const untimed = (text: string): string => text.replace(/(conversation opened at )[^;\n]*;/g, "$1<NOW>;").replace(/(\[now\] It is ).*?\. (?=The time)/g, "$1<NOW>. ");
 
 export const OVERSEER: HandOff = {
   kind: "overseer",

@@ -17,7 +17,7 @@ import { after } from "node:test";
 import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { json, proofEnv } from "./harness.test.helper";
-import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
+import { type HandOffTestOptions, MCP_ELSEWHERE, normalized } from "./handoff.test.helper";
 import { stableIds } from "./tests/subagents-world.test.helper";
 import type { ProofEnv, SettingBinding } from "./engine.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
@@ -25,12 +25,15 @@ import { chatState, cwdOf } from "./bindings/profiles.test.helper";
 import { KEY as MINE } from "./bindings/profiles-yours.test.helper";
 import { valuesOf } from "./engine.test.helper";
 import { SETTINGS } from "../../shared/settings";
+import { CHAT_PROFILE, PROFILE } from "../harness/state-kinds";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
 await import("../testing/in-process-chats"); // chats open in this process (the server hosts none)
 const { acquireChat, disposeHeldChat } = await import("../chat-manager");
 const { acquireChatHandle } = await import("../chat-handle");
-after(() => dropScratchAgentDir());
+/** Outreach's settings save into an organization with WhatsApp senders, all in this process (setup's outreachWorld). */
+let outreach: { stop: () => Promise<void> } | null = null;
+after(async () => (await outreach?.stop(), dropScratchAgentDir()));
 
 /** The proof's app, made once by the setup below: a new chat is made through its route. */
 let app: ProofEnv | null = null;
@@ -49,12 +52,16 @@ export const CHAT: HandOff = {
     try {
       const chat = await acquireChat(path);
       const cur = (await (await acquireChatHandle(path)).chatProfileState()).current;
+      const view = chat.harness.state.branch();
       return normalized(
         stableIds({
           flags: chat.handedFlags(),
-          align: chat.alignLaunch?.data ?? null,
           rule: chat.loadoutState?.rule ?? null,
+          // What the chat opened on: `current` names the default whether or not the start applied it (helpers alone
+          // follow the default by the loader), so it is the build's part, not the start's.
           on: { profile: cur.key ?? null, helpers: cur.libraryId ?? null, ...(await chatState(path)) },
+          // What the POST's start applied: the hidden profile entries it wrote on the chat's branch (a pick, a switch).
+          start: { picked: view.latest(PROFILE)?.data ?? null, switched: view.latest(CHAT_PROFILE)?.data ?? null },
           defaultNotApplied: made.defaultNotApplied ?? null,
         }),
         world,
@@ -99,10 +106,20 @@ export const SETUP = async () => {
   // The folder the profile bindings save a default for: a new chat starts there.
   const project = cwdOf(env);
   mkdirSync(project, { recursive: true });
+  const { outreachWorld, stopOutreachWorld } = await import("./bindings/outreach.test.helper");
+  await outreachWorld(env);
+  outreach = { stop: stopOutreachWorld };
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 export const OPTIONS: HandOffTestOptions = {
   moments: ["next-new-chat", "first-message"],
+  // Each carried module's part: what the chat's build hands pi and opens it on (chat-manager.ts), the default the
+  // POST's start applied, kept in the chat's profile entry, or its refusal (default-start.ts), and the loader's rule.
+  sections: {
+    "server/chat-manager.ts": ["flags", "on"],
+    "server/default-start.ts": ["start", "defaultNotApplied"],
+    "server/projects/folder-rule.ts": ["rule"],
+  },
   // The sweep's world: a default profile chosen, with its own model, effort and modes, what a new chat then starts on,
   // so a setting that acts on that start (a model turned off, say) is seen acting. Picked by the default's own binding.
   async sweepWorld(env) {
@@ -114,7 +131,7 @@ export const OPTIONS: HandOffTestOptions = {
   // Each record is a real new chat (POST /api/sessions, then the chat opened): one per setting in the sweep (main chat's
   // ruling), its first value the save takes; the obliged followers' checks still try every value.
   oneStartPerSetting: true,
-  elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
+  elsewhere: { ...MCP_ELSEWHERE },
   arrange: {
     // A model list reaches a new chat's start only through a default profile on a model it can turn off
     // (default-start.ts startOnDefault, modelDenial).

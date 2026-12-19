@@ -21,12 +21,14 @@ import { after } from "node:test";
 import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
-import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
+import { type HandOffTestOptions, MCP_ELSEWHERE, normalized } from "./handoff.test.helper";
 import { spawnIn, stableIds } from "./tests/subagents-world.test.helper";
 import { ID as MINE } from "./bindings/profiles-yours.test.helper";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
-after(() => dropScratchAgentDir());
+/** Outreach's settings save into an organization with WhatsApp senders, all in this process (setup's outreachWorld). */
+let outreach: { stop: () => Promise<void> } | null = null;
+after(async () => (await outreach?.stop(), dropScratchAgentDir()));
 
 export const WORKER: HandOff = {
   kind: "worker",
@@ -44,10 +46,15 @@ export const SETUP = async () => {
   mkdirSync(project, { recursive: true });
   // The merge queue's checks are a project's file.
   env.files.project = project;
+  const { outreachWorld, stopOutreachWorld } = await import("./bindings/outreach.test.helper");
+  await outreachWorld(env);
+  outreach = { stop: stopOutreachWorld };
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 export const OPTIONS: HandOffTestOptions = {
-  moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
+  moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE },
+  // Its world names a project folder, whose file keeps the merge queue's landing (its binding pends: written straight in).
+  sweptHere: ["merge-queue.land"],
   prepared: ["profiles.helpers"],
   arrange: {
     // Proof Mine's helpers reach a worker while they are the chat's helper profile: this computer's default one.

@@ -23,12 +23,14 @@ import { after } from "node:test";
 import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
-import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
+import { type HandOffTestOptions, MCP_ELSEWHERE, normalized } from "./handoff.test.helper";
 import { spawnIn, stableIds } from "./tests/subagents-world.test.helper";
 import { ID as MINE } from "./bindings/profiles-yours.test.helper";
 
 globalThis.fetch = (() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
-after(() => dropScratchAgentDir());
+/** Outreach's settings save into an organization with WhatsApp senders, all in this process (setup's outreachWorld). */
+let outreach: { stop: () => Promise<void> } | null = null;
+after(async () => (await outreach?.stop(), dropScratchAgentDir()));
 
 export const TEAM_MEMBER: HandOff = {
   kind: "team-member",
@@ -48,10 +50,13 @@ export const SETUP = async () => {
   const env = await proofEnv(scratchAgentDir);
   const project = join(scratchAgentDir, "project");
   mkdirSync(project, { recursive: true });
+  const { outreachWorld, stopOutreachWorld } = await import("./bindings/outreach.test.helper");
+  await outreachWorld(env);
+  outreach = { stop: stopOutreachWorld };
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 export const OPTIONS: HandOffTestOptions = {
-  moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
+  moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE },
   prepared: ["profiles.helpers"],
   partOnly: {
     "experimental.team-briefing × teams changes the record": { provenIn: "server/settings-proof/receiver-subagents-teams.test.ts", why: "team_add and the coordinator's later briefing act after team_create" },

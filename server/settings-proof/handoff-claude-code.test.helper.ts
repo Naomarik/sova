@@ -18,7 +18,7 @@ import { after } from "node:test";
 import type { HandOff, HandOffWorld } from "../../shared/settings-kit/read-point";
 import { dropScratchAgentDir, scratchAgentDir } from "../testing/scratch-agent-dir";
 import { proofEnv } from "./harness.test.helper";
-import { type HandOffTestOptions, MCP_ELSEWHERE, normalized, OUTREACH_ELSEWHERE } from "./handoff.test.helper";
+import { type HandOffTestOptions, MCP_ELSEWHERE, normalized } from "./handoff.test.helper";
 import { claudeLaunchCtx } from "./tests/claude-code-ctx.test.helper";
 import { stableIds } from "./tests/subagents-world.test.helper";
 
@@ -30,7 +30,9 @@ type Bridge = { disposeAll(reason?: string): Promise<void> };
 const { SessionBridge } = (await pulled("provider/session-bridge.ts")) as { SessionBridge: new (options: Record<string, unknown>) => Bridge };
 const { registerProviderIfEnabled, CLAUDE_PROVIDER_FLAG, CLAUDE_MODEL_FLAG, REGISTERED_MARKER } = await pulled("provider/index.ts");
 const { ClaudeLogins } = await import("../../pi-config/extensions/claude-code/accounts.ts");
-after(() => dropScratchAgentDir());
+/** Outreach's settings save into an organization with WhatsApp senders, all in this process (setup's outreachWorld). */
+let outreach: { stop: () => Promise<void> } | null = null;
+after(async () => (await outreach?.stop(), dropScratchAgentDir()));
 
 /** The login environment a Claude process is started with: where its config is, and nothing of this machine's. */
 const LOGIN_ENV = ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"];
@@ -108,7 +110,12 @@ export const SETUP = async () => {
   const project = join(scratchAgentDir, "project");
   mkdirSync(project, { recursive: true });
   env.files.project = project;
+  const { outreachWorld, stopOutreachWorld } = await import("./bindings/outreach.test.helper");
+  await outreachWorld(env);
+  outreach = { stop: stopOutreachWorld };
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 // The order lists this device's logins: its binding adds them first.
-export const OPTIONS: HandOffTestOptions = { moments: ["next-process"], elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE }, prepared: ["accounts.claude-order"] };
+export const OPTIONS: HandOffTestOptions = { moments: ["next-process"], elsewhere: { ...MCP_ELSEWHERE },
+  // Its world names a project folder, whose file keeps the merge queue's landing (its binding pends: written straight in).
+  sweptHere: ["merge-queue.land"], prepared: ["accounts.claude-order"] };

@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type HandOff, type InForce, type PartOf } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type AtOnce, type EditorProps, type FieldBinding, type FormStatus, type HandOff, type InForce, type PartOf } from "../../shared/settings-kit";
 import { SETTINGS } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -53,6 +53,13 @@ export const AT_ONCE_NO_NOTES: AtOnce = { state: "saved" };
 // @ts-expect-error no other state
 export const AT_ONCE_OTHER: AtOnce = { state: "queued" };
 export const atOnceOf = (f: FieldBinding<boolean>): AtOnce | null => f.atOnce();
+// What a form's last landed save said (FormStatus.said, field.ts; change 3 since the freeze): the server's notes, none
+// as [], or null when there is nothing to say; never one sentence, never undefined.
+export const saidOf = (f: FormStatus): readonly string[] | null => f.said();
+// @ts-expect-error a list of notes, never one sentence
+export const saidOne = (f: FormStatus): string | null => f.said();
+// @ts-expect-error null when nothing landed, never undefined
+export const saidUndefined = (f: FormStatus): readonly string[] | undefined => f.said();
 // A page's parity mark (PartOf, page.ts): a frame part, a part of one of the screen's declarations, or one of the
 // screen's declared actions by its bare id (a page-only button the kit draws, such as Alignment's reset: R1's parity
 // item for it names the declaration's own id). The one contract change since G0 froze (d3af56de5).

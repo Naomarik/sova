@@ -123,6 +123,11 @@ export interface FormStatus {
   saving(): boolean;
   /** Why the last save failed, until the next edit, discard or save. */
   error(): SaveFailure | null;
+  /**
+   * What the last save that landed said (the server's notes, possibly none), while nothing is unsaved; null before
+   * one, after an edit, a failed save, a discard or a reset. The page's "Saved, with notes." banner shows it.
+   */
+  said(): readonly string[] | null;
   save(): Promise<SaveOutcome>;
   /** Discard Changes: back to what was read. */
   discard(): void;

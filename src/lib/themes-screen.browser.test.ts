@@ -612,7 +612,7 @@ test("a failed fact row recovers when a retry clears the list error with the sam
   const container = makeNode(doc, "root");
   doc.setRoot(container);
   const dispose = solid.createRoot((d) => {
-    shimMod.insert(container, () => shimMod.createComponent(factRowMod.FACT_ROW_DRAWER, { fact }));
+    shimMod.insert(container, () => shimMod.createComponent(factRowMod.FACT_ROW_DRAWER as (props: Record<string, unknown>) => unknown, { fact }));
     return d;
   });
   try {

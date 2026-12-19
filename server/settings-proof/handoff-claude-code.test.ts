@@ -5,6 +5,10 @@
  * ClaudeLogins from this computer's logins and their order, re-read per spawn), captured at the spawn and stopped
  * there: its program, its arguments and the login's environment. Each declared setting of a worker is saved in turn
  * through its screen's own save and the record compared (handoff.test.helper.ts). Unit tier: nothing is spawned.
+ *
+ * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
+ * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
+ * 3.0 s on this machine. Ceiling 5 s.
  */
 import "../testing/scratch-agent-dir";
 import { mkdirSync } from "node:fs";

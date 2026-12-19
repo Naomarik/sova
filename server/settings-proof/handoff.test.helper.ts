@@ -13,6 +13,8 @@
  *    value changes the record, it is an UNDECLARED consumer.
  * Each setting starts from the world as `prepare` and `base` left it, and its store's file is put back after it.
  */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -159,6 +161,26 @@ export interface HandOffTestOptions {
   prepared?: readonly SettingId[];
   /** Settings this unit-tier test can't write, each with why and where it is proven instead: listed as skipped. */
   skip?: Partial<Record<SettingId, string>>;
+  /**
+   * Followers that act after the start, outside the record (a turn's gate, a loop's check, a tool's read), by test words
+   * ("<id> × <context> changes the record"): the test file that proves each where it acts, and why it is not the
+   * record's. Such a test asserts the record stays unchanged and that the file exists and names the setting, so a
+   * follower that moves into the record, or a proof that goes, turns it red.
+   */
+  outside?: Readonly<Record<string, { provenIn: string; why: string }>>;
+}
+
+const ROOT = join(import.meta.dirname, "..", "..");
+/**
+ * Does `file` prove `id` at `context`: it exists, and either names the setting (a proof of its own) or is the setting's
+ * screen's proof (server/settings-proof/<screen>.test.ts) and the setting's binding drives a seam at that context.
+ */
+function provesThere(id: SettingId, context: string, file: string): boolean {
+  if (!existsSync(join(ROOT, file))) return false;
+  if (readFileSync(join(ROOT, file), "utf8").includes(id)) return true;
+  const place = (bindingOf(id)?.places as Record<string, unknown> | undefined)?.[context];
+  const entries = Array.isArray(place) ? place : place === undefined ? [] : [place];
+  return file === `server/settings-proof/${id.split(".")[0]}.test.ts` && entries.some((e) => !!e && typeof e === "object" && "seam" in e);
 }
 
 export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; world: HandOffWorld }>, opts: HandOffTestOptions = {}): void {
@@ -194,11 +216,14 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
         continue;
       }
       const why = known[name];
-      test(why ? `${name} (known: ${why})` : name, async () => {
+      const out = opts.outside?.[name];
+      test(why ? `${name} (known: ${why})` : out ? `${name} (outside the record: proven in ${out.provenIn})` : name, async () => {
+        if (out) assert.ok(provesThere(c.id, context, out.provenIn), `${name}: ${out.provenIn} doesn't prove it (gone, or neither names ${c.id} nor is its screen's proof of a ${context} seam)`);
         const { env, world } = await once();
         const r = await vary(h, c.id, env, world, opts.arrange?.[c.id], opts.prepared?.includes(c.id));
         const by = c.followers.filter((f) => f.context === context).flatMap((f) => f.by).join(", ") || "(no module)";
         if (why) return assert.ok(!r.changed, `${name}: listed as a known finding (${why}) and it changes the record now: take it out of the list`);
+        if (out) return assert.ok(!r.changed, `${name}: listed as outside the record (${out.why}) and it changes the record now: take it out of the list`);
         assert.ok(r.tried.length >= 1, `${c.id} × ${context} (${by}): no value could be written (${r.how}; refused: ${r.refused.join("; ") || "none"})`);
         assert.ok(r.changed, `DEAD: ${c.id} × ${context} (by ${by}) via ${h.by}: every value tried (${r.tried.map(show).join(", ")}, written by its ${r.how}) left the record unchanged`);
       });

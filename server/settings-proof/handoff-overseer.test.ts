@@ -5,6 +5,10 @@
  * run's start on it (the host's runStart: the prompt's parts and the hidden run note as they are at that run). Each
  * declared setting of the Overseer is saved in turn through its screen's own save and the record compared
  * (handoff.test.helper.ts). Unit tier: the proof's in-process app, chats in this process, no socket.
+ *
+ * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
+ * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
+ * 3.0 s on this machine. Ceiling 5 s.
  */
 import "../testing/scratch-agent-dir";
 import { join } from "node:path";
@@ -54,10 +58,9 @@ export const OVERSEER: HandOff = {
 };
 
 /**
- * Followers server/overseer.ts carries that leave this record unchanged, each reported to the coordinator (team_05)
- * for a ruling: kept here so the test says so, and turns red the day one changes the record.
+ * Followers server/overseer.ts carries that act after the start, each where it is proven (ruled with the coordinator,
+ * team_05: whole modules stay the carries; each per-turn follower names its proof).
  */
-const REPORTED = "reported to the coordinator, ruling pending";
 handOffTests(
   OVERSEER,
   async () => {
@@ -67,20 +70,20 @@ handOffTests(
     return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova") } };
   },
   {
-    known: {
-      // The policy is checked only when the Overseer's model is saved (saveOverseerSettings): a model turned off later
-      // is still the loadout's model. Its place proof is pending in bindings/models.test.helper.ts.
-      "models.providers-off × overseer changes the record": REPORTED,
-      "models.models-off × overseer changes the record": REPORTED,
-      // At once, through server/overseer-ext-tools.ts's tools at a turn; proven in extensions' program proof.
-      "extensions.installed × overseer changes the record": REPORTED,
-      // Its loop's check (tick → briefDecision), not the start: proven by overseer.test.ts's place proof.
-      "overseer.proactivity × overseer changes the record": REPORTED,
-      // attentionDigest, read by a turn's tool: proven by decisions.test.ts's place proof.
-      "decisions.attention × overseer changes the record": REPORTED,
-      // The memory engine's size at each message (server/harness/pi/memory.ts): proven by memory.test.ts.
-      "memory.size-uniichat × overseer changes the record": REPORTED,
-      "memory.size-zoomable × overseer changes the record": REPORTED,
+    outside: {
+      // Its start keeps the model it was saved with (the policy is checked when the Overseer's own settings are saved);
+      // its first turn is refused by an open chat's gate, in its words, for a typed message and a brief alike.
+      "models.providers-off × overseer changes the record": { provenIn: "server/settings-proof/receiver-overseer-model.test.ts", why: "a turn's model gate" },
+      "models.models-off × overseer changes the record": { provenIn: "server/settings-proof/receiver-overseer-model.test.ts", why: "a turn's model gate" },
+      // At once, through server/overseer-ext-tools.ts's tools at a turn.
+      "extensions.installed × overseer changes the record": { provenIn: "server/settings-proof/extensions.integration.test.ts", why: "a turn's extension tools" },
+      // Its loop's check (tick → briefDecision), not the start.
+      "overseer.proactivity × overseer changes the record": { provenIn: "server/settings-proof/overseer.test.ts", why: "its loop's check" },
+      // attentionDigest, read by a turn's tool.
+      "decisions.attention × overseer changes the record": { provenIn: "server/settings-proof/decisions.test.ts", why: "a turn's digest" },
+      // The memory engine's size at each message (server/harness/pi/memory.ts).
+      "memory.size-uniichat × overseer changes the record": { provenIn: "server/settings-proof/memory.test.ts", why: "the memory engine at each message" },
+      "memory.size-zoomable × overseer changes the record": { provenIn: "server/settings-proof/memory.test.ts", why: "the memory engine at each compaction" },
     },
   },
 );

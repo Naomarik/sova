@@ -8,6 +8,10 @@
  * The plan a chat hands its workers (experimental.plan-to-workers) rides the mode engine's event
  * (server/modes/engine.ts publishWorkerModes), outside this record: its receiver is proven in
  * receiver-align-worker-card.test.ts and the worker witness (experimental-teams.integration.test.ts, its first case).
+ *
+ * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
+ * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
+ * 3.0 s on this machine. Ceiling 5 s.
  */
 import "../testing/scratch-agent-dir";
 import { mkdirSync, writeFileSync } from "node:fs";

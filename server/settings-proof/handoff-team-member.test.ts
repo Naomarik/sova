@@ -9,6 +9,10 @@
  *
  * Layer 2 for the same places: receiver-subagents-teams.test.ts (team-briefing × teams, briefing-mode × teams, by
  * proveOnePlace). The worker witness stays experimental-teams.integration.test.ts's first case.
+ *
+ * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app
+ * (harness.test.helper.ts proofEnv): a test that imports it and in-process chats and does nothing else takes 2.4 to
+ * 3.0 s on this machine. Ceiling 5 s.
  */
 import "../testing/scratch-agent-dir";
 import { mkdirSync, writeFileSync } from "node:fs";

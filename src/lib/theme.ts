@@ -32,8 +32,7 @@ import {
 } from "./typography";
 import type { Transport } from "../../shared/settings-kit";
 import type { InForceOf } from "../../shared/settings-kit/read-point";
-import { inForce } from "../../shared/settings/in-force";
-import { THEMES } from "../../shared/settings/themes";
+import type { InForce } from "../../shared/settings/in-force";
 import { route } from "./settings-kit/http";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 import { THEME_KEY } from "./theme-prepaint";
@@ -402,12 +401,12 @@ export function readThemeRecord(): { mode: ThemeMode; light: StoredTheme | null;
 // ---- The three browser stores' one read points (rule R3): each reads localStorage afresh through its declaration.
 
 /** The parsed JSON document a key holds (undefined when nothing, or not a JSON object, is stored). */
-function storedJson(key: string): unknown {
+function storedJson(key: string): Record<string, unknown> | undefined {
   try {
     const raw = readKey(localStorage, key);
     if (!raw) return undefined;
     const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : undefined;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
   } catch {
     return undefined;
   }
@@ -425,31 +424,44 @@ function storedPick(value: unknown, slot: ThemeBase): StoredTheme | null | undef
   return { id: p.id, base, tokens };
 }
 
-/** The owner's parse of themes.mode over the stored document: its `mode`, or an older single theme's `base`. */
-function parseStoredMode(_raw: unknown, doc: unknown): ThemeMode | undefined {
-  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return undefined;
-  const d = doc as Record<string, unknown>;
-  if (d.v === undefined && "id" in d) {
-    const base: ThemeBase = d.base === "light" ? "light" : "dark";
-    return storedPick(d, base) ? base : undefined;
+type ThemeModeValue = InForceOf<"themes.mode">["themes.mode"]["value"];
+type ThemePickValue = InForceOf<"themes.light">["themes.light"]["value"];
+type TextFaceValue = InForceOf<"themes.text-font">["themes.text-font"]["value"];
+type CodeFaceValue = InForceOf<"themes.code-font">["themes.code-font"]["value"];
+type TextSizeValue = InForceOf<"themes.text-size">["themes.text-size"]["value"];
+
+const pickForce = (stored: StoredTheme | null | undefined): InForce<ThemePickValue> =>
+  stored === undefined ? { value: null, why: "default", stored: undefined } : { value: stored, why: "stored", stored };
+
+/** A stored text face, as its declaration's choices name it (null is Theme default; anything else is no choice). */
+function textFaceOf(raw: unknown): TextFaceValue | undefined {
+  switch (raw) {
+    case null:
+      return null;
+    case "inter":
+    case "source-sans-3":
+    case "atkinson-hyperlegible-next":
+    case "ibm-plex-sans":
+    case "noto-sans":
+      return raw;
+    default:
+      return undefined;
   }
-  if (d.v !== 2) return undefined;
-  return d.mode === "light" || d.mode === "dark" || d.mode === "auto" ? d.mode : undefined;
 }
 
-/** The owner's parse of one pick over the stored document: its own key in a v2 record, the record itself before v2. */
-function parseStoredPick(slot: ThemeBase) {
-  return (raw: unknown, doc: unknown): StoredTheme | null | undefined => {
-    if (!doc || typeof doc !== "object" || Array.isArray(doc)) return undefined;
-    const d = doc as Record<string, unknown>;
-    if (d.v === undefined && "id" in d) {
-      if (raw !== d.id) return undefined;
-      const pick = storedPick(d, slot);
-      return pick && pick.base === slot ? pick : undefined;
-    }
-    if (d.v !== 2) return undefined;
-    return storedPick(raw, slot);
-  };
+/** A stored code face, as its declaration's choices name it (null is Theme default; anything else is no choice). */
+function codeFaceOf(raw: unknown): CodeFaceValue | undefined {
+  switch (raw) {
+    case null:
+      return null;
+    case "jetbrains-mono":
+    case "fira-code":
+    case "ibm-plex-mono":
+    case "source-code-pro":
+      return raw;
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -458,32 +470,61 @@ function parseStoredPick(slot: ThemeBase) {
  * (src/lib/settings-forms/themes.ts valuesNow) reads through it.
  */
 export function themeInForce(): InForceOf<"themes.mode" | "themes.light" | "themes.dark"> {
-  const doc = storedJson(THEME_KEY);
+  const d = storedJson(THEME_KEY);
+  const old = d !== undefined && d.v === undefined && "id" in d;
+  const oldBase: ThemeBase = d?.base === "light" ? "light" : "dark";
+  const oldPick = old ? storedPick(d, oldBase) : undefined;
+  let mode: ThemeModeValue | undefined;
+  if (d !== undefined) {
+    if (d.v === 2) mode = d.mode === "light" || d.mode === "dark" || d.mode === "auto" ? d.mode : undefined;
+    else if (old) mode = oldPick ? oldBase : undefined;
+  }
+  const pickOf = (slot: ThemeBase): StoredTheme | null | undefined => {
+    if (d === undefined) return undefined;
+    if (d.v === 2) {
+      if (!(slot in d)) return undefined;
+      const raw = d[slot];
+      if (raw === null) return null;
+      return storedPick(raw, slot) ?? undefined;
+    }
+    if (old && oldBase === slot) return oldPick && oldPick.base === slot ? oldPick : undefined;
+    return undefined;
+  };
   return {
-    "themes.mode": inForce(THEMES["themes.mode"], { doc, parse: parseStoredMode }),
-    "themes.light": inForce(THEMES["themes.light"], { doc, parse: parseStoredPick("light") }),
-    "themes.dark": inForce(THEMES["themes.dark"], { doc, parse: parseStoredPick("dark") }),
+    "themes.mode":
+      mode === undefined
+        ? { value: DEFAULT_THEME_MODE, why: "default", stored: undefined }
+        : { value: mode, why: "stored", stored: mode },
+    "themes.light": pickForce(pickOf("light")),
+    "themes.dark": pickForce(pickOf("dark")),
   };
 }
 
 /** The browser-typography store's one read point: themes.text-font and themes.code-font read afresh from localStorage. */
 export function typographyInForce(): InForceOf<"themes.text-font" | "themes.code-font"> {
-  const doc = storedJson(TYPOGRAPHY_KEY);
+  const d = storedJson(TYPOGRAPHY_KEY);
+  const textPresent = d !== undefined && "text" in d;
+  const codePresent = d !== undefined && "mono" in d;
+  const text = textPresent ? textFaceOf(d.text) : undefined;
+  const code = codePresent ? codeFaceOf(d.mono) : undefined;
   return {
-    "themes.text-font": inForce(THEMES["themes.text-font"], { doc }),
-    "themes.code-font": inForce(THEMES["themes.code-font"], { doc }),
+    "themes.text-font": text === undefined ? { value: null, why: "default", stored: undefined } : { value: text, why: "stored", stored: text },
+    "themes.code-font": code === undefined ? { value: null, why: "default", stored: undefined } : { value: code, why: "stored", stored: code },
   };
 }
 
 /** The browser-text-size store's one read point: themes.text-size, one plain value, read afresh from localStorage. */
 export function textSizeInForce(): InForceOf<"themes.text-size"> {
-  let doc: unknown;
+  let raw: unknown;
   try {
-    doc = readKey(localStorage, TEXT_SIZE_KEY) ?? undefined;
+    raw = readKey(localStorage, TEXT_SIZE_KEY);
   } catch {
-    doc = undefined;
+    raw = null;
   }
-  return { "themes.text-size": inForce(THEMES["themes.text-size"], { doc }) };
+  const size: TextSizeValue | undefined = raw === "small" || raw === "medium" || raw === "large" ? raw : undefined;
+  return {
+    "themes.text-size": size === undefined ? { value: DEFAULT_TEXT_SIZE, why: "default", stored: undefined } : { value: size, why: "stored", stored: size },
+  };
 }
 
 /** Whether the system asks for light, as the painted store last read it (the list note under Auto). */

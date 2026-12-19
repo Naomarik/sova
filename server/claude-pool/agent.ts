@@ -30,6 +30,8 @@ import {
 import { deleteKeychainItem, keychainApplies, keychainItemState, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
 import type { ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { writeFileAtomic } from "../sync/logins-stores";
+import { stateRoot } from "../state-root";
+import type { InForceOf } from "../../shared/settings-kit/read-point";
 import {
   activateStaged,
   credentialsHash,
@@ -230,6 +232,41 @@ export function scanClaudeProcs(): Map<string, number[]> {
 
 export const poolDocPath = (stateDir: string): string => join(stateDir, "claude-pool.json");
 
+/** The pool document's read point answer: the keeper, the lending order and the pooled logins in force. */
+export type ClaudePoolInForce = InForceOf<"accounts.pool-keeper" | "accounts.pool-order" | "accounts.pool-logins">;
+
+/** The pool document as its file holds it, parsed strictly; null when it is missing, unreadable or refused. */
+function readPoolDocument(stateDir: string): PoolDoc | null {
+  try {
+    return parseDoc(JSON.parse(readFileSync(poolDocPath(stateDir), "utf8")));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The one read point of Settings → Accounts' Claude login pool (rule R3): `accounts.pool-keeper`,
+ * `accounts.pool-order` and `accounts.pool-logins` in force from the pool document (<state root>/claude-pool.json),
+ * read afresh at every call through the owner's strict whole-document parse (parseDoc): a valid version 1 document
+ * is stored (a null keeper, an empty order or no logins included); a missing, unreadable or refused document holds
+ * the defaults (null, [], {}). PoolAgent.doc() and every reader answer through the same read.
+ */
+export function claudePoolInForce(stateDir: string = stateRoot()): ClaudePoolInForce {
+  const doc = readPoolDocument(stateDir);
+  if (doc) {
+    return {
+      "accounts.pool-keeper": { value: doc.keeper.value, why: "stored", stored: doc.keeper.value },
+      "accounts.pool-order": { value: doc.order.value, why: "stored", stored: doc.order.value },
+      "accounts.pool-logins": { value: doc.logins, why: "stored", stored: doc.logins },
+    };
+  }
+  return {
+    "accounts.pool-keeper": { value: null, why: "default", stored: undefined },
+    "accounts.pool-order": { value: [], why: "default", stored: undefined },
+    "accounts.pool-logins": { value: {}, why: "default", stored: undefined },
+  };
+}
+
 /** A chat archived or deleted: its hand-picks end, on every login here (`<login dir>/.sova-picks/`). */
 export function clearPicksOf(agentDir: string, sessionId: string): void {
   let names: string[] = [];
@@ -361,11 +398,7 @@ export class PoolAgent {
   // ---- the document -------------------------------------------------------------------------
 
   doc(): PoolDoc {
-    try {
-      return parseDoc(JSON.parse(readFileSync(poolDocPath(this.o.stateDir), "utf8"))) ?? emptyDoc();
-    } catch {
-      return emptyDoc();
-    }
+    return readPoolDocument(this.o.stateDir) ?? emptyDoc();
   }
   private writeDoc(doc: PoolDoc): void {
     mkdirSync(this.o.stateDir, { recursive: true });

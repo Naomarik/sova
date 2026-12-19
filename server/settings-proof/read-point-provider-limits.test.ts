@@ -105,6 +105,7 @@ describe("the provider limits' read point says what is stored and why", () => {
     const dir = freshDir();
     const defaults = { value: DEFAULT_PROVIDER_LIMITS, why: "default", stored: undefined };
     assert.deepEqual(providerLimitsInForce(dir)[ID], defaults);
+    assert.equal(providerLimitsInForce(dir)[ID].from, undefined, "nothing refused when there is no file");
     assert.deepEqual(limitsInEffect(dir), DEFAULT_PROVIDER_LIMITS);
     assert.equal(providerLimitsInfo(dir).stored, false);
     assert.deepEqual(providerLimitsInfo(dir).limits, DEFAULT_PROVIDER_LIMITS);
@@ -121,11 +122,15 @@ describe("the provider limits' read point says what is stored and why", () => {
       JSON.stringify({ version: 1, limits: { "bad id!": 2 } }),
     ]) {
       writeFileSync(providerLimitsPath(dir), text);
-      assert.deepEqual(providerLimitsInForce(dir)[ID], defaults, text);
+      const point = providerLimitsInForce(dir)[ID];
+      assert.deepEqual({ value: point.value, why: point.why, stored: point.stored }, defaults, text);
+      const read = readProviderLimits(dir);
+      assert.ok(read.state === "malformed" && read.errors!.length > 0, text);
+      assert.equal(point.from, read.errors!.join("; "), `the read point carries the refusal's why for ${text}`);
       assert.deepEqual(limitsInEffect(dir), DEFAULT_PROVIDER_LIMITS, text);
       const info = providerLimitsInfo(dir);
       assert.equal(info.stored, true, text);
-      assert.ok(info.error, `the row says why for ${text}`);
+      assert.equal(info.error, read.errors!.join("; "), `the row says why for ${text}`);
       assert.deepEqual(info.limits, DEFAULT_PROVIDER_LIMITS, text);
     }
     writeFileSync(providerLimitsPath(dir), JSON.stringify({ version: 1, limits: {} }));
@@ -152,6 +157,34 @@ describe("the provider limits' read point says what is stored and why", () => {
     assert.deepEqual(providerLimitsInForce(one)[ID].value, {}, "read afresh on every call");
   });
 });
+
+describe("one reader in the owners (desk S1)", () => {
+  const read = (rel: string) => readFileSync(join(import.meta.dirname, "..", "..", rel), "utf8");
+  test("limitsInEffect opens no file itself; it answers through providerLimitsInForce", () => {
+    const body = functionBody(read("pi-config/extensions/provider-limits/gate.ts"), "limitsInEffect");
+    assert.match(body, /providerLimitsInForce\(/, "limitsInEffect calls the read point");
+    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `limitsInEffect opens no file itself:\n${body}`);
+  });
+  test("providerLimitsInfo opens no file itself; it answers through providerLimitsInForce once", () => {
+    const body = functionBody(read("server/provider-limits.ts"), "providerLimitsInfo");
+    assert.match(body, /providerLimitsInForce\(/, "providerLimitsInfo calls the read point");
+    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `providerLimitsInfo opens no file itself:\n${body}`);
+    assert.equal((body.match(/providerLimitsInForce\(/g) ?? []).length, 1, "one read of the read point");
+  });
+});
+
+/** The source of one function declaration, braces matched. */
+function functionBody(source: string, name: string): string {
+  const at = source.search(new RegExp(`\\bfunction\\s+${name}\\s*\\(`));
+  assert.ok(at >= 0, `function ${name} is in the source`);
+  const open = source.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
+  }
+  assert.fail(`function ${name} has no end`);
+}
 
 // ── The scan ────────────────────────────────────────────────────────────────
 

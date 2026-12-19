@@ -206,6 +206,10 @@ export const SUMMARIES_STATES: Readonly<Record<string, ReturnType<typeof state>>
     },
   }),
   // ---- Session titles ----
+  "titles-no-fallback": state({
+    shows: ["summaries.titles-fallback"],
+    edit: (forms) => titlesFormOf(forms).field("summaries.titles-fallback").pick(null as never),
+  }),
   "titles-interval-invalid": state({
     shows: [],
     edit: (forms) => titlesFormOf(forms).field("summaries.titles-interval").input("0"),

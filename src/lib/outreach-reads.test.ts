@@ -11,7 +11,7 @@ import type { Transport } from "../../shared/settings-kit";
 import { OUTREACH_FORM, OUTREACH_PAUSED_FORM } from "./settings-forms/outreach";
 import { createForm } from "./settings-kit/form";
 import { plainCells } from "./settings-kit/cells";
-import { createOutreachLive, createOutreachScreen, openOutreach, pageForms } from "./outreach-screen";
+import { createOutreachLive, createOutreachScreen, openOutreach } from "./outreach-screen";
 import { linkView as linkViewSignal, noteOutreachInfo, noteOutreachSenders, outreachInfo, setOutreachInfo } from "./outreach";
 
 export {};
@@ -152,18 +152,15 @@ test("a failed read is one failure for the two forms; after Try Again lands no b
   assert.equal(w.calls.filter((c) => c === "GET /api/outreach").length, 1, "one read, one failure");
   assert.equal(staged.loadError(), "The outreach file isn't readable.");
   assert.equal(paused.loadError(), staged.loadError(), "both forms know the same failure");
-  const shown = pageForms([staged, paused]);
-  assert.equal(shown.filter((f) => f.loadError() !== null).length, 1, "the page is given one failed-read banner for the two forms");
-  assert.equal(shown[1]!.loaded(), true, "the page doesn't stay 'Not read yet.'");
-  // Try Again on the one banner: the staged form reads, and the paused form is read again after it lands.
-  await staged.load();
+  // Kit item 85: PageView draws one banner for the failed forms and its one Try Again reads every failed form again,
+  // sharing one read while it is on its way.
+  const before = w.calls.filter((c) => c === "GET /api/outreach").length;
+  await Promise.all([staged.load(), paused.load()]);
   await tick();
+  assert.equal(w.calls.filter((c) => c === "GET /api/outreach").length, before + 1, "Try Again reads the two forms once, shared");
   assert.equal(staged.loadError(), null);
-  await handle.syncPaused();
-  await tick();
   assert.equal(paused.loadError(), null, "after Try Again no banner stays");
   assert.equal(paused.loaded(), true);
-  assert.equal(pageForms([staged, paused]).filter((f) => f.loadError() !== null).length, 0);
   assert.equal(paused.field("outreach.paused" as never).disabled(), null, "the paused switch is usable after one Try Again");
   dispose();
 });

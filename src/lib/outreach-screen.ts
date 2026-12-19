@@ -601,8 +601,6 @@ export interface OutreachLive {
   watchFile(text: string | null): void;
   /** The managed number changed (the component's memo): clear the per-number visit state and read the link once. */
   watchSelected(id: string | null): Promise<void>;
-  /** The staged form recovered from a failed read (the component's effect): read the paused form again. */
-  syncPaused(): Promise<void>;
   /** The link view's phase changed (the component's memo): poll the link every second while it runs. */
   scheduleLinkPoll(phase: string | null): void;
   /** One poll of a running link. */
@@ -652,10 +650,6 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
     lastFile = text;
   };
 
-  const syncPaused = async (): Promise<void> => {
-    if (sc.paused && sc.paused.loadError() !== null) await sc.paused.load();
-  };
-
   const pollLink = async (): Promise<void> => {
     const id = outreachInfo()?.selected ?? undefined;
     const v = await sc.readLink(id);
@@ -684,22 +678,5 @@ export function createOutreachLive(sc: OutreachScreen, opts: { pollMs?: number }
     sc.close();
   };
 
-  return { open, close, live, watchFile, watchSelected, syncPaused, scheduleLinkPoll, pollLink, stop };
-}
-
-/**
- * The forms as the page draws them: the two forms over one route share one failed-read banner (the staged form's).
- * After a failed read the paused form stays off (its own read failed) while the page draws only the one banner; when
- * Try Again lands on the staged form, the live wiring reads the paused form again and the wrapper steps aside.
- */
-export function pageForms(forms: readonly FormBinding<any>[]): FormBinding<any>[] {
-  const lead = forms.find((f) => f.label === "Outreach") ?? forms[0]!;
-  return forms.map((f) => {
-    if (f === lead) return f;
-    const sameError = () => f.loadError() !== null && f.loadError() === lead.loadError();
-    const view = Object.create(f) as FormBinding<any>;
-    Object.defineProperty(view, "loadError", { value: () => (sameError() ? null : f.loadError()) });
-    Object.defineProperty(view, "loaded", { value: () => f.loaded() || sameError() });
-    return view;
-  });
+  return { open, close, live, watchFile, watchSelected, scheduleLinkPoll, pollLink, stop };
 }

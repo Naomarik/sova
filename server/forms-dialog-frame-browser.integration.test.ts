@@ -450,6 +450,51 @@ describe("Settings dialog: the frame, its scroller, keys, facts, phone, one save
     await page.evaluate(() => document.getElementById("headingless-first-row")?.remove());
   });
 
+  test("Outreach's headingless manage card is a find destination: a find pick of Reconnect Now lands on the card's first row", async () => {
+    await page.setViewportSize({ width: 900, height: 500 });
+    await open("outreach");
+    const panel = page.locator("#settings-panel-outreach");
+    await panel.locator('[data-item="outreach.sender#row"]').first().waitFor({ timeout: 15_000 });
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>("#settings-panel-outreach")!.scrollTop = 0;
+    });
+    const before = await panel.evaluate((p) => p.scrollTop);
+    await page.keyboard.press("/");
+    const box = page.locator("#settings-find-q");
+    await box.waitFor({ timeout: 10_000 });
+    await box.fill("Reconnect Now");
+    await until(
+      "the find box lists Reconnect Now",
+      async () => (await page.locator(".settings-find-option").count()) === 1,
+      10_000,
+      () => page.locator(".settings-find-option").allTextContents().then((t) => JSON.stringify(t)),
+    );
+    await page.keyboard.press("Enter");
+    // Reconnect Now's page row is hidden (the manage card draws it), so the hit gives up to the headingless manage
+    // section and focuses its first row, the card itself.
+    await until(
+      "the manage card's first row is scrolled to and focused",
+      () =>
+        page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>("#settings-panel-outreach");
+          const section = document.getElementById("settings-outreach-manage");
+          const first = section?.querySelector<HTMLElement>(".sec-body")?.firstElementChild as HTMLElement | null;
+          if (!p || !section || !first || document.activeElement !== first) return false;
+          const r = first.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          return r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+        }),
+      10_000,
+      () =>
+        page.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+          return `active ${a?.tagName}.${a?.className}[${a?.getAttribute("data-item") ?? ""}]; scroll ${document.querySelector<HTMLElement>("#settings-panel-outreach")?.scrollTop}`;
+        }),
+    );
+    const after = await panel.evaluate((p) => p.scrollTop);
+    assert.ok(after > before, `the panel didn't scroll to the manage card (${before} -> ${after})`);
+  });
+
   test("a hit whose row isn't drawn gives up to its section, or to the screen's title when it has no section", async () => {
     await page.setViewportSize({ width: 900, height: 500 });
     await open("alignment");

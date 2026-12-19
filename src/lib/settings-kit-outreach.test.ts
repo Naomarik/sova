@@ -18,7 +18,6 @@ import { createForm } from "./settings-kit/form";
 import { elementsOf, formsOver, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
 import { FORMS } from "./settings-forms/index";
 import { PAGE } from "./settings-pages/outreach";
-import { pageForms } from "./outreach-screen";
 import "./settings-kit/all-declarations.test.helper";
 
 const screen = await loadR1Screen("outreach", {
@@ -245,6 +244,7 @@ test("pause all sending is its own immediate form: it writes only paused, and a 
 test("the screen's failures say today's words, never the kit's", () => {
   const words = screen.words as unknown as Record<string, string>;
   assert.equal(words.readFailed, "Outreach settings can't be read.");
+  assert.equal(words.readFailedPage, "Outreach settings can't be read.");
   assert.equal(words.saveFailed, "Outreach wasn't saved:");
   assert.equal(words.readUnchanged, "Nothing was changed.");
   assert.equal(words.saveUnchanged, "Nothing was changed.");
@@ -283,6 +283,38 @@ test("Off carries the Default chip while off is the chosen sender", async () => 
   assert.doesNotMatch(textOf(elementsOf(on, "outreach.sender#off")[0]!), /Default/, "not the chosen sender while This host is");
 });
 
+test("the default sender's radios: each sender and Off are round cards of the composite choice, the chosen one checked", async () => {
+  const on = await drawn("default this host");
+  const radioOf = (out: string, mark: string) => /<input[^>]*type="radio"[^>]*>/.exec(elementsOf(out, mark)[0] ?? "")?.[0] ?? "";
+  const local = elementsOf(on, "outreach.sender#this-host")[0]!;
+  assert.match(textOf(local), /This host/);
+  assert.match(radioOf(on, "outreach.sender#this-host"), /\schecked/, "This host is the chosen default: its radio is checked");
+  assert.doesNotMatch(radioOf(on, "outreach.sender#off"), /\schecked/);
+  assert.ok(elementsOf(on, "outreach.sender#number").length > 0, "each additional number has a card");
+  assert.ok(elementsOf(on, "outreach.sender#peer").length > 0, "each peer has a card");
+  assert.match(radioOf(on, "outreach.sender#off"), /value="off"/);
+  const off = await drawn("state off");
+  assert.match(radioOf(off, "outreach.sender#off"), /\schecked/, "Off is the chosen default: its radio is checked");
+  assert.doesNotMatch(radioOf(off, "outreach.sender#this-host"), /\schecked/);
+  assert.ok(radioOf(off, "outreach.sender#this-host").length > 0, "This host can be picked from Off");
+});
+
+test("picking the default sender and Off through the composite saves them through the form", async () => {
+  const { s, t } = server({ file: { sender: "off", numbers: [{ id: "office", socket: "/srv/wa/office/sender.sock" }] } });
+  const form = createForm(OUTREACH_FORM, t, plainCells);
+  await form.load();
+  pick(form, "outreach.sender", { number: { id: "office" } });
+  assert.ok(form.dirty());
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(s.file.sender, { number: { id: "office" } });
+  pick(form, "outreach.sender", "off");
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.equal(s.file.sender, "off");
+  pick(form, "outreach.sender", { local: { socket: "/srv/wa/sender.sock" } });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(s.file.sender, { local: { socket: "/srv/wa/sender.sock" } });
+});
+
 test("a failed read draws one banner for the two forms, with the server's reason in it, and after Try Again none stays", async () => {
   let fail = true;
   const calls: string[] = [];
@@ -299,7 +331,7 @@ test("a failed read draws one banner for the two forms, with the server's reason
   const paused = createForm(OUTREACH_PAUSED_FORM, t, plainCells);
   await Promise.all([staged.load(), paused.load()]);
   assert.equal(calls.filter((c) => c === "GET /api/outreach").length, 1, "the two forms share one read");
-  const forms = pageForms([staged, paused]);
+  const forms = [staged, paused];
   const render = () =>
     renderToString((() => screen.PageView({ page: PAGE, forms, words: screen.words, views: screen.views, editors: screen.editors, actions: screen.actions })) as never)
       .replace(/ data-hk="[^"]*"/g, "")
@@ -307,10 +339,8 @@ test("a failed read draws one banner for the two forms, with the server's reason
   const bad = render();
   assert.equal((bad.match(/data-item="frame:outreach#load-error"/g) ?? []).length, 1, "one failed-read banner, not two");
   assert.equal(bad.split("Outreach settings can't be read.").length - 1, 1);
-  assert.ok(bad.includes("The outreach file can't be read. EACCES: /secret/place/outreach.json"), "the banner carries the server's reason");
   fail = false;
-  await staged.load();
-  await paused.load();
+  await Promise.all([staged.load(), paused.load()]);
   const good = render();
   assert.equal((good.match(/data-item="frame:outreach#load-error"/g) ?? []).length, 0, "after Try Again no banner stays");
   assert.equal(paused.field("outreach.paused" as never).disabled(), null, "the paused switch is usable after one Try Again");

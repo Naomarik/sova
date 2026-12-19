@@ -34,16 +34,18 @@ import {
   unlinkConfirming,
 } from "../lib/outreach";
 import { ACCEPT_MODE, labelPart, NEW_NAME, NEW_SOCKET, SENDER_PHONE, SENDER_SOCKET, SENDER_UNLINK_CONFIRM, peerPart } from "../lib/outreach-parts";
-import { createOutreachLive, createOutreachScreen, done, offWhen, pageForms, type OutreachScreen } from "../lib/outreach-screen";
+import { createOutreachLive, createOutreachScreen, done, offWhen, type OutreachScreen } from "../lib/outreach-screen";
 import { PAGE } from "../lib/settings-pages/outreach";
 import { createAction } from "../lib/settings-kit/actions";
 import { PageView, type FormWords } from "./form/page";
+import { CompositeChoice, type CompositeOption } from "./form/composite-choice";
 import { ButtonRow, ChoiceRow, SwitchRow, TextRow } from "./form/rows";
 import { Banner, Chip } from "./ui";
 
-/** The words Outreach's form failures are said in: today's two sentences. */
-export const OUTREACH_WORDS: FormWords = {
+/** The words Outreach's form failures are said in: today's two sentences; one banner for the page names the same line. */
+export const OUTREACH_WORDS: FormWords & { readFailedPage: string } = {
   readFailed: "Outreach settings can't be read.",
+  readFailedPage: "Outreach settings can't be read.",
   saveFailed: "Outreach wasn't saved:",
   readUnchanged: "Nothing was changed.",
   saveUnchanged: "Nothing was changed.",
@@ -261,7 +263,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
   // ---- editors ----
 
   const editors: Record<string, (p: any) => JSX.Element> = {
-    senders: () => (
+    senders: (p: EditorProps<"outreach.sender" | "outreach.numbers">) => (
       <Show when={sc.info()}>
         {(i) => {
           type Row = SenderEntry & { unsaved?: true };
@@ -281,6 +283,27 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
             const s = (e.id === sc.selected() && i().sender) || e.status;
             return e.unsaved ? "outreach.numbers#pending" : missing(e) || s.state === "unreachable" ? "outreach.sender#not-answering" : undefined;
           };
+          const senderField = p.fields["outreach.sender"];
+          type Opt = CompositeOption<SenderRoute>;
+          const valueOf = (e: Row): SenderRoute =>
+            e.id === "local" ? (isLocalRoute(sc.draftSender()) ? sc.draftSender() : { local: {} }) : e.id.startsWith("local:") ? { number: { id: e.id.slice("local:".length) } } : { via: { nodeId: e.id.slice("peer:".length) } };
+          const optionsNow = (): Opt[] => {
+            const rows = entriesNow().map((e): Opt => ({
+              key: e.id === "local" ? "this-host" : e.where === "peer" ? `peer-${e.id.slice("peer:".length)}` : `number-${e.id.slice("local:".length)}`,
+              label: sc.labelFor(e.id),
+              ...(picked(e) ? { badge: "Default" } : {}),
+              is: (v) => v !== undefined && routeEntryId(v) === e.id,
+              value: valueOf(e),
+            }));
+            rows.push({
+              key: "off",
+              label: "Off",
+              ...(sc.draftSender() === "off" ? { badge: "Default" } : {}),
+              is: (v) => v === "off",
+              value: "off",
+            });
+            return rows;
+          };
           const nameIssue = () => (partOf("outreach.numbers", NEW_NAME).text() ? problemOf(NUMBER_NAME_RULE, partOf("outreach.numbers", NEW_NAME).text()) : null);
           const socketIssue = () => problemOf(SOCKET_RULE, partOf("outreach.numbers", NEW_SOCKET).text());
           return (
@@ -294,6 +317,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                 )}
               </Show>
               <span class="field-hint">The default sends for every organization that doesn't pick its own number in its settings. A message never moves to another number.</span>
+              <CompositeChoice field={senderField} options={optionsNow()} legend="Default sender" />
               <ul class="sender-list">
                 <For each={entriesNow()}>
                   {(e) => {
@@ -340,18 +364,6 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     Asking this host and its peers for their senders…
                   </li>
                 </Show>
-                <li class="sender-row">
-                  <span class="public-links-choice" data-item="outreach.sender#off">
-                    <span class="sender-row-main">
-                      <span class="sender-row-head">
-                        <span class="public-links-choice-name">Off</span>
-                        <Show when={sc.draftSender() === "off"}>
-                          <span class="sender-row-default">Default</span>
-                        </Show>
-                      </span>
-                    </span>
-                  </span>
-                </li>
               </ul>
               <Show when={outreachSenders().error}>
                 <span class="field-error" data-item="outreach.sender#list-unreadable">
@@ -572,19 +584,11 @@ export function OutreachSettingsSection() {
   createEffect(on(savedFile, (text) => live.watchFile(text)));
   createEffect(on(selectedId, (id) => void live.watchSelected(id)));
   createEffect(on(linkPhase, (phase) => live.scheduleLinkPoll(phase)));
-  createEffect(
-    on(
-      () => SCREEN.source.staged.loaded() && SCREEN.source.staged.loadError() === null && !!SCREEN.source.paused && SCREEN.source.paused.loadError() !== null,
-      (needs) => {
-        if (needs) void live.syncPaused();
-      },
-    ),
-  );
   onMount(() => {
     void live.open();
     const timer = setInterval(live.live, 5_000);
     onCleanup(() => clearInterval(timer));
   });
   onCleanup(() => live.close());
-  return <PageView page={PAGE} forms={pageForms([outreachForm, outreachPausedForm])} words={OUTREACH_WORDS} views={OUTREACH_VIEWS} editors={OUTREACH_EDITORS} actions={OUTREACH_ACTIONS} />;
+  return <PageView page={PAGE} forms={[outreachForm, outreachPausedForm]} words={OUTREACH_WORDS} views={OUTREACH_VIEWS} editors={OUTREACH_EDITORS} actions={OUTREACH_ACTIONS} />;
 }

@@ -643,7 +643,7 @@ function ModelsEditor(props: EditorProps<"profiles.helpers">) {
     </div>
   );
   return (
-    <Show when={form().loaded()}>
+    <Show when={profilesPartNow() === "models" && form().loaded()}>
     <div class="subagent-editor profile-models" data-item="profiles.helpers" aria-busy={rowBusy(field() as never)}>
       <span class="visually-hidden field-label">Models</span>
       <p class="profile-muted" data-item="profiles.helpers#intro">
@@ -895,9 +895,6 @@ function StoredIn(ctx: { forms: readonly FormBinding<any>[] }) {
   );
 }
 
-/** The part the editor is on, as the page sections' condition (profiles.list probe): "models" or "start". */
-export const PROFILES_PROBE = (id: string): unknown => (id === "profiles.list" ? (profilesPartNow() === "start" ? "start" : "models") : undefined);
-
 /** What the screen's live offer read is for Kit 107's "couldn't check" banner: failed, and Check Again's retry. */
 export const PROFILES_OFFER = {
   failed: () => profilesOptionsErrorNow(),
@@ -934,7 +931,7 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
   onCleanup(() => profilesLive.close());
   return (
     <div class="profiles-screen">
-      <PageView page={PAGE} forms={[profilesForm]} words={PROFILES_WORDS} views={PROFILES_VIEWS as never} editors={PROFILES_EDITORS as never} actions={PROFILES_ACTIONS as never} offer={PROFILES_OFFER} probe={PROFILES_PROBE} />
+      <PageView page={PAGE} forms={[profilesForm]} words={PROFILES_WORDS} views={PROFILES_VIEWS as never} editors={PROFILES_EDITORS as never} actions={PROFILES_ACTIONS as never} offer={PROFILES_OFFER} />
     </div>
   );
 }

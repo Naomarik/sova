@@ -137,3 +137,10 @@
   align-items: center;
   gap: 4px;
 }
+
+/* The part tabs switch today's two parts: only the active part's section shows (the inactive editor/view draws
+   nothing, so its section has no body and is hidden here). */
+section[data-section="models"]:not(:has(.profile-models)),
+section[data-section="starts"]:not(:has(.profiles-starts)) {
+  display: none;
+}

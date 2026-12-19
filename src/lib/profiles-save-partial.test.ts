@@ -23,7 +23,6 @@ const screen = await loadR1Screen("profiles", {
   editors: "PROFILES_EDITORS",
   actions: "PROFILES_ACTIONS",
   offer: "PROFILES_OFFER",
-  probe: "PROFILES_PROBE",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
 });
@@ -48,7 +47,6 @@ test("a save that landed in part says the reason then Your other changes were sa
       editors: screen.editors,
       actions: screen.actions,
       offer: screen.offer,
-      probe: screen.probe,
     } as never),
   )
     .replace(/ data-hk="[^"]*"/g, "")

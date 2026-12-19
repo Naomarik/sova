@@ -329,6 +329,15 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     await until("worker row drawn after details load", async () => (await dialog().locator('[data-item^="profiles.helpers#delegate-planning-primary:"]').count()) > 0, 5000);
     assert.equal(await planning.getAttribute("aria-expanded"), "true", "the row toggle keeps today's aria-expanded");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Planning", "focus stays on the row toggle");
+    // The Starts way-in address opens the Starts part directly, so its body loads on mount (FR-1 address).
+    requested.length = 0;
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/profiles/section/starts`);
+    await dialog().waitFor({ timeout: 30_000 });
+    await dialog().getByText("Mode and add-ons are where a chat begins; you can still change them in its mode menu. Tools and powers lock at the first message.").waitFor({ timeout: 15_000 });
+    assert.equal(loaded(startsChunks), true, "#/settings/profiles/section/starts loads ./profiles-starts-body on mount");
+    assert.equal(loaded(detailsChunks), false, "the Starts address does not load ./profiles-worker-details");
+    assert.equal(await dialog().locator('[data-section="models"]').count(), 0, "the Starts address opens the Starts part, not Models");
   });
 
   test("Mesh: the host's name saves; a blank one waits", async () => {

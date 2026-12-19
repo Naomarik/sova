@@ -27,7 +27,6 @@ const screen = await loadR1Screen("profiles", {
   editors: "PROFILES_EDITORS",
   actions: "PROFILES_ACTIONS",
   offer: "PROFILES_OFFER",
-  probe: "PROFILES_PROBE",
   states: "PROFILES_STATES",
   primeFrom: "profile: yours",
 });
@@ -73,7 +72,6 @@ async function mounted(opts: { openRows?: string[]; fallback?: boolean; part?: "
           editors: screen.editors,
           actions: screen.actions,
           offer: screen.offer,
-          probe: screen.probe,
         } as never),
       ),
     );

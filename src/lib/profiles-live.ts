@@ -142,6 +142,8 @@ export function createProfilesLive(deps: ProfilesLiveDeps): ProfilesLive {
         }
         clearProfilesRequest();
       }
+      // A section address naming Starts opens that part directly (its body loads on open).
+      if (settingsSection() === "starts") setProfilesPart("start");
       await Promise.all([source.loadLibrary(), source.loadOptions()]);
       if (gen !== visit) return;
       await Promise.all([

@@ -57,7 +57,6 @@ export const PAGE = {
     {
       id: "models",
       title: "Models",
-      when: { setting: "profiles.list", equals: "models" },
       items: [
         {
           editor: "models",
@@ -77,7 +76,6 @@ export const PAGE = {
     {
       id: "starts",
       title: "When a Chat Starts",
-      when: { setting: "profiles.list", equals: "start" },
       items: [
         {
           view: "starts",

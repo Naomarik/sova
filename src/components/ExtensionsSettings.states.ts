@@ -100,4 +100,7 @@ export const EXTENSIONS_STATES: Readonly<Record<string, R1State>> = {
     { step: "review", mode: "install", review: SAMPLE_REVIEW, folder: SAMPLE_REVIEW.folder },
     () => setExtensionsFlowError("This extension changed since you looked. Check what it asks for, then approve it again."),
   ),
+  // Kept LAST: R1 draws each named state over the screen's standing and renders the page again after them; this
+  // state leaves the standing cleared (the screen before any list answer, the add flow closed), as a fresh mount.
+  "extensions.installed#closed": state(["extensions.installed", "extensions.link-trust"], () => {}),
 };

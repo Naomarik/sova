@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CONTRACT_FILE, parseDefinition } from "../shared/project-contract";
+import { CONTRACT_FILE, mergeDefInForce, parseDefinition } from "../shared/project-contract";
 import { PO_CAP_LABEL, type ProjectOverseerCaps, type ProjectOverseerPatch, type ProjectOverseerSettings } from "../shared/project-overseer";
 import type { FileChangeView, KeptChange, ProjectSettingsInfo, SettingsBy, SettingsCardView, SettingsGrant, SettingsHistoryRow, SettingsRow } from "../shared/project-settings";
 import { namedModel } from "../shared/fireworks";
@@ -1758,35 +1758,43 @@ export async function settingsInfo(projectId: string): Promise<ProjectSettingsIn
 
   const file = (setting: SettingId, state: string, href: string, hrefLabel: string, extra: Partial<SettingsRow> = {}) =>
     rows.push({ setting, label: SETTINGS_REFERENCE[setting].label, state, where: "file", href, hrefLabel, ...extra });
-  // Services.
+  // Services, and whether the project file reads at all (the merge queue row below says Broken for the same file).
   const svc = readText(join(root, CONTRACT_FILE));
-  if (svc === null) file("services", "Not set", `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: CONTRACT_FILE });
-  else
+  let def: ReturnType<typeof parseDefinition> | null = null;
+  let defProblem: string | null = null;
+  if (svc !== null) {
     try {
-      const def = parseDefinition(svc);
-      const names = def.services.map((x) => x.name);
-      file("services", `${names.length} service${names.length === 1 ? "" : "s"}`, `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: names.join(", ") || CONTRACT_FILE });
+      def = parseDefinition(svc);
     } catch (err) {
-      file("services", "Broken", `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: err instanceof Error ? err.message : String(err) });
+      defProblem = err instanceof Error ? err.message : String(err);
     }
-  // The merge queue (its settings live in Settings → Merge Queue).
+  }
+  if (svc === null) file("services", "Not set", `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: CONTRACT_FILE });
+  else if (def === null) file("services", "Broken", `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: defProblem ?? CONTRACT_FILE });
+  else {
+    const names = def.services.map((x) => x.name);
+    file("services", `${names.length} service${names.length === 1 ? "" : "s"}`, `#/projects/${projectId}/running-copies`, "the Running Copies tab", { detail: names.join(", ") || CONTRACT_FILE });
+  }
+  // The merge queue (its settings live in Settings → Merge Queue): its values come from their read point.
   {
     const href = `#/settings/merge-queue/${projectId}`;
     const where = "Settings → Merge Queue";
     let state = "Not set up";
     let detail: string | undefined;
-    if (svc !== null)
-      try {
-        const m = parseDefinition(svc).merge;
-        const checks = m?.checks === "none" ? "no automated tests" : Array.isArray(m?.checks) ? `${m.checks.length} check${m.checks.length === 1 ? "" : "s"}` : null;
-        if (m && (checks || m.review || m.push !== undefined)) {
-          state = [checks ?? "checks from the test command", m.review ? "review on" : "review off", m.push === false ? "doesn't push" : "pushes to origin"].join(" · ");
-          detail = "as the project folder has it; the queue uses the target's";
-        }
-      } catch {
+    if (svc !== null) {
+      if (def === null) {
         state = "Broken";
         detail = CONTRACT_FILE;
+      } else {
+        const { "merge-queue.checks": checksSetting, "merge-queue.review": reviewSetting, "merge-queue.push": push } = mergeDefInForce(root, undefined, svc);
+        const checks = checksSetting.stored === "none" ? "no automated tests" : Array.isArray(checksSetting.stored) ? `${checksSetting.stored.length} check${checksSetting.stored.length === 1 ? "" : "s"}` : null;
+        const review = reviewSetting.value;
+        if (checks || review || push.stored !== undefined) {
+          state = [checks ?? "checks from the test command", review ? "review on" : "review off", push.value === false ? "doesn't push" : "pushes to origin"].join(" · ");
+          detail = "as the project folder has it; the queue uses the target's";
+        }
       }
+    }
     file("merge-queue", state, href, where, detail ? { detail } : {});
   }
   // Profiles.

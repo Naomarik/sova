@@ -165,7 +165,7 @@ const callers = () => importersOf(sources, OWNER_MODULE, READ_POINT).filter((m) 
 const ALL = () => Object.keys(KEY) as Id[];
 /** What each function of the read point reads: the read point by id, the row's read whole, the GET by its settings. */
 const READERS: Record<string, (use: Use) => readonly Id[]> = {
-  sessionTitleInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  sessionTitleInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field).length ? ALL().filter((id) => id === u.field) : ALL()),
   readSessionTitleSettings: () => ALL(),
   sessionTitleSettingsInfo: (u) => ("whole" in u || u.field === "settings" ? ALL() : []),
 };

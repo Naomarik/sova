@@ -1,7 +1,7 @@
 import { For, onMount, Show, type JSX } from "solid-js";
 import { forBackgroundJobs } from "../../shared/antigravity";
 import type { DelegateOptions, SummarizerSettings } from "../../shared/protocol";
-import type { EditorProps, FactBinding, FormBinding, PartSpec } from "../../shared/settings-kit";
+import type { EditorProps, FactBinding, FormBinding, FormStatus, PartSpec } from "../../shared/settings-kit";
 import { shorteningLabel } from "../lib/auto-title";
 import { tildePath } from "../lib/format";
 import { modelPolicy } from "../lib/model-policy";
@@ -11,26 +11,30 @@ import { PAGE } from "../lib/settings-pages/summaries";
 import { FALLBACK_SWITCH } from "../lib/settings-forms/summaries";
 import { summarizerIssue } from "../lib/summarizer-form";
 import { copyText, home } from "../lib/ui-state";
-import { PageView, type FormWords, type PageWords } from "./form/page";
+import { PageView, type FormWords, type MultiFormWords } from "./form/page";
 import { readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { Banner, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
 
-/** The words each form's failures are said in (SUM-005, SUM-013, SUM-018, SUM-027). */
-export const SUMMARIES_WORDS: PageWords = (form): FormWords =>
-  form.label === "Summaries"
-    ? {
-        readFailed: "Couldn't load the summary settings.",
-        readUnchanged: "Nothing was changed.",
-        saveFailed: "Couldn't save the summary model.",
-        saveUnchanged: "Your saved choice is unchanged.",
-      }
-    : {
-        readFailed: "Couldn't load the session title settings.",
-        readUnchanged: "Nothing was changed.",
-        saveFailed: "Couldn't save the session title settings.",
-        saveUnchanged: "Your saved choice is unchanged.",
-      };
+/** The words each form's failures are said in (SUM-005, SUM-013, SUM-018, SUM-027), and the page's one failed-read title (SUM-005). */
+export const SUMMARIES_WORDS: MultiFormWords = Object.assign(
+  (form: FormStatus): FormWords =>
+    form.label === "Summaries"
+      ? {
+          readFailed: "Couldn't load the summary settings.",
+          readUnchanged: "Nothing was changed.",
+          saveFailed: "Couldn't save the summary model.",
+          saveUnchanged: "Your saved choice is unchanged.",
+        }
+      : {
+          readFailed: "Couldn't load the session title settings.",
+          readUnchanged: "Nothing was changed.",
+          saveFailed: "Couldn't save the session title settings.",
+          saveUnchanged: "Your saved choice is unchanged.",
+        },
+  // Two forms on one page: one failed-read banner, titled in the Summary line's today's words (Kit item 85).
+  { readFailedPage: "Couldn't load the summary settings." },
+);
 
 /** The summary line's file path, as today's tilde path (SUM-014). */
 const summaryPath = (): string => {

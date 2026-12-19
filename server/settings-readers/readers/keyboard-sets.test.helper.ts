@@ -1,4 +1,4 @@
-// The keyboard sets: GET and PUT read them through the owner's own routes alone.
+// One read point (rule R3): server/settings-proof/read-point-keyboard-sets.test.ts scans its readers (settings-readers.test.ts READ_POINTS).
 import type { Reader } from "../reader.test.helper";
 
-export const READER: Reader[] = [{ module: "keybindings", names: ["readKeyboardSets", "writeKeyboardSets", "parseKeyboardSetsFile", "keyboardSetsPath"] }];
+export const READER: Reader[] | undefined = undefined;

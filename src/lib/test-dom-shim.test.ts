@@ -4,7 +4,7 @@
 // focus -> click), including a cancelled pointerdown. No layout, no real browser APIs (see the helper's header).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byMark, byText, click, contains, createTestDom, findAll, fireBubble, installTestDom, keyDown, makeNode, mouseClick, pointerDown, removeNode, textOf, typeText } from "./test-dom-shim.test.helper";
+import { byMark, byText, click, contains, createTestDom, findAll, fireBubble, installTestDom, keyDown, makeNode, mouseClick, pointerDown, removeNode, tabTo, textOf, typeText } from "./test-dom-shim.test.helper";
 
 test("the shim's document: focus, disabled focus, select (selection only), removal clears activeElement", () => {
   const doc = createTestDom();
@@ -159,4 +159,42 @@ test("mouseClick clicks nothing when the focus change removes the clicked node",
   stays.props!.onClick = () => clicks++;
   mouseClick(doc, stays);
   assert.equal(clicks, 1, "a node still in the document when the click runs receives it");
+});
+
+test("tabTo fires the Tab keydown, runs a microtask checkpoint, then moves focus (unless the keydown is cancelled)", async () => {
+  const doc = createTestDom();
+  const root = makeNode(doc, "root");
+  const old = makeNode(doc, "button");
+  const next = makeNode(doc, "button");
+  old.parent = root;
+  next.parent = root;
+  root.children!.push(old, next);
+  doc.setRoot(root);
+  const order: string[] = [];
+  old.props!.onFocusOut = (e: { relatedTarget?: unknown }) => order.push(`focusout:${(e.relatedTarget as { id?: string }).id}`);
+  next.props!.onFocusIn = (e: { relatedTarget?: unknown }) => order.push(`focusin:${(e.relatedTarget as { id?: string }).id}`);
+  old.id = "old";
+  next.id = "next";
+  old.focus!();
+  const moved = await tabTo(doc, next, (ev) => {
+    order.push("keydown");
+    queueMicrotask(() => order.push("microtask"));
+    assert.equal(ev.key, "Tab");
+    assert.equal(ev.target, old, "the keydown targets the focused control before focus moves");
+  });
+  assert.equal(moved, true);
+  assert.equal(doc.activeElement, next);
+  assert.deepEqual(order, ["keydown", "microtask", "focusout:next", "focusin:old"], "keydown -> microtask checkpoint -> focusout/focusin");
+
+  // A cancelled Tab keydown still reaches the microtask checkpoint but never moves focus.
+  order.length = 0;
+  old.focus!();
+  const blocked = await tabTo(doc, next, (ev) => {
+    order.push("keydown");
+    queueMicrotask(() => order.push("microtask"));
+    ev.preventDefault?.();
+  });
+  assert.equal(blocked, false);
+  assert.equal(doc.activeElement, old);
+  assert.deepEqual(order, ["keydown", "microtask"], "no focus move when Tab is cancelled");
 });

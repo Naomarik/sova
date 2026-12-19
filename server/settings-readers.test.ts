@@ -58,6 +58,7 @@ const READ_POINTS: Partial<Record<StoreId, string>> = {
   "session-titles": "server/settings-proof/read-point-session-titles.test.ts",
   "topic-outline": "server/settings-proof/read-point-topic-outline.test.ts",
   "mcp-secrets": "server/settings-proof/read-point-mcp-saved-values.test.ts",
+  "keyboard-sets": "server/settings-proof/read-point-keyboard-sets.test.ts",
 };
 
 function files(dir: string): string[] {

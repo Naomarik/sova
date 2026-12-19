@@ -20,9 +20,13 @@
 //
 // Access: past Sova's gate, any caller here may read and change them. Over the mesh, reading needs the `sessions`
 // grant and changing them the `admin` grant (server/mesh/access.ts, `settings`). Extension keys can't write here.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { inForce } from "../shared/settings/in-force";
+import type { InForceOf } from "../shared/settings-kit/read-point";
+import { KEYBOARD } from "../shared/settings/keyboard";
 import {
   checkKeyboardSets,
   defaultKeyboardSets,
@@ -82,10 +86,55 @@ function completed(file: string, read: Saved, release: KeyRelease, missing: bool
   return full;
 }
 
+/** Settings → Keyboard's sets in force, as the read point (rule R3; shared/settings-kit/read-point.ts): the value the
+    `keyboard.sets` declaration names, what is stored and why, read afresh at every call through the file's own read
+    (the completion that folds Sova's defaults into each set included). A newer or damaged file isn't a value: the
+    defaults stand in, as the row's GET answers it. An unreadable file reads as the defaults here; the row's GET still
+    says it couldn't be read. */
+export type KeyboardSetsInForce = InForceOf<"keyboard.sets">;
+
+/** The sets in the file as stored (parsed JSON), or undefined: the in-force rule's document. */
+function fileDoc(file: string): unknown {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The read point over one file answer: state ok holds the completed sets; a newer or damaged file holds nothing. */
+function inForceOver(answer: KeyboardSetsAnswer | null, doc: unknown): KeyboardSetsInForce {
+  return {
+    "keyboard.sets": inForce(KEYBOARD["keyboard.sets"], {
+      doc,
+      parse: () => (answer?.state === "ok" ? answer.document.sets : undefined),
+    }),
+  };
+}
+
+export function keyboardSetsInForce(file = keyboardSetsPath(), release: KeyRelease = THIS_RELEASE): KeyboardSetsInForce {
+  const doc = fileDoc(file);
+  let answer: KeyboardSetsAnswer | null = null;
+  try {
+    answer = readSets(file, release);
+  } catch {
+    answer = null;
+  }
+  return inForceOver(answer, doc);
+}
+
 /** What GET answers, completed (see the top of this file). Missing: the default document at revision 0. Damaged: kept
     aside by readStore, the default document at revision 0, said once. Newer: the default document, and a save is refused
-    until Sova is updated. Unreadable (the file system refused the read): thrown, so the page says it couldn't read them. */
+    until Sova is updated. Unreadable (the file system refused the read): thrown, so the page says it couldn't read them.
+    Its sets are the read point's value (keyboardSetsInForce). */
 export function readKeyboardSets(file = keyboardSetsPath(), release: KeyRelease = THIS_RELEASE): KeyboardSetsAnswer {
+  const a = readSets(file, release);
+  if (a.state !== "ok") return a;
+  return { state: "ok", revision: a.revision, document: { sets: inForceOver(a, fileDoc(file))["keyboard.sets"].value } };
+}
+
+/** The file's answer as the owner reads it (state, revision, completed document); throws when unreadable. */
+function readSets(file: string, release: KeyRelease): KeyboardSetsAnswer {
   const r = readStore(file, parseKeyboardSetsFile, { label: "keyboard sets" });
   if (r.state === "ok") return { state: "ok", ...completed(file, r.value, release, false) };
   if (r.state === "missing") return { state: "ok", ...completed(file, { revision: 0, document: defaultKeyboardSets() }, release, true) };

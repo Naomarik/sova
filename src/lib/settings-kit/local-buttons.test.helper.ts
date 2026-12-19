@@ -186,6 +186,36 @@ export const LOCAL_BUTTONS: readonly LocalButtonEntry[] = [
   { file: "src/components/MergeQueueSettings.tsx", name: "open-thread-folder", why: "opens or closes the merge-thread playbooks folder viewer" },
   { file: "src/components/MergeQueueProposed.tsx", name: "cancel-confirm", why: "backs out of the project-file save's own confirm without committing" },
   { file: "src/components/MergeQueueProposed.tsx", name: "discard-changes", why: "drops the staged project-file edits without saving" },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "Dismiss Notice",
+    why: "clears the local stale/damaged notice line (a view signal); saves nothing",
+  },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "Show Them",
+    why: "filters the key rows to changed defaults (view state only)",
+  },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "Show All Keys",
+    why: "clears the changed-defaults filter (view state only)",
+  },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "New Set",
+    why: "opens the naming form; the set is saved by the declared keyboard.new-set action",
+  },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "Rename Set",
+    why: "opens the naming form; the rename is saved by the declared keyboard.rename-set action",
+  },
+  {
+    file: "src/lib/keyboard-screen.tsx",
+    name: "Cancel Naming",
+    why: "closes the naming form; saves nothing",
+  },
 ];
 
 /** A source text without its comments, line breaks kept (so a comment naming a binding never counts). */

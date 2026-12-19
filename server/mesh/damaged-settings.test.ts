@@ -11,6 +11,9 @@
 // reaches the peer wire while the Logins switch is off), and the runtime is allowed to reload (mesh off, no peers).
 // A file whose home is another machine or folder is elsewhere whatever it lists: an empty peer list changes
 // nothing (M5), and the same folder on another machine (a copied home folder) is another computer's file too.
+// With no machine id (M9), a no-peers file from another folder keeps the last good settings until Sova notices
+// the file, then reads as this host's own; a file with peers and no machine id keeps the folder rule.
+// Every test fixes this host's machine id itself (present or absent), so it passes on any OS.
 // Test-side only; scratch agent dir and in-process peer wire.
 // Time (R6): fresh, about 1-2 s; most of it is importing server/sync/index.ts and server/mesh/index.ts.
 import { scratchAgentDir, dropScratchAgentDir } from "../testing/scratch-agent-dir";
@@ -25,6 +28,11 @@ import { defaultSelfId, peersFile, readPeers } from "./peers";
 import { fakeWire } from "./peer-wire-test-fixtures";
 import { ownProtocol } from "./hello";
 import { mountSync } from "../sync/index";
+
+// This host's machine id is fixed for the suite, so no test depends on the computer's own /etc/machine-id (M9).
+const realMachine = homeDeps.machine;
+const TEST_MACHINE = "test-computer-machine";
+homeDeps.machine = () => TEST_MACHINE;
 
 const B_URL = "http://127.0.0.1:47033";
 const B_PEER = { id: "b", label: "B", nodeId: "nB", dnsName: "127.0.0.1", url: B_URL };
@@ -43,7 +51,7 @@ const goodDoc = () => ({
 const otherMachineDoc = () => {
   const d: Record<string, unknown> = {
     ...goodDoc(),
-    self: { id: "box2", label: "Other Name", home: { path: "/another/computer/sova" } },
+    self: { id: "box2", label: "Other Name", home: { path: "/another/computer/sova", machine: "another-computer-machine" } },
     sync: { settings: true, themes: true, extensions: true, logins: true },
     frontDoor: "https://other.example",
   };
@@ -103,6 +111,7 @@ after(() => {
   // The mesh off stops the sync runtime (its timer and watchers) before the scratch dir goes.
   writeFileSync(peersFile(), JSON.stringify({ version: 1, self: { id: "box", label: "Box", home: home() }, peers: [], sync: {}, frontDoor: null }));
   reloadMesh();
+  homeDeps.machine = realMachine;
   wire.restore();
   dropScratchAgentDir();
 });
@@ -337,4 +346,97 @@ test("M8: only another computer's file is refused: this host's own file with no 
   assert.equal(meshApi.enabled(), false, "same machine, another folder with peers: the mesh stays off");
   assert.deepEqual(meshApi.peers(), [], "no peers are held for another folder's mesh");
   assert.deepEqual(settingsOf(meshSettingsRead()), DEFAULTS, "same machine, another folder with peers: defaults after reload, never its settings");
+});
+
+test("M9: with no machine id, a no-peers file from another folder keeps the last good settings until Sova notices it, then reads as this host's own; with peers the folder rule still refuses it", () => {
+  homeDeps.machine = () => undefined;
+  try {
+    const file = peersFile();
+    const here = { path: realpathSync(dirname(file)) };
+    // Loaded with one peer and the last good settings, on a computer with no machine id.
+    writeFileSync(file, JSON.stringify({ ...goodDoc(), self: { id: "box", label: GOOD.hostLabel, home: here } }, null, 2));
+    reloadMesh();
+    assert.equal(meshApi.enabled(), true, "loaded: the mesh is on");
+    assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "loaded: the last good settings");
+    // Another folder's no-peers file, no machine id: before Sova notices, the last good settings stand.
+    const moved = {
+      ...goodDoc(),
+      self: { id: "box", label: "Moved Box", home: { path: "/moved/folder/sova" } },
+      peers: [],
+      sync: { settings: false, themes: true, extensions: false, logins: true },
+      frontDoor: "https://door-b.example",
+    };
+    const MOVED = { hostLabel: "Moved Box", sync: moved.sync, frontDoor: moved.frontDoor, loginKinds: "api-keys" };
+    writeFileSync(file, JSON.stringify(moved, null, 2));
+    assert.deepEqual(settingsOf(meshSettingsRead()), GOOD, "no machine id, no peers, other folder: before Sova notices, the last good settings stand");
+    assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "the runtime hands out the last good settings before the reload");
+    assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], "the held peer list stands before the reload");
+    // Sova notices the file: the no-peers file reads as this host's own, mesh off.
+    reloadMesh();
+    assert.equal(meshApi.enabled(), false, "after the reload the mesh is off");
+    assert.deepEqual(meshApi.peers(), [], "no peers after the reload");
+    assert.deepEqual(settingsOf(meshApi.settings()), MOVED, "after Sova notices, the no-peers file's own settings are read");
+    assert.deepEqual(settingsOf(meshSettingsRead()), MOVED, "the Settings screen reads the no-peers file's own settings");
+    // A save takes, binds the file here, and shows after reopening.
+    const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+    assert.equal(saved.status, 200, `the save is accepted: ${JSON.stringify(saved.body)}`);
+    const expected = { ...MOVED, hostLabel: "Renamed Box" };
+    assert.deepEqual(settingsOf(meshApi.settings()), expected, "after the save the runtime shows the new name and the file's settings");
+    assert.deepEqual(settingsOf(meshSettingsRead()), expected, "the screen shows the saved settings");
+    const onDisk = readPeers(file);
+    assert.ok(onDisk.ok, "the saved file is valid");
+    if (onDisk.ok) {
+      assert.equal(onDisk.config.self.label, "Renamed Box", "the save stores the new name");
+      assert.deepEqual(
+        { sync: onDisk.config.sync, frontDoor: onDisk.config.frontDoor, loginKinds: onDisk.config.loginKinds ?? "all" },
+        { sync: MOVED.sync, frontDoor: MOVED.frontDoor, loginKinds: MOVED.loginKinds },
+        "the save keeps the other settings",
+      );
+      assert.deepEqual(onDisk.config.self.home, here, "the save binds the file here");
+    }
+    reloadMesh();
+    assert.deepEqual(settingsOf(meshSettingsRead()), expected, "after reopening the saved settings show");
+    // A file WITH peers and no machine id at another folder keeps the folder rule: unusable.
+    const awayWithPeers = {
+      ...moved,
+      self: { ...moved.self, label: "Away Box" },
+      peers: [B_PEER],
+      sync: { settings: true, themes: true, extensions: true, logins: true },
+      frontDoor: "https://away.example",
+    };
+    delete (awayWithPeers as Record<string, unknown>).loginKinds;
+    writeFileSync(file, JSON.stringify(awayWithPeers, null, 2));
+    assert.deepEqual(settingsOf(meshSettingsRead()), expected, "no machine id, with peers, other folder: before the reload the last good settings stand");
+    assert.notEqual(meshSelf().label, "Away Box", "its name is not read");
+    reloadMesh();
+    assert.equal(meshApi.enabled(), false, "with peers and no machine id, another folder's mesh stays off");
+    assert.deepEqual(meshApi.peers(), [], "no peers held for another folder's mesh");
+    assert.deepEqual(settingsOf(meshSettingsRead()), DEFAULTS, "with peers and no machine id, another folder reads defaults after the reload");
+  } finally {
+    homeDeps.machine = () => TEST_MACHINE;
+  }
+});
+
+test("M9b: a home with no machine id in another folder is read as this host's own after Sova notices it even when this host has a machine id", () => {
+  const file = peersFile();
+  writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+  reloadMesh();
+  const moved = {
+    ...goodDoc(),
+    self: { id: "box", label: "Moved Box", home: { path: "/moved/folder/sova" } },
+    peers: [],
+    sync: { settings: false, themes: true, extensions: false, logins: true },
+    frontDoor: "https://door-b.example",
+  };
+  const MOVED = { hostLabel: "Moved Box", sync: moved.sync, frontDoor: moved.frontDoor, loginKinds: "api-keys" };
+  writeFileSync(file, JSON.stringify(moved, null, 2));
+  assert.deepEqual(settingsOf(meshSettingsRead()), GOOD, "before Sova notices, the last good settings stand");
+  reloadMesh();
+  assert.deepEqual(settingsOf(meshSettingsRead()), MOVED, "after Sova notices, the no-peers file with no machine id reads as this host's own");
+  const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+  assert.equal(saved.status, 200, `the save is accepted: ${JSON.stringify(saved.body)}`);
+  assert.deepEqual(settingsOf(meshSettingsRead()), { ...MOVED, hostLabel: "Renamed Box" }, "the save takes and shows");
+  const onDisk = readPeers(file);
+  assert.ok(onDisk.ok);
+  if (onDisk.ok) assert.deepEqual(onDisk.config.self.home, home(), "the save binds the file here");
 });

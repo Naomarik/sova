@@ -415,12 +415,14 @@ export class ModeEngine {
       has whatever its modes, unless Sova launched it without (REPLY_SHAPE_OFF_FLAG: the merge thread, its reviewers, the release thread). */
   modeBlock(): string | undefined {
     if (this.workerRole) return composeWorkerPrompt({ minorModes: this.headMinors() });
+    // One read of the file, so the style and Eagerness come from the same version of it.
+    const now = this.headStyle !== undefined && this.headEagerness !== undefined ? undefined : this.alignNow();
     const blocks = composePrompt(
       this.active,
       this.routes,
       this.writerRoute,
       this.headMinors(),
-      this.alignOptions(this.headStyle ?? this.alignNow().style, this.headEagerness ?? this.alignNow().eagerness),
+      this.alignOptions(this.headStyle ?? now!.style, this.headEagerness ?? now!.eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
       this.workerCardOn(),
     );

@@ -418,6 +418,11 @@ export interface Owner {
   inherited?: (doc: unknown) => { value: unknown; from: string } | undefined;
   /** Whole documents beyond the generated edges, for the cases a dependency makes (the primary set to the default fallback). */
   docs?: unknown[];
+  /**
+   * The value written out by hand from the document, for a setting whose owner now reads through the in-force rule
+   * itself: comparing the rule with that owner would compare it with itself, so both are held to this instead.
+   */
+  expect?: (doc: unknown) => unknown;
 }
 
 /** A worker choice as Decisions reads its fallback (pi-config's parser). */
@@ -573,7 +578,26 @@ export const OWNERS: Partial<Record<SettingId, Owner>> = {
   "alignment.eagerness": { store: "align", pick: (s) => eagernessOf(s), parse: fieldOf(parseAlignSettings, (v) => eagernessOf(v)) },
   "alignment.style": { store: "align", pick: (s) => s.style, parse: fieldOf(parseAlignSettings, (v) => v.style) },
   "alignment.visuals": { store: "align", pick: (s) => s.visuals, parse: fieldOf(parseAlignSettings, (v) => v.visuals) },
-  "alignment.review": { store: "web", pick: (s) => s.alignment.review },
+  "alignment.review": {
+    store: "web",
+    pick: (s) => s.alignment.review,
+    // server/web-settings.ts reads it through inForce (reviewInForce). By hand: a version 1 file's alignment.review
+    // when a boolean, else the older experimental.adversarialReview when true, else off.
+    expect: (doc) => {
+      const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+      if (!obj(doc) || doc.version !== 1) return false;
+      if (obj(doc.alignment) && typeof doc.alignment.review === "boolean") return doc.alignment.review;
+      return obj(doc.experimental) && doc.experimental.adversarialReview === true;
+    },
+    // Written out here, not generated from the declaration's oldKeys, so a declaration that loses the old key fails.
+    docs: [
+      { version: 1, experimental: { adversarialReview: true } },
+      { version: 1, experimental: { adversarialReview: true }, alignment: { review: false } },
+      { version: 1, experimental: { adversarialReview: true }, alignment: { review: "yes" } },
+      { version: 1, experimental: { adversarialReview: "yes" } },
+      { version: 2, alignment: { review: true } },
+    ],
+  },
   "experimental.antigravity": { store: "web", pick: (s) => s.experimental.antigravity },
   "experimental.team-briefing": { store: "team-briefing", pick: (s) => s.on, parse: fieldOf(parseTeamBriefing, (v) => v.on) },
   "experimental.briefing-mode": { store: "team-briefing", pick: (s) => s.mode, parse: fieldOf(parseTeamBriefing, (v) => v.mode) },

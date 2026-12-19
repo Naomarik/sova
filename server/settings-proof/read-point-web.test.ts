@@ -14,6 +14,7 @@ import { describe, test } from "node:test";
 import { placesOf, settingsList, isSetting, STORES, type Setting, type Store } from "../../shared/settings";
 import { stateRoot } from "../state-root";
 import { readWebSettings, reviewInForce, writeWebSettings } from "../web-settings";
+import { importsOf } from "./imports.test.helper";
 
 const ID = "alignment.review";
 const DECL = settingsList().find((d): d is Setting => isSetting(d) && d.id === ID)!;
@@ -79,21 +80,43 @@ const sources = ["server", "shared", "pi-config/extensions"]
   .map((p) => {
     const path = relative(ROOT, p);
     const text = readFileSync(p, "utf8");
-    const from = (spec: string) => (spec.startsWith(".") ? normalize(join(dirname(path), spec)).replace(/\.tsx?$/, "") : spec);
-    const found = [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)].map((m) => ({ from: from(m[2]!), names: m[1]!.split(",").map((s) => s.trim().split(/\s+as\s+/)[0]!) }));
+    const from = (spec: string) => (spec.startsWith(".") ? normalize(join(dirname(path), spec)) : spec).replace(/\.tsx?$/, "");
+    const found = importsOf(text).map((i) => ({ from: from(i.spec), names: i.names }));
     return { path, text, found };
   });
+
+/**
+ * A module that calls readWebSettings and takes its `alignment` part, whose one field is the review switch: a property
+ * read (`.alignment`, `["alignment"]`) or a destructured one (`{ alignment }`, `{ alignment: { review } }`).
+ */
+function picksAlignment(text: string): boolean {
+  if (!/\breadWebSettings\b/.test(text)) return false;
+  return /\.alignment\b|\[\s*["'`]alignment["'`]\s*\]/.test(text) || /\{[^=;]*\balignment\b[^=;]*\}\s*=\s*(?:await\s+)?readWebSettings\s*\(/.test(text);
+}
 
 describe("alignment.review has one read point", () => {
   test("every caller of the read point is a place the declaration names, or show-only", () => {
     const named = new Set(placesOf(DECL).flatMap((p) => p.by ?? []));
-    const callers = sources.filter((f) => f.found.some((i) => i.from === "server/web-settings" && i.names.includes("reviewInForce"))).map((f) => f.path).sort();
+    const callers = sources.filter((f) => f.found.some((i) => i.from === "server/web-settings" && (i.names.includes("reviewInForce") || i.names.includes("*")))).map((f) => f.path).sort();
     assert.deepEqual(callers.filter((m) => !named.has(m) && !SHOW_ONLY[m]), [], "a module that follows Adversarial review is one of its places: add it to the follower's by");
     for (const m of ["server/chat-manager.ts", ...Object.keys(SHOW_ONLY)]) assert.ok(callers.includes(m), `${m} calls the read point`);
   });
 
+  test("the pick scan sees every way of taking alignment out of the store's read", () => {
+    const forms = [
+      "const on = readWebSettings().alignment.review;",
+      "const on = readWebSettings().alignment?.review;",
+      "const s = readWebSettings(); use(s.alignment);",
+      "const { alignment } = readWebSettings();",
+      "const { experimental, alignment: { review } } = readWebSettings();",
+      'const on = readWebSettings()["alignment"].review;',
+    ];
+    assert.deepEqual(forms.filter((t) => !picksAlignment(t)), []);
+    assert.equal(picksAlignment("const { experimental } = readWebSettings();"), false);
+  });
+
   test("nothing outside the owner picks the value out of the whole store's read", () => {
-    const picks = sources.filter((f) => f.path !== OWNER && /\.alignment\??\.review\b/.test(f.text) && /\breadWebSettings\b/.test(f.text)).map((f) => f.path);
+    const picks = sources.filter((f) => f.path !== OWNER && picksAlignment(f.text)).map((f) => f.path);
     assert.deepEqual(picks, [], "read Adversarial review through reviewInForce");
   });
 });

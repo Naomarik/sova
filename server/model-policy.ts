@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { agentRoot } from "./state-root";
 import type { ModelPolicy } from "../shared/protocol";
 import { namedModel, providerWord } from "../shared/fireworks";
@@ -86,8 +86,8 @@ function read(file: string): ModelPolicy | null {
 /** Settings → Models' read point answer: the four policy lists in force, what is stored and why. */
 export type ModelPolicyInForce = InForceOf<"models.providers-off" | "models.models-off" | "models.subagent-providers-off" | "models.subagent-models-off">;
 
-/** The legacy file's label, as the inherited answer's `from`. */
-const LEGACY_FROM = "subagents/settings.json";
+/** The legacy file's label, as the inherited answer's `from` (its path under the agent dir; derived, never a literal). */
+const LEGACY_FROM = relative(agentRoot(), LEGACY_FILE);
 const isDoc = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The file's parsed JSON, or present false when it is missing, unreadable or not JSON (the old reader fell back to the legacy file then). */

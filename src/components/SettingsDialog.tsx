@@ -432,22 +432,22 @@ function ScreenPanel(props: { page: SettingsPage; ctx: ScreenContext }) {
       if (answered) return;
       const section = ask.id ? document.getElementById(target) : null;
       if (ask.id && (!section || !panel.contains(section))) return;
-      const heading = section ? document.getElementById(`${target}-title`) : null;
-      if (section && !heading) {
-        // A headingless section has no title to take focus: the section is the destination and its first row takes focus.
-        settle();
-        scrollTo(section, () => focusRow(firstRowOf(section)));
-        return;
-      }
-      if (section && !ask.item) {
-        settle();
-        scrollTo(section, () => heading!.focus({ preventScroll: true }));
-        return;
-      }
       const row = ask.item ? panel.querySelector<HTMLElement>(`[data-item="${CSS.escape(ask.item)}"]`) : null;
-      if (!row) return;
-      settle();
-      scrollTo(row, () => focusRow(row));
+      if (row) {
+        // An item hit whose row is drawn lands on that row, whatever kind of section it is in.
+        settle();
+        scrollTo(row, () => focusRow(row));
+        return;
+      }
+      if (!ask.item && section) {
+        // A section destination lands on its heading, or on its first row when it has no heading.
+        settle();
+        const heading = document.getElementById(`${target}-title`);
+        if (heading) scrollTo(section, () => heading.focus({ preventScroll: true }));
+        else scrollTo(section, () => focusRow(firstRowOf(section)));
+        return;
+      }
+      // An item hit whose row isn't drawn yet waits (the give-up timer lands it on its section).
     };
     const giveUp = () => {
       if (answered) return;

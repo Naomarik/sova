@@ -8,7 +8,7 @@ import { check } from "../../shared/form-rules";
 import { setting, type Screen, type Setting } from "../../shared/settings/declare";
 import { declOf, screenOf } from "../../shared/settings/index";
 import type { FieldBinding, FormBinding, FormRead, FormSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, WriteAnswer } from "../../shared/settings-kit";
-import { R2_CHECKS, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
+import { isPerRowStore, R2_CHECKS, R2_ROW_KEY, R2_SECOND_ROW_KEY, r2Edges, r2Exception, r2Suite, type R2Check, type R2Edge, type R2World } from "./settings-kit/r2.test.helper";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 // The self-test builds forms for screens with no forms file yet (Merge Queue): it hands the kit every declaration.
@@ -555,6 +555,50 @@ describe("R2 generator: each planned break turns its named test red", () => {
 
 // The pilot screen's suite over the stub world: the real Alignment declarations, drawn page and checks, no app.
 const ALIGNMENT = ["alignment.eagerness", "alignment.style", "alignment.visuals", "alignment.review"].map((id) => declOf(id) as Setting<any>);
+test("per-row store (mcp-servers.new-chats): generated for a seeded row through the record keyed by row, and a write that writes every row turns the second-row case red", async () => {
+  const decl = declOf("mcp-servers.new-chats") as Setting<any>;
+  assert.equal(isPerRowStore(decl), true, "mcp-rows names a <row key> in its file");
+  assert.equal(r2Exception(decl), null, "a per-row store setting is not exempt");
+  const build = (writeEveryRow: boolean) => {
+    const rows = new Map<string, boolean>();
+    const spec: FormSpec<"mcp-servers.new-chats"> = {
+      screen: "mcp-servers",
+      label: "MCP rows",
+      save: "immediate",
+      settings: ["mcp-servers.new-chats"],
+      read: async () => ({ values: { "mcp-servers.new-chats": Object.fromEntries(rows) as unknown as boolean } }),
+      write: async (_t, next) => {
+        const rec = ((next["mcp-servers.new-chats"] as unknown as Record<string, boolean> | undefined) ?? {}) as Record<string, boolean>;
+        for (const [k, v] of Object.entries(rec)) rows.set(k, v);
+        if (writeEveryRow) {
+          // The break: a save that writes every row of the store with the saved row's value.
+          const value = Object.values(rec)[0]!;
+          for (const k of rows.keys()) rows.set(k, value);
+        }
+        return { ok: true, read: { values: { "mcp-servers.new-chats": Object.fromEntries(rows) as unknown as boolean } } };
+      },
+    };
+    const world: R2World = {
+      makeForm: (sp) => createForm(sp as never, async () => Response.json({}), plainCells),
+      transport: async () => Response.json({}),
+      readOwner: (_id, rowKey) => (rowKey !== undefined && rows.has(rowKey) ? rows.get(rowKey) : decl.default),
+      remove: (_id, rowKey) => {
+        if (rowKey !== undefined) rows.delete(rowKey);
+      },
+      seedRow: (_d, rowKey, value) => {
+        rows.set(rowKey, value as boolean);
+      },
+    };
+    return { spec, world };
+  };
+  const sound = build(false);
+  for (const c of R2_CHECKS.filter((c) => c.applies(decl))) await c.run(decl, sound.spec, sound.world);
+  const bad = build(true);
+  const otherRow = R2_CHECKS.find((c) => c.key === "other-row")!;
+  assert.equal(otherRow.title(decl.id as never), "mcp-servers.new-chats: saving one row of its store leaves a second row untouched");
+  await assert.rejects(otherRow.run(decl, bad.spec, bad.world), /changed the second row r2-second-row/, "a write that writes every row is red");
+});
+
 await r2Suite("alignment", [stubSpec(ALIGNMENT, "alignment", "Alignment")], { world: stubWorld(ALIGNMENT) });
 
 describe("R2 generator: forms with a secret, and settings drawn in a screen's editor", () => {

@@ -15,6 +15,7 @@ import type { Cells } from "./settings-kit/cells";
 import { createFact } from "./settings-kit/facts";
 import { pageTransport, solidCells } from "./settings-kit/solid";
 import { clearTypography, refreshThemes } from "./theme";
+import { fontById } from "./typography";
 import { announce } from "./ui-state";
 
 /** The screen's banner words: the list-load failure is what "Couldn't load the theme list" names. */
@@ -74,8 +75,41 @@ export function themesFacts(t: Transport = pageTransport, cells: Cells = solidCe
   return { "themes.files": fact };
 }
 
+// ---- Today's announcements: each choice says what it became, once the form has read; Use Theme Fonts says its own.
+
+/** Counts Use Theme Fonts presses: its action announces "Back to the theme's fonts." and clears both faces in one save. */
+let fontResets = 0;
+export const themeFontResets = (): number => fontResets;
+
+const MODE_WORDS: Readonly<Record<string, string>> = { light: "Light", dark: "Dark", auto: "Auto" };
+const SIZE_WORDS: Readonly<Record<string, string>> = { small: "Small", medium: "Medium", large: "Large" };
+
+export interface AnnouncedThemeValues {
+  mode?: string;
+  size?: string;
+  text?: string | null;
+  code?: string | null;
+  resets?: number;
+}
+
+/**
+ * The live region's lines for a change between two reads of the form (origin/master's announcements: Appearance is now
+ * …, Text size is now …, Text/Code is now …, or "the theme's font" for Theme default). A Use Theme Fonts reset clears
+ * both faces at once and announces itself in the action, so it adds nothing here.
+ */
+export function announcementsFor(prev: AnnouncedThemeValues, next: AnnouncedThemeValues): string[] {
+  const out: string[] = [];
+  if (prev.mode !== next.mode && next.mode !== undefined) out.push(`Appearance is now ${MODE_WORDS[next.mode] ?? next.mode}.`);
+  if (prev.size !== next.size && next.size !== undefined) out.push(`Text size is now ${SIZE_WORDS[next.size] ?? next.size}.`);
+  if (prev.resets !== next.resets) return out;
+  if (prev.text !== next.text && next.text !== undefined) out.push(`Text is now ${fontById("text", next.text)?.label ?? "the theme's font"}.`);
+  if (prev.code !== next.code && next.code !== undefined) out.push(`Code is now ${fontById("mono", next.code)?.label ?? "the theme's font"}.`);
+  return out;
+}
+
 /** Use Theme Fonts, as the screen's button presses it: both overrides off, back to the theme's own faces. */
 export function useThemeFonts(): void {
+  fontResets++;
   clearTypography();
   announce("Back to the theme's fonts.");
 }

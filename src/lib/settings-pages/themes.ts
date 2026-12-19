@@ -6,14 +6,16 @@ import type { Page } from "../../../shared/settings-kit";
  * Typography. Labels, choices and defaults are the declarations' (shared/settings/themes.ts); hints and option
  * words are today's.
  *
- * Interim, each a listed gap waiting on Kit:
- * - the theme cards (composites themes.dark / themes.light) are read-only: picking and the roving keyboard wait on
- *   item 47 (a choice over a composite); the editor draws today's cards and marks.
- * - the two font pickers (themes.text-font / themes.code-font) are read-only, showing the current choice: today's
- *   native selects wait on item 24 (a select row).
- * - the "· {n}" count sits under the static "Dark themes" / "Light themes" section headings until item 59 (a title's
- *   suffix from a view) lands.
+ * Interim, a listed gap waiting on Kit:
+ * - the theme cards (composites themes.dark / themes.light) stay as today's read-only cards: picking and the grid's
+ *   roving keyboard wait on Kit item 146 (a card-grid mode of CompositeChoice with a card body, nested card marks,
+ *   disabled broken cards and the grid keyboard).
  */
+const TEXT_HINT = "Everything you read: the sidebar, messages, and headings.";
+const CODE_HINT = "Paths, ids, diffs, and code blocks.";
+
+/** Today's TypographySection hint for a chosen face: the font's own note, else the kind's hint. */
+const PLEX_MONO_NOTE = "Static weights: medium and display text render one step heavier.";
 export const PAGE = {
   screen: "themes",
   sections: [
@@ -59,7 +61,33 @@ export const PAGE = {
       title: "Typography",
       hint: "Fonts for this browser, over whichever theme is on. Theme default is the theme's own fonts.",
       items: [
-        { editor: "typography-fonts", settings: ["themes.text-font", "themes.code-font"] },
+        {
+          row: "themes.text-font",
+          copy: {
+            as: "select",
+            choices: {
+              null: { label: "Theme default", hint: TEXT_HINT, part: "theme-default" },
+              inter: { label: "Inter", hint: TEXT_HINT },
+              "source-sans-3": { label: "Source Sans 3", hint: TEXT_HINT },
+              "atkinson-hyperlegible-next": { label: "Atkinson Hyperlegible Next", hint: TEXT_HINT },
+              "ibm-plex-sans": { label: "IBM Plex Sans", hint: TEXT_HINT },
+              "noto-sans": { label: "Noto Sans", hint: TEXT_HINT },
+            },
+          },
+        },
+        {
+          row: "themes.code-font",
+          copy: {
+            as: "select",
+            choices: {
+              null: { label: "Theme default", hint: CODE_HINT, part: "theme-default" },
+              "jetbrains-mono": { label: "JetBrains Mono", hint: CODE_HINT },
+              "fira-code": { label: "Fira Code", hint: CODE_HINT },
+              "ibm-plex-mono": { label: "IBM Plex Mono", hint: PLEX_MONO_NOTE },
+              "source-code-pro": { label: "Source Code Pro", hint: CODE_HINT },
+            },
+          },
+        },
         {
           row: "themes.text-size",
           copy: {

@@ -3,9 +3,10 @@
  * declared action bindings of src/lib/themes-source.ts and the DOM-free form of src/lib/settings-forms/themes.ts.
  * No document or localStorage here: the browser keys are read and written only by src/lib/theme.ts.
  *
- * The theme cards and the two font pickers are read-only for now, listed as gaps: a choice over a composite waits on
- * Kit item 47, and a select row on item 24. They still draw today's card facts and option marks, and the buttons are
- * createAction + ButtonRow over the declared actions.
+ * The theme cards stay read-only for now, the one listed Kit gap: a choice over a composite with today's cards,
+ * picking and the grid keyboard waits on Kit item 146. They still draw today's card facts and option marks, and the
+ * buttons are createAction + ButtonRow over the declared actions. The font rows are Kit 24 native selects drawn by
+ * the page.
  */
 import { For, Show, type JSX } from "solid-js";
 import type { ThemeInfo } from "../../shared/protocol";
@@ -13,7 +14,7 @@ import type { ThemeBase } from "../../shared/theme";
 import type { ActionBinding, EditorProps, FieldBinding, FormBinding, Transport } from "../../shared/settings-kit";
 import type { FormWords } from "../components/form/page";
 import { ButtonRow, rowBusy } from "../components/form/rows";
-import { TypographyFonts, TypographyPreview } from "../components/TypographySection";
+import { TypographyPreview } from "../components/TypographySection";
 import { Banner, Chip, CopyButton, Icon } from "../components/ui";
 import { tildePath } from "./format";
 import { createForm } from "./settings-kit/form";
@@ -250,12 +251,6 @@ export function themesScreen(forms: readonly FormBinding<any>[], t: Transport = 
   const editors: Record<string, (p: EditorProps<any>) => JSX.Element> = {
     "dark-themes": (p) => <ThemeCards field={(p.fields as Record<string, FieldBinding<any>>)["themes.dark"]!} slot="dark" />,
     "light-themes": (p) => <ThemeCards field={(p.fields as Record<string, FieldBinding<any>>)["themes.light"]!} slot="light" />,
-    "typography-fonts": (p) => (
-      <TypographyFonts
-        text={(p.fields as Record<string, FieldBinding<any>>)["themes.text-font"] as FieldBinding<string | null>}
-        code={(p.fields as Record<string, FieldBinding<any>>)["themes.code-font"] as FieldBinding<string | null>}
-      />
-    ),
   };
 
   const views = {

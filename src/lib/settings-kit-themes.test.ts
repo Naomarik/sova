@@ -15,7 +15,7 @@ import { PAGE } from "./settings-pages/themes";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import { elementsOf, loadR1Screen, textOf } from "./settings-kit/r1.test.helper";
-import { themesActions, themeList, themeListError, noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
+import { themesActions, announcementsFor, themeList, themeListError, noteThemeList, noteThemeListError, resetThemeList } from "./themes-source";
 import { activeThemeId, clearTheme, clearTypography, droppedTheme, readThemeRecord, setTextSize, setTypography, textSize, themeMode, typography } from "./theme";
 import { announcement, unannounce } from "./ui-state";
 import { attrs, DARK_BUILTIN, DRACULA, LIGHT_BUILTIN, listOf, NEON_BROKEN, SOLAR, store, styles, THEMES_DIR } from "./themes-fixtures.test.helper";
@@ -344,7 +344,53 @@ test("Use Theme Fonts is off on Theme default, clears both overrides and announc
   assert.match(textOf(elementsOf(afterOut, "themes.text-font")[0]!), /Theme default/);
 });
 
-test("the read-only font rows show the current choice and its hint; the preview is the page's own rendering", async () => {
+test("the two font rows are Kit 24 selects, and each option's chosen hint echoes TypographySection's today word for word", async () => {
+  fresh();
+  served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
+  // Today's words, taken from origin/master's src/components/TypographySection.tsx: FontSelect draws
+  // `fontById(kind, value())?.note ?? props.hint` under the select, with the two kinds' hints below.
+  const TEXT_HINT = "Everything you read: the sidebar, messages, and headings.";
+  const CODE_HINT = "Paths, ids, diffs, and code blocks.";
+  const PLEX_NOTE = "Static weights: medium and display text render one step heavier.";
+  const textOptions: [string | null, string, string][] = [
+    [null, "Theme default", TEXT_HINT],
+    ["inter", "Inter", TEXT_HINT],
+    ["source-sans-3", "Source Sans 3", TEXT_HINT],
+    ["atkinson-hyperlegible-next", "Atkinson Hyperlegible Next", TEXT_HINT],
+    ["ibm-plex-sans", "IBM Plex Sans", TEXT_HINT],
+    ["noto-sans", "Noto Sans", TEXT_HINT],
+  ];
+  const codeOptions: [string | null, string, string][] = [
+    [null, "Theme default", CODE_HINT],
+    ["jetbrains-mono", "JetBrains Mono", CODE_HINT],
+    ["fira-code", "Fira Code", CODE_HINT],
+    ["ibm-plex-mono", "IBM Plex Mono", PLEX_NOTE],
+    ["source-code-pro", "Source Code Pro", CODE_HINT],
+  ];
+  const check = async (id: "themes.text-font" | "themes.code-font", kind: "text" | "mono", options: [string | null, string, string][]) => {
+    for (const [value, label, hint] of options) {
+      clearTypography();
+      if (value !== null) setTypography({ [kind]: value });
+      const form = await loaded();
+      const out = render(form);
+      const row = elementsOf(out, id)[0]!;
+      assert.match(row, /<select class="select"/, `${id}: the row is drawn as a native select (Kit 24)`);
+      assert.ok(row.includes(`<legend class="field-label">${kind === "text" ? "Text" : "Code"}</legend>`), `${id}: its legend is its declaration's label`);
+      const part = value ?? "theme-default";
+      const option = elementsOf(out, `${id}#${part}`)[0]!;
+      assert.match(option, /^<option\b/, `${id}#${part} is an option`);
+      assert.equal(textOf(option), label, `${id}#${part}'s label is today's`);
+      assert.match(option, /\sselected\b/, `${id}#${part} is the chosen option`);
+      const rowText = textOf(row);
+      assert.ok(rowText.includes(hint), `${id}=${label}: the chosen option's hint is today's "${hint}" (drawn: ${rowText})`);
+      if (hint !== PLEX_NOTE) assert.ok(!rowText.includes(PLEX_NOTE), `${id}=${label}: another option's note isn't drawn`);
+    }
+  };
+  await check("themes.text-font", "text", textOptions);
+  await check("themes.code-font", "mono", codeOptions);
+});
+
+test("the font select rows show the current choice and its hint; the preview is the page's own rendering", async () => {
   fresh();
   served = listOf([DARK_BUILTIN, LIGHT_BUILTIN]);
   noteThemeList(served);
@@ -358,11 +404,13 @@ test("the read-only font rows show the current choice and its hint; the preview 
   assert.match(textOf(textRow), /Text/);
   assert.match(textOf(textRow), /IBM Plex Sans/);
   assert.match(textOf(textRow), /Everything you read: the sidebar, messages, and headings\./);
+  assert.match(elementsOf(out, "themes.text-font#ibm-plex-sans")[0]!, /\sselected\b/);
   const codeRow = elementsOf(out, "themes.code-font")[0]!;
   assert.match(textOf(codeRow), /Code/);
   assert.match(textOf(codeRow), /IBM Plex Mono/);
   assert.match(textOf(codeRow), /Static weights: medium and display text render one step heavier\./);
-  assert.doesNotMatch(out, /<select\b/, "no hand-drawn select: the pickers wait on Kit item 24");
+  assert.match(elementsOf(out, "themes.code-font#ibm-plex-mono")[0]!, /\sselected\b/);
+  assert.match(textRow, /<select class="select"/, "the row is Kit 24's native select");
   const preview = elementsOf(out, "themes.text-font#preview")[0]!;
   assert.match(textOf(preview), /Preview of the current fonts/);
   assert.match(textOf(preview), /Changed 7 files in src\/api/);
@@ -370,4 +418,20 @@ test("the read-only font rows show the current choice and its hint; the preview 
   assert.match(textOf(preview), /\+ id: 0x1F path: src\/api\/runs\.ts ok/);
   assert.match(textOf(preview), /- id: 0x2A path: src\/api\/jobs\.ts ok/);
   assert.match(textOf(preview), /Text: IBM Plex Sans · Code: IBM Plex Mono/);
+});
+
+test("today's announcements follow every choice: Appearance, both font faces and Text size; Use Theme Fonts keeps its own line", () => {
+  const base = { mode: "dark", size: "medium", text: null, code: null, resets: 0 };
+  assert.deepEqual(announcementsFor(base, { ...base, mode: "light" }), ["Appearance is now Light."]);
+  assert.deepEqual(announcementsFor(base, { ...base, mode: "auto" }), ["Appearance is now Auto."]);
+  assert.deepEqual(announcementsFor(base, { ...base, size: "large" }), ["Text size is now Large."]);
+  assert.deepEqual(announcementsFor(base, { ...base, text: "inter" }), ["Text is now Inter."]);
+  assert.deepEqual(announcementsFor({ ...base, code: "ibm-plex-mono" }, { ...base, code: "ibm-plex-mono", text: "noto-sans" }), ["Text is now Noto Sans."]);
+  assert.deepEqual(announcementsFor(base, { ...base, code: "fira-code" }), ["Code is now Fira Code."]);
+  assert.deepEqual(announcementsFor({ ...base, text: "inter", code: "fira-code" }, base), [
+    "Text is now the theme's font.",
+    "Code is now the theme's font.",
+  ]);
+  // Use Theme Fonts clears both faces in one save and its action announces "Back to the theme's fonts." itself.
+  assert.deepEqual(announcementsFor({ ...base, text: "inter", code: "fira-code" }, { ...base, resets: 1 }), []);
 });

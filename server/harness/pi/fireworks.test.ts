@@ -148,11 +148,12 @@ describe("at once", () => {
     await all((l) => l.length === 0, "no key");
   });
 
-  test("a sign-in or sign-out in auth.json is in a whole read made after it, though this module's own refresh lands during that read", async (t) => {
+  /** A runtime whose whole pass waits midway, where any of this module's refreshes could land (P58). `during(work)`:
+      whether a whole read begun now, with `work` started inside it, has the other provider's sign-in. */
+  const passHeld = async (t: { after(fn: () => void): void }) => {
     const runtime = await ModelRuntime.create();
     const fw = (await installFireworks(runtime, { watchMs: 60_000 }))!;
     t.after(() => fw.stop());
-    // Hold pi's whole pass midway, where a sign-in's tick of the watch can land (P58).
     const inner = (runtime as unknown as { models: { getAvailable(p?: string, o?: object): Promise<unknown> } }).models;
     const pass = inner.getAvailable.bind(inner);
     let open = (): void => undefined;
@@ -160,15 +161,47 @@ describe("at once", () => {
       if (p === undefined) await new Promise<void>((r) => (open = r));
       return pass(p, o);
     };
-    const other = async () => (await runtime.getAvailable()).some((m) => m.provider === "deepseek");
+    const during = async (work: () => Promise<unknown>) => {
+      const read = runtime.getAvailable();
+      const done = work();
+      await Promise.race([done, new Promise((r) => setTimeout(r, 200))]);
+      open();
+      const signedIn = (await read).some((m) => m.provider === "deepseek");
+      await done;
+      return signedIn;
+    };
+    return { fw, during };
+  };
+  const otherSignIn = (on: boolean) => writeFileSync(file("auth.json"), JSON.stringify(on ? { deepseek: { type: "api_key", key: "other-provider" } } : {}));
+
+  test("a sign-in or sign-out in auth.json is in a whole read made after it, though this module's own refresh lands during that read", async (t) => {
+    const { fw, during } = await passHeld(t);
     for (const [key, signedIn] of [["a", true], [null, false]] as const) {
       save(key && stub.account(key));
-      const read = other();
-      const synced = fw.sync();
-      await Promise.race([synced, new Promise((r) => setTimeout(r, 200))]);
-      open();
-      assert.equal(await read, signedIn, signedIn ? "signed in, the read still answered the list from before" : "signed out, the read still answered the list from before");
-      await synced;
+      assert.equal(await during(() => fw.sync()), signedIn, signedIn ? "signed in, the read still answered the list from before" : "signed out, the read still answered the list from before");
+    }
+  });
+
+  test("so is one when a chat opens on a model not offered during that read", async (t) => {
+    const { fw, during } = await passHeld(t);
+    for (const [id, signedIn] of [[FAST, true], [KIMI, false]] as const) {
+      otherSignIn(signedIn);
+      assert.equal(await during(() => fw.hold(id)), signedIn, `${signedIn ? "signed in" : "signed out"}, the read still answered the list from before`);
+    }
+  });
+
+  test("so is one when the key is asked for after models.json names another variable, during that read", async (t) => {
+    const names = ["FW_TEST_ONE", "FW_TEST_TWO", "FW_TEST_THREE"];
+    t.after(() => names.forEach((n) => delete process.env[n]));
+    for (const n of names) process.env[n] = stub.account(n);
+    otherSignIn(false);
+    modelsJson({ apiKey: "$FW_TEST_ONE" });
+    const { fw, during } = await passHeld(t);
+    for (const [name, signedIn] of [["FW_TEST_TWO", true], ["FW_TEST_THREE", false]] as const) {
+      otherSignIn(signedIn);
+      modelsJson({ apiKey: `$${name}` });
+      assert.equal(await during(() => fw.key()), signedIn, `${signedIn ? "signed in" : "signed out"}, the read still answered the list from before`);
+      assert.equal(await fw.key(), process.env[name], "the key the new name stands for");
     }
   });
 

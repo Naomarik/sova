@@ -331,12 +331,13 @@ export async function installFireworks(runtime: Runtime, o: {
   };
   runtime.getAvailableSnapshot = () => withCurrent(snapshot());
 
-  const key = async (): Promise<string | null> => {
+  /** `load`: the refresh, run in its turn by a caller not already in one (P58). */
+  const keyBy = (load: () => Promise<void>) => async (): Promise<string | null> => {
     const now = keyWritten();
     if (now.kind !== "key") return null;
     // As written, which is what pi sends once it has loaded the file again; only a name it stands for is pi's to say.
     if (!now.raw.includes("$")) return now.raw;
-    if (handWritten().apiKey !== loadedKey) await refresh();
+    if (handWritten().apiKey !== loadedKey) await load();
     const value = (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
     if (value) expanded.set(now.raw, value);
     return value;
@@ -355,7 +356,7 @@ export async function installFireworks(runtime: Runtime, o: {
   const sync = (): Promise<void> =>
     inTurn(async () => {
       await refresh();
-      await key();
+      await keyBy(refresh)();
     });
   await sync();
 
@@ -376,12 +377,12 @@ export async function installFireworks(runtime: Runtime, o: {
   watchFile(modelsFile, watching, onAuth);
 
   return {
-    key,
+    key: keyBy(() => inTurn(refresh)),
     sync,
     async hold(id) {
       if (!held.has(id)) {
         held.add(id);
-        await refresh();
+        await inTurn(refresh);
       }
       return (runtime.getModel(FIREWORKS_PROVIDER, id) as PiModel | undefined) ?? heldModel(id);
     },

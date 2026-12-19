@@ -4,10 +4,13 @@
  * state a person can see (read; reading; read failed; save failed), and every parity item of the screen
  * (shared/settings/parity/<screen>.json) found by its `data-item` mark in the state it shows in.
  *
- * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options? })`;
- * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms.
- * The component module and PageView are compiled together for Solid's SSR build by one import graph, cached by file
- * content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only itself).
+ * A screen's test is one call: `await r1Render("<screen>", { component: <its .tsx URL>, words, views?, editors?, facts?, actions?, options?, states?, helper? })`;
+ * `options` names its form options (form.ts `ScreenFormOptions`), with which the check makes its forms. A screen's R1
+ * named states (`states`) and fixture views live in a test helper module beside the component, named by `helper` (or
+ * as `component`, the helper re-exporting the screen), never in the component's chunk.
+ * The component module (and helper) and PageView are compiled together for Solid's SSR build by one import graph,
+ * cached by file content in .cache/settings-kit-ssr/ (so a warm run compiles nothing; a changed file recompiles only
+ * itself).
  *
  * The forms are the screen's real FormSpecs over an in-memory read of the declarations' defaults (and a write that
  * fails on demand): the render check is about the marks the page draws, not the routes (rule R2's generated suite
@@ -38,8 +41,18 @@ const PAGE_TSX = fileURLToPath(new URL("../../components/form/page.tsx", import.
 
 /** What a screen's test hands the render check: where its words, views and editors come from. */
 export interface R1Parts {
-  /** The screen's component module (a .tsx URL) exporting its words, views and editors. */
+  /**
+   * The screen's component module (a .tsx URL) exporting its words, views and editors, or the screen's R1 test helper
+   * module when that re-exports them and holds the R1 fixtures (the same module `helper` names).
+   */
   component: URL;
+  /**
+   * The screen's R1 helper module (a test-side `*.test.helper.tsx` beside the component, e.g.
+   * `src/lib/<screen>-r1.test.helper.tsx` or `src/components/<Screen>.r1.test.helper.tsx`): it holds the screen's R1
+   * named states (`states`) and any fixture views/editors/facts/actions/options, so none of them sit in the component's
+   * chunk. The loader reads a named export from this module first and falls back to `component`.
+   */
+  helper?: URL;
   /** The export name of its `{ readFailed }` words. */
   words: string;
   /** The export name of its views by page view name (PageView's `views`), when its page names a view. */
@@ -62,7 +75,8 @@ export interface R1Parts {
   unquoted?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
    * The export name of the screen's own named states (`R1States`), when it shows parity items the kit's states don't
-   * reach: a service off, checking, running; a part a fact or an action shows only after it ran.
+   * reach: a service off, checking, running; a part a fact or an action shows only after it ran. Exported from the
+   * screen's R1 helper module (`helper`, or a helper named as `component`), never from its component.
    */
   states?: string;
   /**
@@ -376,36 +390,72 @@ export function compileSsr(entry: string): string {
   return compileCached(entry);
 }
 
+/** A test-side module: `*.test.helper.ts(x)` (never the screen's component). */
+const HELPER_FILE = /\.test\.helper\.[cm]?[jt]sx?$/;
+
 /**
- * Loads PageView and the screen's component exports from one compiled SSR graph (cached on disk by content).
- * The screen's test can use `PageView` with its own forms for its other page checks.
+ * Loads PageView and the screen's exports from one compiled SSR graph (cached on disk by content). The screen's test
+ * can use `PageView` with its own forms for its other page checks. The screen's R1 helper module (`helper`, or a
+ * helper named as `component`) supplies its named states and fixture views; a named export is read from it first.
  */
 export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Screen> {
   const component = fileURLToPath(parts.component);
-  // One entry per screen and component, so two tests loading the same screen from different modules never share one.
-  const entry = join(CACHE_DIR, `entry-${screen}-${createHash("sha1").update(component).digest("hex").slice(0, 8)}.tsx`);
+  const helper = parts.helper ? fileURLToPath(parts.helper) : null;
+  if (helper !== null)
+    assert.match(
+      helper,
+      HELPER_FILE,
+      `r1: ${screen}: R1Parts.helper must name a test helper module (a *.test.helper.tsx file beside the component), never a component: a screen's R1 named states and fixture views never sit in its chunk`,
+    );
+  // One entry per screen and its modules, so two tests loading the same screen from different modules never share one.
+  const entry = join(CACHE_DIR, `entry-${screen}-${createHash("sha1").update(`${component}\n${helper ?? ""}`).digest("hex").slice(0, 8)}.tsx`);
   mkdirSync(CACHE_DIR, { recursive: true });
   const rel = (p: string): string => {
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(
+    entry,
+    `export { PageView, tryAgain, formWordsFor } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n${helper ? `export * as helper from ${JSON.stringify(rel(helper))};\n` : ""}`,
+  );
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences; screen: Record<string, unknown> };
-  const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
-  assert.ok(words && (typeof words === "function" || typeof words.readFailed === "string"), `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed }, or one per form)`);
-  const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
-  const editors = parts.editors ? (mod.screen[parts.editors] as R1Screen["editors"]) : undefined;
-  assert.ok(!parts.views || views, `r1: ${screen}: ${parts.component.href} exports no views "${parts.views}"`);
-  assert.ok(!parts.editors || editors, `r1: ${screen}: ${parts.component.href} exports no editors "${parts.editors}"`);
-  const facts = parts.facts ? (mod.screen[parts.facts] as R1Screen["facts"]) : undefined;
-  assert.ok(!parts.facts || facts, `r1: ${screen}: ${parts.component.href} exports no facts "${parts.facts}"`);
-  const actions = parts.actions ? (mod.screen[parts.actions] as R1Screen["actions"]) : undefined;
-  assert.ok(!parts.actions || actions, `r1: ${screen}: ${parts.component.href} exports no actions "${parts.actions}"`);
-  const options = parts.options ? (mod.screen[parts.options] as R1Screen["options"]) : undefined;
-  assert.ok(!parts.options || typeof options === "function", `r1: ${screen}: ${parts.component.href} exports no form options "${parts.options}" (ScreenFormOptions)`);
-  const states = parts.states ? (mod.screen[parts.states] as R1States | undefined) : undefined;
-  assert.ok(!parts.states || states, `r1: ${screen}: ${parts.component.href} exports no states "${parts.states}"`);
+  const mod = (await import(pathToFileURL(out).href)) as {
+    PageView: R1Screen["PageView"];
+    tryAgain: R1Screen["tryAgain"];
+    formWordsFor: (w: R1PageWords, form: FormStatus) => R1Sentences;
+    screen: Record<string, unknown>;
+    helper?: Record<string, unknown>;
+  };
+  /** The export `name`'s value and where it came from: the helper's when it names it, else the component's. */
+  const from = (name: string): { value: unknown; where: string } =>
+    mod.helper && name in mod.helper ? { value: mod.helper[name], where: parts.helper!.href } : { value: mod.screen[name], where: parts.component.href };
+  const wordsRead = from(parts.words);
+  const words = wordsRead.value as R1Screen["words"] | undefined;
+  assert.ok(words && (typeof words === "function" || typeof words.readFailed === "string"), `r1: ${screen}: ${wordsRead.where} exports no words "${parts.words}" ({ readFailed }, or one per form)`);
+  const viewsRead = parts.views ? from(parts.views) : null;
+  const views = viewsRead?.value as R1Screen["views"] | undefined;
+  if (parts.views) assert.ok(views, `r1: ${screen}: ${viewsRead!.where} exports no views "${parts.views}"`);
+  const editorsRead = parts.editors ? from(parts.editors) : null;
+  const editors = editorsRead?.value as R1Screen["editors"] | undefined;
+  if (parts.editors) assert.ok(editors, `r1: ${screen}: ${editorsRead!.where} exports no editors "${parts.editors}"`);
+  const factsRead = parts.facts ? from(parts.facts) : null;
+  const facts = factsRead?.value as R1Screen["facts"] | undefined;
+  if (parts.facts) assert.ok(facts, `r1: ${screen}: ${factsRead!.where} exports no facts "${parts.facts}"`);
+  const actionsRead = parts.actions ? from(parts.actions) : null;
+  const actions = actionsRead?.value as R1Screen["actions"] | undefined;
+  if (parts.actions) assert.ok(actions, `r1: ${screen}: ${actionsRead!.where} exports no actions "${parts.actions}"`);
+  const optionsRead = parts.options ? from(parts.options) : null;
+  const options = optionsRead?.value as R1Screen["options"] | undefined;
+  if (parts.options) assert.ok(typeof options === "function", `r1: ${screen}: ${optionsRead!.where} exports no form options "${parts.options}" (ScreenFormOptions)`);
+  const statesRead = parts.states ? from(parts.states) : null;
+  const states = statesRead?.value as R1States | undefined;
+  if (parts.states) assert.ok(states, `r1: ${screen}: ${statesRead!.where} exports no states "${parts.states}"`);
+  if (statesRead)
+    assert.match(
+      statesRead.where === parts.component.href ? component : helper!,
+      HELPER_FILE,
+      `r1: ${screen}: ${statesRead.where} exports the R1 named states "${parts.states}": a screen's component exports no R1States; move them to a test helper beside it (e.g. <Screen>.r1.test.helper.tsx) and name it in R1Parts.helper`,
+    );
   return {
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,

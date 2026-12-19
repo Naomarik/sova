@@ -86,12 +86,23 @@ export interface R1State {
 /** A screen's named states, by name ("search.local-service#off"): the component module's `R1Parts.states` export. */
 export type R1States = Readonly<Record<string, R1State>>;
 
+/** A screen's banner words (page.tsx FormWords): its read-failed title, and any of the kit's sentences it says its own way. */
+export interface R1Words {
+  readFailed: string;
+  readUnchanged?: string;
+  saveFailed?: string;
+  saveUnchanged?: string;
+}
+
+/** Every banner sentence, resolved (page.tsx ResolvedFormWords). */
+export type R1Sentences = Required<R1Words> & { readonly savedWithNotes: string };
+
 export interface R1Screen {
   // PageView (src/components/form/page.tsx), compiled for SSR: props are the page, its forms, words, views, editors.
   PageView: (props: {
     page: Page<any>;
     forms: readonly FormBinding<any>[];
-    words: { readFailed: string };
+    words: R1Words;
     views?: Record<string, () => unknown>;
     editors?: Record<string, unknown>;
     facts?: Record<string, FactBinding>;
@@ -99,9 +110,12 @@ export interface R1Screen {
   }) => unknown;
   /** PageView's Try Again on a failed read: what its button runs. */
   tryAgain: (form: Pick<FormBinding<any>, "load">) => () => void;
-  // The kit's own banner sentences (page.tsx FORM_SENTENCES), checked inside their banners.
-  sentences: { readUnchanged: string; saveFailed: string; saveUnchanged: string };
-  words: { readFailed: string };
+  /**
+   * The banners' sentences as the page says them on this screen: its own words with the kit's filled in where it says
+   * none (page.tsx formWordsOf), checked inside their banners.
+   */
+  sentences: R1Sentences;
+  words: R1Words;
   views?: Record<string, () => unknown>;
   editors?: Record<string, unknown>;
   facts?: Record<string, FactBinding>;
@@ -324,9 +338,9 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
     const r = relative(CACHE_DIR, p);
     return r.startsWith(".") ? r : `./${r}`;
   };
-  writeFileSync(entry, `export { PageView, tryAgain, FORM_SENTENCES } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
+  writeFileSync(entry, `export { PageView, tryAgain, formWordsOf } from ${JSON.stringify(rel(PAGE_TSX))};\nexport * as screen from ${JSON.stringify(rel(component))};\n`);
   const out = compileCached(entry);
-  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; FORM_SENTENCES: R1Screen["sentences"]; screen: Record<string, unknown> };
+  const mod = (await import(pathToFileURL(out).href)) as { PageView: R1Screen["PageView"]; tryAgain: R1Screen["tryAgain"]; formWordsOf: (w: R1Words) => R1Sentences; screen: Record<string, unknown> };
   const words = mod.screen[parts.words] as R1Screen["words"] | undefined;
   assert.ok(words && typeof words.readFailed === "string", `r1: ${screen}: ${parts.component.href} exports no words "${parts.words}" ({ readFailed })`);
   const views = parts.views ? (mod.screen[parts.views] as R1Screen["views"]) : undefined;
@@ -344,7 +358,7 @@ export async function loadR1Screen(screen: Screen, parts: R1Parts): Promise<R1Sc
   return {
     PageView: mod.PageView,
     tryAgain: mod.tryAgain,
-    sentences: mod.FORM_SENTENCES,
+    sentences: mod.formWordsOf(words),
     words,
     ...(views ? { views } : {}),
     ...(editors ? { editors } : {}),
@@ -375,7 +389,9 @@ function defaultsOf(spec: FormSpec<any>): FormRead<any> {
 }
 
 /** The screen's real FormSpecs over an in-memory read (defaults) and a write that succeeds or fails on demand. */
-export type WriteMode = "fail" | "partial" | "hang";
+export type WriteMode = "fail" | "partial" | "hang" | "notes";
+/** What the server says about a landed save in the saved-with-notes state. */
+export const R1_NOTES: readonly string[] = ["r1: open chats pick it up at their next message.", "r1: a second note."];
 function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode }): FormSpec<any> {
   return {
     ...spec,
@@ -387,6 +403,7 @@ function fakeSpec(spec: FormSpec<any>, mode: { read?: "fail"; write?: WriteMode 
       if (mode.write === "fail") return { ok: false, outcome: "failed", message: "r1: the write failed", partial: false };
       if (mode.write === "partial") return { ok: false, outcome: "failed", message: "r1: one part didn't land", partial: true };
       if (mode.write === "hang") return new Promise<never>(() => {});
+      if (mode.write === "notes") return { ok: true, read: defaultsOf(spec), notes: [...R1_NOTES] };
       return { ok: true, read: defaultsOf(spec) };
     }) as FormSpec<any>["write"],
   };
@@ -703,6 +720,51 @@ export async function drawNamedStates(
   return named;
 }
 
+/** The page in each state whose banners R1 reads. */
+export interface BannerRenders {
+  ready: string;
+  readFailed: string;
+  saveFailed: string;
+  partial: string;
+  savedWithNotes: string;
+}
+
+/**
+ * What the screen's banners fail to say, each as one line: every sentence as this screen says it (`sentences`, page.tsx
+ * formWordsOf: its own words, else the kit's), inside its own banner. A failed or partial save of an immediate form
+ * (`immediate`) is said on its row (`<id>#failed`) and never in a page banner.
+ */
+export function bannerProblems(screen: Screen, sentences: R1Sentences, r: BannerRenders, immediate: { saveFailed: boolean; partial: boolean }): string[] {
+  const out: string[] = [];
+  const banner = (html: string, part: string) => elementsOf(html, `frame:${screen}#${part}`).map(textOf);
+  const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
+  const need = (ok: boolean, why: string) => void (ok || out.push(why));
+  const failedRow = (html: string) => [...marksOf(html)].some((m) => m.endsWith("#failed"));
+  need(says(banner(r.readFailed, "load-error"), sentences.readFailed), `the read-failed banner doesn't say "${sentences.readFailed}"`);
+  need(says(banner(r.readFailed, "load-error"), sentences.readUnchanged), `the read-failed banner doesn't say "${sentences.readUnchanged}"`);
+  const notes = banner(r.savedWithNotes, "save-notes");
+  need(says(notes, sentences.savedWithNotes), `the saved-with-notes banner doesn't say "${sentences.savedWithNotes}"`);
+  for (const note of R1_NOTES) need(says(notes, note), `the saved-with-notes banner doesn't say the server's note "${note}"`);
+  need(!says(banner(r.ready, "save-notes"), sentences.savedWithNotes), `"${sentences.savedWithNotes}" before any save`);
+  if (immediate.saveFailed) {
+    need(failedRow(r.saveFailed), "an immediate form's failed save shows no <id>#failed on its row");
+    need(banner(r.saveFailed, "save-error").length === 0, "an immediate form's failed save is said again in a page banner");
+  } else {
+    need(says(banner(r.saveFailed, "save-error"), sentences.saveFailed), `the save-failed banner doesn't say "${sentences.saveFailed}"`);
+    need(says(banner(r.saveFailed, "save-error"), sentences.saveUnchanged), `a save that landed nothing doesn't say "${sentences.saveUnchanged}"`);
+  }
+  // A save that landed in part never says the saved setting is unchanged.
+  const part = banner(r.partial, "save-error");
+  if (immediate.partial) {
+    need(failedRow(r.partial), "an immediate form's partial save shows no <id>#failed on its row");
+    need(part.length === 0, "an immediate form's partial save is said again in a page banner");
+  } else {
+    need(says(part, sentences.saveFailed), `the partial save shows no banner saying "${sentences.saveFailed}"`);
+    need(!says(part, sentences.saveUnchanged) && !part.some((t) => /unchanged/.test(t)), `a save that landed in part says the saved setting is unchanged: ${part.join(" | ")}`);
+  }
+  return out;
+}
+
 /**
  * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
  * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
@@ -765,8 +827,19 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     for (const f of partForms) await f.load();
     showConditionalRows(partForms);
     assert.ok(makeDirty(partForms), `r1: ${screen}: no drawn field can be changed to show the partial state`);
-    await sendOf(partForms.find((f) => f.dirty() && f.problem() === null)!);
+    const partForm = partForms.find((f) => f.dirty() && f.problem() === null)!;
+    await sendOf(partForm);
     const partial = render(partForms);
+
+    // Saved, with notes: a valid edit whose write lands, the server saying something about it.
+    const notedForms = makeForms(screen, { write: "notes" }, options);
+    for (const f of notedForms) await f.load();
+    showConditionalRows(notedForms);
+    assert.ok(makeDirty(notedForms), `r1: ${screen}: no drawn field can be changed to show the saved-with-notes state`);
+    const noted = notedForms.find((f) => f.dirty() && f.problem() === null)!;
+    const notedOut = await sendOf(noted);
+    assert.equal(notedOut.status, "saved", `r1: ${screen}: a landing write answered ${notedOut.status}`);
+    const savedWithNotes = render(notedForms);
 
     const ready = render(readyForms);
     // The screen's named states: each from read forms, drawn with the bindings it answers.
@@ -783,6 +856,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: marksOf(readFailed),
       [`frame:${screen}#save-error`]: marksOf(saveFailed),
+      [`frame:${screen}#save-notes`]: marksOf(savedWithNotes),
     };
     // The frame's own parts are the frame's tests' to find; a part both claim would be found by neither.
     const frameDraws = frameDrawnParts();
@@ -794,7 +868,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#form`]: drawn,
       [`frame:${screen}#loading`]: reading,
       [`frame:${screen}#load-error`]: where[`frame:${screen}#load-error`]!,
-      [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]!,
+      // An immediate form says a failed change on its row (`<id>#failed`), never again on the page (below).
+      ...(failing.saves === "immediate" ? {} : { [`frame:${screen}#save-error`]: where[`frame:${screen}#save-error`]! }),
+      [`frame:${screen}#save-notes`]: where[`frame:${screen}#save-notes`]!,
     };
     for (const [mark, set] of Object.entries(stateMarks)) assert.ok(set.has(mark), `${screen}: no ${mark} mark in its state`);
     assert.ok(!drawn.has(`frame:${screen}#loading`) && !drawn.has(`frame:${screen}#load-error`), `${screen}: a read form shows neither loading nor load-error`);
@@ -805,18 +881,12 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       /<button\b(?![^>]*\sdisabled)[^>]*>Try Again<\/button>/,
       `${screen}: the read-failed banner has no Try Again`,
     );
-    // The kit's own sentences (page.tsx FORM_SENTENCES), each inside its own banner, as the export says them.
-    const banner = (out: string, part: string) => elementsOf(out, `frame:${screen}#${part}`).map(textOf);
-    const says = (texts: string[], s: string) => texts.some((t) => t.includes(s));
-    assert.ok(says(banner(readFailed, "load-error"), words.readFailed), `${screen}: the read-failed banner doesn't say "${words.readFailed}"`);
-    assert.ok(says(banner(readFailed, "load-error"), sentences.readUnchanged), `${screen}: the read-failed banner doesn't say "${sentences.readUnchanged}"`);
-    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveFailed), `${screen}: the save-failed banner doesn't say "${sentences.saveFailed}"`);
-    assert.ok(says(banner(saveFailed, "save-error"), sentences.saveUnchanged), `${screen}: a save that landed nothing doesn't say "${sentences.saveUnchanged}"`);
-
-    // A save that landed in part never says the saved setting is unchanged.
-    const partBanner = banner(partial, "save-error");
-    assert.ok(says(partBanner, sentences.saveFailed), `${screen}: the partial save shows no banner saying "${sentences.saveFailed}"`);
-    assert.ok(!says(partBanner, sentences.saveUnchanged) && !partBanner.some((t) => /unchanged/.test(t)), `${screen}: a save that landed in part says the saved setting is unchanged: ${partBanner.join(" | ")}`);
+    // Every banner sentence as this screen says it (page.tsx formWordsOf: its own words, else the kit's).
+    assert.deepEqual(
+      bannerProblems(screen, sentences, { ready, readFailed, saveFailed, partial, savedWithNotes }, { saveFailed: failing.saves === "immediate", partial: partForm.saves === "immediate" }),
+      [],
+      `${screen}: banners that don't say what this screen says`,
+    );
 
     // Every control is off while the forms are read and while a gated form saves (an immediate form saves as you edit).
     const on = (out: string) => controlsOf(out).filter((c) => !c.off).map((c) => c.tag);
@@ -918,6 +988,7 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     const renders: Record<string, string> = {
       [`frame:${screen}#load-error`]: readFailed,
       [`frame:${screen}#save-error`]: saveFailed,
+      [`frame:${screen}#save-notes`]: savedWithNotes,
     };
     const unsaid: string[] = [];
     for (const [id, it] of items) {

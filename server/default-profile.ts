@@ -8,6 +8,7 @@ import { joinedProfiles, pickJoined } from "./joined-profiles";
 import { clearModeFields, readMode, readSavedMode, writeMode, type ModePatch } from "./mode-state";
 import { agentRoot, stateRoot } from "./state-root";
 import { clearDefaults, loadDefaults, saveDefaults } from "./web-defaults";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 
 /**
  * This computer's one default profile (§chat.profiles/default): `<state root>/default-profile.json`,
@@ -40,7 +41,23 @@ export function readDefaultProfileFile(file = defaultProfileFile()): DefaultFile
   }
 }
 
-function writeDefaultProfileFile(profile: string, file = defaultProfileFile()): void {
+/** Settings → Profiles' read point answer for the chosen default profile: its id or null, what is stored and why. */
+export type DefaultProfileInForce = InForceOf<"profiles.default">;
+
+/**
+ * The one read point of Settings → Profiles' default profile (rule R3): profiles.default in force from
+ * <state root>/default-profile.json, read afresh at every call through readDefaultProfileFile. A version 1 file naming a
+ * profile is stored (an older build's "off" is not a choice); a missing, unreadable or malformed file holds no choice
+ * (the default, null). The resolution of what a new chat starts on when nothing is chosen (resolveDefaultProfile,
+ * defaultAmong) reads the file through readDefaultProfileFile, the same read.
+ */
+export function defaultProfileInForce(file = defaultProfileFile()): DefaultProfileInForce {
+  const read = readDefaultProfileFile(file);
+  if (read.state === "ok" && read.profile !== OFF_ID) return { "profiles.default": { value: read.profile, why: "stored", stored: read.profile } };
+  return { "profiles.default": { value: null, why: "default", stored: undefined } };
+}
+
+export function writeDefaultProfileFile(profile: string, file = defaultProfileFile()): void {
   const text = `${JSON.stringify({ version: 1, profile }, null, 2)}\n`;
   try {
     if (readFileSync(file, "utf8") === text) return;

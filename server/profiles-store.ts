@@ -4,6 +4,7 @@ import { DEFAULT_PROFILE_ID, parseProfile, profileFileError, type Profile, type 
 import { problemOf } from "../shared/form-rules";
 import { PROFILE_LABEL_RULE } from "../shared/profile-limits";
 import { stateRoot } from "./state-root";
+import type { InForceOf } from "../shared/settings-kit/read-point";
 
 /**
  * Your profiles, `<state root>/session-profiles.json` (§chat.profiles/projects, "Yours"): read on
@@ -16,18 +17,38 @@ export const profilesFile = () => join(stateRoot(), "session-profiles.json");
 
 export type ProfilesRead = { ok: true; file: ProfilesFile } | { ok: false; error: string };
 
-export function readProfiles(file = profilesFile()): ProfilesRead {
+/** Settings → Profiles' read point answer: "Yours" (session-profiles.json) in force, what is stored and why. */
+export type SessionProfilesInForce = InForceOf<"profiles.yours">;
+
+/** The file's error sentence, as the profile listings say it. */
+const readError = (file: string, err: unknown): string => `${file} can't be read (${err instanceof Error ? err.message : String(err)}), so your profiles aren't listed. Fix or remove it.`;
+
+/**
+ * The one read point of Settings → Profiles' own profiles (rule R3): `profiles.yours` in force from
+ * <state root>/session-profiles.json, read afresh at every call. A valid version 1 file is stored (an empty list
+ * included); a missing file holds none (the default, []); a file that can't be read or parsed answers the default with
+ * `from` naming the refusal (readProfiles' sentence). readProfiles and the profile listings answer through it.
+ */
+export function sessionProfilesInForce(file = profilesFile()): SessionProfilesInForce {
   let raw: string;
   try {
     raw = readFileSync(file, "utf8");
   } catch {
-    return { ok: true, file: { version: 1, profiles: [] } };
+    return { "profiles.yours": { value: [], why: "default", stored: undefined } };
   }
   try {
-    return { ok: true, file: parseProfilesFile(JSON.parse(raw)) };
+    const value = parseProfilesFile(JSON.parse(raw));
+    return { "profiles.yours": { value: value.profiles, why: "stored", stored: value.profiles } };
   } catch (err) {
-    return { ok: false, error: `${file} can't be read (${err instanceof Error ? err.message : String(err)}), so your profiles aren't listed. Fix or remove it.` };
+    return { "profiles.yours": { value: [], why: "default", stored: undefined, from: readError(file, err) } };
   }
+}
+
+export function readProfiles(file = profilesFile()): ProfilesRead {
+  const point = sessionProfilesInForce(file)["profiles.yours"];
+  if (point.why === "stored") return { ok: true, file: { version: 1, profiles: point.value as Profile[] } };
+  if (point.from) return { ok: false, error: point.from };
+  return { ok: true, file: { version: 1, profiles: [] } };
 }
 
 /** Strict: throws with a sentence on anything that isn't a valid file. */

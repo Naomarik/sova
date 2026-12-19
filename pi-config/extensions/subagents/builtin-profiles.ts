@@ -19,7 +19,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { deviceEntry, heldHere, includesFable, poolActive, poolAgentAlive, readAccounts, readPlanFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
+import { claudeAccountsInForce, deviceEntry, heldHere, includesFable, poolActive, poolAgentAlive, readAccounts, readPlanFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
 import { claudeReserved, readReservations, reservationsPath } from "../claude-code/login-reservations.ts";
 import type { SubagentProfile, TeamsSetting } from "./subagent-profiles.ts";
 import type { DelegateProfile, WorkerChoice } from "../mode/delegate.ts";
@@ -198,12 +198,11 @@ export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = proc
 	const ollamaCloud = hasText(entry("ollama-cloud")?.key);
 	let claude = claudeLogin("default") && claudeSignedIn(p.claudeCreds, p.claudeJson, platform);
 	if (!claude) {
-		const accounts = readJson(p.claudeAccounts);
-		const logins = isRecord(accounts) && Array.isArray(accounts.logins) ? accounts.logins : [];
+		// The registry's own read point (claude-code/accounts.ts): a missing or malformed registry has no added logins.
+		const logins = claudeAccountsInForce(p.agentDir)["accounts.claude-logins"].value;
 		claude = logins.some((l) => {
-			const id = isRecord(l) && typeof l.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(l.id) ? l.id : undefined;
-			if (!id || !claudeLogin(id)) return false;
-			const dir = path.join(p.claudeLoginsDir, id);
+			if (!claudeLogin(l.id)) return false;
+			const dir = path.join(p.claudeLoginsDir, l.id);
 			return claudeSignedIn(path.join(dir, ".credentials.json"), path.join(dir, ".claude.json"), platform);
 		});
 	}

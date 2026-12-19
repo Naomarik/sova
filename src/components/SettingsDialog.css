@@ -94,7 +94,10 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   min-height: var(--control-md);
+  /* With the panel's gap, J's 16px under the head. The panel is a flex column: the head never shrinks under
+     its title when the screen overflows (it did on a phone, and the line below rode up onto the title). */
   margin-bottom: var(--space-1);
+  flex-shrink: 0;
 }
 .settings-page-title {
   margin: 0 auto 0 0;
@@ -118,6 +121,15 @@
   color: var(--color-ink-2);
 }
 .settings-page-save { white-space: nowrap; }
+
+/* A kit-drawn screen's one line under the title, in J's lead: body size, quiet, tucked under the head. */
+.settings-modal .settings-page > .settings-intro:first-child {
+  max-width: var(--measure);
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-ink-2);
+}
 
 /* Why a link opened the screen rather than the section it named. */
 .settings-page-notice { margin-bottom: var(--space-4); }
@@ -199,8 +211,9 @@
    a heading with its scope at the far end; a group or a choice is a fieldset with no box of its own; a
    switch's row runs the panel's width; a choice card has one even 1px outline, the accent's and a tint when
    chosen, a round radio with a dot, and hover changes the outline only. */
-.settings-modal .sec { padding: var(--space-5) 0; border-top: var(--stroke-thin) solid var(--color-border); }
-.settings-modal .sec:first-of-type { border-top: 0; padding-top: var(--space-2); }
+/* Every section, the first included, opens on a hairline with room above its heading; the heading reads a step
+   above a group's legend, which stays at body size. */
+.settings-modal .sec { padding: var(--space-6) 0 var(--space-5); border-top: var(--stroke-thin) solid var(--color-border); }
 .settings-modal .sec:last-child { padding-bottom: 0; }
 .settings-modal .sec-head {
   display: flex;
@@ -210,7 +223,7 @@
   flex-wrap: wrap;
   margin-bottom: var(--space-3);
 }
-.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-s); line-height: 1.35; letter-spacing: -0.01em; font-weight: var(--fw-semibold); }
+.settings-modal .sec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
 .settings-modal .sec-title:focus-visible { outline-offset: 4px; }
 .settings-modal .sec-scope { font-size: var(--fs-caption); color: var(--color-ink-2); }
 .settings-modal .sec-body { display: grid; gap: var(--space-4); min-width: 0; }
@@ -292,7 +305,9 @@
   .settings-modal .settings-tab { width: auto; padding: 0 var(--space-3); }
   .settings-rail-more { display: none; }
   .settings-modal .settings-panel { padding: var(--space-4) var(--space-4) var(--space-6); }
-  .settings-page-head { min-height: 0; margin-bottom: var(--space-3); }
+  .settings-page-head { min-height: 0; margin-bottom: 0; }
+  .settings-modal .settings-page > .settings-intro:first-child { margin: calc(var(--space-1) * -1) 0 var(--space-3); }
+  .settings-modal .sec { padding: var(--space-5) 0 var(--space-4); }
   .settings-page-head > .settings-page-scope { order: 3; }
   .settings-page-title { font-size: var(--fs-heading-m); line-height: 1.25; letter-spacing: var(--ls-heading); font-weight: var(--fw-semibold); }
   .settings-modal .settings-foot { padding: var(--space-2) var(--space-4); min-height: 60px; }

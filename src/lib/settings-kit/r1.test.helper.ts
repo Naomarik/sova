@@ -1109,8 +1109,9 @@ export function suffixProblems(page: Page<Screen>, out: string, viewText: (name:
 }
 
 /**
- * Item 80's checks over a page's editors and views, from the renders of its states: an editor declares the actions it
- * draws (`editor.actions`), and a view the facts (`view.facts`) and actions (`view.actions`) it draws. Each declared
+ * Item 80's (and 99's) checks over a page's editors and views, from the renders of its states: an editor declares the
+ * actions (`editor.actions`) and facts (`editor.facts`) it draws, and a view the facts (`view.facts`) and actions
+ * (`view.actions`) it draws. Each declared
  * id's mark is drawn inside that editor's mark(s) (its settings' `data-item`) or inside the elements of the view's
  * `parts` in some state; and an action drawn inside an editor (not a page-level button), or a fact or action drawn
  * inside a view (not already named by its parts), is declared. Each problem is one line.
@@ -1131,6 +1132,9 @@ export function declaredDrawnProblems(screen: Screen, items: readonly PageItem<S
       const declared = (it.actions ?? []) as readonly string[];
       for (const a of declared) if (!states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: declares action ${a}, whose mark isn't drawn inside it in any state`);
       for (const a of actions) if (!declared.includes(a) && states.some((out) => draws(roots(out), a))) problems.push(`editor ${it.editor}: draws action ${a}, which it doesn't declare (actions)`);
+      const declaredFacts = (it.facts ?? []) as readonly string[];
+      for (const f of declaredFacts) if (!states.some((out) => draws(roots(out), f))) problems.push(`editor ${it.editor}: declares fact ${f}, whose mark isn't drawn inside it in any state`);
+      for (const f of facts) if (!declaredFacts.includes(f) && states.some((out) => draws(roots(out), f))) problems.push(`editor ${it.editor}: draws fact ${f}, which it doesn't declare (facts)`);
     }
     if ("view" in it) {
       const drawn = (out: string) => (it.parts as readonly string[]).flatMap((p) => elementsOf(out, p)).join("\n");

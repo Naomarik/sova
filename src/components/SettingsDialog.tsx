@@ -58,7 +58,7 @@ export const TABS = [
   { id: "decisions", label: "Decisions", icon: "shield" as const },
   { id: "summaries", label: "Summaries", icon: "chat" as const },
   { id: "memory", label: "Memory", icon: "clock" as const },
-  { id: "organizations", label: "Organizations", icon: "network" as const },
+  { id: "organizations", label: "Hand-off defaults", icon: "network" as const },
   { id: "merge-queue", label: "Merge Queue", icon: "code" as const },
   { id: "themes", label: "Themes", icon: "image" as const },
   { id: "keyboard", label: "Keyboard", icon: "command" as const },

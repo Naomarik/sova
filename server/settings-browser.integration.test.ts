@@ -33,7 +33,7 @@ before(() => {
   writeFileSync(join(s.agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [{ id: "mine", name: "Mine", delegate, teams: null, members: null, specWriter: null }] }));
 });
 
-const NAMES: Record<string, string> = { general: "General", models: "Models", alignment: "Alignment", profiles: "Profiles", overseer: "Overseer", notifications: "Notifications", decisions: "Decisions", summaries: "Summaries", memory: "Memory", organizations: "Organizations", mesh: "Mesh", "public-links": "Public links" };
+const NAMES: Record<string, string> = { general: "General", models: "Models", alignment: "Alignment", profiles: "Profiles", overseer: "Overseer", notifications: "Notifications", decisions: "Decisions", summaries: "Summaries", memory: "Memory", organizations: "Hand-off defaults", mesh: "Mesh", "public-links": "Public links" };
 /** The Settings dialog (the close-hold asks in a dialog of its own). */
 const dialog = () => page.locator('[role="dialog"]:has(#settings-foot-status)');
 const status = async () => ((await page.locator("#settings-foot-status").textContent()) ?? "").replace(/\s+/g, " ").trim();
@@ -350,21 +350,21 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
       await open(tab, get);
       await keepsFocus(get(), what);
     }
-    // Organizations: each number box, the photo boxes (W1-D1) included.
+    // Hand-off defaults: each number box, the photo boxes (W1-D1) included.
     const labels = ["Message limit", "Per message", "Largest photo (MB)", "Per conversation", "Largest file (MB)"];
     await open("organizations", () => dialog().getByRole("textbox", { name: /^Message limit/ }));
-    for (const l of labels) await keepsFocus(dialog().getByRole("textbox", l === "Message limit" ? { name: /^Message limit/ } : { name: l, exact: true }), `Organizations' ${l}`, "12");
+    for (const l of labels) await keepsFocus(dialog().getByRole("textbox", l === "Message limit" ? { name: /^Message limit/ } : { name: l, exact: true }), `Hand-off defaults' ${l}`, "12");
   });
 
-  test("Organizations: the message limit saves; out of range is red as typed", async () => {
+  test("Hand-off defaults: the message limit saves; out of range is red as typed", async () => {
     const limit = () => dialog().getByRole("textbox", { name: /^Message limit/ });
     await open("organizations", limit);
     await limit().fill("100");
-    await save("Organizations");
+    await save("Hand-off defaults");
     await open("organizations", limit);
     assert.equal(await limit().inputValue(), "100");
-    for (const t of ["", "0", "1001", "1e"]) await refused(limit(), t, "Organizations");
-    for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Organizations", true);
+    for (const t of ["", "0", "1001", "1e"]) await refused(limit(), t, "Hand-off defaults");
+    for (const t of ["-3", "2.5", "1e"]) await refused(limit(), t, "Hand-off defaults", true);
   });
 
   test("Mesh: the host's name saves; a blank one waits", async () => {

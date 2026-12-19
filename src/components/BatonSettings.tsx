@@ -12,7 +12,7 @@ import "./BatonSettings.css";
 import { RetryButton, sentence } from "./WorkerSlotRow";
 
 /**
- * Settings → Organizations: the message limit a new hand-off session starts with (a start may set
+ * Settings → Hand-off defaults: the message limit a new hand-off session starts with (a start may set
  * its own; the operator extends one that reaches it), photos and files in gathering chats
  * (§app.baton/images), and the Project Assistant's default model (§app.project-assistant/models),
  * every organization's unless it picks its own. Host state, saved by the dialog's footer

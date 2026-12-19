@@ -210,11 +210,15 @@ describe("choice row", () => {
     assert.match(out, /<span class="field-error" id="setting-alignment\.eagerness-error" data-item="alignment\.eagerness#problems">Pick one of the options\.<\/span>/);
   });
 
-  test("disabled with why: every radio waits and the reason is written", async () => {
+  test("disabled with why: every radio waits, each card is marked disabled, and the reason is written", async () => {
     const field = await bindForTest("alignment.eagerness", { stored: "eager" }, { disabled: () => "Read the settings first." });
     const out = html(() => rows.ChoiceRow({ field, copy: eagerCopy }));
     assert.equal(count(out, /<input[^>]*type="radio"[^>]*disabled/g), 2);
+    assert.equal(count(out, /<label class="choice" data-item="[^"]+" data-disabled="true">/g), 2, "each disabled card says so on its own element");
     assert.match(out, /Read the settings first\./);
+    // A card that can be picked carries no disabled marking.
+    const live = await bindForTest("alignment.eagerness", { stored: "eager" });
+    assert.equal(count(html(() => rows.ChoiceRow({ field: live, copy: eagerCopy })), /data-disabled/g), 0);
   });
 
   test("pinned while overridden: the value in force is checked, every radio waits, and the read point's words are under #pinned", async () => {

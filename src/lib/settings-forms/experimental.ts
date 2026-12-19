@@ -57,9 +57,9 @@ async function failureOf(res: Response): Promise<{ message: string; partial: boo
 
 /**
  * One staged form over three stores, as today: a single PUT /api/settings writes Antigravity to Sova's settings file,
- * Team briefing and its mode to `<agent dir>/team-briefing.json`, and the plan hand-off to
- * `<agent dir>/align-worker-card.json`. A refusal of the team briefing file writes nothing; the plan hand-off's own
- * file is written last, so its refusal after the rest was written answers `partial` and the banner says what landed.
+ * Team briefing and its mode to its own file in the agent dir, and the plan hand-off to its own file there. A refusal
+ * of the team briefing file writes nothing; the plan hand-off's own file is written last, so its refusal after the
+ * rest was written answers `partial` and the banner says what landed.
  */
 async function write(t: Transport, next: Values<Ids>, _fresh: FormRead<Ids>): Promise<WriteAnswer<Ids>> {
   let res: Response;

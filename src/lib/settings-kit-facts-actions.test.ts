@@ -155,6 +155,30 @@ test("createAction: an action with no question runs without asking; a throw is a
   assert.equal(slow.running(), false);
 });
 
+test("item 1: Public links' Turn On acts once with no confirm step: the banner's words are the question", async () => {
+  const decl = SETTINGS["public-links.turn-on"];
+  assert.equal((decl as { confirm?: string }).confirm, undefined, "no confirm step on the declaration");
+  let calls = 0;
+  const t: Transport = async (path, init) => {
+    calls++;
+    assert.equal(path, "/api/public-links/turn-on");
+    assert.equal(init?.method, "POST");
+    return Response.json({ ok: true });
+  };
+  const action = createAction(decl, async (tr) => {
+    await tr("/api/public-links/turn-on", { method: "POST" });
+    return { status: "saved", notes: [] };
+  }, t, plainCells);
+  let asked = 0;
+  const out = await action.press(async () => {
+    asked++;
+    return true;
+  });
+  assert.deepEqual(out, { status: "saved", notes: [] });
+  assert.equal(asked, 0, "one press asks nothing: the banner above Turn On already states the question");
+  assert.equal(calls, 1, "one press sends the request once");
+});
+
 test("createAction: a confirmBy declaration needs the screen's question builder; the built words are asked", async () => {
   const decl = SETTINGS["accounts.remove-login"];
   assert.throws(

@@ -14,7 +14,7 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
@@ -482,8 +482,18 @@ export const textOf = (html: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** The words a parity item quotes ("…"), from its text before the inventory's notes. */
-const quotesOf = (text: string): string[] => [...text.split(" — ")[0]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+/** Quotes read alike: curly ‘’ and “” as straight ' and ", so a parity word and the page's text compare whichever they use. */
+export const plainQuotes = (s: string): string => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+
+/** The words a parity item quotes ("…" or “…”), from its text before the inventory's notes, quotes made plain. */
+export const quotesOf = (text: string): string[] => [...plainQuotes(text.split(" — ")[0]!).matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+
+/** The words a parity item quotes that `inside` (a marked element's text) doesn't say, quotes made plain on both sides; `exempt` words are left out. */
+export function unsaidWords(text: string, inside: string, exempt: readonly string[] = []): string[] {
+  const said = plainQuotes(inside);
+  const skip = exempt.map(plainQuotes);
+  return quotesOf(text).filter((q) => !skip.includes(q) && !said.includes(q));
+}
 
 /** Every control in a render (input, button, select, textarea), and whether it is off. */
 const controlsOf = (out: string): { tag: string; off: boolean }[] =>
@@ -492,9 +502,58 @@ const controlsOf = (out: string): { tag: string; off: boolean }[] =>
 const marksOf = (out: string): Set<string> => new Set([...out.matchAll(/data-item="([^"]+)"/g)].map((m) => m[1]!));
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-interface ParityItem {
+export interface ParityItem {
   to: string | null;
   text?: string;
+}
+
+/**
+ * The `frame:<screen>#<part>` parts the Settings frame draws on every screen's panel, read from its own marks in
+ * src/components/SettingsDialog.tsx (`data-item={`frame:${id}#<part>`}`): the frame's own tests hold them, so R1
+ * doesn't look for them in the page. Derived, never a list kept here: a part the frame stops marking is looked for
+ * again, and one it starts marking (the rail tab's `#way-in`) is skipped without an edit here.
+ */
+export function frameDrawnParts(): ReadonlySet<string> {
+  const source = readFileSync(join(ROOT, "src/components/SettingsDialog.tsx"), "utf8");
+  return new Set([...source.matchAll(/data-item=\{`frame:\$\{[A-Za-z_.()]+\}#([a-z-]+)`\}/g)].map((m) => m[1]!));
+}
+
+/** The `frame:<screen>#<part>` parts the kit's rows and PageView mark (src/components/form/): never the frame's to skip. */
+export function kitDrawnParts(): ReadonlySet<string> {
+  const dir = dirname(PAGE_TSX);
+  const sources = readdirSync(dir).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(join(dir, f), "utf8"));
+  return new Set(sources.flatMap((source) => [...source.matchAll(/`frame:\$\{[A-Za-z_.()]+\}#([a-z-]+)`/g)].map((m) => m[1]!)));
+}
+
+/**
+ * Why R1 doesn't look for a parity target in the page, or null when it must find it there:
+ * - `retired:<store>:<key>`: nothing draws it; shared/settings/parity.test.ts holds it against RETIRED;
+ * - `frame:<screen>#<part>` of this screen with `part` in `frameDraws`: the frame draws it.
+ * Every other target is looked for, frame: targets the kit draws (`#form`, `#loading`, `#load-error`, …) included.
+ */
+export function notInPage(to: string | null, screen: Screen, frameDraws: ReadonlySet<string>): string | null {
+  if (to === null) return null;
+  if (to.startsWith("retired:")) return "retired";
+  const m = /^frame:([a-z-]+)#([a-z-]+)$/.exec(to);
+  if (m && m[1] === screen && frameDraws.has(m[2]!)) return "the frame draws it";
+  return null;
+}
+
+/**
+ * The parity items whose mark isn't drawn, each as `<id> → <target>`: an item is looked for in its state's marks
+ * (`where`, by target) or else the read state's (`drawn`); an unmapped item is always missing; a target the page
+ * never draws (`notInPage`) is left to whoever does.
+ */
+export function missingMarks(
+  screen: Screen,
+  items: readonly (readonly [string, ParityItem])[],
+  drawn: ReadonlySet<string>,
+  where: Readonly<Record<string, ReadonlySet<string>>>,
+  frameDraws: ReadonlySet<string>,
+): string[] {
+  return items
+    .filter(([, it]) => it.to === null || (notInPage(it.to, screen, frameDraws) === null && !(where[it.to] ?? drawn).has(it.to)))
+    .map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
 }
 
 /** The parity items of one screen (shared/settings/parity/<screen>.json, gathered: `to` is a declaration, a part, or a frame part). */
@@ -507,7 +566,8 @@ export function parityItemsOf(screen: Screen): [string, ParityItem][] {
  * Registers the R1 render test for one screen. `parts` names the screen's component module and the exports holding
  * its words, views and editors. The test renders the screen's page over its forms in four states and asserts:
  * - every parity item of the screen is found by its `data-item` mark: `frame:<screen>#loading` while reading,
- *   `#load-error` when the read failed, `#save-error` when the save failed, every other item in the read state;
+ *   `#load-error` when the read failed, `#save-error` when the save failed, every other item in the read state; a
+ *   `retired:` target and a frame part the frame itself draws (`frameDrawnParts`) are left out (`notInPage`);
  * - each state's own mark is drawn, the read state draws neither loading nor load-error, and the failure banners
  *   carry the screen's read-failed words and the save-failed sentence.
  */
@@ -572,7 +632,11 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
       [`frame:${screen}#load-error`]: marksOf(readFailed),
       [`frame:${screen}#save-error`]: marksOf(saveFailed),
     };
-    const missing = items.filter(([, it]) => it.to === null || !(where[it.to] ?? drawn).has(it.to)).map(([id, it]) => `${id} → ${it.to ?? "(unmapped)"}`);
+    // The frame's own parts are the frame's tests' to find; a part both claim would be found by neither.
+    const frameDraws = frameDrawnParts();
+    const both = [...kitDrawnParts()].filter((p) => frameDraws.has(p));
+    assert.deepEqual(both, [], `r1: frame: parts both the frame (SettingsDialog.tsx) and the kit (src/components/form/) mark`);
+    const missing = missingMarks(screen, items, drawn, where, frameDraws);
     assert.deepEqual(missing, [], `${screen}: parity items missing their data-item mark`);
     const stateMarks: Record<string, Set<string>> = {
       [`frame:${screen}#form`]: drawn,
@@ -695,12 +759,9 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
     };
     const unsaid: string[] = [];
     for (const [id, it] of items) {
-      if (!it.to || !it.text) continue;
+      if (!it.to || !it.text || notInPage(it.to, screen, frameDraws) !== null) continue;
       const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
-      for (const q of quotesOf(it.text)) {
-        if (parts.unquoted?.[id]?.[q]) continue;
-        if (!inside.includes(q)) unsaid.push(`${id} → ${it.to}: "${q}"`);
-      }
+      for (const q of unsaidWords(it.text, inside, Object.keys(parts.unquoted?.[id] ?? {}))) unsaid.push(`${id} → ${it.to}: "${q}"`);
     }
     assert.deepEqual(unsaid, [], `${screen}: parity items whose quoted words aren't inside their marked element`);
     // The exemptions hold too: each names one of its item's quoted words, and one the page doesn't draw there.
@@ -711,8 +772,12 @@ export async function r1Render<S extends Screen>(screen: S, parts: R1Parts): Pro
         stale.push(`${id}: no such parity item of ${screen}`);
         continue;
       }
-      const inside = textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" "));
-      for (const word of Object.keys(words)) {
+      if (notInPage(it.to, screen, frameDraws) !== null) {
+        stale.push(`${id}: ${it.to} isn't looked for in the page (${notInPage(it.to, screen, frameDraws)})`);
+        continue;
+      }
+      const inside = plainQuotes(textOf(elementsOf(renders[it.to] ?? ready, it.to).join(" ")));
+      for (const word of Object.keys(words).map(plainQuotes)) {
         if (!quotesOf(it.text).includes(word)) stale.push(`${id}: "${word}" isn't one of its quoted words`);
         else if (inside.includes(word)) stale.push(`${id}: "${word}" is drawn inside ${it.to}: take it off unquoted`);
       }

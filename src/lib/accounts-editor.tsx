@@ -452,19 +452,21 @@ export function drawAccountsEditor(props: EditorProps<any>, ctx: AccountsEditorC
                     </button>
                   </Show>
                 </Show>
-                <button
-                  type="button"
-                  class="button button-sm"
-                  data-local="Replace Key"
-                  data-item="accounts.api-keys#replace"
-                  disabled={keyBusyNow()}
-                  onClick={() => {
-                    hideShown();
-                    setKeyReplacing((s) => ({ ...s, [props.provider]: true }));
-                  }}
-                >
-                  Replace
-                </button>
+                <Show when={!acts().remove.asking()}>
+                  <button
+                    type="button"
+                    class="button button-sm"
+                    data-local="Replace Key"
+                    data-item="accounts.api-keys#replace"
+                    disabled={keyBusyNow()}
+                    onClick={() => {
+                      hideShown();
+                      setKeyReplacing((s) => ({ ...s, [props.provider]: true }));
+                    }}
+                  >
+                    Replace
+                  </button>
+                </Show>
                 <ButtonRow action={acts().remove} label="Remove" look="destructive" confirmCopy={{ confirm: "Remove Key", cancel: "Cancel" }} />
               </span>
               <Show when={r()!.saved && !r()!.command && !info().revealAllowed}>

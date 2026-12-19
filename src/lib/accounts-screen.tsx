@@ -790,6 +790,8 @@ export function createAccountsScreen(forms: readonly FormBinding<any>[], t: Tran
             if (row()?.command) return "A command key isn't checked.";
             return keyBusyNow() ? "One action is running." : null;
           },
+          // Remove Key's inline question replaces the row's other actions until it is answered or cancelled.
+          hidden: () => (keyActions.get(provider)?.remove.asking() ?? null) !== null,
         });
       set = { remove, test };
       keyActions.set(provider, set);

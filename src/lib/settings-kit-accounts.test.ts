@@ -46,6 +46,7 @@ import type {
 import type { AccountPart, AccountsLive } from "./settings-forms/accounts";
 import { createAccountsLive, makeAccountsForm } from "./settings-forms/accounts";
 import { compileSsr } from "./settings-kit/r1.test.helper";
+import { actionLook } from "./settings-kit/actions";
 import { announcement, unannounce } from "./ui-state";
 import { takeBackError } from "./take-back";
 import { plainCells } from "./settings-kit/cells";
@@ -659,6 +660,47 @@ test("take-back refusal stays on its row and reads the accounts again", async ()
   await sc.state.bindings.takeBack("h-2").press(async () => true);
   assert.equal(takeBackError(moved), "Desk can't be reached.");
   assert.equal(count(srv, "GET", "/api/claude/accounts"), 1);
+});
+
+test("while Remove Key asks, Replace and Test are hidden and Cancel sends nothing; a Claude login action running locks the form's Claude rows (ACC-014)", async () => {
+  const { srv, form, sc } = await setup({ open: "claude" });
+  let answer!: (yes: boolean) => void;
+  const reply = new Promise<boolean>((r) => (answer = r));
+  const keyTest = sc.state.bindings.key("deepseek").test;
+  assert.equal(actionLook(keyTest).hidden(), false);
+  const pressing = sc.state.bindings.key("deepseek").remove.press(() => reply);
+  await waitFor(() => sc.state.bindings.key("deepseek").remove.asking() !== null);
+  assert.equal(actionLook(keyTest).hidden(), true, "Test hides while Remove Key's question is open");
+  assert.equal(writes(srv).length, 0, "asking asks once and sends nothing yet");
+  answer(false);
+  await pressing;
+  assert.equal(actionLook(keyTest).hidden(), false, "back after Cancel");
+  assert.equal(writes(srv).length, 0);
+  // A Claude login action running locks the screen's form rows (old `busy`, ACC-014).
+  const claude = baseClaude();
+  claude.logins = claude.logins.map((l) => (l.id === "l-2" ? { ...l, standing: { state: "limited", until: NOW + 3_600_000, window: "five_hour" } } : l));
+  const second = await setup({ open: "claude", init: { claude } });
+  let release!: (r: Response) => void;
+  const held = new Promise<Response>((r) => (release = r));
+  second.srv.custom = (path, method) => (method === "POST" && path.endsWith("/clear") ? held : null);
+  assert.equal(second.form.field("accounts.claude-logins").disabled(), null);
+  const clear = second.sc.state.bindings.login("l-2", false).clear.press(async () => true);
+  await waitFor(() => second.form.field("accounts.claude-logins").disabled() !== null);
+  assert.match(second.form.field("accounts.claude-logins").disabled() ?? "", /One action is running\./);
+  release(Response.json(second.srv.s.claude));
+  await clear;
+  assert.equal(second.form.field("accounts.claude-logins").disabled(), null);
+});
+
+test("an OpenAI sign-in another tab started shows its step when the part opens and polls it; closing cancels it (ACC-096)", async () => {
+  const flow: OpenAiLoginFlow = { state: "code", userCode: "ZZZZ", url: "https://auth.openai.com/codex", expiresAt: NOW + 900_000 };
+  const { srv, sc } = await setup({ open: "openai", init: { openai: { signedIn: false, codexAppSignedIn: false, meshSharesLogins: false, apiKeysOnly: false, flow } } });
+  assert.deepEqual(sc.state.ui.openaiFlow[0](), flow, "the running sign-in is adopted on open");
+  await waitFor(() => count(srv, "GET", "/api/settings/accounts/openai/login") >= 1);
+  srv.s.loginPoll = [];
+  srv.s.openai = { ...srv.s.openai, flow: null };
+  await sc.state.closeVisit();
+  assert.equal(sc.state.ui.openaiFlow[0](), null);
 });
 
 test("ACC-054: closing Settings mid-sign-in cancels the Claude and OpenAI sign-ins", async () => {

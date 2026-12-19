@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, fixtureInBuild, firstLoadFiles, measureFirstLoad, measureSettings } from "./bundle-size.ts";
+import { FIND_FACTS_MODULE, FIRST_LOAD_LIMIT, SETTINGS_FRAME_LIMIT, SETTINGS_FRAME_MODULE, SETTINGS_LATER_LIMIT, findFactsInFrame, fixtureInBuild, firstLoadFiles, measureFirstLoad, measureSettings } from "./bundle-size.ts";
 
 function fixture() {
   const dist = mkdtempSync(join(tmpdir(), "sova-bundle-size-"));
@@ -119,4 +119,21 @@ test("any module under server/typing-fixture/ folded into another chunk is caugh
   manifest.graph["/assets/screen.js"]!.modules = ["src/components/GeneralSettings.tsx", "server/typing-fixture/renamed-data.ts"];
   writeFileSync(join(folded, "assets", "sova-chunks.json"), JSON.stringify(manifest));
   assert.deepEqual(fixtureInBuild(folded), ["server/typing-fixture/renamed-data.ts"], "a fixture module folded into a screen's chunk is caught even with no marker");
+});
+
+test("the Settings frame guard catches find-facts readers in its static closure, never a lazy import()", () => {
+  assert.deepEqual(findFactsInFrame(settingsFixture()), [], "a clean build holds no fact readers in the frame");
+  const manifestOf = (dist: string) => JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as { graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }> };
+  const withReaders = settingsFixture();
+  const bad = manifestOf(withReaders);
+  bad.graph["/assets/find-facts.js"] = { module: FIND_FACTS_MODULE, modules: [FIND_FACTS_MODULE], imports: [], dynamic: [], css: [] };
+  bad.graph["/assets/frame.js"]!.imports.push("/assets/find-facts.js");
+  writeFileSync(join(withReaders, "assets", "sova-chunks.json"), JSON.stringify(bad));
+  assert.deepEqual(findFactsInFrame(withReaders), [FIND_FACTS_MODULE], "a statically imported reader chunk is caught");
+  const lazy = settingsFixture();
+  const good = manifestOf(lazy);
+  good.graph["/assets/find-facts.js"] = { module: FIND_FACTS_MODULE, modules: [FIND_FACTS_MODULE], imports: [], dynamic: [], css: [] };
+  good.graph["/assets/frame.js"]!.dynamic.push("/assets/find-facts.js");
+  writeFileSync(join(lazy, "assets", "sova-chunks.json"), JSON.stringify(good));
+  assert.deepEqual(findFactsInFrame(lazy), [], "a chunk the frame loads by import() is not in its closure");
 });

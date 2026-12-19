@@ -171,6 +171,12 @@ describe("where it runs", () => {
     assert.equal(fact(rowCardOf(session(), opts()), "Computer"), undefined);
     assert.equal(fact(rowCardOf(session({ cwd: "/home/me/work/a" }), opts({ home: "/home/me" })), "Folder"), "~/work/a");
   });
+  test("the labels an extension shows on the row are facts under their own names, after the computer, in the row's order", () => {
+    const c = rowCardOf(session(), opts({ host: "studio", labels: [{ name: "Project", value: "web-shop" }, { name: "Branch", value: "fix-rounding" }] }));
+    assert.deepEqual(labels(c), ["Folder", "Computer", "Project", "Branch", "Last active"]);
+    assert.equal(fact(c, "Branch"), "fix-rounding");
+    assert.deepEqual(labels(rowCardOf(session(), opts({ labels: [] }))), ["Folder", "Last active"]);
+  });
 });
 
 test("a fact with nothing to say is left out: no empty text on any card", () => {

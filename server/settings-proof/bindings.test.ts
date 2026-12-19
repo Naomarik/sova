@@ -1,21 +1,23 @@
 // Run: pnpm test -- server/settings-proof/bindings.test.ts
 // Every declared setting and button has its proof's binding (al_1 a3), or waits as pending with why (the
-// whole setting, or one place of it as "<id> × <context>"). The pending list only shrinks: settings-proof/pending.json names each one allowed to wait, and a binding
+// whole setting, or one place of it as "<id> × <context>"). The pending list only shrinks: settings-proof/pending/<screen>.json names each one allowed to wait, and a binding
 // that isn't there yet fails, as does an entry for one that no longer waits. A place whose thing outlives no save
-// (`opened: {none}`) is listed with its reason in settings-proof/none.json, so each one is reviewed, one proven in a test
+// (`opened: {none}`) is listed with its reason in settings-proof/none/<screen>.json, so each one is reviewed, one proven in a test
 // file of its own too (proveOnePlace refuses one not listed).
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { CONTEXTS, isFact, settingsList } from "../../shared/settings";
 import { ACTION_PARTS, PARTS_OF_ACTIONS } from "../../shared/settings/action-parts.test.helper";
+import { readParity } from "../../shared/settings/parity-files.test.helper";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { confirmOf, followersOf, isActionBinding, isPending, nonePlaces, ownModules, partsFailures, pendingPlaces, provenElsewhere, restartEntry, restartPlaces, type Bound } from "./engine.test.helper";
+import { readRegistry } from "./registry.test.helper";
 
 const rows = SERVER_BINDINGS as Record<string, Bound | undefined>;
-const allowed: string[] = JSON.parse(readFileSync(new URL("./pending.json", import.meta.url), "utf8")).pending;
-const reviewedNone: string[] = JSON.parse(readFileSync(new URL("./none.json", import.meta.url), "utf8")).none;
-const reviewedRestarts: string[] = JSON.parse(readFileSync(new URL("./restart.json", import.meta.url), "utf8")).restart;
+const allowed: string[] = readRegistry("pending", "pending");
+const reviewedNone: string[] = readRegistry("none", "none");
+const reviewedRestarts: string[] = readRegistry("restart", "restart");
 
 test("every declaration but a read-only fact has a row, and no row names something undeclared", () => {
   const ids = settingsList().filter((d) => !isFact(d)).map((d) => d.id);
@@ -26,26 +28,26 @@ test("every declaration but a read-only fact has a row, and no row names somethi
 test("the pending list only shrinks", () => {
   const pending = Object.entries(rows).flatMap(([id, b]) => (!b ? [] : isPending(b) ? [id] : pendingPlaces(id, b)));
   assert.deepEqual(pending.filter((id) => !allowed.includes(id)), [], "newly pending: bind it instead");
-  assert.deepEqual(allowed.filter((id) => !pending.includes(id)), [], "proven now: take it off settings-proof/pending.json");
+  assert.deepEqual(allowed.filter((id) => !pending.includes(id)), [], "proven now: take it off settings-proof/pending/<screen>.json");
 });
 
 test("every proven place is a place Sova knows", () => {
   for (const [id, b] of Object.entries(rows)) if (b && !isPending(b)) for (const c of Object.keys(b.places)) assert.ok(c in CONTEXTS, `${id}: ${c}`);
 });
 
-test("every place with nothing that outlives a save is a reviewed entry of settings-proof/none.json, word for word", () => {
+test("every place with nothing that outlives a save is a reviewed entry of settings-proof/none/<screen>.json, word for word", () => {
   const none = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : nonePlaces(id, b)));
-  assert.deepEqual(none.filter((n) => !reviewedNone.includes(n)), [], "a {none} not reviewed: list it in settings-proof/none.json, or drive its handle, or make it {pending}");
+  assert.deepEqual(none.filter((n) => !reviewedNone.includes(n)), [], "a {none} not reviewed: list it in settings-proof/none/<screen>.json, or drive its handle, or make it {pending}");
   // One proven in a test file of its own is checked there word for word (proveOnePlace refuses one not listed); here it
   // must be a place the binding sends there.
   const elsewhere = Object.entries(rows).flatMap(([id, b]) => (b && !isPending(b) ? provenElsewhere(id, b) : []));
   const there = (n: string) => elsewhere.some((e) => n.startsWith(`${e.id} × ${e.context}: `));
-  assert.deepEqual(reviewedNone.filter((n) => !none.includes(n) && !there(n)), [], "listed, and no longer a {none}: take it off settings-proof/none.json");
+  assert.deepEqual(reviewedNone.filter((n) => !none.includes(n) && !there(n)), [], "listed, and no longer a {none}: take it off settings-proof/none/<screen>.json");
 });
 
-test("every place restarted before it is looked at with nothing stored is a reviewed entry of settings-proof/restart.json, and every entry is used", () => {
+test("every place restarted before it is looked at with nothing stored is a reviewed entry of settings-proof/restart/<screen>.json, and every entry is used", () => {
   const bound = Object.entries(rows).flatMap(([id, b]) => (!b || isPending(b) ? [] : restartPlaces(id, b)));
-  assert.deepEqual(bound.filter((r) => !reviewedRestarts.includes(r)), [], "a restart not reviewed: list it in settings-proof/restart.json, or make the place follow what it promises");
+  assert.deepEqual(bound.filter((r) => !reviewedRestarts.includes(r)), [], "a restart not reviewed: list it in settings-proof/restart/<screen>.json, or make the place follow what it promises");
   // One proven in a test file of its own is checked there, by proveOnePlace; here it must be a place the binding sends
   // there, whose file restarts with that reason word for word.
   const root = new URL("../../", import.meta.url);
@@ -56,7 +58,7 @@ test("every place restarted before it is looked at with nothing stored is a revi
       const file = new URL(e.file, root);
       return r.startsWith(head) && existsSync(file) && readFileSync(file, "utf8").includes(`why: ${JSON.stringify(r.slice(head.length))}`);
     });
-  assert.deepEqual(reviewedRestarts.filter((r) => !bound.includes(r) && !usedThere(r)), [], "listed, and no place restarts so: take it off settings-proof/restart.json");
+  assert.deepEqual(reviewedRestarts.filter((r) => !bound.includes(r) && !usedThere(r)), [], "listed, and no place restarts so: take it off settings-proof/restart/<screen>.json");
 });
 
 test("every follower of every declaration, bound or not, names a module of its own, so a proof can be told to be its", () => {
@@ -71,9 +73,9 @@ test("every follower of every declaration, bound or not, names a module of its o
 });
 
 test("a setting or button that asks first has its confirmation in today's Settings and in its proof; one that doesn't has neither", () => {
-  // Each declared question is an item of the parity inventory (shared/settings/parity.json, kind "confirm"),
+  // Each declared question is an item of the parity inventory (shared/settings/parity/<screen>.json, kind "confirm"),
   // mapped to "<id>#confirm", on every screen whose items are mapped: the declaration holds today's screen's.
-  const parity = JSON.parse(readFileSync(new URL("../../shared/settings/parity.json", import.meta.url), "utf8")) as { screens: Record<string, string>; items: Record<string, { kind: string; to: string | null }> };
+  const parity = readParity();
   const unmapped: string[] = JSON.parse(readFileSync(new URL("../../shared/settings/undeclared.json", import.meta.url), "utf8")).screens;
   const asking = settingsList().filter((d) => confirmOf(d));
   const shown = new Set(Object.values(parity.items).filter((i) => i.kind === "confirm").map((i) => i.to));

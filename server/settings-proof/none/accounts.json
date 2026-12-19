@@ -1,0 +1,16 @@
+{
+  "none": [
+    "accounts.tab × page: each opening of Accounts reads it; a screen already open stays on the tab the person is on",
+    "accounts.claude-logins × project-sessions: the card's options are listed anew at each ask",
+    "accounts.claude-logins × server: the Transport agent asks at each check",
+    "accounts.claude-order × project-sessions: the card's options are listed anew at each ask",
+    "accounts.pool-keeper × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-order × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-keeper × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-order × accounts: every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-logins × mesh: every ask and every pass is this host's one pool agent, made at the mesh's start before any save, which reads its document afresh at each",
+    "accounts.pool-logins × project-sessions: the card's options are listed anew at each ask",
+    "accounts.pool-logins × open-chats: a chat names a login anew at each ask, from this device's registry",
+    "accounts.api-keys × mesh: a peer's exchange is its own call each time, answered by this host's one login sync, made at the mesh's start before any save, that every exchange here already goes through"
+  ]
+}

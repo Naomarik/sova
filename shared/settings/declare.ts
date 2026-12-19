@@ -178,7 +178,15 @@ interface Common {
   available?: Availability;
   /** Never listed by search or shown to a chat: a key or a token. */
   secret?: true;
+  /**
+   * What search lists it as, where its label can't stand alone: a label with a placeholder ("Enable <provider>"), or
+   * one another entry of its screen shares ("Check Now", "Model"). Without it, search lists the label.
+   */
+  searchLabel?: string;
 }
+
+/** The words search lists a declaration by: its search label, or else its label. */
+export const searchLabelOf = (d: { label: string; searchLabel?: string }): string => d.searchLabel ?? d.label;
 
 /** A value of a setting as it is kept. */
 interface SettingSpec<T> extends Common {

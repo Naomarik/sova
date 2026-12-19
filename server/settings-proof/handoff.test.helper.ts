@@ -29,6 +29,7 @@ import { isSetting, type Context, type Moment, type Setting } from "../../shared
 import type { HandOff, HandOffWorld, Json } from "../../shared/settings-kit/read-point";
 import { SERVER_BINDINGS } from "./bindings.test.helper";
 import { edgesOf, isActionBinding, isPending, valuesOf, type ProofEnv, type SettingBinding } from "./engine.test.helper";
+import { readRegistry } from "./registry.test.helper";
 import { restoreFile, snapshotFile, writeKey } from "./store-io.test.helper";
 import { handOffProblems } from "../../src/lib/settings-kit/handoff-rules.test.helper";
 
@@ -81,8 +82,8 @@ export function firstDiff(a: unknown, b: unknown, at = ""): string | null {
 }
 
 const REPO = join(import.meta.dirname, "..", "..");
-/** The places whose proof is still to be bound (settings-proof/pending.json, reviewed; only ever shrinks). */
-const PENDING: readonly string[] = (JSON.parse(readFileSync(join(import.meta.dirname, "pending.json"), "utf8")) as { pending: string[] }).pending;
+/** The places whose proof is still to be bound (settings-proof/pending/<screen>.json, reviewed; only ever shrinks). */
+const PENDING: readonly string[] = readRegistry("pending", "pending");
 /** Plain JSON with the world's paths named, so a record never holds where this run's scratch dir happens to be. */
 export function normalized(v: unknown, world: HandOffWorld): Json {
   // The world's own roots, then this checkout (the code's own files a record names) and the run's home folder.
@@ -158,7 +159,7 @@ const UNWRITABLE_HERE: Partial<Record<SettingId, Elsewhere>> = Object.fromEntrie
   ...(
     ["merge-queue.on", "merge-queue.land", "merge-queue.land-here", "merge-queue.squash", "merge-queue.push", "merge-queue.delete-branches", "merge-queue.scan", "merge-queue.scan-here", "merge-queue.reuse", "merge-queue.review", "merge-queue.review-model", "merge-queue.thread-model"] as const
   ).map((id) => [id, { provenIn: "server/settings-proof/merge-queue.test.ts", why: "kept per project, in a project with a repository that file's world makes" }]),
-  // Its workers place (a worktree's setup rule) has no engine proof yet: its binding waits whole in pending.json, and the
+  // Its workers place (a worktree's setup rule) has no engine proof yet: its binding waits whole in pending/merge-queue.json, and the
   // setup rule's receiver contract is receiver-worktrees-setup-rule.test.ts.
   [
     "merge-queue.checks",
@@ -178,7 +179,7 @@ export const OUTREACH_ELSEWHERE = Object.fromEntries(
 ) as Partial<Record<SettingId, { provenIn: string; why: string }>>;
 
 /**
- * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending.json that
+ * Where a setting no world of this tier can write is proven. `pending`: the line of settings-proof/pending/<screen>.json that
  * says its proof at the kind's contexts the file can't prove is still to be bound (the setting alone, or "<id> × <context>…");
  * the line must be there, and must go once the file proves them.
  */
@@ -393,6 +394,12 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
     assert.deepEqual(leaksIn(a), [], `${h.kind} (${h.by}): the record holds what only this run has`);
   });
 
+  test(`${h.kind}: each known, outside and part-only entry names a check this record still has`, () => {
+    const names = new Set([...obliged.flatMap((c) => c.obliged.map((ctx) => `${c.id} × ${ctx} changes the record`)), ...others.map((c) => `${c.id} undeclared`)]);
+    const stale = [...Object.keys(known), ...Object.keys(opts.outside ?? {}), ...Object.keys(opts.partOnly ?? {})].filter((k) => !names.has(k));
+    assert.deepEqual(stale, [], `${h.kind}: entries naming no check (a declaration changed: an undeclared one now declared, or a follower gone): take them out`);
+  });
+
   for (const [id, e] of Object.entries(elsewhere))
     test(`${id} is written elsewhere: proven in ${e!.provenIn}${e!.pending ? `, its place here pending ("${e!.pending}")` : ""} (${e!.why})`, () => {
       // Where its save is made: its screen's own proof, or a file of its own. Each of this kind's contexts it declares a
@@ -404,7 +411,7 @@ export function handOffTests(h: HandOff, setup: () => Promise<{ env: ProofEnv; w
       if (!here.length) return assert.ok(existsSync(join(REPO, e!.provenIn)) && (screen || /proveOne(Place|Effect)\(SETTINGS\["/.test(readFileSync(join(REPO, e!.provenIn), "utf8"))), `${id}: ${e!.provenIn} is gone, or is neither its screen's proof nor a file of one-place proofs`);
       const unproven = here.filter((ctx) => !provesThere(id as SettingId, ctx, e!.provenIn));
       if (e!.pending) {
-        assert.ok(PENDING.includes(e!.pending), `${id}: "${e!.pending}" isn't in settings-proof/pending.json: its place is bound now, so ${e!.provenIn} must prove it (take \`pending\` out)`);
+        assert.ok(PENDING.includes(e!.pending), `${id}: "${e!.pending}" isn't in settings-proof/pending/<screen>.json: its place is bound now, so ${e!.provenIn} must prove it (take \`pending\` out)`);
         assert.ok(unproven.length > 0, `${id}: ${e!.provenIn} proves it at every context now: take \`pending\` out`);
         const covers = (ctx: string) => e!.pending === id || e!.pending === `${id} × ${ctx}` || e!.pending!.startsWith(`${id} × ${ctx} × `);
         assert.deepEqual(unproven.filter((ctx) => !covers(ctx)), [], `${id}: "${e!.pending}" doesn't cover these contexts`);

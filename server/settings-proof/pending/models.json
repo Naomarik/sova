@@ -1,0 +1,33 @@
+{
+  "pending": [
+    "models.providers-off × overseer",
+    "models.providers-off × merge-queue × opened",
+    "models.providers-off × open-chats",
+    "models.models-off × overseer",
+    "models.models-off × merge-queue × opened",
+    "models.models-off × open-chats",
+    "models.request-limits × models × pi-config/extensions/provider-limits/index.ts",
+    "models.request-limits × models × pi-config/extensions/provider-limits/stream.ts",
+    "models.request-limits × models × server/chat-manager.ts",
+    "models.providers-off × models × server/default-start.ts",
+    "models.providers-off × models × server/session-profile-routes.ts",
+    "models.providers-off × models × pi-config/extensions/model-policy/index.ts",
+    "models.providers-off × models × pi-config/extensions/command-palette/index.ts",
+    "models.providers-off × summaries × pi-config/extensions/topic-outline/summarizers/policy-gate.ts",
+    "models.providers-off × workers × pi-config/extensions/subagents/index.ts",
+    "models.providers-off × workers × server/harness/pi/modes.ts",
+    "models.models-off × models × server/default-start.ts",
+    "models.models-off × models × server/session-profile-routes.ts",
+    "models.models-off × models × pi-config/extensions/model-policy/index.ts",
+    "models.models-off × models × pi-config/extensions/command-palette/index.ts",
+    "models.models-off × summaries × pi-config/extensions/topic-outline/summarizers/policy-gate.ts",
+    "models.models-off × workers × pi-config/extensions/subagents/index.ts",
+    "models.models-off × workers × server/harness/pi/modes.ts",
+    "models.subagent-providers-off × workers × pi-config/extensions/subagents/index.ts",
+    "models.subagent-providers-off × workers × server/harness/pi/modes.ts",
+    "models.subagent-providers-off × workers × server/overseer.ts",
+    "models.subagent-models-off × workers × pi-config/extensions/subagents/index.ts",
+    "models.subagent-models-off × workers × server/harness/pi/modes.ts",
+    "models.subagent-models-off × workers × server/overseer.ts"
+  ]
+}

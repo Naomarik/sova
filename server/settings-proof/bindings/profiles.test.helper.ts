@@ -459,6 +459,18 @@ export const PROFILES_BINDINGS = {
         // The Overseer's conversation open before the save: its next start names and takes the new default at once.
         opened: { take: async (env) => (await import("./overseer.test.helper")).aConversation(env), observe: async (h, env) => overseerOutcome(await overseerStart(env, h as Conversation)) },
       },
+      teams: [
+        {
+          by: "pi-config/extensions/subagents/index.ts",
+          pending:
+            "a team's start runs in pi-config's subagents extension, in a chat's own process: proven by its receiver contract, server/settings-proof/receiver-subagent-profiles.test.ts on feat/settings-process-b (a chat with no pick starts its team on the default, re-read at the next team), not yet on this branch",
+        },
+        { by: "server/playbook-runs/env.ts", pending: "a playbook run's teams take the default when the run starts: needs a playbook and a run started in-process, both proof profiles with team roles of their own" },
+      ],
+      workers: [
+        { by: "server/modes/engine.ts", pending: "the routes a chat with no helper pick is told: both proof profiles carry this computer's starting routes, the same, so they need routes of their own first" },
+        { by: "server/playbook-runs/env.ts", pending: "a playbook run's helpers take the default's routes when the run starts: needs a playbook and a run started in-process, both proof profiles with routes of their own" },
+      ],
     },
   },
 } satisfies Record<string, SettingBinding>;

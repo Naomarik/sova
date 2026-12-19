@@ -674,6 +674,24 @@
     "evidence": "reviewed",
     "about": [
       "§app.settings-dialog/extensions"
+    ],
+    "requires": [
+      "§design.copy-deck/settings-extensions-review",
+      "§design.copy-deck/settings-extensions-page"
+    ]
+  },
+  "§design.copy-deck/settings-extensions-page": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.extensions/page"
+    ]
+  },
+  "§design.copy-deck/settings-extensions-review": {
+    "kind": "note",
+    "authority": "accepted",
+    "about": [
+      "§app.extensions/loader"
     ]
   },
   "§design.copy-deck/settings-mesh": {

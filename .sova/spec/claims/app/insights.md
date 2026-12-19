@@ -1847,7 +1847,7 @@ chips and totals, its own Needs-you rule (below) and its paging.
           <span class="psess-by board-where" title="{cwd}">Sova · started by the overseer</span>   <!-- another host's row: its host mark first, "MacBook · Sova" -->
         </div>
         <div class="psess-age" title="…">active 4m ago / 2d old · Nov 30 / <span class="board-spend">$0.29 spent</span></div>   <!-- writing: live dot · 48k tok/min; the spend line only with a spend -->
-        <div class="psess-branches">No commits yet / feat/branch-name</div>   <!-- up to 3, then +n more; none: No branch -->
+        <div class="psess-branches">No commits yet / feat/branch-name</div>   <!-- up to 3, then +n more; none: No branch (empty on a row with a labels line) -->
         <div class="psess-acts">Land (one Ready to land branch) · Session details (aria-expanded; hidden under 720px) · ⋯</div>
         <!-- no facts line: no model, workers or team chips (Session details holds them); no context ring or question count: the title glyph says both -->
         <!-- under it, its whole width: the Land confirm, a Land refusal -->
@@ -1953,11 +1953,16 @@ chips and totals, its own Needs-you rule (below) and its paging.
   summary yet" when it has neither; none while Settings' Summary line is off,
   §app.settings-dialog/general), or on a needs-you row its reason, one line, whatever that
   setting; then the
-  **where** line, muted, one line at every width (cut with an ellipsis; its `title` the cwd): the
+  **where** line, muted, one line at every width (cut with an ellipsis; its `title` the session's whole `cwd`): the
   project's name, or "{org} · {project}"; then " · started by the overseer" for a coding session
   the overseer started, " · Project verbs playbook run" for one, or " · overseer" for the
   overseer's own chat; an organization's file no project claims, its organization's name alone;
-  a session in neither, "No project · {folder}" (the cwd, `~` for home).
+  a session in neither, "No project · {folder}", its folder as the session's head names it: the cwd
+  with `~` for home, or `{target}:{folder}` for a session on a remote target, never Sova's own storage
+  folder for that target. Under it, on a row whose session carries a label an extension shows on rows,
+  the labels line (§app.extensions/shown-labels), any host's row; the title link's hover text then adds
+  each label with its name and extension. A row that draws the labels line says no "No project": its
+  where line is the folder alone (after the host mark on another host's row).
   Activity: while the session has written in the last 5 minutes (its row has a figure,
   §app.insights/session-token-rate), the live dot and `{n} tok/min`; otherwise "active {time}"
   (its last activity). Under it its age, "started today" or "{n}d old · {date}"; a Landed row
@@ -1971,7 +1976,8 @@ chips and totals, its own Needs-you rule (below) and its paging.
   any depth, at API prices". No line with nothing spent or no record. In the 116px column it is
   cut with an ellipsis if ever too long, the whole figure in its `title`.
   Branch: the project tab's branch lines and words, each branch's state in words over its name,
-  in mono (up to 3, then "+{n} more" / "Show fewer"; "No branch" when it has none; a Ready to land
+  in mono (up to 3, then "+{n} more" / "Show fewer"; "No branch" when it has none, and nothing on a
+  row that draws the labels line, the column keeping its width; a Ready to land
   branch's green dot and words), read from the session list's own branch rows: its place in line
   from the queue row, a landing time only from its readiness. A Ready to land branch the chat
   tracks, on this host's row, opens its summary (§app.project-overseer/ready-branch-popover). No cell shows an

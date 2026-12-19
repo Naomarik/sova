@@ -51,13 +51,13 @@ export const SETUP = async () => {
   return { env, world: { agentDir: scratchAgentDir, stateDir: join(scratchAgentDir, "sova"), project } };
 };
 export const OPTIONS: HandOffTestOptions = {
-  // A member's model: the policy refuses or moves it, and the default profile's helpers pick it; none follows teams.
+  // A member's model: the policy refuses or moves it; none of the four follows teams yet. (profiles.default's teams
+  // follower landed with the foundation, 78056cd03: it is obliged now, checked by the start test.)
   known: {
     "models.providers-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
     "models.models-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
     "models.subagent-providers-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
     "models.subagent-models-off undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
-    "profiles.default undeclared": "UNDECLARED: it changes a team member's model at its start; ruled a follower at teams, declaration fix pending on feat/settings-foundation",
   },
   moments: ["next-worker"], elsewhere: { ...MCP_ELSEWHERE, ...OUTREACH_ELSEWHERE },
   prepared: ["profiles.helpers"],

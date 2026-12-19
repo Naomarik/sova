@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "order": 6,
+      "id": "remote.targets",
+      "index": "- remote.targets: Remote targets. Grant: Chats can run on that machine.",
+      "reference": "Remote targets (remote.targets): The machines chats can run on over SSH, SSM, Docker or Incus.\nWhere: ~a/targets.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: no screen: only a card, or the file.\nPropose: {setting: \"sova\", id: \"remote.targets\", value: the whole list: [{name, kind, …}]}\nNeeds the person's approval: Chats can run on that machine.\nShows: a new chat.\nSpreads: no, it stays on this computer.",
+      "entry": {
+        "label": "Remote targets",
+        "file": "~a/targets.json",
+        "summary": "The machines chats can run on over SSH, SSM, Docker or Incus.",
+        "value": "the whole list: [{name, kind, …}]",
+        "grant": "Chats can run on that machine.",
+        "sync": null,
+        "live": "a new chat",
+        "screen": null
+      }
+    }
+  ]
+}

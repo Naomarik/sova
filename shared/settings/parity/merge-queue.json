@@ -1,0 +1,547 @@
+{
+  "screen": "merge-queue",
+  "prefix": "MQ",
+  "items": {
+    "MQ-001": {
+      "kind": "way-in",
+      "text": "Merge Queue tab, #/settings/merge-queue or project-specific address; project’s queue summary opens this tab at that project — saves: n/a; kept: browser; src/components/settings/MergeQueueSummary.tsx:18",
+      "to": "frame:merge-queue#way-in"
+    },
+    "MQ-002": {
+      "kind": "control",
+      "text": "“Project” sorted project names if any. Use requested or already edited project, otherwise first available — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:78",
+      "to": "frame:merge-queue#scope"
+    },
+    "MQ-003": {
+      "kind": "confirm",
+      "text": "Changing project with edits: “Your changes to {project}'s queue settings aren't saved.” Save first or discard to switch — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:110",
+      "to": "merge-queue.save-project#unsaved-switch"
+    },
+    "MQ-004": {
+      "kind": "button",
+      "text": "“Keep Editing” stays with current project and edits — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:115",
+      "to": "merge-queue.save-project#keep-editing"
+    },
+    "MQ-005": {
+      "kind": "button",
+      "text": "“Discard and Switch” drops local edits and changes project — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:126",
+      "to": "merge-queue.save-project#discard-and-switch"
+    },
+    "MQ-006": {
+      "kind": "state",
+      "text": "“Reading the projects.” then “Reading the merge queue.” — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:133",
+      "to": "frame:merge-queue#loading"
+    },
+    "MQ-007": {
+      "kind": "warning",
+      "text": "“Couldn't read the projects.” plus reason — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:134",
+      "to": "frame:merge-queue#load-error"
+    },
+    "MQ-008": {
+      "kind": "empty",
+      "text": "“No projects yet. Add one on the Projects page and its queue shows here.” — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:134",
+      "to": "frame:merge-queue#empty"
+    },
+    "MQ-009": {
+      "kind": "warning",
+      "text": "“Couldn't read this project's merge queue.” plus reason — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:149",
+      "to": "frame:merge-queue#load-error"
+    },
+    "MQ-010": {
+      "kind": "warning",
+      "text": "Unreadable project definition or queue not yet set up, settings unavailable — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:167",
+      "to": "merge-queue.setup#unavailable"
+    },
+    "MQ-011": {
+      "kind": "button",
+      "text": "“Open Its Merge Queue” closes Settings and opens project queue — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:169",
+      "to": "frame:merge-queue#load-error"
+    },
+    "MQ-012": {
+      "kind": "empty",
+      "text": "“No merge queue settings are set up for this project” with explanation of landing on its target and setup — saves: n/a; kept: project file; src/lib/setup-chat.ts:27",
+      "to": "merge-queue.setup#not-set-up"
+    },
+    "MQ-013": {
+      "kind": "button",
+      "text": "“Set Up with a Chat” when not set up, “Change Setup” otherwise; opens existing or starts new setup chat and leaves Settings — saves: action; kept: project; src/lib/setup-chat.ts:16",
+      "to": "merge-queue.setup-chat"
+    },
+    "MQ-014": {
+      "kind": "state",
+      "text": "“Opening…” during request, disabled with reason when chat cannot open — saves: n/a; kept: project; src/components/SetupChat.tsx:78",
+      "to": "merge-queue.setup-chat#opening"
+    },
+    "MQ-015": {
+      "kind": "state",
+      "text": "“Opened the setup chat.” or “Started the setup chat.” announcement — saves: n/a; kept: project; src/components/SetupChat.tsx:61",
+      "to": "merge-queue.setup-chat#opened"
+    },
+    "MQ-016": {
+      "kind": "warning",
+      "text": "Setup failure appears beside button — saves: n/a; kept: project; src/components/SetupChat.tsx:85",
+      "to": "merge-queue.setup-chat#error"
+    },
+    "MQ-017": {
+      "kind": "fact",
+      "text": "If known, suggests how to land from origin even before setup — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:192",
+      "to": "merge-queue.setup#suggestion"
+    },
+    "MQ-018": {
+      "kind": "control",
+      "text": "“Merge queue for this project” On/Off, this computer; local toggle while configured, waits during request — saves: at once; kept: computer; src/components/settings/QueueSwitch.tsx:97",
+      "to": "merge-queue.on"
+    },
+    "MQ-019": {
+      "kind": "confirm",
+      "text": "“Turn off the merge queue?” when work in line, lists counts, branches and outstanding requests; stops queue work, preserves branches, commits and spec drafts. Turning on does not restore their places — saves: n/a; kept: computer; src/lib/queue-switch.ts:51",
+      "to": "merge-queue.on#confirm"
+    },
+    "MQ-020": {
+      "kind": "keyboard",
+      "text": "Escape cancels turn-off confirmation without closing Settings — saves: n/a; kept: browser; src/components/settings/QueueSwitch.tsx:60",
+      "to": "merge-queue.on#escape"
+    },
+    "MQ-021": {
+      "kind": "button",
+      "text": "“Cancel” keeps queue on — saves: action; kept: computer; src/components/settings/QueueSwitch.tsx:76",
+      "to": "merge-queue.on#cancel-off"
+    },
+    "MQ-022": {
+      "kind": "button",
+      "text": "“Turn Off Queue” confirms, “Turning Off…” while busy — saves: action; kept: computer; src/components/settings/QueueSwitch.tsx:79",
+      "to": "merge-queue.on#turn-off"
+    },
+    "MQ-023": {
+      "kind": "state",
+      "text": "On/off outcome includes whether already in requested state or how many branches taken out — saves: n/a; kept: computer; src/lib/queue-switch.ts:70",
+      "to": "merge-queue.on#outcome"
+    },
+    "MQ-024": {
+      "kind": "warning",
+      "text": "Refused switch shows reason — saves: n/a; kept: computer; src/components/settings/QueueSwitch.tsx:108",
+      "to": "merge-queue.on#refused"
+    },
+    "MQ-025": {
+      "kind": "state",
+      "text": "“The merge queue is off for this project.” Chats merge on request, settings read-only; “Turn the queue on to change its setup.” — saves: n/a; kept: computer; src/lib/queue-switch.ts:27",
+      "to": "merge-queue.on#off-note"
+    },
+    "MQ-026": {
+      "kind": "fact",
+      "text": "“From {target} at {short commit}” and row source chips “Project file”, “This computer”, “Set by Sova” — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:339",
+      "to": "merge-queue.source"
+    },
+    "MQ-027": {
+      "kind": "warning",
+      "text": "Project folder file differs from target: displayed values are target’s — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:347",
+      "to": "merge-queue.source#differs"
+    },
+    "MQ-028": {
+      "kind": "state",
+      "text": "Project-file controls disabled if queue off, edits blocked, waiting save or busy. Block reason above groups — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:274",
+      "to": "merge-queue.save-project#blocked"
+    },
+    "MQ-029": {
+      "kind": "control",
+      "text": "“How it lands” shows effective selection and source, disabled when off or busy — saves: action; kept: computer or project file; src/components/settings/MergeQueueLandHow.tsx:77",
+      "to": "merge-queue.land"
+    },
+    "MQ-030": {
+      "kind": "option",
+      "text": "“Merge locally” default; moves local target to tested commit — saves: action; kept: computer or project file; src/lib/merge-queue-requests.ts:38",
+      "to": "merge-queue.land#local"
+    },
+    "MQ-031": {
+      "kind": "option",
+      "text": "“Pull request on GitHub” push and open request, merge on GitHub — saves: action; kept: computer or project file; src/lib/merge-queue-requests.ts:39",
+      "to": "merge-queue.land#github-pr"
+    },
+    "MQ-032": {
+      "kind": "option",
+      "text": "“Merge request on GitLab” push and open request, merge on GitLab — saves: action; kept: computer or project file; src/lib/merge-queue-requests.ts:40",
+      "to": "merge-queue.land#gitlab-mr"
+    },
+    "MQ-033": {
+      "kind": "option",
+      "text": "“Push branch only” push to origin, open request yourself — saves: action; kept: computer or project file; src/lib/merge-queue-requests.ts:41",
+      "to": "merge-queue.land#push-branch"
+    },
+    "MQ-034": {
+      "kind": "button",
+      "text": "“Clear Override” only if editable computer selection wins; restores project choice for next Land — saves: action; kept: computer; src/components/settings/MergeQueueLandHow.tsx:84",
+      "to": "merge-queue.land-here#clear"
+    },
+    "MQ-035": {
+      "kind": "fact",
+      "text": "“Suggested from origin” with reason where known — saves: n/a; kept: project; src/components/settings/MergeQueueLandHow.tsx:101",
+      "to": "merge-queue.land#suggested"
+    },
+    "MQ-036": {
+      "kind": "warning",
+      "text": "GitHub or GitLab sign-in prerequisite where applicable — saves: n/a; kept: computer; src/components/settings/MergeQueueLandHow.tsx:102",
+      "to": "merge-queue.land#sign-in"
+    },
+    "MQ-037": {
+      "kind": "control",
+      "text": "“Keep it” appears only after picking a different landing method — saves: action; kept: browser; src/components/settings/MergeQueueLandHow.tsx:107",
+      "to": "merge-queue.land-here"
+    },
+    "MQ-038": {
+      "kind": "option",
+      "text": "“This computer only” default, wins over project file — saves: action; kept: computer; src/components/settings/MergeQueueLandHow.tsx:111",
+      "to": "merge-queue.land-here#this-computer"
+    },
+    "MQ-039": {
+      "kind": "option",
+      "text": "“Project file” shared by everyone running Sova on repo — saves: action; kept: project file; src/components/settings/MergeQueueLandHow.tsx:112",
+      "to": "merge-queue.land#project-file"
+    },
+    "MQ-040": {
+      "kind": "button",
+      "text": "“Save on This Computer” applies from next Land — saves: action; kept: computer; src/components/settings/MergeQueueLandHow.tsx:120",
+      "to": "merge-queue.land-here#save"
+    },
+    "MQ-041": {
+      "kind": "button",
+      "text": "“Save to Project File” through project save; disabled with reason when blocked — saves: action; kept: project file; src/components/settings/MergeQueueLandHow.tsx:120",
+      "to": "merge-queue.land#save"
+    },
+    "MQ-042": {
+      "kind": "button",
+      "text": "“Cancel” drops pending choice; controls wait while saving — saves: action; kept: browser; src/components/settings/MergeQueueLandHow.tsx:123",
+      "to": "merge-queue.land-here#cancel"
+    },
+    "MQ-043": {
+      "kind": "state",
+      "text": "Own success, waiting or error message next to method — saves: n/a; kept: project; src/components/settings/MergeQueueLandHow.tsx:128",
+      "to": "merge-queue.land-here#status"
+    },
+    "MQ-044": {
+      "kind": "fact",
+      "text": "“Lands into” target branch — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:366",
+      "to": "merge-queue.target"
+    },
+    "MQ-045": {
+      "kind": "control",
+      "text": "“One commit per branch” local only, off by default. On: lands changes and docs in one tested commit — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:371",
+      "to": "merge-queue.squash"
+    },
+    "MQ-046": {
+      "kind": "control",
+      "text": "“Push after each landing” local only, defaults to whether origin exists; disabled without origin: “This project has no origin, so nothing is pushed.” — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:376",
+      "to": "merge-queue.push"
+    },
+    "MQ-047": {
+      "kind": "fact",
+      "text": "“Private names” set up and count or “Not set up”, plus applicability to selected scan — saves: n/a; kept: computer; src/lib/merge-queue-scan.ts:56",
+      "to": "merge-queue.names"
+    },
+    "MQ-048": {
+      "kind": "control",
+      "text": "“Delete branches when cleaning up” off by default, from next cleanup; automatic cleanup removes folder then branch, last commit recoverable — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:384",
+      "to": "merge-queue.delete-branches"
+    },
+    "MQ-049": {
+      "kind": "control",
+      "text": "Effective scan and source, disabled while busy or off — saves: action; kept: computer or project file; src/components/settings/MergeQueueScan.tsx:73",
+      "to": "merge-queue.scan"
+    },
+    "MQ-050": {
+      "kind": "option",
+      "text": "“Names and secrets” default, private names, keys and tokens — saves: action; kept: computer or project file; src/lib/merge-queue-scan.ts:23",
+      "to": "merge-queue.scan#names-and-secrets"
+    },
+    "MQ-051": {
+      "kind": "option",
+      "text": "“Secrets only” no name checks or waiting for names — saves: action; kept: computer or project file; src/lib/merge-queue-scan.ts:24",
+      "to": "merge-queue.scan#secrets-only"
+    },
+    "MQ-052": {
+      "kind": "option",
+      "text": "“Off” no scan when pushing or publishing — saves: action; kept: computer or project file; src/lib/merge-queue-scan.ts:25",
+      "to": "merge-queue.scan#off"
+    },
+    "MQ-053": {
+      "kind": "button",
+      "text": "“Clear Override” only for editable computer override, reverts to project setting — saves: action; kept: computer; src/components/settings/MergeQueueScan.tsx:80",
+      "to": "merge-queue.scan-here#clear"
+    },
+    "MQ-054": {
+      "kind": "control",
+      "text": "“Keep it” appears after choosing a different scan level — saves: action; kept: browser; src/components/settings/MergeQueueScan.tsx:100",
+      "to": "merge-queue.scan-here"
+    },
+    "MQ-055": {
+      "kind": "option",
+      "text": "“This computer only” default, takes precedence next run — saves: action; kept: computer; src/components/settings/MergeQueueScan.tsx:104",
+      "to": "merge-queue.scan-here#this-computer"
+    },
+    "MQ-056": {
+      "kind": "option",
+      "text": "“Project file” shared by repo — saves: action; kept: project file; src/components/settings/MergeQueueScan.tsx:105",
+      "to": "merge-queue.scan#project-file"
+    },
+    "MQ-057": {
+      "kind": "button",
+      "text": "“Save on This Computer” saves local choice — saves: action; kept: computer; src/components/settings/MergeQueueScan.tsx:113",
+      "to": "merge-queue.scan-here#save"
+    },
+    "MQ-058": {
+      "kind": "button",
+      "text": "“Save to Project File” saves separately, disabled with reason when project edit blocked — saves: action; kept: project file; src/components/settings/MergeQueueScan.tsx:113",
+      "to": "merge-queue.scan#save"
+    },
+    "MQ-059": {
+      "kind": "button",
+      "text": "“Cancel” abandons scan edit; controls wait while saving — saves: action; kept: browser; src/components/settings/MergeQueueScan.tsx:116",
+      "to": "merge-queue.scan-here#cancel"
+    },
+    "MQ-060": {
+      "kind": "state",
+      "text": "Own status or error message after save or clearing override — saves: n/a; kept: project; src/components/settings/MergeQueueScan.tsx:121",
+      "to": "merge-queue.scan-here#status"
+    },
+    "MQ-061": {
+      "kind": "fact",
+      "text": "Caption summarizes declared checks and mandatory vs optional counts; otherwise “The test command” or “No checks” — saves: n/a; kept: project file; src/lib/merge-queue-settings.ts:15",
+      "to": "merge-queue.checks#caption"
+    },
+    "MQ-062": {
+      "kind": "control",
+      "text": "Per declared check, named time limit in whole minutes, 1–30, starts at project timeout — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:401",
+      "to": "merge-queue.checks"
+    },
+    "MQ-063": {
+      "kind": "warning",
+      "text": "Invalid minutes remain typed, specific time limit error holds save and closing; never commit prior number — saves: n/a; kept: browser; src/lib/merge-queue-settings.ts:88",
+      "to": "merge-queue.checks#time-limit-problem"
+    },
+    "MQ-064": {
+      "kind": "control",
+      "text": "“Reruns failed files” per declared check, project’s existing value — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:414",
+      "to": "merge-queue.checks"
+    },
+    "MQ-065": {
+      "kind": "control",
+      "text": "When each check runs, initially as declared — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:416",
+      "to": "merge-queue.checks"
+    },
+    "MQ-066": {
+      "kind": "option",
+      "text": "“Every time” for required checks — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:420",
+      "to": "merge-queue.checks#every-time"
+    },
+    "MQ-067": {
+      "kind": "option",
+      "text": "“Only when picked” optional — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:421",
+      "to": "merge-queue.checks#only-when-picked"
+    },
+    "MQ-068": {
+      "kind": "button",
+      "text": "“Show {n} More” after first 4, “Show Fewer” collapses — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:433",
+      "to": "merge-queue.checks#show-more"
+    },
+    "MQ-069": {
+      "kind": "control",
+      "text": "“Reuse passes from identical code” on by default unless no checks or unset; occasional re-check on landing, off runs again — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:439",
+      "to": "merge-queue.reuse"
+    },
+    "MQ-070": {
+      "kind": "fact",
+      "text": "“Longest a check runs” 30 min — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:446",
+      "to": "merge-queue.fixed#longest-check"
+    },
+    "MQ-071": {
+      "kind": "fact",
+      "text": "“Setup” number of steps and names, or “None” — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:452",
+      "to": "merge-queue.before-checks#setup"
+    },
+    "MQ-072": {
+      "kind": "fact",
+      "text": "“Install” declared inputs and limit or “None” — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:455",
+      "to": "merge-queue.before-checks#install"
+    },
+    "MQ-073": {
+      "kind": "fact",
+      "text": "“Regenerated files” paths, command and limit or “None”, hint for conflicts limited to these paths — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:460",
+      "to": "merge-queue.before-checks#regenerated"
+    },
+    "MQ-074": {
+      "kind": "fact",
+      "text": "“A failed setup” tried again once, default after 60 seconds — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:469",
+      "to": "merge-queue.fixed#setup-retry"
+    },
+    "MQ-075": {
+      "kind": "control",
+      "text": "“Review each landing” project choice; cannot enable without review folder on target; explains requirement — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:475",
+      "to": "merge-queue.review"
+    },
+    "MQ-076": {
+      "kind": "fact",
+      "text": "“Instructions” review kit, folder and count when present, otherwise “None” — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:488",
+      "to": "merge-queue.review-kit"
+    },
+    "MQ-077": {
+      "kind": "button",
+      "text": "“Open Folder” / “Close Folder” when kit exists; “Review instructions” read-only, change on a branch through queue — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:483",
+      "to": "merge-queue.review-kit#open-folder"
+    },
+    "MQ-078": {
+      "kind": "fact",
+      "text": "“Time limit” default 20 min, tried twice then queue pauses — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:506",
+      "to": "merge-queue.fixed#review-time-limit"
+    },
+    "MQ-079": {
+      "kind": "fact",
+      "text": "“Instructions” lists playbooks in order or “None”; notes when project folder differs — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:525",
+      "to": "merge-queue.thread-playbooks"
+    },
+    "MQ-080": {
+      "kind": "button",
+      "text": "“Open Folder” / “Close Folder” when playbooks exist. “Merge thread instructions” Sova first then project; project wins — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:518",
+      "to": "merge-queue.thread-playbooks#open-folder"
+    },
+    "MQ-081": {
+      "kind": "fact",
+      "text": "“Fresh chat” describes long-running thread with UniiChat memory and when it is replaced — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:535",
+      "to": "merge-queue.fixed#fresh-chat"
+    },
+    "MQ-082": {
+      "kind": "fact",
+      "text": "Each “Model” shows pick or “Same as new chats”, resolved model today and reason when applicable — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:678",
+      "to": "merge-queue.review-model#shown"
+    },
+    "MQ-083": {
+      "kind": "button",
+      "text": "“Change” review model and thinking, next review only; current review keeps its pick — saves: at once; kept: computer; src/components/settings/MergeQueueSettings.tsx:690",
+      "to": "merge-queue.review-model#choose"
+    },
+    "MQ-084": {
+      "kind": "button",
+      "text": "“Change” merge thread model and thinking, next fresh thread only — saves: at once; kept: computer; src/components/settings/MergeQueueSettings.tsx:691",
+      "to": "merge-queue.thread-model#choose"
+    },
+    "MQ-085": {
+      "kind": "button",
+      "text": "“Use New-Chat Model” clears explicit choice, shown only with pick; no edit buttons if read-only — saves: at once; kept: computer; src/components/settings/MergeQueueSettings.tsx:684",
+      "to": "merge-queue.review-model#use-new-chat-model"
+    },
+    "MQ-086": {
+      "kind": "warning",
+      "text": "Model failure “Couldn't save it:” plus reason; actions disabled during write — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:700",
+      "to": "merge-queue.review-model#save-error"
+    },
+    "MQ-087": {
+      "kind": "fact",
+      "text": "“Merge copy” path shortened to home — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:541",
+      "to": "merge-queue.where#merge-copy"
+    },
+    "MQ-088": {
+      "kind": "fact",
+      "text": "“Submodules” only if present, fetched from own remotes each run — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:546",
+      "to": "merge-queue.where#submodules"
+    },
+    "MQ-089": {
+      "kind": "fact",
+      "text": "“Git LFS” only when used, fetches files each run — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:551",
+      "to": "merge-queue.where#lfs"
+    },
+    "MQ-090": {
+      "kind": "warning",
+      "text": "Git LFS missing on machine — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:554",
+      "to": "merge-queue.where#lfs-missing"
+    },
+    "MQ-091": {
+      "kind": "state",
+      "text": "Gather project changes across tabs, reapply over newer target values, hold dialog close; no footer save for project file — saves: n/a; kept: browser; src/lib/merge-queue-settings.ts:175",
+      "to": "merge-queue.save-project#gather"
+    },
+    "MQ-092": {
+      "kind": "state",
+      "text": "Changed count or first invalid field; disable confirming when invalid, locked or unchanged — saves: n/a; kept: browser; src/components/settings/MergeQueueSettings.tsx:587",
+      "to": "merge-queue.save-project#count"
+    },
+    "MQ-093": {
+      "kind": "button",
+      "text": "“Discard Changes” clears project edits, disabled while busy — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:602",
+      "to": "merge-queue.save-project#discard"
+    },
+    "MQ-094": {
+      "kind": "button",
+      "text": "“Save to {target}…” reviews changes, or “Open a PR…”, “Open an MR…” or “Push a Branch…” for hosted projects — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:611",
+      "to": "merge-queue.save-project"
+    },
+    "MQ-095": {
+      "kind": "confirm",
+      "text": "“Confirm the save” lists each change and exact destination; local one unchecked commit effective next landing, branch deletion next cleanup. Hosted applies once merged — saves: n/a; kept: project file; src/components/settings/MergeQueueSettings.tsx:619",
+      "to": "merge-queue.save-project#confirm"
+    },
+    "MQ-096": {
+      "kind": "button",
+      "text": "“Cancel” returns to edits, disabled while busy — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:632",
+      "to": "merge-queue.save-project#cancel"
+    },
+    "MQ-097": {
+      "kind": "button",
+      "text": "“Save to {target}” commits, “Saving…” while busy — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:635",
+      "to": "merge-queue.save-project#commit"
+    },
+    "MQ-098": {
+      "kind": "button",
+      "text": "“Save When It Finishes” if checking locally; save waits behind run — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:635",
+      "to": "merge-queue.save-project#when-it-finishes"
+    },
+    "MQ-099": {
+      "kind": "button",
+      "text": "“Open a PR” publishes GitHub request, not local commit — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:280",
+      "to": "merge-queue.save-project#open-pr"
+    },
+    "MQ-100": {
+      "kind": "button",
+      "text": "“Open an MR” publishes GitLab request — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:280",
+      "to": "merge-queue.save-project#open-mr"
+    },
+    "MQ-101": {
+      "kind": "button",
+      "text": "“Push a Branch” pushes settings change for manual request — saves: action; kept: project file; src/components/settings/MergeQueueSettings.tsx:280",
+      "to": "merge-queue.save-project#push-branch"
+    },
+    "MQ-102": {
+      "kind": "state",
+      "text": "Confirmation reports target and short commit, if pushed with next landing; hosted request number or pushed branch and when effective — saves: n/a; kept: project; src/lib/merge-queue-settings.ts:208",
+      "to": "merge-queue.save-project#outcome"
+    },
+    "MQ-103": {
+      "kind": "button",
+      "text": "Open resulting PR or MR link if supplied — saves: action; kept: browser; src/components/settings/MergeQueueSettings.tsx:568",
+      "to": "merge-queue.save-project#open-link"
+    },
+    "MQ-104": {
+      "kind": "state",
+      "text": "Waiting save banner lists changes, indicates waiting behind current check or release — saves: n/a; kept: computer; src/components/settings/MergeQueueSettings.tsx:354",
+      "to": "merge-queue.save-project#waiting"
+    },
+    "MQ-105": {
+      "kind": "warning",
+      "text": "“The waiting save couldn't be applied.” lists changes and reason — saves: n/a; kept: computer; src/lib/merge-queue-settings.ts:197",
+      "to": "merge-queue.save-project#waiting-failed"
+    },
+    "MQ-106": {
+      "kind": "button",
+      "text": "“Cancel Save” cancels waiting or failed save unless busy; “Cancelled the waiting save. Nothing changed.” — saves: action; kept: computer; src/components/settings/MergeQueueSettings.tsx:358",
+      "to": "merge-queue.save-project#cancel-waiting"
+    },
+    "MQ-107": {
+      "kind": "warning",
+      "text": "“Couldn't save the queue settings.” with reason and unchanged target — saves: n/a; kept: project; src/components/settings/MergeQueueSettings.tsx:564",
+      "to": "frame:merge-queue#save-error"
+    },
+    "MQ-108": {
+      "kind": "state",
+      "text": "New project version keeps staged edits, updates untouched fields; save writes only changes, including not adding an untouched push choice — saves: action; kept: project file; src/lib/merge-queue-settings.test.ts:118 [from the test cross-check]",
+      "to": "merge-queue.save-project#rebase"
+    }
+  },
+  "dropped": {}
+}

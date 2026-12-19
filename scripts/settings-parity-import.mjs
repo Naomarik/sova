@@ -1,24 +1,27 @@
 #!/usr/bin/env node
-// Bring the parity inventory of today's Settings into shared/settings/parity.json: one entry per numbered
-// item (`- [ ] GEN-001 (control) …`), its kind and wording, and where it maps (`to`). Mappings already made are
-// kept while the item's kind and wording stay the same (a changed item is cleared for review);
-// a new item arrives unmapped (`to: null`), which the parity gate (shared/settings/parity.test.ts) refuses
-// on any screen that has its declarations. An item that is gone from the inventory is kept and reported:
-// an item leaves only by a decision the user made, written in `dropped` by hand.
+// Bring the parity inventory of today's Settings into shared/settings/parity/<screen>.json: one entry per numbered
+// item (`- [ ] GEN-001 (control) …`), its kind and wording, and where it maps (`to`). Each screen has its own
+// file, naming its prefix; mappings already made are kept while the item's kind and wording stay the same (a changed
+// item is cleared for review); a new item arrives unmapped (`to: null`), which the parity gate
+// (shared/settings/parity.test.ts) refuses on any screen that has its declarations. An item that is gone from the
+// inventory is kept and reported: an item leaves only by a decision the user made, written in `dropped` by hand.
 //
 // Usage: node scripts/settings-parity-import.mjs <inventory.md>
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const file = join(dirname(fileURLToPath(import.meta.url)), "..", "shared", "settings", "parity.json");
+const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "shared", "settings", "parity");
 const src = process.argv[2];
 if (!src) {
   console.error("usage: node scripts/settings-parity-import.mjs <inventory.md>");
   process.exit(2);
 }
-const current = JSON.parse(readFileSync(file, "utf8"));
-const items = { ...current.items };
+const files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+const docs = files.map((name) => ({ name, doc: JSON.parse(readFileSync(join(dir, name), "utf8")) }));
+const byPrefix = new Map(docs.map(({ name, doc }) => [doc.prefix, { name, doc }]));
+const all = { items: Object.assign({}, ...docs.map(({ doc }) => doc.items)), dropped: Object.assign({}, ...docs.map(({ doc }) => doc.dropped)) };
+const items = { ...all.items };
 const seen = new Set();
 let added = 0;
 for (const line of readFileSync(src, "utf8").split("\n")) {
@@ -35,8 +38,12 @@ for (const line of readFileSync(src, "utf8").split("\n")) {
     items[id] = { kind, text, to: null };
   }
 }
-const gone = Object.keys(items).filter((id) => !seen.has(id) && !(current.dropped ?? {})[id]);
-const order = (a, b) => (a.split("-")[0] === b.split("-")[0] ? a.localeCompare(b) : 0);
-const sorted = Object.fromEntries(Object.entries(items).sort(([a], [b]) => order(a, b)));
-writeFileSync(file, `${JSON.stringify({ ...current, items: sorted }, null, 2)}\n`);
-console.log(`${Object.keys(sorted).length} items, ${added} new${gone.length ? `; no longer in the inventory (kept): ${gone.join(", ")}` : ""}`);
+const gone = Object.keys(items).filter((id) => !seen.has(id) && !(all.dropped ?? {})[id]);
+const known = new Set(docs.map(({ doc }) => doc.prefix));
+const orphan = Object.keys(items).filter((id) => !known.has(id.split("-")[0]));
+if (orphan.length) throw new Error(`no parity file for these prefixes: ${[...new Set(orphan.map((id) => id.split("-")[0]))].join(", ")}`);
+for (const { name, doc } of docs) {
+  const mine = Object.fromEntries(Object.entries(items).filter(([id]) => id.startsWith(`${doc.prefix}-`)).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(join(dir, name), `${JSON.stringify({ ...doc, items: mine }, null, 2)}\n`);
+}
+console.log(`${Object.keys(items).length} items, ${added} new${gone.length ? `; no longer in the inventory (kept): ${gone.join(", ")}` : ""}`);

@@ -107,7 +107,9 @@ export const PUBLIC_LINKS = screen("public-links", {
     default: "",
     store: "share-account-token",
     key: "",
-    save: "immediate",
+    // Pasted, it is staged with the panel's other fields and written by Save Changes (src/lib/public-links.ts, the
+    // draft's save); Remove Token is its own button, acting at once (public-links.remove-token).
+    save: "staged",
     followers: [{ context: "public-links", when: "at-once", note: "the Cloudflare Account tunnel runs with it", by: ["server/share/tunnel/account-token.ts"] }],
   }),
   "public-links.log-visitors": setting<boolean>({

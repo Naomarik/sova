@@ -37,6 +37,7 @@ import {
 } from "./agents-board";
 import type { BranchStage, BranchState } from "./project-sessions";
 import { teamKey } from "./insights";
+import { cwdLabel } from "./remote-session";
 import { encodeSessionTokens } from "../../shared/session-tokens-wire";
 
 const NOW = Date.parse("2026-09-27T15:00:00.000Z");
@@ -453,21 +454,35 @@ test("the folded Landed line names the newest finished session, and when it land
   assert.equal(latestLanded(undefined), undefined);
 });
 
-test("where line: project, org · project, who started it, or no project and the folder", () => {
-  const folder = (p: string) => p.replace("/home/me", "~");
+test("where line: project, org · project, who started it, or the folder; \"No project\" only on a row with no labels", () => {
+  const folder = (s: Pick<SessionSummary, "cwd" | "target" | "remoteCwd">) => cwdLabel(s, "/home/me");
   const project = (kind: "overseer" | "coding" | "folder", extra = {}) => ({ projectId: "p", projectName: "Sova", kind, ...extra });
-  const w = (extra: Partial<SessionSummary>) => whereLine({ cwd: "/home/me/notes", ...extra }, folder);
-  assert.equal(w({}), "No project · ~/notes");
-  assert.equal(w({ project: project("folder") }), "Sova");
-  assert.equal(w({ project: project("coding", { operator: true }) }), "Sova");
-  assert.equal(w({ project: project("coding") }), "Sova · started by the overseer");
-  assert.equal(w({ project: project("coding", { onboard: true }) }), "Sova · Project verbs playbook run");
-  assert.equal(w({ project: project("overseer") }), "Sova · overseer");
-  assert.equal(w({ project: project("folder"), folderOrg: { orgId: "o", orgName: "Acme", projectId: "p", projectName: "Sova" } }), "Acme · Sova");
-  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "gathering" } }), "Acme · Site");
-  assert.equal(w({ org: { orgId: "o", orgName: "Acme", kind: "other" } }), "Acme", "a workspace file no project claims: its org");
-  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "coding" } }), "Acme · Site · started by the overseer");
-  assert.equal(w({ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "overseer" } }), "Acme · Site · overseer");
+  const NONE = Symbol("the folder alone");
+  // Each session's line on a row with no labels line; on a row that shows an extension's labels the line is the same,
+  // except that a session with neither project nor org says its folder alone (NONE: the part after "No project · ").
+  const cases: [Partial<SessionSummary>, string, typeof NONE | null][] = [
+    [{}, "No project · ~/notes", NONE],
+    // A remote session's folder as the head says it: its target and the folder there, never Sova's storage path.
+    [{ cwd: "/home/me/.pi/agent/sova/targets/kim--fix-rounding/home/dev/repo" }, "No project · kim--fix-rounding:/home/dev/repo", NONE],
+    [{ target: "kim--fix-rounding", remoteCwd: "/home/dev/repo" }, "No project · kim--fix-rounding:/home/dev/repo", NONE],
+    [{ project: project("folder") }, "Sova", null],
+    [{ project: project("coding", { operator: true }) }, "Sova", null],
+    [{ project: project("coding") }, "Sova · started by the overseer", null],
+    [{ project: project("coding", { onboard: true }) }, "Sova · Project verbs playbook run", null],
+    [{ project: project("overseer") }, "Sova · overseer", null],
+    [{ project: project("folder"), folderOrg: { orgId: "o", orgName: "Acme", projectId: "p", projectName: "Sova" } }, "Acme · Sova", null],
+    [{ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "gathering" } }, "Acme · Site", null],
+    [{ org: { orgId: "o", orgName: "Acme", kind: "other" } }, "Acme", null], // a workspace file no project claims: its org
+    [{ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "coding" } }, "Acme · Site · started by the overseer", null],
+    [{ org: { orgId: "o", orgName: "Acme", projectName: "Site", kind: "overseer" } }, "Acme · Site · overseer", null],
+  ];
+  for (const [extra, plain, labelled] of cases) {
+    const s = { cwd: "/home/me/notes", ...extra };
+    assert.equal(whereLine(s, folder), plain, JSON.stringify(extra));
+    assert.equal(whereLine(s, folder, false), plain, "no labels line: today's words");
+    assert.equal(whereLine(s, folder, true), labelled === NONE ? plain.replace(/^No project · /, "") : plain, `with labels: ${JSON.stringify(extra)}`);
+    assert.doesNotMatch(whereLine(s, folder, true), /No project/);
+  }
 });
 
 test("search also finds a session by its project's or org's name and the session list's branches", () => {

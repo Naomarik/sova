@@ -1,0 +1,12 @@
+{
+  "none": [
+    "outreach.sender × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
+    "outreach.sender × outreach: the relay reads outreach.json at each peer's request; none made before the save is answered after it",
+    "outreach.numbers × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
+    "outreach.numbers × overseer: the guard is made at each of the Overseer's file-tool calls (server/overseer-deny.ts); none made before the save is used after it",
+    "outreach.labels × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
+    "outreach.accept-from × outreach: the relay reads outreach.json at each peer's request; none made before the save is answered after it",
+    "outreach.paused × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save",
+    "outreach.org-senders × outreach: a send resolves its sender, number and pause when it runs (server/outreach/core.ts send); a held send runs this step at its release, after the save"
+  ]
+}

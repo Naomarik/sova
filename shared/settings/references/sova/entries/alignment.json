@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "order": 12,
+      "id": "alignment.style",
+      "index": "- alignment.style: Alignment. Spreads by sync.",
+      "reference": "Alignment (alignment.style): How readily align plans, in what voice, and whether it draws.\nWhere: ~a/mode-align.json (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Alignment.\nPropose: {setting: \"sova\", id: \"alignment.style\", value: {version: 1, style, visuals, eagerness?}}\nNeeds the person's approval: never\nShows: open chats' next message; Visuals in chats started after.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "Alignment",
+        "file": "~a/mode-align.json",
+        "summary": "How readily align plans, in what voice, and whether it draws.",
+        "value": "{version: 1, style, visuals, eagerness?}",
+        "grant": null,
+        "sync": "settings:mode-align.json",
+        "live": "open chats' next message; Visuals in chats started after",
+        "screen": "Settings → Alignment"
+      }
+    },
+    {
+      "order": 13,
+      "id": "alignment.review",
+      "index": "- alignment.review: Adversarial review. Spreads by sync.",
+      "reference": "Adversarial review (alignment.review): A read-only reviewer on risky plans.\nWhere: ~s/settings.json (alignment.review) (~a is this chat's own agent folder, ~s Sova's folder in it; a card names the setting, never a path). Changed at: Settings → Alignment.\nPropose: {setting: \"sova\", id: \"alignment.review\", value: true or false}\nNeeds the person's approval: never\nShows: chats started after.\nSpreads: to the person's other computers, when sync is on.",
+      "entry": {
+        "label": "Adversarial review",
+        "file": "~s/settings.json (alignment.review)",
+        "summary": "A read-only reviewer on risky plans.",
+        "value": "true or false",
+        "grant": null,
+        "sync": "settings:sova/settings.json",
+        "live": "chats started after",
+        "screen": "Settings → Alignment"
+      }
+    }
+  ]
+}

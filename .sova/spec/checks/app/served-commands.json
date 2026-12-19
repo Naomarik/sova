@@ -1,30 +1,30 @@
 {
   "§app.served-commands/route": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "at": "2026-12-18T13:56:04.189Z",
+    "commit": "62b583889f2d7166c0cac185ff8327883ac71bc3",
     "recordSha": "442649e4e61fb499997a028430794b70f842eeab4e5496670ed6ab2d8227a703",
-    "wordsSha256": "c51d24e2925decb3a3086313ffd8d7c32a6b0081c8922eed4aa9ec4eecaa7fbc",
+    "wordsSha256": "1e1fd486d0c68fd4581f34d492d359e3ddfecd1b199da76719f98356245a8c94",
     "files": [
       {
         "path": "agents/server/commands/overview.md",
         "state": "present",
-        "sha256": "5bf2204d0027c6c30386afb8786cb943cf3e64d463720641158fe2441039a8d7"
+        "sha256": "e7da611a35107f6dcf3c2b0878592e0b9cd66e0db65c4830a721404646ffbb60"
       },
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "0b4d3ad1be6bceb12b3791287f5cfaf0c14eeaa89c85853173f766cc7ef6c0d9"
+        "sha256": "8fa5b1810a85599fea63247de3fa3747fcec37b834074ae6b1f2f4132bd24819"
       },
       {
         "path": "docs/customization.md",
         "state": "present",
-        "sha256": "5c5bfe7084c236fb375f00835ef4f03d9cf1c6a02c01a1a6213f7f68b706026f"
+        "sha256": "4bcd02225731775d63a88a891f46533332e887226fbf9305656c68fd80e3c180"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
       },
       {
         "path": "server/commands-inventory.test.ts",
@@ -34,7 +34,7 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "4197a3d07b107f1836b032524b6493723ea116ab430ddfd9922dd24d3c216e90"
+        "sha256": "8d9d46d5f4bd24f79d70b658fa3131047deb322934e99a1f8d8275bf68f51c59"
       },
       {
         "path": "server/commands-inventory/fixtures/frames.ts.txt",
@@ -64,7 +64,7 @@
       {
         "path": "server/commands-routes.test.ts",
         "state": "present",
-        "sha256": "2c8b1e0b91aff3f71ba69415273fb98a905e2b014ea7c7c57a4ec750a33a09d8"
+        "sha256": "d4fc607db3899af73110983bd7c195f797c3d6aa19eef3fa24fd1db70c9e5a4c"
       },
       {
         "path": "server/commands-routes.ts",
@@ -79,12 +79,12 @@
       {
         "path": "server/extension-openings.integration.test.ts",
         "state": "present",
-        "sha256": "034e514c448b6d2c5b94a5376cbf17bd0cd35ac325e09482ea65bc5605397646"
+        "sha256": "6742e0aab9109817969cae0ee66f0044387fc4f00b21f351bfd67c2a991a80db"
       },
       {
         "path": "server/extensions.ts",
         "state": "present",
-        "sha256": "e7394b012e6beff514d5997c474006511f9da157de9ccf7f6d9a7013147ef1a3"
+        "sha256": "671ae59445d79f8f5a57c8f18afdff208cc222d096088e7c35921626361092b6"
       },
       {
         "path": "server/mesh/access.ts",
@@ -94,9 +94,9 @@
       {
         "path": "shared/extension-contract.ts",
         "state": "present",
-        "sha256": "fcfa23217c546f3a7b9ad72f6558887ce616dc7f13b755258ad101cd510e40d6"
+        "sha256": "5b3a443edb886f37cd1294cb7b465f7a8d4c530eb8a7473e4fa51d84eedea226"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/commands-routes.test.ts (the number served is 25)."
+    "note": "Read server/commands-routes.ts (serves EXTENSION_CONTRACT) and shared/extension-contract.ts (26) at e5fc393d9; route test asserts 26; core-builder ran pnpm test (all unit files pass), extension-openings integration (34 pass), typecheck and build green."
   }
 }

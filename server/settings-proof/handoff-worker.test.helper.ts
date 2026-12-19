@@ -53,13 +53,7 @@ export const OPTIONS: HandOffTestOptions = {
     // Proof Mine's helpers reach a worker while they are the chat's helper profile: this computer's default one.
     "profiles.helpers": async (env) => writeFileSync(join(env.agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: MINE })),
   },
-  known: {
-    // Ruled a declaration correction, no product change: agent_spawn takes no kind of work, and a worker with no model
-    // runs on the chat's, so in the extension only the team paths read the helper profile (subagentsNow); the routes
-    // reach workers as the chat is told them (server/modes/engine.ts recomputeRoutes). The helper profile leaves a
-    // plain worker's record unchanged, asserted here until the corrected declaration (closeout-A) reaches this branch.
-    "profiles.helpers × workers changes the record": "ruled a declaration correction (closeout-A): the helper profile leaves a plain worker's record unchanged",
-  },
+
   outside: {
     // The plan a chat hands its workers rides the mode engine's event (server/modes/engine.ts publishWorkerModes): proven
     // at a real worker by the witness's proveOnePlace; its receiver (the worker's prompt carries the event's card) in

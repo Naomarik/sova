@@ -12,7 +12,7 @@
  * server makes to the Overseer's chat in server/overseer.ts is one of these, and each passes checkModel (a rule below
  * reads them, so a new send is driven here too). The typed message is also the engine's one-place proof of each list at
  * the Overseer (proveOnePlace: each value saved through Settings → Models, the Overseer's own conversation held across
- * the saves); its explorer's spawn waits as pending (pending.json). Unit tier: the proof's in-process app and chats in
+ * the saves); its explorer's spawn waits as pending (pending/models.json). Unit tier: the proof's in-process app and chats in
  * this process; every request is refused before it leaves.
  *
  * Time: about 2.5 s, over the unit tier's 2 s target, and nearly all of it is importing the proof's in-process app

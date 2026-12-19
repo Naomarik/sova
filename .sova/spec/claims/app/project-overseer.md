@@ -1032,7 +1032,10 @@ judgement.
   overseer's own state (exists, busy, unread, paused, settings, usage) and `coding`, each coding
   session as the project records it (title, who started it, working or idle and its workers, age,
   the branch and target it recorded, `inRoot`, `later`, the recorded merge and removal times), with
-  none of git's facts. `GET /api/projects/:pid/overseer/worktrees` answers `{available, reason?,
+  none of git's facts. It, and every answer of its routes that carries the same state, takes the
+  label pairs the session list reads (`labels=`, as the session routes take them,
+  §app.extensions/list-top-filter): each record then has `labels`, the named labels this computer
+  holds for that session; a request naming none, or naming them wrongly, gets the answer as before. `GET /api/projects/:pid/overseer/worktrees` answers `{available, reason?,
   sessions}`: whether the root can have worktrees and every row with git's facts (worktree folder,
   state, merged, ahead, uncommitted, branch gone, new commits since a merge). It adopts `later`
   worktrees one at a time, reads the worktrees side by side (at most 5 git reads at once, the
@@ -1185,7 +1188,9 @@ group name. On it:
   "No summary yet" when it has none; none while Settings' Summary line is off,
   §app.settings-dialog/general, as on the board); then a third line, as the board's where line but without the
   project's own name: "Started by the overseer" only when the overseer started it, or "Project verbs
-  playbook run" for one; a row run in the project root says "In the project root: {reason}";
+  playbook run" for one; a row run in the project root says "In the project root: {reason}"; under
+  it, as on the board, the labels line of a session carrying a label an extension shows on rows
+  (§app.extensions/shown-labels);
 - its age, by the board's rule (§app.insights/session-token-rate): while it has written in the
   last 5 minutes, the live dot and its tokens a minute ("1.3k tok/min"); otherwise "active {time}"
   (its last activity, not its start), under it "started today" or "{n}d old · {date}"; a finished
@@ -1196,7 +1201,8 @@ group name. On it:
   branch reads its landing words, then its name; with several, those on their way in or landed
   read "{words} · {branch}" first, then the rest by name alone (with none on its way, the first
   says its own state, so the row always has words). Up to 3, then "+{n} more" (**Show fewer** once
-  opened); "No branch" when it has none; a Ready to land branch has a small green dot before its
+  opened); "No branch" when it has none, and nothing on a row that draws the labels line
+  (§app.extensions/shown-labels), reduced rows included; a Ready to land branch has a small green dot before its
   name and its words in green, the Worktrees Ready chip's (success);
 - a Ready to land branch's name opens its summary in a popover
   (§app.project-overseer/ready-branch-popover);
@@ -1234,7 +1240,10 @@ group name. On it:
   questions (the title glyph says both).
 
 A session the page lists that isn't in this device's session list (run on another host, or not
-listed yet) draws a reduced row: the glyph's empty slot, its title, its third line, its age, its
+listed yet) draws a reduced row: the glyph's empty slot, its title, its third line (and the labels
+line: from the page's own row of that session on any computer, else from the labels this computer
+holds for it, read with the project's state; a session on another computer the page holds no row
+of has none), its age, its
 branches with Land, and a ⋯ holding only this tab's own items (none when it offers neither); no
 summary, spend, Session details or session actions.
 

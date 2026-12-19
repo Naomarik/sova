@@ -1,0 +1,5 @@
+{
+  "order": 4,
+  "key": "mesh.login-claim",
+  "text": "Claiming a login stays on its own screen: Create doesn't handle sign-ins or keys. Name it for the person: the Mesh page, Sync, Logins."
+}

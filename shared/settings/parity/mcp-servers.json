@@ -1,0 +1,362 @@
+{
+  "screen": "mcp-servers",
+  "prefix": "MCP",
+  "items": {
+    "MCP-001": {
+      "kind": "way-in",
+      "text": "MCP Servers tab, #/settings/mcp-servers, or “Open Its Settings” for a specific server: opens targeted row — saves: n/a; kept: computer; src/lib/mcp-link.ts:18",
+      "to": "frame:mcp-servers#way-in"
+    },
+    "MCP-002": {
+      "kind": "button",
+      "text": "“Add Server” opens setup dialog; list refreshes while panel is open — saves: action; kept: computer; src/components/McpSettings.tsx:28",
+      "to": "mcp-servers.servers#add"
+    },
+    "MCP-003": {
+      "kind": "state",
+      "text": "Intro and Add Server until first answer; keep prior data on later read errors — saves: n/a; kept: computer; src/components/McpSettings.tsx:32",
+      "to": "frame:mcp-servers#loading"
+    },
+    "MCP-004": {
+      "kind": "fact",
+      "text": "“Servers on this computer. Each project's own servers are on its project page.” — saves: n/a; kept: computer; src/lib/mcp.ts:11",
+      "to": "frame:mcp-servers#intro"
+    },
+    "MCP-005": {
+      "kind": "empty",
+      "text": "“No servers yet. Add one to give your chats more tools.” — saves: n/a; kept: computer; src/lib/mcp.ts:12",
+      "to": "frame:mcp-servers#empty"
+    },
+    "MCP-006": {
+      "kind": "warning",
+      "text": "“Couldn't read the MCP servers.” “Nothing was changed.” plus reason — saves: n/a; kept: computer; src/lib/mcp.ts:13",
+      "to": "frame:mcp-servers#load-error"
+    },
+    "MCP-007": {
+      "kind": "state",
+      "text": "“Add Server” or “Edit {name}”; existing address, command and secret name prefilled if supplied, never secret — saves: n/a; kept: computer; src/components/McpAddServer.tsx:32",
+      "to": "mcp-servers.servers#form"
+    },
+    "MCP-008": {
+      "kind": "keyboard",
+      "text": "Escape dismisses; form supports submission by keyboard — saves: n/a; kept: computer; src/components/McpAddServer.tsx:61",
+      "to": "mcp-servers.servers#form-keys"
+    },
+    "MCP-009": {
+      "kind": "control",
+      "text": "“How to add it” tabs; new entries start on Address; editing starts on existing kind — saves: action; kept: computer; src/components/McpAddServer.tsx:83",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-010": {
+      "kind": "option",
+      "text": "“Address” for a web server — saves: n/a; kept: computer; src/components/McpAddServer.tsx:86",
+      "to": "mcp-servers.servers#by-address"
+    },
+    "MCP-011": {
+      "kind": "option",
+      "text": "“Command” to run a program — saves: n/a; kept: computer; src/components/McpAddServer.tsx:86",
+      "to": "mcp-servers.servers#by-command"
+    },
+    "MCP-012": {
+      "kind": "option",
+      "text": "“Paste from Another Tool” only when adding — saves: n/a; kept: computer; src/components/McpAddServer.tsx:86",
+      "to": "mcp-servers.servers#by-paste"
+    },
+    "MCP-013": {
+      "kind": "control",
+      "text": "“Name” required on add, trimmed, fixed on edit; cannot use sova in any case — saves: action; kept: computer; src/components/McpAddServer.tsx:95",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-014": {
+      "kind": "warning",
+      "text": "“There's already a server named {name}.” prevents submission — saves: n/a; kept: computer; src/lib/mcp.ts:118",
+      "to": "mcp-servers.servers#name-taken"
+    },
+    "MCP-015": {
+      "kind": "control",
+      "text": "“Address” nonblank for Address, trimmed — saves: action; kept: computer; src/components/McpAddServer.tsx:104",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-016": {
+      "kind": "control",
+      "text": "“Command” nonblank for Command, trimmed — saves: action; kept: computer; src/components/McpAddServer.tsx:107",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-017": {
+      "kind": "control",
+      "text": "“Paste from Another Tool” multiline, nonblank for Paste — saves: action; kept: computer; src/components/McpAddServer.tsx:111",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-018": {
+      "kind": "control",
+      "text": "“Secret's Name” only for Command; required with secret, letters, digits and underscores; cannot start with digit — saves: action; kept: computer; src/components/McpAddServer.tsx:125",
+      "to": "mcp-servers.servers"
+    },
+    "MCP-019": {
+      "kind": "control",
+      "text": "Optional masked “Secret” except Paste. “Saved on this computer only. Never shown again and never copied to your other computers.” — saves: action; kept: computer; src/components/McpAddServer.tsx:127",
+      "to": "mcp-servers.secrets"
+    },
+    "MCP-020": {
+      "kind": "warning",
+      "text": "Field or server error shown without leaving form — saves: n/a; kept: computer; src/components/McpAddServer.tsx:129",
+      "to": "mcp-servers.servers#problems"
+    },
+    "MCP-021": {
+      "kind": "button",
+      "text": "“Cancel” leaves without saving — saves: action; kept: computer; src/components/McpAddServer.tsx:133",
+      "to": "mcp-servers.servers#cancel"
+    },
+    "MCP-022": {
+      "kind": "button",
+      "text": "“Add and Check” creates and checks new entry only when complete and not sending — saves: action; kept: computer; src/components/McpAddServer.tsx:136",
+      "to": "mcp-servers.add-server"
+    },
+    "MCP-023": {
+      "kind": "button",
+      "text": "“Save and Check” writes edited entry and checks under same gate — saves: action; kept: computer; src/components/McpAddServer.tsx:136",
+      "to": "mcp-servers.edit-server"
+    },
+    "MCP-024": {
+      "kind": "button",
+      "text": "“Close” dismisses result row after submission — saves: action; kept: computer; src/components/McpAddServer.tsx:163",
+      "to": "mcp-servers.servers#close"
+    },
+    "MCP-025": {
+      "kind": "button",
+      "text": "Named expandable row: kind, tool count, current state, opens details — saves: action; kept: computer; src/components/McpServerRow.tsx:276",
+      "to": "mcp-servers.servers#row"
+    },
+    "MCP-026": {
+      "kind": "state",
+      "text": "“Waiting for You” for approval — saves: n/a; kept: computer; src/lib/mcp.ts:37",
+      "to": "mcp-servers.approve#waiting"
+    },
+    "MCP-027": {
+      "kind": "state",
+      "text": "“Off” — saves: n/a; kept: computer; src/lib/mcp.ts:38",
+      "to": "mcp-servers.new-chats#off"
+    },
+    "MCP-028": {
+      "kind": "state",
+      "text": "“Needs Sign-in” — saves: n/a; kept: computer; src/lib/mcp.ts:39",
+      "to": "mcp-servers.sign-ins#needed"
+    },
+    "MCP-029": {
+      "kind": "state",
+      "text": "“Failed” — saves: n/a; kept: computer; src/lib/mcp.ts:40",
+      "to": "mcp-servers.check#failed"
+    },
+    "MCP-030": {
+      "kind": "state",
+      "text": "“Connected” — saves: n/a; kept: computer; src/lib/mcp.ts:41",
+      "to": "mcp-servers.check#connected"
+    },
+    "MCP-031": {
+      "kind": "state",
+      "text": "“No Check yet” — saves: n/a; kept: computer; src/lib/mcp.ts:42",
+      "to": "mcp-servers.check#none-yet"
+    },
+    "MCP-032": {
+      "kind": "fact",
+      "text": "“Replaced in {project} by that project's {name}.” where project supplies its own — saves: n/a; kept: computer; src/lib/mcp.ts:69",
+      "to": "mcp-servers.servers#replaced-in-project"
+    },
+    "MCP-033": {
+      "kind": "warning",
+      "text": "“This entry uses the name sova, which is Sova's own, so it won't run.” — saves: n/a; kept: computer; src/lib/mcp.ts:21",
+      "to": "mcp-servers.servers#reserved-name"
+    },
+    "MCP-034": {
+      "kind": "control",
+      "text": "“New Chats” switch follows saved preference for future chats; hidden for reserved entry, disabled during action — saves: at once; kept: computer; src/components/McpServerRow.tsx:285",
+      "to": "mcp-servers.new-chats"
+    },
+    "MCP-035": {
+      "kind": "warning",
+      "text": "Action errors visible whether row open or closed; row actions disabled during writes — saves: n/a; kept: computer; src/components/McpServerRow.tsx:294",
+      "to": "mcp-servers.servers#action-failed"
+    },
+    "MCP-036": {
+      "kind": "confirm",
+      "text": "Waiting non-refused server: “This server runs nothing until you approve it.” or “This server changed, so it needs your approval again.” — saves: n/a; kept: computer; src/components/McpServerRow.tsx:299",
+      "to": "mcp-servers.approve#confirm"
+    },
+    "MCP-037": {
+      "kind": "fact",
+      "text": "“Runs” command when present — saves: n/a; kept: computer; src/components/McpServerRow.tsx:306",
+      "to": "mcp-servers.servers#runs"
+    },
+    "MCP-038": {
+      "kind": "fact",
+      "text": "“Address” when present — saves: n/a; kept: computer; src/components/McpServerRow.tsx:314",
+      "to": "mcp-servers.servers#address"
+    },
+    "MCP-039": {
+      "kind": "fact",
+      "text": "“Values” if declared — saves: n/a; kept: computer; src/components/McpServerRow.tsx:321",
+      "to": "mcp-servers.servers#values"
+    },
+    "MCP-040": {
+      "kind": "fact",
+      "text": "“Secrets” names if required — saves: n/a; kept: computer; src/components/McpServerRow.tsx:327",
+      "to": "mcp-servers.secrets#names"
+    },
+    "MCP-041": {
+      "kind": "warning",
+      "text": "“Runs the newest version each start.” for unpinned command — saves: n/a; kept: computer; src/components/McpServerRow.tsx:332",
+      "to": "mcp-servers.servers#unpinned"
+    },
+    "MCP-042": {
+      "kind": "button",
+      "text": "“Approve” grants reviewed version; changed since review asks to check and approve again — saves: action; kept: computer; src/components/McpServerRow.tsx:337",
+      "to": "mcp-servers.approve"
+    },
+    "MCP-043": {
+      "kind": "empty",
+      "text": "“No Check yet.” until checked — saves: n/a; kept: computer; src/components/McpServerRow.tsx:342",
+      "to": "mcp-servers.check#none-yet"
+    },
+    "MCP-044": {
+      "kind": "fact",
+      "text": "“Tools” only when nonempty: tool name and optional description — saves: n/a; kept: computer; src/components/McpServerRow.tsx:347",
+      "to": "mcp-servers.tools#list"
+    },
+    "MCP-045": {
+      "kind": "control",
+      "text": "“Use {tool}” for each listed tool; disabled when busy — saves: at once; kept: computer; src/components/McpServerRow.tsx:358",
+      "to": "mcp-servers.tools"
+    },
+    "MCP-046": {
+      "kind": "fact",
+      "text": "“Secrets” shown only for required named values — saves: n/a; kept: computer; src/components/McpServerRow.tsx:367",
+      "to": "mcp-servers.secrets#names"
+    },
+    "MCP-047": {
+      "kind": "fact",
+      "text": "“Last Error Lines” for nonwaiting, nonrefused servers; failed check details, recent errors by chat, sandbox or write-only context — saves: n/a; kept: computer; src/components/McpServerRow.tsx:373",
+      "to": "mcp-servers.check#errors"
+    },
+    "MCP-048": {
+      "kind": "empty",
+      "text": "“No errors from the last Check.” — saves: n/a; kept: computer; src/components/McpServerRow.tsx:377",
+      "to": "mcp-servers.check#no-errors"
+    },
+    "MCP-049": {
+      "kind": "button",
+      "text": "“Check Again” when not waiting or refused; “Checking…” and disabled during check — saves: action; kept: computer; src/components/McpServerRow.tsx:389",
+      "to": "mcp-servers.check"
+    },
+    "MCP-050": {
+      "kind": "button",
+      "text": "“Sign In” when sign-in supported and not waiting or refused — saves: action; kept: computer; src/components/McpServerRow.tsx:394",
+      "to": "mcp-servers.sign-ins#sign-in"
+    },
+    "MCP-051": {
+      "kind": "button",
+      "text": "“Edit” for computer server except reserved name — saves: action; kept: computer; src/components/McpServerRow.tsx:401",
+      "to": "mcp-servers.servers#edit"
+    },
+    "MCP-052": {
+      "kind": "button",
+      "text": "“Remove” for computer entry opens inline confirmation — saves: action; kept: computer; src/components/McpServerRow.tsx:405",
+      "to": "mcp-servers.remove-server"
+    },
+    "MCP-053": {
+      "kind": "confirm",
+      "text": "“Remove {name}? Its approval, secrets and sign-in go with it.” — saves: n/a; kept: computer; src/components/McpServerRow.tsx:410",
+      "to": "mcp-servers.remove-server#confirm"
+    },
+    "MCP-054": {
+      "kind": "button",
+      "text": "“Remove” confirms, refreshes list — saves: action; kept: computer; src/components/McpServerRow.tsx:414",
+      "to": "mcp-servers.remove-server#confirm-button"
+    },
+    "MCP-055": {
+      "kind": "button",
+      "text": "“Keep” cancels removal — saves: action; kept: computer; src/components/McpServerRow.tsx:417",
+      "to": "mcp-servers.remove-server#keep"
+    },
+    "MCP-056": {
+      "kind": "warning",
+      "text": "Refused value: “{name} isn't a saved secret, so this server won't start.” Missing secrets use the individual field instead — saves: n/a; kept: computer; src/lib/mcp.test.ts:56 [from the test cross-check]",
+      "to": "mcp-servers.secrets#refused"
+    },
+    "MCP-057": {
+      "kind": "warning",
+      "text": "Unusable settings: “{name} can't be used, so this server won't start.” per unusable entry — saves: n/a; kept: computer; src/lib/mcp.test.ts:60 [from the test cross-check]",
+      "to": "mcp-servers.servers#unusable"
+    },
+    "MCP-058": {
+      "kind": "fact",
+      "text": "“Saved on this computer.” instead of saved value — saves: n/a; kept: computer; src/components/McpServerRow.tsx:51",
+      "to": "mcp-servers.secrets#saved"
+    },
+    "MCP-059": {
+      "kind": "button",
+      "text": "“Replace” opens blank replacement field — saves: action; kept: computer; src/components/McpServerRow.tsx:54",
+      "to": "mcp-servers.secrets#replace"
+    },
+    "MCP-060": {
+      "kind": "button",
+      "text": "“Remove” immediately clears saved secret — saves: action; kept: computer; src/components/McpServerRow.tsx:57",
+      "to": "mcp-servers.remove-secret"
+    },
+    "MCP-061": {
+      "kind": "control",
+      "text": "Masked “Value of {name}” for missing or replacement secret, never redisplay saved value — saves: action; kept: computer; src/components/McpServerRow.tsx:73",
+      "to": "mcp-servers.secrets"
+    },
+    "MCP-062": {
+      "kind": "button",
+      "text": "“Save Secret” disabled when empty or busy; submits secret only to this computer — saves: action; kept: computer; src/components/McpServerRow.tsx:75",
+      "to": "mcp-servers.secrets#save"
+    },
+    "MCP-063": {
+      "kind": "button",
+      "text": "“Cancel” leaves replacement without changing secret — saves: action; kept: computer; src/components/McpServerRow.tsx:79",
+      "to": "mcp-servers.secrets#cancel"
+    },
+    "MCP-064": {
+      "kind": "keyboard",
+      "text": "Escape leaves sign-in dialog — saves: n/a; kept: computer; src/components/McpServerRow.tsx:171",
+      "to": "mcp-servers.sign-ins#keys"
+    },
+    "MCP-065": {
+      "kind": "fact",
+      "text": "“The sign-in page opens in a new tab. If it ends on a page that won't load, paste that page's address here.” — saves: n/a; kept: computer; src/components/McpServerRow.tsx:183",
+      "to": "mcp-servers.sign-ins#about"
+    },
+    "MCP-066": {
+      "kind": "control",
+      "text": "“Address from the browser” disabled until sign-in address available or while sending — saves: action; kept: computer; src/components/McpServerRow.tsx:184",
+      "to": "mcp-servers.sign-ins"
+    },
+    "MCP-067": {
+      "kind": "button",
+      "text": "“Cancel” leaves sign-in — saves: action; kept: computer; src/components/McpServerRow.tsx:188",
+      "to": "mcp-servers.sign-ins#cancel"
+    },
+    "MCP-068": {
+      "kind": "button",
+      "text": "“Open Sign-in Page” launches new tab, unavailable while starting; checks progress every 1.5 seconds — saves: action; kept: computer; src/components/McpServerRow.tsx:191",
+      "to": "mcp-servers.sign-ins#open-page"
+    },
+    "MCP-069": {
+      "kind": "button",
+      "text": "“Finish Sign-In” appears after URL available, needs nonblank return address; “Signing In…” while busy — saves: action; kept: computer; src/components/McpServerRow.tsx:195",
+      "to": "mcp-servers.sign-ins#finish"
+    },
+    "MCP-070": {
+      "kind": "warning",
+      "text": "Sign-in failure appears as inline reason — saves: n/a; kept: computer; src/components/McpServerRow.tsx:114",
+      "to": "mcp-servers.sign-ins#failed"
+    },
+    "MCP-071": {
+      "kind": "state",
+      "text": "Paste from Another Tool fills Name automatically only if exactly 1 named server in pasted definition — saves: action; kept: computer; src/lib/mcp.test.ts:84 [from the test cross-check]",
+      "to": "mcp-servers.servers#paste-name"
+    }
+  },
+  "dropped": {}
+}

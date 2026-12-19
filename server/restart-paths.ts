@@ -78,7 +78,8 @@ export const SERVER_SRC_IMPORTS: readonly string[] = [
 /** The files whose change needs `pnpm install --frozen-lockfile` before anything is built or restarted. */
 export const INSTALL_FILES: readonly string[] = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "mise.toml"];
 
-const DOC_OR_TEST = /\.md$|\.test\.[cm]?[jt]sx?$/;
+/** Docs, tests and test helpers (`*.test.helper.*`, loaded only by tests): none is code the server or the page runs. */
+const DOC_OR_TEST = /\.md$|\.test\.(?:helper\.)?[cm]?[jt]sx?$/;
 
 /** A changed file that needs the server restarted: server-side code (server/, shared/, pi-config/, migrations/, the src/
  *  files the server imports), the packages and the toolchain; never the page alone, docs or tests. */

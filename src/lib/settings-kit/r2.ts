@@ -33,6 +33,11 @@ export interface R2Edge {
   input?: string;
   /** A value picked through `field.pick(value)` (switch, choice). */
   pick?: unknown;
+  /**
+   * A malformed value that is never a user state (a choice outside its choices): sent only through the FormSpec's
+   * write, since `field.pick` throws on it (a programming error in the kit, not something a row can produce).
+   */
+  server?: unknown;
   valid: boolean;
   /** For a valid edge: the parsed value the field holds and the owner reads back (stored units, scaled). */
   value?: unknown;
@@ -153,7 +158,9 @@ export function r2Edges(decl: Setting<any>): R2Edge[] {
       const choices = decl.choices ?? [];
       const valid: R2Edge[] = choices.map((c) => ({ pick: c, valid: true, value: c, why: `choice ${shown(c)}` }));
       const bads = ["__r2_not_a_choice__", ""].filter((c) => !choices.some((x) => Object.is(x, c)));
-      const bad: R2Edge[] = bads.map((c) => ({ pick: c, valid: false, why: `not a choice: ${shown(c)}` }));
+      // Never fed through `field.pick`: the kit refuses an outside value as a programming error, so the server's
+      // refusal of it is tested through the FormSpec's write alone.
+      const bad: R2Edge[] = bads.map((c) => ({ server: c, valid: false, why: `not a choice: ${shown(c)}` }));
       return ordered([...valid, ...bad], decl.default);
     }
     case "number":
@@ -228,6 +235,11 @@ async function prepareOwnerDefault(decl: Setting<any>, world: R2World): Promise<
   await world.remove(decl.id as SettingOnlyId);
 }
 
+/** An immediate form saves as the field changes; wait for that in-flight save before changing it again or discarding. */
+async function quiesce(form: FormBinding<any>): Promise<void> {
+  if (form.spec.save === "immediate" && form.saving()) await form.save();
+}
+
 /** One generated check: its test title and what it asserts. */
 export interface R2Check {
   key: "missing" | "raw" | "limits" | "valid" | "refusal";
@@ -269,6 +281,7 @@ export const R2_CHECKS: readonly R2Check[] = [
         for (const edge of typed) {
           f.input(edge.input!);
           assert.equal(f.text(), edge.input, `${decl.id}: ${edge.why} wasn't kept as typed (the box shows ${JSON.stringify(f.text())})`);
+          await quiesce(form);
           form.discard();
         }
       } finally {
@@ -287,6 +300,7 @@ export const R2_CHECKS: readonly R2Check[] = [
         await prepareConditions(decl, form);
         const f = declOfForm(decl, form);
         for (const edge of edges) {
+          if (edge.input === undefined && edge.pick === undefined) continue; // server-only malformed value: refusal check
           applyEdge(f, edge);
           if (decl.rule) {
             const shared = check(decl.rule, edge.input ?? edge.pick);
@@ -301,6 +315,7 @@ export const R2_CHECKS: readonly R2Check[] = [
             assert.equal(f.problem(), null, `${decl.id}: the field refuses ${edge.why}: ${f.problem()}`);
             assert.deepEqual(f.value(), edge.value, `${decl.id}: the field's value for ${edge.why} is not the picked value`);
           }
+          await quiesce(form);
           form.discard();
         }
       } finally {
@@ -355,6 +370,17 @@ export const R2_CHECKS: readonly R2Check[] = [
         for (const edge of invalid) {
           await prepareConditions(decl, form);
           const before = await world.readOwner(decl.id as SettingOnlyId);
+          if (edge.input === undefined && edge.pick === undefined) {
+            // Outside a choice's list: never a user state through pick; the server's write must refuse it and write nothing.
+            const fresh = await spec.read(world.transport);
+            const next = { ...fresh.values, [decl.id]: edge.server } as typeof fresh.values;
+            const answer = await spec.write(world.transport, next, fresh);
+            assert.equal(answer.ok, false, `${decl.id}: the page's write took ${edge.why}; the server must refuse it`);
+            if (answer.ok === false) assert.equal(answer.outcome, "refused", `${decl.id}: the write of ${edge.why} did not answer refused: ${shown(answer)}`);
+            assert.deepEqual(await world.readOwner(decl.id as SettingOnlyId), before, `${decl.id}: the server's refusal of ${edge.why} changed storage`);
+            await quiesce(form);
+            continue;
+          }
           applyEdge(f, edge);
           const problem = f.problem();
           if (edge.input !== undefined) {

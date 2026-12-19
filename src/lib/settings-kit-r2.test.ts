@@ -120,8 +120,6 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
             const c = check(fieldRule!, state.raw);
             return c.ok ? null : c.message;
           }
-          if (state.picked && decl.kind === "choice") return (decl.choices ?? []).some((c) => Object.is(c, state.pickValue)) ? null : choiceSentence(decl);
-          if (state.picked && decl.kind === "switch") return typeof state.pickValue === "boolean" ? null : `${decl.label} must be on or off.`;
           return null;
         },
         dirty: () => {
@@ -137,11 +135,15 @@ function stubWorld(decls: readonly Setting<any>[], breaks: Breaks = {}): R2World
         shown: () => true,
         disabled: () => null,
         input(raw) {
+          if (decl.kind !== "number" && decl.kind !== "text") throw new Error(`stub: ${decl.id} is a ${decl.kind}: it is picked, not typed`);
           state.raw = breaks.dropHalfTyped && rule && !check(rule, raw).ok ? "" : raw;
           state.picked = false;
           state.pickValue = undefined;
         },
         pick(v) {
+          // As the G1 factory: an outside value is a programming error in the kit, never a user state.
+          if (decl.kind === "switch" && typeof v !== "boolean") throw new Error(`stub: ${decl.id} is a switch: pick true or false`);
+          if (decl.kind === "choice" && !(decl.choices ?? []).some((c) => Object.is(c, v))) throw new Error(`stub: ${decl.id} has no choice ${JSON.stringify(v)}`);
           state.raw = null;
           state.picked = true;
           state.pickValue = v;
@@ -321,10 +323,12 @@ describe("R2 generator: edges from the declaration", () => {
     assert.ok(edges.some((e) => e.valid && e.value === "ok"));
     assert.ok(edges.some((e) => !e.valid && e.message === "Only ok is taken."));
   });
-  test("a choice: every choice, plus values outside it; a switch: both states", () => {
+  test("a choice: every choice, plus values outside it sent only through the write; a switch: both states", () => {
     const ce = r2Edges(CHOICE);
     assert.deepEqual(ce.filter((e) => e.valid).map((e) => e.value), ["b", "a"], "every choice, default last");
-    assert.ok(ce.some((e) => !e.valid && e.pick === "__r2_not_a_choice__"));
+    const outside = ce.filter((e) => !e.valid);
+    assert.ok(outside.some((e) => e.server === "__r2_not_a_choice__"));
+    for (const e of outside) assert.equal(e.pick, undefined, "an outside choice is never fed through pick");
     assert.deepEqual(r2Edges(SWITCH).map((e) => e.value), [false, true]);
   });
   test("an unsupported kind is refused at generation (composite is hand-written; list/model wait for G2)", () => {

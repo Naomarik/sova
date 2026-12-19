@@ -100,12 +100,14 @@ const OWNER_ALLOWED: Record<string, { names: string[]; why: string }> = {
   "server/sova-settings.ts": { names: ["writeWebSettings"], why: "a Create chat's settings card saves a switch through the row's PUT" },
 };
 /**
- * Product modules that open this file outside the owner, and why. Neither reads a declared setting: both read
- * `workerNice` (Worker priority, a Create chat card's setting with no screen), which no declaration names yet.
+ * Product modules that take Sova's state root and name a settings.json outside the owner, and why. Neither reads a
+ * declared setting of this file: process-priority and the Create card read `workerNice` (Worker priority, a Create chat
+ * card's setting with no screen), which no declaration names yet.
  */
 const OPENS_FILE: Record<string, string> = {
   "server/process-priority.ts": "readWorkerNice reads workerNice, an undeclared key of this file (reported)",
   "server/sova-settings.ts": "the Create chat card's Worker priority reads and merges workerNice, an undeclared key of this file (reported)",
+  "server/voice/install.ts": "names <state root>/voice/settings.json, the voice store's own file, not this one",
 };
 /** Callers that only show or save the settings, and why. */
 const SHOW_ONLY: Record<string, string> = {
@@ -124,7 +126,11 @@ describe("the web store has one read point", () => {
   });
 
   test("only the owner opens the file", () => {
-    const opens = sources.filter((f) => f.path !== OWNER && /stateRoot\(\),\s*["']settings\.json["']/.test(f.text)).map((f) => f.path).sort();
+    // A module that takes Sova's state root (by any name) and names a settings.json: this file, unless it says otherwise.
+    const opens = sources
+      .filter((f) => f.path !== OWNER && f.found.some((i) => /(^|\/)state-root$/.test(i.from) && i.names.some((n) => n === "stateRoot" || n === "*")) && /["'`/]settings\.json["'`]/.test(f.text))
+      .map((f) => f.path)
+      .sort();
     assert.deepEqual(opens.filter((m) => !OPENS_FILE[m]), [], "only server/web-settings.ts opens Sova's settings.json");
     for (const m of Object.keys(OPENS_FILE)) assert.ok(opens.includes(m), `${m} still opens it`);
   });

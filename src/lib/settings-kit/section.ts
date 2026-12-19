@@ -21,7 +21,11 @@ export interface SectionState {
   unavailable?: { because: string };
 }
 
-/** The declaration ids a section's items draw, in order (a group's, an editor's settings). Views and resets draw none of their own. */
+/**
+ * The declaration ids a section's items draw, in order (a group's, an editor's settings). Views draw none of their
+ * own; a reset whose `part` is one of the screen's declared actions by its own id (Alignment's Reset Alignment to
+ * Defaults: `alignment.reset`) places that action in its section, so a find hit on it lands there.
+ */
 export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): string[] {
   return items.flatMap((i): string[] => {
     if ("row" in i) return [i.row];
@@ -29,6 +33,7 @@ export function sectionIds<S extends Screen>(items: readonly PageItem<S>[]): str
     if ("button" in i) return [i.button];
     if ("editor" in i) return [...i.settings];
     if ("group" in i) return sectionIds(i.items);
+    if ("reset" in i && i.part && !i.part.includes("#")) return [i.part];
     return [];
   });
 }

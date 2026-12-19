@@ -34,6 +34,10 @@ export const REFUSED: Page<"alignment">[] = [
 // A switch names no options.
 // @ts-expect-error a view's parts are this screen's parity targets, never another screen's
 export const OTHER_PART: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["general.recent-count#x"] }] }] };
+// @ts-expect-error a view's part may not be an action's bare id: that is a reset's part only (change 5)
+export const VIEW_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "x", items: [{ view: "v", parts: ["alignment.reset"] }] }] };
+// A reset's part may be its screen's declared action by its own id (Alignment's reset).
+export const RESET_ACTION: Page<"alignment"> = { screen: "alignment", sections: [{ id: "reset", items: [{ reset: ["alignment.eagerness"], label: "Reset Alignment to Defaults", part: "alignment.reset" }] }] };
 // @ts-expect-error a form of Alignment's names only Alignment's settings
 export const OTHER_FORM: ScreenForm<"alignment"> = { ...FORMS.alignment[0]!, settings: ["general.recent-count"] };
 export const SWITCH: RowCopy<boolean> = { hint: "On or off." };

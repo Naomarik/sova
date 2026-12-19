@@ -91,6 +91,7 @@ Paths in "Where" are under `server/`.
 | P55 native-provider-over-builtin | semantic | `installFireworks` (harness/pi/fireworks.ts), `plainJson` (harness/pi/fireworks.ts), `getModelRuntime` (harness/pi/open.ts) | `ModelRuntime.registerNativeProvider`, `ModelRuntime.getProvider`, `ModelRuntime.refresh`, `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `Provider.filterModels`, `composeModelProvider`, `SimpleStreamOptions.apiKey`, `ApiKeyAuth.check`, `ApiKeyAuth.resolve`, `ModelRuntime.hasConfiguredAuth`, `stripJsonComments` | pi's built-in Fireworks provider lists what the key can call and picks its region's address itself |
 | P56 available-list-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.getAvailable`, `ModelRuntime.getAvailableSnapshot`, `ModelRuntime.getModels`, `ModelRegistry.getAvailable` | pi makes its available list when it is asked for, or tells a process that its credentials changed and lets a provider announce a new list |
 | P57 provider-registration-wrap | monkey-patch | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.registerProvider`, `ModelRuntime.getRegisteredProviderConfig`, `ModelRuntime.getRegisteredNativeProvider`, `ModelRegistry.getRegisteredProviderConfig`, `ExtensionAPI.registerProvider` | pi lays a registered stream over a native provider instead of dropping it, or neither extension registers providers any more |
+| P58 whole-read-overtaken | ordering | `installFireworks` (harness/pi/fireworks.ts) | `ModelRuntime.getAvailable`, `ModelRuntime.refresh`, `ModelRuntime.refreshProviderAvailability`, `ModelRuntime.queueAvailabilityRefresh`, `ModelRuntime.availabilityRefreshSeq` | pi runs a whole pass again when a refresh voided it, or answers its own pass |
 | T1 scripted-model (test-only) | private-write | `ScriptedModel.attach` (harness/pi/testing/scripted-model.ts) | `AgentSession._modelRuntime`, `Agent.getApiKey`, `Agent.streamFunction` | pi offers a public test model hook |
 
 ## What each one relies on
@@ -428,6 +429,12 @@ An extension's `registerProvider` under a native provider's id deletes that prov
 Any other registration of `fireworks` goes to pi, which has it in Sova's place from then on; P56's wraps step aside too.
 
 Canary: `P57 provider-registration-wrap: registering a stream alone under a native provider's id drops that provider and brings the built-in list back, and an extension's registerProvider and its registry's getRegisteredProviderConfig look both methods up on the runtime at each call, so own properties put in their place answer both`.
+
+### P58 whole-read-overtaken
+
+A whole `getAvailable()` (no provider named) runs a pass over every provider and answers the list it leaves. A refresh of one provider started meanwhile (`refresh({ providers })`, and pi's own sign-in and sign-out, through `refreshProviderAvailability`) bumps `availabilityRefreshSeq`, so the pass drops its result and the read answers the list from before: without a sign-in or sign-out saved before the read began. A second whole read started meanwhile does the same to the first. `installFireworks` refreshes `fireworks` at each tick of its watch on `auth.json`, so for up to a second after Sign In or Sign Out the model list (`GET /api/models`) could answer the old one. It now runs every whole read on the queue its own refreshes take, one at a time: none of them lands inside one, and two whole reads never overlap. pi's own sign-in and sign-out, and Sova's refresh of the Claude Code provider (`getModelRuntime`), can still overtake one; the cure for those is pi's.
+
+Canary: `P58 whole-read-overtaken: a whole getAvailable() that a refresh of one provider overtakes answers the list from before, a sign-in saved before the read began left out`.
 
 ### T1 scripted-model (test-only)
 

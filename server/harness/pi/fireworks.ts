@@ -315,10 +315,18 @@ export async function installFireworks(runtime: Runtime, o: {
     rest.splice(at < 0 ? rest.length : at, 0, ...(offered(runtime.getModels(FIREWORKS_PROVIDER)) as unknown as T[]));
     return rest;
   };
+  // One at a time: this module's refreshes and every read of the whole list. pi lets a refresh of one provider void
+  // a whole read already running, which then answers the list from before, a sign-in or sign-out too (P58).
+  let chain: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = chain.then(work);
+    chain = run.catch(() => undefined);
+    return run;
+  };
   const available = runtime.getAvailable.bind(runtime);
   const snapshot = runtime.getAvailableSnapshot.bind(runtime);
   runtime.getAvailable = async (provider, options) => {
-    const list = await available(provider, options);
+    const list = await (provider === undefined ? inTurn(() => available(provider, options)) : available(provider, options));
     return provider === undefined || provider === FIREWORKS_PROVIDER ? withCurrent(list) : list;
   };
   runtime.getAvailableSnapshot = () => withCurrent(snapshot());
@@ -344,15 +352,11 @@ export async function installFireworks(runtime: Runtime, o: {
     const now = handWritten();
     laid = { models: new Map([...before.models, ...now.models]), any: before.any || now.any };
   };
-  let chain: Promise<unknown> = Promise.resolve();
-  const sync = (): Promise<void> => {
-    const run = chain.then(async () => {
+  const sync = (): Promise<void> =>
+    inTurn(async () => {
       await refresh();
       await key();
     });
-    chain = run.catch(() => undefined);
-    return run;
-  };
   await sync();
 
   const listFile = fireworksFile();

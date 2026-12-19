@@ -1,9 +1,11 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { FIND_LABEL, type SearchEntry } from "../lib/settings/search";
+import type { SearchEntry } from "../lib/settings/search";
+import { FIND_LABEL } from "../lib/settings/find-label";
+import { chunkCache } from "../lib/settings/chunk-cache";
 import { PAGE_GROUPS, PAGES, PAGES_BY_ID } from "../lib/settings/pages";
 import { readSettingsFacts } from "../lib/settings/find-facts";
 import type { SettingsFacts } from "../lib/settings/find-world";
-import { findSettings } from "../lib/settings/find-index";
+import type { findSettings } from "../lib/settings/find-index";
 import type { SettingsTab } from "../lib/settings-nav";
 import { enterRow, findKey } from "../lib/settings/find-keys";
 import { SearchField } from "./form";
@@ -20,6 +22,10 @@ interface FindOption {
   screen: SettingsTab;
   section?: string;
 }
+
+/** The search index (the declarations, Kit's pages and the sections), loaded when the box first opens or its trigger
+    is pointed at, never with the dialog: the frame stays small. */
+const findIndex = chunkCache({ index: () => import("../lib/settings/find-index") });
 
 const screenDesc = (screen: SettingsTab) => PAGE_GROUPS.find((g) => g.id === PAGES_BY_ID[screen].group)!.label;
 
@@ -59,7 +65,12 @@ export function SettingsFind(props: {
 
   /** What the server says now of the facts the declarations' conditions name; none known until the box first opens. */
   const [facts, setFacts] = createSignal<SettingsFacts>({ values: {}, holds: {} });
-  const hits = createMemo(() => findSettings(query(), facts()).map(hitOption));
+  /** The index once loaded; "failed" when its chunk didn't come (the box's next open asks again). */
+  const [index, setIndex] = createSignal<typeof findSettings | "failed" | null>(null);
+  const hits = createMemo(() => {
+    const find = index();
+    return typeof find === "function" ? find(query(), facts()).map(hitOption) : [];
+  });
   /** The empty list: every screen, in its group. */
   const groups = createMemo(() =>
     PAGE_GROUPS.map((g) => ({
@@ -80,6 +91,8 @@ export function SettingsFind(props: {
   const options = () => (typed() ? hits() : groups().flatMap((g) => g.options));
   const foot = () => {
     if (!typed()) return `${PAGES.length} screens in ${PAGE_GROUPS.length} groups. Arrow keys move, Enter opens, Esc closes.`;
+    if (index() === "failed") return "Couldn't load the search. Close the box and open it again to try again.";
+    if (index() === null) return "Loading the search…";
     const n = hits().length;
     if (n === 0) return `Nothing matches “${query().trim()}”. Clear the box to see all ${PAGES.length}.`;
     return `${n} ${n === 1 ? "match" : "matches"}. Enter opens the first.`;
@@ -90,6 +103,13 @@ export function SettingsFind(props: {
     setActive(-1);
     setOpen(true);
     void readSettingsFacts().then(setFacts);
+    if (typeof index() !== "function") {
+      if (index() === "failed") setIndex(null);
+      findIndex.load("index").then(
+        (m) => setIndex(() => m.findSettings),
+        () => setIndex("failed"),
+      );
+    }
     document.getElementById("settings-find-q")?.focus();
   };
   const hide = (refocus: boolean) => {
@@ -170,6 +190,8 @@ export function SettingsFind(props: {
         aria-keyshortcuts="/"
         data-item="frame:shell#search"
         ref={trigger}
+        onPointerEnter={() => findIndex.preload("index")}
+        onFocus={() => findIndex.preload("index")}
         onClick={() => (open() ? hide(true) : show())}
       >
         <Icon name="search" small />

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { defineConfig, type Plugin, type ProxyOptions } from "vite";
 import solid from "vite-plugin-solid";
 import { FRAME_HOST_HTML, FRAME_HOST_NAME } from "./shared/vis-frame-host";
@@ -35,7 +35,9 @@ function vendorChunk(id: string): string | undefined {
  * The app build's own asset list, unhashed beside the build: `chunks` is every client JS/CSS file
  * (the service worker seeds its cache from it at install, lazy screens included), and `first` is
  * the first-load set (the entry, every chunk it statically imports and their CSS). The size guard
- * measures `first`, so vendor splitting cannot hide bytes from it.
+ * measures `first`, so vendor splitting cannot hide bytes from it. `graph` is each JS chunk's source module (the
+ * one it is named for, when it has one, repo-relative), the chunks it imports statically and by import(), and its CSS:
+ * the size guard follows it to measure the Settings frame and each chunk the frame loads later.
  */
 const CLIENT_ASSETS_FILE = "assets/sova-chunks.json";
 const clientAssets = (): Plugin => ({
@@ -60,10 +62,30 @@ const clientAssets = (): Plugin => ({
       .filter((f) => f.type === "chunk" || f.fileName.endsWith(".css"))
       .map((f) => `/${f.fileName}`)
       .sort();
+    // A chunk of CSS alone (a module that only imports a stylesheet) is dropped by Vite after this hook: the graph
+    // leaves it out and gives its stylesheet to each chunk that imports it.
+    const cssOf = (f: { viteMetadata?: { importedCss?: Set<string> } }) => [...(f.viteMetadata?.importedCss ?? [])];
+    const pureCss = new Set(
+      Object.values(bundle)
+        .filter((f) => f.type === "chunk" && Object.keys(f.modules).length > 0 && Object.keys(f.modules).every((id) => /\.css($|\?)/.test(id)))
+        .map((f) => f.fileName),
+    );
+    const graph: Record<string, { module: string | null; imports: string[]; dynamic: string[]; css: string[] }> = {};
+    for (const f of Object.values(bundle)) {
+      if (f.type !== "chunk" || pureCss.has(f.fileName)) continue;
+      const css = new Set(cssOf(f));
+      for (const i of f.imports) if (pureCss.has(i)) for (const c of cssOf(bundle[i] as never)) css.add(c);
+      graph[`/${f.fileName}`] = {
+        module: f.facadeModuleId ? relative(process.cwd(), f.facadeModuleId).replace(/\\/g, "/") : null,
+        imports: f.imports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
+        dynamic: f.dynamicImports.filter((i) => !pureCss.has(i)).map((i) => `/${i}`),
+        css: [...css].map((c) => `/${c}`),
+      };
+    }
     this.emitFile({
       type: "asset",
       fileName: CLIENT_ASSETS_FILE,
-      source: JSON.stringify({ first: [...first].sort(), chunks }, null, 2),
+      source: JSON.stringify({ first: [...first].sort(), chunks, graph }, null, 2),
     });
   },
 });

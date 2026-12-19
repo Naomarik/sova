@@ -15,8 +15,7 @@ import { SCREENS, isSetting, type Decl, type DeclKind, type Screen } from "../..
 import { settingsList } from "../../../shared/settings/index";
 import { PAGES, PAGES_BY_ID, type PageGroupId, type SettingsPage } from "./pages";
 
-/** The find box's trigger label: "Find a setting · all 22", counted from the page list. */
-export const FIND_LABEL = `Find a setting · all ${PAGES.length}`;
+export { FIND_LABEL } from "./find-label";
 
 /** One section of a screen, as its screen page declares it (Kit's pages, injected). */
 export interface SearchSection {

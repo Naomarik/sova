@@ -143,21 +143,23 @@ let lastGoodPeers: { doc: unknown; config: PeersConfig } | null = null;
 const otherMachineOf = (home: HomeBinding | undefined, here: HomeBinding): boolean => !!(home?.machine && here.machine && home.machine !== here.machine);
 
 /**
- * M9: a home with no machine id (macOS has none) and no peers, in another folder. Until Sova notices the file the
- * last good settings stand; the next reload reads it as this host's own, as master does, and a save binds it here.
- * A file WITH peers and no machine id keeps the folder rule (unusable).
+ * M8/M9/M10: another folder's no-peers file that is not another computer's — on this same machine (both machine
+ * ids present and equal), or a home with no machine id (macOS has none). Until Sova notices the file the last good
+ * settings stand; the next reload reads it as this host's own, and a save binds it here. A file with peers, another
+ * machine's file, or a file carrying a machine id on a computer with none keeps the folder rule (unusable).
  */
-function noMachineOwnAfterNotice(config: PeersConfig, here: HomeBinding): boolean {
+function ownNoPeersAfterNotice(config: PeersConfig, here: HomeBinding): boolean {
   const home = config.self.home;
-  return !!home && !home.machine && config.peers.length === 0 && home.path !== here.path;
+  if (!home || config.peers.length > 0 || home.path === here.path) return false;
+  if (home.machine) return !!here.machine && home.machine === here.machine;
+  return true;
 }
 
 /**
- * Whether a valid document belongs to another computer: the runtime treats it as unusable until reload. Another
- * machine's file is elsewhere whatever peers it lists (M5). On this machine another folder is another mesh when it
- * lists peers (M3); a file with no peers yet is this host's own, read from it and bound here by the next save (M8).
- * A file whose home records no machine id, or unbound with no peers, keeps the earlier folder rule; for a home with
- * no machine id and no peers, `noMachineOwnAfterNotice` lets the next reload read it as this host's own (M9).
+ * Whether a valid document is kept out until reload: another machine's file whatever peers it lists (M5), or any
+ * file from another folder (M10: with a machine id or not, the last good settings stand until Sova notices the
+ * file). `ownNoPeersAfterNotice` lets the next reload read a no-peers file as this host's own (M8, M9); a file with
+ * peers from another folder stays unusable (M3). An unbound file with no peers is this host's own, as before.
  */
 function belongsElsewhere(config: PeersConfig): boolean {
   const here = hereHome();
@@ -168,9 +170,7 @@ function belongsElsewhere(config: PeersConfig): boolean {
     return !!(dir && realpath(agentRoot()) !== realpath(homeDeps.defaultRoot()));
   }
   if (otherMachineOf(home, here)) return true;
-  const sameMachine = !!home.machine && !!here.machine && home.machine === here.machine;
-  if (!sameMachine) return home.path !== here.path;
-  return home.path !== here.path && config.peers.length > 0;
+  return home.path !== here.path;
 }
 
 /**
@@ -267,10 +267,10 @@ function reload(): void {
   peersStamp = stampOf(peersFile());
   const { read: r, doc } = readPeersFile();
   // A file with peers is checked as before, and a file that belongs to another computer is checked whatever it
-  // lists (M5); a file with no peers on this same machine is this host's own and is left to its next save (M8);
-  // a home with no machine id and no peers in another folder is read as this host's own once noticed here (M9).
+  // lists (M5); a file with peers from another folder stays unusable (M3); a no-peers file from another folder on
+  // this machine, or with no machine id, is read as this host's own once noticed here (M8, M9, M10).
   const here = hereHome();
-  const mismatch = r.ok && (r.config.peers.length || (r.config.self.home && belongsElsewhere(r.config) && !noMachineOwnAfterNotice(r.config, here))) ? checkHome(r.config) : null;
+  const mismatch = r.ok && (r.config.peers.length || (r.config.self.home && belongsElsewhere(r.config) && !ownNoPeersAfterNotice(r.config, here))) ? checkHome(r.config) : null;
   if (mismatch !== rt.homeMismatch && mismatch) console.warn(`[mesh] peers.json belongs to another folder or machine (${mismatch}); the mesh is off`);
   if (mismatch) rt.homeMismatch = mismatch;
   else delete rt.homeMismatch;
@@ -809,10 +809,9 @@ function baseForWrite(): { config: PeersConfig } | { error: string } {
   if (r.ok) {
     const c = r.config;
     // A file with peers is this host's mesh (a home check happens on reload). A file with no peers yet has no mesh
-    // to protect: the write that pairs on it binds it here, as before (M8: another folder on this same machine, or
-    // an unbound file, is this host's own; M9: a home with no machine id and no peers, once noticed, is too);
-    // another computer's file is left as it is.
-    if (c.peers.length > 0 || (c.self.home && belongsElsewhere(c) && !noMachineOwnAfterNotice(c, hereHome()))) return { config: c };
+    // to protect: the write that pairs on it binds it here, as before (M8/M9/M10: another folder's no-peers file
+    // that is this host's own, or an unbound file, is bound here); another computer's file is left as it is.
+    if (c.peers.length > 0 || (c.self.home && belongsElsewhere(c) && !ownNoPeersAfterNotice(c, hereHome()))) return { config: c };
     return { config: { ...c, self: { ...c.self, home: hereHome() } } };
   }
   if (r.missing) {

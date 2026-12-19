@@ -13,6 +13,8 @@
 // nothing (M5), and the same folder on another machine (a copied home folder) is another computer's file too.
 // With no machine id (M9), a no-peers file from another folder keeps the last good settings until Sova notices
 // the file, then reads as this host's own; a file with peers and no machine id keeps the folder rule.
+// With a machine id too (M10), ANY file from another folder keeps the last good settings until Sova notices it:
+// before the notice a sync round sends no logins; after it a no-peers file reads as this host's own.
 // Every test fixes this host's machine id itself (present or absent), so it passes on any OS.
 // Test-side only; scratch agent dir and in-process peer wire.
 // Time (R6): fresh, about 1-2 s; most of it is importing server/sync/index.ts and server/mesh/index.ts.
@@ -439,4 +441,59 @@ test("M9b: a home with no machine id in another folder is read as this host's ow
   const onDisk = readPeers(file);
   assert.ok(onDisk.ok);
   if (onDisk.ok) assert.deepEqual(onDisk.config.self.home, home(), "the save binds the file here");
+});
+
+test("M10: with a machine id, another folder's no-peers file keeps the last good settings until Sova notices it: no logins manifest or push is sent, then the file reads as this host's own", async () => {
+  const file = peersFile();
+  // Step 1 — loaded with one peer and the last good settings (Logins off, API keys only).
+  writeFileSync(file, JSON.stringify(goodDoc(), null, 2));
+  reloadMesh();
+  assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], "loaded with one peer");
+  assert.equal(meshApi.enabled(), true, "the mesh is on");
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "loaded with the last good settings (Logins off)");
+  assert.ok(sync.credentials, "the sync runtime started with the mesh");
+  // Step 2 — replaced by another folder's no-peers file on this machine (machine id present, Logins on).
+  const otherFolder = {
+    version: 1,
+    self: { id: "box", label: "Other Folder Box", home: { path: "/other/folder/sova", machine: TEST_MACHINE } },
+    peers: [],
+    sync: { settings: true, themes: true, extensions: true, logins: true },
+    frontDoor: "https://other.example",
+  };
+  const OWN = { hostLabel: "Other Folder Box", sync: otherFolder.sync, frontDoor: otherFolder.frontDoor, loginKinds: "all" };
+  writeFileSync(file, JSON.stringify(otherFolder, null, 2));
+  // Step 3 — before Sova notices: a sync round sends no logins at all, and the last good settings stand.
+  assert.deepEqual(meshApi.peers().map((p) => p.id), ["b"], "the held peer list stands before the reload");
+  wire.sent.length = 0;
+  await sync.credentials!.syncAll();
+  assert.deepEqual(credentialRequests(), [], "before Sova notices, a sync round sends no logins manifest or push to the held peer");
+  assert.deepEqual(settingsOf(meshSettingsRead()), GOOD, "before Sova notices, the last good settings stand on the Settings read");
+  assert.deepEqual(settingsOf(meshApi.settings()), GOOD, "before Sova notices, the runtime hands out the last good settings");
+  // Step 4 — Sova notices the file: it reads as this host's own, mesh off, and a save binds it here.
+  reloadMesh();
+  assert.equal(meshApi.enabled(), false, "after the notice the mesh is off");
+  assert.deepEqual(meshApi.peers(), [], "no peers after the notice");
+  assert.equal(sync.credentials, null, "the sync runtime stops with the mesh");
+  assert.deepEqual(settingsOf(meshApi.settings()), OWN, "after Sova notices, the no-peers file's own settings are read");
+  assert.deepEqual(settingsOf(meshSettingsRead()), OWN, "the Settings screen reads the no-peers file's own settings");
+  const saved = applyMeshSettings({ hostLabel: "Renamed Box" });
+  assert.equal(saved.status, 200, `the save is accepted: ${JSON.stringify(saved.body)}`);
+  const expected = { ...OWN, hostLabel: "Renamed Box" };
+  assert.deepEqual(settingsOf(meshApi.settings()), expected, "after the save the runtime shows the new name and the file's settings");
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "the screen shows the saved settings");
+  const onDisk = readPeers(file);
+  assert.ok(onDisk.ok, "the saved file is valid");
+  if (onDisk.ok) {
+    assert.equal(onDisk.config.self.label, "Renamed Box", "the save stores the new name");
+    assert.deepEqual(
+      { sync: onDisk.config.sync, frontDoor: onDisk.config.frontDoor, loginKinds: onDisk.config.loginKinds ?? "all" },
+      { sync: OWN.sync, frontDoor: OWN.frontDoor, loginKinds: OWN.loginKinds },
+      "the save keeps the other settings",
+    );
+    assert.deepEqual(onDisk.config.self.home, home(), "the save binds the file here");
+  }
+  reloadMesh();
+  assert.deepEqual(settingsOf(meshSettingsRead()), expected, "after reopening the saved settings show");
+  await new Promise((r) => setTimeout(r, 25));
+  assert.deepEqual(credentialRequests(), [], "no sync round sent logins after the save either");
 });

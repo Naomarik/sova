@@ -37,7 +37,7 @@ const FW = (over: Partial<FireworksCheckStatus> = {}): FireworksCheckStatus => (
 const KEYS: ProviderKeysInfo = {
   rows: [
     { provider: "zai", name: "Z.ai", tab: "zai", saved: true, source: "saved", envSet: false, status: "refused", checkable: true, providerEnabled: true },
-    { provider: "ollama-cloud", name: "Ollama Cloud", tab: "ollama-cloud", saved: false, source: "none", envSet: false, status: "none", checkable: true, providerEnabled: true },
+    { provider: "ollama-cloud", name: "Ollama Cloud", tab: "ollama-cloud", saved: false, source: "none", envSet: false, status: "nokey", checkable: true, providerEnabled: true },
   ],
   others: [],
   revealAllowed: false,

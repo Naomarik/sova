@@ -27,6 +27,7 @@ import {
 } from "../../pi-config/extensions/provider-limits/gate.ts";
 import { providerLimitsInfo } from "../provider-limits";
 import { readsThrough, type Use } from "./read-point-picks.test.helper";
+import { reachableBody } from "./function-body.test.helper";
 import { handEdit, importersOf, pairs, productSources, reachBeyond } from "./read-point.test.helper";
 
 type Id = keyof ProviderLimitsInForce;
@@ -160,31 +161,18 @@ describe("the provider limits' read point says what is stored and why", () => {
 
 describe("one reader in the owners (desk S1)", () => {
   const read = (rel: string) => readFileSync(join(import.meta.dirname, "..", "..", rel), "utf8");
-  test("limitsInEffect opens no file itself; it answers through providerLimitsInForce", () => {
-    const body = functionBody(read("pi-config/extensions/provider-limits/gate.ts"), "limitsInEffect");
+  test("limitsInEffect opens no file itself or through a helper; it answers through providerLimitsInForce", () => {
+    const body = reachableBody(read("pi-config/extensions/provider-limits/gate.ts"), "limitsInEffect", ["providerLimitsInForce"]);
     assert.match(body, /providerLimitsInForce\(/, "limitsInEffect calls the read point");
-    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `limitsInEffect opens no file itself:\n${body}`);
+    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `limitsInEffect opens no file itself or through a helper:\n${body}`);
   });
-  test("providerLimitsInfo opens no file itself; it answers through providerLimitsInForce once", () => {
-    const body = functionBody(read("server/provider-limits.ts"), "providerLimitsInfo");
+  test("providerLimitsInfo opens no file itself or through a helper; it answers through providerLimitsInForce once", () => {
+    const body = reachableBody(read("server/provider-limits.ts"), "providerLimitsInfo", ["providerLimitsInForce"]);
     assert.match(body, /providerLimitsInForce\(/, "providerLimitsInfo calls the read point");
-    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `providerLimitsInfo opens no file itself:\n${body}`);
+    assert.ok(!/readProviderLimits|readFileSync|JSON\.parse/.test(body), `providerLimitsInfo opens no file itself or through a helper:\n${body}`);
     assert.equal((body.match(/providerLimitsInForce\(/g) ?? []).length, 1, "one read of the read point");
   });
 });
-
-/** The source of one function declaration, braces matched. */
-function functionBody(source: string, name: string): string {
-  const at = source.search(new RegExp(`\\bfunction\\s+${name}\\s*\\(`));
-  assert.ok(at >= 0, `function ${name} is in the source`);
-  const open = source.indexOf("{", at);
-  let depth = 0;
-  for (let i = open; i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    else if (source[i] === "}" && --depth === 0) return source.slice(open, i + 1);
-  }
-  assert.fail(`function ${name} has no end`);
-}
 
 // ── The scan ────────────────────────────────────────────────────────────────
 

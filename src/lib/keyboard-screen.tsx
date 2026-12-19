@@ -205,14 +205,6 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
   const [stoppingRow, setStoppingRow] = createSignal<KeyId | null>(null);
   const [manualConfirm, setManualConfirm] = createSignal<{ id: KeyId; r: Extract<Recording, { kind: "clash" | "ok" }>; reset: boolean } | null>(null);
   const [noKeyHit, setNoKeyHit] = createSignal<KeyId | null>(null);
-  // Tab belongs to the browser: while a row is recording, keep the recorder's window listener from ending the
-  // recording on the Tab keydown (Chrome runs our stop's microtask before the default focus move, hiding No Key);
-  // the focus-out with its relatedTarget decides instead. Registered before any KeyRecorderRow listener.
-  const onTabKey = (e: KeyboardEvent): void => {
-    if (e.key !== "Tab" || recordingRow() === null) return;
-    e.stopImmediatePropagation();
-  };
-  if (typeof window !== "undefined") window.addEventListener("keydown", onTabKey, true);
   const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; reset?: boolean } | null>(null);
   const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
   const [query, setQuery] = createSignal("");
@@ -279,9 +271,11 @@ export function keyboardScreen(forms: readonly FormBinding<any>[], t?: Transport
       // The recorder's focus-out runs before the row's own focus-out (which may move focus to No Key): clear the
       // recording on the next microtask, once the row's handler has kept No Key for the click/Tab landing.
       if (recordingRow() === id) {
-        queueMicrotask(() => {
+        // Chrome runs a keydown handler's microtasks before its default Tab focus move, so wait a task (0 ms):
+        // the focus-out with its relatedTarget reaches the row and keeps No Key before the recording clears.
+        setTimeout(() => {
           if (recordingRow() === id) setRecordingRow(null);
-        });
+        }, 0);
       }
     }
   };

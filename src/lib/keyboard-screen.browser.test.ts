@@ -362,6 +362,8 @@ test("T1: Tab from the key button lands on No Key and Enter saves it with one PU
     const moved = await tabTo(doc, noKeyBtn, (ev) => windowKeydown(ev as { immediateStopped?: boolean } & Record<string, unknown>));
     assert.equal(moved, true, "Tab lands focus on No Key");
     assert.equal(doc.activeElement, noKeyBtn, "Tab lands focus on No Key");
+    await tick(); // the 0 ms task that clears the recorder runs before the person's next keypress
+    assert.equal(doc.activeElement, noKeyBtn, "focus stays on No Key after the recorder clears");
     assert.equal(byMark(root, "keyboard.sets#no-key").length, 1, "No Key stays drawn while focus is on it");
     // Enter on the focused No Key button activates it (click) and saves one PUT.
     const enter = keyDown(noKeyBtn, "Enter");

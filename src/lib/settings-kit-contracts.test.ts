@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PageAction, type PartBinding, type PartOf, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
@@ -245,9 +245,54 @@ export const REORDER_PROPS = (field: RowBinding<string[]>, part: PartBinding<str
   { field: part, index: 1, count: 2, item: "B", copy: REORDER_COPY, part: "move", disabled: "One action is running." },
 ];
 export const EDITOR_COPY_REORDER: EditorCopy = { "accounts.claude-order#move": REORDER_COPY, replace: "Replace" };
+
+// SUM-019 (RowCopy words field, plain data): a model row's warning state ("Neither title model can run right now.").
+export const ROW_UNUSABLE: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login. Fallback: Off." } };
+export const ROW_UNUSABLE_OF: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login.", of: "summaries.titles-primary" } };
+// @ts-expect-error the warning carries its body as well as its title
+export const ROW_UNUSABLE_NO_BODY: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now." } };
+
+// Item 113 (contract fields): a model part (PartSpec.kind: "model") with a live choice list, and a model row's
+// plain-data words (RowCopy.words: ModelWords) for the ref shape (own model first, Claude Code suffix, effort words,
+// out-of-list saved value kept) and the worker rows.
+export const MODEL_WORDS: ModelWords = {
+  choose: "Choose a model",
+  checking: "Checking…",
+  chooseEffort: "Choose",
+  offForSubagents: " — off for subagents",
+  notVerified: " — not verified",
+  notOffered: " — not offered",
+  keepOwn: "Keeps the chat's own model",
+  claudeCode: " · Claude Code",
+  effortDefault: "Its default",
+  modelLabel: "This chat model",
+  effortLabel: "This chat effort",
+};
+export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WORDS };
+export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
+// @ts-expect-error a ref row's words are plain text, never a function
+export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+// A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
+export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
+export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };
 // @ts-expect-error a reorder control's field holds a list, never one item's text
 const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
 void REORDER_NOT_LIST;
+
+// Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
+// declared sub-marks; the page editor's copy carries it under `grid`.
+export const GRID_COPY: CompositeGridCopy = {
+  marks: { keys: "themes.files#keys", body: "themes.files#swatches", broken: "themes.files#broken" },
+  disabled: { reason: "We couldn't read this theme. {error}", spoken: ", can't be used" },
+  subMarks: ["themes.files#built-in", "themes.files#user-file"],
+};
+export const EDITOR_COPY_GRID: EditorCopy = { grid: GRID_COPY };
+// @ts-expect-error a grid's disabled reason is plain words
+const GRID_REASON_BAD: CompositeGridCopy = { disabled: { reason: 3 } };
+void GRID_REASON_BAD;
+// @ts-expect-error a grid's sub-marks are plain strings
+const GRID_SUBMARK_BAD: CompositeGridCopy = { subMarks: [1] };
+void GRID_SUBMARK_BAD;
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

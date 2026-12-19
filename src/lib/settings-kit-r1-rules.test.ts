@@ -5,6 +5,7 @@
 // kit's page draws, and how a parity item's quoted words are matched (curly and straight quotes alike, <name>
 // placeholders, a leading "… "). No render: fast.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import "./settings-kit/all-declarations.test.helper";
 import { FRAME_DRAWS } from "./settings/frame-draws";
@@ -1359,4 +1360,42 @@ test("item 93: R1 checks a switch list's item switches: marked <id>#<item>, name
   const items: [string, ParityItem][] = [["MOD-016", { to: "models.providers-off", text: 'Switch "Enable <provider>"' }]];
   assert.deepEqual(missingMarks("models", items, new Set(["models.providers-off#zai"]), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), []);
   assert.deepEqual(missingMarks("models", items, new Set(), {}, new Set(), [], new Set(), new Set(["models.providers-off"])), ["MOD-016 → models.providers-off"]);
+});
+
+
+test("item 145: R1's off-before-read and reading-line rules skip view-only local buttons only when registered (file + name) and carrying data-local", async () => {
+  const { beforeReadProblems, readingLineProblems, isLocalButton } = await import("./settings-kit/r1.test.helper");
+  const file = "src/components/HelpPopover.tsx";
+  const REG = [{ file, name: "How memory works", why: "the ? opener of Memory's help card" }];
+  const source = (f: string) => (f === file ? `<button type="button" data-local="How memory works">?</button>` : null);
+  const local = `<button type="button" data-local="How memory works">?</button>`;
+  const unregistered = `<button type="button" data-local="Close memory help">Close</button>`;
+  const plain = `<button type="button">Plain</button>`;
+  const offLocal = `<button type="button" data-local="How memory works" disabled>?</button>`;
+  const lineId = "settings-memory-not-read";
+  // A registered local button (its file + name in the registry, data-local on the tag, the file draws that literal
+  // button) stays on before the read and passes; it may be off while reading without naming the page's line.
+  assert.equal(isLocalButton(local, REG, source), true);
+  assert.deepEqual(beforeReadProblems(`<div>${local}</div>`, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<div>${offLocal}</div>`, lineId, REG, source), []);
+  // A data-local button with no registry entry is still red: never skipped on data-local alone.
+  assert.equal(isLocalButton(unregistered, REG, source), false);
+  assert.deepEqual(beforeReadProblems(unregistered, REG, source), [`<button type="button" data-local="Close memory help">`]);
+  assert.deepEqual(readingLineProblems(`<button type="button" data-local="Close memory help" disabled>Close</button>`, lineId, REG, source), [
+    `<button type="button" data-local="Close memory help" disabled>`,
+  ]);
+  // A plain control on before the read is red; off while reading it must name the page's "Not read yet." line.
+  assert.deepEqual(beforeReadProblems(plain, REG, source), [`<button type="button">`]);
+  assert.deepEqual(readingLineProblems(plain, lineId, REG, source), []);
+  assert.deepEqual(readingLineProblems(`<button type="button" disabled>Plain</button>`, lineId, REG, source), [`<button type="button" disabled>`]);
+  assert.deepEqual(readingLineProblems(`<button type="button" disabled aria-describedby="${lineId}">Plain</button>`, lineId, REG, source), []);
+  // An entry whose file doesn't draw that literal data-local button, or whose why is blank, skips nothing.
+  assert.equal(isLocalButton(local, REG, () => `<button type="button" data-local="Other">x</button>`), false);
+  assert.equal(isLocalButton(local, [{ ...REG[0]!, why: " " }], source), false);
+  assert.equal(isLocalButton(local, [], source), false);
+  // The registry is shared data: server/form-inventory.test.ts imports the same array from the DOM-free helper, never a copy.
+  const inv = readFileSync(new URL("../../server/form-inventory.test.ts", import.meta.url), "utf8");
+  assert.match(inv, /import \{ LOCAL_BUTTONS(?:, type LocalButtonEntry)? \} from "\.\.\/src\/lib\/settings-kit\/local-buttons\.test\.helper"/);
+  const { LOCAL_BUTTONS } = await import("./settings-kit/local-buttons.test.helper");
+  assert.ok(Array.isArray(LOCAL_BUTTONS));
 });

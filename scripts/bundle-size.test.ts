@@ -127,7 +127,7 @@ test("any module under server/typing-fixture/ folded into another chunk is caugh
   writeFileSync(join(folded, "assets", "sova-chunks.json"), JSON.stringify(manifest));
   assert.deepEqual(fixtureInBuild(folded), ["server/typing-fixture/renamed-data.ts"], "a fixture module folded into a screen's chunk is caught even with no marker");
 });
-
+ 
 test("the Settings frame guard catches find-facts readers in its static closure, never a lazy import()", () => {
   assert.deepEqual(findFactsInFrame(settingsFixture()), [], "a clean build holds no fact readers in the frame");
   const manifestOf = (dist: string) => JSON.parse(readFileSync(join(dist, "assets", "sova-chunks.json"), "utf8")) as { graph: Record<string, { module: string | null; modules?: string[]; imports: string[]; dynamic: string[]; css: string[] }> };

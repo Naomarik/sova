@@ -950,20 +950,154 @@ test("item 106: a model row's switch-form none checks the #none toggle's name, n
   ]);
 });
 
+test("item 97: radios inside an editor's declared settings' rows are counted as choice cards (ModelRow none cards, choice cards, CompositeChoice option labels), and only there", async () => {
+  const { choiceCardProblems } = await import("./settings-kit/r1.test.helper");
+  const card = (mark: string, label: string) => {
+    const dom = mark.replace(/[^a-z0-9]/gi, "-");
+    return `<label class="choice" data-item="${mark}"><input type="radio" name="choice" aria-labelledby="${dom}-title" aria-describedby="${dom}-desc" /><span class="toggle-box" aria-hidden="true" /><span class="choice-text"><span class="choice-title" id="${dom}-title">${label}</span><span class="choice-desc" id="${dom}-desc">A line.</span></span></label>`;
+  };
+  const editor = (name: string, body: string) => `<div class="editor-host" data-editor="${name}">${body}</div>`;
+  // (b) Outreach's sender editor draws CompositeChoice over the composite: its option labels are label.choice marked <id>#<key>.
+  const senderPage = { screen: "outreach", sections: [{ id: "sender", items: [{ editor: "sender", settings: ["outreach.sender"] }] }] };
+  const senderCards = editor("sender", card("outreach.sender#off", "Off") + card("outreach.sender#host", "This host"));
+  assert.deepEqual(choiceCardProblems("outreach", senderPage as never, senderCards), []);
+  // A bare radio is still outside a choice card the page names.
+  assert.deepEqual(choiceCardProblems("outreach", senderPage as never, senderCards + `<input type="radio" name="stray" />`), ["outreach: a radio drawn outside a choice card the page names"]);
+  // A card of a setting the editor doesn't declare is still outside, and so is one outside the editor's drawn region.
+  const pausePage = { screen: "outreach", sections: [{ id: "pause", items: [{ editor: "pause", settings: ["outreach.paused"] }] }] };
+  assert.deepEqual(choiceCardProblems("outreach", pausePage as never, editor("pause", card("outreach.sender#off", "Off"))), ["outreach: a radio drawn outside a choice card the page names"]);
+  assert.deepEqual(choiceCardProblems("outreach", senderPage as never, card("outreach.sender#off", "Off")), ["outreach: a radio drawn outside a choice card the page names"]);
+  // (a) A ModelRow's copy.none cards inside an editor (Decisions' fallback editor draws its model row), and a choice row's cards.
+  const modelPage = { screen: "decisions", sections: [{ id: "fallback", items: [{ editor: "fallback", settings: ["decisions.fallback"] }] }] };
+  assert.deepEqual(choiceCardProblems("decisions", modelPage as never, editor("fallback", card("decisions.fallback#none", "None") + card("decisions.fallback#model", "A model"))), []);
+  const choicePage = { screen: "alignment", sections: [{ id: "all", items: [{ editor: "eagerness", settings: ["alignment.eagerness"] }] }] };
+  assert.deepEqual(choiceCardProblems("alignment", choicePage as never, editor("eagerness", card("alignment.eagerness#eager", "Eager") + card("alignment.eagerness#careful", "Careful"))), []);
+});
+
+test("item 120: R1 checks a part-pick button's accessible name against the editor's plain-data copy word, in every state that draws it, and refuses a literal or a missing word", async () => {
+  const { partPickProblems } = await import("./settings-kit/r1.test.helper");
+  const page = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"], copy: { choose: "Use This Model" } }] }] };
+  const editor = (body: string) => `<div class="editor-host" data-editor="models">${body}</div>`;
+  const button = (mark: string, text: string, aria?: string) => `<button type="button" class="button button-sm" data-item="${mark}" data-part-pick="${mark.slice(0, mark.indexOf("#"))}"${aria ? ` aria-label="${aria}"` : ""}>${text}</button>`;
+  // The mark is found in the read state or a named state that draws it; its name equals the editor's copy word.
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model"))]), []);
+  assert.deepEqual(partPickProblems("voice", page as never, ["<div></div>", editor(button("voice.model#choose", "Use This Model"))]), []);
+  // A screen literal (or a per-row aria-label that isn't the copy word) is red.
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use Model"))]), [
+    'voice.model#choose: named "Use Model", not the plain-data label "Use This Model" in the copy of the editor models',
+  ]);
+  assert.deepEqual(partPickProblems("voice", page as never, [editor(button("voice.model#choose", "Use This Model", "Use This Model llama"))]), [
+    'voice.model#choose: named "Use This Model llama", not the plain-data label "Use This Model" in the copy of the editor models',
+  ]);
+  // No copy word for that part: red (never a screen literal).
+  const noCopy = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.model"] }] }] };
+  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(button("voice.model#choose", "Use This Model"))]), [
+    "voice.model#choose has no plain-data label in the copy of the editor models (choose)",
+  ]);
+  // A button outside the editor's region, or of a setting the editor doesn't declare, is not judged here.
+  assert.deepEqual(partPickProblems("voice", page as never, [button("voice.model#choose", "Elsewhere")]), []);
+  const other = { screen: "voice", sections: [{ id: "models", items: [{ editor: "models", settings: ["voice.device-settings"], copy: { choose: "Use This Model" } }] }] };
+  assert.deepEqual(partPickProblems("voice", other as never, [editor(button("voice.model#choose", "Elsewhere"))]), []);
+  // A raw screen button with a part mark but no data-part-pick is not a PartPickButton (item 120): existing screens'
+  // legacy part buttons keep their own R1 checks and form-inventory reds, not this name check.
+  const raw = `<button type="button" data-item="voice.model#choose">Use This Model</button>`;
+  assert.deepEqual(partPickProblems("voice", noCopy as never, [editor(raw)]), []);
+});
+
+test("item 120: R1's controls-while-saving check lets a part-pick button stay off for its own reason while another form saves, and still holds it to the aria-disabled rule while its own form saves", async () => {
+  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  for (const f of [file!, review!]) await f.load();
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const offPick = `<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>Use This Model</button>`;
+  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], review!), [], "off for its own reason while another form saves");
+  assert.deepEqual(savingControlProblems(inRow(offPick.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
+  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">Use This Model</button>`), [file!], file!), [
+    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness">',
+  ]);
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" aria-disabled="true">Use This Model</button>`), [file!], file!), []);
+  assert.deepEqual(savingControlProblems(inRow(offPick), [file!], file!), [
+    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button button-sm" data-item="alignment.eagerness#choose" data-part-pick="alignment.eagerness" disabled>',
+  ]);
+});
+
+test("item 126: R1's controls-while-saving check lets a part-save button stay off while unchanged or invalid and another form saves, and holds it to aria-disabled while its own form saves", async () => {
+  const { formsOver, savingControlProblems } = await import("./settings-kit/r1.test.helper");
+  const { OPTIONS_SPECS } = await import("./settings-kit/r1-options.test.helper");
+  const [file, review] = formsOver(OPTIONS_SPECS, { write: "hang" });
+  for (const f of [file!, review!]) await f.load();
+  const inRow = (inner: string) => `<div class="settings-page"><fieldset class="field editor" data-item="alignment.eagerness">${inner}</fieldset></div>`;
+  const offSave = `<button type="button" class="button" data-part-save="alignment.eagerness" disabled>Save Name</button>`;
+  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], review!), [], "off for its own reason (unchanged/invalid) while another form saves");
+  assert.deepEqual(savingControlProblems(inRow(offSave.replace(" disabled", "")), [file!], review!), [], "on while another form saves");
+  // While its own form saves, it must be off (item 119) and aria-disabled, never natively disabled.
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness">Save Name</button>`), [file!], file!), [
+    'alignment.eagerness (Align file) is on while its own form saves: <button type="button" class="button" data-part-save="alignment.eagerness">',
+  ]);
+  assert.deepEqual(savingControlProblems(inRow(`<button type="button" class="button" data-part-save="alignment.eagerness" aria-disabled="true">Save Name</button>`), [file!], file!), []);
+  assert.deepEqual(savingControlProblems(inRow(offSave), [file!], file!), [
+    'alignment.eagerness (Align file) uses native disabled while its own form saves (aria-disabled keeps focus): <button type="button" class="button" data-part-save="alignment.eagerness" disabled>',
+  ]);
+});
+
+test("item 52: R1 checks a declared part button's words against its declaration's part label", async () => {
+  const { partLabelProblems } = await import("./settings-kit/r1.test.helper");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "cancel", label: "Cancel" }, { key: "retry", label: "Try Again" }] });
+  const rowHtml = (mark: string, label: string, busy = false) =>
+    `<div class="field row-button" data-row="${mark}" data-item="${mark}"><div class="cluster"><button type="button" class="button"${busy ? ` aria-busy="true"` : ""}>${label}</button></div></div>`;
+  // A declared part drawn with its declared label passes, whether the mark is the ButtonRow root or a wrapper around it.
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Cancel")], [decl]), []);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#retry", "Try Again")], [decl]), []);
+  assert.deepEqual(partLabelProblems("general", ['<div data-item="general.check-now#cancel"><button type="button" class="button">Cancel</button></div>'], [decl]), []);
+  // A word other than the declaration's label is red; a busy button may show its busy word.
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Abort")], [decl]), ['general.check-now#cancel: named "Abort", not the declared part label "Cancel"']);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#cancel", "Canceling…", true)], [decl]), []);
+  // A declared part's mark with no button inside is red; a mark that is no declared part isn't this check's.
+  assert.deepEqual(partLabelProblems("general", ['<span data-item="general.check-now#cancel">Cancel</span>'], [decl]), ["general.check-now#cancel: draws no button for the declared part (Cancel)"]);
+  assert.deepEqual(partLabelProblems("general", [rowHtml("general.check-now#other", "Whatever")], [decl]), []);
+});
+
+test("item 52: R1 confirms a part action's open confirm under its own <base>#<key> marks", async () => {
+  const { confirmProblems } = await import("./settings-kit/r1.test.helper");
+  const { createActionPart } = await import("./settings-kit/actions");
+  const { plainCells } = await import("./settings-kit/cells");
+  const { action: declareAction } = await import("../../shared/settings/declare");
+  const decl = declareAction({ id: "general.check-now", label: "Check Now", effects: [{ context: "page", when: "at-once", by: ["src/x.ts"] }], parts: [{ key: "retry", label: "Try Again", confirm: "Try again?" }] });
+  const part = createActionPart(decl, "retry", async () => ({ status: "saved", notes: [] }), async () => Response.json({}), plainCells);
+  void part.press(() => new Promise(() => {}));
+  const confirm = (body: string) => `<div class="confirm" role="group" aria-label="Try Again?" data-item="general.check-now#retry#confirm">${body}</div>`;
+  const buttons = `<button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button><button type="button" class="button button-ghost" data-item="general.check-now#retry#cancel">Cancel</button>`;
+  assert.deepEqual(confirmProblems("general", confirm(`<p>Try again?</p>${buttons}`), [part]), []);
+  assert.deepEqual(confirmProblems("general", confirm(`<p>Something else</p>${buttons}`), [part]), [
+    'confirm general.check-now#retry: its question line "Try again?" isn\'t drawn inside the confirm group',
+  ]);
+  assert.deepEqual(confirmProblems("general", buttons, [part]), ['confirm general.check-now#retry: its confirm group (role="group" marked general.check-now#retry#<part>) isn\'t drawn']);
+  assert.equal(confirmProblems("general", confirm(`<p>Try again?</p><button type="button" class="button" data-item="general.check-now#retry#now">Try Again</button>`), [part]).length, 1);
+});
+
 test("item 107: R1 passes the screen's offer read to PageView, so a named state with the offer failed draws the options-unchecked banner and with it working draws none", async () => {
   const r1 = await import("./settings-kit/r1.test.helper");
   const { renderToString } = await import("solid-js/web");
   const html = (f: () => unknown) => renderToString(f as never).replace(/ data-hk="[^"]*"/g, "").replace(/<!--[\s\S]*?-->/g, "");
   const screen = await r1.loadR1Screen("summaries", {
     component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    helper: new URL("./settings-kit/r1-drawers.test.helper.tsx", import.meta.url),
     words: "OFFER_WORDS",
     offer: "OFFER",
+    rowDrawers: "ROW_DRAWERS",
     states: "OFFER_STATES",
   });
   assert.equal(typeof screen.offer?.failed, "function", "R1 reads the screen's offer export");
   await assert.rejects(
     () => r1.loadR1Screen("summaries", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OFFER_WORDS", offer: "NO_SUCH_OFFER" }),
     /exports no offer read "NO_SUCH_OFFER"/,
+  );
+  await assert.rejects(
+    () => r1.loadR1Screen("summaries", { component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url), words: "OFFER_WORDS", rowDrawers: "NO_SUCH_DRAWERS" }),
+    /exports no row drawers "NO_SUCH_DRAWERS"/,
   );
   const specs = [{ screen: "summaries", label: "Session titles", save: "staged", settings: ["summaries.titles-primary"] }] as never;
   const page = {
@@ -988,6 +1122,14 @@ test("item 107: R1 passes the screen's offer read to PageView, so a named state 
   assert.ok(failed.out.includes("Couldn't check which models are offered."));
   assert.match(failed.out, />Check Again<\/button>/);
   assert.doesNotMatch(working.out, /#options-unchecked/, "a working offer read draws no couldn't-check banner");
+  // Item 138: without the screen's row drawer a page model row fails R1, naming the prop and the setting.
+  const noDrawer = await r1.loadR1Screen("summaries", {
+    component: new URL("./settings-kit/r1-options.test.helper.tsx", import.meta.url),
+    words: "OFFER_WORDS",
+    offer: "OFFER",
+    states: "OFFER_STATES",
+  });
+  await assert.rejects(() => r1.drawNamedStates(noDrawer, page, specs, html), /PageView needs rowDrawers\.model for summaries\.titles-primary/);
 });
 
 test("item 115: R1 passes the screen's probe answers to PageView, and a named state's override drives a section's page condition", async () => {

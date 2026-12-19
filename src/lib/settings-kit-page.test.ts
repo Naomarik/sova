@@ -15,6 +15,8 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+// Item 138: a page drawing a model row passes its drawer (ModelRow's own module); this test's fixtures draw one.
+const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -51,7 +53,7 @@ function specOf<Ids extends SettingOnlyId>(ids: readonly Ids[], save: FormSpec<I
 const ALIGN: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
 const GENERAL: Page<"general"> = { screen: "general", sections: [{ id: "lines", title: "Lines", items: [{ row: "general.summary-line" }] }] };
 const render = (page: Page<any>, form: FormBinding<any>, words: object = { readFailed: "Couldn't read the test settings." }) =>
-  html(() => kit.PageView({ page, forms: [form], words }));
+  html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
 /** The banner under a mark: its tone, title and body. */
 const banner = (out: string, mark: string) => {
   const m = new RegExp(`<div data-item="${mark}"><div class="banner banner-(\\w+)"[^>]*>.*?<p class="banner-title">(.*?)</p>(?:<p class="banner-body">(.*?)</p>)?`).exec(out);
@@ -181,6 +183,85 @@ test("item 118: the read-failed banner says the screen's own declared words only
   assert.ok(!out.includes("EACCES") && !out.includes("mcp.json") && !out.includes("permission denied"), "any part of the server's text reached the page");
   const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
   assert.deepEqual(banner(own, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read your profiles.", body: "Your profiles are unchanged." });
+});
+
+test("item 21: a { switch } group draws the switch row once in its legend with its copy, and section/group where tags derive from the declarations", async () => {
+  const { s, t } = fakeServer({ "experimental.antigravity": false, "experimental.team-briefing": true, "experimental.briefing-mode": "all", "experimental.plan-to-workers": false });
+  const form = createForm(specOf(["experimental.antigravity", "experimental.team-briefing", "experimental.briefing-mode", "experimental.plan-to-workers"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"experimental"> = {
+    screen: "experimental",
+    sections: [
+      {
+        id: "features",
+        title: "Features",
+        items: [
+          {
+            group: { switch: "experimental.team-briefing" },
+            copy: { hint: "A new team's members start with their role and nothing to do." },
+            hint: "Shared line for the group.",
+            items: [
+              {
+                row: "experimental.briefing-mode",
+                copy: { hint: "A team keeps the order it started with.", choices: { all: { label: "All at once" }, one: { label: "One at a time" } } },
+              },
+            ],
+          },
+          { group: "Antigravity (Google)", items: [{ row: "experimental.antigravity", copy: { hint: "Antigravity switch hint.", notes: { warning: "Google can suspend access." } } }] },
+          { group: "Mixed places", items: [{ row: "experimental.antigravity" }, { row: "experimental.plan-to-workers" }] },
+        ],
+      },
+    ],
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." } }));
+  const out = draw();
+  assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
+  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
+  const team = legends.find((l) => l.includes("experimental.team-briefing")) ?? "";
+  assert.match(team, /<div class="field setrow row-switch" data-item="experimental\.team-briefing"[^>]*>/);
+  assert.match(team, /<span class="toggle-title">[\s\S]*Team briefing/);
+  assert.match(team, /role="switch"/);
+  assert.match(team, /A new team's members start with their role and nothing to do\./, "the switch's copy hint draws in the legend");
+  assert.match(team, /<span class="scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
+  assert.ok(out.includes('<p class="field-hint">Shared line for the group.</p>'), "the group's own hint stays under the legend");
+  assert.match(out, /data-item="experimental\.briefing-mode"/, "the group body draws under the head");
+  assert.match(out, /Antigravity switch hint\./);
+  assert.match(out, /Google can suspend access\./, "the row's notes draw");
+  const antigravity = legends.find((l) => l.includes("Antigravity")) ?? "";
+  assert.match(antigravity, /Antigravity \(Google\)/);
+  assert.match(antigravity, /<span class="scope">This host<\/span>/);
+  const mixed = legends.find((l) => l.includes("Mixed places")) ?? "";
+  assert.ok(mixed.length > 0);
+  assert.doesNotMatch(mixed, /class="scope"/, "items that disagree on the place draw no tag");
+  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+});
+
+test("item 21: a section's where tag draws in sec-scope, follows the live syncing answer, and is omitted when the screen head says the same place", async () => {
+  const { s, t } = fakeServer({ "general.chat-homes": [], "general.agent-cpu": 2, "general.summary-line": false });
+  const form = createForm(specOf(["general.chat-homes", "general.agent-cpu", "general.summary-line"], "immediate", s), t, plainCells, { available: () => true });
+  await form.load();
+  const page: Page<"general"> = {
+    screen: "general",
+    sections: [
+      { id: "host", title: "Host", items: [{ row: "general.chat-homes" }, { row: "general.agent-cpu" }] },
+      { id: "browser", title: "Browser", items: [{ row: "general.summary-line" }] },
+    ],
+  };
+  const draw = (syncing?: (c: "settings" | "themes" | "extensions" | "logins") => boolean) =>
+    html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, ...(syncing ? { syncing } : {}) }));
+  const unsynced = draw();
+  assert.match(unsynced, /<span class="sec-scope scope" data-when>This host<\/span>/, "chat-homes and agent-cpu are both on this host, neither synced");
+  assert.match(unsynced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  const synced = draw((c) => c === "settings");
+  assert.match(synced, /<span class="sec-scope scope" data-when><\/span>/, "web syncs and agent-cpu does not: the Host section's items disagree on synced");
+  assert.match(synced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  // A screen whose head says the same place suppresses the section's tag: Search's one setting is on This host.
+  const { s: ss, t: tt } = fakeServer({ "search.local-service": false });
+  const sform = createForm(specOf(["search.local-service"], "immediate", ss), tt, plainCells);
+  await sform.load();
+  const searchPage: Page<"search"> = { screen: "search", sections: [{ id: "service", title: "Local search service", items: [{ row: "search.local-service" }] }] };
+  const searchOut = html(() => kit.PageView({ page: searchPage, forms: [sform], words: { readFailed: "Couldn't read." } }));
+  assert.match(searchOut, /<span class="sec-scope scope" data-when><\/span>/, "the head already says This host: the section adds no tag");
 });
 
 test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
@@ -385,7 +466,7 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
       if (succeeds) setFailed(false);
     },
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   const first = draw();
   assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
   assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
@@ -401,7 +482,7 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
   assert.equal(retries, 2);
   assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
   // No offer read, no failure: no banner, and no Check Again.
-  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   assert.doesNotMatch(plainOut, /#options-unchecked/);
 });
 

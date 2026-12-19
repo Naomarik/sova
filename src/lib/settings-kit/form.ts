@@ -271,8 +271,8 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /**
    * The server has `fresh` now. Each field nobody has touched since `base` (its draft equal to it, nothing typed
    * since `typedBase`) follows it; a field edited meanwhile keeps its edit and what was typed. Typed text is cleared
-   * only for the fields the save carried (item 124): a field the save didn't write keeps what was typed into it (its
-   * box and draft unchanged).
+   * only for the fields the save carried (item 124), and for a composite only for the parts the save wrote (item
+   * 126): a sibling part the save didn't write keeps what was typed into it (its box and draft unchanged).
    */
   const settle = (fresh: FormRead<Ids>, base: AnyValues | null, typedBase: Readonly<Record<string, string>>, carried: ReadonlySet<string>) => {
     const d = draft.get();
@@ -282,7 +282,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     for (const id of ids) {
       const untouched = d === null || base === null || (same(d[id], base[id]) && sameTyped(t, typedBase, id));
       next[id] = untouched ? (fresh.values as AnyValues)[id] : d![id];
-      if (!untouched || !carried.has(id)) for (const [k, v] of Object.entries(t)) if (typedFor(k, id)) nextTyped[k] = v;
+      for (const [k, v] of Object.entries(t)) {
+        if (!typedFor(k, id)) continue;
+        // Untouched entries stay unless the save wrote them: the setting itself (carried), or for a composite part
+        // only the part whose sent value differed from the read (writtenParts, item 94's set).
+        if (!untouched) nextTyped[k] = v;
+        else if (k === id ? !carried.has(id) : writtenParts.get(id)?.has(k.slice(id.length + 1)) !== true) nextTyped[k] = v;
+      }
     }
     read.set(fresh);
     draft.set(next);

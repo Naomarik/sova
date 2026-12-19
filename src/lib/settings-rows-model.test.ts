@@ -563,4 +563,58 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     assert.match(outA, /<span class="field-error row-refused" role="alert" data-item="public-links\.gateway#a#refused">That model is off for subagents\. Your saved model is unchanged\.<\/span>/);
     assert.doesNotMatch(outB, /#refused/, "the part the refused save did not write draws no refused line");
   });
+
+  test("item 130: while the row's own form saves, Effort and Thinking are aria-disabled, never natively disabled", async () => {
+    let release!: () => void;
+    let wait = new Promise<void>((r) => (release = r));
+    // Worker: Fallback holds no model yet; the form saves Summarizer.
+    const wspec: FormSpec<"memory.summarizer" | "memory.fallback"> = {
+      screen: "memory",
+      label: "Memory",
+      save: "staged",
+      settings: ["memory.summarizer", "memory.fallback"],
+      read: async () => ({ values: { "memory.summarizer": sonnet, "memory.fallback": null } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "memory.summarizer": haiku, "memory.fallback": null } } };
+      },
+    };
+    const wform = createForm(wspec, (async () => new Response("{}")) as Transport, plainCells);
+    await wform.load();
+    wform.field("memory.summarizer").pick(haiku as never);
+    const ws = wform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(wform.saving(), true);
+    const wout = html(() => rows.ModelRow({ field: wform.field("memory.fallback"), copy: { picker: "worker" } }));
+    const effort = /<select[^>]*id="setting-memory\.fallback-effort"[^>]*>/.exec(wout)?.[0] ?? "";
+    assert.match(effort, /aria-disabled="true"/, "Effort is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(effort), "Effort has no native disabled while its own form saves");
+    release();
+    await ws;
+    // Pick: the saved model has one thinking level, so Thinking waits; the form saves Photos instead.
+    wait = new Promise<void>((r) => (release = r));
+    const pspec: FormSpec<"organizations.assistant-model" | "organizations.photos"> = {
+      screen: "organizations",
+      label: "Organizations",
+      save: "staged",
+      settings: ["organizations.assistant-model", "organizations.photos"],
+      read: async () => ({ values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": true } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": false } } };
+      },
+    };
+    const pform = createForm(pspec, (async () => new Response("{}")) as Transport, plainCells);
+    await pform.load();
+    pform.field("organizations.photos").pick(false);
+    const ps = pform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(pform.saving(), true);
+    const pout = html(() => rows.ModelRow({ field: pform.field("organizations.assistant-model"), copy: { picker: "pick" } }));
+    const thinking = /<select[^>]*id="setting-organizations\.assistant-model-thinking"[^>]*>/.exec(pout)?.[0] ?? "";
+    assert.match(thinking, /aria-disabled="true"/, "Thinking is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(thinking), "Thinking has no native disabled while its own form saves");
+    release();
+    await ps;
+  });
 });

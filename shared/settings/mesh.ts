@@ -4,7 +4,7 @@
  * The mesh runtime reads the file again after each save, so every place follows at once.
  */
 import { FRONT_DOOR_RULE, HOST_LABEL_RULE } from "../mesh-limits";
-import { screen, setting, type Followers } from "./declare";
+import { fact, screen, setting, type Followers } from "./declare";
 
 /**
  * What syncing one category with peers reaches: the sync of its documents, both ways, what a Create chat is told, and its
@@ -27,6 +27,8 @@ const category = (id: string, label: string, key: string, what: string, words: r
   setting<boolean>({ id, kind: "switch", label, words: ["keep in sync", "peers", ...words], default: true, ownerParse: true, store: "peers", key, save: "staged", followers: syncs(what) });
 
 export const MESH = screen("mesh", {
+  /** Whether the mesh is on, as the screen reads it from /api/mesh (item 11): the sync rows' own condition. */
+  "mesh.on": fact({ id: "mesh.on", label: "The mesh is on", words: ["peers", "sync", "linked computers"], source: "probe" }),
   "mesh.host-name": setting<string | null>({
     id: "mesh.host-name",
     kind: "text",
@@ -76,6 +78,8 @@ export const MESH = screen("mesh", {
     store: "peers",
     key: "sync.logins",
     save: "staged",
+    // Shown only while the mesh is on (item 11); the fact is read through the form's outside answer (/api/mesh).
+    visibleWhen: { setting: "mesh.on", equals: true, because: "Turn on the mesh first." },
     followers: [
       ...syncs("provider sign-ins and API keys", ["server/mesh/index.ts"]),
       { context: "accounts", when: "at-once", note: "whether the ChatGPT sign-in saved here is shared with the computers that get logins", by: ["server/openai-login.ts"] },
@@ -98,6 +102,8 @@ export const MESH = screen("mesh", {
     store: "peers",
     key: "loginKinds",
     save: "staged",
+    // Shown only while Logins syncs (which itself shows only while the mesh is on, transitive, item 11).
+    visibleWhen: { setting: "mesh.sync-logins", equals: true, because: "Turn on Logins first." },
     followers: [
       { context: "mesh", when: "at-once", note: "subscription sign-ins sent to and taken by this host, or API keys only", by: ["server/sync/logins.ts", "server/sync/index.ts"] },
       { context: "accounts", when: "at-once", note: "a keys-only host keeps its ChatGPT sign-in to itself", by: ["server/openai-login.ts"] },
@@ -123,7 +129,6 @@ export const MESH = screen("mesh", {
       { context: "server", when: "at-once", note: "the access gate answers requests addressed to the front door's host", by: ["server/auth.ts"] },
       { context: "open-chats", when: "at-once", note: "the front door a Create chat is told when it asks for the settings", by: ["server/create-settings-run.ts"] },
       { context: "page", when: "at-once", note: "the address the Mesh page's Front door card names as yours", by: ["src/components/MeshView.tsx", "src/lib/mesh-front-door.ts"] },
-      { context: "page", when: "at-once", note: "the Front door row of a host's details on the Mesh page", by: ["src/lib/mesh-details.ts"] },
     ],
   }),
 });

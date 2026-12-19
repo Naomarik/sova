@@ -531,4 +531,142 @@ describe("model row: none, unchecked and refused (item 14)", () => {
     assert.equal(otherForm.error()?.setting, "decisions.attention");
     assert.doesNotMatch(html(() => rows.ModelRow({ field: otherForm.field("decisions.fallback"), copy })), /#refused/);
   });
+
+  test("item 94: a part row's refused line belongs only to the part the refused save wrote", async () => {
+    const ID = "public-links.gateway" as const;
+    const spec: FormSpec<typeof ID> = {
+      screen: "public-links",
+      label: "Public links",
+      save: "staged",
+      settings: [ID],
+      read: async () => ({ values: { [ID]: { a: null, b: null } } } as never),
+      write: async () => ({ ok: false, outcome: "refused", message: "That model is off for subagents", partial: false, setting: ID }),
+    };
+    const form = createForm(spec, (async () => new Response("{}")) as Transport, plainCells, { outside: () => "self" });
+    await form.load();
+    const part = (key: string) =>
+      form.part(ID, {
+        key,
+        label: key.toUpperCase(),
+        kind: "choice",
+        choices: [null, "claude-sonnet-5-5"],
+        read: (w: unknown) => (w as Record<string, string | null> | null)?.[key] ?? null,
+        toValue: (w: unknown, v: unknown) => ({ ...((w as Record<string, unknown> | null) ?? {}), [key]: v }),
+      } as never);
+    const a = part("a");
+    const b = part("b");
+    (a as unknown as { pick(v: unknown): void }).pick("claude-sonnet-5-5");
+    assert.equal((await form.save()).status, "refused");
+    const copy = { picker: "ref" as const, refused: "Your saved model is unchanged." };
+    const outA = html(() => rows.ModelRow({ field: a as never, copy }));
+    const outB = html(() => rows.ModelRow({ field: b as never, copy }));
+    assert.match(outA, /<span class="field-error row-refused" role="alert" data-item="public-links\.gateway#a#refused">That model is off for subagents\. Your saved model is unchanged\.<\/span>/);
+    assert.doesNotMatch(outB, /#refused/, "the part the refused save did not write draws no refused line");
+  });
+
+  test("item 130: while the row's own form saves, Effort and Thinking are aria-disabled, never natively disabled", async () => {
+    let release!: () => void;
+    let wait = new Promise<void>((r) => (release = r));
+    // Worker: Fallback holds no model yet; the form saves Summarizer.
+    const wspec: FormSpec<"memory.summarizer" | "memory.fallback"> = {
+      screen: "memory",
+      label: "Memory",
+      save: "staged",
+      settings: ["memory.summarizer", "memory.fallback"],
+      read: async () => ({ values: { "memory.summarizer": sonnet, "memory.fallback": null } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "memory.summarizer": haiku, "memory.fallback": null } } };
+      },
+    };
+    const wform = createForm(wspec, (async () => new Response("{}")) as Transport, plainCells);
+    await wform.load();
+    wform.field("memory.summarizer").pick(haiku as never);
+    const ws = wform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(wform.saving(), true);
+    const wout = html(() => rows.ModelRow({ field: wform.field("memory.fallback"), copy: { picker: "worker" } }));
+    const effort = /<select[^>]*id="setting-memory\.fallback-effort"[^>]*>/.exec(wout)?.[0] ?? "";
+    assert.match(effort, /aria-disabled="true"/, "Effort is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(effort), "Effort has no native disabled while its own form saves");
+    release();
+    await ws;
+    // Pick: the saved model has one thinking level, so Thinking waits; the form saves Photos instead.
+    wait = new Promise<void>((r) => (release = r));
+    const pspec: FormSpec<"organizations.assistant-model" | "organizations.photos"> = {
+      screen: "organizations",
+      label: "Organizations",
+      save: "staged",
+      settings: ["organizations.assistant-model", "organizations.photos"],
+      read: async () => ({ values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": true } }),
+      write: async () => {
+        await wait;
+        return { ok: true, read: { values: { "organizations.assistant-model": { model: "zai/glm-4.6" }, "organizations.photos": false } } };
+      },
+    };
+    const pform = createForm(pspec, (async () => new Response("{}")) as Transport, plainCells);
+    await pform.load();
+    pform.field("organizations.photos").pick(false);
+    const ps = pform.save();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(pform.saving(), true);
+    const pout = html(() => rows.ModelRow({ field: pform.field("organizations.assistant-model"), copy: { picker: "pick" } }));
+    const thinking = /<select[^>]*id="setting-organizations\.assistant-model-thinking"[^>]*>/.exec(pout)?.[0] ?? "";
+    assert.match(thinking, /aria-disabled="true"/, "Thinking is aria-disabled while its own form saves");
+    assert.ok(!/\sdisabled(?:=""|\s|>)/.test(thinking), "Thinking has no native disabled while its own form saves");
+    release();
+    await ps;
+  });
+});
+
+describe("model row: neither model can run (SUM-019)", () => {
+  /** Today's Summaries words and condition (src/components/SessionTitleSettings.tsx:50-55, :89): shown when the primary
+   * can't run and the fallback is unset or can't run either; "Primary: <why>." then "Fallback: <why>." when it is set. */
+  const todayNeither = (u: { primary?: string; fallback?: string }, fallbackSet: boolean): { title: string; body: string } | null => {
+    if (!u.primary || (fallbackSet && !u.fallback)) return null;
+    return { title: "Neither title model can run right now.", body: [`Primary: ${u.primary}.`, ...(u.fallback ? [`Fallback: ${u.fallback}.`] : [])].join(" ") };
+  };
+
+  test("copy.unusable draws a warning banner under the row with the screen's plain words, marked <of>#unusable or its own <id>#unusable; left out, none is drawn", async () => {
+    const title = "Neither title model can run right now.";
+    // Today's condition, case by case: primary can't run and no fallback set -> Primary alone.
+    const alone = todayNeither({ primary: "No Claude login here" }, false);
+    assert.deepEqual(alone, { title, body: "Primary: No Claude login here." });
+    // Primary can't run, fallback is set and can run: no warning.
+    assert.equal(todayNeither({ primary: "No Claude login here" }, true), null);
+    // Primary runs: no warning.
+    assert.equal(todayNeither({ fallback: "The model is turned off" }, true), null);
+    // Both configured models can't run: both reasons, today's sentence.
+    const both = todayNeither({ primary: "No Claude login here", fallback: "The model is turned off" }, true);
+    assert.deepEqual(both, { title, body: "Primary: No Claude login here. Fallback: The model is turned off." });
+
+    // Drawn on the fallback model row (its switch is off with no fallback): the parity mark names the primary setting
+    // whose state it is, via `of` (summaries.titles-primary#unusable).
+    const fallbackField = await bindForTest("summaries.titles-fallback", { stored: null });
+    const offLine = "No fallback: when the primary can't run, sessions keep their titles until it can.";
+    const out = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...alone!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(out, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    assert.match(out, /<p class="banner-title">Neither title model can run right now\.<\/p>/);
+    assert.match(out, /<p class="banner-body">Primary: No Claude login here\.<\/p>/);
+    // Both models can't run: the body carries both reasons, plain data as given.
+    const bothOut = html(() =>
+      rows.ModelRow({
+        field: fallbackField,
+        copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine }, unusable: { ...both!, of: "summaries.titles-primary" } },
+      }),
+    );
+    assert.match(bothOut, /<p class="banner-body">Primary: No Claude login here\. Fallback: The model is turned off\.<\/p>/);
+    // Without `of`, the banner is marked with the row's own setting: <id>#unusable.
+    const primaryField = await bindForTest("summaries.titles-primary", { stored: sonnet });
+    const own = html(() => rows.ModelRow({ field: primaryField, copy: { picker: "worker", unusable: both! } }));
+    assert.match(own, /<div data-item="summaries\.titles-primary#unusable"><div class="banner banner-warn" role="status">/);
+    // Left out (or the condition doesn't hold: the screen passes nothing): no banner at all.
+    const none = html(() => rows.ModelRow({ field: fallbackField, copy: { picker: "worker", none: { form: "switch", label: "Fallback", offLine } } }));
+    assert.doesNotMatch(none, /unusable|Neither title model|banner/);
+  });
 });

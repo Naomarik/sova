@@ -3,8 +3,9 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type ActionPartBinding, type ActionPartDecl, type AtOnce, type ButtonRowProps, type CompositeGridCopy, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorCopy, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type ModelRefPick, type ModelWords, type PageAction, type PartBinding, type PartOf, type PartSpec, type ReorderCopy, type ReorderProps, type ResetPartOf, type RowBinding, type RowConfirmBinding, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
+import type { ActionPartSpec, OptionsFrom } from "../../shared/settings/declare";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
 import { bindForTest } from "./settings-kit/testing.test.helper";
@@ -151,6 +152,21 @@ export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-
 // @ts-expect-error every offered option says its boolean default (never omitted)
 export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
 
+// Change 20 (item 65): a confirm's question is one string or several lines; asking() carries it; ButtonRow props carry
+// own button words/part names and a declared confirmAction; change 22 (item 110): a gated confirm's answer carries the
+// typed text.
+export const CONFIRM_QUESTION: ConfirmQuestion[] = ["One line.", ["First line.", "Second line."]];
+export const CONFIRM_TYPED: ConfirmAnswer = { yes: true, options: {}, typed: "UNLINK" };
+export const CONFIRM_ASK: ConfirmAsk = { question: ["First line."], options: [{ key: "delete-data", label: "Also delete its data", default: false }] };
+export const BUTTON_CONFIRM_COPY: ButtonRowProps = {
+  action: null as never,
+  confirmCopy: { confirm: "Restart Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now", cancel: "cancel" } },
+};
+// @ts-expect-error a confirm's typed gate text is a string
+export const CONFIRM_TYPED_BAD: ConfirmAnswer = { yes: true, options: {}, typed: 7 };
+// @ts-expect-error a confirmCopy part name is a string
+export const BUTTON_CONFIRM_PARTS_BAD: ButtonRowProps = { action: null as never, confirmCopy: { parts: { question: 1 } } };
+
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [
   p.fields["alignment.review"].value(),
@@ -176,6 +192,111 @@ export const EDITOR_UNCHECKED_COPY: EditorProps<"alignment.review"> = {
 export const EDITOR_OFFER_BAD: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, offer: { failed: "no" } };
 // @ts-expect-error an unchecked banner needs its button's words too
 export const EDITOR_UNCHECKED_PARTIAL: EditorProps<"alignment.review"> = { fields: {} as never, part: (() => undefined) as never, copy: { unchecked: { title: "Couldn't check.", body: "Not verified." } } };
+
+// Item 52 (contract field): a button row draws over a declared action or a part of one (ButtonBinding). A part's
+// declaration is never an Action or Setting: its id carries "#<key>" and `of` names its base (action or setting).
+export const PART_BUTTON: ButtonRowProps = {
+  action: {
+    decl: { id: "voice.device-settings#entry", label: "Use These Settings", of: SETTINGS["voice.device-settings"] },
+    press: async () => ({ status: "saved", notes: [] }),
+    running: () => false,
+    error: () => null,
+    disabled: () => null,
+    asking: () => null,
+    typed: () => "",
+    input: () => {},
+  },
+};
+export const PART_OF_SETTING = (d: typeof SETTINGS["voice.device-settings"]): ActionPartDecl => ({ id: "voice.device-settings#entry", label: "Use These Settings", of: d });
+// @ts-expect-error a part's mark carries its key after the declaration's id
+export const PART_ID_NO_KEY: ActionPartDecl = { id: "voice.device-settings", label: "Use These Settings", of: SETTINGS["voice.device-settings"] };
+// @ts-expect-error a part belongs to an action or a setting, never a fact
+export const PART_OF_FACT: ActionPartDecl = { id: "voice.status#entry", label: "Entry", of: SETTINGS["voice.status"] };
+// @ts-expect-error a part binding carries its confirm state too
+export const PART_MISSING_CONFIRM_STATE: ActionPartBinding = { decl: PART_OF_SETTING(SETTINGS["voice.device-settings"]), press: async () => ({ status: "saved", notes: [] }), running: () => false, error: () => null, disabled: () => null };
+// Item 127/main-chat ruling: a part only shown while something is in progress opts out of find with find: false (plain data).
+export const PART_FIND_FALSE: ActionPartSpec = { key: "cancel", label: "Cancel", find: false };
+// @ts-expect-error only find: false is allowed: a part is findable unless it opts out
+export const PART_FIND_TRUE: ActionPartSpec = { key: "cancel", label: "Cancel", find: true };
+
+// Item 142: a part's label may be a plain-data template with declared variants (and its look may be "primary");
+// a row-raised confirm binding (RowConfirmBinding) asks with a question and answers a ConfirmAnswer; a button may opt
+// to stay focusable while declared-disabled; a field's options() answers its choice options; an optionsFrom choice
+// names its source setting's key and label fields.
+export const PART_VARIANTS: ActionPartSpec = { key: "reset", label: "Reset", variants: ["Back to {default}"], look: "primary" };
+// @ts-expect-error a part's look is one of the three base.css looks
+export const PART_LOOK_OTHER: ActionPartSpec = { key: "reset", label: "Reset", look: "danger" };
+export const BUTTON_PRIMARY: ButtonRowProps = { action: null as never, look: "primary", focusableWhenDisabled: true };
+export const OPTIONS_FROM: OptionsFrom = { setting: "keyboard.sets", key: "id", label: "name" };
+export const fieldOptions = (f: FieldBinding<"a" | "b">): readonly ("a" | "b")[] => f.options();
+export const ROW_CONFIRM_ASK = (b: RowConfirmBinding): Promise<ConfirmAnswer> => b.ask(["Use it anyway?"]);
+// @ts-expect-error a row confirm's answer carries a ConfirmAnswer
+export const ROW_CONFIRM_ANSWER_BAD = (b: RowConfirmBinding): void => b.answer("yes");
+export const PAGE_ACTION: PageAction = null as never as RowConfirmBinding;
+// Item 123 (contract fields): a reorder control's plain-data words (ReorderCopy: up, down, upName, downName) and its
+// props over a list field or list part (ReorderProps<T>.field: RowBinding<T[]>); a page editor's copy may carry a
+// ReorderCopy under a mark for R1; a list part's PartSpec.kind is "list".
+export const REORDER_COPY: ReorderCopy = { up: "Up", down: "Down", upName: "Move {item} up", downName: "Move {item} down" };
+// @ts-expect-error a reorder control names both buttons' accessible names
+const REORDER_NO_DOWN_NAME: ReorderCopy = { up: "Up", down: "Down", upName: "Move {item} up" };
+void REORDER_NO_DOWN_NAME;
+export const REORDER_PROPS = (field: RowBinding<string[]>, part: PartBinding<string[]>): ReorderProps<string>[] => [
+  { field, index: 0, count: 2, item: "A", copy: REORDER_COPY },
+  { field: part, index: 1, count: 2, item: "B", copy: REORDER_COPY, part: "move", disabled: "One action is running." },
+];
+export const EDITOR_COPY_REORDER: EditorCopy = { "accounts.claude-order#move": REORDER_COPY, replace: "Replace" };
+
+// SUM-019 (RowCopy words field, plain data): a model row's warning state ("Neither title model can run right now.").
+export const ROW_UNUSABLE: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login. Fallback: Off." } };
+export const ROW_UNUSABLE_OF: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now.", body: "Primary: No login.", of: "summaries.titles-primary" } };
+// @ts-expect-error the warning carries its body as well as its title
+export const ROW_UNUSABLE_NO_BODY: RowCopy<string | null> = { unusable: { title: "Neither title model can run right now." } };
+
+// Item 113 (contract fields): a model part (PartSpec.kind: "model") with a live choice list, and a model row's
+// plain-data words (RowCopy.words: ModelWords) for the ref shape (own model first, Claude Code suffix, effort words,
+// out-of-list saved value kept) and the worker rows.
+export const MODEL_WORDS: ModelWords = {
+  choose: "Choose a model",
+  checking: "Checking…",
+  chooseEffort: "Choose",
+  offForSubagents: " — off for subagents",
+  notVerified: " — not verified",
+  notOffered: " — not offered",
+  keepOwn: "Keeps the chat's own model",
+  claudeCode: " · Claude Code",
+  effortDefault: "Its default",
+  modelLabel: "This chat model",
+  effortLabel: "This chat effort",
+};
+export const ROW_WORDS: RowCopy<ModelRefPick> = { picker: "ref", words: MODEL_WORDS };
+export const CHAT_PAIR: ModelRefPick[] = [{ model: null, thinking: null }, { model: "zai/glm-5.3", thinking: "high" }, { model: "zai/glm-5.3", thinking: "" }];
+// @ts-expect-error a ref row's words are plain text, never a function
+export const MODEL_WORDS_FN: ModelWords = { keepOwn: () => "Keeps the chat's own model" };
+// A model part: PartSpec.kind is "model", its value the row's model shape (ref string or null, a pair, a pick, a worker choice).
+export const MODEL_PART: PartSpec<{ m?: string | null }, string | null> = { key: "m", label: "M", kind: "model" };
+export const CHAT_PART_SPEC: PartSpec<{ chat?: ModelRefPick }, ModelRefPick> = { key: "chat", label: "This chat model", kind: "model" };
+// Item 144: a select row's stored outside value placed in numeric order among the declared choices.
+export const ROW_OUTSIDE_ORDER: RowCopy<number> = { as: "select", outside: "{range}", outsideOrder: "numeric", choices: { "16": { label: "Small" } } };
+// @ts-expect-error outsideOrder is only "numeric"
+export const ROW_OUTSIDE_ORDER_BAD: RowCopy<number> = { as: "select", outside: "{range}", outsideOrder: "alphabetical", choices: { "16": { label: "Small" } } };
+// @ts-expect-error a reorder control's field holds a list, never one item's text
+const REORDER_NOT_LIST: ReorderProps<string> = { field: null as unknown as RowBinding<string>, index: 0, count: 2, item: "A", copy: REORDER_COPY };
+void REORDER_NOT_LIST;
+
+// Item 146: a card grid's declared copy (CompositeGridCopy): its marks, disabled reason/spoken plain words, and
+// declared sub-marks; the page editor's copy carries it under `grid`.
+export const GRID_COPY: CompositeGridCopy = {
+  marks: { keys: "themes.files#keys", body: "themes.files#swatches", broken: "themes.files#broken" },
+  disabled: { reason: "We couldn't read this theme. {error}", spoken: ", can't be used" },
+  subMarks: ["themes.files#built-in", "themes.files#user-file"],
+};
+export const EDITOR_COPY_GRID: EditorCopy = { grid: GRID_COPY };
+// @ts-expect-error a grid's disabled reason is plain words
+const GRID_REASON_BAD: CompositeGridCopy = { disabled: { reason: 3 } };
+void GRID_REASON_BAD;
+// @ts-expect-error a grid's sub-marks are plain strings
+const GRID_SUBMARK_BAD: CompositeGridCopy = { subMarks: [1] };
+void GRID_SUBMARK_BAD;
 
 test("bindForTest makes a real binding: what was typed stays, the rule's words are the problem", async () => {
   const f = await bindForTest("general.recent-count", { typed: "1e" });

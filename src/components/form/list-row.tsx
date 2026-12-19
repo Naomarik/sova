@@ -13,9 +13,10 @@
  * Marks: the row root `data-item="<id>"`; the hint/when line `"<id>#applies"`; copy notes `"<id>#<part>"`.
  */
 import { createSignal, Index, Show } from "solid-js";
-import type { RowProps } from "../../../shared/settings-kit";
+import type { RowDrawer, RowProps } from "../../../shared/settings-kit";
 import { same } from "../../lib/settings-kit/form";
-import { AtOnceLines, ChangedMark, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
+import { boxInput } from "./index";
+import { AtOnceLines, ChangedMark, controlOff, RowLines, rowBusy, rowDescribedBy, rowWhy, type LinesCopy } from "./rows";
 
 /** The lines of a list row's textarea: each trimmed as Folders' rule reads them, blank lines dropped. */
 export const splitLines = (raw: string): string[] =>
@@ -31,7 +32,7 @@ export function ListRow(props: RowProps<string[]>) {
   const items = (): readonly string[] => field.value() ?? [];
   const problem = () => field.problem();
   const why = rowWhy(field);
-  const off = () => field.disabled() !== null;
+  const off = () => controlOff(field);
   const describedBy = rowDescribedBy(field, fid, why);
   const set = (next: readonly string[]) => field.pick([...next]);
   const lines = () => (props.copy as { lines?: { rows: number } } | undefined)?.lines;
@@ -53,10 +54,12 @@ export function ListRow(props: RowProps<string[]>) {
   return (
     <Show when={field.shown()}>
       <div class="field row-list" data-item={id} title={props.copy?.title} aria-busy={rowBusy(field)}>
-        <span class="field-label" id={`${fid}-label`}>
-          {field.decl.label}
-          <Show when={field.dirty()}> <ChangedMark fid={fid} /></Show>
-        </span>
+        <div class="cluster">
+          <span class="field-label" id={`${fid}-label`}>
+            {field.decl.label}
+          </span>
+          <Show when={field.dirty()}><ChangedMark fid={fid} /></Show>
+        </div>
         <Show
           when={lines()}
           fallback={
@@ -71,22 +74,28 @@ export function ListRow(props: RowProps<string[]>) {
                         id={`${fid}-${i}`}
                         value={item()}
                         placeholder={(props.copy as { placeholder?: string } | undefined)?.placeholder}
-                        disabled={off()}
+                        disabled={off().disabled}
+                        aria-disabled={off().ariaDisabled}
+                        readOnly={off().ariaDisabled === "true" ? true : undefined}
                         aria-label={`${field.decl.label} ${i + 1}`}
                         aria-invalid={problem() ? "true" : undefined}
                         aria-describedby={describedBy()}
                         onInput={(e) => {
-                          const raw = e.currentTarget.value;
-                          set(items().map((v, j) => (j === i ? raw : v)));
+                          const el = e.currentTarget as unknown as { value: string };
+                          boxInput(el, off().ariaDisabled === "true", item(), (raw) => set(items().map((v, j) => (j === i ? raw : v))));
                         }}
                       />
                       <button
                         type="button"
                         class="button button-sm button-ghost"
-                        disabled={off()}
+                        disabled={off().disabled}
+                        aria-disabled={off().ariaDisabled}
                         aria-label={`Remove ${field.decl.label} ${i + 1}`}
                         aria-describedby={describedBy()}
-                        onClick={() => set(items().filter((_, j) => j !== i))}
+                        onClick={() => {
+                          if (off().ignore) return;
+                          set(items().filter((_, j) => j !== i));
+                        }}
                       >
                         Remove
                       </button>
@@ -98,9 +107,13 @@ export function ListRow(props: RowProps<string[]>) {
                 <button
                   type="button"
                   class="button button-sm"
-                  disabled={off()}
+                  disabled={off().disabled}
+                  aria-disabled={off().ariaDisabled}
                   aria-describedby={describedBy()}
-                  onClick={() => set([...items(), ""])}
+                  onClick={() => {
+                    if (off().ignore) return;
+                    set([...items(), ""]);
+                  }}
                 >
                   Add Item
                 </button>
@@ -116,11 +129,16 @@ export function ListRow(props: RowProps<string[]>) {
               value={linesText()}
               placeholder={(props.copy as { placeholder?: string } | undefined)?.placeholder}
               spellcheck={false}
-              disabled={off()}
+              disabled={off().disabled}
+              aria-disabled={off().ariaDisabled}
+              readOnly={off().ariaDisabled === "true" ? true : undefined}
               aria-label={field.decl.label}
               aria-invalid={problem() ? "true" : undefined}
               aria-describedby={describedBy()}
-              onInput={(e) => onLines(e.currentTarget.value)}
+              onInput={(e) => {
+                const el = e.currentTarget as unknown as { value: string };
+                boxInput(el, off().ariaDisabled === "true", linesText(), onLines);
+              }}
             />
           )}
         </Show>
@@ -134,3 +152,18 @@ export function ListRow(props: RowProps<string[]>) {
     </Show>
   );
 }
+
+/**
+ * PageView's drawer for a page `list` row (item 138): draws ListRow with the page's field and copy. Pass it in
+ * `PageView`'s `rowDrawers.list` from the screen's own module, so ListRow's code stays in that screen's chunk and
+ * never the shared page chunk.
+ */
+export const LIST_ROW_DRAWER: RowDrawer = (props) =>
+  ListRow({
+    get field() {
+      return props.field;
+    },
+    get copy() {
+      return props.copy;
+    },
+  } as never);

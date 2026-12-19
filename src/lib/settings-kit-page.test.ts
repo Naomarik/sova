@@ -15,6 +15,8 @@ import "./settings-kit/all-declarations.test.helper";
 const { importSsr } = await import("./align-card-ssr.mjs");
 const { renderToString } = await import("solid-js/web");
 const kit = await importSsr(new URL("../components/form/page.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+// Item 138: a page drawing a model row passes its drawer (ModelRow's own module); this test's fixtures draw one.
+const modelRow = await importSsr(new URL("../components/form/model-row.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 
 const html = (f: () => unknown) =>
   renderToString(f as never)
@@ -51,7 +53,7 @@ function specOf<Ids extends SettingOnlyId>(ids: readonly Ids[], save: FormSpec<I
 const ALIGN: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
 const GENERAL: Page<"general"> = { screen: "general", sections: [{ id: "lines", title: "Lines", items: [{ row: "general.summary-line" }] }] };
 const render = (page: Page<any>, form: FormBinding<any>, words: object = { readFailed: "Couldn't read the test settings." }) =>
-  html(() => kit.PageView({ page, forms: [form], words }));
+  html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
 /** The banner under a mark: its tone, title and body. */
 const banner = (out: string, mark: string) => {
   const m = new RegExp(`<div data-item="${mark}"><div class="banner banner-(\\w+)"[^>]*>.*?<p class="banner-title">(.*?)</p>(?:<p class="banner-body">(.*?)</p>)?`).exec(out);
@@ -117,8 +119,8 @@ test("several forms fail to read: ONE load-error banner for the page, titled by 
   const out = html(() => kit.PageView({ page, forms: [formA, formB], words }));
   assert.equal(out.split('data-item="frame:alignment#load-error"').length - 1, 1, "one banner for the page");
   assert.equal(banner(out, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "the page's own readFailedPage title");
-  assert.match(banner(out, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
-  assert.match(banner(out, "frame:alignment#load-error")?.body ?? "", /The Sova settings file is unreadable\. Nothing was changed\./);
+  assert.equal(banner(out, "frame:alignment#load-error")?.body, "Nothing was changed.", "the screen's own unchanged words only, never the server's text");
+  assert.ok(!out.includes("The align file is unreadable") && !out.includes("The Sova settings file is unreadable"), "no server text reached the banner");
   assert.equal((out.match(/>Try Again<\/button>/g) ?? []).length, 1, "one Try Again");
   // Try Again reads every failed form again; once both reads land the banner is gone.
   a.s.readFails = null;
@@ -143,7 +145,7 @@ test("item 85b: with exactly ONE failed form the banner takes that form's own re
   const one = html(() => kit.PageView({ page, forms: [formA, formB], words }));
   assert.equal(one.split('data-item="frame:alignment#load-error"').length - 1, 1, "still one banner");
   assert.equal(banner(one, "frame:alignment#load-error")?.title, "Couldn't read the alignment settings.", "one failed form: that form's own title, never the page title");
-  assert.match(banner(one, "frame:alignment#load-error")?.body ?? "", /The align file is unreadable\. Nothing was changed\./);
+  assert.equal(banner(one, "frame:alignment#load-error")?.body, "Nothing was changed.", "the screen's own unchanged words only, never the server's text");
   // The second form also failing: now two failed, the page's own readFailedPage is the title.
   b.s.readFails = "The Sova settings file is unreadable";
   await formB.load();
@@ -152,7 +154,7 @@ test("item 85b: with exactly ONE failed form the banner takes that form's own re
   assert.equal(banner(two, "frame:alignment#load-error")?.title, "Couldn't load the alignment settings.", "two failed forms: the page's readFailedPage title");
 });
 
-test("two forms failing with the same reason: the one banner says it once", async () => {
+test("two forms failing: the one banner says its unchanged words once, never the server's reasons", async () => {
   const a = fakeServer({ "alignment.visuals": false });
   const b = fakeServer({ "alignment.eagerness": "eager" });
   a.s.readFails = "The settings file is unreadable";
@@ -163,7 +165,103 @@ test("two forms failing with the same reason: the one banner says it once", asyn
   const page: Page<"alignment"> = { screen: "alignment", sections: [{ id: "choices", title: "Plan choices", items: [{ row: "alignment.visuals" }] }] };
   const out = html(() => kit.PageView({ page, forms: [formA, formB], words: { readFailed: "Couldn't read the alignment settings.", readFailedPage: "Couldn't load the alignment settings." } }));
   const body = banner(out, "frame:alignment#load-error")?.body ?? "";
-  assert.equal(body.split("The settings file is unreadable.").length - 1, 1, `one copy of a shared reason: ${body}`);
+  assert.equal(body, "Nothing was changed.", "one copy of the unchanged words");
+  assert.ok(!out.includes("The settings file is unreadable"), "no server reason drew");
+});
+
+test("item 118: the read-failed banner says the screen's own declared words only, never the server's error text", async () => {
+  const a = fakeServer({ "alignment.visuals": false });
+  const secret = "EACCES: permission denied, open '/secret/place/mcp.json'";
+  a.s.readFails = secret;
+  const form = createForm(specOf(["alignment.visuals"], "staged", a.s), a.t, plainCells);
+  await form.load();
+  assert.equal(form.loadError(), secret, "the form keeps the server's reason for its own state");
+  const out = render(ALIGN, form, { readFailed: "Couldn't read the MCP servers." });
+  assert.equal(banner(out, "frame:alignment#load-error")?.title, "Couldn't read the MCP servers.");
+  assert.equal(banner(out, "frame:alignment#load-error")?.body, "Nothing was changed.");
+  assert.ok(!out.includes(secret), "the server's error text reached the banner");
+  assert.ok(!out.includes("EACCES") && !out.includes("mcp.json") && !out.includes("permission denied"), "any part of the server's text reached the page");
+  const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
+  assert.deepEqual(banner(own, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read your profiles.", body: "Your profiles are unchanged." });
+});
+
+test("item 21: a { switch } group draws the switch row once in its legend with its copy, and section/group where tags derive from the declarations", async () => {
+  const { s, t } = fakeServer({ "experimental.antigravity": false, "experimental.team-briefing": true, "experimental.briefing-mode": "all", "experimental.plan-to-workers": false });
+  const form = createForm(specOf(["experimental.antigravity", "experimental.team-briefing", "experimental.briefing-mode", "experimental.plan-to-workers"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"experimental"> = {
+    screen: "experimental",
+    sections: [
+      {
+        id: "features",
+        title: "Features",
+        items: [
+          {
+            group: { switch: "experimental.team-briefing" },
+            copy: { hint: "A new team's members start with their role and nothing to do." },
+            hint: "Shared line for the group.",
+            items: [
+              {
+                row: "experimental.briefing-mode",
+                copy: { hint: "A team keeps the order it started with.", choices: { all: { label: "All at once" }, one: { label: "One at a time" } } },
+              },
+            ],
+          },
+          { group: "Antigravity (Google)", items: [{ row: "experimental.antigravity", copy: { hint: "Antigravity switch hint.", notes: { warning: "Google can suspend access." } } }] },
+          { group: "Mixed places", items: [{ row: "experimental.antigravity" }, { row: "experimental.plan-to-workers" }] },
+        ],
+      },
+    ],
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." } }));
+  const out = draw();
+  assert.equal(out.split('data-item="experimental.team-briefing"').length - 1, 1, "the switch is drawn once, in its group's legend, never also as a row inside the group");
+  const legends = [...out.matchAll(/<legend class="legend">([\s\S]*?)<\/legend>/g)].map((m) => m[0]);
+  const team = legends.find((l) => l.includes("experimental.team-briefing")) ?? "";
+  assert.match(team, /<div class="field setrow row-switch" data-item="experimental\.team-briefing"[^>]*>/);
+  assert.match(team, /<span class="toggle-title">[\s\S]*Team briefing/);
+  assert.match(team, /role="switch"/);
+  assert.match(team, /A new team's members start with their role and nothing to do\./, "the switch's copy hint draws in the legend");
+  assert.match(team, /<span class="scope">This computer<\/span>/, "the group's derived where tag sits beside its legend");
+  assert.ok(out.includes('<p class="field-hint">Shared line for the group.</p>'), "the group's own hint stays under the legend");
+  assert.match(out, /data-item="experimental\.briefing-mode"/, "the group body draws under the head");
+  assert.match(out, /Antigravity switch hint\./);
+  assert.match(out, /Google can suspend access\./, "the row's notes draw");
+  const antigravity = legends.find((l) => l.includes("Antigravity")) ?? "";
+  assert.match(antigravity, /Antigravity \(Google\)/);
+  assert.match(antigravity, /<span class="scope">This host<\/span>/);
+  const mixed = legends.find((l) => l.includes("Mixed places")) ?? "";
+  assert.ok(mixed.length > 0);
+  assert.doesNotMatch(mixed, /class="scope"/, "items that disagree on the place draw no tag");
+  assert.match(out, /<span class="sec-scope scope" data-when><\/span>/, "the section mixes two places: no section tag");
+});
+
+test("item 21: a section's where tag draws in sec-scope, follows the live syncing answer, and is omitted when the screen head says the same place", async () => {
+  const { s, t } = fakeServer({ "general.chat-homes": [], "general.agent-cpu": 2, "general.summary-line": false });
+  const form = createForm(specOf(["general.chat-homes", "general.agent-cpu", "general.summary-line"], "immediate", s), t, plainCells, { available: () => true });
+  await form.load();
+  const page: Page<"general"> = {
+    screen: "general",
+    sections: [
+      { id: "host", title: "Host", items: [{ row: "general.chat-homes" }, { row: "general.agent-cpu" }] },
+      { id: "browser", title: "Browser", items: [{ row: "general.summary-line" }] },
+    ],
+  };
+  const draw = (syncing?: (c: "settings" | "themes" | "extensions" | "logins") => boolean) =>
+    html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, ...(syncing ? { syncing } : {}) }));
+  const unsynced = draw();
+  assert.match(unsynced, /<span class="sec-scope scope" data-when>This host<\/span>/, "chat-homes and agent-cpu are both on this host, neither synced");
+  assert.match(unsynced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  const synced = draw((c) => c === "settings");
+  assert.match(synced, /<span class="sec-scope scope" data-when><\/span>/, "web syncs and agent-cpu does not: the Host section's items disagree on synced");
+  assert.match(synced, /<span class="sec-scope scope" data-when>This browser<\/span>/);
+  // A screen whose head says the same place suppresses the section's tag: Search's one setting is on This host.
+  const { s: ss, t: tt } = fakeServer({ "search.local-service": false });
+  const sform = createForm(specOf(["search.local-service"], "immediate", ss), tt, plainCells);
+  await sform.load();
+  const searchPage: Page<"search"> = { screen: "search", sections: [{ id: "service", title: "Local search service", items: [{ row: "search.local-service" }] }] };
+  const searchOut = html(() => kit.PageView({ page: searchPage, forms: [sform], words: { readFailed: "Couldn't read." } }));
+  assert.match(searchOut, /<span class="sec-scope scope" data-when><\/span>/, "the head already says This host: the section adds no tag");
 });
 
 test("item 59: a titled section draws its live suffix view inside the same heading; no title, no suffix; a missing view throws", async () => {
@@ -199,17 +297,18 @@ test("item 59: a titled section draws its live suffix view inside the same headi
   assert.match(probe, /Sources · 1 read/);
 });
 
-test("a failed read: its banner is the page's first part, the reason then the screen's (or the kit's) unchanged words, with Try Again", async () => {
+test("a failed read: its banner is the page's first part, in the screen's own words only (never the server's), with Try Again", async () => {
   const { s, t } = fakeServer({ "alignment.visuals": false });
   s.readFails = "The settings file is unreadable";
   const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
   await form.load();
   const out = render(ALIGN, form);
-  assert.deepEqual(banner(out, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read the test settings.", body: "The settings file is unreadable. Nothing was changed." });
+  assert.deepEqual(banner(out, "frame:alignment#load-error"), { tone: "error", title: "Couldn't read the test settings.", body: "Nothing was changed." });
+  assert.ok(!out.includes("The settings file is unreadable"), "the server's reason is not drawn");
   assert.ok(out.indexOf("frame:alignment#load-error") < out.indexOf("data-section="), "above the sections");
   assert.match(out, /<button[^>]*>Try Again<\/button>/);
   const own = render(ALIGN, form, { readFailed: "Couldn't read your profiles.", readUnchanged: "Your profiles are unchanged." });
-  assert.equal(banner(own, "frame:alignment#load-error")?.body, "The settings file is unreadable. Your profiles are unchanged.");
+  assert.equal(banner(own, "frame:alignment#load-error")?.body, "Your profiles are unchanged.");
 });
 
 test("a failed save: after the sections, in the kit's words or the screen's own", async () => {
@@ -270,7 +369,7 @@ test("a titled section's heading draws its mark frame:<screen>#section-<id>; an 
   assert.doesNotMatch(bare, /<h3 class="sec-title"/);
 });
 
-test("no answer at all (a fetch TypeError): the banners say Sova's own sentence, never the browser's \"Failed to fetch\"", async () => {
+test("no answer at all (a fetch TypeError): the banners say Sova's own words, never the browser's \"Failed to fetch\"", async () => {
   const { UNREACHABLE } = await import("./settings-kit/http");
   assert.equal(UNREACHABLE, "The Sova server isn't reachable.", "the app's own words (src/lib/api.ts)");
   const { s, t } = fakeServer({ "alignment.visuals": false });
@@ -282,8 +381,8 @@ test("no answer at all (a fetch TypeError): the banners say Sova's own sentence,
   const form = createForm(specOf(["alignment.visuals"], "staged", s), offline, plainCells);
   await form.load();
   const read = render(ALIGN, form);
-  assert.deepEqual(banner(read, "frame:alignment#load-error")?.body, "The Sova server isn't reachable. Nothing was changed.");
-  assert.ok(!read.includes("Failed to fetch"), "the browser's words reached the read banner");
+  assert.deepEqual(banner(read, "frame:alignment#load-error")?.body, "Nothing was changed.");
+  assert.ok(!read.includes("Failed to fetch") && !read.includes("The Sova server isn't reachable."), "only the screen's own words reached the read banner");
   // Read, then the server goes away before the save.
   down = false;
   await form.load();
@@ -367,7 +466,7 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
       if (succeeds) setFailed(false);
     },
   };
-  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer }));
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words, offer, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   const first = draw();
   assert.match(first, /<div data-item="summaries\.titles-primary#options-unchecked">/);
   assert.ok(first.includes("Couldn't check which models are offered."), "the banner's title");
@@ -383,8 +482,31 @@ test("item 107: a page model row's couldn't-check banner follows the screen's of
   assert.equal(retries, 2);
   assert.doesNotMatch(draw(), /#options-unchecked/, "a successful re-read clears the couldn't-check banner");
   // No offer read, no failure: no banner, and no Check Again.
-  const plainOut = html(() => kit.PageView({ page, forms: [form], words }));
+  const plainOut = html(() => kit.PageView({ page, forms: [form], words, rowDrawers: { model: modelRow.MODEL_ROW_DRAWER } }));
   assert.doesNotMatch(plainOut, /#options-unchecked/);
+});
+
+test("item 72: a save that landed in part says the form's savePartial sentence after the reason; without it the reason alone", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const reason = "one part didn't land";
+  const partialSpec: FormSpec<"alignment.visuals"> = {
+    ...specOf(["alignment.visuals"], "staged", s),
+    async write() {
+      return { ok: false, outcome: "failed", message: reason, partial: true };
+    },
+  };
+  const form = createForm(partialSpec, t, plainCells);
+  await form.load();
+  form.field("alignment.visuals").pick(true);
+  assert.equal((await form.save()).status, "failed");
+  const words = { readFailed: "Couldn't read the alignment settings.", saveFailed: "Couldn't save the alignment settings.", savePartial: "Your other changes were saved." };
+  // With savePartial: the reason, then the sentence.
+  const withIt = render(ALIGN, form, words);
+  assert.equal(banner(withIt, "frame:alignment#save-error")?.body, `${reason}. Your other changes were saved.`, "the partial save's body is the reason then the form's savePartial sentence");
+  assert.ok(!withIt.includes("unchanged"), "a save that landed in part never says the saved setting is unchanged");
+  // Left out: the reason alone (no unchanged sentence either).
+  const withoutIt = render(ALIGN, form, { readFailed: words.readFailed, saveFailed: words.saveFailed });
+  assert.equal(banner(withoutIt, "frame:alignment#save-error")?.body, `${reason}.`, "without savePartial the partial save's body is the reason alone");
 });
 
 test("item 40b: a section whose every item is hidden draws nothing (no heading, no row, no because words); it returns when shown", async () => {
@@ -414,4 +536,125 @@ test("item 40b: a section whose every item is hidden draws nothing (no heading, 
   assert.match(shown, /frame:experimental#section-briefing/);
   assert.match(shown, /data-item="experimental\.briefing-mode"/);
   assert.ok(!shown.includes("Turn on Team briefing first."), "a shown row draws no because words either");
+});
+
+test("item 115: a section's when over a setting's draft hides it (equals, in, variant), even view-only or with unconditioned actions; a view item's when hides just that view", async () => {
+  const { s, t } = fakeServer({ "public-links.route": "quick" });
+  const form = createForm(specOf(["public-links.route"], "staged", s), t, plainCells);
+  await form.load();
+  const page: Page<"public-links"> = {
+    screen: "public-links",
+    sections: [
+      { id: "free", title: "Cloudflare Free", when: { setting: "public-links.route", in: ["quick", "account"] }, items: [{ view: "tunnel", parts: ["public-links.route#tunnel"], actions: ["public-links.turn-on"] }] },
+      { id: "account", title: "Cloudflare Account", when: { setting: "public-links.route", equals: "account" }, items: [{ view: "account", parts: ["public-links.route#account"] }] },
+      { id: "gateway", title: "Gateway on this host", when: { setting: "public-links.route", equals: "self" }, items: [{ view: "gateway", parts: ["public-links.route#gateway"] }] },
+      { id: "through", title: "Through another computer", when: { setting: "public-links.route", equals: "via", variant: true }, items: [{ view: "through", parts: ["public-links.route#through"], actions: ["public-links.resync"] }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "always", parts: [] }, { view: "only-ready", parts: [], when: { setting: "public-links.route", equals: "account" } }] },
+      { id: "only", title: "Only conditional", items: [{ view: "only-ready", parts: [], when: { setting: "public-links.route", equals: "account" } }] },
+    ],
+  };
+  const views = {
+    tunnel: () => "Tunnel view.",
+    account: () => "Account view.",
+    gateway: () => "Gateway view.",
+    through: () => "Through view.",
+    always: () => "Always view.",
+    "only-ready": () => "Only ready view.",
+  };
+  const draw = () => html(() => kit.PageView({ page, forms: [form], words: { readFailed: "Couldn't read." }, views: views as never }));
+  const quick = draw();
+  assert.match(quick, /data-section="free"/);
+  assert.match(quick, /frame:public-links#section-free/);
+  assert.match(quick, /Tunnel view\./);
+  for (const id of ["account", "gateway", "through", "only"]) {
+    assert.ok(!quick.includes(`data-section="${id}"`), `${id} is hidden on quick`);
+    assert.ok(!quick.includes(`frame:public-links#section-${id}`), `${id}'s heading is hidden on quick`);
+  }
+  assert.match(quick, /data-section="mixed"/, "a mixed section with one unconditioned view stays");
+  assert.match(quick, /Always view\./);
+  assert.ok(!quick.includes("Only ready view."), "the conditioned view inside a shown section is hidden");
+  form.field("public-links.route").pick("account");
+  const account = draw();
+  assert.match(account, /data-section="free"/);
+  assert.match(account, /data-section="account"/);
+  assert.match(account, /Account view\./);
+  assert.match(account, /data-section="only"/, "the section of only the conditioned view shows when its condition holds");
+  assert.match(account, /Only ready view\./);
+  assert.ok(!account.includes('data-section="gateway"') && !account.includes('data-section="through"'));
+  form.field("public-links.route").pick("self");
+  const self = draw();
+  assert.match(self, /data-section="gateway"/);
+  assert.ok(!self.includes('data-section="free"') && !self.includes('data-section="account"'));
+  form.field("public-links.route").pick({ via: { nodeId: "n1" } });
+  const via = draw();
+  assert.match(via, /data-section="through"/);
+  assert.match(via, /Through view\./);
+  assert.ok(!via.includes('data-section="gateway"') && !via.includes('data-section="account"') && !via.includes('data-section="free"'), "variant: { via } is the via route");
+  assert.ok(!via.includes("Tunnel view."));
+});
+
+test("item 115: a section's or view's when over a probe fact follows PageView's probe answer (equals or in), never the forms", async () => {
+  const { form } = await staged();
+  const page: Page<"voice"> = {
+    screen: "voice",
+    sections: [
+      { id: "setup", title: "Setup", when: { setting: "voice.status", in: ["unsupported", "not-installed", "needs-packages", "installing", "failed"] }, items: [{ view: "setup", parts: ["voice.setup#steps"] }] },
+      { id: "engine", title: "Engine on this host", when: { setting: "voice.status", equals: "ready" }, items: [{ view: "engine", parts: ["voice.status#ready"], facts: ["voice.status"] }] },
+      { id: "mixed", title: "Mixed", items: [{ view: "always", parts: [] }, { view: "ready-view", parts: [], when: { setting: "voice.status", equals: "ready" } }] },
+      { id: "only", title: "Only conditional", items: [{ view: "ready-view", parts: [], when: { setting: "voice.status", equals: "ready" } }] },
+    ],
+  };
+  const views = { setup: () => "Setup view.", engine: () => "Engine view.", always: () => "Always view.", "ready-view": () => "Ready view." };
+  const asked: string[] = [];
+  let status: string | undefined = "ready";
+  const draw = () =>
+    html(() =>
+      kit.PageView({
+        page,
+        forms: [form],
+        words: { readFailed: "Couldn't read." },
+        views: views as never,
+        probe: (id: string) => {
+          asked.push(id);
+          return id === "voice.status" ? status : undefined;
+        },
+      }),
+    );
+  const ready = draw();
+  assert.match(ready, /data-section="engine"/);
+  assert.match(ready, /Engine view\./);
+  assert.ok(!ready.includes('data-section="setup"'));
+  assert.match(ready, /Ready view\./);
+  assert.match(ready, /data-section="only"/);
+  assert.deepEqual([...new Set(asked)], ["voice.status"], "the probe is asked only for the fact, never for a form's setting");
+  status = "unsupported";
+  const setup = draw();
+  assert.match(setup, /data-section="setup"/);
+  assert.match(setup, /Setup view\./);
+  assert.ok(!setup.includes('data-section="engine"'));
+  assert.ok(!setup.includes("Ready view."), "the conditioned view is hidden");
+  assert.ok(!setup.includes('data-section="only"'), "a section of only the hidden view is hidden");
+  assert.match(setup, /data-section="mixed"/);
+  assert.match(setup, /Always view\./);
+  status = undefined;
+  const unread = draw();
+  assert.ok(!unread.includes('data-section="setup"') && !unread.includes('data-section="engine"') && !unread.includes("Ready view."), "an absent probe answer holds no condition");
+  assert.match(unread, /data-section="mixed"/);
+});
+
+test("item 132: the page's reading line goes to the first section that isn't hidden by its condition", async () => {
+  const { s, t } = fakeServer({ "alignment.visuals": false });
+  const form = createForm(specOf(["alignment.visuals"], "staged", s), t, plainCells);
+  const page: Page<"alignment"> = {
+    screen: "alignment",
+    sections: [
+      { id: "hidden", title: "Hidden", when: { setting: "alignment.visuals", equals: true }, items: [{ row: "alignment.visuals" }] },
+      { id: "shown", title: "Shown", items: [{ row: "alignment.visuals" }] },
+    ],
+  };
+  const out = render(page, form, { readFailed: "Couldn't read it." });
+  assert.doesNotMatch(out, /data-section="hidden"/, "the first section is hidden by its condition");
+  assert.equal((out.match(/Not read yet\./g) ?? []).length, 1, "the reading line draws once, in the first shown section");
+  const shownSec = /<section[^>]*data-section="shown"[\s\S]*?<\/section>/.exec(out)?.[0] ?? "";
+  assert.match(shownSec, /id="settings-alignment-not-read"/, "the reading line sits in the shown section's head");
 });

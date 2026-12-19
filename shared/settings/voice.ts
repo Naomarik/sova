@@ -49,6 +49,10 @@ export const VOICE = screen("voice", {
     store: "voice-settings",
     key: "devices",
     save: "immediate",
+    parts: [
+      { key: "entry", label: "Use These Settings" },
+      { key: "revert", label: "Revert to Previous" },
+    ],
     followers: [
       { context: "voice", when: "next-request", note: "a device's next clip is decoded with its settings for the model in use", by: ["server/voice/service.ts"] },
       { context: "voice", when: "at-once", note: "a calibration keeps its best row only when it beats the device's current settings", by: ["server/voice/calibration.ts"] },

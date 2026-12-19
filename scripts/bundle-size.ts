@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { sharedPageBudgetCheck } from "../src/lib/settings-kit/page-budget";
 
 /** The measured first load on this branch (955,589 B gzipped) + 5%: 1,003,369 B. */
 export const FIRST_LOAD_LIMIT = 1_003_369;
@@ -68,6 +69,7 @@ export const SETTINGS_FRAME_MODULE = "src/components/SettingsDialog.tsx";
 
 interface ChunkNode {
   module: string | null;
+  modules?: string[];
   imports: string[];
   dynamic: string[];
   css: string[];
@@ -126,14 +128,21 @@ export function measureSettings(dist: string): SettingsLoad | null {
 
 
 /** The typing fixture (server/typing-fixture/) is test-only: it must never ride in the app's build, behind a flag
-    or not. Answers the production build's chunk modules and asset files that hold it, by its module name or its
-    mount marker. */
+    or not. Answers the production build's chunk modules and asset files that hold it: any module under
+    server/typing-fixture/ (whether the chunk is named for it or folded into another chunk), a module named for it,
+    or its mount marker. */
 export function fixtureInBuild(dist: string): string[] {
   const found = new Set<string>();
   const manifest = join(dist, "assets", "sova-chunks.json");
   if (existsSync(manifest)) {
     const graph = (JSON.parse(readFileSync(manifest, "utf8")) as { graph?: Record<string, ChunkNode> }).graph;
-    for (const node of Object.values(graph ?? {})) if (node?.module && /typing[-_]?fixture/i.test(node.module)) found.add(node.module);
+    for (const node of Object.values(graph ?? {})) {
+      if (!node) continue;
+      for (const module of [node.module, ...(node.modules ?? [])]) {
+        if (typeof module !== "string") continue;
+        if (module.startsWith("server/typing-fixture/") || /typing[-_]?fixture/i.test(module)) found.add(module);
+      }
+    }
   }
   const assets = join(dist, "assets");
   if (existsSync(assets)) {
@@ -182,5 +191,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error(`bundle-size: the typing fixture is test-only, but the production build holds it (${fixtures.join(", ")}): keep server/typing-fixture/ out of the app's import graph.`);
     over = true;
   }
+  if (!sharedPageBudgetCheck(dist)) over = true;
   if (over) process.exit(1);
 }

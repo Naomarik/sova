@@ -110,3 +110,13 @@ test("the typing fixture is caught in a production build by its module name or i
   writeFileSync(join(byMarker, "assets", "lazy-screen.js"), "window.__typingFixtureMount = () => {};");
   assert.deepEqual(fixtureInBuild(byMarker), ["/assets/lazy-screen.js"], "a fixture marker in an asset is caught");
 });
+
+test("any module under server/typing-fixture/ folded into another chunk is caught, renamed or not", () => {
+  const folded = settingsFixture();
+  const manifest = JSON.parse(readFileSync(join(folded, "assets", "sova-chunks.json"), "utf8")) as {
+    graph: Record<string, { module: string | null; modules?: string[] }>;
+  };
+  manifest.graph["/assets/screen.js"]!.modules = ["src/components/GeneralSettings.tsx", "server/typing-fixture/renamed-data.ts"];
+  writeFileSync(join(folded, "assets", "sova-chunks.json"), JSON.stringify(manifest));
+  assert.deepEqual(fixtureInBuild(folded), ["server/typing-fixture/renamed-data.ts"], "a fixture module folded into a screen's chunk is caught even with no marker");
+});

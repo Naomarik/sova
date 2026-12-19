@@ -1,5 +1,5 @@
 import type { SessionTitleSettings, SessionTitleSettingsInfo, SummarizerChoice, SummarizerSettings, SummarizerSettingsInfo, WorkerChoice } from "../../../shared/protocol";
-import type { FormRead, FormSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
+import type { FormRead, FormSpec, PartSpec, ScreenForm, SettingIdsOf, Transport, Values, WriteAnswer } from "../../../shared/settings-kit";
 import { SUMMARIES } from "../../../shared/settings/summaries";
 import { sameChoice } from "../delegate-form";
 import { knowDeclarations } from "../settings-kit/declarations";
@@ -18,6 +18,18 @@ type TitleIds = Exclude<SettingIdsOf<"summaries">, "summaries.line-models">;
 
 const sameSummarizerChoice = (a: SummarizerChoice | null, b: SummarizerChoice | null): boolean =>
   a === b || (!!a && !!b && a.backend === b.backend && a.model === b.model);
+
+/** The summary line's Fallback switch: a part of the composite, on adds a row starting on the primary's backend. */
+export const FALLBACK_SWITCH: PartSpec<SummarizerSettings, boolean> = {
+  key: "fallback-on",
+  label: "Fallback",
+  kind: "switch",
+  read: (whole) => whole?.fallback != null,
+  toValue: (whole, on) => {
+    const primary = whole?.primary ?? { backend: "pi" as const, model: "" };
+    return { primary, fallback: on ? { backend: primary.backend, model: "" } : null };
+  },
+};
 
 const cleanChoice = (c: SummarizerChoice | null): SummarizerChoice | null => (c ? { backend: c.backend, model: c.model } : null);
 

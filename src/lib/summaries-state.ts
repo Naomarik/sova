@@ -66,3 +66,32 @@ export const shorteningNow = (): number => snapshotSummaries("shortening", short
 export const shortenDoneNow = (): string | null => snapshotSummaries("shortenDone", shortenDone());
 export const shortenErrorNow = (): string | null => snapshotSummaries("shortenError", shortenError());
 export const policyNow = (live: ModelPolicy | null): ModelPolicy | null => snapshotSummaries("policy", live);
+
+/**
+ * The state the live screen's readings beside its forms write and read: Delegate's offer and its loading and failure
+ * flags, the Long titles count, the Shorten press's running count and done line. One port the live factory
+ * (summaries-draft.ts createSummariesLive) takes: the page hands it these live signals; the tests hand it a fresh
+ * plain object so each drives the factory's own code in isolation.
+ */
+export interface SummariesLiveState {
+  setOptionsLoading(next: boolean): void;
+  setOptionsError(next: boolean): void;
+  setDelegateOptions(next: DelegateOptions | undefined): void;
+  setLongCount(next: number | null): void;
+  setShortening(next: number): void;
+  setShortenDone(next: string | null): void;
+  longCount(): number | null;
+  shortenDone(): string | null;
+}
+
+/** The live screen's state port over the signals above. */
+export const summariesLiveState: SummariesLiveState = {
+  setOptionsLoading,
+  setOptionsError,
+  setDelegateOptions,
+  setLongCount,
+  setShortening,
+  setShortenDone,
+  longCount: longCountNow,
+  shortenDone: shortenDoneNow,
+};

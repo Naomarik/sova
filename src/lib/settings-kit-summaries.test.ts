@@ -8,7 +8,7 @@ import { test } from "node:test";
 import type { SessionTitleSettings, SessionTitleSettingsInfo, SummarizerSettings, SummarizerSettingsInfo, WorkerChoice } from "../../shared/protocol";
 import type { Transport } from "../../shared/settings-kit";
 import { withoutSubagentMarks } from "./session-title-settings-form";
-import { SESSION_TITLES_FORM, SUMMARY_LINE_FORM } from "./settings-forms/summaries";
+import { FALLBACK_SWITCH, SESSION_TITLES_FORM, SUMMARY_LINE_FORM } from "./settings-forms/summaries";
 import { plainCells } from "./settings-kit/cells";
 import { createForm } from "./settings-kit/form";
 import "./settings-kit/all-declarations.test.helper";
@@ -136,9 +136,51 @@ test("summary line: a refusal keeps the edit in the server's words; a failed rea
   assert.equal(out.status, "refused");
   assert.equal(form.error()?.message, s.fail.error);
   assert.ok(form.dirty(), "the edit waits");
+  assert.deepEqual(form.field("summaries.line-models").value(), { primary: DEEPSEEK, fallback: null }, "a refusal keeps the edit");
   s.fail = null;
   assert.deepEqual(await form.save(), { status: "saved", notes: [] });
   assert.ok(!form.dirty());
+});
+
+test("session titles: a refused or failed save keeps what was typed and shows the server's words", async () => {
+  for (const [status, outcome] of [[409, "refused"], [500, "failed"]] as const) {
+    const { s, t } = server();
+    const form = createForm(SESSION_TITLES_FORM, t, plainCells);
+    await form.load();
+    form.field("summaries.titles-on").pick(false);
+    form.field("summaries.titles-interval").input("7");
+    s.fail = { path: "/api/settings/session-titles", status, error: "The server said no." };
+    const out = await form.save();
+    assert.equal(out.status, outcome);
+    assert.equal(form.error()?.message, "The server said no.");
+    assert.ok(form.dirty(), `${status}: the edit waits`);
+    assert.equal(form.field("summaries.titles-on").value(), false, `${status}: the switch keeps its edit`);
+    assert.equal(form.field("summaries.titles-interval").text(), "7", `${status}: the typed minutes stay as typed`);
+    assert.equal(form.field("summaries.titles-interval").value(), 7);
+    s.fail = null;
+    assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+    assert.equal(s.puts.at(-1)?.body && (s.puts.at(-1)!.body as SessionTitleSettings).intervalMinutes, 7);
+  }
+});
+
+test("summary line: a saved fallback turns off and on through the Fallback switch (SUM-011, V3)", async () => {
+  const { s, t } = server({ chain: { primary: { ...DEEPSEEK }, fallback: { ...SONNET } } });
+  const form = createForm(SUMMARY_LINE_FORM, t, plainCells);
+  await form.load();
+  const fallback = form.part("summaries.line-models", FALLBACK_SWITCH);
+  assert.equal(fallback.value(), true, "a saved fallback is on");
+  fallback.pick(false);
+  assert.deepEqual(form.field("summaries.line-models").value(), { primary: DEEPSEEK, fallback: null });
+  assert.deepEqual(await form.save(), { status: "saved", notes: [] });
+  assert.deepEqual(s.puts.at(-1)?.body, { primary: DEEPSEEK, fallback: null }, "the switch off writes no fallback");
+  const reopened = createForm(SUMMARY_LINE_FORM, t, plainCells);
+  await reopened.load();
+  assert.deepEqual(reopened.field("summaries.line-models").value(), { primary: DEEPSEEK, fallback: null }, "the none choice reads back");
+  const back = reopened.part("summaries.line-models", FALLBACK_SWITCH);
+  back.pick(true);
+  assert.deepEqual(reopened.field("summaries.line-models").value(), { primary: DEEPSEEK, fallback: { backend: "pi", model: "" } }, "on adds a row on the primary's backend with no model yet");
+  assert.equal(reopened.problem(), "Summaries needs a fallback model.");
+  assert.deepEqual(await reopened.save(), { status: "skipped", why: "invalid" });
 });
 
 test("session titles: reads the five settings; save puts the whole file and returns what the server holds", async () => {

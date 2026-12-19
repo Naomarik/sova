@@ -4,16 +4,18 @@ import type { DelegateOptions, SummarizerSettings } from "../../shared/protocol"
 import type { EditorProps, FactBinding, FormBinding, PartSpec } from "../../shared/settings-kit";
 import { shorteningLabel } from "../lib/auto-title";
 import { tildePath } from "../lib/format";
-import { ensureModelPolicy, modelPolicy } from "../lib/model-policy";
-import { loadDelegateOptions, longTitlesFact, pressShorten, shortenAction, summariesForm, titlesForm } from "../lib/summaries-draft";
-import { delegateOptionsNow, longCountNow, optionsErrorNow, optionsLoadingNow, policyNow, setSummariesOverride, shortenErrorNow, shorteningNow, summariesInfoNow, titlesInfoNow } from "../lib/summaries-state";
+import { modelPolicy } from "../lib/model-policy";
+import { loadDelegateOptions, longTitlesFact, openSummaries, pressShorten, shortenAction, summariesForm, titlesForm } from "../lib/summaries-draft";
+import { delegateOptionsNow, longCountNow, optionsErrorNow, optionsLoadingNow, policyNow, shortenErrorNow, shorteningNow, summariesInfoNow, titlesInfoNow } from "../lib/summaries-state";
 import { PAGE } from "../lib/settings-pages/summaries";
+import { FALLBACK_SWITCH } from "../lib/settings-forms/summaries";
 import { summarizerIssue } from "../lib/summarizer-form";
 import { copyText, home } from "../lib/ui-state";
 import { PageView, type FormWords, type PageWords } from "./form/page";
 import { readLineId, rowBusy, SwitchRow } from "./form/rows";
 import { Banner, CopyButton } from "./ui";
 import { sentence } from "./WorkerSlotRow";
+import "./SummariesSettings.css";
 
 /** The words each form's failures are said in (SUM-005, SUM-013, SUM-018, SUM-027). */
 export const SUMMARIES_WORDS: PageWords = (form): FormWords =>
@@ -30,18 +32,6 @@ export const SUMMARIES_WORDS: PageWords = (form): FormWords =>
         saveFailed: "Couldn't save the session title settings.",
         saveUnchanged: "Your saved choice is unchanged.",
       };
-
-/** The summary line's Fallback switch: a part of the composite, on adds a row starting on the primary's backend. */
-const FALLBACK_SWITCH: PartSpec<SummarizerSettings, boolean> = {
-  key: "fallback-on",
-  label: "Fallback",
-  kind: "switch",
-  read: (whole) => whole?.fallback != null,
-  toValue: (whole, on) => {
-    const primary = whole?.primary ?? { backend: "pi" as const, model: "" };
-    return { primary, fallback: on ? { backend: primary.backend, model: "" } : null };
-  },
-};
 
 /** The summary line's file path, as today's tilde path (SUM-014). */
 const summaryPath = (): string => {
@@ -218,7 +208,7 @@ export function screenOver(forms: readonly FormBinding<any>[]) {
             <div>
               <button
                 type="button"
-                class="button button-sm"
+                class="button button-sm summaries-shorten"
                 data-item="summaries.shorten-titles"
                 disabled={running() || !count()}
                 aria-busy={running() ? "true" : undefined}
@@ -283,13 +273,7 @@ export const SUMMARIES_FACTS: Readonly<Record<string, FactBinding>> = { "summari
  * the Long titles count are the screen's views over the declared action and fact.
  */
 export function SummariesSettings() {
-  onMount(() => {
-    setSummariesOverride(null);
-    void summariesForm.load();
-    void titlesForm.load();
-    void loadDelegateOptions();
-    void ensureModelPolicy().catch(() => undefined);
-  });
+  onMount(() => void openSummaries());
   return <PageView page={PAGE} forms={[summariesForm, titlesForm]} words={SUMMARIES_WORDS} views={SUMMARIES_VIEWS} editors={SUMMARIES_EDITORS} facts={SUMMARIES_FACTS} />;
 }
 

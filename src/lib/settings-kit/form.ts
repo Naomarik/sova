@@ -19,7 +19,6 @@ import { conditionValue, type Condition, type Setting } from "../../../shared/se
 import type { AtOnce, FieldBinding, FormBinding, FormRead, FormSpec, FormStatus, PartBinding, PartSpec, SaveFailure, SaveOutcome, SettingOnlyId, Transport, Unbranded, ValueOf, Values } from "../../../shared/settings-kit";
 import type { Cells } from "./cells";
 import { knownDeclaration } from "./declarations";
-import { optionsFromElements, optionsFromProblem, optionsFromValue } from "./options-from";
 
 export interface FormOptions {
   /**
@@ -172,8 +171,12 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   const decls = new Map(ids.map((id) => [id, settingOf(id)]));
   for (const d of decls.values()) {
     if (d.save !== spec.save) throw new Error(`settings kit: ${d.id} saves ${d.save}, but its form ${spec.label} saves ${spec.save}`);
-    // Item 142: a choice's options come from another setting's live value, read from this same form.
-    if (d.optionsFrom !== undefined && !decls.has(d.optionsFrom.setting)) throw new Error(`settings kit: ${d.id}'s optionsFrom names ${d.optionsFrom.setting}, which isn't in its form ${spec.label}`);
+    // Items 142/147: a choice's options come from another setting's live value in this same form, through the form's
+    // own `optionsFrom` model (the shared page chunk carries none of the optionsFrom helpers).
+    if (d.optionsFrom !== undefined) {
+      if (!spec.optionsFrom) throw new Error(`settings kit: ${d.id} has optionsFrom: give its form optionsFrom`);
+      if (!decls.has(d.optionsFrom.setting)) throw new Error(`settings kit: ${d.id}'s optionsFrom names ${d.optionsFrom.setting}, which isn't in its form ${spec.label}`);
+    }
     for (const c of [d.visibleWhen, d.enabledWhen]) {
       if (c && !decls.has(c.setting) && !opts.outside) throw new Error(`settings kit: ${d.id} depends on ${c.setting}, outside its form ${spec.label}: give the form outside`);
     }
@@ -205,9 +208,6 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   };
 
   const readValues = (): AnyValues | null => (read.get()?.values as AnyValues | undefined) ?? null;
-  /** The live value of setting `id` in this form: its draft when it has one, else what was read. */
-  const liveValue = (id: string): unknown => draft.get()?.[id] ?? readValues()?.[id];
-
   /** A field's value now: what was typed, when it passes, else the draft. Undefined while what was typed fails. */
   const valueNow = (id: string): unknown => {
     const raw = typed.get()[id];
@@ -218,8 +218,9 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
   /** A choice's options now (item 142): its source setting's live value projected to picks, else its declared choices. */
   const optionsNow = (id: string): readonly unknown[] => {
     const d = decls.get(id)!;
-    if (d.optionsFrom) return optionsFromElements(liveValue(d.optionsFrom.setting)).map((el) => optionsFromValue(d.optionsFrom!, el));
-    return d.choices ?? [];
+    if (!d.optionsFrom) return d.choices ?? [];
+    const source = draft.get()?.[d.optionsFrom.setting] ?? readValues()?.[d.optionsFrom.setting];
+    return spec.optionsFrom!.options(d.optionsFrom, source);
   };
   /** The parts each composite's editor bound (`form.part`), in the order they were bound. */
   const partSpecs = new Map<string, Map<string, PartSpec<unknown, unknown>>>();
@@ -242,10 +243,13 @@ export function createForm<Ids extends SettingOnlyId>(spec: FormSpec<Ids>, trans
     if (raw === undefined) {
       if (decl.kind === "list") return listProblem(decl, draft.get()?.[id]);
       // Item 142: a choice whose options come from another setting's live value refuses a value not among them, in its
-      // own words; its default (none, when null) is always allowed.
-      if (decl.optionsFrom && readValues() !== null) {
+      // own words (the form's optionsFrom model says which); its default (none, when null) is always allowed.
+      if (decl.optionsFrom && spec.optionsFrom && readValues() !== null) {
         const v = valueNow(id);
-        if (v !== undefined && !(v === null && decl.default === null) && !optionsNow(id).some((o) => same(o, v))) return optionsFromProblem(decl);
+        if (v !== undefined) {
+          const problem = spec.optionsFrom.problem(decl, v, optionsNow(id));
+          if (problem) return problem;
+        }
       }
       return null;
     }

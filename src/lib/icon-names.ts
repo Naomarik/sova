@@ -7,7 +7,7 @@ export const ICON_NAMES = [
   "panel-collapse", "panel-expand", "pencil", "plus", "refresh", "search", "shield", "shield-on", "shield-partial",
   "shield-off", "star", "trash", "undo", "settings", "sliders", "terminal", "gauge", "worker", "network", "grid",
   "building", "activity", "usage-coin", "agents-working", "bulb", "wrench", "mic", "share", "code", "expand",
-  "subagents", "link", "mode-delegate", "mode-create", "mode-align", "mode-spec", "mode-vis", "mode-memory",
+  "subagents", "link", "bolt", "lock", "mode-delegate", "mode-create", "mode-align", "mode-spec", "mode-vis", "mode-memory",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 const known: ReadonlySet<string> = new Set(ICON_NAMES);

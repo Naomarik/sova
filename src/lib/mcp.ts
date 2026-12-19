@@ -4,6 +4,7 @@
 import { settingsPath } from "../../shared/settings-screen-names";
 import type { McpErrorLine, McpNewServer, McpNote, McpProjectServers, McpRowState, McpServerRow, McpToolName, SetupMcp } from "../../shared/mcp";
 import type { Tone } from "../components/ui";
+import { relativeTime } from "./format";
 import { tokenFacts } from "./session-setup";
 import { problemOf } from "../../shared/form-rules";
 import { SECRET_NAME_RULE, SERVER_NAME_RULE } from "../../shared/mcp-limits";
@@ -61,6 +62,18 @@ export const toolCountLabel = (n: number): string => (n === 1 ? "1 tool" : `${n}
 /** The row's one line of facts: "Address · 6 tools". */
 export function rowFacts(row: Pick<McpServerRow, "kind" | "toolCount">): string {
   return `${row.kind === "address" ? "Address" : "Command"} · ${toolCountLabel(row.toolCount)}`;
+}
+
+/**
+ * A card's status line (addition J-135): kind, how many of its tools are on, and the last Check's age. Never invents a
+ * time: a server with no Check yet says so ("No Check yet", today's word for the state).
+ */
+export function rowStatusLine(row: Pick<McpServerRow, "kind" | "tools" | "lastCheck">, now = Date.now()): string {
+  const n = row.tools.length;
+  const on = row.tools.filter((t) => t.on).length;
+  const kind = row.kind === "address" ? "Address" : "Command";
+  const checked = row.lastCheck ? `checked ${relativeTime(row.lastCheck.at, now)}` : NO_CHECK.replace(/\.$/, "");
+  return `${kind} · ${on} of ${toolCountLabel(n)} on · ${checked}`;
 }
 
 /** What the row says about an entry that can't run. A missing secret says so at its own field. */

@@ -260,7 +260,7 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "general": [["server","Server",0,[]]],
   "models": [],
   "accounts": [],
-  "mcp-servers": [],
+  "mcp-servers": [["add-edit","",1,["mcp-servers.servers","mcp-servers.add-server","mcp-servers.edit-server"]],["server-details","",1,["mcp-servers.new-chats","mcp-servers.tools","mcp-servers.secrets","mcp-servers.sign-ins","mcp-servers.approve","mcp-servers.check","mcp-servers.remove-server","mcp-servers.remove-secret"]]],
   "search": [],
   "extensions": [],
   "alignment": [["choices","Plan choices",1,["alignment.eagerness","alignment.style","alignment.visuals"]],["review","Adversarial review",1,["alignment.review"]],["connected","Connected settings",1,[]],["defaults","",1,["alignment.reset"]]],

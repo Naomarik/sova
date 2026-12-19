@@ -219,6 +219,12 @@ export interface ActionPartSpec {
   label: string;
   /** Its own question, when it asks before running (plain words; `{…}` filled from createActionPart's values). */
   confirm?: string;
+  /** Its icon, drawn before its label with the existing Icon component (item 139: Voice's Revert to Previous has `undo`); decorative. */
+  icon?: string;
+  /** Draw its icon small (`Icon small`, 16px; today's `<Icon name="undo" small />`). */
+  iconSmall?: boolean;
+  /** Its small look beside `button`: `"sm"` adds `button-sm` (item 139: Voice's Use These Settings is button-sm). */
+  size?: "sm";
   /** No find row (only a part that shows only while something is in progress, e.g. a sign-in flow's Cancel); plain data, only `false`. */
   find?: false;
 }
@@ -233,6 +239,8 @@ function partsOk(id: string, parts: readonly ActionPartSpec[] | undefined): void
     keys.add(p.key);
     if (!p.label.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has no label`);
     if (p.confirm !== undefined && !p.confirm.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank confirm`);
+    if (p.icon !== undefined && !p.icon.trim()) throw new Error(`settings: ${id}'s part "${p.key}" has a blank icon`);
+    if (p.size !== undefined && p.size !== "sm") throw new Error(`settings: ${id}'s part "${p.key}" says size: ${String(p.size)}: only size: "sm" is allowed`);
     if (p.find !== undefined && p.find !== false) throw new Error(`settings: ${id}'s part "${p.key}" says find: ${String(p.find)}: only find: false is allowed`);
   }
 }

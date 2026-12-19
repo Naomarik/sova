@@ -40,7 +40,8 @@ import type { ConfirmGate } from "../../../shared/settings/declare";
 import { actionLook, fillConfirmName, fillTemplate } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
-import { Banner } from "../ui";
+import { Banner, Icon } from "../ui";
+import type { IconName } from "../../lib/icon-names";
 import { checkAgain } from "./model-catalog";
 
 /** A choice value as its copy key: "eager", "30", "null". */
@@ -773,7 +774,13 @@ export function ButtonRow(props: ButtonRowProps) {
   // (item 90: base.css classes only). Read on each render, so a view's live label words change reactively.
   const label = (): string => props.label ?? action.decl.label;
   const name = (): string => props.name ?? label();
-  const lookClass = (): string => (props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : "");
+  // Item 139: the button's icon and small look, from the placement or the part declaration (placement wins).
+  const declLook = (): { icon?: string; iconSmall?: boolean; size?: "sm" } => action.decl as unknown as { icon?: string; iconSmall?: boolean; size?: "sm" };
+  const icon = (): string | undefined => props.icon ?? declLook().icon;
+  const iconSmall = (): boolean => props.iconSmall ?? declLook().iconSmall ?? false;
+  const size = (): "sm" | undefined => props.size ?? declLook().size;
+  const lookClass = (): string =>
+    `${props.look === "destructive" ? " button-destructive" : props.look === "quiet" ? " button-ghost" : ""}${size() === "sm" ? " button-sm" : ""}`;
   return (
     <Show when={!look.hidden()}>
       <div class="field row-button" data-row={id} data-item={id} aria-busy={reading() ? "true" : undefined}>
@@ -793,6 +800,8 @@ export function ButtonRow(props: ButtonRowProps) {
               press();
             }}
           >
+            <Show when={icon()}>{(name) => <Icon name={name() as IconName} small={iconSmall()} />}</Show>
+            {icon() !== undefined ? " " : null}
             {action.running() && look.busy ? look.busy : label()}
           </button>
         </div>

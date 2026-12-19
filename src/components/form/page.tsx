@@ -70,12 +70,12 @@ export type PageViewWords<F extends readonly FormBinding<any>[]> = F extends rea
 export const readFailedPageOf = (words: PageWords | undefined): string | undefined => (words as { readFailedPage?: string } | undefined)?.readFailedPage;
 
 /**
- * The one failed-read banner's title: the page's `readFailedPage` on a page with more than one form, else the first
- * failed form's own `readFailed`.
+ * The one failed-read banner's title: the page's `readFailedPage` when two or more forms failed (item 85b); when
+ * exactly one form's read failed, that form's own `readFailed` words (even on a page with several forms).
  */
-export const readFailedTitle = (words: PageWords, forms: readonly FormBinding<any>[]): string => {
-  if (forms.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, forms[0]!).readFailed;
-  return formWordsFor(words, forms[0]!).readFailed;
+export const readFailedTitle = (words: PageWords, failed: readonly FormBinding<any>[]): string => {
+  if (failed.length > 1) return readFailedPageOf(words) ?? formWordsFor(words, failed[0]!).readFailed;
+  return formWordsFor(words, failed[0]!).readFailed;
 };
 
 /** The failed-read banner's body: each failed form's reason and its unchanged words, once each (a shared reason once). */
@@ -201,10 +201,8 @@ function Item<S extends Screen>(props: { item: PageItem<S>; view: PageViewProps<
     return addressed(draw({ forms, reading: pageReading(forms) }));
   }
   if ("editor" in item) {
-    // One editor saves with one form: the form that holds all its settings.
-    const form = forms.find((f) => item.settings.every((id) => (f.spec.settings as readonly string[]).includes(id)));
-    if (!form) throw new Error(`settings kit: the editor ${item.editor}'s settings aren't all in one of the screen's forms`);
-    return addressed(<Editor item={item} form={form} editors={props.view.editors ?? {}} />);
+    // An editor's settings may span several forms (item 98): each field is its form's, and each form saves on its own.
+    return addressed(<Editor item={item} forms={forms} editors={props.view.editors ?? {}} />);
   }
   if ("reset" in item) {
     // Stages each named setting's default, as any edit: Save Changes writes them.
@@ -298,7 +296,7 @@ function ReadFailed(props: { forms: readonly FormBinding<any>[]; words: PageWord
       <div data-item={`frame:${props.screen}#load-error`}>
         <Banner
           tone="error"
-          title={readFailedTitle(props.words, props.forms)}
+          title={readFailedTitle(props.words, failed())}
           body={readFailedBodies(props.words, failed())}
           action={
             <button type="button" class="button button-sm" onClick={tryAgainFailed(props.forms)}>

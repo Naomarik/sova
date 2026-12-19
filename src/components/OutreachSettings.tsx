@@ -126,7 +126,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       {view().mode === "code" ? "Keep this code private: it links your number." : "A new code replaces this one now and then, until it expires. Keep it private: it links your number."}
                     </p>
                     <div class="outreach-actions">
-                      <ButtonRow action={sc.actions["outreach.link-phone#cancel"]!} />
+                      <ButtonRow action={sc.actions["outreach.link-phone#cancel"]!} look="quiet" />
                     </div>
                   </div>
                 )}
@@ -156,7 +156,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   fallback={
                     <div class="outreach-control">
                       <ButtonRow action={sc.actions["outreach.link-phone"]!} />
-                      <ButtonRow action={sc.actions["outreach.link-phone#pairing-code"]!} />
+                      <ButtonRow action={sc.actions["outreach.link-phone#pairing-code"]!} look="quiet" />
                       <span class="field-hint">Shows a QR code to scan from WhatsApp on the phone.</span>
                     </div>
                   }
@@ -174,7 +174,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     <Show when={phoneError()}>{(err) => <span class="field-error" role="alert" data-item="outreach.link-phone#problems">{err()}</span>}</Show>
                     <div class="outreach-actions">
                       <ButtonRow action={sc.actions["outreach.link-phone#get-code"]!} />
-                      <ButtonRow action={sc.actions["outreach.link-phone#cancel-code"]!} />
+                      <ButtonRow action={sc.actions["outreach.link-phone#cancel-code"]!} look="quiet" />
                     </div>
                   </form>
                 </Show>
@@ -184,7 +184,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                   when={unlinkConfirming()}
                   fallback={
                     <div class="outreach-control">
-                      <ButtonRow action={sc.actions["outreach.unlink#open"]!} />
+                      <ButtonRow action={sc.actions["outreach.unlink#open"]!} look="destructive" />
                       <span class="field-hint">Logs this device out of WhatsApp and deletes its keys on this host.</span>
                     </div>
                   }
@@ -203,8 +203,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       }
                       action={
                         <span class="outreach-actions">
-                          <ButtonRow action={sc.actions["outreach.unlink"]!} />
-                          <ButtonRow action={sc.actions["outreach.unlink#cancel"]!} />
+                          <ButtonRow action={sc.actions["outreach.unlink"]!} look="destructive" />
+                          <ButtonRow action={sc.actions["outreach.unlink#cancel"]!} look="quiet" />
                         </span>
                       }
                     />
@@ -346,7 +346,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                         <Show when={!e.unsaved && e.id !== sc.selected()}>
                           <button
                             type="button"
-                            class="button"
+                            class="button button-ghost"
                             data-local="Manage"
                             data-item="outreach.sender#manage"
                             aria-label={`Manage ${sc.labelFor(e.id)}`}
@@ -359,7 +359,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                         <Show when={e.unsaved}>
                           <button
                             type="button"
-                            class="button button-destructive"
+                            class="button button-ghost"
                             data-local="Remove Unsaved Number"
                             data-item="outreach.numbers#remove-unsaved"
                             disabled={sc.removeUnsavedButton(e.id).disabled() !== null}
@@ -426,7 +426,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     </button>
                     <button
                       type="button"
-                      class="button"
+                      class="button button-ghost"
                       data-local="Cancel"
                       data-item="outreach.numbers#cancel"
                       disabled={sc.cancelAddButton.disabled() !== null}
@@ -506,8 +506,8 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                       body={BLOCKED_RECONNECT_QUESTION.body}
                       action={
                         <span class="outreach-actions">
-                          <ButtonRow action={sc.actions["outreach.reconnect#anyway"]!} />
-                          <ButtonRow action={sc.actions["outreach.reconnect#cancel"]!} />
+                          <ButtonRow action={sc.actions["outreach.reconnect#anyway"]!} look="destructive" />
+                          <ButtonRow action={sc.actions["outreach.reconnect#cancel"]!} look="quiet" />
                         </span>
                       }
                     />
@@ -541,7 +541,7 @@ export function screenOver(forms: readonly FormBinding<any>[], t: Transport = pa
                     </div>
                   </Show>
                   <div class="outreach-control">
-                    <ButtonRow action={sc.actions["outreach.check"]!} />
+                    <ButtonRow action={sc.actions["outreach.check"]!} look="quiet" />
                   </div>
                 </div>
               </div>

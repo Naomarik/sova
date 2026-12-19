@@ -13,8 +13,8 @@
  * The row holds no copy of the value: it reads field.value(), field.problem(), field.disabled(),
  * field.dirty() and field.shown(), and writes only through field.pick. The catalogue is read from
  * existing app code (model-catalog.ts wraps models.ts, model-policy.ts and delegate-form.ts); loading
- * starts on mount, so a string render reads whatever the catalogue holds. The picker is read through
- * `pickerOf` alone, so swapping to the typed RowCopy.picker field is one line.
+ * starts on mount, so a string render reads whatever the catalogue holds. The picker is the
+ * contract's RowCopy.picker ("worker" | "pick" | "ref").
  */
 import { createSignal, For, onMount, Show, type JSX } from "solid-js";
 import type { DelegateBackendId } from "../../../shared/protocol";
@@ -33,14 +33,6 @@ import {
   providerOf,
 } from "./model-catalog";
 import { ChangedMark, RowLines, type LinesCopy } from "./rows";
-
-type Picker = "worker" | "pick" | "ref";
-
-/** The one place the page's picker is read; swap to `props.copy?.picker` when RowCopy carries it. */
-const pickerOf = (copy: unknown): Picker | undefined => {
-  const p = (copy as { picker?: unknown } | undefined)?.picker;
-  return p === "worker" || p === "pick" || p === "ref" ? p : undefined;
-};
 
 /** The row's shared frame: legend with the declared label and Changed word, problem, copy lines, why. */
 function RowFrame(props: {
@@ -272,7 +264,7 @@ export function ModelRow<T>(props: RowProps<T>) {
   const field = props.field;
   const id = field.decl.id;
   const fid = `setting-${id}`;
-  const picker = pickerOf(props.copy);
+  const picker = props.copy?.picker;
   if (!picker) throw new Error(`settings kit: ${id} is a model row with no picker (copy.picker: "worker" | "pick" | "ref")`);
   onMount(() => {
     if (picker === "worker") ensureDelegateCatalog();

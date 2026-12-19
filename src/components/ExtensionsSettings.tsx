@@ -815,8 +815,10 @@ function InstalledEditor(p: EditorProps<"extensions.installed" | "extensions.lin
   const homeOf = () => info()?.home ?? home();
   const busy = () => rowReading(field) || rowReading(p.fields["extensions.link-trust"]);
   return (
-    <div class="exts-installed" data-item="extensions.installed" aria-busy={busy() ? "true" : undefined}>
-      <div class="exts-installed-inner" data-item="extensions.link-trust" aria-busy={busy() ? "true" : undefined}>
+    <div class="exts-installed" role="group" data-item="extensions.installed" aria-labelledby="exts-installed-name" aria-busy={busy() ? "true" : undefined}>
+      <span class="visually-hidden" id="exts-installed-name">Turn on</span>
+      <div class="exts-installed-inner" role="group" data-item="extensions.link-trust" aria-labelledby="exts-link-trust-name" aria-busy={busy() ? "true" : undefined}>
+        <span class="visually-hidden" id="exts-link-trust-name">Let it link computers without asking</span>
         <Show when={info()}>
           <Show when={rows().length}>
             <p class="exts-count" role="status">

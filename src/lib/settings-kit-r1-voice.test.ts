@@ -3,8 +3,8 @@
 // (src/lib/settings-pages/voice.ts) drawn by the kit's PageView over its forms in each state, every parity item (84)
 // found by its mark in the state it shows in, its quoted words inside its marked element. The named states live in the
 // test helper beside the component (src/lib/settings-kit-r1-voice.test.helper.tsx).
-// Time (R6): 0.6-1.5 s fresh on a quiet machine; about 1 s of it is Solid's SSR compile (cached by content in
-// .cache/settings-kit-ssr); the states render in about 10 ms each.
+// Time (R6): 1.4-1.5 s fresh on a quiet machine, 3.8-4.0 s under load 85; most of it is Solid's SSR compile of the
+// component and helper (cached by content in .cache/settings-kit-ssr); the 53 states render at a few ms each.
 import { r1Render } from "./settings-kit/r1.test.helper";
 
 await r1Render("voice", {

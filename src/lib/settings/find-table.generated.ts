@@ -277,6 +277,6 @@ export const FIND_SECTIONS: Readonly<Partial<Record<Screen, readonly FindSection
   "mesh": [],
   "public-links": [],
   "outreach": [],
-  "voice": [],
+  "voice": [["setup","Setup",1,["voice.setup","voice.cancel-setup"]],["engine","Engine on this host",1,["voice.status","voice.test-mic"]],["models","Models",1,["voice.model","voice.download-model","voice.delete-model","voice.models"]],["this-device","This device",1,["voice.device-settings","voice.calibrate","voice.find-best","voice.delete-clips"]],["other-devices","Other devices",1,["voice.forget-device"]],["maintenance","Maintenance",1,["voice.repair","voice.uninstall"]]],
   "experimental": [],
 };

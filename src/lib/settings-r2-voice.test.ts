@@ -7,8 +7,8 @@
 // the host probe blank, so Use This Model switches through the real route and the owner reads the new model back.
 // voice.device-settings is a composite (exempt by declaration: its G3 editor is the calibration flow, saved by
 // calibration's own routes; the form still holds it).
-// Time (R6): about 2-3 s fresh: about 85% is importing server/app.ts for the in-process app (testApp); a switch's
-// wait polls the route a few times (milliseconds with the stand-in self-test).
+// Time (R6): 4.0-5.4 s fresh at load 85 (about 2.5-3 s quiet): about 85% is importing server/app.ts for the in-process
+// app (testApp); a switch's wait polls the route a few times (milliseconds with the stand-in self-test).
 import { mkdirSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";

@@ -8,8 +8,8 @@
 // Delete Model, which answer {freed} and read the status once; a failed action reads the status once). The model
 // switch's route is the declared voice.model save (POST /api/voice/models/<id>/use), the form's fresh read before a
 // save is the last status read (no GET).
-// Time (R6): 0.3-0.8 s fresh on a quiet machine: the screen's TSX compiled for Solid's SSR build (cached by content in
-// .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process and never touch a socket.
+// Time (R6): 0.5-1.3 s fresh on a quiet machine, 2.0-2.3 s under load 85: the screen's TSX compiled for Solid's SSR
+// build (cached by content in .cache/settings-kit-ssr) and a few string renders; the stand-in routes are in-process.
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { test } from "node:test";
@@ -112,7 +112,7 @@ test("the model list saves through voice.model's immediate form: one GET on open
   assert.deepEqual(calls[0], { path: "/api/voice", method: "GET", body: undefined, headers: {} });
   await form.load();
   assert.equal(calls.length, 1, "a sync over the read form sends nothing");
-  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void; value(): unknown; saved(): unknown };
+  const field = form.field("voice.model" as never) as unknown as { pick(v: string): void; value(): unknown; saved(): unknown; dirty(): boolean };
   field.pick(OTHER_MODEL);
   const out = await form.save();
   assert.equal(out.status, "saved");

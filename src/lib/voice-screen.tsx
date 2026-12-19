@@ -878,7 +878,6 @@ export function voiceScreen(forms: readonly FormBinding<any>[], t?: Transport, c
         </Show>
         <Show when={s.state === "not-installed"}>
           <div data-item="voice.status#not-installed">
-            <span class="visually-hidden" data-item="voice.status" />
             <p class="settings-intro">{intro()}</p>
             <Show when={s.install?.outcome === "cancelled"}>
               <p class="settings-intro" data-item="voice.cancel-setup#cancelled">

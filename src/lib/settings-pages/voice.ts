@@ -42,7 +42,6 @@ export const PAGE = {
             "voice.setup#retry",
             "voice.cancel-setup#cancelled",
           ],
-          facts: ["voice.status"],
           actions: ["voice.setup", "voice.cancel-setup"],
         },
       ],

@@ -35,6 +35,8 @@ const isScreen = (id: string): id is Screen => (SCREENS as readonly string[]).in
 const screensOf = (open: readonly (Screen | "any")[]): readonly Screen[] => (open.includes("any") ? [...SETTINGS_TABS] : (open as readonly Screen[]));
 /** TEMPORARY: the three deep-link sections, until builder a's page list is in the trunk and this reads pageOf(screen).sections. */
 const sections: SectionsOf = (screen) => (SEED_SECTIONS[screen] ?? []).map((id) => ({ id }));
+/** The Accounts provider tabs the address parser needs: the caller always passes them, so an unknown provider names nothing. */
+const addressOpts = { accounts: ACCOUNT_TABS };
 const file = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 /** The screen that owns a deep-link section id ("server" → general, "spec" → profiles, "overseer-limits" → overseer). */
 const ownersOf = (id: string): Screen[] => (Object.entries(SEED_SECTIONS) as [Screen, readonly string[]][]).filter(([, ids]) => ids.includes(id)).map(([s]) => s);
@@ -55,8 +57,8 @@ test("every way resolves to a real screen, and to its section, project or accoun
   for (const w of WAYS) {
     for (const screen of screensOf(w.opens)) {
       const hash = formatSettingsAddress(screen);
-      assert.deepEqual(parseSettingsAddress(hash), { screen, section: null }, `${w.id}: ${hash}`);
-      assert.deepEqual(resolveSettingsAddress(hash, sections), { screen, section: null }, `${w.id}: ${hash}`);
+      assert.deepEqual(parseSettingsAddress(hash, addressOpts), { screen, section: null }, `${w.id}: ${hash}`);
+      assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), { screen, section: null }, `${w.id}: ${hash}`);
       assert.equal(settingsTabFromHash(hash), screen, `${w.id}: settingsTabFromHash(${hash})`);
       assert.equal(tabNamed(screen), screen, `${w.id}: tabNamed(${screen})`);
       openSettings(screen);
@@ -71,7 +73,7 @@ test("every way resolves to a real screen, and to its section, project or accoun
         if (!w.opens.includes("any")) assert.ok(w.opens.includes(owner), `${w.id}: names ${part}, which is ${owner}'s section`);
         // The address opens the section on its owner...
         const hash = formatSettingsAddress(owner, part);
-        assert.deepEqual(resolveSettingsAddress(hash, sections), { screen: owner, section: part }, `${w.id}: ${hash}`);
+        assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), { screen: owner, section: part }, `${w.id}: ${hash}`);
         // ...and settings-nav's own opener opens the same section.
         if (owner === "profiles" && part === "spec") {
           openProfiles({ section: "spec" });
@@ -89,21 +91,21 @@ test("every way resolves to a real screen, and to its section, project or accoun
           if (other === owner) continue;
           if (!w.opens.includes("any") && !w.opens.includes(other)) continue;
           const otherHash = formatSettingsAddress(other, part);
-          assert.deepEqual(resolveSettingsAddress(otherHash, sections), { screen: other, section: null, reason: `There's no section named "${part}" on this screen.` }, `${w.id}: ${otherHash}`);
+          assert.deepEqual(resolveSettingsAddress(otherHash, sections, addressOpts), { screen: other, section: null, reason: `There's no section named "${part}" on this screen.` }, `${w.id}: ${otherHash}`);
         }
       } else if (part === "project") {
         assert.ok(w.opens.includes("merge-queue"), `${w.id}: names a project, opens ${w.opens.join(", ")}`);
         const hash = "#/settings/merge-queue/prj_way01";
-        assert.deepEqual(parseSettingsAddress(hash), { screen: "merge-queue", section: null, project: "prj_way01" }, w.id);
-        assert.deepEqual(resolveSettingsAddress(hash, sections), { screen: "merge-queue", section: null, project: "prj_way01" }, w.id);
+        assert.deepEqual(parseSettingsAddress(hash, addressOpts), { screen: "merge-queue", section: null, project: "prj_way01" }, w.id);
+        assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), { screen: "merge-queue", section: null, project: "prj_way01" }, w.id);
         assert.equal(settingsProjectFromHash(hash), "prj_way01", w.id);
         assert.equal(settingsTabFromHash(hash), "merge-queue", w.id);
       } else if (part === "account") {
         assert.ok(w.opens.includes("accounts"), `${w.id}: names an account, opens ${w.opens.join(", ")}`);
         for (const provider of ACCOUNT_TABS) {
           const hash = `#/settings/accounts/${provider}`;
-          assert.deepEqual(parseSettingsAddress(hash), { screen: "accounts", section: null, account: provider }, `${w.id}: ${hash}`);
-          assert.deepEqual(resolveSettingsAddress(hash, sections), { screen: "accounts", section: null, account: provider }, `${w.id}: ${hash}`);
+          assert.deepEqual(parseSettingsAddress(hash, addressOpts), { screen: "accounts", section: null, account: provider }, `${w.id}: ${hash}`);
+          assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), { screen: "accounts", section: null, account: provider }, `${w.id}: ${hash}`);
           assert.equal(settingsAccountFromHash(hash), provider, `${w.id}: ${hash}`);
           assert.equal(settingsTabFromHash(hash), "accounts", `${w.id}: ${hash}`);
         }
@@ -137,7 +139,7 @@ test("the command palette's settings:<tab> row for every tab resolves to its scr
     openSettings(named!);
     assert.equal(settingsOpenAt(), tab, tab);
     closeSettings();
-    assert.equal(resolveSettingsAddress(formatSettingsAddress(tab), sections)?.screen, tab, tab);
+    assert.equal(resolveSettingsAddress(formatSettingsAddress(tab), sections, addressOpts)?.screen, tab, tab);
   }
   // No settings:<id> row names a screen that isn't there.
   assert.deepEqual(rows.filter((r) => r.id.startsWith("settings:") && tabNamed(r.id.slice("settings:".length)) === null).map((r) => r.id), []);
@@ -164,11 +166,11 @@ test("the keyboard's settings-tab.<tab> row for every tab resolves to its screen
 test("the Overseer's settings:<tab>[/spec] targets resolve to their screens and to the spec section", () => {
   for (const tab of SETTINGS_TABS) {
     assert.deepEqual(settingsTarget(`settings:${tab}`), { tab, section: null }, tab);
-    const plain = resolveSettingsAddress(formatSettingsAddress(tab), sections);
+    const plain = resolveSettingsAddress(formatSettingsAddress(tab), sections, addressOpts);
     assert.equal(plain?.screen, tab, tab);
     // The /spec form opens Profiles' spec section on Profiles, and elsewhere stops at the screen with a reason.
     assert.deepEqual(settingsTarget(`settings:${tab}/spec`), { tab, section: "spec" }, `${tab}/spec`);
-    const spec = resolveSettingsAddress(formatSettingsAddress(tab, "spec"), sections);
+    const spec = resolveSettingsAddress(formatSettingsAddress(tab, "spec"), sections, addressOpts);
     assert.equal(spec?.screen, tab, `${tab}/spec`);
     assert.equal(spec?.section, tab === "profiles" ? "spec" : null, `${tab}/spec section`);
     if (tab !== "profiles") assert.ok(spec?.reason, `${tab}/spec says why it stopped at the screen`);
@@ -194,8 +196,8 @@ test("the addresses the server and the owner card send resolve to real screens",
   const senderHref = /SENDER_SETTINGS_HREF\s*=\s*"([^"]+)"/.exec(health)?.[1];
   assert.ok(senderHref, "SENDER_SETTINGS_HREF is found");
   assert.match(health, /href:\s*SENDER_SETTINGS_HREF/, "the sender alert carries it");
-  assert.deepEqual(parseSettingsAddress(senderHref), { screen: "outreach", section: null });
-  assert.deepEqual(resolveSettingsAddress(senderHref, sections), { screen: "outreach", section: null });
+  assert.deepEqual(parseSettingsAddress(senderHref, addressOpts), { screen: "outreach", section: null });
+  assert.deepEqual(resolveSettingsAddress(senderHref, sections, addressOpts), { screen: "outreach", section: null });
   assert.equal(settingsTabFromHash(senderHref), "outreach");
 
   const project = file("../../../server/project-settings.ts");
@@ -204,10 +206,10 @@ test("the addresses the server and the owner card send resolve to real screens",
   const resolvedScreens = new Set<string>();
   for (const raw of hrefs) {
     const hash = raw.replace(/\$\{projectId\}/g, "prj_waytest");
-    const parsed = parseSettingsAddress(hash);
+    const parsed = parseSettingsAddress(hash, addressOpts);
     assert.ok(parsed, `${raw} names no Settings screen`);
     assert.ok(isScreen(parsed.screen), raw);
-    assert.deepEqual(resolveSettingsAddress(hash, sections), parsed, raw);
+    assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), parsed, raw);
     assert.equal(settingsTabFromHash(hash), parsed.screen, raw);
     resolvedScreens.add(parsed.screen);
     if (raw.includes("${projectId}")) {
@@ -219,8 +221,8 @@ test("the addresses the server and the owner card send resolve to real screens",
 
   const owner = file("../../components/OwnerCardAssistant.tsx");
   assert.match(owner, /href="#\/settings\/organizations"/, "the owner card's assistant link is found");
-  assert.deepEqual(parseSettingsAddress("#/settings/organizations"), { screen: "organizations", section: null });
-  assert.deepEqual(resolveSettingsAddress("#/settings/organizations", sections), { screen: "organizations", section: null });
+  assert.deepEqual(parseSettingsAddress("#/settings/organizations", addressOpts), { screen: "organizations", section: null });
+  assert.deepEqual(resolveSettingsAddress("#/settings/organizations", sections, addressOpts), { screen: "organizations", section: null });
   assert.equal(settingsTabFromHash("#/settings/organizations"), "organizations");
 });
 
@@ -236,8 +238,8 @@ test("old links and the organizations id keep working", () => {
     ["#/settings/organizations", "organizations"],
   ] as const) {
     assert.equal(settingsTabFromHash(hash), screen, hash);
-    assert.deepEqual(parseSettingsAddress(hash), { screen, section: null }, hash);
-    assert.deepEqual(resolveSettingsAddress(hash, sections), { screen, section: null }, hash);
+    assert.deepEqual(parseSettingsAddress(hash, addressOpts), { screen, section: null }, hash);
+    assert.deepEqual(resolveSettingsAddress(hash, sections, addressOpts), { screen, section: null }, hash);
   }
   for (const tab of SETTINGS_TABS) assert.equal(settingsTabFromHash(`#/settings/${tab}`), tab, tab);
   assert.equal(settingsTabFromHash("#/settings/merge-queue/prj_ab12cd34"), "merge-queue");

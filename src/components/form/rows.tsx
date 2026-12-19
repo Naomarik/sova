@@ -24,6 +24,7 @@ import type {
   ButtonRowProps,
   ConfirmAnswer,
   ConfirmOptionAsk,
+  ConfirmQuestion,
   FactBinding,
   FactRowProps,
   FieldBinding,
@@ -34,6 +35,7 @@ import type {
   SaveOutcome,
   UncheckedCopy,
 } from "../../../shared/settings-kit";
+import type { ConfirmGate } from "../../../shared/settings/declare";
 import { actionLook } from "../../lib/settings-kit/actions";
 import { textOf, typedOf } from "../../lib/settings-kit/form";
 import { NumberField, TextArea, TextField } from "./index";
@@ -552,27 +554,45 @@ export function UncheckedBanner(props: { id: string; copy: UncheckedCopy; failed
   );
 }
 
+/**
+ * A button row's extra declared action inside an open confirm (item 65: General's "Read Their Notes"): drawn as its
+ * own ButtonRow with its own mark and label from its declaration; its own ask is skipped (it runs where the confirm
+ * already is), and it is off while it or the confirm's action runs.
+ */
+function confirmActionOf(binding: ActionBinding, parent: ActionBinding): ActionBinding {
+  return {
+    decl: binding.decl,
+    press: () => binding.press(async () => true),
+    running: () => binding.running(),
+    error: () => binding.error(),
+    disabled: () => binding.disabled() ?? (parent.running() ? "Saving…" : null),
+    asking: () => binding.asking(),
+    typed: () => binding.typed(),
+    input: (raw: string) => binding.input(raw),
+  };
+}
+
 export function ButtonRow(props: ButtonRowProps) {
   const action: ActionBinding = props.action;
   const id = action.decl.id;
-  const [question, setQuestion] = createSignal<string | null>(null);
-  const [offered, setOffered] = createSignal<readonly ConfirmOptionAsk[]>([]);
   const [chosen, setChosen] = createSignal<Readonly<Record<string, boolean>>>({});
   let answer: ((reply: ConfirmAnswer) => void) | null = null;
-  const ask = (q: string, options: readonly ConfirmOptionAsk[]) => {
-    setOffered(options);
+  // The open confirm lives on the binding (item 65): createAction sets asking() before calling this ask, clears it on
+  // the answer, a cancel and the visit's end; a named state opens it by calling action.press with an ask that waits.
+  const ask = (_q: ConfirmQuestion, options: readonly ConfirmOptionAsk[], _gate?: ConfirmGate) => {
     setChosen(Object.fromEntries(options.map((o) => [o.key, o.default])));
-    setQuestion(q);
     return new Promise<ConfirmAnswer>((resolve) => {
       answer = resolve;
     });
   };
+  const asking = () => action.asking();
   const reply = (yes: boolean) => {
+    const a = asking();
+    if (!a) return;
     const values = chosen();
-    const options = Object.fromEntries(offered().map((o) => [o.key, values[o.key] ?? o.default]));
-    answer?.(yes ? { yes: true, options } : false);
+    const options = Object.fromEntries(a.options.map((o) => [o.key, values[o.key] ?? o.default]));
+    answer?.(yes ? { yes: true, options, ...(a.gate ? { typed: action.typed() } : {}) } : false);
     answer = null;
-    setQuestion(null);
   };
   const press = () => {
     void action.press(ask);
@@ -611,27 +631,46 @@ export function ButtonRow(props: ButtonRowProps) {
         <Show when={props.hint}>
           <span class="field-hint row-hint">{props.hint}</span>
         </Show>
-        <Show when={question()}>
-          {(q) => (
-            <div class="confirm" role="group" aria-label={`${name()}?`}>
-              <p>{q()}</p>
-              <ConfirmOptions
-                id={id}
-                options={offered()}
-                values={chosen()}
-                onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
-                disabled={action.running()}
-              />
-              <div class="confirm-actions">
-                <button type="button" class="button" onClick={() => reply(true)}>
-                  {label()}
-                </button>
-                <button type="button" class="button button-ghost" onClick={() => reply(false)}>
-                  Cancel
-                </button>
+        <Show when={asking()}>
+          {(a) => {
+            const parts = () => props.confirmCopy?.parts;
+            const questionLines = (): readonly string[] => (typeof a().question === "string" ? [a().question as string] : (a().question as readonly string[]));
+            const gateOpen = () => a().gate !== undefined && action.typed() !== a().gate!.word;
+            return (
+              <div class="confirm" role="group" aria-label={`${name()}?`} data-item={`${id}#${parts()?.question ?? "confirm"}`}>
+                <For each={questionLines()}>{(line) => <p>{line}</p>}</For>
+                <Show when={a().gate}>
+                  {(g) => (
+                    <div data-item={`${id}#input`}>
+                      <TextField id={`${id}-gate`} label={g().label} value={action.typed()} onInput={(v) => action.input(v)} disabled={action.running()} />
+                    </div>
+                  )}
+                </Show>
+                <ConfirmOptions
+                  id={id}
+                  options={a().options}
+                  values={chosen()}
+                  onChange={(key, on) => setChosen((c) => ({ ...c, [key]: on }))}
+                  disabled={action.running()}
+                />
+                <div class="confirm-actions">
+                  <button
+                    type="button"
+                    class="button"
+                    data-item={`${id}#${parts()?.yes ?? "now"}`}
+                    disabled={action.running() || gateOpen()}
+                    onClick={() => reply(true)}
+                  >
+                    {props.confirmCopy?.confirm ?? label()}
+                  </button>
+                  <button type="button" class="button button-ghost" data-item={`${id}#${parts()?.cancel ?? "cancel"}`} onClick={() => reply(false)}>
+                    {props.confirmCopy?.cancel ?? "Cancel"}
+                  </button>
+                </div>
+                <Show when={props.confirmAction}>{(ca) => <ButtonRow action={confirmActionOf(ca(), action)} />}</Show>
               </div>
-            </div>
-          )}
+            );
+          }}
         </Show>
         <Show when={action.error()}>
           {(err) => (

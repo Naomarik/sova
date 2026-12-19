@@ -3,7 +3,7 @@
 // case it must refuse, so `pnpm run typecheck` fails if it stops refusing one. The run checks the hand-off names rule.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmOptionAsk, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
+import { HANDOFF_KINDS, type ActionBinding, type AtOnce, type ButtonRowProps, type ConfirmAnswer, type ConfirmAsk, type ConfirmOptionAsk, type ConfirmQuestion, type DisclosureBinding, type DisclosureDoc, type DisclosureRowProps, type EditorProps, type FieldBinding, type FormBinding, type FormStatus, type HandOff, type InForce, type PartBinding, type PartOf, type ResetPartOf, type RowCopy, type RowProps, type SaveOutcome } from "../../shared/settings-kit";
 import type { WorkerChoice } from "../../shared/protocol";
 import { SETTINGS, type Setting } from "../../shared/settings/index";
 import { handOffProblems } from "./settings-kit/handoff-rules.test.helper";
@@ -150,6 +150,21 @@ export const CONFIRM_NO_YES: ConfirmAnswer = { options: {} };
 export const CONFIRM_BAD_VALUE: ConfirmAnswer = { yes: true, options: { "delete-data": "yes" } };
 // @ts-expect-error every offered option says its boolean default (never omitted)
 export const CONFIRM_ASK_NO_DEFAULT: ConfirmOptionAsk = { key: "delete-data", label: "Also delete its data" };
+
+// Change 20 (item 65): a confirm's question is one string or several lines; asking() carries it; ButtonRow props carry
+// own button words/part names and a declared confirmAction; change 22 (item 110): a gated confirm's answer carries the
+// typed text.
+export const CONFIRM_QUESTION: ConfirmQuestion[] = ["One line.", ["First line.", "Second line."]];
+export const CONFIRM_TYPED: ConfirmAnswer = { yes: true, options: {}, typed: "UNLINK" };
+export const CONFIRM_ASK: ConfirmAsk = { question: ["First line."], options: [{ key: "delete-data", label: "Also delete its data", default: false }] };
+export const BUTTON_CONFIRM_COPY: ButtonRowProps = {
+  action: null as never,
+  confirmCopy: { confirm: "Restart Now", cancel: "Cancel", parts: { question: "confirm-back", yes: "back-now", cancel: "cancel" } },
+};
+// @ts-expect-error a confirm's typed gate text is a string
+export const CONFIRM_TYPED_BAD: ConfirmAnswer = { yes: true, options: {}, typed: 7 };
+// @ts-expect-error a confirmCopy part name is a string
+export const BUTTON_CONFIRM_PARTS_BAD: ButtonRowProps = { action: null as never, confirmCopy: { parts: { question: 1 } } };
 
 // An editor gets one binding per setting it names, each of its own type.
 export const editorFields = (p: EditorProps<"alignment.review" | "alignment.style">): [boolean | undefined, "pm" | "simplified" | "default" | undefined] => [

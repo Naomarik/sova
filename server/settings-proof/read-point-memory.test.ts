@@ -8,7 +8,9 @@
 // chat's default and an overseer's memory: an answer cached anywhere on those paths, even one keyed on the file's
 // stat, fails at the second save or the hand edit. Then what is stored, in force and why (an older file's size beside
 // its default type), and a scan over every form of import: only the owner opens the file, and only a place a
-// declaration names, the row's GET or a show-only module calls the read point. This replaces the store's rows in
+// declaration names, the row's GET or a show-only module calls the read point, and each setting a caller reads
+// through it (the part of each reader's answer it takes, read-point-picks.test.helper.ts) is one it is a place of, or
+// one it only shows. This replaces the store's rows in
 // server/settings-readers.test.ts (READ_POINTS there).
 import "../testing/scratch-agent-dir.ts";
 import assert from "node:assert/strict";
@@ -19,6 +21,7 @@ import { isSetting, placesOf, settingsList, STORES, type Setting, type Store } f
 import type { MemorySettings } from "../../shared/protocol";
 import { importsOf } from "./imports.test.helper";
 import { handEdit, pairs, setAt, still } from "./read-point.test.helper";
+import { readsThrough, usesOf, type Use } from "./read-point-picks.test.helper";
 import {
   choiceOf,
   defaultMemoryChoice,
@@ -169,11 +172,32 @@ const NAMES_FILE: Record<string, string> = {
   "shared/settings/memory.ts": "the screen's declarations, in their header",
   "shared/protocol.ts": "the wire types' comments",
 };
-/** Callers that only show or save the settings, and why. */
-const SHOW_ONLY: Record<string, string> = {
-  "server/sova-settings.ts": "a Create chat's settings card reads and writes the file as the screen does",
-  "server/app.ts": "the mode menu's GET shows the memory choice new chats start on",
-  "server/mode.ts": "the mode menu's answer shows the memory choice new chats start on",
+/** The settings a chat's choice holds: its type (when the chat has none, the one new chats start on) and that type's size. */
+const CHOICE: Id[] = ["memory.new-chats-type", "memory.size-uniichat", "memory.size-zoomable"];
+const SIZES: Id[] = ["memory.size-uniichat", "memory.size-zoomable"];
+/** Callers that only show or save the settings, the settings they show, and why. */
+const SHOW_ONLY: Record<string, { shows: Id[] | "all"; why: string }> = {
+  "server/sova-settings.ts": { shows: "all", why: "a Create chat's settings card reads and writes the file as the screen does" },
+  "server/app.ts": { shows: CHOICE, why: "the mode menu's GET shows the memory choice new chats start on" },
+  "server/mode.ts": { shows: CHOICE, why: "the mode menu's answer shows the memory choice new chats start on" },
+};
+/** The row's own module: its GET answers every setting, and the outlines it draws show a chat's or an overseer's choice. */
+const ROW = "server/memory/routes.ts";
+
+/**
+ * Each reader of the owner and the settings one use of its answer reads (read-point-picks.test.helper.ts usesOf): the
+ * read point by id, the file's shape by key, the row's GET whole, a choice by its type and size, an overseer's memory
+ * by its size (its switch and type are the overseer's own). The whole answer is every setting it holds.
+ */
+const ALL = () => SETTINGS.map((d) => d.id as Id);
+const byKey = (field: string): Id[] => ALL().filter((id) => KEY[id] === field || KEY[id].startsWith(`${field}.`));
+const READERS: Record<string, (use: Use) => readonly Id[]> = {
+  memoryInForce: (u) => ("whole" in u ? ALL() : ALL().filter((id) => id === u.field)),
+  loadMemorySettings: (u) => ("whole" in u ? ALL() : byKey(u.field)),
+  memorySettingsInfo: (u) => ("whole" in u || u.field === "settings" ? ALL() : []),
+  choiceOf: (u) => ("whole" in u ? CHOICE : u.field === "type" ? ["memory.new-chats-type"] : u.field === "size" ? SIZES : []),
+  defaultMemoryChoice: (u) => ("whole" in u ? CHOICE : u.field === "type" ? ["memory.new-chats-type"] : u.field === "size" ? SIZES : []),
+  overseerMemoryOf: (u) => ("whole" in u || u.field === "size" ? SIZES : []),
 };
 
 function files(dir: string): string[] {
@@ -218,6 +242,38 @@ describe("memory has one read point", () => {
     // The scan finds what it should: each summary, a chat's choice, an overseer's memory, the row's GET, the show-only modules.
     for (const m of ["server/memory/chat.ts", "server/chat-manager.ts", "server/overseer.ts", "server/memory/routes.ts", "server/playbook-payload.ts", ...Object.keys(SHOW_ONLY)])
       assert.ok(found.includes(m), `${m} calls the read point`);
+  });
+
+  test("each setting a caller reads through the read point is one it is a place of, or one it only shows", () => {
+    const stray = callers()
+      .filter((m) => m !== ROW)
+      .flatMap((m) => {
+        const shows = SHOW_ONLY[m]?.shows;
+        const src = sources.find((f) => f.path === m)!;
+        return readsThrough(src.text, READERS, src.found.filter((i) => i.from === OWNER_MODULE).flatMap((i) => i.names))
+          .filter((id) => shows !== "all" && !shows?.includes(id) && !placesOf(SETTINGS.find((d) => d.id === id)!).some((p) => p.by?.includes(m)))
+          .map((id) => `${m}: ${id}`);
+      });
+    assert.deepEqual(stray, [], "a module that reads a memory setting is one of that setting's places (or shows it, SHOW_ONLY)");
+    assert.ok(callers().includes(ROW), `${ROW} is the row's module`);
+  });
+
+  test("the reads scan sees each form", () => {
+    assert.deepEqual(Object.keys(READERS).sort(), [...READ_POINT].sort(), "each function of the read point says what it reads");
+    // A snippet takes the readers it names.
+    const r = (text: string) => readsThrough(text, READERS, READ_POINT.filter((n) => text.includes(n)));
+    assert.deepEqual(r("const type = newest(b)?.type ?? defaultMemoryChoice().type;"), ["memory.new-chats-type"]);
+    assert.deepEqual(r("return overseerMemoryOf(settings.memory).on;"), []);
+    assert.deepEqual(r("const size = overseerMemoryOf(parse(raw)).size;"), SIZES);
+    assert.deepEqual(r("return modeInfo(readMode(), defaultMemoryChoice());"), CHOICE);
+    assert.deepEqual(r("const p = loadMemorySettings().summarizer.primary;"), ["memory.fallback", "memory.summarizer"]);
+    assert.deepEqual(r("const { sizes } = loadMemorySettings();"), SIZES);
+    assert.deepEqual(r('const t = memoryInForce()["memory.new-chats-type"].value;'), ["memory.new-chats-type"]);
+    assert.deepEqual(r("export const summarySettings = () => loadMemorySettings();"), ALL().sort());
+    assert.deepEqual(r("function choiceOf(record) { return 1; }"), CHOICE, "a definition is no call: a reader taken and never called is read whole");
+    assert.deepEqual(readsThrough("const t = pick().type;", READERS, ["overseerMemoryOf"]), SIZES, "renamed on import (pick): read whole");
+    assert.deepEqual(readsThrough("const t = defaultMemoryChoice().type;", READERS, []), [], "a reader the module doesn't take is not the owner's");
+    assert.deepEqual(usesOf("x.choiceOf(a)", "choiceOf"), [], "another object's method is not the owner's");
   });
 
   test("the scan reads a destructured dynamic import as taking the whole module", () => {
